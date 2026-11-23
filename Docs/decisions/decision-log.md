@@ -4788,3 +4788,52 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: none of the findings exposes data or crosses tenants; each needs its own tests.
 - Alternatives: fix inside T-0216/T-0227 (rejected: both already passed review and are merged).
 - ADR: ADR-0105, ADR-0106 · Status: accepted
+
+### DL-0990 — Bills mailbox connections go through a destination guard: port 993, public addresses only, resolved once and pinned; install switch for private hosts
+- Date: 2026-11-23 · By: claude · Task: T-0237 · Category: security
+- Decision: Test connection (and, from T-0251, the poller) connects only to port 993; the host is resolved with `lookup(all)`, refused as `host_not_allowed` when any address is in the IANA special-purpose non-public set (IPv4-mapped and NAT64 judged by the embedded IPv4) or the name is `localhost`/`*.localhost`, and the socket connects to the checked address with SNI and certificate verification bound to the host name. `LF_MAILBOX_ALLOW_PRIVATE_HOSTS=true` (install setting, default off) lifts the address check for on-premises mail servers. The save route refuses non-public IP literals the same way.
+- Why: RQ-0193 F1–F4: a connect-and-report button is an SSRF/port-scan oracle; OWASP prescribes resolve-check-pin against DNS rebinding; GitLab, Mattermost and Nextcloud keep local-network access behind an instance-administrator switch; RFC 8314 needs only 993.
+- Alternatives: name allowlist (rebinding); tenant-level override (a tenant could open the install's network); allowing any port (port scan).
+- ADR: ADR-0111 · Status: accepted
+
+### DL-0991 — Test connection tests only the saved active mailbox, read-only, and stores nothing but a rotated refresh token
+- Date: 2026-11-23 · By: claude · Task: T-0237 · Category: security
+- Decision: `POST /setup/bills-mailbox/test {company_id}` needs settings.setup.manage and an Idempotency-Key (no step-up: it changes no configuration); it logs in (LOGIN or XOAUTH2), EXAMINEs the folder and logs out; the result is a fixed class (`ok`, ADR-0095 classes, `host_not_allowed`, `credentials_unreadable`) and is not written to `last_error` (the poller owns the status). A rotated OAuth refresh token is re-sealed in place (ADR-0105 rule 6) or the next poll would fail.
+- Why: RQ-0193 F5: testing typed hosts makes every request a probe; a saved host already passed a step-up, audited save.
+- Alternatives: test unsaved credentials (rejected, probe); record the result on the row (would race the poller and blur "last poll").
+- ADR: ADR-0111 · Status: accepted
+
+### DL-0992 — The inbound address is shown in full only to settings.setup.manage; GET never creates it; create and rotate are one step-up route bound to the address id
+- Date: 2026-11-23 · By: claude · Task: T-0237 · Category: security
+- Decision: GET returns the active address in full to holders of settings.setup.manage and masked (token's first 4 characters) to settings.read only users; `null` when none — the GET does not call `ensureInboxAddress`. `POST /setup/bills-mailbox/inbound-address/rotate {company_id, address_id|null}` (settings.setup.manage + step-up 300 s + Idempotency-Key) creates the first address or replaces the active one when `address_id` names it; a request naming an address that is no longer active (or `null` when one exists) answers 200 `replayed: true` with the current address.
+- Why: RQ-0193 F6: the address is a bearer capability; ADR-0099's review asked for permission and step-up on rotation; replay safety by state (DL-0642) without an idempotency table.
+- Alternatives: show to all settings readers (wider capability exposure); separate create route (same security, two code paths); an idempotency-record table (a migration for one route).
+- ADR: ADR-0111 · Status: accepted
+
+### DL-0993 — Saving a password mailbox is replay-safe by state; port is not an input
+- Date: 2026-11-23 · By: claude · Task: T-0237 · Category: api
+- Decision: `PUT /setup/bills-mailbox` takes host, username, password, folder (no port: always 993). When the active mailbox is a password mailbox with the same host, username, folder and (opened) password, it answers 200 `replayed: true` and writes nothing; otherwise 201 and the active row is superseded. Audit `after` carries company, auth method, host, username, folder — never the password.
+- Why: DL-0642 pattern for settings; ADR-0111 rule 1.
+- Alternatives: store an idempotency record (migration); always supersede (a retried request would churn rows and reset the poll cursor).
+- ADR: ADR-0111 · Status: accepted
+
+### DL-0994 — T-0237 uses no migration (0088 unused); the poller guard is follow-up T-0251
+- Date: 2026-11-23 · By: claude · Task: T-0237 · Category: process
+- Decision: No schema change: Test connection stores no result, so the new class `host_not_allowed` is never written to `last_error` (its CHECK lists the ADR-0095 classes). Applying the guard in the worker poller needs that class stored and the worker's configuration: new card T-0251.
+- Why: keep the card in scope (estimate 450 lines); the save check already narrows what the poller can reach.
+- Alternatives: change the poller here (migration + worker config + worker tests: a second task's worth).
+- ADR: ADR-0111 · Status: accepted
+
+### DL-0995 — T-0237 scenarios SS-PLAT-206..209
+- Date: 2026-11-23 · By: claude · Task: T-0237 · Category: process
+- Decision: SS-PLAT-206 (read the settings and save a password mailbox), SS-PLAT-207 (Test connection and the destination guard), SS-PLAT-208 (show and rotate the inbound address), SS-PLAT-209 (the Settings → Bills mailbox screen, Playwright).
+- Why: lead's reserved ranges (round 13, row D).
+- Alternatives: none.
+- ADR: none · Status: accepted
+
+### DL-0996 — Bills mailbox screen: one page, the browser only follows a provider authorization URL it recognises
+- Date: 2026-11-23 · By: claude · Task: T-0237 · Category: ui
+- Decision: `/settings/bills-mailbox` shows the inbound address (copy, rotate after step-up), the active mailbox with its status in plain words (last checked, the fixed error class explained), Test connection, "Reconnect" for an OAuth mailbox with auth_failed, a password form and "Connect with Microsoft / Google" for configured providers; the `?mailbox=connected` / `?mailbox_error=<code>` callback outcome is announced once and removed from the URL. The browser navigates only to an `https:` authorization URL on `login.microsoftonline.com` or `accounts.google.com` (defence in depth against a tampered answer).
+- Why: card AC-4; ADR-0105 rules 1, 4; design principles (plain words, every state).
+- Alternatives: separate pages per mailbox type (more navigation for a one-off setup).
+- ADR: ADR-0111 · Status: accepted
