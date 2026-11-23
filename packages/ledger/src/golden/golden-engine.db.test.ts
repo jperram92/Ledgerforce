@@ -125,7 +125,7 @@ const resolveAccount = (label: string) => (binding: string) => {
 /** A reversal golden: post its original, reverse() it, compare the stored reversal lines. */
 async function replayReversal(t: (typeof tables)[number]): Promise<number> {
   const label = `${t.entryId}${t.label}`;
-  const original = tables.find((x) => x.entryId === t.reversalOf);
+  const original = tables.find((x) => x.entryId === t.reversalOf && !x.reversalOf);
   if (!original) throw new Error(`${label}: original ${String(t.reversalOf)} not Approved`);
   const posted = await f.inTenant((trx) =>
     post(

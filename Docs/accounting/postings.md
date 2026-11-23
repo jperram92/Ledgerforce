@@ -928,6 +928,7 @@ above has been changed.
 | 2026-11-15 | claude (T-0126) | GP-043 opening balances with foreign-currency open items added and approved under the standing delegation (DL-0263); basis RQ-0170; DL-0740. No existing entry changed. |
 | 2026-11-16 | claude (T-0168) | GP-040, GP-041, GP-042 single-supply attribution added and approved under DL-0263 (RQ-0171, ADR-0089; DL-0751…DL-0753). No existing entry changed. |
 | 2026-11-16 | claude (T-0168 review fixes) | GP-044 supersedes GP-042 (whole decrease at cancellation when the refund is agreed; undecided-refund variant) and GP-045 supersedes GP-041 (whole tax invoice on AR, receipts allocated), by their bold successor declarations (DL-0322 mechanism); DL-0755, DL-0756. GP-042 and GP-041 bytes unchanged. GP-043 is reserved for T-0126. |
+| 2026-11-23 | claude (T-0229) | GP-053 reversal of a GP-006 Stripe-variant refund that failed at Stripe after it was recorded (allocation reversed, entry reversed, credit reopened) added and approved under the standing delegation (DL-0263); basis RQ-0194, ADR-0112; DL-1001. No existing entry changed. |
 
 ## GP-038 — Gross expected-credit-loss allowance and subsequent release
 
@@ -1239,3 +1240,32 @@ Allowance zero; net impairment expense 1,250.00. No GST on remeasurement; no aut
 - **Subledger:** INV-000171 debit item 11,000.00 / 11,550.00 / 10,450.00 (= the tax invoice total); credit item −6,600.00 allocated to it on the invoice date → open 4,400.00 / 4,950.00 / 3,850.00.
 - **Balances after the final invoice:** CUSTOMER_PREPAYMENTS 0.00, GST_ATTRIBUTED_UNBILLED 0.00 (it is cleared by its actual balance, debit or credit, so per-receipt rounding never leaves a residue); GST collected for the contract = 10% of the final price.
 - **Tax/BAS (accruals):** 45a none. 45b G1 +550.00, 1A +50.00. 45c G1 −550.00, 1A −50.00 (default netted presentation, GP-029; `credit_note_bas = ato_adjustment` → GST-ADJ, 1A/1B).
+
+## GP-053 — Stripe refund that failed after it was recorded: GP-006 Stripe variant reversed, credit reopened
+
+- **Status: Approved (claude under the owner's standing accounting delegation, DL-0263, DL-1001, 2026-11-23; RQ-0194, ADR-0112)** · Phase: MVP · Source type: `ar.refund` (53a, the GP-006 Stripe variant as recorded), `ledger.reversal` (53b, reversal_of_id = GP-053 entry 53a) · Use cases: UC-11 · Design: §3.3 (corrections by reversal), §3.8, §5.7
+- **Why a new entry:** GP-019 is the reversal of an *unallocated* sales invoice (Q11: void only when unallocated). A GP-006 Stripe refund is always allocated to its credit note, and a refund that failed at Stripe never discharged the customer's credit (AASB 9 para 3.3.1: the liability is not extinguished), while the money stayed in, or came back to, the Stripe balance (Stripe's `failure_balance_transaction`). So the refund is undone in full: its allocation is reversed, then its entry. GP-006 and GP-019 are unchanged.
+- **Scenario:** on 2026-11-24 the $220.00 credit on CN-000007 was refunded to Acme's card through Stripe and recorded (53a, GP-006 Stripe variant, refund open item allocated to CN-000007). On 2026-11-27 Stripe reports the refund `failed` (`failure_reason` `expired_or_canceled_card`) by the signed `refund.updated` webhook. The failure is an event of 2026-11-27 (not an error of 2026-11-24): the reversal is dated the failure date in the tenant's report time zone, never before the refund's own date, and the engine moves it to the first open period if that date is locked (as GP-019).
+
+### 53a — The refund as recorded (GP-006 Stripe variant, 2026-11-24)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:AR_CONTROL | 1200 | 220.00 | | — | Acme |
+| 2 | setting:stripe.clearing_account | 1120 | | 220.00 | — | — |
+| | **Total** | | **220.00** | **220.00** | | |
+
+### 53b — Reversal when Stripe reports the refund failed or canceled (2026-11-27)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:AR_CONTROL | 1200 | | 220.00 | — | Acme |
+| 2 | setting:stripe.clearing_account | 1120 | 220.00 | | — | — |
+| | **Total** | | **220.00** | **220.00** | | |
+
+- **Check:** 53a 220.00 = 220.00 ✓ · 53b 220.00 = 220.00 ✓ · 53a + 53b restore every account_balance (AR control, Stripe clearing) to its value before the refund.
+- **Subledger, in this order (one transaction):** (1) the 53a allocation (refund item +220.00 → CN-000007) is reversed by an allocation reversal dated the failure date: CN-000007 is open −220.00 again, the refund item +220.00; (2) the reversal posts 53b (source `ledger.reversal`, `reversal_of_id` = the 53a entry), its item −220.00 is allocated to the refund item → both 0.00; the 53a entry is marked `reversed`. Acme's AR balance is −220.00 (in credit) again.
+- **Documents:** the refund document moves `paid → cancelled` (entry and paid date cleared; the failure record keeps the Stripe refund, both entries, the status and the reason; audited), so it no longer counts as requested and the 220.00 is refundable again through a new refund document under the normal approval (ADR-0074). Nothing is sent to Stripe.
+- **Tax/BAS:** none (GST stays with the credit note, GP-005).
+- **Salesforce:** none (GP-006 Stripe variant writes nothing back).
+- **Variant `canceled`:** identical journal; Stripe cancels only a `requires_action` refund, which moved no money.
