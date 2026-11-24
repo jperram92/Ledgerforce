@@ -312,6 +312,25 @@ describe('SS-UC11-21 a recorded Stripe refund that Stripe fails is reversed once
   });
 });
 
+describe('SS-UC11-24 a refund that failed at Stripe after it was recorded opens a Sync issue naming the document', () => {
+  it('SS-UC11-24 the notice handler of ar.refund.stripe_failed fails permanently (dead letter → Sync issue) with the refund number, Stripe refund and reason', async () => {
+    const handler = stripeRefundFailedHandler();
+    expect(handler.name).toBe(STRIPE_REFUND_FAILED_HANDLER);
+    expect(handler.topics).toEqual([STRIPE_REFUND_FAILED]);
+    const notice = await f
+      .inTenant((trx) => handler.handle(trx, handlerEvent(failedDoc.refundId)))
+      .then(
+        () => null,
+        (e: unknown) => e as { code: string; retryable: boolean; message: string },
+      );
+    expect(notice).toMatchObject({ code: 'REFUND_FAILED_AT_STRIPE', retryable: false });
+    expect(notice?.message).toContain(failedDoc.refundNo);
+    expect(notice?.message).toContain(failedRe);
+
+    expect(notice?.message).toContain('expired_or_canceled_card');
+  });
+});
+
 describe('SS-UC11-22 the failed document keeps its history; a new refund of the reopened credit goes the normal way', () => {
   it('SS-UC11-22 the document is cancelled with its failure, reversal and audit row; a new refund is approved by another person and sent once', async () => {
     const doc = await f.inTenant((trx) => getCustomerRefund(trx, f.companyId, failedDoc.refundId));
@@ -352,19 +371,7 @@ describe('SS-UC11-22 the failed document keeps its history; a new refund of the 
       ),
     ).toMatch(/permission denied|42501/);
 
-    // SS-UC11-24: the notice handler fails permanently (→ Sync issue) naming the document.
     const handler = stripeRefundFailedHandler();
-    expect(handler.name).toBe(STRIPE_REFUND_FAILED_HANDLER);
-    expect(handler.topics).toEqual([STRIPE_REFUND_FAILED]);
-    const notice = await f
-      .inTenant((trx) => handler.handle(trx, handlerEvent(failedDoc.refundId)))
-      .then(
-        () => null,
-        (e: unknown) => e as { code: string; retryable: boolean; message: string },
-      );
-    expect(notice).toMatchObject({ code: 'REFUND_FAILED_AT_STRIPE', retryable: false });
-    expect(notice?.message).toContain(failedDoc.refundNo);
-    expect(notice?.message).toContain(failedRe);
 
     // A new refund of the reopened credit: requested, approved by another person, sent once.
     const again = `re_${randomBytes(10).toString('hex')}`;
@@ -411,7 +418,7 @@ describe('SS-UC11-22 the failed document keeps its history; a new refund of the 
     const after = await f.inTenant((trx) => customerCredit(trx, f.companyId, failedCredit.partyId));
     expect(after).toMatchObject({ requested: '0.0000', available: '0.0000' });
 
-    // The Sync issue's handler now succeeds (a retried issue resolves).
+    // SS-UC11-24: the Sync issue's handler now succeeds (a retried issue resolves).
     await f.inTenant((trx) => handler.handle(trx, handlerEvent(failedDoc.refundId)));
   });
 });
