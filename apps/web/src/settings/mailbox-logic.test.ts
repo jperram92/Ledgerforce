@@ -52,6 +52,7 @@ describe('SS-PLAT-209 mailbox words', () => {
       'timeout',
       'too_large',
       'credentials_unreadable',
+      'token_rotation_failed',
     ]) {
       const t = statusText(box({ last_error: c, last_polled_at: '2026-11-23T01:00:00.000Z' }));
       expect(t, c).not.toContain(c);

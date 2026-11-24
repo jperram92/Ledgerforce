@@ -31,6 +31,8 @@ const CLASS_TEXT: Record<string, string> = {
   too_large: 'The mail server sent more than LedgerForce accepts in one go.',
   credentials_unreadable:
     'The saved password can no longer be read on this server. Enter it again or reconnect.',
+  token_rotation_failed:
+    'The provider issued a new sign-in, but LedgerForce could not store it. Test the connection again; if it keeps failing, reconnect.',
   host_not_allowed:
     'This server name points into a private or internal network, which LedgerForce does not connect to. Use the mail server’s public name.',
 };
