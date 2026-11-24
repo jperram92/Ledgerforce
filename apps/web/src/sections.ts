@@ -13,6 +13,7 @@ export interface SubPage {
     | '/settings/billing'
     | '/settings/remittance-account'
     | '/settings/approvals'
+    | '/settings/bills-mailbox'
     | '/settings/users'
     | '/reports/control-exceptions'
     | '/reports/audit-log'
@@ -270,6 +271,12 @@ export const SECTIONS: readonly Section[] = [
         to: '/settings/remittance-account',
         name: 'Remittance account',
         text: 'The bank account printed on invoices for bank transfer. A second person approves every change.',
+      },
+      // Where supplier bills arrive by email (T-0237, ADR-0111).
+      {
+        to: '/settings/bills-mailbox',
+        name: 'Bills mailbox',
+        text: 'The address suppliers can send bills to, and the mailbox LedgerForce reads them from.',
       },
       {
         to: '/settings/approvals',

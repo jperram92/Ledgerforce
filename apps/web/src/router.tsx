@@ -36,6 +36,7 @@ import { BankAccountsPage } from './settings/BankAccountsPage.tsx';
 import { RemittanceAccountPage } from './settings/RemittanceAccountPage.tsx';
 import { BillingSettingsPage } from './settings/BillingSettingsPage.tsx';
 import { ApprovalSettingsPage } from './settings/ApprovalSettingsPage.tsx';
+import { BillsMailboxPage } from './settings/BillsMailboxPage.tsx';
 import { Shell } from './Shell.tsx';
 import { SignInPage, type SignInReason } from './SignIn.tsx';
 import { inboxSearch } from './sync/logic.ts';
@@ -197,6 +198,25 @@ const remittanceSettingsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'settings/remittance-account',
   component: RemittanceAccountPage,
+});
+// Bills mailbox (T-0237, ADR-0111); the API owns /setup/bills-mailbox and the OAuth callback
+// sends the browser back here with ?mailbox=connected or ?mailbox_error=<code> (ADR-0105 rule 4).
+const billsMailboxRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: 'settings/bills-mailbox',
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { mailbox?: string; mailbox_error?: string } => ({
+    ...(search['mailbox'] === 'connected' ? { mailbox: 'connected' } : {}),
+    ...(typeof search['mailbox_error'] === 'string' &&
+    /^[a-z_]{1,40}$/.test(search['mailbox_error'])
+      ? { mailbox_error: search['mailbox_error'] }
+      : {}),
+  }),
+  component: function BillsMailboxRoute() {
+    const search = billsMailboxRoute.useSearch();
+    return <BillsMailboxPage search={search} />;
+  },
 });
 const approvalSettingsRoute = createRoute({
   getParentRoute: () => shellRoute,
@@ -567,6 +587,7 @@ const routeTree = rootRoute.addChildren([
     taxSettingsRoute,
     bankAccountsSettingsRoute,
     remittanceSettingsRoute,
+    billsMailboxRoute,
     billingSettingsRoute,
     approvalSettingsRoute,
     openingBalancesRoute,

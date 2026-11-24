@@ -46,3 +46,8 @@
 .settings-dl-row {
   display: contents;
 }
+
+/* Bills mailbox (T-0237): a long inbound address wraps on a phone instead of scrolling. */
+.mailbox-address {
+  overflow-wrap: anywhere;
+}
