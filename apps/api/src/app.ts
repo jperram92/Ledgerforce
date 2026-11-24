@@ -1,4 +1,5 @@
 import { ApBillCodingController, ApBillsController } from './ap/bills.controller.ts';
+import { BillsMailboxController, type BillsMailboxOptions } from './ap/bills-mailbox.controller.ts';
 import {
   BillsMailboxOAuthController,
   type MailboxOAuthOptions,
@@ -76,6 +77,7 @@ import { CLOCK, DB, KMS, MFA_POLICY, SYNC_REQUEUE } from './tokens.ts';
 import type { DeliveryRequeue } from '@ledgerforce/outbox';
 import type { PostingOutbox } from '@ledgerforce/ledger';
 import {
+  BILLS_MAILBOX,
   DOCUMENT_OUTBOX,
   MAILBOX_OAUTH,
   MAILGUN_INBOUND,
@@ -129,6 +131,11 @@ export interface ApiOptions {
    * Without it the connect routes answer 503 `oauth_not_configured`.
    */
   mailboxOAuth?: MailboxOAuthOptions;
+  /**
+   * Bills mailbox settings (ADR-0111): `allowPrivateHosts` is the install switch
+   * LF_MAILBOX_ALLOW_PRIVATE_HOSTS; `lookup` / `transport` are test hooks behind the guard.
+   */
+  billsMailbox?: BillsMailboxOptions;
   /** Security headers, trusted proxy hops and rate limits (ADR-0054, T-0142). */
   security?: SecurityOptions;
   /** Explicit resolver (tests); otherwise sessions, otherwise refuse-all. */
@@ -179,6 +186,7 @@ export const API_CONTROLLERS: readonly Type[] = [
   StripeWebhookController,
   MailgunInboundController,
   BillsMailboxOAuthController,
+  BillsMailboxController,
   ReportsController,
   PeriodReopenController,
   CloseChecklistController,
@@ -213,6 +221,7 @@ class AppModule {
     stripeRefunds: StripeRefundsOptions | null,
     mailgunInbound: MailgunInboundConfig | null,
     mailboxOAuth: MailboxOAuthOptions | null,
+    billsMailbox: BillsMailboxOptions | null,
   ): DynamicModule {
     return {
       module: AppModule,
@@ -244,6 +253,7 @@ class AppModule {
         StripeWebhookController,
         MailgunInboundController,
         BillsMailboxOAuthController,
+        BillsMailboxController,
         ReportsController,
         PeriodReopenController,
         CloseChecklistController,
@@ -275,6 +285,7 @@ class AppModule {
         { provide: STRIPE_REFUNDS, useValue: stripeRefunds },
         { provide: MAILGUN_INBOUND, useValue: mailgunInbound },
         { provide: MAILBOX_OAUTH, useValue: mailboxOAuth },
+        { provide: BILLS_MAILBOX, useValue: billsMailbox },
         TenantTx,
         AuditTrail,
         Authz,
@@ -337,6 +348,7 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
       opts.stripeRefunds ?? null,
       opts.mailgunInbound ?? null,
       opts.mailboxOAuth ?? null,
+      opts.billsMailbox ?? null,
     ),
     {
       logger: ['error', 'warn'],

@@ -103,7 +103,20 @@ export function apiOptionsFromEnv(
   if (inbound) opts.mailgunInbound = inbound;
   const mailbox = mailboxOAuth(env, readFile);
   if (mailbox) opts.mailboxOAuth = mailbox;
+  opts.billsMailbox = { allowPrivateHosts: allowPrivateMailHosts(env) };
   return opts;
+}
+
+/**
+ * LF_MAILBOX_ALLOW_PRIVATE_HOSTS (ADR-0111 rule 2, RQ-0193 F3): `true` lets a company's bills
+ * mailbox be on a private or loopback address (on-premises mail server). Off by default; an
+ * install setting, never a tenant one. Only `true` or `false`.
+ */
+function allowPrivateMailHosts(env: Env): boolean {
+  const raw = env['LF_MAILBOX_ALLOW_PRIVATE_HOSTS'];
+  if (raw === undefined || raw === '' || raw === 'false') return false;
+  if (raw === 'true') return true;
+  throw new ConfigError('LF_MAILBOX_ALLOW_PRIVATE_HOSTS must be true or false');
 }
 
 /**

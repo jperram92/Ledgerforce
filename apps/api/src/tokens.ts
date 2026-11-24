@@ -20,3 +20,5 @@ export const STRIPE_REFUNDS = Symbol('STRIPE_REFUNDS');
 export const MAILGUN_INBOUND = Symbol('MAILGUN_INBOUND');
 /** Bills mailbox OAuth (ADR-0105): install client configuration; null makes the connect routes answer 503. */
 export const MAILBOX_OAUTH = Symbol('MAILBOX_OAUTH');
+/** Bills mailbox connection options (ADR-0111 rule 2): install switch and test hooks; may be null. */
+export const BILLS_MAILBOX = Symbol('BILLS_MAILBOX');
