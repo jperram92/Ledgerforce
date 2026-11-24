@@ -3,7 +3,10 @@
  * authenticated by its Stripe-Signature over the raw body (kept by Nest's `rawBody`) before
  * anything is parsed or read. The connector routes it to its tenant from the signed metadata and
  * posts the receipt there; the Stripe event id is the idempotency key (a redelivery answers 200
- * `duplicate`). 400 for a refused signature, timestamp or body; 503 when not configured or when
+ * `duplicate`). T-0229 (ADR-0112): `refund.updated`, `refund.failed` and `charge.refund.updated`
+ * reverse a recorded Stripe refund that Stripe failed or canceled (GP-053; outcome
+ * `refund_reversed`, then `refund_duplicate`); 503 `stripe_refund_not_postable` when the engine
+ * refuses the reversal. 400 for a refused signature, timestamp or body; 503 when not configured or when
  * the company has no Stripe clearing account (Stripe retries); 200 otherwise, so Stripe stops.
  */
 import {
@@ -77,7 +80,10 @@ export class StripeWebhookController {
     } catch (e) {
       if (e instanceof WebhookSignatureError) throw new BadRequestException({ error: e.reason });
       if (e instanceof StripeWebhookError) {
-        throw new ServiceUnavailableException({ error: 'stripe_not_configured' });
+        // T-0229: a failed refund whose reversal the engine refused is retried by Stripe.
+        throw new ServiceUnavailableException({
+          error: e.code === 'NOT_POSTABLE' ? 'stripe_refund_not_postable' : 'stripe_not_configured',
+        });
       }
       throw e;
     }

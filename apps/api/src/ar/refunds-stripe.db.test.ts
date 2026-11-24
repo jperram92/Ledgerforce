@@ -11,9 +11,11 @@
  * step-up the interceptor did not verify, whatever the route's condition saw (F3).
  * T-0190 (SS-UC11-11): cancel a refused Stripe refund. T-0189 (SS-UC11-12, SS-UC11-13, ADR-0091):
  * stripe-check records a refund Stripe holds; a resend is asked and confirmed by two people.
+ * T-0229 (SS-UC11-22, ADR-0112): a sent refund that Stripe then fails is reversed by the signed
+ * webhook; the refund view shows it cancelled with code REFUND_FAILED_AT_STRIPE.
  */
 import 'reflect-metadata';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
@@ -36,6 +38,7 @@ import {
 import {
   APPROVED_REFUNDS_FIXTURE,
   loadCassette,
+  REFUND_FAILED_FIXTURE,
   REFUND_FOLLOWUPS_FIXTURE,
   seedStripePaidCredit,
   startRecordedStripe,
@@ -76,6 +79,7 @@ let stub: RecordedStripe;
 let stripeDown = false;
 let postingDown = false;
 let foreignRefund = '';
+const webhookSecret = `whsec_${randomBytes(24).toString('hex')}`;
 const cookies = new Map<string, string>();
 const people: Record<string, { id: string; roles: string[] }> = {
   arClerk: { id: randomUUID(), roles: ['ar_clerk'] },
@@ -164,9 +168,10 @@ beforeAll(async () => {
   // T-0189: the follow-ups fixture's interactions (expired, vanished) next to T-0172's.
   const approved = loadCassette(APPROVED_REFUNDS_FIXTURE);
   const followups = loadCassette(REFUND_FOLLOWUPS_FIXTURE);
+  const failed = loadCassette(REFUND_FAILED_FIXTURE);
   stub = await startRecordedStripe({
     ...approved,
-    interactions: [...approved.interactions, ...followups.interactions],
+    interactions: [...approved.interactions, ...followups.interactions, ...failed.interactions],
   });
   f = await createLedgerFixture('01900000-0000-7000-8000-000000017211');
   other = await createLedgerFixture('01900000-0000-7000-8000-000000017212');
@@ -223,6 +228,7 @@ beforeAll(async () => {
     sessions: { clock: { now: () => NOW } },
     documentOutbox,
     postingOutbox,
+    stripeWebhook: { secrets: [webhookSecret], mode: 'test' },
     stripeRefunds: {
       client: new StripeClient({
         secretKey: 'sk_test_dummy',
@@ -1129,5 +1135,82 @@ describe('Security review r10 L3: confirming a resend sends money, so an API tok
     } finally {
       RequireStepUp(300)(ArRefundsController.prototype, 'confirmResend', descriptor);
     }
+  });
+});
+
+describe('SS-UC11-22 T-0229: a sent Stripe refund that Stripe fails afterwards (ADR-0112, GP-053)', () => {
+  it('SS-UC11-22 the signed refund.updated reverses it once (a redelivery is a duplicate) and the refund view shows it cancelled, failed at Stripe', async () => {
+    const credit = await seedCredit(f, 'FailedLater', profiles);
+    const id = randomUUID();
+    const re = `re_${randomBytes(10).toString('hex')}`;
+    const created = await call('PUT', `/ar/refunds/${id}`, 'arClerk', stripeBody(credit.partyId));
+    expect(created.status).toBe(201);
+    const c = (await created.json()) as { refund_no: string };
+    Object.assign(stub.vars, {
+      tenantId: f.tenantId,
+      companyId: f.companyId,
+      lapsedRefundId: id,
+      lapsedRefundNo: c.refund_no,
+      lapsedCreditNoteId: credit.creditNoteId,
+      lapsedCreditNoteNo: credit.creditNoteNo,
+      lapsedPaymentIntentId: credit.paymentIntentId,
+      lapsedStripeRefundId: re,
+    });
+    const approved = await call('POST', `/ar/refunds/${id}/approve?${q()}`, 'approver');
+    const sent = (await approved.json()) as { stripe?: { message?: string } };
+    expect(stub.mismatches).toEqual([]);
+    expect(sent, sent.stripe?.message).toMatchObject({
+      status: 'paid',
+      stripe: { status: 'sent' },
+    });
+
+    const tpl = (
+      JSON.parse(readFileSync(REFUND_FAILED_FIXTURE, 'utf8')) as {
+        events: { name: string; body: unknown }[];
+      }
+    ).events.find((e) => e.name === 'refund-updated-failed');
+    const vars: Record<string, string> = {
+      ...stub.vars,
+      eventId: `evt_${randomBytes(12).toString('hex')}`,
+    };
+    const body = JSON.stringify(tpl?.body).replace(
+      /\{\{(\w+)\}\}/g,
+      (_m, k: string) => vars[k] ?? `{{${k}}}`,
+    );
+    const deliver = () => {
+      const t = String(Math.floor(Date.now() / 1000));
+      const sig = createHmac('sha256', webhookSecret).update(`${t}.${body}`).digest('hex');
+      return fetch(`${api.url}/webhooks/stripe`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'stripe-signature': `t=${t},v1=${sig}` },
+        body,
+      });
+    };
+    const asked = stub.received.length;
+    const first = await deliver();
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ received: true, outcome: 'refund_reversed' });
+    const again = await deliver();
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual({ received: true, outcome: 'refund_duplicate' });
+    expect(stub.received.length).toBe(asked);
+
+    const read = await call('GET', `/ar/refunds/${id}?${q()}`, 'arClerk');
+    expect(await read.json()).toMatchObject({
+      status: 'cancelled',
+      entry_id: null,
+      paid_on: null,
+      stripe: {
+        status: 'failed',
+        code: 'REFUND_FAILED_AT_STRIPE',
+        stripe_refund_id: re,
+        message: expect.stringMatching(
+          new RegExp(
+            `${c.refund_no}.*expired_or_canceled_card|expired_or_canceled_card.*${c.refund_no}`,
+          ),
+        ) as unknown,
+      },
+    });
+    expect(await eventsFor(id)).toContain('ar.refund.stripe_failed');
   });
 });

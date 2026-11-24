@@ -68,6 +68,8 @@ import {
   STRIPE_REFUND_APPROVED,
   STRIPE_REFUND_SEND_HANDLER,
   STRIPE_REFUND_SEND_WINDOW_MS,
+  refundFailedMessage,
+  stripeRefundFailureOf,
   stripeRefundOf,
   stripeRefundToday,
   trySendStripeCustomerRefund,
@@ -281,6 +283,18 @@ async function storedStripeView(
         resend,
       };
     return { status: 'pending', stripe_refund_id: null, message: null, resend };
+  }
+  // T-0229 (ADR-0112): a refund Stripe failed or canceled after it was recorded, then reversed.
+  if (r.status === 'cancelled') {
+    const failure = await stripeRefundFailureOf(trx, companyId, r.refundId);
+    if (failure)
+      return {
+        status: 'failed',
+        stripe_refund_id: failure.stripeRefundId,
+        code: 'REFUND_FAILED_AT_STRIPE',
+        message: refundFailedMessage({ refundNo: r.refundNo, amount: r.amount, failure }),
+        resend: null,
+      };
   }
   return { status: 'not_sent', stripe_refund_id: null, message: null, resend: null };
 }

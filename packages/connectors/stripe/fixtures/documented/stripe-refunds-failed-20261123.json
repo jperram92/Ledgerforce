@@ -1,16 +1,16 @@
 {
-  "source": "Built for T-0229 (RQ-0194) from the Refund object and the RefundUpdatedEvent, RefundFailedEvent and ChargeRefundUpdatedEvent types of the official stripe@23.1.0 type definitions (API version 2026-10-28.endive: Refund.status pending | requires_action | succeeded | failed | canceled, failure_reason, failure_balance_transaction; event data.object = Refund, previous_attributes), in the shape of the T-0172/T-0189 refund fixtures (RQ-0163, RQ-0173). Not recorded from a live account: no Stripe key or network was available. 'interactions' answer the sends that record the refunds later failed ('failed': pending, then failed; 'canceled': requires_action, then canceled) and the new refund of the reopened credit ('again', on the same payment); no other create is answered. 'events' are webhook bodies the test signs with a per-run secret; {{eventId}} is set per delivery. The events' created time 2026-11-26T22:00Z is 2026-11-27 in Sydney.",
+  "source": "Built for T-0229 (RQ-0194) from the Refund object and the RefundUpdatedEvent, RefundFailedEvent and ChargeRefundUpdatedEvent types of the official stripe@23.1.0 type definitions (API version 2026-10-28.endive: Refund.status pending | requires_action | succeeded | failed | canceled, failure_reason, failure_balance_transaction; event data.object = Refund, previous_attributes), in the shape of the T-0172/T-0189 refund fixtures (RQ-0163, RQ-0173). Not recorded from a live account: no Stripe key or network was available. 'interactions' answer the sends that record the refunds later failed ('lapsed': pending, then failed; 'withdrawn': requires_action, then canceled; prefixes distinct from the T-0189 fixture's so the two can share one stub) and the new refund of the reopened credit ('again', on the same payment); no other create is answered. 'events' are webhook bodies the test signs with a per-run secret; {{eventId}} is set per delivery. The events' created time 2026-11-26T22:00Z is 2026-11-27 in Sydney.",
   "apiVersion": "2026-10-28.endive",
   "accessed": "2026-11-23",
   "placeholders": "{{name}} is replaced by the test before matching (ids generated at run time). `times` limits how often an interaction answers.",
   "interactions": [
     {
-      "name": "list-refunds-failed-before-send",
+      "name": "list-refunds-lapsed-before-send",
       "request": {
         "method": "GET",
         "path": "/v1/refunds",
         "form": {
-          "payment_intent": "{{failedPaymentIntentId}}",
+          "payment_intent": "{{lapsedPaymentIntentId}}",
           "limit": "100"
         }
       },
@@ -26,27 +26,27 @@
       "times": 1
     },
     {
-      "name": "refund-document-failed-pending",
+      "name": "refund-document-lapsed-pending",
       "request": {
         "method": "POST",
         "path": "/v1/refunds",
-        "idempotencyKey": "lf-refund-v2-{{failedRefundId}}",
+        "idempotencyKey": "lf-refund-v2-{{lapsedRefundId}}",
         "form": {
-          "payment_intent": "{{failedPaymentIntentId}}",
+          "payment_intent": "{{lapsedPaymentIntentId}}",
           "amount": "22000",
           "reason": "requested_by_customer",
           "metadata[lf_tenant_id]": "{{tenantId}}",
           "metadata[lf_company_id]": "{{companyId}}",
-          "metadata[lf_refund_id]": "{{failedRefundId}}",
-          "metadata[lf_refund_no]": "{{failedRefundNo}}",
-          "metadata[lf_credit_note_id]": "{{failedCreditNoteId}}",
-          "metadata[lf_credit_note_no]": "{{failedCreditNoteNo}}"
+          "metadata[lf_refund_id]": "{{lapsedRefundId}}",
+          "metadata[lf_refund_no]": "{{lapsedRefundNo}}",
+          "metadata[lf_credit_note_id]": "{{lapsedCreditNoteId}}",
+          "metadata[lf_credit_note_no]": "{{lapsedCreditNoteNo}}"
         }
       },
       "response": {
         "status": 200,
         "body": {
-          "id": "{{failedStripeRefundId}}",
+          "id": "{{lapsedStripeRefundId}}",
           "object": "refund",
           "amount": 22000,
           "balance_transaction": "txn_1SR0229FailedSend",
@@ -56,12 +56,12 @@
           "metadata": {
             "lf_tenant_id": "{{tenantId}}",
             "lf_company_id": "{{companyId}}",
-            "lf_refund_id": "{{failedRefundId}}",
-            "lf_refund_no": "{{failedRefundNo}}",
-            "lf_credit_note_id": "{{failedCreditNoteId}}",
-            "lf_credit_note_no": "{{failedCreditNoteNo}}"
+            "lf_refund_id": "{{lapsedRefundId}}",
+            "lf_refund_no": "{{lapsedRefundNo}}",
+            "lf_credit_note_id": "{{lapsedCreditNoteId}}",
+            "lf_credit_note_no": "{{lapsedCreditNoteNo}}"
           },
-          "payment_intent": "{{failedPaymentIntentId}}",
+          "payment_intent": "{{lapsedPaymentIntentId}}",
           "reason": "requested_by_customer",
           "receipt_number": null,
           "status": "pending"
@@ -69,12 +69,12 @@
       }
     },
     {
-      "name": "list-refunds-failed-after",
+      "name": "list-refunds-lapsed-after",
       "request": {
         "method": "GET",
         "path": "/v1/refunds",
         "form": {
-          "payment_intent": "{{failedPaymentIntentId}}",
+          "payment_intent": "{{lapsedPaymentIntentId}}",
           "limit": "100"
         }
       },
@@ -84,7 +84,7 @@
           "object": "list",
           "data": [
             {
-              "id": "{{failedStripeRefundId}}",
+              "id": "{{lapsedStripeRefundId}}",
               "object": "refund",
               "amount": 22000,
               "balance_transaction": "txn_1SR0229FailedSend",
@@ -94,12 +94,12 @@
               "metadata": {
                 "lf_tenant_id": "{{tenantId}}",
                 "lf_company_id": "{{companyId}}",
-                "lf_refund_id": "{{failedRefundId}}",
-                "lf_refund_no": "{{failedRefundNo}}",
-                "lf_credit_note_id": "{{failedCreditNoteId}}",
-                "lf_credit_note_no": "{{failedCreditNoteNo}}"
+                "lf_refund_id": "{{lapsedRefundId}}",
+                "lf_refund_no": "{{lapsedRefundNo}}",
+                "lf_credit_note_id": "{{lapsedCreditNoteId}}",
+                "lf_credit_note_no": "{{lapsedCreditNoteNo}}"
               },
-              "payment_intent": "{{failedPaymentIntentId}}",
+              "payment_intent": "{{lapsedPaymentIntentId}}",
               "reason": "requested_by_customer",
               "receipt_number": null,
               "status": "failed",
@@ -119,7 +119,7 @@
         "path": "/v1/refunds",
         "idempotencyKey": "lf-refund-v2-{{againRefundId}}",
         "form": {
-          "payment_intent": "{{failedPaymentIntentId}}",
+          "payment_intent": "{{lapsedPaymentIntentId}}",
           "amount": "22000",
           "reason": "requested_by_customer",
           "metadata[lf_tenant_id]": "{{tenantId}}",
@@ -148,7 +148,7 @@
             "lf_credit_note_id": "{{againCreditNoteId}}",
             "lf_credit_note_no": "{{againCreditNoteNo}}"
           },
-          "payment_intent": "{{failedPaymentIntentId}}",
+          "payment_intent": "{{lapsedPaymentIntentId}}",
           "reason": "requested_by_customer",
           "receipt_number": null,
           "status": "succeeded"
@@ -156,12 +156,12 @@
       }
     },
     {
-      "name": "list-refunds-canceled-before-send",
+      "name": "list-refunds-withdrawn-before-send",
       "request": {
         "method": "GET",
         "path": "/v1/refunds",
         "form": {
-          "payment_intent": "{{canceledPaymentIntentId}}",
+          "payment_intent": "{{withdrawnPaymentIntentId}}",
           "limit": "100"
         }
       },
@@ -177,27 +177,27 @@
       "times": 1
     },
     {
-      "name": "refund-document-canceled-requires-action",
+      "name": "refund-document-withdrawn-requires-action",
       "request": {
         "method": "POST",
         "path": "/v1/refunds",
-        "idempotencyKey": "lf-refund-v2-{{canceledRefundId}}",
+        "idempotencyKey": "lf-refund-v2-{{withdrawnRefundId}}",
         "form": {
-          "payment_intent": "{{canceledPaymentIntentId}}",
+          "payment_intent": "{{withdrawnPaymentIntentId}}",
           "amount": "22000",
           "reason": "requested_by_customer",
           "metadata[lf_tenant_id]": "{{tenantId}}",
           "metadata[lf_company_id]": "{{companyId}}",
-          "metadata[lf_refund_id]": "{{canceledRefundId}}",
-          "metadata[lf_refund_no]": "{{canceledRefundNo}}",
-          "metadata[lf_credit_note_id]": "{{canceledCreditNoteId}}",
-          "metadata[lf_credit_note_no]": "{{canceledCreditNoteNo}}"
+          "metadata[lf_refund_id]": "{{withdrawnRefundId}}",
+          "metadata[lf_refund_no]": "{{withdrawnRefundNo}}",
+          "metadata[lf_credit_note_id]": "{{withdrawnCreditNoteId}}",
+          "metadata[lf_credit_note_no]": "{{withdrawnCreditNoteNo}}"
         }
       },
       "response": {
         "status": 200,
         "body": {
-          "id": "{{canceledStripeRefundId}}",
+          "id": "{{withdrawnStripeRefundId}}",
           "object": "refund",
           "amount": 22000,
           "balance_transaction": "txn_1SR0229CanceledSend",
@@ -207,12 +207,12 @@
           "metadata": {
             "lf_tenant_id": "{{tenantId}}",
             "lf_company_id": "{{companyId}}",
-            "lf_refund_id": "{{canceledRefundId}}",
-            "lf_refund_no": "{{canceledRefundNo}}",
-            "lf_credit_note_id": "{{canceledCreditNoteId}}",
-            "lf_credit_note_no": "{{canceledCreditNoteNo}}"
+            "lf_refund_id": "{{withdrawnRefundId}}",
+            "lf_refund_no": "{{withdrawnRefundNo}}",
+            "lf_credit_note_id": "{{withdrawnCreditNoteId}}",
+            "lf_credit_note_no": "{{withdrawnCreditNoteNo}}"
           },
-          "payment_intent": "{{canceledPaymentIntentId}}",
+          "payment_intent": "{{withdrawnPaymentIntentId}}",
           "reason": "requested_by_customer",
           "receipt_number": null,
           "status": "requires_action"
@@ -230,7 +230,7 @@
         "created": 1795730400,
         "data": {
           "object": {
-            "id": "{{failedStripeRefundId}}",
+            "id": "{{lapsedStripeRefundId}}",
             "object": "refund",
             "amount": 22000,
             "balance_transaction": "txn_1SR0229FailedSend",
@@ -240,12 +240,12 @@
             "metadata": {
               "lf_tenant_id": "{{tenantId}}",
               "lf_company_id": "{{companyId}}",
-              "lf_refund_id": "{{failedRefundId}}",
-              "lf_refund_no": "{{failedRefundNo}}",
-              "lf_credit_note_id": "{{failedCreditNoteId}}",
-              "lf_credit_note_no": "{{failedCreditNoteNo}}"
+              "lf_refund_id": "{{lapsedRefundId}}",
+              "lf_refund_no": "{{lapsedRefundNo}}",
+              "lf_credit_note_id": "{{lapsedCreditNoteId}}",
+              "lf_credit_note_no": "{{lapsedCreditNoteNo}}"
             },
-            "payment_intent": "{{failedPaymentIntentId}}",
+            "payment_intent": "{{lapsedPaymentIntentId}}",
             "reason": "requested_by_customer",
             "receipt_number": null,
             "status": "failed",
@@ -274,7 +274,7 @@
         "created": 1795730400,
         "data": {
           "object": {
-            "id": "{{failedStripeRefundId}}",
+            "id": "{{lapsedStripeRefundId}}",
             "object": "refund",
             "amount": 22000,
             "balance_transaction": "txn_1SR0229FailedSend",
@@ -284,12 +284,12 @@
             "metadata": {
               "lf_tenant_id": "{{tenantId}}",
               "lf_company_id": "{{companyId}}",
-              "lf_refund_id": "{{failedRefundId}}",
-              "lf_refund_no": "{{failedRefundNo}}",
-              "lf_credit_note_id": "{{failedCreditNoteId}}",
-              "lf_credit_note_no": "{{failedCreditNoteNo}}"
+              "lf_refund_id": "{{lapsedRefundId}}",
+              "lf_refund_no": "{{lapsedRefundNo}}",
+              "lf_credit_note_id": "{{lapsedCreditNoteId}}",
+              "lf_credit_note_no": "{{lapsedCreditNoteNo}}"
             },
-            "payment_intent": "{{failedPaymentIntentId}}",
+            "payment_intent": "{{lapsedPaymentIntentId}}",
             "reason": "requested_by_customer",
             "receipt_number": null,
             "status": "failed",
@@ -318,7 +318,7 @@
         "created": 1795730400,
         "data": {
           "object": {
-            "id": "{{failedStripeRefundId}}",
+            "id": "{{lapsedStripeRefundId}}",
             "object": "refund",
             "amount": 22000,
             "balance_transaction": "txn_1SR0229FailedSend",
@@ -328,12 +328,12 @@
             "metadata": {
               "lf_tenant_id": "{{tenantId}}",
               "lf_company_id": "{{companyId}}",
-              "lf_refund_id": "{{failedRefundId}}",
-              "lf_refund_no": "{{failedRefundNo}}",
-              "lf_credit_note_id": "{{failedCreditNoteId}}",
-              "lf_credit_note_no": "{{failedCreditNoteNo}}"
+              "lf_refund_id": "{{lapsedRefundId}}",
+              "lf_refund_no": "{{lapsedRefundNo}}",
+              "lf_credit_note_id": "{{lapsedCreditNoteId}}",
+              "lf_credit_note_no": "{{lapsedCreditNoteNo}}"
             },
-            "payment_intent": "{{failedPaymentIntentId}}",
+            "payment_intent": "{{lapsedPaymentIntentId}}",
             "reason": "requested_by_customer",
             "receipt_number": null,
             "status": "failed",
@@ -362,7 +362,7 @@
         "created": 1795730400,
         "data": {
           "object": {
-            "id": "{{canceledStripeRefundId}}",
+            "id": "{{withdrawnStripeRefundId}}",
             "object": "refund",
             "amount": 22000,
             "balance_transaction": "txn_1SR0229CanceledSend",
@@ -372,12 +372,12 @@
             "metadata": {
               "lf_tenant_id": "{{tenantId}}",
               "lf_company_id": "{{companyId}}",
-              "lf_refund_id": "{{canceledRefundId}}",
-              "lf_refund_no": "{{canceledRefundNo}}",
-              "lf_credit_note_id": "{{canceledCreditNoteId}}",
-              "lf_credit_note_no": "{{canceledCreditNoteNo}}"
+              "lf_refund_id": "{{withdrawnRefundId}}",
+              "lf_refund_no": "{{withdrawnRefundNo}}",
+              "lf_credit_note_id": "{{withdrawnCreditNoteId}}",
+              "lf_credit_note_no": "{{withdrawnCreditNoteNo}}"
             },
-            "payment_intent": "{{canceledPaymentIntentId}}",
+            "payment_intent": "{{withdrawnPaymentIntentId}}",
             "reason": "requested_by_customer",
             "receipt_number": null,
             "status": "succeeded"
@@ -404,7 +404,7 @@
         "created": 1795730400,
         "data": {
           "object": {
-            "id": "{{canceledStripeRefundId}}",
+            "id": "{{withdrawnStripeRefundId}}",
             "object": "refund",
             "amount": 22000,
             "balance_transaction": "txn_1SR0229CanceledSend",
@@ -414,12 +414,12 @@
             "metadata": {
               "lf_tenant_id": "{{tenantId}}",
               "lf_company_id": "{{companyId}}",
-              "lf_refund_id": "{{canceledRefundId}}",
-              "lf_refund_no": "{{canceledRefundNo}}",
-              "lf_credit_note_id": "{{canceledCreditNoteId}}",
-              "lf_credit_note_no": "{{canceledCreditNoteNo}}"
+              "lf_refund_id": "{{withdrawnRefundId}}",
+              "lf_refund_no": "{{withdrawnRefundNo}}",
+              "lf_credit_note_id": "{{withdrawnCreditNoteId}}",
+              "lf_credit_note_no": "{{withdrawnCreditNoteNo}}"
             },
-            "payment_intent": "{{canceledPaymentIntentId}}",
+            "payment_intent": "{{withdrawnPaymentIntentId}}",
             "reason": "requested_by_customer",
             "receipt_number": null,
             "status": "canceled"

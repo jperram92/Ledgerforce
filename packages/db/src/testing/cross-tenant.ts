@@ -355,6 +355,13 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     stripe_status: () => 'succeeded',
     idempotency_key: () => `lf-refund-v1-${randomBytes(6).toString('hex')}`,
   },
+  // T-0229 (migration 0084, ADR-0112): a recorded Stripe refund that Stripe failed.
+  'app.stripe_refund_failure': {
+    event_id: () => `evt_${randomBytes(6).toString('hex')}`,
+    event_type: () => 'refund.updated',
+    stripe_status: () => 'failed',
+    failure_reason: () => 'declined',
+  },
   // T-0078: a completed close checklist step (step and period status are CHECK-constrained, 0061).
   'app.close_checklist_step': { step: () => 'ar_lock', period_status: () => 'ar_locked' },
   // T-0123: a setup wizard completion record (step 1–10 and outcome are CHECK-constrained, 0065).

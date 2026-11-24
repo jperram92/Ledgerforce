@@ -211,7 +211,7 @@ describe('SS-UC11-21 a recorded Stripe refund that Stripe fails is reversed once
     failedCredit = await seedCredit('Failed');
     const clearing = f.acct['1210'] ?? '';
     const clearingBefore = await balanceOf(clearing);
-    const sent = await paidStripeRefund('failed', failedCredit, failedRe);
+    const sent = await paidStripeRefund('lapsed', failedCredit, failedRe);
     expect(sent).toMatchObject({ stripeRefundId: failedRe, replayed: false });
     expect(sent.refund).toMatchObject({ status: 'paid', paidOn: '2026-11-24' });
     const held = await f.inTenant((trx) => customerCredit(trx, f.companyId, failedCredit.partyId));
@@ -420,7 +420,7 @@ describe('SS-UC11-23 the refund-status webhook acts only on a verified, matching
   it('SS-UC11-23 bad signature, live status, unknown/foreign refund, wrong amount, other mode: nothing changes; the guard refuses a cancel without a failure; canceled is then reversed', async () => {
     const credit = await seedCredit('Canceled');
     const re = `re_${randomBytes(10).toString('hex')}`;
-    const sent = await paidStripeRefund('canceled', credit, re);
+    const sent = await paidStripeRefund('withdrawn', credit, re);
     const asked = stub.received.length;
 
     // The database refuses paid → cancelled without a recorded failure (lf_app).
