@@ -1,0 +1,8 @@
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44421
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  03:04:23
+   Duration  12.77s (transform 5.19s, setup 0ms, import 6.18s, tests 2.50s, environment 0ms)
+

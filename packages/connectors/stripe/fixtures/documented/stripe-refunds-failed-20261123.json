@@ -1,0 +1,441 @@
+{
+  "source": "Built for T-0229 (RQ-0194) from the Refund object and the RefundUpdatedEvent, RefundFailedEvent and ChargeRefundUpdatedEvent types of the official stripe@23.1.0 type definitions (API version 2026-10-28.endive: Refund.status pending | requires_action | succeeded | failed | canceled, failure_reason, failure_balance_transaction; event data.object = Refund, previous_attributes), in the shape of the T-0172/T-0189 refund fixtures (RQ-0163, RQ-0173). Not recorded from a live account: no Stripe key or network was available. 'interactions' answer the sends that record the refunds later failed ('failed': pending, then failed; 'canceled': requires_action, then canceled) and the new refund of the reopened credit ('again', on the same payment); no other create is answered. 'events' are webhook bodies the test signs with a per-run secret; {{eventId}} is set per delivery. The events' created time 2026-11-26T22:00Z is 2026-11-27 in Sydney.",
+  "apiVersion": "2026-10-28.endive",
+  "accessed": "2026-11-23",
+  "placeholders": "{{name}} is replaced by the test before matching (ids generated at run time). `times` limits how often an interaction answers.",
+  "interactions": [
+    {
+      "name": "list-refunds-failed-before-send",
+      "request": {
+        "method": "GET",
+        "path": "/v1/refunds",
+        "form": {
+          "payment_intent": "{{failedPaymentIntentId}}",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [],
+          "has_more": false,
+          "url": "/v1/refunds"
+        }
+      },
+      "times": 1
+    },
+    {
+      "name": "refund-document-failed-pending",
+      "request": {
+        "method": "POST",
+        "path": "/v1/refunds",
+        "idempotencyKey": "lf-refund-v2-{{failedRefundId}}",
+        "form": {
+          "payment_intent": "{{failedPaymentIntentId}}",
+          "amount": "22000",
+          "reason": "requested_by_customer",
+          "metadata[lf_tenant_id]": "{{tenantId}}",
+          "metadata[lf_company_id]": "{{companyId}}",
+          "metadata[lf_refund_id]": "{{failedRefundId}}",
+          "metadata[lf_refund_no]": "{{failedRefundNo}}",
+          "metadata[lf_credit_note_id]": "{{failedCreditNoteId}}",
+          "metadata[lf_credit_note_no]": "{{failedCreditNoteNo}}"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "{{failedStripeRefundId}}",
+          "object": "refund",
+          "amount": 22000,
+          "balance_transaction": "txn_1SR0229FailedSend",
+          "charge": "ch_1SR0229Failed",
+          "created": 1795478400,
+          "currency": "aud",
+          "metadata": {
+            "lf_tenant_id": "{{tenantId}}",
+            "lf_company_id": "{{companyId}}",
+            "lf_refund_id": "{{failedRefundId}}",
+            "lf_refund_no": "{{failedRefundNo}}",
+            "lf_credit_note_id": "{{failedCreditNoteId}}",
+            "lf_credit_note_no": "{{failedCreditNoteNo}}"
+          },
+          "payment_intent": "{{failedPaymentIntentId}}",
+          "reason": "requested_by_customer",
+          "receipt_number": null,
+          "status": "pending"
+        }
+      }
+    },
+    {
+      "name": "list-refunds-failed-after",
+      "request": {
+        "method": "GET",
+        "path": "/v1/refunds",
+        "form": {
+          "payment_intent": "{{failedPaymentIntentId}}",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "{{failedStripeRefundId}}",
+              "object": "refund",
+              "amount": 22000,
+              "balance_transaction": "txn_1SR0229FailedSend",
+              "charge": "ch_1SR0229Failed",
+              "created": 1795478400,
+              "currency": "aud",
+              "metadata": {
+                "lf_tenant_id": "{{tenantId}}",
+                "lf_company_id": "{{companyId}}",
+                "lf_refund_id": "{{failedRefundId}}",
+                "lf_refund_no": "{{failedRefundNo}}",
+                "lf_credit_note_id": "{{failedCreditNoteId}}",
+                "lf_credit_note_no": "{{failedCreditNoteNo}}"
+              },
+              "payment_intent": "{{failedPaymentIntentId}}",
+              "reason": "requested_by_customer",
+              "receipt_number": null,
+              "status": "failed",
+              "failure_reason": "expired_or_canceled_card",
+              "failure_balance_transaction": "txn_1SR0229FailedBack"
+            }
+          ],
+          "has_more": false,
+          "url": "/v1/refunds"
+        }
+      }
+    },
+    {
+      "name": "refund-document-again-succeeded",
+      "request": {
+        "method": "POST",
+        "path": "/v1/refunds",
+        "idempotencyKey": "lf-refund-v2-{{againRefundId}}",
+        "form": {
+          "payment_intent": "{{failedPaymentIntentId}}",
+          "amount": "22000",
+          "reason": "requested_by_customer",
+          "metadata[lf_tenant_id]": "{{tenantId}}",
+          "metadata[lf_company_id]": "{{companyId}}",
+          "metadata[lf_refund_id]": "{{againRefundId}}",
+          "metadata[lf_refund_no]": "{{againRefundNo}}",
+          "metadata[lf_credit_note_id]": "{{againCreditNoteId}}",
+          "metadata[lf_credit_note_no]": "{{againCreditNoteNo}}"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "{{againStripeRefundId}}",
+          "object": "refund",
+          "amount": 22000,
+          "balance_transaction": "txn_1SR0229AgainSend",
+          "charge": "ch_1SR0229Again",
+          "created": 1795750000,
+          "currency": "aud",
+          "metadata": {
+            "lf_tenant_id": "{{tenantId}}",
+            "lf_company_id": "{{companyId}}",
+            "lf_refund_id": "{{againRefundId}}",
+            "lf_refund_no": "{{againRefundNo}}",
+            "lf_credit_note_id": "{{againCreditNoteId}}",
+            "lf_credit_note_no": "{{againCreditNoteNo}}"
+          },
+          "payment_intent": "{{failedPaymentIntentId}}",
+          "reason": "requested_by_customer",
+          "receipt_number": null,
+          "status": "succeeded"
+        }
+      }
+    },
+    {
+      "name": "list-refunds-canceled-before-send",
+      "request": {
+        "method": "GET",
+        "path": "/v1/refunds",
+        "form": {
+          "payment_intent": "{{canceledPaymentIntentId}}",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [],
+          "has_more": false,
+          "url": "/v1/refunds"
+        }
+      },
+      "times": 1
+    },
+    {
+      "name": "refund-document-canceled-requires-action",
+      "request": {
+        "method": "POST",
+        "path": "/v1/refunds",
+        "idempotencyKey": "lf-refund-v2-{{canceledRefundId}}",
+        "form": {
+          "payment_intent": "{{canceledPaymentIntentId}}",
+          "amount": "22000",
+          "reason": "requested_by_customer",
+          "metadata[lf_tenant_id]": "{{tenantId}}",
+          "metadata[lf_company_id]": "{{companyId}}",
+          "metadata[lf_refund_id]": "{{canceledRefundId}}",
+          "metadata[lf_refund_no]": "{{canceledRefundNo}}",
+          "metadata[lf_credit_note_id]": "{{canceledCreditNoteId}}",
+          "metadata[lf_credit_note_no]": "{{canceledCreditNoteNo}}"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "{{canceledStripeRefundId}}",
+          "object": "refund",
+          "amount": 22000,
+          "balance_transaction": "txn_1SR0229CanceledSend",
+          "charge": "ch_1SR0229Canceled",
+          "created": 1795478400,
+          "currency": "aud",
+          "metadata": {
+            "lf_tenant_id": "{{tenantId}}",
+            "lf_company_id": "{{companyId}}",
+            "lf_refund_id": "{{canceledRefundId}}",
+            "lf_refund_no": "{{canceledRefundNo}}",
+            "lf_credit_note_id": "{{canceledCreditNoteId}}",
+            "lf_credit_note_no": "{{canceledCreditNoteNo}}"
+          },
+          "payment_intent": "{{canceledPaymentIntentId}}",
+          "reason": "requested_by_customer",
+          "receipt_number": null,
+          "status": "requires_action"
+        }
+      }
+    }
+  ],
+  "events": [
+    {
+      "name": "refund-updated-failed",
+      "body": {
+        "id": "{{eventId}}",
+        "object": "event",
+        "api_version": "2026-10-28.endive",
+        "created": 1795730400,
+        "data": {
+          "object": {
+            "id": "{{failedStripeRefundId}}",
+            "object": "refund",
+            "amount": 22000,
+            "balance_transaction": "txn_1SR0229FailedSend",
+            "charge": "ch_1SR0229Failed",
+            "created": 1795478400,
+            "currency": "aud",
+            "metadata": {
+              "lf_tenant_id": "{{tenantId}}",
+              "lf_company_id": "{{companyId}}",
+              "lf_refund_id": "{{failedRefundId}}",
+              "lf_refund_no": "{{failedRefundNo}}",
+              "lf_credit_note_id": "{{failedCreditNoteId}}",
+              "lf_credit_note_no": "{{failedCreditNoteNo}}"
+            },
+            "payment_intent": "{{failedPaymentIntentId}}",
+            "reason": "requested_by_customer",
+            "receipt_number": null,
+            "status": "failed",
+            "failure_reason": "expired_or_canceled_card",
+            "failure_balance_transaction": "txn_1SR0229FailedBack"
+          },
+          "previous_attributes": {
+            "status": "pending"
+          }
+        },
+        "livemode": false,
+        "pending_webhooks": 1,
+        "request": {
+          "id": null,
+          "idempotency_key": null
+        },
+        "type": "refund.updated"
+      }
+    },
+    {
+      "name": "refund-failed",
+      "body": {
+        "id": "{{eventId}}",
+        "object": "event",
+        "api_version": "2026-10-28.endive",
+        "created": 1795730400,
+        "data": {
+          "object": {
+            "id": "{{failedStripeRefundId}}",
+            "object": "refund",
+            "amount": 22000,
+            "balance_transaction": "txn_1SR0229FailedSend",
+            "charge": "ch_1SR0229Failed",
+            "created": 1795478400,
+            "currency": "aud",
+            "metadata": {
+              "lf_tenant_id": "{{tenantId}}",
+              "lf_company_id": "{{companyId}}",
+              "lf_refund_id": "{{failedRefundId}}",
+              "lf_refund_no": "{{failedRefundNo}}",
+              "lf_credit_note_id": "{{failedCreditNoteId}}",
+              "lf_credit_note_no": "{{failedCreditNoteNo}}"
+            },
+            "payment_intent": "{{failedPaymentIntentId}}",
+            "reason": "requested_by_customer",
+            "receipt_number": null,
+            "status": "failed",
+            "failure_reason": "expired_or_canceled_card",
+            "failure_balance_transaction": "txn_1SR0229FailedBack"
+          },
+          "previous_attributes": {
+            "status": "pending"
+          }
+        },
+        "livemode": false,
+        "pending_webhooks": 1,
+        "request": {
+          "id": null,
+          "idempotency_key": null
+        },
+        "type": "refund.failed"
+      }
+    },
+    {
+      "name": "charge-refund-updated-failed",
+      "body": {
+        "id": "{{eventId}}",
+        "object": "event",
+        "api_version": "2026-10-28.endive",
+        "created": 1795730400,
+        "data": {
+          "object": {
+            "id": "{{failedStripeRefundId}}",
+            "object": "refund",
+            "amount": 22000,
+            "balance_transaction": "txn_1SR0229FailedSend",
+            "charge": "ch_1SR0229Failed",
+            "created": 1795478400,
+            "currency": "aud",
+            "metadata": {
+              "lf_tenant_id": "{{tenantId}}",
+              "lf_company_id": "{{companyId}}",
+              "lf_refund_id": "{{failedRefundId}}",
+              "lf_refund_no": "{{failedRefundNo}}",
+              "lf_credit_note_id": "{{failedCreditNoteId}}",
+              "lf_credit_note_no": "{{failedCreditNoteNo}}"
+            },
+            "payment_intent": "{{failedPaymentIntentId}}",
+            "reason": "requested_by_customer",
+            "receipt_number": null,
+            "status": "failed",
+            "failure_reason": "expired_or_canceled_card",
+            "failure_balance_transaction": "txn_1SR0229FailedBack"
+          },
+          "previous_attributes": {
+            "status": "pending"
+          }
+        },
+        "livemode": false,
+        "pending_webhooks": 1,
+        "request": {
+          "id": null,
+          "idempotency_key": null
+        },
+        "type": "charge.refund.updated"
+      }
+    },
+    {
+      "name": "refund-updated-canceled-live",
+      "body": {
+        "id": "{{eventId}}",
+        "object": "event",
+        "api_version": "2026-10-28.endive",
+        "created": 1795730400,
+        "data": {
+          "object": {
+            "id": "{{canceledStripeRefundId}}",
+            "object": "refund",
+            "amount": 22000,
+            "balance_transaction": "txn_1SR0229CanceledSend",
+            "charge": "ch_1SR0229Canceled",
+            "created": 1795478400,
+            "currency": "aud",
+            "metadata": {
+              "lf_tenant_id": "{{tenantId}}",
+              "lf_company_id": "{{companyId}}",
+              "lf_refund_id": "{{canceledRefundId}}",
+              "lf_refund_no": "{{canceledRefundNo}}",
+              "lf_credit_note_id": "{{canceledCreditNoteId}}",
+              "lf_credit_note_no": "{{canceledCreditNoteNo}}"
+            },
+            "payment_intent": "{{canceledPaymentIntentId}}",
+            "reason": "requested_by_customer",
+            "receipt_number": null,
+            "status": "succeeded"
+          },
+          "previous_attributes": {
+            "status": "requires_action"
+          }
+        },
+        "livemode": false,
+        "pending_webhooks": 1,
+        "request": {
+          "id": null,
+          "idempotency_key": null
+        },
+        "type": "refund.updated"
+      }
+    },
+    {
+      "name": "refund-updated-canceled",
+      "body": {
+        "id": "{{eventId}}",
+        "object": "event",
+        "api_version": "2026-10-28.endive",
+        "created": 1795730400,
+        "data": {
+          "object": {
+            "id": "{{canceledStripeRefundId}}",
+            "object": "refund",
+            "amount": 22000,
+            "balance_transaction": "txn_1SR0229CanceledSend",
+            "charge": "ch_1SR0229Canceled",
+            "created": 1795478400,
+            "currency": "aud",
+            "metadata": {
+              "lf_tenant_id": "{{tenantId}}",
+              "lf_company_id": "{{companyId}}",
+              "lf_refund_id": "{{canceledRefundId}}",
+              "lf_refund_no": "{{canceledRefundNo}}",
+              "lf_credit_note_id": "{{canceledCreditNoteId}}",
+              "lf_credit_note_no": "{{canceledCreditNoteNo}}"
+            },
+            "payment_intent": "{{canceledPaymentIntentId}}",
+            "reason": "requested_by_customer",
+            "receipt_number": null,
+            "status": "canceled"
+          },
+          "previous_attributes": {
+            "status": "requires_action"
+          }
+        },
+        "livemode": false,
+        "pending_webhooks": 1,
+        "request": {
+          "id": null,
+          "idempotency_key": null
+        },
+        "type": "refund.updated"
+      }
+    }
+  ]
+}

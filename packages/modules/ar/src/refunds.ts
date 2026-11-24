@@ -436,6 +436,34 @@ export async function markCustomerRefundPaid(
 }
 
 /**
+ * A paid Stripe refund that Stripe failed or canceled afterwards (T-0229, ADR-0112, GP-053): the
+ * document moves paid → cancelled, entry and paid date cleared, so it no longer counts and the
+ * credit (restored by the connector's reversal) can be refunded through a new document under the
+ * normal approval. Only the Stripe connector calls this, after it recorded the failure and reversed
+ * `entryId`; the 0084 guard refuses the move otherwise. Returns the document as it was before.
+ */
+export async function markCustomerRefundFailed(
+  trx: Trx,
+  c: { companyId: string; refundId: string; entryId: string },
+): Promise<CustomerRefundView> {
+  const companyId = c.companyId.toLowerCase();
+  const r = await getCustomerRefund(trx, companyId, c.refundId);
+  if (r.status !== 'paid' || r.method !== 'stripe' || r.entryId !== c.entryId.toLowerCase()) {
+    throw new RefundError(
+      'NOT_CANCELLABLE',
+      `refund ${r.refundNo} is ${r.status} (${r.method}); only a paid Stripe refund whose entry was reversed is cancelled after a failure at Stripe`,
+    );
+  }
+  await trx
+    .updateTable('app.customer_refund')
+    .set({ status: 'cancelled', entry_id: null, paid_on: null, updated_at: sql`clock_timestamp()` })
+    .where('company_id', '=', companyId)
+    .where('id', '=', r.refundId)
+    .execute();
+  return r;
+}
+
+/**
  * The Stripe connector's lookup for a cancel (T-0190, RQ-0173): the id of a live refund Stripe
  * holds for this refund document, or null. Throws when Stripe cannot be asked (fail closed).
  */

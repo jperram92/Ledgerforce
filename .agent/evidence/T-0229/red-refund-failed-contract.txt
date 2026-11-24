@@ -1,0 +1,19 @@
+     × SS-UC11-21 refund.updated → failed reverses the GP-006 Stripe entry, restores clearing and AR, reopens the credit; replays and the sibling events are duplicates 326ms
+     × SS-UC11-22 the document is cancelled with its failure, reversal and audit row; a new refund is approved by another person and sent once 2ms
+     × SS-UC11-23 bad signature, live status, unknown/foreign refund, wrong amount, other mode: nothing changes; the guard refuses a cancel without a failure; canceled is then reversed 172ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |db| packages/connectors/stripe/src/stripe-refund-failed.contract.db.test.ts > SS-UC11-21 a recorded Stripe refund that Stripe fails is reversed once (GP-053) and the credit reopens > SS-UC11-21 refund.updated → failed reverses the GP-006 Stripe entry, restores clearing and AR, reopens the credit; replays and the sibling events are duplicates
+AssertionError: expected { kind: 'ignored', …(2) } to match object { kind: 'refund_reversed', …(5) }
+- Expected
++ Received
+ FAIL  |db| packages/connectors/stripe/src/stripe-refund-failed.contract.db.test.ts > SS-UC11-22 the failed document keeps its history; a new refund of the reopened credit goes the normal way > SS-UC11-22 the document is cancelled with its failure, reversal and audit row; a new refund is approved by another person and sent once
+TypeError: Cannot read properties of undefined (reading 'refundId')
+ FAIL  |db| packages/connectors/stripe/src/stripe-refund-failed.contract.db.test.ts > SS-UC11-23 the refund-status webhook acts only on a verified, matching failure and never calls Stripe > SS-UC11-23 bad signature, live status, unknown/foreign refund, wrong amount, other mode: nothing changes; the guard refuses a cancel without a failure; canceled is then reversed
+AssertionError: refund_live: expected { kind: 'ignored', …(2) } to deeply equal { kind: 'ignored', …(2) }
+- Expected
++ Received
+-   "reason": "refund_live",
++   "reason": "unhandled_event_type",
+    510|     for (const [name, patch, reason] of cases) {
+    512|       expect(await deliver(e.body), reason).toEqual({ kind: 'ignored',…
+      Tests  3 failed (3)
