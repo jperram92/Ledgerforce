@@ -21,22 +21,51 @@ import { withTenant, type Database } from '@ledgerforce/db';
 import type { PostOptions } from '@ledgerforce/ledger';
 import { Decimal } from 'decimal.js';
 import { sql, type Kysely, type Transaction } from 'kysely';
-import { isRefundEventType, processRefundEvent, refundFactsOf } from './refund-failed.ts';
+import {
+  isRefundEventType,
+  processRefundEvent,
+  refundFactsOf,
+  reportFailureNotPostable,
+} from './refund-failed.ts';
 import { parseStripeEvent, verifyStripeSignature, type StripeEvent } from './webhook-signature.ts';
 
 type Trx = Transaction<Database>;
 
 export const PAYMENT_SUCCEEDED = 'payment_intent.succeeded';
 
+/** What a NOT_POSTABLE refusal reports (T-0229 review r13 M2); ids and codes, no secrets. */
+export interface NotPostableDetail {
+  readonly companyId: string;
+  readonly refundId: string;
+  readonly refundNo: string;
+  readonly amount: string;
+  readonly stripeRefundId: string;
+  readonly stripeStatus: string;
+  readonly stripeEventId: string;
+  readonly failedOn: string;
+  readonly engineCode: string;
+  readonly engineMessage: string;
+}
+
 export class StripeWebhookError extends Error {
   /** NOT_POSTABLE (T-0229): the engine refused a failed refund's reversal; Stripe retries. */
   readonly code: 'NOT_CONFIGURED' | 'NOT_POSTABLE';
-  constructor(code: StripeWebhookError['code'], message: string) {
+  readonly detail: NotPostableDetail | null;
+  constructor(
+    code: StripeWebhookError['code'],
+    message: string,
+    detail: NotPostableDetail | null = null,
+  ) {
     super(message);
     this.name = 'StripeWebhookError';
     this.code = code;
+    this.detail = detail;
   }
 }
+
+const defaultLog = (line: Record<string, unknown>) => {
+  console.warn(JSON.stringify(line));
+};
 
 export interface StripeWebhookConfig {
   /** Endpoint signing secrets (whsec_…); several during a roll. From configuration only. */
@@ -51,6 +80,8 @@ export interface StripeWebhookConfig {
   readonly now?: () => number;
   /** Request context for the audit row (design §6.8). */
   readonly request?: { readonly ip: string | null; readonly requestId: string | null };
+  /** Structured log sink (review r13 M2); defaults to one JSON line on stderr. */
+  readonly log?: (line: Record<string, unknown>) => void;
 }
 
 export type IgnoredReason =
@@ -369,7 +400,32 @@ export async function handleStripeWebhook(
     const type = event.type;
     const r = refundFactsOf(event);
     if (typeof r === 'string') return { kind: 'ignored', eventId: event.id, reason: r };
-    return withTenant(db, r.tenantId, (trx) => processRefundEvent(trx, { ...event, type }, r, cfg));
+    try {
+      return await withTenant(db, r.tenantId, (trx) =>
+        processRefundEvent(trx, { ...event, type }, r, cfg),
+      );
+    } catch (e) {
+      // Review r13 M2: the reversal was refused and rolled back (→ 503, Stripe retries). Report it
+      // in a separate committed write (once per Stripe refund) and log it, so it is never lost.
+      if (e instanceof StripeWebhookError && e.code === 'NOT_POSTABLE' && e.detail) {
+        const d = e.detail;
+        const reported = await withTenant(db, r.tenantId, (trx) =>
+          reportFailureNotPostable(trx, cfg.outbox, d),
+        );
+        (cfg.log ?? defaultLog)({
+          level: 'warn',
+          event: 'stripe.refund_failure_not_postable',
+          tenantId: r.tenantId,
+          companyId: d.companyId,
+          refundId: d.refundId,
+          stripeRefundId: d.stripeRefundId,
+          stripeEventId: d.stripeEventId,
+          engineCode: d.engineCode,
+          reported,
+        });
+      }
+      throw e;
+    }
   }
   if (event.type !== PAYMENT_SUCCEEDED) {
     return { kind: 'ignored', eventId: event.id, reason: 'unhandled_event_type' };

@@ -1,0 +1,2 @@
+     × a declared reversal_of_id needs a reversal table and an original with exactly one non-reversal table [T-0229 review r13 L6] 8ms
+AssertionError: expected [Function] to throw an error
