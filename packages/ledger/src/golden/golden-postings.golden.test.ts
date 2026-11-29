@@ -46,6 +46,7 @@ const ALL = [
   'GP-043',
   'GP-044',
   'GP-045',
+  'GP-053',
 ];
 
 /** Source types named by Approved entries that the engine does not accept yet (emptied in T-0116). */
@@ -74,7 +75,7 @@ describe('SS-PLAT-12: Every Approved golden posting is reproduced exactly — pa
   it('runs on Approved entries only and refuses a file that still has Draft entries', () => {
     const ids = new Set(approvedTables(entries).map((t) => t.entryId));
     for (const id of Object.keys(SUPERSEDED)) expect(ids.has(id), id).toBe(false);
-    expect(ids.size).toBe(36); // 30 base entries + GP-037 (T-0080) + GP-039 (T-0166) + GP-040, GP-044, GP-045 (T-0168) + GP-043 (T-0126); GP-038, GP-041 and GP-042 are superseded
+    expect(ids.size).toBe(37); // 30 base entries + GP-037 (T-0080) + GP-039 (T-0166) + GP-040, GP-044, GP-045 (T-0168) + GP-043 (T-0126) + GP-053 (T-0229); GP-038, GP-041 and GP-042 are superseded
     const draft = parsePostings(
       '## GP-900 — x\n\n- **Status: Draft** · Source type: `manual_journal`\n\n' +
         '| # | Account | Ref | Debit | Credit | Tax code | Party |\n|---|---|---|---:|---:|---|---|\n' +
@@ -86,7 +87,7 @@ describe('SS-PLAT-12: Every Approved golden posting is reproduced exactly — pa
 
   it('every Approved journal table balances and equals its Total row', () => {
     const tables = approvedTables(entries);
-    expect(tables.length).toBe(50); // 36 base tables, GP-037 adds one, GP-039 adds three current journals, GP-040/044/045 add 2 + 4 + 3 (T-0168), GP-043 adds one (T-0126)
+    expect(tables.length).toBe(52); // 36 base tables, GP-037 adds one, GP-039 adds three current journals, GP-040/044/045 add 2 + 4 + 3 (T-0168), GP-043 adds one (T-0126), GP-053 adds two (T-0229)
     for (const t of tables) {
       const d = t.lines.reduce((s, l) => s.add(Money.of(l.debit, 'AUD')), Money.zero('AUD'));
       const c = t.lines.reduce((s, l) => s.add(Money.of(l.credit, 'AUD')), Money.zero('AUD'));
@@ -97,6 +98,18 @@ describe('SS-PLAT-12: Every Approved golden posting is reproduced exactly — pa
       ).toBe(true);
       expect(d.equals(Money.of(t.total, 'AUD')), `${label} total`).toBe(true);
     }
+  });
+
+  it('GP-053 reverses its own 53a only: the original table is not a reversal, 53b mirrors it [T-0229]', () => {
+    const t053 = approvedTables(entries).filter((t) => t.entryId === 'GP-053');
+    expect(t053.map((t) => [t.label, t.sourceType, t.reversalOf])).toEqual([
+      ['a', 'ar.refund', null],
+      ['b', 'ledger.reversal', 'GP-053'],
+    ]);
+    const [a, b] = t053;
+    expect(b?.lines.map((l) => [l.binding, l.credit, l.debit, l.party])).toEqual(
+      a?.lines.map((l) => [l.binding, l.debit, l.credit, l.party]),
+    );
   });
 
   it('GP-027 reuses the journal of GP-004 (identical lines, new evidence status)', () => {
@@ -132,6 +145,6 @@ describe('SS-PLAT-12: Every Approved golden posting is reproduced exactly — pa
       ).toBe(true);
     }
     expect([...pending].sort()).toEqual(PENDING_SOURCE_TYPES);
-    expect([...reversals]).toEqual(['GP-019']);
+    expect([...reversals]).toEqual(['GP-019', 'GP-053']);
   });
 });

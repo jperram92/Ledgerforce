@@ -5004,3 +5004,52 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: availability and documentation only; no exposure.
 - Alternatives: block T-0244 (rejected).
 - ADR: ADR-0109 · Status: accepted
+
+### DL-1000 — A failed or canceled Stripe refund is handled from the signed webhook, never by a Stripe call
+- Date: 2026-11-23 · By: claude · Task: T-0229 · Category: security
+- Decision: `POST /webhooks/stripe` also handles `refund.updated`, `refund.failed` and `charge.refund.updated`; only `failed`/`canceled` of a recorded Stripe refund act. The tenant is the signed `lf_tenant_id` (only to open `withTenant`); the refund must be a recorded `stripe_refund` of the metadata's company with the same PaymentIntent, cents and currency, of the metadata's `lf_refund_id`, and livemode must match; anything else is acknowledged and ignored. Idempotent per Stripe refund (failure row UNIQUE per Stripe refund and per document, event id UNIQUE), under the party lock. The handling calls no Stripe API.
+- Why: RQ-0194 findings 1 and 5 — one failure arrives as up to three events, unordered and repeated; `failed`/`canceled` are terminal, so the signed object cannot be stale; no Stripe call means it can never move money.
+- Alternatives: re-fetch the refund from Stripe before acting (rejected: adds a network dependency to a webhook without adding trust; the event is signed); handle only `refund.updated` (rejected: `refund.failed` / `charge.refund.updated` may be the only ones enabled on an endpoint).
+- ADR: ADR-0112 · Status: accepted
+
+### DL-1001 — GP-053 approved: the GP-006 Stripe variant is undone by allocation reversal then entry reversal, dated the failure date
+- Date: 2026-11-23 · By: claude · Task: T-0229 · Category: accounting
+- Decision: New golden GP-053 (53a the recorded GP-006 Stripe variant, 53b its reversal), approved under the standing delegation DL-0263. GP-019 does not cover it: it reverses an unallocated sales invoice, and Q11 allows a void only without allocations, while a GP-006 refund is always allocated. The refund's allocation is reversed first, then `reverse()` posts the mirror; the reversal is dated the failure (event `created` in the tenant's report zone, not before the paid date; engine period rules). No tax/BAS effect.
+- Why: RQ-0194 findings 2 and 3 — the failed refund never discharged the customer's credit (AASB 9 para 3.3.1) and the money stayed in the Stripe balance; the failure is an event of its own period (AASB 108), matching Stripe's failure balance transaction.
+- Alternatives: rely on GP-019 (rejected: different source and Q11 forbids allocated voids); post a new opposite GP-006-like entry instead of a reversal (rejected: design §3.3 corrections are reversals, and the original would stay `posted`); date it the refund date (rejected: back-dating into a possibly reported period).
+- ADR: ADR-0112 · Status: accepted
+
+### DL-1002 — The failed refund's document moves paid → cancelled; a new refund needs a new document and approval
+- Date: 2026-11-23 · By: claude · Task: T-0229 · Category: architecture
+- Decision: `customer_refund` moves `paid → cancelled` with entry and paid date cleared; `app.customer_refund_guard` is replaced (same contract) to allow it only for a Stripe document whose `stripe_refund_failure` row names its own entry and whose entry is `reversed`. The status CHECK is unchanged.
+- Why: RQ-0194 finding 4 — a new status would need a widened CHECK (runner forbids DROP CONSTRAINT); `paid` with a reversed entry misleads; back to `requested` would reuse a stale approval. Odoo and ERPNext keep the failed/never-paid document as history and start a new one.
+- Alternatives: keep `paid` with a derived flag; return to `requested`; add a new column `failed_at` on `customer_refund` (rejected: the guard and grants allow only status, entry, paid date and updated_at to change, and the failure facts belong with the Stripe record).
+- ADR: ADR-0112 · Status: accepted
+
+### DL-1003 — app.stripe_refund_failure records the newer Stripe status instead of updating stripe_refund
+- Date: 2026-11-23 · By: claude · Task: T-0229 · Category: architecture
+- Decision: A new append-only table holds the event id/type, Stripe refund, document, status (`failed`/`canceled`), `failure_reason`, reversed entry, reversal entry and failure date; `stripe_refund` stays insert-only with its recording status. The card's "record the new status on app.stripe_refund" is met by this row (joined on `stripe_refund_id`).
+- Why: `stripe_refund.stripe_status`'s CHECK allows live statuses only and the table is insert-only for lf_app (0051); widening or updating it is not additive.
+- Alternatives: an all-status event log (rejected: live status changes need no action and would only add rows).
+- ADR: ADR-0112 · Status: accepted
+
+### DL-1004 — A failed refund opens a Sync issue through an outbox event and a read-only handler
+- Date: 2026-11-23 · By: claude · Task: T-0229 · Category: architecture
+- Decision: Topic `ar.refund.stripe_failed`, handler `stripe.refund.failed_notice` (never renamed) fails permanently with `REFUND_FAILED_AT_STRIPE` and a message naming the refund document while no newer refund document of the customer exists, so the dead letter is the Sync issue; afterwards it succeeds and a retried issue resolves. Registered in the worker without needing a Stripe key (it calls nothing).
+- Why: design §5.6; same pattern as ADR-0103's unrecorded-refund report.
+- Alternatives: insert a sync_issue row directly (rejected: issues are keyed by outbox event and handler, written only by the dead-letter path).
+- ADR: ADR-0112 · Status: accepted
+
+### DL-1005 — An unpostable failure is not acknowledged (503); late failures go to follow-up T-0253
+- Date: 2026-11-23 · By: claude · Task: T-0229 · Category: scope
+- Decision: When the engine refuses the reversal (e.g. period locked without redirect) nothing is written and the webhook answers 503 so Stripe retries. Card T-0253 extends the nightly sweep to paid Stripe documents whose Stripe refund is failed or canceled.
+- Why: keeps this card to the webhook path (RQ-0194 follow-ups); Stripe retries for three days.
+- Alternatives: record the failure without the reversal (rejected: books and document would disagree).
+- ADR: ADR-0112 · Status: accepted
+
+### DL-1006 — T-0229 ids: migration 0089 (run locally as 0087), SS-UC11-21..24, GP-053, card T-0253
+- Date: 2026-11-23 · By: claude · Task: T-0229 · Category: process
+- Decision: The migration is reserved as 0089 and runs locally as 0087 (the runner refuses gaps; after merging the base, which runs to 0086, 0087 is the next free number; the lead renumbers at merge). Scenarios SS-UC11-21 (failed refund reversed once, credit reopened, replay/duplicate no-ops), SS-UC11-22 (history and new refund under normal approval), SS-UC11-23 (webhook refuses foreign/mismatched/unsigned events and never calls Stripe), SS-UC11-24 (Sync issue names the document). Golden GP-053 (next after GP-052, as the lead assigned).
+- Why: lead's reserved ranges (round 13, row E).
+- Alternatives: none.
+- ADR: none · Status: accepted

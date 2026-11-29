@@ -1,0 +1,30 @@
+
+@@ -1,10 +1,10 @@
+  [
+    [
+      "a",
+      "ar.refund",
+-     null,
++     "GP-053",
+    ],
+    [
+      "b",
+      "ledger.reversal",
+      "GP-053",
+
+ ❯ packages/ledger/src/golden/golden-postings.golden.test.ts:105:68
+    103|   it('GP-053 reverses its own 53a only: the original table is not a re…
+    104|     const t053 = approvedTables(entries).filter((t) => t.entryId === '…
+    105|     expect(t053.map((t) => [t.label, t.sourceType, t.reversalOf])).toE…
+       |                                                                    ^
+    106|       ['a', 'ar.refund', null],
+    107|       ['b', 'ledger.reversal', 'GP-053'],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  19:04:52
+   Duration  395ms (transform 127ms, setup 0ms, import 164ms, tests 35ms, environment 0ms)
+

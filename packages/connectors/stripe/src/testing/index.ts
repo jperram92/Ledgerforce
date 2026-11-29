@@ -39,3 +39,9 @@ export const REFUND_SWEEP_FIXTURE = new URL(
   '../../fixtures/documented/stripe-refunds-sweep-20261123.json',
   import.meta.url,
 );
+
+/** The documented fixture of recorded refunds that Stripe later fails or cancels (T-0229, RQ-0194). */
+export const REFUND_FAILED_FIXTURE = new URL(
+  '../../fixtures/documented/stripe-refunds-failed-20261123.json',
+  import.meta.url,
+);

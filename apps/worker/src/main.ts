@@ -14,6 +14,7 @@ import { PdfRenderer } from '@ledgerforce/documents';
 import { invoiceEmailHandler, reminderEmailHandler, SmtpSender } from '@ledgerforce/email';
 import {
   StripeClient,
+  stripeRefundFailedHandler,
   stripeRefundSendHandler,
   stripeRefundUnrecordedHandler,
 } from '@ledgerforce/connector-stripe';
@@ -88,6 +89,9 @@ if (process.env['LF_SMTP_URL'] && process.env['LF_SMTP_FROM']) {
 // Without LF_STRIPE_SECRET_KEY the events wait undelivered to this handler and the gap is logged.
 // The nightly sweep's reports of Stripe refunds no document records become Sync issues through
 // a read-only handler (T-0208, ADR-0103).
+// A Stripe refund that failed after it was recorded (T-0229, ADR-0112) becomes a Sync issue through
+// a read-only handler that calls nothing at Stripe, so it is registered with or without a key.
+registry.register(stripeRefundFailedHandler());
 const stripeClient = process.env['LF_STRIPE_SECRET_KEY'] ? StripeClient.fromEnv(process.env) : null;
 if (stripeClient) {
   registry.register(

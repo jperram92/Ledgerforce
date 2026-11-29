@@ -106,7 +106,9 @@ export type StripeRefundErrorCode =
    */
   | 'CANCELLED_REFUND_AT_STRIPE'
   /** T-0208 (ADR-0103): the nightly sweep found a live Stripe refund no document records. */
-  | 'HELD_AT_STRIPE';
+  | 'HELD_AT_STRIPE'
+  /** T-0229 (ADR-0112): Stripe failed or canceled a refund after it was recorded (Sync issue). */
+  | 'REFUND_FAILED_AT_STRIPE';
 
 export class StripeRefundError extends Error {
   readonly code: StripeRefundErrorCode;

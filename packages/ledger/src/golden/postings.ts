@@ -11,7 +11,7 @@
  * Amounts stay decimal strings end to end (no floating point on money, AGENTS.md §4).
  */
 import type { AccountRef, PostingCommand, PostingLineInput } from '../posting-command.ts';
-import { storedSourceType } from '../period-matrix.ts';
+import { sourceClassOf, storedSourceType } from '../period-matrix.ts';
 
 export type GoldenStatus = 'approved' | 'superseded' | 'draft';
 
@@ -53,7 +53,10 @@ export interface GoldenJournal extends GoldenTable {
   /** '' for a single-table entry, else 'a', 'b', 'c' in table order. */
   readonly label: string;
   readonly sourceType: string;
-  /** For a reversal: the entry whose journal it reverses (replayed through reverse()). */
+  /**
+   * For a reversal table: the entry whose (first non-reversal) journal it reverses, replayed
+   * through reverse(); null for every other table, even in an entry that also holds a reversal.
+   */
   readonly reversalOf: string | null;
 }
 
@@ -203,7 +206,11 @@ export function approvedTables(entries: readonly GoldenEntry[]): GoldenJournal[]
         entryId: e.id,
         label: e.tables.length > 1 ? String.fromCharCode(97 + i) : '',
         sourceType: sourceType ?? '',
-        reversalOf: e.reversalOf,
+        // Only a reversal table reverses (GP-053 holds its original 53a and its reversal 53b).
+        reversalOf:
+          e.reversalOf && sourceClassOf(storedSourceType(sourceType ?? '')) === 'reversal'
+            ? e.reversalOf
+            : null,
       });
     });
   }

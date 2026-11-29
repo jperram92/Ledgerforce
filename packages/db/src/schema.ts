@@ -908,6 +908,28 @@ export interface StripeRefundTable {
   created_at: Generated<Date>;
 }
 
+/**
+ * Migration 0087 (reserved 0089; T-0229, ADR-0112): a recorded Stripe refund that Stripe later
+ * failed or canceled, and its GP-053 reversal. Append-only.
+ */
+export interface StripeRefundFailureTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  stripe_refund_id: string;
+  refund_id: string;
+  event_id: string;
+  event_type: 'refund.updated' | 'refund.failed' | 'charge.refund.updated';
+  livemode: boolean;
+  event_created_at: Date;
+  stripe_status: 'failed' | 'canceled';
+  failure_reason: string | null;
+  entry_id: string;
+  reversal_entry_id: string;
+  failed_on: ColumnType<Date, string, never>;
+  received_at: Generated<Date>;
+}
+
 /** Migration 0036 (T-0041, design §4.3): billing format template record. */
 export interface BillingFormatTable {
   id: Generated<string>;
@@ -1696,6 +1718,7 @@ export interface Database {
   'app.stripe_payout': StripePayoutTable;
   'app.stripe_webhook_event': StripeWebhookEventTable;
   'app.stripe_refund': StripeRefundTable;
+  'app.stripe_refund_failure': StripeRefundFailureTable;
   'app.billing_line': BillingLineTable;
   'app.billing_batch': BillingBatchTable;
   'app.billing_batch_item': BillingBatchItemTable;

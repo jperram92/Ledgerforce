@@ -1,0 +1,19 @@
+AssertionError: expected { …(15) } to match object { status: 'cancelled', …(3) }
+(12 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "entry_id": null,
+    "paid_on": null,
+    "status": "cancelled",
+    "stripe": {
+-     "code": "REFUND_FAILED_AT_STRIPE",
+-     "message": StringMatching /RF-000001.*expired_or_canceled_card|expired_or_canceled_card.*RF-000001/,
+-     "status": "failed",
+-     "stripe_refund_id": "re_5a427be383d8a3fe0bbd",
++     "message": null,
++     "status": "not_sent",
++     "stripe_refund_id": null,
+    },

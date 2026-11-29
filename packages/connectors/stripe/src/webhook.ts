@@ -21,6 +21,7 @@ import { withTenant, type Database } from '@ledgerforce/db';
 import type { PostOptions } from '@ledgerforce/ledger';
 import { Decimal } from 'decimal.js';
 import { sql, type Kysely, type Transaction } from 'kysely';
+import { isRefundEventType, processRefundEvent, refundFactsOf } from './refund-failed.ts';
 import { parseStripeEvent, verifyStripeSignature, type StripeEvent } from './webhook-signature.ts';
 
 type Trx = Transaction<Database>;
@@ -28,7 +29,8 @@ type Trx = Transaction<Database>;
 export const PAYMENT_SUCCEEDED = 'payment_intent.succeeded';
 
 export class StripeWebhookError extends Error {
-  readonly code: 'NOT_CONFIGURED';
+  /** NOT_POSTABLE (T-0229): the engine refused a failed refund's reversal; Stripe retries. */
+  readonly code: 'NOT_CONFIGURED' | 'NOT_POSTABLE';
   constructor(code: StripeWebhookError['code'], message: string) {
     super(message);
     this.name = 'StripeWebhookError';
@@ -58,7 +60,12 @@ export type IgnoredReason =
   | 'livemode_mismatch'
   | 'unknown_invoice'
   | 'no_payment_link'
-  | 'currency_mismatch';
+  | 'currency_mismatch'
+  /** T-0229 (ADR-0112): refund events. */
+  | 'malformed_refund'
+  | 'unknown_refund'
+  | 'refund_mismatch'
+  | 'refund_live';
 
 export type WebhookOutcome =
   | {
@@ -72,6 +79,19 @@ export type WebhookOutcome =
       readonly unallocated: string;
     }
   | { readonly kind: 'duplicate'; readonly eventId: string; readonly receiptId: string }
+  /** T-0229: a recorded Stripe refund that Stripe failed or canceled was reversed (GP-053). */
+  | {
+      readonly kind: 'refund_reversed';
+      readonly eventId: string;
+      readonly refundId: string;
+      readonly refundNo: string;
+      readonly stripeRefundId: string;
+      readonly status: 'failed' | 'canceled';
+      readonly reversalEntryId: string;
+      readonly failedOn: string;
+    }
+  /** T-0229: that failure was already processed (a redelivery or a sibling event). */
+  | { readonly kind: 'refund_duplicate'; readonly eventId: string; readonly stripeRefundId: string }
   | { readonly kind: 'ignored'; readonly eventId: string; readonly reason: IgnoredReason };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -331,7 +351,9 @@ export async function processPaymentSucceeded(
 /**
  * Verify, parse, route and process one delivery. Throws WebhookSignatureError (→ 400) before any
  * database access when the signature, timestamp or body is bad; StripeWebhookError NOT_CONFIGURED
- * (→ 503, Stripe retries) when the company has no clearing account.
+ * (→ 503, Stripe retries) when the company has no clearing account. Refund events
+ * (`refund.updated`, `refund.failed`, `charge.refund.updated`) go to processRefundEvent (T-0229,
+ * refund-failed.ts); StripeWebhookError NOT_POSTABLE (→ 503) when their reversal is refused.
  */
 export async function handleStripeWebhook(
   db: Kysely<Database>,
@@ -342,6 +364,13 @@ export async function handleStripeWebhook(
   const now = cfg.now ? cfg.now() : Math.floor(Date.now() / 1000);
   verifyStripeSignature(rawBody, signatureHeader, cfg.secrets, now);
   const event = parseStripeEvent(rawBody);
+  if (isRefundEventType(event.type)) {
+    // T-0229 (ADR-0112): a recorded refund that Stripe failed or canceled.
+    const type = event.type;
+    const r = refundFactsOf(event);
+    if (typeof r === 'string') return { kind: 'ignored', eventId: event.id, reason: r };
+    return withTenant(db, r.tenantId, (trx) => processRefundEvent(trx, { ...event, type }, r, cfg));
+  }
   if (event.type !== PAYMENT_SUCCEEDED) {
     return { kind: 'ignored', eventId: event.id, reason: 'unhandled_event_type' };
   }
