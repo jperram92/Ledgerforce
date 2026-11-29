@@ -1,0 +1,54 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35887
+ ❯ |db| packages/modules/ap/src/inbox-mailbox-guard.db.test.ts (2 tests | 2 failed) 933ms
+     × SS-PLAT-207 a stored 127.0.0.1 host is refused before connecting and recorded as connect_failed 50ms
+     × SS-PLAT-207 a stored localhost host is refused before connecting and recorded as connect_failed 14ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ap/src/inbox-mailbox-guard.db.test.ts > SS-PLAT-207: the poller connects only through the destination guard > SS-PLAT-207 a stored 127.0.0.1 host is refused before connecting and recorded as connect_failed
+AssertionError: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ packages/modules/ap/src/inbox-mailbox-guard.db.test.ts:52:27
+     50|       const r = await pollBillsMailbox(f.db, { kms }, { tenantId: f.te…
+     51|       expect(r).toMatchObject({ status: 'failed', error: 'connect_fail…
+     52|       expect(connections).toBe(0);
+       |                           ^
+     53|       const row = (await f.inTenant((trx) => listBillsMailboxes(trx, f…
+     54|         (m) => m.id === id,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/modules/ap/src/inbox-mailbox-guard.db.test.ts > SS-PLAT-207: the poller connects only through the destination guard > SS-PLAT-207 a stored localhost host is refused before connecting and recorded as connect_failed
+AssertionError: expected 2 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 2
+
+ ❯ packages/modules/ap/src/inbox-mailbox-guard.db.test.ts:52:27
+     50|       const r = await pollBillsMailbox(f.db, { kms }, { tenantId: f.te…
+     51|       expect(r).toMatchObject({ status: 'failed', error: 'connect_fail…
+     52|       expect(connections).toBe(0);
+       |                           ^
+     53|       const row = (await f.inTenant((trx) => listBillsMailboxes(trx, f…
+     54|         (m) => m.id === id,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  03:24:49
+   Duration  2.58s (transform 502ms, setup 0ms, import 719ms, tests 933ms, environment 0ms)
+

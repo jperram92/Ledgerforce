@@ -90,6 +90,11 @@ export interface ApiOptions {
   /** Connection string for lf_app (never a superuser or the migrator). */
   databaseUrl: string;
   poolSize?: number;
+  /**
+   * How long a request waits for a free pool connection before it fails (security review r13
+   * F1): a full pool answers an error instead of hanging the whole API. Default 10 000 ms.
+   */
+  poolConnectionTimeoutMs?: number;
   /** Server-side sessions (ADR-0016). When set, the session resolver is used unless `tenantResolver` is given. */
   sessions?: { clock?: Clock };
   /** OIDC login (ADR-0016, T-0011): GET /t/:slug/auth/login and GET /auth/callback. Needs `sessions`. */
@@ -299,7 +304,11 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
   const onQuery = opts.onQuery;
   const db = new Kysely<Database>({
     dialect: new PostgresDialect({
-      pool: new pg.Pool({ connectionString: opts.databaseUrl, max: opts.poolSize ?? 10 }),
+      pool: new pg.Pool({
+        connectionString: opts.databaseUrl,
+        max: opts.poolSize ?? 10,
+        connectionTimeoutMillis: opts.poolConnectionTimeoutMs ?? 10_000,
+      }),
     }),
     ...(onQuery
       ? {

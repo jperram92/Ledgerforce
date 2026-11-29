@@ -8,14 +8,17 @@
  *   localhost / private IP literals, supersedes, replays by state, never returns or audits the
  *   password.
  * - 207: Test connection reports the fixed class for password and OAuth mailboxes, read-only;
- *   a host resolving to a private address is host_not_allowed unless the install switch allows it.
+ *   a host resolving to a private address answers like an unresolvable one (connect_failed, r13
+ *   F4) unless the install switch allows it; Tests cannot exhaust the pool (r13 F1: one
+ *   connection per Test, at most 2 at once and 1 per company, 429 beyond) and are limited per
+ *   company per minute, as are saves (r13 F6).
  * - 208: create / rotate the inbound address (manage + step-up + key, bound to the replaced
  *   address, audited without the token; the old address stops routing).
  */
 import 'reflect-metadata';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { duplexPair } from 'node:stream';
-import { saveOAuthBillsMailbox, type MailboxOAuthConfig } from '@ledgerforce/ap';
+import { saveBillsMailbox, saveOAuthBillsMailbox, type MailboxOAuthConfig } from '@ledgerforce/ap';
 import { FakeImapServer } from '@ledgerforce/ap/testing/imap';
 import { mailgunForward } from '@ledgerforce/ap/testing/mailgun';
 import { recordedBody, recordedTokenFetch } from '@ledgerforce/ap/testing/oauth';
@@ -38,6 +41,8 @@ const MS_REFRESH_2 = String(recordedBody('microsoft_refresh').refresh_token);
 let f: LedgerFixture;
 let api: Api;
 let lenient: Api;
+let stalled: Api;
+let limited: Api;
 const tok = recordedTokenFetch();
 const kms = LocalKeyringKms.fromJson(
   JSON.stringify({ active: 'k1', keys: { k1: randomBytes(32).toString('base64') } }),
@@ -70,6 +75,8 @@ const DNS: Record<string, string[]> = {
 const transportCalls: { address: string; host: string; port: number }[] = [];
 const billsMailbox = (allowPrivateHosts: boolean) => ({
   allowPrivateHosts,
+  // These tests call Test and PUT many times a minute; the defaults are tested on `limited`.
+  limits: { testsPerMinute: 1000, savesPerMinute: 1000 },
   lookup: (host: string) => {
     const a = DNS[host];
     return a
@@ -224,6 +231,21 @@ beforeAll(async () => {
   };
   api = await createApi({ ...common, billsMailbox: billsMailbox(false) });
   lenient = await createApi({ ...common, billsMailbox: billsMailbox(true) });
+  // A small pool and a mail server that never greets (r13 F1).
+  stalled = await createApi({
+    ...common,
+    poolSize: 3,
+    billsMailbox: {
+      lookup: billsMailbox(false).lookup,
+      transport: () => Promise.resolve(duplexPair()[0]),
+      commandTimeoutMs: 1_500,
+    },
+  });
+  // Default limits, fast fake server (r13 F6).
+  limited = await createApi({
+    ...common,
+    billsMailbox: { lookup: billsMailbox(false).lookup, transport: billsMailbox(false).transport },
+  });
   await login('fa', 30);
   await login('accountant', 1);
 }, 180_000);
@@ -231,6 +253,8 @@ beforeAll(async () => {
 afterAll(async () => {
   await (api as Api | undefined)?.close();
   await (lenient as Api | undefined)?.close();
+  await (stalled as Api | undefined)?.close();
+  await (limited as Api | undefined)?.close();
   await (f as LedgerFixture | undefined)?.close();
 });
 
@@ -418,12 +442,13 @@ describe('SS-PLAT-207: Test connection', () => {
     expect((await save({ password: PASSWORD, folder: 'INBOX' })).status).toBe(201);
   });
 
-  it('SS-PLAT-207 a host that resolves into the private network is host_not_allowed and nothing connects; the install switch allows it', async () => {
+  it('SS-PLAT-207 a host that resolves into the private network answers like an unresolvable one and nothing connects; the install switch allows it', async () => {
     expect((await save({ host: 'intranet.harbour.example' })).status).toBe(201);
     transportCalls.length = 0;
     const refused = await test();
     expect(refused.status).toBe(200);
-    expect(refused.json).toMatchObject({ result: 'host_not_allowed' });
+    // Security review r13 F4: the same class as a name that does not resolve.
+    expect(refused.json).toMatchObject({ result: 'connect_failed' });
     expect(refused.text).not.toContain('10.0.0.5');
     expect(transportCalls).toEqual([]);
     const allowed = await test(lenient);
@@ -491,6 +516,84 @@ describe('SS-PLAT-207: Test connection', () => {
     expect(r.status).toBe(404);
     expect(r.json).toMatchObject({ error: 'NO_MAILBOX' });
   });
+});
+
+describe('SS-PLAT-207: Test connection cannot freeze the API (security review r13 F1, F6)', () => {
+  it('SS-PLAT-207 twice poolSize parallel Tests on a stalled server: at most 2 run (1 per company), the rest are 429, the API keeps answering', async () => {
+    // Both companies get an active password mailbox on the (stalled) public server.
+    await f.inTenant((trx) =>
+      saveBillsMailbox(trx, kms, f.companyId, {
+        host: 'imap.harbour.example',
+        username: 'bills@harbour.example',
+        password: PASSWORD,
+      }),
+    );
+    await f.inTenant((trx) =>
+      saveBillsMailbox(trx, kms, f.otherCompanyId, {
+        host: 'imap.harbour.example',
+        username: 'bills@other.example',
+        password: PASSWORD,
+      }),
+    );
+    const runs = Array.from({ length: 6 }, (_, i) =>
+      call(stalled, 'POST', `${BASE}/test`, 'fa', {
+        company_id: i % 2 === 0 ? f.companyId : f.otherCompanyId,
+      }),
+    );
+    await new Promise((r) => setTimeout(r, 300));
+    const t0 = Date.now();
+    const health = await fetch(`${stalled.url}/health`);
+    expect(health.status).toBe(200);
+    const v = await call(stalled, 'GET', `${BASE}?company_id=${f.companyId}`, 'fa');
+    expect(v.status).toBe(200);
+    expect(Date.now() - t0).toBeLessThan(1_000);
+    const done = await Promise.all(runs);
+    expect(done.map((r) => r.status).sort()).toEqual([200, 200, 429, 429, 429, 429]);
+    for (const r of done.filter((x) => x.status === 200)) {
+      expect(r.json).toMatchObject({ result: 'timeout' });
+    }
+    for (const r of done.filter((x) => x.status === 429)) {
+      expect(r.json).toEqual({ error: 'test_in_progress' });
+    }
+  }, 60_000);
+
+  it('SS-PLAT-207 per company: the 7th Test and the 7th save within a minute are 429 with Retry-After', async () => {
+    for (let i = 0; i < 6; i++) {
+      const r = await call(limited, 'POST', `${BASE}/test`, 'fa', { company_id: f.companyId });
+      expect(r.status, `test ${String(i)}`).toBe(200);
+    }
+    const res = await fetch(`${limited.url}${BASE}/test`, {
+      method: 'POST',
+      headers: {
+        'sec-fetch-site': 'same-origin',
+        cookie: `lf_session=${cookies.get('fa') ?? ''}`,
+        'content-type': 'application/json',
+        'idempotency-key': randomUUID(),
+      },
+      body: JSON.stringify({ company_id: f.companyId }),
+    });
+    expect(res.status).toBe(429);
+    expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(await res.json()).toMatchObject({ error: 'rate_limited' });
+    // Another company is not affected.
+    const other = await call(limited, 'POST', `${BASE}/test`, 'fa', {
+      company_id: f.otherCompanyId,
+    });
+    expect(other.status).toBe(200);
+    await stepUp('fa');
+    const put = (n: number) =>
+      call(limited, 'PUT', BASE, 'fa', {
+        company_id: f.companyId,
+        host: 'imap.harbour.example',
+        username: 'bills@harbour.example',
+        password: `${PASSWORD}-${String(n)}`,
+      });
+    for (let i = 0; i < 6; i++) expect((await put(i)).status, `save ${String(i)}`).toBe(201);
+    const seventh = await put(6);
+    expect(seventh.status).toBe(429);
+    expect(seventh.json).toMatchObject({ error: 'rate_limited' });
+    expect(seventh.text).not.toContain(PASSWORD);
+  }, 60_000);
 });
 
 describe('SS-PLAT-208: show and rotate the inbound address', () => {

@@ -13,7 +13,9 @@
  *   window) while TLS SNI and certificate verification use the host name (OWASP SSRF cheat sheet);
  * - the install setting `LF_MAILBOX_ALLOW_PRIVATE_HOSTS` (allowPrivate) lifts the address and
  *   localhost checks for on-premises mail servers; never a tenant setting.
- * A refusal is `host_not_allowed` with a fixed message (never the host or an address).
+ * A refusal of a typed localhost, IP literal or port is `host_not_allowed` with a fixed message
+ * (never the host or an address); a name that resolves to a non-public address answers
+ * `connect_failed`, exactly as a name that does not resolve (r13 F4, ADR-0111 addendum).
  */
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
@@ -22,6 +24,19 @@ import { checkServerIdentity, connect as tlsConnect } from 'node:tls';
 import { ImapConnectRefusal, ImapError, type ImapConnector } from './imap-client.ts';
 
 export const IMAP_TLS_PORT = 993;
+
+/**
+ * The install switch `LF_MAILBOX_ALLOW_PRIVATE_HOSTS` (ADR-0111 rule 2 and addendum): `true`
+ * lets mailboxes be on private or loopback addresses. For single-tenant / self-hosted installs
+ * only — on a shared install it gives every tenant reach into the internal network on port 993
+ * (r13 F7). Read the same way by the API and the worker; anything but true/false/unset throws.
+ */
+export function allowPrivateMailHostsFromEnv(env: Record<string, string | undefined>): boolean {
+  const raw = env['LF_MAILBOX_ALLOW_PRIVATE_HOSTS'];
+  if (raw === undefined || raw === '' || raw === 'false') return false;
+  if (raw === 'true') return true;
+  throw new Error('LF_MAILBOX_ALLOW_PRIVATE_HOSTS must be true or false');
+}
 
 export class MailboxDestinationError extends ImapConnectRefusal {
   readonly kind = 'host_not_allowed' as const;
@@ -74,6 +89,7 @@ const V6: [string, number][] = [
   ['2001::', 23],
   ['2001:db8::', 32],
   ['2002::', 16],
+  ['3fff::', 20],
   ['fc00::', 7],
   ['fe80::', 10],
   ['fec0::', 10],
@@ -83,6 +99,15 @@ const V6: [string, number][] = [
 const blocked = new BlockList();
 for (const [net, prefix] of V4) blocked.addSubnet(net, prefix, 'ipv4');
 for (const [net, prefix] of V6) blocked.addSubnet(net, prefix, 'ipv6');
+
+/**
+ * IPv6 is public only inside global unicast 2000::/3 (security review r13 F3/F5): everything
+ * else — IPv4-compatible ::/96, IPv4-translated ::ffff:0:0:0/96, 5f00::/16 and any future
+ * reservation outside 2000::/3 — is refused; inside it the V6 blocks above (with 3fff::/20)
+ * still apply.
+ */
+const globalUnicast = new BlockList();
+globalUnicast.addSubnet('2000::', 3, 'ipv6');
 
 /** The 8 hextets of an IPv6 address (expanded), or null. */
 function hextets(ip: string): number[] | null {
@@ -121,7 +146,7 @@ export function isPublicAddress(ip: string): boolean {
   if (family !== 6) return false;
   const v4 = embeddedV4(ip);
   if (v4 !== null) return !blocked.check(v4, 'ipv4');
-  return !blocked.check(ip, 'ipv6');
+  return globalUnicast.check(ip, 'ipv6') && !blocked.check(ip, 'ipv6');
 }
 
 const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
@@ -171,7 +196,9 @@ export async function resolveMailboxDestination(
   const first = found[0];
   if (!first) throw new ImapError('connect_failed');
   if (!o.allowPrivate && found.some((a) => !isPublicAddress(a.address))) {
-    throw new MailboxDestinationError();
+    // The same answer as a name that does not resolve (security review r13 F4): a tenant cannot
+    // tell an internal name from a missing one. Nothing connects.
+    throw new ImapError('connect_failed');
   }
   return first.address;
 }
