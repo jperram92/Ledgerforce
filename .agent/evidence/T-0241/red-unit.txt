@@ -1,0 +1,147 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-af1f65188017aab07
+
+ ❯ |unit| packages/shared/src/rbac/rbac.matrix.test.ts (74 tests | 4 failed) 19ms
+     × lists the holders of every write permission (no write permission is unlisted) 7ms
+     × ap.payment_batch.cancel is held by exactly ["owner","ap_clerk","approver"] 1ms
+     × ap_clerk: can and cannot as in §6.4 1ms
+     × approver: can and cannot as in §6.4 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/shared/src/rbac/rbac.matrix.test.ts > SS-PLAT-48: Role templates grant exactly the design §6.4 matrix > lists the holders of every write permission (no write permission is unlisted)
+AssertionError: expected [ 'ap.bill.approve', …(43) ] to deeply equal [ 'ap.bill.approve', …(42) ]
+
+- Expected
++ Received
+
+@@ -1,9 +1,10 @@
+  [
+    "ap.bill.approve",
+    "ap.bill.enter",
+    "ap.payment_batch.approve",
++   "ap.payment_batch.cancel",
+    "ap.payment_batch.create",
+    "ap.payment_batch.release",
+    "ar.batch.approve",
+    "ar.batch.run",
+    "ar.credit_note.approve",
+
+ ❯ packages/shared/src/rbac/rbac.matrix.test.ts:170:47
+    168|
+    169|   it('lists the holders of every write permission (no write permission…
+    170|     expect(Object.keys(WRITE_HOLDERS).sort()).toEqual([...writes].sort…
+       |                                               ^
+    171|   });
+    172|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |unit| packages/shared/src/rbac/rbac.matrix.test.ts > SS-PLAT-48: Role templates grant exactly the design §6.4 matrix > ap.payment_batch.cancel is held by exactly ["owner","ap_clerk","approver"]
+AssertionError: expected [] to deeply equal [ 'ap_clerk', 'approver', 'owner' ]
+
+- Expected
++ Received
+
+- [
+-   "ap_clerk",
+-   "approver",
+-   "owner",
+- ]
++ []
+
+ ❯ packages/shared/src/rbac/rbac.matrix.test.ts:177:32
+    175|       ROLE_TEMPLATES[r].permissions.includes(perm as Permission),
+    176|     );
+    177|     expect([...actual].sort()).toEqual([...holders].sort());
+       |                                ^
+    178|   });
+    179|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |unit| packages/shared/src/rbac/rbac.matrix.test.ts > SS-PLAT-48: Role templates grant exactly the design §6.4 matrix > ap_clerk: can and cannot as in §6.4
+AssertionError: ap_clerk can ap.payment_batch.cancel: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ packages/shared/src/rbac/rbac.matrix.test.ts:182:79
+    180|   it.each(ROLE_IDS)('%s: can and cannot as in §6.4', (role) => {
+    181|     const held = permissionsOf([role]);
+    182|     for (const p of DESIGN[role].can) expect(held.has(p), `${role} can…
+       |                                                                               ^
+    183|     for (const p of DESIGN[role].cannot) expect(held.has(p), `${role} …
+    184|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |unit| packages/shared/src/rbac/rbac.matrix.test.ts > SS-PLAT-48: Role templates grant exactly the design §6.4 matrix > approver: can and cannot as in §6.4
+AssertionError: approver can ap.payment_batch.cancel: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ packages/shared/src/rbac/rbac.matrix.test.ts:182:79
+    180|   it.each(ROLE_IDS)('%s: can and cannot as in §6.4', (role) => {
+    181|     const held = permissionsOf([role]);
+    182|     for (const p of DESIGN[role].can) expect(held.has(p), `${role} can…
+       |                                                                               ^
+    183|     for (const p of DESIGN[role].cannot) expect(held.has(p), `${role} …
+    184|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 70 passed (74)
+   Start at  11:16:39
+   Duration  277ms (transform 73ms, setup 0ms, import 94ms, tests 19ms, environment 0ms)
+
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-af1f65188017aab07
+
+ ❯ |api-unit| apps/api/src/authz/mfa.test.ts (10 tests | 1 failed) 13ms
+     × a route whose permission is a step-up permission needs step-up even without the decorator 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-unit| apps/api/src/authz/mfa.test.ts > SS-PLAT-59: Step-up fails closed > a route whose permission is a step-up permission needs step-up even without the decorator
+AssertionError: expected [ 'ap.payment_batch.release', …(5) ] to deeply equal ArrayContaining{…}
+
+- Expected
++ Received
+
+- ArrayContaining [
++ [
+    "ap.payment_batch.release",
+-   "ap.payment_batch.cancel",
+    "payroll.net_pay_batch.release",
+    "parties.bank_account.change_request",
+    "parties.bank_account.verify",
+    "period.reopen",
++   "period.lock.override",
+  ]
+
+ ❯ apps/api/src/authz/mfa.test.ts:109:33
+    107|
+    108|   it('a route whose permission is a step-up permission needs step-up e…
+    109|     expect(STEP_UP_PERMISSIONS).toEqual(
+       |                                 ^
+    110|       expect.arrayContaining([
+    111|         'ap.payment_batch.release',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 9 passed (10)
+   Start at  11:16:40
+   Duration  404ms (transform 97ms, setup 0ms, import 229ms, tests 13ms, environment 0ms)
+

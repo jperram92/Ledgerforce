@@ -55,6 +55,17 @@ export interface Batch {
     reason: ExclusionReason;
     payable_from: string | null;
   }[];
+  /** T-0241 (ADR-0116): why and by whom the batch was cancelled; null unless cancelled. */
+  cancellation?: {
+    reason: string;
+    status_before: 'draft' | 'partially_released';
+    release_count: number;
+    cancelled_by: string | null;
+    cancelled_by_name?: string | null;
+    cancelled_at: string;
+  } | null;
+  /** Bank files (ABA) produced for the batch; once one exists the batch is never cancelled. */
+  bank_file_count?: number;
 }
 
 export interface MaskedAccount {
@@ -87,6 +98,13 @@ export interface PaymentsClient {
   batches(companyId: string): Promise<{ batches: BatchRow[] }>;
   batch(companyId: string, batchId: string): Promise<Batch>;
   release(companyId: string, batchId: string): Promise<unknown>;
+  /** T-0241 (ADR-0116): cancel a draft or partially released batch with a reason (step-up). */
+  cancel(
+    companyId: string,
+    batchId: string,
+    reason: string,
+    idempotencyKey: string,
+  ): Promise<Batch>;
   /**
    * The batch's ABA (Cemtex) file (POST, audited by the API, T-0056): the exact bytes, never
    * decoded or shown, with the attachment's file name (T-0154).
@@ -101,14 +119,19 @@ export interface PaymentsClient {
 }
 
 export function createPaymentsClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): PaymentsClient {
-  async function send<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  async function send<T>(
+    method: 'GET' | 'POST',
+    path: string,
+    body?: unknown,
+    extra: Record<string, string> = {},
+  ): Promise<T> {
     const res = await env.fetch(`${env.apiBase}${path}`, {
       method,
       credentials: 'same-origin',
       headers:
         body === undefined
-          ? { accept: 'application/json' }
-          : { accept: 'application/json', 'content-type': 'application/json' },
+          ? { accept: 'application/json', ...extra }
+          : { accept: 'application/json', 'content-type': 'application/json', ...extra },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const data: unknown = await res.json().catch(() => null);
@@ -122,6 +145,13 @@ export function createPaymentsClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Pa
       send('GET', `/ap/payment-batches/${seg(batchId)}?company_id=${seg(companyId)}`),
     release: (companyId, batchId) =>
       send('POST', `/ap/payment-batches/${seg(batchId)}/release?company_id=${seg(companyId)}`),
+    cancel: (companyId, batchId, reason, idempotencyKey) =>
+      send(
+        'POST',
+        `/ap/payment-batches/${seg(batchId)}/cancel?company_id=${seg(companyId)}`,
+        { reason },
+        { 'idempotency-key': idempotencyKey },
+      ),
     abaFile: async (companyId, batchId, batchNo) => {
       const res = await env.fetch(
         `${env.apiBase}/ap/payment-batches/${seg(batchId)}/aba?company_id=${seg(companyId)}`,

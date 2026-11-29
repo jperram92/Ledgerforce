@@ -180,6 +180,18 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
   },
   // T-0057: bank confirmation of a batch (bank reference length CHECK).
   'app.payment_batch_confirmation': { bank_reference: () => 'BANK-REF-1' },
+  // T-0241 (migration 0089): a recorded ABA file and a cancellation (format, length, status CHECKs).
+  'app.payment_batch_bank_file': {
+    format: () => 'aba',
+    file_name: () => 'PB-000001-20261129.aba',
+    payment_count: () => '1',
+    total: () => '1',
+  },
+  'app.payment_batch_cancellation': {
+    reason: () => 'Cross-tenant seed',
+    status_before: () => 'draft',
+    release_count: () => '0',
+  },
   // T-0060: bank matching (migration 0050) — a rule's JSON definition; a manual match (no rule);
   // a rule suggestion (its rule and account are set by the PREREQUISITES hook below).
   'app.bank_match_rule': {
@@ -680,6 +692,14 @@ export const PREREQUISITES: Readonly<
           WHERE tenant_id = $1 AND id = $2`,
         [row.get('tenant_id'), row.get('entry_id'), row.get('batch_id')],
       ),
+    );
+  },
+  // A bank file is recorded only for a released batch (migration 0089 insert guard): release the
+  // generated batch (draft → released is allowed). A cancellation needs a draft batch (generated).
+  'app.payment_batch_bank_file': async (admin, row) => {
+    await admin.query(
+      `UPDATE app.payment_batch SET status = 'released' WHERE tenant_id = $1 AND id = $2`,
+      [row.get('tenant_id'), row.get('batch_id')],
     );
   },
   // A match needs a line of its bank account and a posted entry that moves the bank's GL account

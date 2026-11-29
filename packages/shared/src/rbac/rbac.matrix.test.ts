@@ -59,6 +59,8 @@ const WRITE_HOLDERS: Record<string, readonly RoleId[]> = {
   'ap.payment_batch.create': ['owner', 'ap_clerk'],
   'ap.payment_batch.approve': ['owner', 'approver'],
   'ap.payment_batch.release': ['owner', 'approver'],
+  // T-0241, ADR-0116: the maker withdraws, a checker rejects; not the Finance Admin.
+  'ap.payment_batch.cancel': ['owner', 'ap_clerk', 'approver'],
   'payroll.pay_run.import': ['owner', 'payroll_officer'],
   'payroll.net_pay_batch.create': ['owner', 'payroll_officer'],
   'payroll.net_pay_batch.release': ['owner'],
@@ -79,7 +81,12 @@ const DESIGN: Record<RoleId, { can: Permission[]; cannot: Permission[] }> = {
       'period.lock',
       'period.lock.override',
     ],
-    cannot: ['users.manage', 'users.roles.assign_owner', 'subscription.manage'],
+    cannot: [
+      'users.manage',
+      'users.roles.assign_owner',
+      'subscription.manage',
+      'ap.payment_batch.cancel',
+    ],
   },
   accountant: {
     can: ['gl.journal.post', 'bank.reconcile', 'reports.run', 'tax.bas.prepare'],
@@ -102,7 +109,12 @@ const DESIGN: Record<RoleId, { can: Permission[]; cannot: Permission[] }> = {
     cannot: ['gl.journal.post', 'ar.credit_note.approve'],
   },
   ap_clerk: {
-    can: ['ap.bill.enter', 'ap.payment_batch.create', 'parties.bank_account.change_request'],
+    can: [
+      'ap.bill.enter',
+      'ap.payment_batch.create',
+      'ap.payment_batch.cancel',
+      'parties.bank_account.change_request',
+    ],
     cannot: ['ap.bill.approve', 'ap.payment_batch.release', 'parties.bank_account.verify'],
   },
   approver: {
@@ -111,6 +123,7 @@ const DESIGN: Record<RoleId, { can: Permission[]; cannot: Permission[] }> = {
       'ar.credit_note.approve',
       'gl.journal.approve',
       'ap.payment_batch.approve',
+      'ap.payment_batch.cancel',
     ],
     cannot: [
       'ap.bill.enter',

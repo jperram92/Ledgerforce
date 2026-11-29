@@ -1,0 +1,39 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-af1f65188017aab07
+
+ ❯ |web| apps/web/src/purchases/payments-logic.test.ts (9 tests | 2 failed) 21ms
+     × SS-UC06-15 offers Cancel only for a draft or partially released batch, to holders of ap.payment_batch.cancel 3ms
+     × SS-UC06-15 explains a refusal of the cancel in plain words 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/purchases/payments-logic.test.ts > cancelling an unreleased payment batch [T-0241] > SS-UC06-15 offers Cancel only for a draft or partially released batch, to holders of ap.payment_batch.cancel
+TypeError: cancelOutlook is not a function
+ ❯ apps/web/src/purchases/payments-logic.test.ts:127:12
+    125|     const yes = () => true;
+    126|     const no = () => false;
+    127|     expect(cancelOutlook({ status: 'draft' }, yes)).toBe('offer');
+       |            ^
+    128|     expect(cancelOutlook({ status: 'partially_released' }, yes)).toBe(…
+    129|     expect(cancelOutlook({ status: 'draft' }, no)).toBe('not_allowed');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |web| apps/web/src/purchases/payments-logic.test.ts > cancelling an unreleased payment batch [T-0241] > SS-UC06-15 explains a refusal of the cancel in plain words
+TypeError: cancelRefusalWords is not a function
+ ❯ apps/web/src/purchases/payments-logic.test.ts:136:7
+    134|   it('SS-UC06-15 explains a refusal of the cancel in plain words', () …
+    135|     expect(
+    136|       cancelRefusalWords(
+       |       ^
+    137|         new AdminApiError(422, {
+    138|           error: 'NOT_CANCELLABLE',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 7 passed (9)
+   Start at  11:26:50
+   Duration  1.17s (transform 124ms, setup 153ms, import 114ms, tests 21ms, environment 692ms)
+

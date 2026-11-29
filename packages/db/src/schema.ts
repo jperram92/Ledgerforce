@@ -1290,6 +1290,33 @@ export interface PaymentBatchReleaseTable {
   released_at: Timestamp;
 }
 
+/** T-0241 / ADR-0116 (migration 0089, reserved 0092): one row per bank file produced. */
+export interface PaymentBatchBankFileTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  batch_id: string;
+  format: 'aba';
+  file_name: string;
+  payment_count: number;
+  total: Numeric;
+  exported_by: string | null;
+  exported_at: Timestamp;
+}
+
+/** T-0241 / ADR-0116: why and by whom an unreleased batch was cancelled (one per batch). */
+export interface PaymentBatchCancellationTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  batch_id: string;
+  reason: string;
+  status_before: 'draft' | 'partially_released';
+  release_count: number;
+  cancelled_by: string | null;
+  cancelled_at: Timestamp;
+}
+
 export interface PaymentBatchConfirmationTable {
   tenant_id: TenantId;
   company_id: string;
@@ -1680,6 +1707,8 @@ export interface Database {
   'app.payment_batch': PaymentBatchTable;
   'app.payment_batch_item': PaymentBatchItemTable;
   'app.payment_batch_release': PaymentBatchReleaseTable;
+  'app.payment_batch_bank_file': PaymentBatchBankFileTable;
+  'app.payment_batch_cancellation': PaymentBatchCancellationTable;
   'app.payment_batch_confirmation': PaymentBatchConfirmationTable;
   'app.customer_refund': CustomerRefundTable;
   'app.customer_refund_approval': CustomerRefundApprovalTable;
