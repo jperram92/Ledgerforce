@@ -125,6 +125,42 @@ therefore cannot move network I/O out of that transaction.
   saves nothing.
 - The full `api-db` project covers the interceptor refactor.
 
+## Addendum (2026-11-29, T-0256, security review r13): M1, L1, L2, L3, L5, I2
+
+Added by claude for the findings of the independent review r13 (DL-0957), with research RQ-0196
+and decisions DL-1031 … DL-1036. Category security, accepted by the building agent under DL-0691;
+the independent security review is part of T-0256's review step. It strengthens the decision
+above and does not change this ADR's status.
+
+- **Bootstrap check (M1).** `OwnTransactionsCheck` (OnModuleInit, Nest `DiscoveryService`) walks
+  the mounted controllers and refuses to start when a handler has `@OwnTransactions` with a
+  route method other than GET, HEAD or OPTIONS (ALL included) or with `@SoD`; the error names
+  each route. The per-request 500 in TenantInterceptor stays as defence in depth. A
+  controller-level `@OwnTransactions` remains ignored (normal single transaction).
+- **Fresh access per run (L1).** Each `TenantTx.run` publishes the result of its own check:
+  `stepUpVerified()` and the request's permissions (`scope().access`) are those of the latest
+  check, inside the run and after it.
+- **Role removed meanwhile (L2), corrected.** For a session, removing a role bumps the user's
+  session epoch (ADR-0016), so the next run refuses the session with **401**; rule 1's "403" is
+  the path of an API token whose owner lost the role (403 `forbidden` plus a `permission_denied`
+  audit row). Both are tested.
+- **No nested runs (I2).** A `TenantTx.run` from inside another run's callback is refused;
+  runs the handler starts side by side are allowed.
+- **Flagged mailbox backoff (L3).** The tenant poll job skips a mailbox flagged
+  `secret_rotation_failed_at` until 60 minutes after the last failure (`skipped`,
+  `token_rotation_failed`, logged by the worker). A direct poll, Test connection and a reconnect
+  are not backed off. The flagging poll clears `last_error`; the API mailbox view answers
+  `last_error: token_rotation_failed` while the flag is set and no later class was recorded, and
+  returns `secret_rotation_failed_at`.
+- **Lock-safe sweep (L5).** `clearStaleMailboxOAuthVerifiers` locks stale rows in id order with
+  `FOR UPDATE SKIP LOCKED` and never waits for another transaction; a skipped row is cleared by
+  the next sweep.
+- **Validation.** SS-PLAT-210 (`apps/api/src/tenancy/own-transactions.db.test.ts`), SS-PLAT-211
+  (`own-transactions.check.test.ts`), SS-PLAT-212 (`tenant-tx.test.ts`,
+  `own-transactions.db.test.ts`, `apps/api/src/ap/bills-mailbox-oauth.db.test.ts`), SS-PLAT-213
+  (`packages/modules/ap/src/mailbox-oauth-hardening.db.test.ts`,
+  `bills-mailbox-oauth.db.test.ts`).
+
 ## Links
 
-RQ-0190, RQ-0187, ADR-0105, ADR-0023, ADR-0018, DL-0691, DL-0899, T-0243, T-0216.
+RQ-0190, RQ-0187, ADR-0105, ADR-0023, ADR-0018, DL-0691, DL-0899, T-0243, T-0216; addendum: RQ-0196, DL-0957, DL-1030 … DL-1036, T-0256.

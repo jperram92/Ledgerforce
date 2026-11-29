@@ -5130,3 +5130,52 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: independent review r13 findings.
 - Alternatives: back-date the reversal to the reporting date in the ledger (rejected: never back-date into a locked period; the judgement is the preparer's).
 - ADR: ADR-0112 addendum · Status: accepted
+
+### DL-1030 — T-0256 success scenarios SS-PLAT-210..213
+- Date: 2026-11-29 · By: claude · Task: T-0256 · Category: process
+- Decision: SS-PLAT-210 (the interceptor refuses a misused @OwnTransactions route before any work), SS-PLAT-211 (the API refuses to start on one), SS-PLAT-212 (each TenantTx.run checks access again, publishes the result, refuses nesting; a role removed meanwhile stops the work), SS-PLAT-213 (a flagged mailbox is backed off and shown; the verifier sweep never waits).
+- Why: lead's reserved ranges (round 14, row B).
+- Alternatives: none.
+- ADR: none · Status: accepted
+
+### DL-1031 — @OwnTransactions misuse is refused at bootstrap, not only per request
+- Date: 2026-11-29 · By: claude · Task: T-0256 · Category: security
+- Decision: `OwnTransactionsCheck` (OnModuleInit in AppModule, with DiscoveryModule) walks the mounted controllers and throws, naming each route, when a handler has @OwnTransactions with a method other than GET/HEAD/OPTIONS (ALL counts as mutating) or with @SoD; `app.listen()` then rejects. The rule is the pure function `ownTransactionsMisuse` (unit-tested). The per-request 500 stays. Controller-level @OwnTransactions stays ignored, pinned by a test.
+- Why: review r13 M1; fail-fast validation of wiring as ASP.NET Core / Spring Boot do (RQ-0196 F1, S2); covers test controllers and future modules that a static list would miss.
+- Alternatives: a static test over API_CONTROLLERS only (misses controllers outside the list); throwing in `SoD()` at decoration time (works for one decorator order only).
+- ADR: ADR-0108 addendum · Status: accepted
+
+### DL-1032 — Each TenantTx.run publishes its access check; nested runs are refused
+- Date: 2026-11-29 · By: claude · Task: T-0256 · Category: security
+- Decision: `runOutsideTenantTx(open, authorize, first, fn)`: every run opens a tenant transaction, repeats the checks, replaces the request's `access` and `stepUpVerified` with that result, then runs the callback in an AsyncLocalStorage store marked `inRun`; a run called from inside is rejected ("TenantTx.run cannot be nested"). Parallel runs from the handler are allowed. `TenantTx.run` now always returns a promise (a refusal is a rejection, not a synchronous throw).
+- Why: review r13 L1 and I2 (RQ-0196 F2, F5): stale step-up/permission view; a nested run would hold one pooled client while waiting for another.
+- Alternatives: document that the view is the request start's (rejected: a later handler could rely on it); a per-request "in run" counter (refuses legitimate parallel runs).
+- ADR: ADR-0108 addendum · Status: accepted
+
+### DL-1033 — A role removed during the OAuth exchange is a 401 for a session; the 403 path is tested with an API token
+- Date: 2026-11-29 · By: claude · Task: T-0256 · Category: security
+- Decision: The callback test (SS-PLAT-212) expects 401, no mailbox and the request consumed when the user's role is revoked during the exchange, because the role-change trigger revokes all sessions (ADR-0016). The 403 + `permission_denied` audit + work-not-done path of a run is tested on a test @OwnTransactions route with an API token whose owner loses the role (tokens follow current roles, ADR-0027). ADR-0108 rule 1 is corrected by the addendum.
+- Why: review r13 L2 asked for "403"; the code and ADR-0016 make it 401 for sessions (RQ-0196 F3). Testing the real behaviour, plus the 403 branch where it is reachable.
+- Alternatives: bypass the revoke-all trigger in the test to force 403 (rejected: tests an impossible state).
+- ADR: ADR-0108 addendum · Status: accepted
+
+### DL-1034 — The tenant poll job backs off a mailbox whose token re-seal failed for 60 minutes
+- Date: 2026-11-29 · By: claude · Task: T-0256 · Category: security
+- Decision: `pollTenantMailboxes` skips a mailbox with `secret_rotation_failed_at` less than `ROTATION_FAILURE_BACKOFF_MS` (60 min) ago and reports `skipped` / `token_rotation_failed` (the worker logs "poll backed off"). Each failure re-stamps the flag. `pollBillsMailbox` itself (direct poll), Test connection and reconnect are not backed off. No migration.
+- Why: review r13 L3: every 5 minutes the old refresh token was presented again, which providers with reuse detection may punish (RQ-0196 F4, S6, S7). One try an hour recovers by itself once the key service is healthy.
+- Alternatives: stop polling until an operator acts (a transient KMS outage would silently stop the mailbox); exponential backoff with an attempt counter (needs a migration, little gain at one try an hour).
+- ADR: ADR-0108 addendum · Status: accepted
+
+### DL-1035 — A flagged mailbox shows token_rotation_failed in the mailbox view
+- Date: 2026-11-29 · By: claude · Task: T-0256 · Category: ui
+- Decision: The poll that sets the flag also clears `last_error`; the API view (`GET /setup/bills-mailbox`) answers `last_error: token_rotation_failed` when the flag is set and `last_error` is null, keeps a later recorded class (e.g. `auth_failed` → Reconnect), and adds `secret_rotation_failed_at`. The web screen already explains the class (T-0237), so no UI change.
+- Why: review r13 L3 (operator signal was only a column and a log line); the 0074 CHECK on last_error cannot be widened (RQ-0190 S8).
+- Alternatives: a new status column (migration, duplicate state); a web-only badge (T-0237 is changing that screen; the API mapping keeps one rule).
+- ADR: ADR-0108 addendum · Status: accepted
+
+### DL-1036 — The stale-verifier sweep uses FOR UPDATE SKIP LOCKED in id order
+- Date: 2026-11-29 · By: claude · Task: T-0256 · Category: architecture
+- Decision: `clearStaleMailboxOAuthVerifiers` selects stale request rows `ORDER BY id FOR UPDATE SKIP LOCKED` in a CTE and clears only those; a skipped row is cleared by the next start or poll.
+- Why: review r13 L5: two starts in one tenant could lock overlapping row sets in different orders and deadlock; a statement that never waits cannot join a wait cycle (RQ-0196 F5, S5).
+- Alternatives: sweep only from the poller (verifiers would live up to 5 minutes longer between polls); a consistent order without SKIP LOCKED (still waits behind a callback holding a row).
+- ADR: ADR-0108 addendum · Status: accepted
