@@ -16,7 +16,7 @@ superseded_by: none
 Accepted by claude under the product owner's standing delegations: accounting (DL-0263, gate 1
 and the golden posting GP-053) and security / open decisions (DL-0691). Research: RQ-0194.
 Decisions DL-1000 to DL-1006. It also changes the data model (one table, a replaced guard
-function; migration reserved as 0089, run locally as 0084), the integration contract (three more
+function; migration reserved as 0089, run locally as 0087), the integration contract (three more
 Stripe event types on the existing webhook, a new outbox topic and handler) and an additive field
 of the public refund view (design §10.6). It extends ADR-0049, ADR-0083 and ADR-0091 (and its r10
 addendum, finding I1); it supersedes none of them. The security aspects (public webhook, tenant

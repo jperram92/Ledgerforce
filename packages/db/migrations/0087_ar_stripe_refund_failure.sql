@@ -1,6 +1,6 @@
--- 0084 — A Stripe refund that fails after it was recorded paid (T-0229, ADR-0112, RQ-0194,
--- GP-053; security review r10 I1). Number 0089 as reserved by the lead for this round; the runner
--- refuses gaps, so it runs locally as 0084 until the merge renumbers it.
+-- 0087 — A Stripe refund that fails after it was recorded paid (T-0229, ADR-0112, RQ-0194,
+-- GP-053; security review r10 I1). Reserved as 0089 for this round; the runner refuses gaps and the
+-- base now ends at 0086, so it is 0087 here until the lead renumbers it at merge.
 -- Owner: packages/connectors/stripe (failure record); packages/modules/ar (refund document guard).
 --
 -- * app.stripe_refund_failure: one row per recorded Stripe refund (app.stripe_refund) that Stripe
@@ -72,7 +72,7 @@ BEGIN
      AND NEW.paid_on IS NOT DISTINCT FROM OLD.paid_on THEN
     RETURN NEW;
   END IF;
-  -- 0084 (T-0229, ADR-0112): a Stripe refund Stripe failed or canceled after it was recorded.
+  -- 0087 (T-0229, ADR-0112): a Stripe refund Stripe failed or canceled after it was recorded.
   IF OLD.status = 'paid' AND NEW.status = 'cancelled' THEN
     IF OLD.method <> 'stripe' OR NEW.entry_id IS NOT NULL OR NEW.paid_on IS NOT NULL
        OR NOT EXISTS (

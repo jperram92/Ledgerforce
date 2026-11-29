@@ -18,7 +18,7 @@
  *     (the event's `created` in the tenant's report time zone, never before the paid date; the
  *     engine moves it to the first open period) — GP-053;
  *  2. records `app.stripe_refund_failure` (event id UNIQUE; one per Stripe refund and document);
- *  3. moves the document paid → cancelled (@ledgerforce/ar markCustomerRefundFailed; the 0084
+ *  3. moves the document paid → cancelled (@ledgerforce/ar markCustomerRefundFailed; the 0087
  *     guard checks the failure row and the reversed entry), writes the audit row and publishes
  *     `ar.refund.stripe_failed`, whose read-only handler's dead letter is the Sync issue.
  * Idempotent per Stripe refund: a redelivery, or another of the three events of one failure, is

@@ -4788,6 +4788,165 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: none of the findings exposes data or crosses tenants; each needs its own tests.
 - Alternatives: fix inside T-0216/T-0227 (rejected: both already passed review and are merged).
 - ADR: ADR-0105, ADR-0106 · Status: accepted
+### DL-0950 — Cancel a requested refund by either method; bank refunds only outside a live payment batch (RQ-0189)
+- Date: 2026-11-23 · By: claude · Task: T-0207 · Category: security
+- Decision: `POST /ar/refunds/:id/cancel` cancels a requested refund, approved or not. A bank refund is refused `NOT_CANCELLABLE` while a payable line of any batch that is not cancelled pays it (draft, partially released, released, confirmed), with the batch named; otherwise it is cancelled with no external call. A paid refund stays `NOT_CANCELLABLE`; a repeat replays.
+- Why: a bank refund nobody wants locked the customer's credit (T-0207). A batch's lines are append-only and its total frozen at build (0047, 0055), so a refund cannot leave a draft batch without changing what releasers approve; ERPNext likewise frees a document held by a payment order only by cancelling the order (RQ-0189 S8).
+- Alternatives: cancel out of a draft batch and skip the line later (rejected: changes an approved total, every consumer must skip it); no bank cancel (rejected: the T-0207 problem).
+- ADR: ADR-0107 · Status: accepted
+
+### DL-0951 — Withdrawing an unapproved Stripe request still asks Stripe first (supersedes the r10 L1 refusal, DL-0778)
+- Date: 2026-11-23 · By: claude · Task: T-0207 · Category: security
+- Decision: an unapproved Stripe document is withdrawn only after the read-only lookup at Stripe, under the party lock, finds no live refund (else 409 `AT_STRIPE`); without the Stripe connector it is refused (`METHOD_NOT_AVAILABLE`, API 503). `SEND_NOT_FINISHED` still applies to approved documents only. Two contract assertions that expected `NOT_CANCELLABLE` for an unapproved held document now expect `AT_STRIPE`, and the bank refund through the Stripe path is now cancelled without a Stripe call.
+- Why: a lost commit after a send leaves Stripe holding a refund of a document that reads unapproved (review r8 R2), so "unapproved means never sent" is not safe on its own. The residual in-flight window is bounded by the 30 s client deadline and detected afterwards by r10 M1(c)/(d).
+- Alternatives: withdraw without asking Stripe (rejected: r8 R2); keep refusing unapproved documents (rejected: the card note moves that withdrawal here).
+- ADR: ADR-0107 · Status: accepted
+
+### DL-0952 — Migration 0084 (reserved 0086): no payable batch line for a refund that is not requested
+- Date: 2026-11-23 · By: claude · Task: T-0207 · Category: data
+- Decision: BEFORE INSERT trigger `payment_batch_refund_requested_only` reads the refund `FOR SHARE` and refuses a payable line for a refund that is not `requested`. Numbered 0084: first written and tested as 0082, renumbered when the base reached 0083 (lead instruction); the lead may renumber again at merge to stay gapless.
+- Why: the batch build and the cancel take different advisory locks and the 0070 trigger reads only the approval, so a build that read the refund as requested could insert its line after the cancel committed. `FOR SHARE` conflicts with the cancel's row lock and re-reads the committed status; the reverse order is caught by the 0055 guard (proven by a two-transaction test).
+- Alternatives: take the batch's company lock in the cancel (rejected: module-only, a direct write would bypass it).
+- ADR: ADR-0107 · Status: accepted
+
+### DL-0953 — Follow-up card T-0241: cancel an unreleased payment batch
+- Date: 2026-11-23 · By: claude · Task: T-0207 · Category: scope
+- Decision: no module function or route cancels a payment batch today, though the database allows draft/partially released → cancelled. Card T-0241 adds it, so a refund held by an unreleased batch can be freed; T-0207 does not build it.
+- Why: separate behaviour with its own SoD question (who may cancel a batch others have partly released); keeps T-0207 to its card.
+- Alternatives: build it in T-0207 (rejected: scope).
+- ADR: none · Status: accepted
+
+### DL-0954 — Cancel route: `ar.refund.create`, Idempotency-Key required (not stored), audited; view carries `payment_batch`
+- Date: 2026-11-23 · By: claude · Task: T-0207 · Category: security
+- Decision: the cancel keeps `ar.refund.create` (Owner, Finance Admin, AR Clerk) with no SoD step and no step-up; it now requires an `Idempotency-Key` header (400 `idempotency_key_required`), not stored because the route is idempotent by state (as ADR-0097). The refund view of a bank refund gains `payment_batch: { id, batch_no, status } | null`; the exact-shape assertion in SS-UC11-08 gains that field. The web client sends one key per Cancel control.
+- Why: whoever may ask for a refund may take the request back; cancelling moves no money and only lowers what can leave (ADR-0074 drivers). `apps/api/AGENTS.md` requires a key on every mutating route; the region needs the batch to decide whether to offer Cancel.
+- Alternatives: `ar.refund.approve` (rejected: approvers do not originate requests); a stored key table (rejected: state already makes it idempotent).
+- ADR: ADR-0107 · Status: accepted
+
+### DL-0955 — T-0207 IDs used: SS-UC11-18..20, RQ-0189, ADR-0107, T-0241
+- Date: 2026-11-23 · By: claude · Task: T-0207 · Category: process
+- Decision: from the round-12 reserved range (row F): SS-UC11-18 (bank cancel), SS-UC11-19 (live batch refusal and the 0084 guard), SS-UC11-20 (unapproved Stripe withdrawal); RQ-0189; ADR-0107; card T-0241 (T-0242 unused); DL-0950..0955 (0956..0959 unused).
+- Why: lead's ID allocation.
+- Alternatives: none.
+- ADR: none · Status: accepted
+
+### DL-0956 — Security review r13: T-0207 passes; L1 becomes T-0255, I4 added to T-0241
+- Date: 2026-11-24 · By: claude · Task: T-0207 · Category: security
+- Decision: The independent security review of T-0207 (ADR-0107) passed: no path frees a customer credit while LedgerForce itself still pays it (0084 trigger and the unchanged 0055 guard cover both batch race orders; live-batch refusal includes draft; ar.refund.create without step-up is sound because a cancel moves no money). Its Low finding L1 — the Stripe in-flight risk after a withdrawal is wider than DL-0951 states, and a same-day bank refund of the freed credit is not checked — becomes card T-0255. Info I4 (a partially released batch must not be cancellable once any bank file was exported) is AC-4 on T-0241.
+- Why: L1 needs a delayed re-check and a cross-method guard with their own tests and a security ADR.
+- Alternatives: block T-0207 (rejected: the window is narrow, detected nightly, and needs a separate design).
+- ADR: ADR-0107 · Status: accepted
+
+
+### DL-0980 — A single-supply receipt is reversed by the engine reversal (GP-019); no new golden
+- Date: 2026-11-23 · By: claude · Task: T-0231 · Category: accounting
+- Decision: Reversing a GP-040a, GP-040b or cash-basis GP-020 receipt posts the engine's mirror of the receipt entry (`reverse`, GP-019, postings.md Q11). No candidate golden; GP-047..GP-049 stay unused.
+- Why: GP-019 (Approved) defines a reversal for every posted entry as a line-for-line mirror; the receipts carry no AR/AP open items, so Q11 never blocks them, and the mirror restores every balance incl. the contract dimension balances (RQ-0192 Q1). Comparable systems undo a payment with one generic mirror.
+- Alternatives: a per-type reversal golden (rejected: restates the mirror); a custom reversal journal (rejected: the engine already enforces mirror, period and immutability rules).
+- ADR: ADR-0089 (unchanged) · Status: accepted
+
+### DL-0981 — Receipts are reversed last in, first out; a reversed first receipt is re-attributed by the next receipt
+- Date: 2026-11-23 · By: claude · Task: T-0231 · Category: accounting
+- Decision: Only the latest receipt of a contract that is not reversed may be reversed (NOT_LATEST_RECEIPT). Reversing the attributing receipt (GP-040a) returns the contract to nothing attributed; the next receipt attributes the whole GST again (GP-040a) and is recorded in `app.single_supply_attribution_renewal`, one row per reversal of an attributing receipt.
+- Why: later receipts clear the attribution made by the first; LIFO keeps every state reachable without reversals, so the Approved goldens describe it. A reversed receipt was never consideration received, so s 29-5(1) attribution follows the next real receipt (RQ-0192 Q2). 0076 allows one attribution row per contract (no DROP allowed), hence an additive renewal table.
+- Alternatives: reverse any receipt (rejected: leaves 40b credits without attribution); refuse receipts after a 40a reversal and require a new contract (rejected: a dishonoured first payment is common).
+- ADR: ADR-0089 (unchanged) · Status: accepted
+
+### DL-0982 — Receipt reversal refusals
+- Date: 2026-11-23 · By: claude · Task: T-0231 · Category: accounting
+- Decision: Refused with nothing written: a finalised contract (REVERSAL_AFTER_FINALISATION, credit note instead, Q11), a cancelled contract (REVERSAL_AFTER_CANCELLATION), a receipt already reversed (ALREADY_REVERSED), not the latest (NOT_LATEST_RECEIPT), a reversal dated before the receipt, a reason not 1–500 characters, a basis change on the reversal date (BASIS_CHANGED, ADR-0089 R8). The same idempotency key replays.
+- Why: the final invoice allocates/applies the receipts and the cancellation already adjusted their GST; a reversal would double-count (RQ-0192 Q3).
+- Alternatives: allow reversal after cancellation with a recomputed adjustment (rejected: no golden).
+- ADR: none · Status: accepted
+
+### DL-0983 — A later-period receipt reversal is recorded as an error correction for BAS preparation
+- Date: 2026-11-23 · By: claude · Task: T-0231 · Category: accounting
+- Decision: The reversal record stores `bas_treatment` = `error_correction` when the reversal date is after the end of the receipt's BAS period, else `same_period`, with the period bounds. The period is set by the BAS frequency in force on the receipt date: monthly = calendar month, quarterly = calendar quarter, annual = financial year 1 Jul–30 Jun. T-0218 presents it.
+- Why: T-0168 review MINOR-4 / row 12 (ATO "correcting GST errors" extract): a later-period reversal of an erroneous receipt corrects an error, not a Div 19 adjustment (RQ-0192 Q4). The ledger reverses in the reversal period (GP-019 period rule).
+- Alternatives: derive the label in the BAS query from journal dates (rejected: the frequency in force on the receipt date must be fixed at reversal; recorded fact is auditable).
+- ADR: none · Status: accepted
+
+### DL-0984 — Migration 0087: single-supply receipt reversal and attribution renewal
+- Date: 2026-11-23 · By: claude · Task: T-0231 · Category: architecture
+- Decision: Migration 0087 (reserved for T-0231) adds `app.single_supply_receipt_reversal` (one per receipt) and `app.single_supply_attribution_renewal` (one per reversal of an attributing receipt), both immutable, tenant-owned, RLS ENABLE + FORCE, lf_app SELECT/INSERT, covered by the cross-tenant suite.
+- Why: forward-only, additive (no change to 0076 tables); immutable facts like the other contract records.
+- Alternatives: a status column on the receipt (rejected: receipts are immutable).
+- ADR: none · Status: accepted
+
+### DL-0985 — The cash-basis final invoice is covered by Approved GP-022; no candidate golden
+- Date: 2026-11-23 · By: claude · Task: T-0231 · Category: accounting
+- Decision: On the cash basis the single-supply final invoice posts GP-022a and applies the contract's GP-020 receipts by GP-022b, allocated to the invoice item. Built in T-0249.
+- Why: GP-040 (Approved) says so explicitly; GP-020 lists `single` as a supply type; review row 13 confirmed (RQ-0192 Q5).
+- Alternatives: a single-supply cash golden (rejected: would restate GP-022).
+- ADR: ADR-0089 R8 · Status: accepted
+
+### DL-0986 — A final invoice with nothing attributed is an ordinary invoice that finalises the contract
+- Date: 2026-11-23 · By: claude · Task: T-0231 · Category: accounting
+- Decision: On an accruals contract with no receipt, the final invoice posts GP-022a (GP-001 shape, GST on the final price) and finalises the contract; no adjustment particulars (nothing was attributed). Replaces the NOTHING_ATTRIBUTED refusal in T-0249.
+- Why: with nothing attributed the invoice is the first attribution event of the supply (s 29-5(1)); Approved GP-022a/GP-001 cover the journal; one document per contract (RQ-0192 Q6).
+- Alternatives: keep refusing and let users raise an ordinary invoice outside the contract (rejected: leaves the contract open forever).
+- ADR: none · Status: accepted
+
+### DL-0987 — T-0231 slice 1 is the receipt reversal; T-0249 takes the cash/nothing-attributed final invoice and the delivery event
+- Date: 2026-11-23 · By: claude · Task: T-0231 · Category: scope
+- Decision: T-0231 builds AC-3 and AC-9 (recording). The cash-basis final invoice, the nothing-attributed final invoice and the `ar.invoice.posted` event of every final invoice move with full text to T-0249 (depends on T-0231), research done in RQ-0192.
+- Why: the card is above the ~400-line split threshold across three posting families (RQ-0192 Q8).
+- Alternatives: build all at once (rejected: oversized).
+- ADR: none · Status: accepted
+
+### DL-0988 — Primary law still unread for T-0231
+- Date: 2026-11-23 · By: claude · Task: T-0231 · Category: accounting
+- Decision: Record that legislation.gov.au, austlii.edu.au and ato.gov.au were unreachable on 2026-11-23 (`.agent/evidence/T-0231/primary-source-probe.txt`); the error-correction label rests on the T-0168 review's ATO extract and GP-019. T-0218 AC-11 keeps the reading.
+- Why: never claim a source that was not read.
+- Alternatives: none.
+- ADR: none · Status: accepted
+
+### DL-0989 — T-0231 migration file is 0084 locally (reserved 0087); SS-PLAT-202..205 assigned
+- Date: 2026-11-24 · By: claude · Task: T-0231 · Category: process
+- Decision: The migrator refuses gaps, and this branch's base ends at 0083, so the DL-0984 migration is `0084_ar_single_supply_receipt_reversal.sql` on this branch; the lead renumbers it to the reserved 0087 (or the next free number) at merge. Scenarios: SS-PLAT-202 (reversal mirrors and restores, re-attribution), SS-PLAT-203 (refusals, immutability), SS-PLAT-204 (BAS treatment), SS-PLAT-205 (property).
+- Why: round-13 reserved ranges (row C); the brief says to use the next free number locally and report it.
+- Alternatives: a 0087 file (rejected: the migrator refuses the 0084–0086 gap).
+- ADR: none · Status: accepted
+
+- Note (lead, merge): renumbered to 0085 at merge because T-0207 took 0084.
+
+
+### DL-0960 — @OwnTransactions: a read route may run without the request transaction and open its own, each re-checking access
+- Date: 2026-11-24 · By: claude · Task: T-0243 · Category: security
+- Decision: TenantInterceptor gains a handler-level opt-in `@OwnTransactions()`. All access checks (session/token, MFA, permission, step-up) run and commit in their own tenant transaction. The handler then runs with no transaction open and uses `TenantTx.run(fn)`. Each `run` is a fresh `withTenant` that repeats every access check before `fn`. The opt-in is allowed only on read methods without `@SoD`, otherwise it fails closed (500). `TenantTx.get()` throws on such routes.
+- Why: security review r12 M1. The OAuth callback held a pooled lf_app connection and a row lock through a provider call of up to 15 s. Repeating the checks in each transaction closes the window between the first check and a later write (RQ-0190 F1).
+- Alternatives: `@Public` with ad-hoc checks (rejected: ADR-0023); a second connection inside the request transaction (rejected: still holds the first connection); after-commit hooks (rejected: the redirect outcome depends on the exchange).
+- ADR: ADR-0108 · Status: accepted
+
+### DL-0961 — Bills mailbox OAuth callback: consume, exchange outside any transaction, save
+- Date: 2026-11-24 · By: claude · Task: T-0243 · Category: security
+- Decision: `completeMailboxOAuth(run, kms, config, input)` takes a tenant runner. One transaction consumes the request and clears its verifier in the same statement (CTE `SELECT … FOR UPDATE` then `UPDATE … RETURNING old.code_verifier`). The code exchange runs with no transaction open. A second transaction saves the mailbox and writes the audit row. The callback route is `@OwnTransactions`. The cancel path also runs in its own `TenantTx.run`.
+- Why: RQ-0190 F1. A failed exchange still leaves the request used up (unchanged contract).
+- Alternatives: keep a single transaction (the finding).
+- ADR: ADR-0108 · Status: accepted
+
+### DL-0962 — PKCE verifier is cleared on consume, cancel or expiry; write-once-to-NULL trigger
+- Date: 2026-11-24 · By: claude · Task: T-0243 · Category: security
+- Decision: Migration 0084 (reserved 0085) makes `code_verifier` nullable (`DROP NOT NULL` is allowed by the runner) and adds `verifier_cleared_at`, with CHECK `(code_verifier IS NULL) = (verifier_cleared_at IS NOT NULL)`. A guard trigger (pinned `search_path=pg_catalog, pg_temp`) refuses an INSERT without a verifier, any new value, and clearing a live request. lf_app gets UPDATE on the two columns. `clearStaleMailboxOAuthVerifiers` clears consumed or expired requests (database clock) on each start and on each tenant inbox poll. No backfill, because FORCE RLS hides rows from the migrator. The first poll sweep clears old rows.
+- Why: RQ-0190 F3. The verifier is needed only for the one token request. Spring Security, Auth.js and Keycloak drop it on use.
+- Alternatives: seal the verifier (rejected: a KMS round-trip for a single-use value); a separate cleanup job (rejected: the 5-minute tenant poll already exists).
+- ADR: ADR-0108 · Status: accepted
+
+### DL-0963 — Failed re-seal of a rotated refresh token: retry twice, then stop and flag the mailbox
+- Date: 2026-11-24 · By: claude · Task: T-0243 · Category: security
+- Decision: The poller re-seals a rotated refresh token before it uses the access token. A KMS or database failure is retried after 100 ms and after 400 ms. If it still fails, the poll stops with no IMAP connection, `secret_rotation_failed_at` is set (new column, lf_app UPDATE) and the result is `token_rotation_failed`. The next good rotation clears the flag in the same transaction. `BillsMailboxView.secretRotationFailedAt` exposes the flag. If the rotation function finds the row no longer active, the poll is `skipped`.
+- Why: RQ-0190 F2. With rotation and reuse detection (RFC 9700, Auth0) the old token can get the grant revoked, so the failure must be visible before that happens. The 0074 `last_error` CHECK cannot be widened (the runner refuses DROP CONSTRAINT; precedents 0054, 0073), so the flag gets its own column.
+- Alternatives: keep polling with the access token (rejected: hides the failure); a new last_error value (impossible without DROP CONSTRAINT); unbounded retries (rejected: a stuck KMS would stall the tenant's job).
+- ADR: ADR-0108 · Status: accepted
+
+### DL-0964 — T-0243 numbering: migration 0084 locally (reserved 0085), SS-PLAT-196..198, no new cards
+- Date: 2026-11-24 · By: claude · Task: T-0243 · Category: process
+- Decision: The migration runner needs a gapless sequence, so the migration is `0084_ap_mailbox_oauth_hardening.sql` locally. The lead renumbers it to the reserved 0085 at merge (0084 is T-0207's). Scenarios: SS-PLAT-196 (exchange outside a transaction), SS-PLAT-197 (rotation failure), SS-PLAT-198 (verifier lifetime and catalog checks). Cards T-0245..T-0246 are not used.
+- Why: round-13 reserved ranges (row A).
+- Alternatives: none.
+- ADR: none · Status: accepted
+
+- Note (lead, merge): renumbered to 0086 at merge (0084 is T-0207, 0085 is T-0231).
 
 ### DL-1000 — A failed or canceled Stripe refund is handled from the signed webhook, never by a Stripe call
 - Date: 2026-11-23 · By: claude · Task: T-0229 · Category: security
@@ -4831,9 +4990,9 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: record the failure without the reversal (rejected: books and document would disagree).
 - ADR: ADR-0112 · Status: accepted
 
-### DL-1006 — T-0229 ids: migration 0089 (run locally as 0084), SS-UC11-21..24, GP-053, card T-0253
+### DL-1006 — T-0229 ids: migration 0089 (run locally as 0087), SS-UC11-21..24, GP-053, card T-0253
 - Date: 2026-11-23 · By: claude · Task: T-0229 · Category: process
-- Decision: The migration is reserved as 0089 and runs locally as 0084 (the runner refuses gaps; 0084 is reserved for T-0207, the lead renumbers at merge). Scenarios SS-UC11-21 (failed refund reversed once, credit reopened, replay/duplicate no-ops), SS-UC11-22 (history and new refund under normal approval), SS-UC11-23 (webhook refuses foreign/mismatched/unsigned events and never calls Stripe), SS-UC11-24 (Sync issue names the document). Golden GP-053 (next after GP-052, as the lead assigned).
+- Decision: The migration is reserved as 0089 and runs locally as 0087 (the runner refuses gaps; after merging the base, which runs to 0086, 0087 is the next free number; the lead renumbers at merge). Scenarios SS-UC11-21 (failed refund reversed once, credit reopened, replay/duplicate no-ops), SS-UC11-22 (history and new refund under normal approval), SS-UC11-23 (webhook refuses foreign/mismatched/unsigned events and never calls Stripe), SS-UC11-24 (Sync issue names the document). Golden GP-053 (next after GP-052, as the lead assigned).
 - Why: lead's reserved ranges (round 13, row E).
 - Alternatives: none.
 - ADR: none · Status: accepted
