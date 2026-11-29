@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0253",
+  "entries": [
+    {
+      "scenario": "SS-UC11-17",
+      "file": ".agent/evidence/T-0253/20261129-193932-tests-db.json",
+      "test": "5 test(s): apps/worker/src/stripe-refund-sweep.db.test.ts › SS-UC11-17 the nightly Stripe refund sweep runs per tenant and lands strays in Sync issues › SS-UC11-17 the owner installs the nightly schedule idempotently; fan-out sends one job per active tenant and UTC day | apps/worker/src/stripe-refund-sweep.db.test.ts › SS-UC11-17 the nightly Stripe refund sweep runs per tenant and lands strays in Sync issues › SS-UC11-17 the tenant job reports the stray once through the outbox; the read-only handler dead-letters it into one open Sync issue; a second run adds nothing; nothing recorded or created | packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts › SS-UC11-17 the nightly sweep reports Stripe refunds no document records, and records and creates nothing › SS-UC11-17 one report per stray document (unapproved, approved-unrecorded, cancelled, two live); none for clean or failed-only; no create, no journal; a second sweep adds nothing | packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts › SS-UC11-17 the nightly sweep reports Stripe refunds no document records, and records and creates nothing › SS-UC11-17 tenant isolation: one tenant's sweep never sees, asks Stripe about or reports another tenant's documents | packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts › SS-UC11-17 the nightly sweep reports Stripe refunds no document records, and records and creates nothing › SS-UC11-17 the report handler repeats the read-only look: a permanent HELD_AT_STRIPE error while the stray is there, success once a person recorded it",
+      "commit": "c10c1b72569a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T19:39:32.248Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-28",
+      "file": ".agent/evidence/T-0253/20261129-193932-tests-db.json",
+      "test": "3 test(s): apps/worker/src/stripe-refund-sweep.db.test.ts › SS-UC11-28 T-0253 the nightly job also reverses a recorded Stripe refund that Stripe failed without a webhook › SS-UC11-28 the tenant job reports the paid document once; the outbox delivers it to the handler, which reverses it once (GP-053) and creates nothing at Stripe | packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts › SS-UC11-28 T-0253 the nightly sweep finds recorded Stripe refunds that Stripe failed without a webhook › SS-UC11-28 AC-1 a paid document whose Stripe refund failed at Stripe (no failure row) is reported once; the handler reverses it once (GP-053) from Stripe’s own event; a second run changes nothing | packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts › SS-UC11-28 T-0253 the nightly sweep finds recorded Stripe refunds that Stripe failed without a webhook › SS-UC11-28 AC-2 a paid document whose Stripe refund is live is not reported; nothing is created at Stripe and nothing changes",
+      "commit": "c10c1b72569a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T19:39:32.248Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-29",
+      "file": ".agent/evidence/T-0253/20261129-193932-tests-db.json",
+      "test": "2 test(s): packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts › SS-UC11-29 T-0253 a failure the sweep cannot reverse stays a Sync issue and changes nothing › SS-UC11-29 no event listed any more: the handler fails permanently (FAILURE_EVENT_GONE) naming the document, and records nothing | packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts › SS-UC11-29 T-0253 a failure the sweep cannot reverse stays a Sync issue and changes nothing › SS-UC11-29 an AR-locked period: the handler fails permanently (REFUND_FAILURE_NOT_POSTED) and writes nothing; once the period is open the retry reverses once",
+      "commit": "c10c1b72569a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T19:39:32.248Z",
+      "result": "passed"
+    }
+  ]
+}

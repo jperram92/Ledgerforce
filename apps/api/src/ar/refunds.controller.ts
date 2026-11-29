@@ -129,7 +129,8 @@ const refusal = (e: unknown): never => {
   if (e instanceof StripeRefundError) {
     throw new UnprocessableEntityException({ error: e.code, message: e.message });
   }
-  if (e instanceof RefundError && e.code === 'AT_STRIPE') {
+  // T-0255 (ADR-0113): a bank refund waits for the re-check of a withdrawn Stripe refund.
+  if (e instanceof RefundError && (e.code === 'AT_STRIPE' || e.code === 'AWAITING_STRIPE_CHECK')) {
     throw new ConflictException({ error: e.code, message: e.message });
   }
   if (e instanceof RefundError && e.code === 'PARTY_NOT_FOUND') notFound('party');
@@ -485,7 +486,9 @@ export class ArRefundsController {
    * pays it. Paid: 422 NOT_CANCELLABLE. A repeat replays (200). Permission `ar.refund.create`:
    * whoever may ask for a refund may take the request back; no SoD step and no step-up, because
    * cancelling moves no money and only lowers what can leave. Idempotency-Key required (not
-   * stored: the route is idempotent by state). Audited.
+   * stored: the route is idempotent by state). Audited. T-0255 (ADR-0113): cancelling a Stripe
+   * document also queues the delayed read-only re-check at Stripe; until it has completed a bank
+   * refund for the customer is 409 AWAITING_STRIPE_CHECK.
    */
   @Post('refunds/:id/cancel')
   @HttpCode(200)
@@ -506,7 +509,7 @@ export class ArRefundsController {
     }
     const r = await (
       deps
-        ? cancelStripeCustomerRefund(trx, deps.client, { companyId: cid, refundId })
+        ? cancelStripeCustomerRefund(trx, deps.client, deps.documents, { companyId: cid, refundId })
         : cancelCustomerRefund(trx, { companyId: cid, refundId })
     ).catch(refusal);
     const view = viewOf(r, await storedStripeView(trx, cid, r));

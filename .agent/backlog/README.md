@@ -17,8 +17,8 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 3 |
 | in_progress | 1 |
 | review | 146 |
-| todo | 32 |
-| verifying | 24 |
+| todo | 30 |
+| verifying | 26 |
 | **total** | **213** |
 
 | Phase | Cards |
@@ -301,11 +301,11 @@ graph LR
 | [T-0217](T-0217.md) | Single-supply cancellation, refund, receipt reversal, contract-variation document and cash-basis final invoice (GP-044, candidate GP-047+, GP-022) | MVP | todo | T-0204 | UC-04, UC-11 | 0 |
 | [T-0218](T-0218.md) | Single-supply BAS preparation: basis guard, aged unbilled GST report, no negative G1/1A (G18/1B), credit_note_bas setting, lifecycle properties and primary-law reading | MVP | todo | T-0217 | UC-04, UC-11 | 0 |
 | [T-0229](T-0229.md) | Stripe: a refund that fails after it was recorded paid (refund.updated / charge.refund.updated webhook) | MVP | verifying | T-0189 | UC-11 | 0 |
-| [T-0253](T-0253.md) | Stripe: the nightly sweep also finds recorded refunds that Stripe failed or canceled | MVP | todo | T-0229, T-0208 | UC-11 | 0 |
+| [T-0253](T-0253.md) | Stripe: the nightly sweep also finds recorded refunds that Stripe failed or canceled | MVP | verifying | T-0229, T-0208 | UC-11 | 0 |
 | [T-0230](T-0230.md) | Bills inbox webhook: slow-upload protection (per-client in-flight cap, minimum transfer rate, first-byte timeout) | MVP | verifying | T-0215 | UC-05 | 0 |
 | [T-0243](T-0243.md) | Bills mailbox OAuth2 hardening: code exchange outside the DB transaction, rotation failure handling, verifier cleanup, rotation-function tests | MVP | verifying | T-0216 | UC-05 | 0 |
 | [T-0244](T-0244.md) | Backup role hardening: detect missing lf_backup on upgrade, large-object refusal, pg_hba script robustness, /32 rule | MVP | todo | T-0227 | — | 0 |
-| [T-0255](T-0255.md) | Refunds: close the post-withdrawal Stripe window (re-check at Stripe after a withdrawal; hold bank refunds of freed credit until it clears) | MVP | todo | T-0207, T-0208 | UC-11 | 0 |
+| [T-0255](T-0255.md) | Refunds: close the post-withdrawal Stripe window (re-check at Stripe after a withdrawal; hold bank refunds of freed credit until it clears) | MVP | verifying | T-0207, T-0208 | UC-11 | 0 |
 | [T-0256](T-0256.md) | Own-transaction routes: startup guard and tests for misuse; refresh step-up/permissions per run; role-removed test; flagged-mailbox backoff | MVP | todo | T-0243 | UC-05 | 0 |
 | [T-0265](T-0265.md) | Mailbox Test connection follow-ups: tenant-scoped rate-limit key, commit a re-sealed token before IMAP, per-tenant concurrency cap | MVP | todo | T-0237 | UC-05 | 0 |
 | [T-0243](T-0243.md) | Bills mailbox OAuth2 hardening: code exchange outside the DB transaction, rotation failure handling, verifier cleanup, rotation-function tests | MVP | todo | T-0216 | UC-05 | 0 |

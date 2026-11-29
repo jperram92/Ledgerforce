@@ -17,6 +17,7 @@ import {
   stripeRefundFailedHandler,
   stripeRefundFailureNotPostableHandler,
   stripeRefundSendHandler,
+  stripeRefundFailureUnseenHandler,
   stripeRefundUnrecordedHandler,
 } from '@ledgerforce/connector-stripe';
 import { enqueue, HandlerRegistry, ledgerOutbox, runtimeBossOptions } from '@ledgerforce/outbox';
@@ -53,6 +54,7 @@ const documentOutbox = {
       aggregateType: string;
       aggregateId: string;
       payload: Record<string, unknown>;
+      deliverAfterSeconds?: number;
     },
   ) => {
     await enqueue(trx, boss, {
@@ -61,6 +63,9 @@ const documentOutbox = {
       aggregateType: e.aggregateType,
       aggregateId: e.aggregateId,
       payload: e.payload,
+      ...(e.deliverAfterSeconds === undefined
+        ? {}
+        : { deliverAfterSeconds: e.deliverAfterSeconds }),
     });
   },
 };
@@ -104,6 +109,15 @@ if (stripeClient) {
     }),
   );
   registry.register(stripeRefundUnrecordedHandler({ client: stripeClient }));
+  // T-0253: a recorded refund Stripe failed without a webhook is reversed from Stripe's own event
+  // (GP-053, read-only at Stripe), as the webhook would have done.
+  registry.register(
+    stripeRefundFailureUnseenHandler({
+      client: stripeClient,
+      outbox: documentOutbox,
+      posting: { outbox: ledgerOutbox(boss) },
+    }),
+  );
 } else {
   console.warn(
     'LF_STRIPE_SECRET_KEY not set: approved Stripe refunds are not retried and not swept nightly',

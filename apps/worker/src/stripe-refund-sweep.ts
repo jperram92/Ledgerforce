@@ -12,6 +12,9 @@
  *   sweeps each document in its own tenant transaction (`sweepStripeRefund`: party lock, read-only
  *   lookup, one `ar.refund.stripe_unrecorded` event per stray document). It records nothing and
  *   creates nothing at Stripe. The event's read-only handler turns it into a Sync issue.
+ *   T-0253: it also sweeps paid Stripe documents of the last 120 days (`sweepStripeRefundFailure`)
+ *   and publishes one `ar.refund.stripe_failure_unseen` per recorded refund Stripe now reports
+ *   failed or canceled; that handler reverses it like the webhook (GP-053), never creating.
  *   A document whose lookup fails (Stripe unreachable) does not stop the others; the job then
  *   fails so pg-boss retries it, and the retry is idempotent (open reports are not repeated).
  *
@@ -19,8 +22,10 @@
  */
 import type { DocumentOutbox } from '@ledgerforce/ar';
 import {
+  stripeFailureSweepCandidates,
   stripeRefundSweepCandidates,
   sweepStripeRefund,
+  sweepStripeRefundFailure,
   type StripeClient,
   type UnrecordedFinding,
 } from '@ledgerforce/connector-stripe';
@@ -68,11 +73,14 @@ export async function fanOutStripeRefundSweep(
   return { tenants, sent };
 }
 
+/** What the sweep reported for one document (T-0253 adds failures Stripe reports late). */
+export type SweepFinding = UnrecordedFinding | 'failed_at_stripe';
+
 export interface TenantStripeRefundSweep {
   readonly companies: {
     companyId: string;
     swept: number;
-    reported: { refundId: string; finding: UnrecordedFinding }[];
+    reported: { refundId: string; finding: SweepFinding }[];
     failed: number;
   }[];
 }
@@ -86,16 +94,20 @@ export async function runTenantStripeRefundSweep(
   const { tenantId } = parseTenantJob({ tenantId: tenant });
   const plan = await withTenant(db, tenantId, async (trx) => {
     const companies = await trx.selectFrom('app.company').select('id').orderBy('id').execute();
-    const out: { companyId: string; ids: string[] }[] = [];
+    const out: { companyId: string; ids: string[]; paid: string[] }[] = [];
     for (const c of companies) {
-      out.push({ companyId: c.id, ids: await stripeRefundSweepCandidates(trx, c.id) });
+      out.push({
+        companyId: c.id,
+        ids: await stripeRefundSweepCandidates(trx, c.id),
+        paid: await stripeFailureSweepCandidates(trx, c.id),
+      });
     }
     return out;
   });
   const companies: TenantStripeRefundSweep['companies'] = [];
   const errors: unknown[] = [];
   for (const p of plan) {
-    const reported: { refundId: string; finding: UnrecordedFinding }[] = [];
+    const reported: { refundId: string; finding: SweepFinding }[] = [];
     let failed = 0;
     for (const refundId of p.ids) {
       try {
@@ -108,7 +120,27 @@ export async function runTenantStripeRefundSweep(
         errors.push(error);
       }
     }
-    companies.push({ companyId: p.companyId, swept: p.ids.length, reported, failed });
+    // T-0253: paid documents whose recorded Stripe refund Stripe failed or canceled.
+    for (const refundId of p.paid) {
+      try {
+        const r = await withTenant(db, tenantId, (trx) =>
+          sweepStripeRefundFailure(trx, deps.client, deps.outbox, {
+            companyId: p.companyId,
+            refundId,
+          }),
+        );
+        if (r.published && r.finding) reported.push({ refundId, finding: r.finding });
+      } catch (error) {
+        failed += 1;
+        errors.push(error);
+      }
+    }
+    companies.push({
+      companyId: p.companyId,
+      swept: p.ids.length + p.paid.length,
+      reported,
+      failed,
+    });
   }
   if (errors.length > 0) {
     throw new Error(

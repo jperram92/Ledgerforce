@@ -174,6 +174,39 @@ function listedRefundOf(raw: unknown, paymentIntentId: string): ListedRefund | n
   };
 }
 
+/** An Event as List Events returns it (T-0253): the fields the refund webhook reads. */
+export interface StripeListedEvent {
+  readonly id: string;
+  readonly type: string;
+  readonly created: number;
+  readonly livemode: boolean;
+  readonly data: { readonly object: Record<string, unknown> };
+}
+
+/** A List Events item, or null when it is not an Event with a refund object. */
+function listedEventOf(raw: unknown): StripeListedEvent | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const o = raw as Record<string, unknown>;
+  const { id, type, created, livemode, data } = o;
+  if (
+    o['object'] !== 'event' ||
+    typeof id !== 'string' ||
+    !/^evt_[A-Za-z0-9]{1,250}$/.test(id) ||
+    typeof type !== 'string' ||
+    typeof created !== 'number' ||
+    !Number.isSafeInteger(created) ||
+    created <= 0 ||
+    typeof livemode !== 'boolean' ||
+    typeof data !== 'object' ||
+    data === null
+  ) {
+    return null;
+  }
+  const obj = (data as Record<string, unknown>)['object'];
+  if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) return null;
+  return { id, type, created, livemode, data: { object: obj as Record<string, unknown> } };
+}
+
 export class StripeClient {
   readonly mode: 'test' | 'live';
   readonly #key: string;
@@ -368,6 +401,48 @@ export class StripeClient {
       null,
       'too_many_refunds',
       `more than ${String(MAX_LIST_PAGES * 100)} refunds on ${paymentIntentId}; check Stripe by hand`,
+    );
+  }
+
+  /**
+   * T-0253 (RQ-0195): the refund events Stripe still lists (List Events keeps 30 days) for one
+   * refund, created at or after `sinceEpoch` (seconds), newest first: `refund.failed`,
+   * `refund.updated` and `charge.refund.updated` whose `data.object` is that refund. Read-only.
+   */
+  async listRefundEvents(stripeRefundId: string, sinceEpoch: number): Promise<StripeListedEvent[]> {
+    if (!/^re_[A-Za-z0-9]+$/.test(stripeRefundId)) throw new StripeConfigError('not a Refund id');
+    if (!Number.isSafeInteger(sinceEpoch) || sinceEpoch < 0) {
+      throw new StripeConfigError('the events start is whole seconds since the epoch');
+    }
+    const found: StripeListedEvent[] = [];
+    let after: string | undefined;
+    for (let page = 0; page < MAX_LIST_PAGES; page++) {
+      const { status, body } = await this.#get('/v1/events', {
+        types: ['refund.failed', 'refund.updated', 'charge.refund.updated'],
+        created: { gte: String(sinceEpoch) },
+        limit: '100',
+        ...(after ? { starting_after: after } : {}),
+      });
+      const data = body['data'];
+      const more = body['has_more'];
+      if (body['object'] !== 'list' || !Array.isArray(data) || typeof more !== 'boolean') {
+        throw new StripeApiError(status, 'malformed_response', 'not a list of events');
+      }
+      let last: string | undefined;
+      for (const raw of data as unknown[]) {
+        const e = listedEventOf(raw);
+        if (!e) throw new StripeApiError(status, 'malformed_response', 'not an Event');
+        if (e.data.object['id'] === stripeRefundId) found.push(e);
+        last = e.id;
+      }
+      if (!more) return found;
+      if (!last) throw new StripeApiError(status, 'malformed_response', 'an empty page with more');
+      after = last;
+    }
+    throw new StripeApiError(
+      null,
+      'too_many_events',
+      `more than ${String(MAX_LIST_PAGES * 100)} refund events since ${String(sinceEpoch)}; check Stripe by hand`,
     );
   }
 

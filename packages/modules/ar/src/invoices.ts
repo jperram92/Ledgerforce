@@ -56,6 +56,8 @@ export interface DocumentEvent {
   readonly aggregateType: string;
   readonly aggregateId: string;
   readonly payload: Record<string, unknown>;
+  /** Deliver this many seconds after the commit (T-0255 re-check); omitted, at once. */
+  readonly deliverAfterSeconds?: number;
 }
 
 /** Where document events go: production wires @ledgerforce/outbox `enqueue` (same transaction). */

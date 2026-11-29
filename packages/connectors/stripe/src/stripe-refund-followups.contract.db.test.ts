@@ -22,6 +22,7 @@ import {
   customerCredit,
   getCustomerRefund,
   type CustomerRefundView,
+  type DocumentOutbox,
 } from '@ledgerforce/ar';
 import { seedBillableCustomers, seedBillingCompany } from '@ledgerforce/ar/testing';
 import { DEFAULT_PERIOD_SETTINGS, setPeriodSettings, setPeriodStatus } from '@ledgerforce/ledger';
@@ -64,6 +65,15 @@ const secondApprover = randomUUID();
 const financeAdmin = randomUUID();
 
 const creates = () => stub.received.filter((x) => x.method === 'POST');
+
+/** Writes the event as the outbox would (T-0255: a Stripe cancel queues the delayed re-check). */
+const outbox: DocumentOutbox = {
+  publish: async (trx, e) => {
+    await sql`INSERT INTO app.outbox_event (company_id, topic, aggregate_type, aggregate_id, payload)
+      VALUES (${e.companyId}::uuid, ${e.topic}, ${e.aggregateType}, ${e.aggregateId}::uuid,
+              ${JSON.stringify(e.payload)}::jsonb)`.execute(trx);
+  },
+};
 
 const seedCredit = async (prefix: string) => {
   const [party = ''] = await seedBillableCustomers(f, profiles, {
@@ -130,7 +140,7 @@ const eventFor = (refundId: string) => ({
 
 const cancel = (refundId: string) =>
   f.inTenant((trx) =>
-    cancelStripeCustomerRefund(trx, client, { companyId: f.companyId, refundId }),
+    cancelStripeCustomerRefund(trx, client, outbox, { companyId: f.companyId, refundId }),
   );
 
 const codeOf = (p: Promise<unknown>) =>
@@ -434,7 +444,7 @@ describe('SS-UC11-11 a Stripe refund Stripe refused permanently is cancelled; it
     expect(
       await codeOf(
         f.inTenant((trx) =>
-          cancelStripeCustomerRefund(trx, client, {
+          cancelStripeCustomerRefund(trx, client, outbox, {
             companyId: randomUUID(),
             refundId: c.refundId,
           }),

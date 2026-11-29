@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0255",
+  "entries": [
+    {
+      "scenario": "SS-UC11-25",
+      "file": ".agent/evidence/T-0255/20261129-112625-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-recheck.db.test.ts › SS-UC11-25 a withdrawn Stripe refund is asked about again at Stripe 10 minutes later › SS-UC11-25 the withdrawal queues one delayed read-only re-check; a refund Stripe completed after all becomes one open Sync issue; nothing recorded or created",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T11:26:25.516Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-26",
+      "file": ".agent/evidence/T-0255/20261129-112625-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-recheck.db.test.ts › SS-UC11-26 no bank refund for the customer while a withdrawn Stripe refund is unchecked › SS-UC11-26 a new bank request and the approval of an earlier one are refused until the re-check found nothing at Stripe; then both go ahead",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T11:26:25.516Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-18",
+      "file": ".agent/evidence/T-0255/20261129-112625-tests-db.json",
+      "test": "2 test(s): packages/modules/ap/src/customer-refund-cancel.db.test.ts › SS-UC11-18: a requested bank refund no live payment batch pays is cancelled › SS-UC11-18 an approved bank refund outside any batch is cancelled, stops counting as requested, and a repeat replays | packages/modules/ap/src/customer-refund-cancel.db.test.ts › SS-UC11-18: a requested bank refund no live payment batch pays is cancelled › SS-UC11-18 an unapproved bank request is withdrawn; it can then never be approved",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T11:26:25.516Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-19",
+      "file": ".agent/evidence/T-0255/20261129-112625-tests-db.json",
+      "test": "5 test(s): packages/modules/ap/src/customer-refund-cancel.db.test.ts › SS-UC11-19: a bank refund a live payment batch pays is never cancelled › SS-UC11-19 in a draft batch: NOT_CANCELLABLE naming the batch, the 0055 guard refuses too, the view shows the batch | packages/modules/ap/src/customer-refund-cancel.db.test.ts › SS-UC11-19: a bank refund a live payment batch pays is never cancelled › SS-UC11-19 in a released batch, and once the batch is confirmed (paid): NOT_CANCELLABLE | packages/modules/ap/src/customer-refund-cancel.db.test.ts › SS-UC11-19: a bank refund a live payment batch pays is never cancelled › SS-UC11-19 a payable batch line for a cancelled refund is refused (migration 0084 guard) | packages/modules/ap/src/customer-refund-cancel.db.test.ts › SS-UC11-19: a bank refund a live payment batch pays is never cancelled › SS-UC11-19 a batch build and a cancel racing: the cancel waits for the line and is refused by the 0055 guard | packages/modules/ap/src/customer-refund-cancel.db.test.ts › SS-UC11-19: a bank refund a live payment batch pays is never cancelled › SS-UC11-27 T-0255 AC-4 cancel first: the batch line waits on the uncommitted cancel (observed blocked), then the 0084 guard refuses it",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T11:26:25.516Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-27",
+      "file": ".agent/evidence/T-0255/20261129-112625-tests-db.json",
+      "test": "1 test(s): packages/modules/ap/src/customer-refund-cancel.db.test.ts › SS-UC11-19: a bank refund a live payment batch pays is never cancelled › SS-UC11-27 T-0255 AC-4 cancel first: the batch line waits on the uncommitted cancel (observed blocked), then the 0084 guard refuses it",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T11:26:25.516Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-09",
+      "file": ".agent/evidence/T-0255/20261129-112632-tests-api-db.json",
+      "test": "7 test(s): apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-09 approving a Stripe refund: step-up, SoD, sent once, GP-006 Stripe variant › SS-UC11-09 a stepped-up Approver approves a Stripe refund: Stripe is called once, GP-006 (Stripe) posts, a repeat replays | apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-09 approving a Stripe refund: step-up, SoD, sent once, GP-006 Stripe variant › SS-UC11-09 approving a Stripe refund without a fresh step-up is 401 step_up_required (300 s); a bank refund needs none | apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-09 approving a Stripe refund: step-up, SoD, sent once, GP-006 Stripe variant › SS-UC11-09 the person who requested a Stripe refund is refused its approval (SOD_REFUND_SELF_APPROVAL), even stepped up | apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-09 approving a Stripe refund: step-up, SoD, sent once, GP-006 Stripe variant › SS-UC11-09 another tenant's Stripe refund is 404; a Stripe refund with no Stripe payment behind it is 422 NO_STRIPE_PAYMENT | apps/api/src/ar/refunds-stripe.db.test.ts › Security review r8: a Stripe success that cannot be posted, and step-up the handler re-checks › SS-UC11-09 F3 the handler refuses a Stripe refund whose step-up was not verified, even when the route condition saw none | apps/api/src/ar/refunds-stripe.db.test.ts › RQ-0165 Q1: the step-up condition fails closed, and an API token never approves a Stripe refund › SS-UC11-09 RQ-0165 test 2: an error thrown by the step-up condition fails the request: no approval, no event, no Stripe call, nothing posted | apps/api/src/ar/refunds-stripe.db.test.ts › RQ-0165 Q1: the step-up condition fails closed, and an API token never approves a Stripe refund › SS-UC11-09 RQ-0165 test 4: an API token holding ar.refund.approve cannot approve a Stripe refund: 401 step_up_required, no Stripe call",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T11:26:32.311Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-10",
+      "file": ".agent/evidence/T-0255/20261129-112632-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-10 a Stripe refund that cannot be sent at approval is retried, never posted twice › SS-UC11-10 Stripe unreachable: the approval and its outbox event commit, nothing is posted, the answer says it will be retried | apps/api/src/ar/refunds-stripe.db.test.ts › Security review r8: a Stripe success that cannot be posted, and step-up the handler re-checks › SS-UC11-10 F1 the posting fails after Stripe accepted: the answer is failed SENT_NOT_POSTED with the Stripe refund id, nothing is posted",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T11:26:32.311Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-11",
+      "file": ".agent/evidence/T-0255/20261129-112632-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-11 T-0190: cancel a Stripe refund that Stripe refused permanently › SS-UC11-11 a refused Stripe refund shows failed after a reload, the clerk cancels it (a repeat replays) and its credit is freed | apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-11 T-0190: cancel a Stripe refund that Stripe refused permanently › SS-UC11-11 a sent (paid) Stripe refund is 422 NOT_CANCELLABLE; another tenant's is 404; a malformed id is 400",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T11:26:32.311Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-12",
+      "file": ".agent/evidence/T-0255/20261129-112632-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ar/refunds-stripe.db.test.ts › T-0189 a Stripe refund older than 23 hours: check at Stripe, record once, or resend after a second person (ADR-0091) › SS-UC11-12 stripe-check records a refund Stripe holds for an expired send once, dated the Stripe refund date; an AR Clerk cannot check",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T11:26:32.311Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-13",
+      "file": ".agent/evidence/T-0255/20261129-112632-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ar/refunds-stripe.db.test.ts › T-0189 a Stripe refund older than 23 hours: check at Stripe, record once, or resend after a second person (ADR-0091) › SS-UC11-13 nothing at Stripe: one person asks a resend, the same person cannot confirm, a stale step-up is refused, a second person confirms and it is sent once with a new key | apps/api/src/ar/refunds-stripe.db.test.ts › Security review r10 L3: confirming a resend sends money, so an API token never confirms it › SS-UC11-13 an API token holding ar.refund.approve cannot confirm a Stripe refund resend: 401 step_up_required, no Stripe call, nothing confirmed",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T11:26:32.311Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-16",
+      "file": ".agent/evidence/T-0255/20261129-112632-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ar/refunds-stripe.db.test.ts › T-0189 a Stripe refund older than 23 hours: check at Stripe, record once, or resend after a second person (ADR-0091) › SS-UC11-16 the GET view shows a waiting resend: who asked (id and name), when and why; none before it is asked",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T11:26:32.311Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-22",
+      "file": ".agent/evidence/T-0255/20261129-112632-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-22 T-0229: a sent Stripe refund that Stripe fails afterwards (ADR-0112, GP-053) › SS-UC11-22 the signed refund.updated reverses it once (a redelivery is a duplicate) and the refund view shows it cancelled, failed at Stripe",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T11:26:32.311Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-26",
+      "file": ".agent/evidence/T-0255/20261129-112632-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-26 T-0255: no bank refund of a withdrawn Stripe request until Stripe was asked again › SS-UC11-26 after a withdrawal the bank request is 409 AWAITING_STRIPE_CHECK and nothing is stored; once the re-check completed it is 201",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T11:26:32.311Z",
+      "result": "passed"
+    }
+  ]
+}

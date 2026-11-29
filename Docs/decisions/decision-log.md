@@ -4800,7 +4800,7 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Decision: an unapproved Stripe document is withdrawn only after the read-only lookup at Stripe, under the party lock, finds no live refund (else 409 `AT_STRIPE`); without the Stripe connector it is refused (`METHOD_NOT_AVAILABLE`, API 503). `SEND_NOT_FINISHED` still applies to approved documents only. Two contract assertions that expected `NOT_CANCELLABLE` for an unapproved held document now expect `AT_STRIPE`, and the bank refund through the Stripe path is now cancelled without a Stripe call.
 - Why: a lost commit after a send leaves Stripe holding a refund of a document that reads unapproved (review r8 R2), so "unapproved means never sent" is not safe on its own. The residual in-flight window is bounded by the 30 s client deadline and detected afterwards by r10 M1(c)/(d).
 - Alternatives: withdraw without asking Stripe (rejected: r8 R2); keep refusing unapproved documents (rejected: the card note moves that withdrawal here).
-- ADR: ADR-0107 · Status: accepted
+- ADR: ADR-0107 · Status: accepted · Superseded by DL-1021 (residual-risk statement only)
 
 ### DL-0952 — Migration 0084 (reserved 0086): no payable batch line for a refund that is not requested
 - Date: 2026-11-23 · By: claude · Task: T-0207 · Category: data
@@ -5246,5 +5246,53 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Date: 2026-11-29 · By: claude · Task: T-0241 · Category: process
 - Decision: The reserved migration 0092 is numbered 0089 locally (the next free number on the base, 0088; 0089 is reserved for T-0237, the lead renumbers at merge). Success scenarios SS-UC06-12..15. ADR-0116, RQ-0198. No card from T-0263..0264 is needed.
 - Why: the migration runner needs a gapless local sequence (round-14 id rules).
+
+
+### DL-1020 — A withdrawn Stripe refund document is asked about again at Stripe 10 minutes later (ADR-0113)
+- Date: 2026-11-29 · By: claude · Task: T-0255 · Category: security
+- Decision: The first cancel of a Stripe document publishes, in its transaction, one `ar.refund.stripe_unrecorded` event (payload `recheck: 'withdrawn'`) delivered 600 s later (`deliverAfterSeconds` on DocumentEvent/OutboxMessage, pg-boss `startAfter`); the unchanged read-only handler `stripe.refund.unrecorded_check` turns a live Stripe refund into one open Sync issue (`held_cancelled`). `cancelStripeCustomerRefund` now takes the document outbox.
+- Why: security review r13 L1 (DL-0956): a create that reached Stripe from a lost approval lands after the withdrawal; the nightly sweep found it up to a day late (RQ-0189 addendum A). 600 s is 20x the 30 s request deadline and 2x the 5-minute job expiry and send idle timeout; the card asked for 5–15 minutes.
+- Alternatives: a quiet window on unapproved withdrawals (rejected: the approve attempt rolled back, so its time is not recorded); a new topic and handler (rejected: the T-0208 handler already answers exactly this, and one topic keeps one report per document).
+- ADR: ADR-0113 · Status: accepted
+
+### DL-1021 — Corrected residual-risk statement of DL-0951 / ADR-0107 / RQ-0189 finding 4 (supersedes DL-0951's risk sentence)
+- Date: 2026-11-29 · By: claude · Task: T-0255 · Category: security
+- Decision: The post-withdrawal Stripe window lasts until Stripe has processed a request it already received (normally under a second; our 30 s deadline bounds only our wait, and not at all after a crash). Before T-0255 it was detected only by the nightly sweep and a later Stripe create, never by a bank refund; ADR-0113 now re-checks after 10 minutes and holds bank refunds (DL-1022). DL-0951's decision itself stands.
+- Why: AC-3 of T-0255; review r13 L1 fix 4. Entries are never edited, so the correction is this entry plus the trailing note on DL-0951.
+- Alternatives: none.
+- ADR: ADR-0113 · Status: accepted
+
+### DL-1022 — No bank refund request or approval for a customer while a withdrawn Stripe document is unchecked (AWAITING_STRIPE_CHECK)
+- Date: 2026-11-29 · By: claude · Task: T-0255 · Category: security
+- Decision: `createCustomerRefund` (bank_batch) and `approveCustomerRefund` (bank_batch) refuse RefundError `AWAITING_STRIPE_CHECK` (API 409) while any `ar.refund.stripe_unrecorded` event of a cancelled Stripe document of the party has no inbox row for its handler and no ignored Sync issue (`stripeWithdrawalHold`, read under the party lock). Topic and handler constants move to `@ledgerforce/ar` (values unchanged; the connector re-exports them). Ignoring the Sync issue releases the hold; a Stripe request is not held (its own lookup refuses, r10 M1(c)).
+- Why: review r13 L1 fix 2: the freed credit could be paid again by bank before the report; Stripe's guidance is to reconcile an unknown outcome before any further operation (RQ-0189 S13). Keyed on the re-check's delivery, the hold ends on an answer, not on a clock, and fails closed while Stripe is unreachable.
+- Alternatives: a fixed time window (rejected: ends without an answer); a synchronous Stripe lookup on bank refunds (rejected: bank refunds would depend on Stripe); also holding batch builds (rejected: a refund approved before the withdrawal never used the freed credit); a database trigger (rejected: the guard reads outbox and Sync issue state that only the module path writes under the party lock; no migration needed, 0090 unused).
+- ADR: ADR-0113 · Status: accepted
+
+### DL-1023 — T-0255 AC-4: the cancel-first batch race is proven with two concurrent transactions
+- Date: 2026-11-29 · By: claude · Task: T-0255 · Category: process
+- Decision: SS-UC11-27 holds the cancel's transaction open after its UPDATE, starts the batch line insert in a second transaction, asserts through `pg_blocking_pids` that the insert is blocked by the cancel's backend, then commits the cancel and expects the 0084 guard's refusal. It is a characterisation test: it passed on the base (DL-0952 behaviour), closing the review's test gap.
+- Why: security review r13 "Test gap": the cancel-first order was only tested sequentially.
+- Alternatives: a fixed sleep (rejected: does not prove the wait).
+- ADR: ADR-0107 · Status: accepted
+
+### DL-1024 — The nightly sweep looks at paid Stripe documents of the last 120 days (RQ-0195)
+- Date: 2026-11-29 · By: claude · Task: T-0253 · Category: architecture
+- Decision: `stripeFailureSweepCandidates` lists paid Stripe documents with `paid_on` in the last `SWEEP_PAID_DAYS` = 120 days whose recorded `stripe_refund` has no `stripe_refund_failure` row; `sweepStripeRefundFailure` looks each up at Stripe (List Refunds of its PaymentIntent, read-only, under the party lock) and publishes one `ar.refund.stripe_failure_unseen` per Stripe refund it finds `failed` or `canceled` (none while an earlier one is undelivered). The nightly tenant job runs it after the T-0208 candidates and counts both in `swept`.
+- Why: T-0253 / DL-1005: a failure whose webhook never arrived was never seen again. Card refunds can be returned up to 30 days after posting and bank-transfer refunds fail after 45 days in requires_action (RQ-0195 finding 1); 120 days leaves a month of margin.
+- Alternatives: 30 days (rejected: misses bank-transfer failures); every paid document ever (rejected: unbounded nightly lookups); one List Events call per night instead of per-document lookups (rejected: misses failures whose events were already gone and couples detection to event retention).
+- ADR: ADR-0112 (unchanged) · Status: accepted
+
+### DL-1025 — The sweep's failure handler reverses from Stripe's own event through processRefundEvent; no migration
+- Date: 2026-11-29 · By: claude · Task: T-0253 · Category: architecture
+- Decision: Handler `stripe.refund.failure_sweep_check` (never renamed) repeats the look, fetches the failure's genuine event with the new read-only `StripeClient.listRefundEvents` (GET /v1/events, `types[]` refund.failed / refund.updated / charge.refund.updated, `created[gte]` = the refund's creation), requires its metadata tenant, company and document to be the report's, and runs the webhook's `processRefundEvent` on it in the delivery transaction (GP-053 reversal, failure record, document cancelled, `ar.refund.stripe_failed` notice). Permanent errors: `FAILURE_EVENT_GONE` (no event listed any more, Stripe keeps 30 days) and `REFUND_FAILURE_NOT_POSTED` (engine refusal; its retry once the period is open reverses, which also lets DL-1008's not-postable report resolve). The card note's "extract the block" became unnecessary: the whole `processRefundEvent` is reused, so webhook and sweep share every check.
+- Why: the failure row's `event_id` must be a real `evt_` id with one of three types (0087); relaxing that would be a constraint drop (directive 6) and a synthetic id would misstate provenance. Failure row uniqueness and the party lock make webhook and sweep reverse at most once together (RQ-0195 finding 3). Nothing creates at Stripe or moves money: a failed refund paid nothing out.
+- Alternatives: a new table for sweep-observed failures plus a guard change (rejected: every consumer of failures would need both tables); report only and let a person reverse (rejected: AC-1 and no in-app path exists past the 0088 guard).
+- ADR: ADR-0112 (unchanged) · Status: accepted
+
+### DL-1026 — T-0255 and T-0253 IDs used
+- Date: 2026-11-29 · By: claude · Task: T-0253 · Category: process
+- Decision: From the round-14 reserved range (row A): DL-1020..DL-1026 (1027..1029 unused), ADR-0113, RQ-0195, SS-UC11-25..29; cards T-0257..T-0258 unused; migration 0090 unused (no schema change in either card).
+- Why: lead's ID allocation.
 - Alternatives: none.
 - ADR: none · Status: accepted

@@ -13,6 +13,8 @@
  * stripe-check records a refund Stripe holds; a resend is asked and confirmed by two people.
  * T-0229 (SS-UC11-22, ADR-0112): a sent refund that Stripe then fails is reversed by the signed
  * webhook; the refund view shows it cancelled with code REFUND_FAILED_AT_STRIPE.
+ * T-0255 (SS-UC11-26, ADR-0113): after a Stripe request is withdrawn, a bank refund for the
+ * customer is 409 AWAITING_STRIPE_CHECK until the delayed re-check at Stripe has completed.
  */
 import 'reflect-metadata';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
@@ -40,6 +42,7 @@ import {
   loadCassette,
   REFUND_FAILED_FIXTURE,
   REFUND_FOLLOWUPS_FIXTURE,
+  REFUND_RECHECK_FIXTURE,
   seedStripePaidCredit,
   startRecordedStripe,
   type RecordedStripe,
@@ -178,9 +181,15 @@ beforeAll(async () => {
   const approved = loadCassette(APPROVED_REFUNDS_FIXTURE);
   const followups = loadCassette(REFUND_FOLLOWUPS_FIXTURE);
   const failed = loadCassette(REFUND_FAILED_FIXTURE);
+  const recheck = loadCassette(REFUND_RECHECK_FIXTURE);
   stub = await startRecordedStripe({
     ...approved,
-    interactions: [...approved.interactions, ...followups.interactions, ...failed.interactions],
+    interactions: [
+      ...approved.interactions,
+      ...followups.interactions,
+      ...failed.interactions,
+      ...recheck.interactions,
+    ],
   });
   f = await createLedgerFixture('01900000-0000-7000-8000-000000017211');
   other = await createLedgerFixture('01900000-0000-7000-8000-000000017212');
@@ -1221,5 +1230,54 @@ describe('SS-UC11-22 T-0229: a sent Stripe refund that Stripe fails afterwards (
       },
     });
     expect(await eventsFor(id)).toContain('ar.refund.stripe_failed');
+  });
+});
+
+describe('SS-UC11-26 T-0255: no bank refund of a withdrawn Stripe request until Stripe was asked again', () => {
+  it('SS-UC11-26 after a withdrawal the bank request is 409 AWAITING_STRIPE_CHECK and nothing is stored; once the re-check completed it is 201', async () => {
+    const credit = await seedCredit(f, 'Withdrawn', profiles);
+    const id = randomUUID();
+    const created = await call('PUT', `/ar/refunds/${id}`, 'arClerk', stripeBody(credit.partyId));
+    expect(created.status).toBe(201);
+    const c = (await created.json()) as { refund_no: string };
+    Object.assign(stub.vars, {
+      tenantId: f.tenantId,
+      companyId: f.companyId,
+      apiWithdrawnPaymentIntentId: credit.paymentIntentId,
+    });
+    const asked = stub.received.length;
+    const withdrawn = await cancelAs(`/ar/refunds/${id}/cancel?${q()}`, 'arClerk');
+    expect(withdrawn.status).toBe(200);
+    expect(await withdrawn.json()).toMatchObject({ status: 'cancelled', replayed: false });
+    expect(stub.received.slice(asked).map((x) => [x.method, x.matched])).toEqual([
+      ['GET', 'list-refunds-apiwithdrawn-none'],
+    ]);
+    expect(await eventsFor(id)).toEqual(['ar.refund.stripe_unrecorded']);
+
+    const bankId = randomUUID();
+    const bankBody = { ...stripeBody(credit.partyId), method: 'bank_batch' };
+    const held = await call('PUT', `/ar/refunds/${bankId}`, 'arClerk', bankBody);
+    expect(held.status).toBe(409);
+    expect(await held.json()).toMatchObject({
+      error: 'AWAITING_STRIPE_CHECK',
+      message: expect.stringContaining(c.refund_no) as unknown,
+    });
+    const stored = await f.admin.query(
+      `SELECT 1 FROM app.customer_refund WHERE tenant_id = $1 AND id = $2`,
+      [f.tenantId, bankId],
+    );
+    expect(stored.rows).toEqual([]);
+
+    // The re-check's handler completed (nothing at Stripe): the outbox records its delivery.
+    await f.admin.query(
+      `INSERT INTO app.outbox_inbox (tenant_id, event_id, handler)
+         SELECT tenant_id, id, 'stripe.refund.unrecorded_check' FROM app.outbox_event
+          WHERE tenant_id = $1 AND aggregate_id = $2`,
+      [f.tenantId, id],
+    );
+    const ok = await call('PUT', `/ar/refunds/${bankId}`, 'arClerk', bankBody);
+    expect(ok.status).toBe(201);
+    expect(await ok.json()).toMatchObject({ status: 'requested', method: 'bank_batch' });
+    expect(stub.received.slice(asked).filter((x) => x.method !== 'GET')).toEqual([]);
   });
 });

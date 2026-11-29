@@ -10,6 +10,15 @@
  * the first report is open, and never sees another tenant's documents. The event's handler repeats
  * the read-only look: it fails permanently (so the dead letter becomes the Sync issue) while the
  * stray is there, and succeeds once the document is recorded by a person's "Check with Stripe".
+ *
+ * SS-UC11-28 (T-0253, RQ-0195): the sweep also looks at paid Stripe documents of the last 120 days
+ * whose recorded Stripe refund has no failure record. One that Stripe now reports failed (the
+ * webhook never arrived) is reported once as `ar.refund.stripe_failure_unseen`; the report's
+ * handler fetches Stripe's own refund event (read-only Events API) and performs the same GP-053
+ * reversal as the webhook (`processRefundEvent`), once. A live one is never reported. Nothing is
+ * ever created at Stripe. SS-UC11-29: when Stripe no longer lists the event, or the engine refuses
+ * the reversal, the handler fails permanently (the dead letter is the Sync issue) and changes
+ * nothing; once the period is open its retry reverses.
  */
 import { randomUUID } from 'node:crypto';
 import {
@@ -21,13 +30,25 @@ import {
   type DocumentOutbox,
 } from '@ledgerforce/ar';
 import { seedBillableCustomers, seedBillingCompany } from '@ledgerforce/ar/testing';
+import { DEFAULT_PERIOD_SETTINGS, setPeriodSettings, setPeriodStatus } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import type { SeededProfiles } from '@ledgerforce/products';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { StripeClient } from './client.ts';
-import { assertStripeRefundable, checkStripeCustomerRefund } from './refund.ts';
 import {
+  assertStripeRefundable,
+  checkStripeCustomerRefund,
+  sendStripeCustomerRefund,
+} from './refund.ts';
+import { STRIPE_REFUND_FAILED } from './refund-failed.ts';
+import {
+  STRIPE_REFUND_FAILURE_UNSEEN,
+  STRIPE_REFUND_FAILURE_UNSEEN_HANDLER,
+  stripeFailureSweepCandidates,
+  stripeRefundFailureUnseenHandler,
+  sweepStripeRefundFailure,
+  SWEEP_PAID_DAYS,
   STRIPE_REFUND_UNRECORDED,
   STRIPE_REFUND_UNRECORDED_HANDLER,
   stripeRefundSweepCandidates,
@@ -36,6 +57,7 @@ import {
 } from './refund-sweep.ts';
 import {
   loadCassette,
+  REFUND_FAILURE_SWEEP_FIXTURE,
   REFUND_SWEEP_FIXTURE,
   seedStripePaidCredit,
   startRecordedStripe,
@@ -154,7 +176,13 @@ const sweepAll = async (fx: LedgerFixture) => {
 };
 
 beforeAll(async () => {
-  stub = await startRecordedStripe(loadCassette(REFUND_SWEEP_FIXTURE));
+  // T-0253: the failure-sweep fixture's interactions (sends, later lookups, events) next to T-0208's.
+  const sweep = loadCassette(REFUND_SWEEP_FIXTURE);
+  const failures = loadCassette(REFUND_FAILURE_SWEEP_FIXTURE);
+  stub = await startRecordedStripe({
+    ...sweep,
+    interactions: [...sweep.interactions, ...failures.interactions],
+  });
   client = new StripeClient({ secretKey: 'sk_test_dummy', mode: 'test', baseUrl: stub.url });
   f = await createLedgerFixture('01900000-0000-7000-8000-000000020801');
   other = await createLedgerFixture('01900000-0000-7000-8000-000000020802');
@@ -325,5 +353,245 @@ describe('SS-UC11-17 the nightly sweep reports Stripe refunds no document record
       d.refund.refundId,
     );
     expect(stub.received.filter((x) => x.method !== 'GET')).toEqual([]);
+  });
+});
+
+const financeAdmin = randomUUID();
+
+/** Request, approve (another person) and send once through the stub: the document is paid. */
+async function paidStripeDoc(prefix: string) {
+  const d = await seedDoc(f, profiles, prefix);
+  const posts = stub.received.filter((x) => x.method === 'POST').length;
+  const sent = await f.inTenant(async (trx) => {
+    await approveCustomerRefund(trx, {
+      companyId: f.companyId,
+      refundId: d.refund.refundId,
+      approvedBy: approver,
+      today: '2026-11-24',
+    });
+    return sendStripeCustomerRefund(trx, client, {
+      companyId: f.companyId,
+      refundId: d.refund.refundId,
+      now: NOW,
+    });
+  });
+  expect(stub.received.filter((x) => x.method === 'POST').length).toBe(posts + 1);
+  expect(sent.refund.status).toBe('paid');
+  return { ...d, entryId: sent.entryId, stripeRefundId: sent.stripeRefundId };
+}
+
+const failureReports = (refundId: string) =>
+  f.admin
+    .query<{ id: string; payload: Record<string, unknown> }>(
+      `SELECT id::text, payload FROM app.outbox_event
+        WHERE tenant_id = $1 AND topic = $2 AND aggregate_id = $3 ORDER BY created_at, id`,
+      [f.tenantId, STRIPE_REFUND_FAILURE_UNSEEN, refundId],
+    )
+    .then((r) => r.rows);
+
+const failureRows = (refundId: string) =>
+  f.admin
+    .query<{ event_id: string; stripe_status: string; reversal_entry_id: string }>(
+      `SELECT event_id, stripe_status, reversal_entry_id::text FROM app.stripe_refund_failure
+        WHERE tenant_id = $1 AND refund_id = $2`,
+      [f.tenantId, refundId],
+    )
+    .then((r) => r.rows);
+
+const reversalsOf = (entryId: string) =>
+  f.admin
+    .query<{ id: string }>(
+      `SELECT id::text FROM app.journal_entry WHERE tenant_id = $1 AND reversal_of_id = $2`,
+      [f.tenantId, entryId],
+    )
+    .then((r) => r.rows);
+
+const unseenEvent = (refundId: string) => ({
+  id: randomUUID(),
+  tenantId: f.tenantId,
+  companyId: f.companyId,
+  topic: STRIPE_REFUND_FAILURE_UNSEEN,
+  aggregateType: 'customer_refund',
+  aggregateId: refundId,
+  payload: { refundId },
+  createdAt: NOW,
+});
+
+const sweepFailure = (refundId: string) =>
+  f.inTenant((trx) =>
+    sweepStripeRefundFailure(trx, client, outbox, { companyId: f.companyId, refundId }),
+  );
+
+describe('SS-UC11-28 T-0253 the nightly sweep finds recorded Stripe refunds that Stripe failed without a webhook', () => {
+  it('SS-UC11-28 AC-1 a paid document whose Stripe refund failed at Stripe (no failure row) is reported once; the handler reverses it once (GP-053) from Stripe’s own event; a second run changes nothing', async () => {
+    expect(SWEEP_PAID_DAYS).toBe(120);
+    const missed = await paidStripeDoc('missed');
+    const candidates = await f.inTenant((trx) => stripeFailureSweepCandidates(trx, f.companyId));
+    expect(candidates).toContain(missed.refund.refundId);
+
+    const first = await sweepFailure(missed.refund.refundId);
+    expect(first).toEqual({ finding: 'failed_at_stripe', published: true });
+    expect(await failureReports(missed.refund.refundId)).toEqual([
+      {
+        id: expect.any(String) as unknown,
+        payload: {
+          refundId: missed.refund.refundId,
+          refundNo: missed.refund.refundNo,
+          stripeRefundId: missed.stripeRefundId,
+          stripeStatus: 'failed',
+        },
+      },
+    ]);
+    // The sweep itself records nothing: still paid, no failure row, no reversal.
+    expect(await failureRows(missed.refund.refundId)).toEqual([]);
+    expect(await reversalsOf(missed.entryId)).toEqual([]);
+    // Reported once: a second sweep while the report is undelivered publishes nothing.
+    expect(await sweepFailure(missed.refund.refundId)).toEqual({
+      finding: 'failed_at_stripe',
+      published: false,
+    });
+    expect(await failureReports(missed.refund.refundId)).toHaveLength(1);
+
+    // The report's handler: Stripe's refund.failed event, then the webhook's GP-053 reversal.
+    const handler = stripeRefundFailureUnseenHandler({ client, outbox });
+    expect(handler).toMatchObject({
+      name: STRIPE_REFUND_FAILURE_UNSEEN_HANDLER,
+      topics: [STRIPE_REFUND_FAILURE_UNSEEN],
+    });
+    await f.inTenant((trx) => handler.handle(trx, unseenEvent(missed.refund.refundId)));
+    const rowsAfter = await failureRows(missed.refund.refundId);
+    expect(rowsAfter).toHaveLength(1);
+    expect(rowsAfter[0]).toMatchObject({ stripe_status: 'failed' });
+    expect(rowsAfter[0]?.event_id).toMatch(/^evt_1SR0253Missed/);
+    expect(await reversalsOf(missed.entryId)).toEqual([{ id: rowsAfter[0]?.reversal_entry_id }]);
+    expect(
+      await f.inTenant((trx) => getCustomerRefund(trx, f.companyId, missed.refund.refundId)),
+    ).toMatchObject({ status: 'cancelled', entryId: null });
+    // The failure notice (ADR-0112) tells a person, as for the webhook.
+    const notices = await f.admin.query(
+      `SELECT 1 FROM app.outbox_event WHERE tenant_id = $1 AND topic = $2 AND aggregate_id = $3`,
+      [f.tenantId, STRIPE_REFUND_FAILED, missed.refund.refundId],
+    );
+    expect(notices.rows).toHaveLength(1);
+
+    // Idempotent: the handler again, and the next night, change nothing.
+    await f.inTenant((trx) => handler.handle(trx, unseenEvent(missed.refund.refundId)));
+    expect(await failureRows(missed.refund.refundId)).toHaveLength(1);
+    expect(await reversalsOf(missed.entryId)).toHaveLength(1);
+    expect(await f.inTenant((trx) => stripeFailureSweepCandidates(trx, f.companyId))).not.toContain(
+      missed.refund.refundId,
+    );
+    expect(stub.received.filter((x) => x.method === 'POST' && x.matched === null)).toEqual([]);
+    expect(
+      stub.received.filter(
+        (x) => x.method === 'POST' && x.form['metadata[lf_refund_id]'] === missed.refund.refundId,
+      ),
+    ).toHaveLength(1);
+    expect(stub.mismatches).toEqual([]);
+  });
+
+  it('SS-UC11-28 AC-2 a paid document whose Stripe refund is live is not reported; nothing is created at Stripe and nothing changes', async () => {
+    const live = await paidStripeDoc('live');
+    const posts = stub.received.filter((x) => x.method === 'POST').length;
+    const before = await ledgerState(f);
+    expect(await sweepFailure(live.refund.refundId)).toEqual({ finding: null, published: false });
+    expect(await failureReports(live.refund.refundId)).toEqual([]);
+    // The handler on a stale report does nothing either.
+    await f.inTenant((trx) =>
+      stripeRefundFailureUnseenHandler({ client, outbox }).handle(
+        trx,
+        unseenEvent(live.refund.refundId),
+      ),
+    );
+    expect(await ledgerState(f)).toEqual(before);
+    expect(stub.received.filter((x) => x.method === 'POST').length).toBe(posts);
+    expect(
+      await f.inTenant((trx) => getCustomerRefund(trx, f.companyId, live.refund.refundId)),
+    ).toMatchObject({ status: 'paid', entryId: live.entryId });
+    expect(stub.mismatches).toEqual([]);
+  });
+});
+
+describe('SS-UC11-29 T-0253 a failure the sweep cannot reverse stays a Sync issue and changes nothing', () => {
+  it('SS-UC11-29 no event listed any more: the handler fails permanently (FAILURE_EVENT_GONE) naming the document, and records nothing', async () => {
+    const gone = await paidStripeDoc('gone');
+    expect((await sweepFailure(gone.refund.refundId)).published).toBe(true);
+    const before = await ledgerState(f);
+    const err = await f
+      .inTenant((trx) =>
+        stripeRefundFailureUnseenHandler({ client, outbox }).handle(
+          trx,
+          unseenEvent(gone.refund.refundId),
+        ),
+      )
+      .then(
+        () => null,
+        (e: unknown) => e as { code?: string; retryable?: boolean; message?: string },
+      );
+    expect(err).toMatchObject({ code: 'FAILURE_EVENT_GONE', retryable: false });
+    expect(err?.message).toContain(gone.refund.refundNo);
+    expect(err?.message).toContain(gone.stripeRefundId);
+    expect(await ledgerState(f)).toEqual(before);
+    expect(await failureRows(gone.refund.refundId)).toEqual([]);
+  });
+
+  it('SS-UC11-29 an AR-locked period: the handler fails permanently (REFUND_FAILURE_NOT_POSTED) and writes nothing; once the period is open the retry reverses once', async () => {
+    await f.admin.query(
+      `INSERT INTO app.app_user (id, tenant_id, email, display_name, status) VALUES ($1, $2, $3, $3, 'active')`,
+      [financeAdmin, f.tenantId, `${financeAdmin}@t0253.test`],
+    );
+    await f.admin.query(
+      'INSERT INTO app.user_role (tenant_id, user_id, role) VALUES ($1, $2, $3)',
+      [f.tenantId, financeAdmin, 'finance_admin'],
+    );
+    const locked = await paidStripeDoc('locked');
+    expect((await sweepFailure(locked.refund.refundId)).published).toBe(true);
+    const november =
+      (
+        await f.admin.query<{ id: string }>(
+          `SELECT id::text FROM app.fiscal_period WHERE company_id = $1
+            AND start_date <= '2026-11-27' AND end_date >= '2026-11-27'`,
+          [f.companyId],
+        )
+      ).rows[0]?.id ?? '';
+    await f.inTenant((trx) =>
+      setPeriodSettings(trx, {
+        settings: { ...DEFAULT_PERIOD_SETTINGS, lockDatePolicy: 'reject' },
+        setBy: financeAdmin,
+        reason: 'policy reject for the T-0253 scenario',
+      }),
+    );
+    await f.inTenant((trx) =>
+      setPeriodStatus(trx, { periodId: november, status: 'ar_locked', actorId: financeAdmin }),
+    );
+    const handler = stripeRefundFailureUnseenHandler({ client, outbox });
+    try {
+      const before = await ledgerState(f);
+      const err = await f
+        .inTenant((trx) => handler.handle(trx, unseenEvent(locked.refund.refundId)))
+        .then(
+          () => null,
+          (e: unknown) => e as { code?: string; retryable?: boolean; message?: string },
+        );
+      expect(err).toMatchObject({ code: 'REFUND_FAILURE_NOT_POSTED', retryable: false });
+      expect(err?.message).toContain(locked.refund.refundNo);
+      expect(err?.message).toContain('PERIOD_LOCKED');
+      expect(await ledgerState(f)).toEqual(before);
+      expect(await failureRows(locked.refund.refundId)).toEqual([]);
+    } finally {
+      await f.inTenant((trx) =>
+        setPeriodStatus(trx, {
+          periodId: november,
+          status: 'open',
+          actorId: financeAdmin,
+          reason: 'end of the T-0253 scenario',
+        }),
+      );
+    }
+    // The Sync issue's retry, with the period open: reversed once.
+    await f.inTenant((trx) => handler.handle(trx, unseenEvent(locked.refund.refundId)));
+    expect(await failureRows(locked.refund.refundId)).toHaveLength(1);
+    expect(await reversalsOf(locked.entryId)).toHaveLength(1);
+    expect(stub.mismatches).toEqual([]);
   });
 });
