@@ -1,0 +1,31 @@
+# T-0255 GREEN (2026-11-29), after implementation; exit codes checked, 0 skipped
+
+## db: apps/worker/src/stripe-refund-recheck.db.test.ts, packages/modules/ap/src/customer-refund-cancel.db.test.ts (pnpm evidence:tests, exit 0)
+> node packages/testing/src/evidence/record-tests.ts --project db --require SS-UC11-25 --require SS-UC11-26 --require SS-UC11-27 apps/worker/src/stripe-refund-recheck.db.test.ts packages/modules/ap/src/customer-refund-cancel.db.test.ts
+ Test Files  2 passed (2)
+      Tests  9 passed (9)
+record-tests: 5 scenario(s) → .agent/evidence/T-0255/20261129-112625-tests-db.json: SS-UC11-25=passed, SS-UC11-26=passed, SS-UC11-18=passed, SS-UC11-19=passed, SS-UC11-27=passed
+
+## api-db: apps/api/src/ar/refunds-stripe.db.test.ts (pnpm evidence:tests, exit 0)
+> node packages/testing/src/evidence/record-tests.ts --project api-db --require SS-UC11-26 apps/api/src/ar/refunds-stripe.db.test.ts
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+record-tests: 8 scenario(s) → .agent/evidence/T-0255/20261129-112632-tests-api-db.json: SS-UC11-09=passed, SS-UC11-10=passed, SS-UC11-11=passed, SS-UC11-12=passed, SS-UC11-13=passed, SS-UC11-16=passed, SS-UC11-22=passed, SS-UC11-26=passed
+
+## api-db regression: refunds-stripe + refunds (exit 0)
+ Test Files  2 passed (2)
+      Tests  23 passed (23)
+
+## db regression: packages/connectors/stripe (all), stripe-refund-sweep worker, ap cancel, ar refunds (exit 0)
+ Test Files  11 passed (11)
+      Tests  65 passed (65)
+
+## unit: packages/outbox, packages/connectors/stripe, packages/modules/ar (exit 0)
+ Test Files  10 passed (10)
+      Tests  58 passed (58)
+
+## db: packages/outbox, worker outbox delivery and sync issues (exit 0)
+ Test Files  4 passed (4)
+      Tests  16 passed (16)
+
+pnpm typecheck exit 0; pnpm -s lint exit 0; pnpm -s format:check exit 0.

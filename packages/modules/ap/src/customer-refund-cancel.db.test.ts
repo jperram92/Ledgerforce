@@ -336,4 +336,69 @@ describe('SS-UC11-19: a bank refund a live payment batch pays is never cancelled
       paymentBatch: { batchId: b.batchId, status: 'draft' },
     });
   });
+
+  it('SS-UC11-27 T-0255 AC-4 cancel first: the batch line waits on the uncommitted cancel (observed blocked), then the 0084 guard refuses it', async () => {
+    const party = await customerWithCredit('Cancel First Pty Ltd', '2026-11-13');
+    const r = await request(party, '220.00', '2026-11-14');
+    await approve(r.refundId);
+    const s = await p.addSupplier('Cancel First Freight Pty Ltd', 72);
+    await p.postBill(s, 'CF-1', '30.00', '2026-11-13');
+    const b = await draftBatch('2026-11-13');
+    const bank = (
+      await f.admin.query<{ id: string }>(
+        `SELECT id::text FROM app.party_bank_account WHERE tenant_id = $1 AND party_id = $2`,
+        [f.tenantId, party],
+      )
+    ).rows[0]?.id;
+    let cancelled!: (pid: number) => void;
+    let commit!: () => void;
+    const cancelDone = new Promise<number>((res) => (cancelled = res));
+    const mayCommit = new Promise<void>((res) => (commit = res));
+    // The cancel's transaction: the refund row is updated (row lock held), not yet committed.
+    const cancelling = f.inTenant(async (trx) => {
+      const pid = (await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(trx)).rows[0]
+        ?.pid;
+      await cancelCustomerRefund(trx, { companyId: f.companyId, refundId: r.refundId });
+      cancelled(pid ?? 0);
+      await mayCommit;
+    });
+    const cancelPid = await cancelDone;
+    // The batch build's transaction inserts the line for the refund it read as requested.
+    let buildPid = 0;
+    let settled = false;
+    const building = f
+      .inTenant(async (trx) => {
+        buildPid =
+          (await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(trx)).rows[0]?.pid ??
+          0;
+        await sql`INSERT INTO app.payment_batch_refund
+                    (company_id, batch_id, line_no, refund_id, party_id, amount, bank_account_id)
+                  VALUES (${f.companyId}::uuid, ${b.batchId}::uuid, 9002, ${r.refundId}::uuid,
+                          ${party}::uuid, 220, ${bank ?? null}::uuid)`.execute(trx);
+      })
+      .then(
+        () => 'inserted',
+        (e: unknown) => String(e),
+      )
+      .finally(() => {
+        settled = true;
+      });
+    // Observe the wait in the server itself: the insert's FOR SHARE is blocked by the cancel.
+    let blockedBy: number[] = [];
+    for (let i = 0; i < 200 && !settled; i++) {
+      if (buildPid) {
+        blockedBy =
+          (await f.admin.query<{ b: number[] }>(`SELECT pg_blocking_pids($1) AS b`, [buildPid]))
+            .rows[0]?.b ?? [];
+        if (blockedBy.length > 0) break;
+      }
+      await new Promise((res) => setTimeout(res, 25));
+    }
+    expect(settled).toBe(false);
+    expect(blockedBy).toEqual([cancelPid]);
+    commit();
+    await cancelling;
+    expect(await building).toMatch(/is cancelled and cannot be paid in a batch/);
+    expect(await read(r.refundId)).toMatchObject({ status: 'cancelled', paymentBatch: null });
+  });
 });

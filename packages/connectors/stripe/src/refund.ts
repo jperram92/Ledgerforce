@@ -48,7 +48,9 @@ import {
   lockCustomerRefundParty,
   markCustomerRefundPaid,
   RefundError,
+  STRIPE_REFUND_UNRECORDED,
   type CustomerRefundView,
+  type DocumentOutbox,
   type StripeRefundCheck,
 } from '@ledgerforce/ar';
 import type { Database } from '@ledgerforce/db';
@@ -431,25 +433,50 @@ async function sendNotFinished(
 }
 
 /**
+ * T-0255 (ADR-0113, security review r13 L1): a withdrawn Stripe document is asked about again at
+ * Stripe this long after the cancel. A create request that reached Stripe from an approval whose
+ * transaction was lost (failover, killed session, crash) is processed by Stripe within seconds;
+ * our 30 s request deadline bounds only our wait. Ten minutes is 20 times that deadline, and twice
+ * the outbox job expiry (5 min), so any request already on its way has landed by then.
+ */
+export const STRIPE_REFUND_RECHECK_DELAY_SECONDS = 10 * 60;
+
+/**
  * Cancel a requested Stripe refund document (T-0190, RQ-0173) once Stripe, asked under the party
  * lock, holds no live refund for it (else AT_STRIPE). Read-only at Stripe; fails closed when
- * Stripe cannot be asked.
+ * Stripe cannot be asked. T-0255 (ADR-0113): the first cancel of a Stripe document also publishes,
+ * in the same transaction, the delayed read-only re-check `ar.refund.stripe_unrecorded`
+ * (STRIPE_REFUND_RECHECK_DELAY_SECONDS later; its handler reports a refund Stripe completed after
+ * all as a Sync issue). Until that re-check has completed, a bank refund for the customer is
+ * refused (AWAITING_STRIPE_CHECK, @ledgerforce/ar). A bank document is cancelled without either.
  */
 export async function cancelStripeCustomerRefund(
   trx: Trx,
   client: StripeClient,
+  outbox: DocumentOutbox,
   c: { companyId: string; refundId: string },
 ): Promise<CustomerRefundView> {
   const companyId = c.companyId.toLowerCase();
-  return cancelCustomerRefund(
+  const r = await cancelCustomerRefund(
     trx,
     { companyId, refundId: c.refundId },
     {
-      sendNotFinished: (t, r) => sendNotFinished(t, companyId, r),
-      heldAtStripe: async (t, r) =>
-        (await refundsAtStripe(t, client, companyId, r)).live?.id ?? null,
+      sendNotFinished: (t, x) => sendNotFinished(t, companyId, x),
+      heldAtStripe: async (t, x) =>
+        (await refundsAtStripe(t, client, companyId, x)).live?.id ?? null,
     },
   );
+  if (r.method === 'stripe' && !r.replayed) {
+    await outbox.publish(trx, {
+      companyId,
+      topic: STRIPE_REFUND_UNRECORDED,
+      aggregateType: 'customer_refund',
+      aggregateId: r.refundId,
+      payload: { refundId: r.refundId, refundNo: r.refundNo, recheck: 'withdrawn' },
+      deliverAfterSeconds: STRIPE_REFUND_RECHECK_DELAY_SECONDS,
+    });
+  }
+  return r;
 }
 
 /**

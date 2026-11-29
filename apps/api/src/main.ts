@@ -37,6 +37,9 @@ const api = await createApi({
         aggregateType: e.aggregateType,
         aggregateId: e.aggregateId,
         payload: e.payload,
+        ...(e.deliverAfterSeconds === undefined
+          ? {}
+          : { deliverAfterSeconds: e.deliverAfterSeconds }),
       });
     },
   },

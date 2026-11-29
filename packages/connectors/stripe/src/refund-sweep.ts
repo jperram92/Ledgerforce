@@ -28,6 +28,8 @@
 import {
   getCustomerRefund,
   lockCustomerRefundParty,
+  STRIPE_REFUND_UNRECORDED,
+  STRIPE_REFUND_UNRECORDED_HANDLER,
   type CustomerRefundView,
   type DocumentOutbox,
 } from '@ledgerforce/ar';
@@ -38,10 +40,12 @@ import { refundsAtStripe, StripeRefundError } from './refund.ts';
 
 type Trx = Transaction<Database>;
 
-/** Outbox topic of a stray found by the sweep (ADR-0103). */
-export const STRIPE_REFUND_UNRECORDED = 'ar.refund.stripe_unrecorded';
-/** Its handler: the read-only re-check whose dead letter is the Sync issue. Never rename. */
-export const STRIPE_REFUND_UNRECORDED_HANDLER = 'stripe.refund.unrecorded_check';
+/**
+ * Outbox topic of a stray found by the sweep (ADR-0103) or of the delayed re-check after a
+ * withdrawal (T-0255, ADR-0113), and its read-only handler whose dead letter is the Sync issue.
+ * Defined in @ledgerforce/ar, whose bank-refund guard reads them (never renamed).
+ */
+export { STRIPE_REFUND_UNRECORDED, STRIPE_REFUND_UNRECORDED_HANDLER };
 /** Cancelled documents are swept for this many days after their last change (RQ-0185). */
 export const SWEEP_CANCELLED_DAYS = 30;
 
@@ -176,7 +180,7 @@ export function unrecordedMessage(u: UnrecordedStripeRefund): string {
       : u.finding === 'held_unrecorded'
         ? `Stripe holds refund ${ids} for approved refund ${u.refundNo}, but LedgerForce has not recorded it. An Approver opens the refund and chooses "Check with Stripe" to record it once; nothing more is sent.`
         : u.finding === 'held_cancelled'
-          ? `Stripe holds refund ${ids} for cancelled refund ${u.refundNo}: money has left that no document records. Deal with it in Stripe; LedgerForce refunds nothing more to this customer through Stripe until then.`
+          ? `Stripe holds refund ${ids} for cancelled refund ${u.refundNo}: money has left that no document records. Deal with it in Stripe; until then LedgerForce refunds nothing more to this customer through Stripe, and no bank refund for this customer is requested or approved while this issue is open (ignore it once it is dealt with).`
           : `Stripe holds several live refunds (${ids}) for refund ${u.refundNo}; nothing was recorded or sent. Check them in Stripe by hand.`;
   return m.slice(0, 1000);
 }

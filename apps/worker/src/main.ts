@@ -53,6 +53,7 @@ const documentOutbox = {
       aggregateType: string;
       aggregateId: string;
       payload: Record<string, unknown>;
+      deliverAfterSeconds?: number;
     },
   ) => {
     await enqueue(trx, boss, {
@@ -61,6 +62,9 @@ const documentOutbox = {
       aggregateType: e.aggregateType,
       aggregateId: e.aggregateId,
       payload: e.payload,
+      ...(e.deliverAfterSeconds === undefined
+        ? {}
+        : { deliverAfterSeconds: e.deliverAfterSeconds }),
     });
   },
 };

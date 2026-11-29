@@ -115,3 +115,46 @@ and already detected by r10 M1(c)/(d).
 
 - T-0241 — AP: cancel an unreleased (draft or partially released) payment batch, so its bills and
   refunds can be re-batched or cancelled.
+
+## Addendum A — the post-withdrawal Stripe window (2026-11-29, T-0255, security review r13 L1)
+
+Finding 4 above understated the residual window. Corrected statement (DL-1021):
+
+- **The window.** It lasts until Stripe has processed a create request it already received:
+  normally under a second, and not ours to control. The 30 s `STRIPE_REQUEST_TIMEOUT_MS` deadline
+  only bounds how long *we* wait; it does not cancel a request Stripe received, and after a crash
+  or a killed database session our deadline no longer applies to anything (security review r13 L1).
+- **Detection before T-0255.** Only afterwards: the nightly sweep (T-0208) reports `held_cancelled`
+  and a later *Stripe* create for the party is refused (r10 M1(c)). Nothing refused a *bank*
+  refund of the freed credit, so a same-day bank request, approval, batch and release could pay
+  the customer twice before the nightly report.
+
+Sources added:
+
+| # | Source | Accessed | Kind | What it says |
+|---|---|---|---|---|
+| S13 | Stripe, "Advanced error handling" (https://docs.stripe.com/error-low-level) and "Idempotent requests" (https://docs.stripe.com/api/idempotent_requests), via web search summary (docs.stripe.com itself not reachable from this session) | 2026-11-29 | vendor docs | A connection can close before the client gets a response; retry with the same key, keys expire after 24 h; "if the original outcome remains unknown, reconcile it before starting another operation". |
+| S14 | `packages/connectors/stripe/src/client.ts` (`STRIPE_REQUEST_TIMEOUT_MS`, `STRIPE_SEND_IDLE_TIMEOUT_MS`), `packages/outbox/src/queue.ts` (job expiry 5 min) | 2026-11-29 | source code | Our request deadline is 30 s; the send transaction's idle timeout and the outbox job expiry are 5 min. |
+| S15 | pg-boss 12.37.1 `types.d.ts` (`SendOptions.startAfter`: seconds, ISO string or Date) | 2026-11-29 | library source | A job can be sent now and become fetchable later; the outbox already writes its job in the producer's transaction. |
+| S16 | Security review r13 of T-0207 (L1 fixes 1, 2 and 4) | 2026-11-24 | review | Recommends a delayed re-check published with the withdrawal, a cross-method guard for bank refunds, and corrected wording. |
+
+Comparable practice: Stripe's own guidance (S13) is to reconcile an unknown outcome before any
+further money movement; ERPNext refuses to cancel a payment request once a payment exists (S9) and
+Odoo marks sent payments rather than undoing them (S10). None of them would start a second payout
+by another channel while the first one's outcome is unknown. LedgerForce therefore treats a
+withdrawn Stripe document as "outcome unknown" until Stripe has been asked again.
+
+Conclusion (ADR-0113):
+
+1. The first cancel of a Stripe document publishes, in the cancel's transaction, one
+   `ar.refund.stripe_unrecorded` re-check whose delivery starts 10 minutes later (20 times the
+   request deadline, twice the job expiry). Its existing read-only handler (T-0208) dead-letters a
+   live refund into a Sync issue (`held_cancelled`); it never records or creates anything.
+2. A bank refund request or approval for the customer is refused `AWAITING_STRIPE_CHECK` (409)
+   while any `ar.refund.stripe_unrecorded` report of one of the customer's cancelled Stripe
+   documents has not completed: still waiting, retrying (Stripe unreachable: fail closed), or
+   dead-lettered into an open or retried Sync issue. A person ignoring that issue releases it.
+   The check is in `@ledgerforce/ar` under the party lock the cancel also holds.
+3. A new *Stripe* request is not held by this guard: its approval's lookup lists every live
+   refund of the party's cancelled documents (r10 M1(c)); the remaining seconds-long overlap
+   needs a second person and a step-up within those seconds and is accepted.

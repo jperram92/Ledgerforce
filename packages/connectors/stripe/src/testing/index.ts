@@ -40,6 +40,12 @@ export const REFUND_SWEEP_FIXTURE = new URL(
   import.meta.url,
 );
 
+/** The documented fixture of the delayed re-check after a Stripe withdrawal (T-0255, ADR-0113). */
+export const REFUND_RECHECK_FIXTURE = new URL(
+  '../../fixtures/documented/stripe-refunds-recheck-20261129.json',
+  import.meta.url,
+);
+
 /** The documented fixture of recorded refunds that Stripe later fails or cancels (T-0229, RQ-0194). */
 export const REFUND_FAILED_FIXTURE = new URL(
   '../../fixtures/documented/stripe-refunds-failed-20261123.json',

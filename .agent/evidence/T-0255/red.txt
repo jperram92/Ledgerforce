@@ -1,0 +1,24 @@
+# T-0255 RED (2026-11-29), before implementation
+
+## worker db: apps/worker/src/stripe-refund-recheck.db.test.ts
+     × SS-UC11-25 the withdrawal queues one delayed read-only re-check; a refund Stripe completed after all becomes one open Sync issue; nothing recorded or created 120ms
+     × SS-UC11-26 a new bank request and the approval of an earlier one are refused until the re-check found nothing at Stripe; then both go ahead 60ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+TypeError: Cannot read properties of undefined (reading 'toLowerCase')
+TypeError: Cannot read properties of undefined (reading 'toLowerCase')
+      Tests  2 failed (2)
+
+Reason: cancelStripeCustomerRefund has no outbox parameter yet, so no re-check is published (the outbox is read as the command).
+
+## api-db: apps/api/src/ar/refunds-stripe.db.test.ts -t SS-UC11-26
+     × SS-UC11-26 after a withdrawal the bank request is 409 AWAITING_STRIPE_CHECK and nothing is stored; once the re-check completed it is 201 174ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [] to deeply equal [ 'ar.refund.stripe_unrecorded' ]
+      Tests  1 failed | 16 skipped (17)
+
+Reason: the withdrawal publishes no ar.refund.stripe_unrecorded re-check and the bank request is not held.
+
+## db: packages/modules/ap/src/customer-refund-cancel.db.test.ts (AC-4)
+      Tests  7 passed (7)
+
+AC-4 is a characterisation test of existing behaviour (0084 guard, DL-0952): it passes on the base and proves the cancel-first order, with the wait observed through pg_blocking_pids.

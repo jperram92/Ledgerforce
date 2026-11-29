@@ -21,6 +21,11 @@ export interface OutboxMessage {
   aggregateId: string;
   /** Facts consumers need; read back under RLS, never copied into the job. */
   payload: Record<string, unknown>;
+  /**
+   * T-0255 (ADR-0113): the delivery job starts this many whole seconds after the commit
+   * (pg-boss `startAfter`); omitted, it is delivered at once. The event row is written now.
+   */
+  deliverAfterSeconds?: number;
 }
 
 export const LEDGER_ENTRY_POSTED = 'ledger.entry.posted';
@@ -39,7 +44,15 @@ export async function enqueue(
   const event = rows[0];
   if (!event) throw new Error('outbox: event insert returned no row');
   const data: DeliveryJob = { tenantId: event.tenant_id, eventId: event.id };
-  const jobId = await boss.send(OUTBOX_QUEUE, data, { id: event.id, db: fromKysely(trx) });
+  const delay = msg.deliverAfterSeconds;
+  if (delay !== undefined && (!Number.isInteger(delay) || delay < 1 || delay > 86_400)) {
+    throw new Error('outbox: deliverAfterSeconds is a whole number of seconds from 1 to 86400');
+  }
+  const jobId = await boss.send(OUTBOX_QUEUE, data, {
+    id: event.id,
+    db: fromKysely(trx),
+    ...(delay === undefined ? {} : { startAfter: delay }),
+  });
   if (jobId !== event.id) {
     throw new Error(`outbox: pg-boss did not accept the delivery job for event ${event.id}`);
   }

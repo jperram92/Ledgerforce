@@ -140,5 +140,6 @@ Proposed ──(gate passed)──▶ Accepted ──(new ADR replaces it)──
 | [0109](0109-backup-role-hardening.md) | lf_backup hardening: start-up role check with named errors, no large-object creation, robust pg_hba step, single-address (/32) rule | security | yes (delegated, DL-0691) | Accepted |
 | [0111](0111-bills-mailbox-settings-api-and-connection-guard.md) | Bills mailbox settings API: password mailbox, Test connection behind a destination guard (port 993, public addresses only, pinned), inbound address show/rotate | security | yes (delegated, DL-0691) | Accepted |
 | [0112](0112-stripe-refund-failed-after-recorded.md) | A Stripe refund that fails after it was recorded is reversed from the signed webhook (GP-053) and its document is cancelled, reopening the credit | accounting | yes (delegated, DL-0263, DL-0691) | Accepted |
+| [0113](0113-post-withdrawal-stripe-recheck-and-bank-hold.md) | After a Stripe refund document is withdrawn, ask Stripe again 10 minutes later and hold bank refunds of the customer until that check is clear | security | yes (delegated, DL-0691) | Accepted |
 
 Next free number: **0055** (0055–0060 are reserved for the DL-0409 parallel round) (0048–0052 are used by Line A ADRs arriving through integration) (unused: 0028 — T-0027; 0031 — T-0026; 0033 — T-0076; 0041 — T-0072; none needed an ADR).

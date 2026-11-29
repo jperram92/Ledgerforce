@@ -43,6 +43,13 @@ import { sql, type Transaction } from 'kysely';
 type Trx = Transaction<Database>;
 
 export const REFUND_NUMBER_SERIES = 'ar_refund_document';
+/**
+ * Outbox topic of a Stripe refund that no document records (T-0208, ADR-0103), and of the delayed
+ * re-check after a Stripe document is withdrawn (T-0255, ADR-0113). Never rename.
+ */
+export const STRIPE_REFUND_UNRECORDED = 'ar.refund.stripe_unrecorded';
+/** Its handler: the Stripe connector's read-only re-check whose dead letter is the Sync issue. */
+export const STRIPE_REFUND_UNRECORDED_HANDLER = 'stripe.refund.unrecorded_check';
 export const REFUND_SOURCE_TYPE = 'ar_refund';
 
 export type RefundMethod = 'bank_batch' | 'stripe';
@@ -66,7 +73,13 @@ export type RefundErrorCode =
   /** T-0190 (RQ-0173): Stripe holds a live refund for this document; it is never cancelled. */
   | 'AT_STRIPE'
   /** Security review r10 M1/L1: the send has not finished (or only just), so no cancel yet. */
-  | 'SEND_NOT_FINISHED';
+  | 'SEND_NOT_FINISHED'
+  /**
+   * T-0255 (ADR-0113): a Stripe refund document of this customer was withdrawn or cancelled and
+   * Stripe has not yet been asked again whether it holds a refund for it, or it does (an open
+   * report). No bank refund is requested or approved for the customer meanwhile.
+   */
+  | 'AWAITING_STRIPE_CHECK';
 
 export class RefundError extends Error {
   readonly code: RefundErrorCode;
@@ -256,6 +269,60 @@ export async function lockCustomerRefundParty(
 }
 
 /**
+ * T-0255 (ADR-0113, security review r13 L1): is a bank refund of this customer held until Stripe
+ * has been asked again? A Stripe refund document of the party that is cancelled (withdrawn, or
+ * cancelled after a failed send) has an `ar.refund.stripe_unrecorded` report (the delayed re-check
+ * published with the cancel, or a nightly sweep finding) that its read-only handler has not yet
+ * completed: the re-check is still waiting or retrying, or it found a live Stripe refund and its
+ * Sync issue is open or being retried. An issue a person ignored no longer holds (they decided it
+ * is dealt with). Returns why, or null. Read-only; the caller holds the party lock, which the
+ * cancel holds while it publishes the re-check, so the two never interleave.
+ */
+export async function stripeWithdrawalHold(
+  trx: Trx,
+  companyId: string,
+  partyId: string,
+): Promise<string | null> {
+  const row = (
+    await sql<{ refund_no: string; held: boolean; after: string }>`
+      SELECT r.refund_no,
+             EXISTS (SELECT 1 FROM app.sync_issue i
+                      WHERE i.event_id = e.id AND i.handler = ${STRIPE_REFUND_UNRECORDED_HANDLER}
+                        AND i.status IN ('open', 'retried')) AS held,
+             to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"') AS after
+        FROM app.customer_refund r
+        JOIN app.outbox_event e
+          ON e.tenant_id = r.tenant_id AND e.company_id = r.company_id
+         AND e.topic = ${STRIPE_REFUND_UNRECORDED} AND e.aggregate_id = r.id
+       WHERE r.company_id = ${companyId.toLowerCase()}::uuid
+         AND r.party_id = ${partyId.toLowerCase()}::uuid
+         AND r.method = 'stripe' AND r.status = 'cancelled'
+         AND NOT EXISTS (SELECT 1 FROM app.outbox_inbox x
+                          WHERE x.tenant_id = e.tenant_id AND x.event_id = e.id
+                            AND x.handler = ${STRIPE_REFUND_UNRECORDED_HANDLER})
+         AND NOT EXISTS (SELECT 1 FROM app.sync_issue i
+                          WHERE i.event_id = e.id AND i.handler = ${STRIPE_REFUND_UNRECORDED_HANDLER}
+                            AND i.status = 'ignored')
+       ORDER BY e.created_at, e.id
+       LIMIT 1`.execute(trx)
+  ).rows[0];
+  if (!row) return null;
+  return row.held
+    ? `Stripe holds a refund for this customer's cancelled refund ${row.refund_no} (see Sync issues): the money may already have left through Stripe. No bank refund is requested or approved for this customer until that issue is resolved or ignored`
+    : `this customer's Stripe refund ${row.refund_no} was cancelled at ${row.after} and Stripe is asked again about 10 minutes later whether it still received the refund; request or approve a bank refund for this customer once that check is clear`;
+}
+
+/** Refuse a bank refund request or approval while a Stripe withdrawal is unsettled (T-0255). */
+async function assertNoStripeWithdrawalHold(
+  trx: Trx,
+  companyId: string,
+  partyId: string,
+): Promise<void> {
+  const why = await stripeWithdrawalHold(trx, companyId, partyId);
+  if (why) throw new RefundError('AWAITING_STRIPE_CHECK', why);
+}
+
+/**
  * The Stripe connector's check for `method: stripe` (T-0172): throws RefundError
  * NO_STRIPE_PAYMENT when no Stripe payment of the party covers `amount`.
  */
@@ -314,6 +381,7 @@ export async function createCustomerRefund(
     .where('id', '=', partyId)
     .executeTakeFirst();
   if (!party) throw new RefundError('PARTY_NOT_FOUND', `party ${partyId} is not in this company`);
+  if (c.method === 'bank_batch') await assertNoStripeWithdrawalHold(trx, companyId, partyId);
   const credit = await customerCredit(trx, companyId, partyId);
   if (new Decimal(c.amount).gt(credit.available)) {
     throw new RefundError(
@@ -617,6 +685,7 @@ export async function approveCustomerRefund(
   if (r.status !== 'requested') {
     throw new RefundError('NOT_APPROVABLE', `refund ${r.refundNo} is ${r.status}`);
   }
+  if (r.method === 'bank_batch') await assertNoStripeWithdrawalHold(trx, companyId, r.partyId);
   if (r.method === 'stripe' && c.today !== undefined && r.refundDate > c.today) {
     throw new RefundError(
       'NOT_DUE',
