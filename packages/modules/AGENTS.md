@@ -22,7 +22,8 @@ migrations, permissions, posting rules, event subscriptions, UI routes and setti
   and billing formats are data, not hard-coded constants.
 - Posting-producing features require an **Approved** golden posting first (skill
   `golden-posting`); money with `decimal.js` only.
-- Supplier, bank-detail and payment-batch flows go through the SoD engine (design §6.5).
+- Supplier, bank-detail and payment-batch flows go through the SoD engine (design §6.5). Exception:
+  cancelling an unreleased payment batch moves no money and needs step-up but no SoD rule (ADR-0116).
 - Phase discipline: an MVP module must not depend on a Phase 1+ capability (design §9).
 
 ## Tests

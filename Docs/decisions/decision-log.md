@@ -5248,6 +5248,7 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the migration runner needs a gapless local sequence (round-14 id rules).
 
 
+- Note (lead, merge): merged as 0089, which is final; it is not renumbered to 0092 (a merged migration is never renumbered).
 ### DL-1020 — A withdrawn Stripe refund document is asked about again at Stripe 10 minutes later (ADR-0113)
 - Date: 2026-11-29 · By: claude · Task: T-0255 · Category: security
 - Decision: The first cancel of a Stripe document publishes, in its transaction, one `ar.refund.stripe_unrecorded` event (payload `recheck: 'withdrawn'`) delivered 600 s later (`deliverAfterSeconds` on DocumentEvent/OutboxMessage, pg-boss `startAfter`); the unchanged read-only handler `stripe.refund.unrecorded_check` turns a live Stripe refund into one open Sync issue (`held_cancelled`). `cancelStripeCustomerRefund` now takes the document outbox.
@@ -5345,3 +5346,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: review r13 L5: two starts in one tenant could lock overlapping row sets in different orders and deadlock; a statement that never waits cannot join a wait cycle (RQ-0196 F5, S5).
 - Alternatives: sweep only from the poller (verifiers would live up to 5 minutes longer between polls); a consistent order without SKIP LOCKED (still waits behind a callback holding a row).
 - ADR: ADR-0108 addendum · Status: accepted
+
+### DL-1061 — Security review r14: T-0241 passes; directory rules updated; follow-ups to T-0266
+- Date: 2026-11-29 · By: claude · Task: T-0241 · Category: security
+- Decision: The independent review of T-0241 (ADR-0116) passed: no cancel can free a bill or refund while money can still leave (bank files only ever come from released batches, now also enforced in the database), guard v3 keeps the transition table, the rewritten permission lists drop nothing, and the new tables are tenant-isolated. As the root AGENTS.md requires when an ADR conflicts with a directory rule, apps/api/AGENTS.md and packages/modules/AGENTS.md now name the ADR-0116 exception (cancel needs step-up, no SoD). Migration 0089 is final (DL-1054 note). L1 and I1 become card T-0266.
+- Why: the review is the condition DL-0691 sets for ADR-0116.
+- Alternatives: none.
+- ADR: ADR-0116 · Status: accepted

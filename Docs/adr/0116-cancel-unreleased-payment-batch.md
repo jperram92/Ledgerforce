@@ -81,7 +81,7 @@ Rules:
    (ADR-0107 rule 2; the refund view's `payment_batch` becomes null).
 3. Releases already recorded stay as history and never carry over; the cancellation records the
    status before and the number of releases discarded.
-4. Migration 0092:
+4. Migration 0089 (reserved 0092; merged as 0089, which is final):
    - `app.payment_batch_bank_file`: one row per bank file produced (format `aba`, file name,
      payment count, total, who, when); append-only; BEFORE INSERT requires the batch `released`
      (read `FOR SHARE`). `exportPaymentBatchAba` inserts it in the route's transaction.
