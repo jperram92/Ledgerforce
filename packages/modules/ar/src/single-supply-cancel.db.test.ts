@@ -30,6 +30,7 @@ import {
 } from './single-supply.ts';
 import { cancelSingleSupply, refundCancelledSingleSupply } from './single-supply-cancel.ts';
 import { finaliseSingleSupply } from './single-supply-final.ts';
+import type { DocumentOutbox } from './invoices.ts';
 import { seedBillableCustomers, seedBillingCompany } from './testing/batch-fixture.ts';
 
 const FILE = resolve(import.meta.dirname, '../../../../Docs/accounting/postings.md');
@@ -40,6 +41,8 @@ const golden = (id: string): GoldenJournal => {
   return t;
 };
 
+/** Delivery is asserted in single-supply-final.db.test.ts (SS-PLAT-216); not observed here. */
+const noOutbox: DocumentOutbox = { publish: async () => {} };
 let f: LedgerFixture;
 let acme = '';
 let owner = '';
@@ -316,13 +319,17 @@ describe('SS-PLAT-181: cancelling a single supply posts GP-044 and the refund fo
     expect(
       await refusal(
         f.inTenant((trx) =>
-          finaliseSingleSupply(trx, {
-            companyId: f.companyId,
-            contractId: c.contractId,
-            invoiceDate: '2026-12-15',
-            lines: [{ description: 'Done', productProfileId: services, amount: '10000.00' }],
-            idempotencyKey: 'gp044a-final',
-          }),
+          finaliseSingleSupply(
+            trx,
+            {
+              companyId: f.companyId,
+              contractId: c.contractId,
+              invoiceDate: '2026-12-15',
+              lines: [{ description: 'Done', productProfileId: services, amount: '10000.00' }],
+              idempotencyKey: 'gp044a-final',
+            },
+            { outbox: noOutbox },
+          ),
         ),
       ),
     ).toMatchObject({ code: 'CONTRACT_NOT_OPEN' });
@@ -542,13 +549,17 @@ describe('SS-PLAT-183: cancellations and refunds the goldens do not cover are re
 
     const fin = await contractWithReceipts({});
     await f.inTenant((trx) =>
-      finaliseSingleSupply(trx, {
-        companyId: f.companyId,
-        contractId: fin.contractId,
-        invoiceDate: '2026-12-15',
-        lines: [{ description: 'Done', productProfileId: services, amount: '10000.00' }],
-        idempotencyKey: 'x-final',
-      }),
+      finaliseSingleSupply(
+        trx,
+        {
+          companyId: f.companyId,
+          contractId: fin.contractId,
+          invoiceDate: '2026-12-15',
+          lines: [{ description: 'Done', productProfileId: services, amount: '10000.00' }],
+          idempotencyKey: 'x-final',
+        },
+        { outbox: noOutbox },
+      ),
     );
     expect(await refusal(cancel(fin.contractId, { key: 'x11', date: '2026-12-20' }))).toMatchObject(
       { code: 'CONTRACT_NOT_OPEN' },

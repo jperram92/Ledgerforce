@@ -14,8 +14,11 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createSingleSupplyContract, recordSingleSupplyReceipt } from './single-supply.ts';
 import { finaliseSingleSupply } from './single-supply-final.ts';
+import type { DocumentOutbox } from './invoices.ts';
 import { seedBillableCustomers, seedBillingCompany } from './testing/batch-fixture.ts';
 
+/** Delivery is asserted in single-supply-final.db.test.ts (SS-PLAT-216); not observed here. */
+const noOutbox: DocumentOutbox = { publish: async () => {} };
 let f: LedgerFixture;
 let party = '';
 let owner = '';
@@ -114,19 +117,25 @@ describe('SS-PLAT-159: single-supply invariants after the final tax invoice (ADR
           const expectedTax = whole.plus(gstOf(delta));
           const gross = finalNet.plus(expectedTax);
           const attempt = f.inTenant((trx) =>
-            finaliseSingleSupply(trx, {
-              companyId: f.companyId,
-              contractId: k.contractId,
-              invoiceDate: '2026-12-15',
-              lines: [
-                { description: 'Completed', productProfileId: profile, amount: dec(finalNet) },
-              ],
-              ...(delta.isZero()
-                ? {}
-                : { priceChange: { variationDate: '2026-12-15', reason: 'Agreed at completion' } }),
-              idempotencyKey: `pf-final-${String(run)}`,
-              createdBy: owner,
-            }),
+            finaliseSingleSupply(
+              trx,
+              {
+                companyId: f.companyId,
+                contractId: k.contractId,
+                invoiceDate: '2026-12-15',
+                lines: [
+                  { description: 'Completed', productProfileId: profile, amount: dec(finalNet) },
+                ],
+                ...(delta.isZero()
+                  ? {}
+                  : {
+                      priceChange: { variationDate: '2026-12-15', reason: 'Agreed at completion' },
+                    }),
+                idempotencyKey: `pf-final-${String(run)}`,
+                createdBy: owner,
+              },
+              { outbox: noOutbox },
+            ),
           );
           if (gross.lt(paid)) {
             await expect(attempt).rejects.toMatchObject({ code: 'BELOW_CASH_RECEIVED' });

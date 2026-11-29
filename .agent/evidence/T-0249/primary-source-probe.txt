@@ -1,0 +1,4 @@
+Primary-source probe 2026-11-29T11:07:33Z (T-0249, RQ-0197)
+https://www.legislation.gov.au/C2004A00446/latest/text -> HTTP 000 (curl exit 56)
+https://www.austlii.edu.au/cgi-bin/viewdoc/au/legis/cth/consol_act/antsta1999394/s29.5.html -> HTTP 000 (curl exit 56)
+https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/accounting-for-gst-in-your-business/choosing-an-accounting-method -> HTTP 403 (curl exit 0)

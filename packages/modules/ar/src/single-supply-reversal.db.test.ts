@@ -27,6 +27,7 @@ import {
 } from './single-supply.ts';
 import { cancelSingleSupply } from './single-supply-cancel.ts';
 import { finaliseSingleSupply } from './single-supply-final.ts';
+import type { DocumentOutbox } from './invoices.ts';
 import { reverseSingleSupplyReceipt } from './single-supply-reversal.ts';
 import { seedBillableCustomers, seedBillingCompany } from './testing/batch-fixture.ts';
 
@@ -38,6 +39,8 @@ const golden = (id: string): GoldenJournal => {
   return t;
 };
 
+/** Delivery is asserted in single-supply-final.db.test.ts (SS-PLAT-216); not observed here. */
+const noOutbox: DocumentOutbox = { publish: async () => {} };
 let f: LedgerFixture;
 let acme = '';
 let owner = '';
@@ -328,13 +331,17 @@ describe('SS-PLAT-203: receipt reversals no golden covers are refused with nothi
     const fin = await contract();
     const fr = await receive(fin.contractId, '2026-11-10', '3300.00', 'ref-f-r1');
     await f.inTenant((trx) =>
-      finaliseSingleSupply(trx, {
-        companyId: f.companyId,
-        contractId: fin.contractId,
-        invoiceDate: '2026-12-15',
-        lines: [{ description: 'Project', productProfileId: services, amount: '10000.00' }],
-        idempotencyKey: 'ref-f-final',
-      }),
+      finaliseSingleSupply(
+        trx,
+        {
+          companyId: f.companyId,
+          contractId: fin.contractId,
+          invoiceDate: '2026-12-15',
+          lines: [{ description: 'Project', productProfileId: services, amount: '10000.00' }],
+          idempotencyKey: 'ref-f-final',
+        },
+        { outbox: noOutbox },
+      ),
     );
     // Cancelled: the cancellation already adjusted the GST (GP-044).
     const can = await contract();
