@@ -49,6 +49,12 @@ export class ImapError extends Error {
 
 export type ImapConnector = () => Promise<Duplex>;
 
+/**
+ * A connector's refusal to connect at all (e.g. the T-0237 destination guard): passed through by
+ * `ImapClient.connect` unchanged instead of becoming `connect_failed`.
+ */
+export class ImapConnectRefusal extends Error {}
+
 export interface ImapLimits {
   /** Longest response line without its literals. Default 64 KiB. */
   readonly maxLineBytes?: number;
@@ -149,7 +155,9 @@ export class ImapClient {
     try {
       sock = await connector();
     } catch (e) {
-      throw e instanceof ImapError ? e : new ImapError('connect_failed');
+      throw e instanceof ImapError || e instanceof ImapConnectRefusal
+        ? e
+        : new ImapError('connect_failed');
     }
     const client = new ImapClient(sock, limits);
     await new Promise<void>((resolve, reject) => {

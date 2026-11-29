@@ -1,0 +1,25 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf
+
+ ❯ |unit| packages/modules/ap/src/mailbox-destination.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/ap/src/mailbox-destination.test.ts [ packages/modules/ap/src/mailbox-destination.test.ts ]
+Error: Cannot find module './mailbox-destination.ts' imported from /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf/packages/modules/ap/src/mailbox-destination.test.ts
+ ❯ packages/modules/ap/src/mailbox-destination.test.ts:11:1
+      9| import { duplexPair } from 'node:stream';
+     10| import { describe, expect, it } from 'vitest';
+     11| import {
+       | ^
+     12|   guardedImapConnector,
+     13|   IMAP_TLS_PORT,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  19:05:41
+   Duration  221ms (transform 45ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

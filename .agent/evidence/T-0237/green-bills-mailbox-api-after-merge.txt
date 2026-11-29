@@ -1,0 +1,17 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35199
+[31m[Nest] 1009  - [39m11/29/2026, 3:02:25 AM [31m  ERROR[39m [38;5;3m[MailgunInbound] [39m[31minbound webhook failed: DatabaseError P0001[39m
+ ✓ |api-db| apps/api/src/ap/bills-inbound-webhook.db.test.ts (22 tests) 4629ms
+     ✓ SS-PLAT-177 a body not sent within the timeout answers 408 and frees the slot  1515ms
+ ✓ |api-db| apps/api/src/ap/bills-mailbox.db.test.ts (14 tests) 1301ms
+ ✓ |api-db| apps/api/src/ap/bills-mailbox-oauth.db.test.ts (9 tests) 1158ms
+
+ Test Files  3 passed (3)
+      Tests  45 passed (45)
+   Start at  03:02:15
+   Duration  15.49s (transform 3.54s, setup 0ms, import 7.27s, tests 7.09s, environment 0ms)
+
+JSON report written to /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf/.agent/evidence/T-0237/20261129-030214-tests-api-db.json
+record-tests: 10 scenario(s) → .agent/evidence/T-0237/20261129-030214-tests-api-db.json: SS-PLAT-167=passed, SS-PLAT-168=passed, SS-PLAT-169=passed, SS-PLAT-177=passed, SS-PLAT-178=passed, SS-PLAT-192=passed, SS-PLAT-196=passed, SS-PLAT-206=passed, SS-PLAT-207=passed, SS-PLAT-208=passed

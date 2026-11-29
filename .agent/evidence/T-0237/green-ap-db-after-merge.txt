@@ -1,0 +1,18 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40685
+ ✓ |db| packages/modules/ap/src/inbox-mailbox-oauth.db.test.ts (7 tests) 1253ms
+ ✓ |db| packages/modules/ap/src/inbox-mailbox.db.test.ts (6 tests) 1413ms
+     ✓ SS-PLAT-155 a too-large message is not downloaded, a 10 MB+ PDF is refused, later mail still arrives; batches resume  369ms
+ ✓ |db| apps/worker/src/inbox-poll-jobs.db.test.ts (3 tests) 1035ms
+ ✓ |db| packages/modules/ap/src/mailbox-destination.db.test.ts (2 tests) 77ms
+ ✓ |db| packages/modules/ap/src/imap-client.tls.db.test.ts (2 tests) 90ms
+
+ Test Files  5 passed (5)
+      Tests  20 passed (20)
+   Start at  03:01:53
+   Duration  14.76s (transform 2.93s, setup 0ms, import 6.88s, tests 3.87s, environment 0ms)
+
+JSON report written to /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf/.agent/evidence/T-0237/20261129-030141-tests-db.json
+record-tests: 5 scenario(s) → .agent/evidence/T-0237/20261129-030141-tests-db.json: SS-PLAT-154=passed, SS-PLAT-156=passed, SS-PLAT-191=passed, SS-PLAT-155=passed, SS-PLAT-207=passed

@@ -228,6 +228,49 @@ export interface RemittanceView {
   pending: RemittanceChange | null;
 }
 
+export type MailboxProvider = 'microsoft' | 'google';
+
+/** A bills mailbox as GET /setup/bills-mailbox lists it (ADR-0111): never a secret. */
+export interface BillsMailbox {
+  id: string;
+  auth_method: 'password' | 'oauth2';
+  provider: MailboxProvider | null;
+  host: string;
+  port: number;
+  username: string;
+  folder: string;
+  status: 'active' | 'superseded' | 'disabled';
+  last_polled_at: string | null;
+  /** A fixed class (ADR-0095), never server text. */
+  last_error: string | null;
+  created_at: string;
+}
+
+/** The inbound address: in full for settings.setup.manage, otherwise masked (DL-0992). */
+export interface InboundAddress {
+  id: string;
+  address: string;
+  masked: boolean;
+  created_at: string;
+}
+
+export interface BillsMailboxView {
+  company_id: string;
+  mailboxes: BillsMailbox[];
+  inbound_address: InboundAddress | null;
+  inbound_configured: boolean;
+  oauth_providers: MailboxProvider[];
+  kms_configured: boolean;
+  allow_private_hosts: boolean;
+}
+
+export interface PasswordMailboxInput {
+  host: string;
+  username: string;
+  password: string;
+  folder: string;
+}
+
 export interface SettingsClient {
   company(companyId: string): Promise<CompanySettings>;
   saveCompany(
@@ -315,6 +358,31 @@ export interface SettingsClient {
     reason: string,
     key: string,
   ): Promise<RemittanceChange>;
+  /** T-0237, ADR-0111: the bills mailbox settings. */
+  billsMailbox(companyId: string): Promise<BillsMailboxView>;
+  savePasswordMailbox(
+    companyId: string,
+    input: PasswordMailboxInput,
+    key: string,
+  ): Promise<{ mailbox: BillsMailbox; replayed: boolean }>;
+  testMailbox(companyId: string, key: string): Promise<{ mailbox_id: string; result: string }>;
+  /** `addressId` is the address being replaced (null for the first one). */
+  rotateInboundAddress(
+    companyId: string,
+    addressId: string | null,
+    key: string,
+  ): Promise<{ inbound_address: InboundAddress; replayed: boolean }>;
+  /** ADR-0105 rule 3: answers the provider's sign-in URL the browser goes to. */
+  startMailboxOAuth(
+    companyId: string,
+    input: { provider: MailboxProvider; username: string; folder: string },
+    key: string,
+  ): Promise<{
+    request_id: string;
+    provider: string;
+    authorization_url: string;
+    expires_at: string;
+  }>;
 }
 
 export function createSettingsClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): SettingsClient {
@@ -408,5 +476,18 @@ export function createSettingsClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Se
         { company_id: c, reason },
         key,
       ),
+    billsMailbox: (c) => send('GET', `/setup/bills-mailbox${q(c)}`),
+    savePasswordMailbox: (c, input, key) =>
+      send('PUT', '/setup/bills-mailbox', { company_id: c, ...input }, key),
+    testMailbox: (c, key) => send('POST', '/setup/bills-mailbox/test', { company_id: c }, key),
+    rotateInboundAddress: (c, addressId, key) =>
+      send(
+        'POST',
+        '/setup/bills-mailbox/inbound-address/rotate',
+        { company_id: c, address_id: addressId },
+        key,
+      ),
+    startMailboxOAuth: (c, input, key) =>
+      send('POST', '/setup/bills-mailbox/oauth/start', { company_id: c, ...input }, key),
   };
 }

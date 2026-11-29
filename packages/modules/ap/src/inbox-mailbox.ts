@@ -33,6 +33,7 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 import {
   DEFAULT_MAX_MESSAGE_BYTES,
   ImapClient,
+  ImapConnectRefusal,
   ImapError,
   tlsConnector,
   type ImapConnector,
@@ -434,19 +435,14 @@ async function record(
   );
 }
 
-/** Poll one active mailbox of a tenant. Never throws for mail-server problems (see PollResult). */
-export async function pollBillsMailbox(
+/** The active mailbox row and its opened secret (null when it cannot be opened), or null. */
+async function loadMailbox(
   db: Kysely<Database>,
-  deps: PollDeps,
-  c: { tenantId: string; mailboxId: string },
-): Promise<PollResult> {
-  const now = deps.now ?? (() => new Date());
-  const maxBytes = deps.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES;
-  const maxPerPoll = deps.maxPerPoll ?? 50;
-  const base = { mailboxId: c.mailboxId, ingested: 0, replayed: 0, refused: [], remaining: false };
-
-  // 1. Read the configuration and open the password (short transaction, no network).
-  const loaded = await withTenant(db, c.tenantId, async (trx) => {
+  kms: Kms,
+  tenantId: string,
+  mailboxId: string,
+): Promise<{ row: MailboxRow; secret: string | null } | null> {
+  return withTenant(db, tenantId, async (trx) => {
     const row = await trx
       .selectFrom('app.bill_inbox_mailbox')
       .select([
@@ -468,12 +464,12 @@ export async function pollBillsMailbox(
         'auth_method',
         'oauth_provider',
       ])
-      .where('id', '=', c.mailboxId)
+      .where('id', '=', mailboxId)
       .executeTakeFirst();
     if (!row || row.status !== 'active') return null;
     try {
-      const password = await openField(
-        deps.kms,
+      const secret = await openField(
+        kms,
         {
           ciphertext: row.password_ct,
           iv: row.password_iv,
@@ -482,63 +478,207 @@ export async function pollBillsMailbox(
           keyId: row.password_kek_id,
           version: row.password_enc_version,
         },
-        aadFor(c.tenantId.toLowerCase(), row.company_id, row.id, fieldOf(row.auth_method)),
+        aadFor(tenantId.toLowerCase(), row.company_id, row.id, fieldOf(row.auth_method)),
       );
-      return { row: row as MailboxRow, password };
+      return { row: row as MailboxRow, secret };
     } catch {
       // DecryptionError or an unknown KMS key: the stored secret cannot be opened (fail closed).
-      return { row: row as MailboxRow, password: null };
+      return { row: row as MailboxRow, secret: null };
     }
   });
+}
+
+/**
+ * Where and how to sign in: the stored host with the password, or (OAuth) the provider's fixed
+ * host with a fresh access token (ADR-0105 rules 1, 6-7). A rotated refresh token is kept before
+ * the access token is used (T-0243, RQ-0190 F2): when keeping it fails, the row gets
+ * secret_rotation_failed_at (and last_polled_at when `polled`) and the answer is
+ * token_rotation_failed; when the row is no longer an active OAuth mailbox the answer is `gone`.
+ */
+async function accessFor(
+  db: Kysely<Database>,
+  deps: { readonly kms: Kms; readonly oauth?: MailboxOAuthConfig | null | undefined },
+  tenantId: string,
+  row: MailboxRow,
+  secret: string,
+  at: { now: Date; polled: boolean },
+): Promise<
+  | { accessToken: string | null; endpoint: { host: string; port: number } }
+  | { error: 'auth_failed' | 'connect_failed' | 'token_rotation_failed' }
+  | { gone: true }
+> {
+  if (row.auth_method !== 'oauth2') {
+    return { accessToken: null, endpoint: { host: row.host, port: row.port } };
+  }
+  const provider = row.oauth_provider;
+  if (!provider || !deps.oauth) return { error: 'connect_failed' };
+  const spec = MAILBOX_OAUTH_PROVIDERS[provider];
+  let t: Awaited<ReturnType<typeof refreshAccessToken>>;
+  try {
+    t = await refreshAccessToken(deps.oauth, provider, secret);
+  } catch (e) {
+    if (!(e instanceof MailboxOAuthError)) throw e;
+    return { error: e.kind === 'auth_failed' ? 'auth_failed' : 'connect_failed' };
+  }
+  if (t.refreshToken !== null && t.refreshToken !== secret) {
+    let kept: boolean;
+    try {
+      kept = await rotateRefreshToken(db, deps.kms, tenantId, row, t.refreshToken);
+    } catch {
+      await withTenant(db, tenantId, (trx) =>
+        trx
+          .updateTable('app.bill_inbox_mailbox')
+          .set(
+            at.polled
+              ? { secret_rotation_failed_at: at.now, last_polled_at: at.now }
+              : { secret_rotation_failed_at: at.now },
+          )
+          .where('id', '=', row.id)
+          .execute(),
+      );
+      return { error: 'token_rotation_failed' };
+    }
+    if (!kept) return { gone: true };
+  }
+  return { accessToken: t.accessToken, endpoint: { host: spec.imapHost, port: spec.imapPort } };
+}
+
+/** What Test connection answers (ADR-0111 rule 1): `ok` or a fixed class, never server text. */
+export type MailboxTestResult =
+  'ok' | ImapErrorKind | 'host_not_allowed' | 'credentials_unreadable' | 'token_rotation_failed';
+
+export interface MailboxTestDeps {
+  readonly kms: Kms;
+  readonly oauth?: MailboxOAuthConfig | null;
+  /** How to reach the mailbox; the API passes the destination guard (ADR-0111 rule 2). */
+  readonly connector: (m: { host: string; port: number }) => ImapConnector;
+  readonly commandTimeoutMs?: number;
+}
+
+/**
+ * Test the active mailbox (T-0237, ADR-0111, DL-0991): sign in, EXAMINE the folder read-only,
+ * log out. Ingests nothing and leaves the cursor and status alone; the only write is a rotated
+ * OAuth refresh token (ADR-0105 rule 6). Returns null when the mailbox is not active. No network
+ * I/O runs inside a database transaction of this function.
+ */
+export async function testBillsMailbox(
+  db: Kysely<Database>,
+  deps: MailboxTestDeps,
+  c: { tenantId: string; mailboxId: string },
+): Promise<MailboxTestResult | null> {
+  const loaded = await loadMailbox(db, deps.kms, c.tenantId, c.mailboxId);
+  if (!loaded) return null;
+  if (loaded.secret === null) return 'credentials_unreadable';
+  const { row, secret } = loaded;
+  const access = await accessFor(db, deps, c.tenantId, row, secret, {
+    now: new Date(),
+    polled: false,
+  });
+  if ('gone' in access) return null;
+  if ('error' in access) return access.error;
+  let client: ImapClient | null = null;
+  try {
+    client = await ImapClient.connect(deps.connector(access.endpoint), {
+      maxLiteralBytes: 64 * 1024,
+      commandTimeoutMs: deps.commandTimeoutMs ?? 15_000,
+    });
+    if (access.accessToken !== null) {
+      await client.authenticateXOAuth2(row.username, access.accessToken);
+    } else {
+      await client.login(row.username, secret);
+    }
+    await client.examine(row.folder);
+    await client.logout();
+    return 'ok';
+  } catch (e) {
+    client?.close();
+    if (e instanceof ImapError) return e.kind;
+    if (e instanceof ImapConnectRefusal) return 'host_not_allowed';
+    throw e;
+  }
+}
+
+/**
+ * The active mailbox's id when it is a password mailbox with exactly these settings and this
+ * password (replay by state, DL-0993), else null.
+ */
+export async function sameBillsMailbox(
+  trx: Trx,
+  kms: Kms,
+  companyId: string,
+  input: { host: string; username: string; password: string; folder?: string },
+): Promise<string | null> {
+  const company = companyId.toLowerCase();
+  const row = await trx
+    .selectFrom('app.bill_inbox_mailbox')
+    .selectAll()
+    .where('company_id', '=', company)
+    .where('status', '=', 'active')
+    .executeTakeFirst();
+  if (
+    !row ||
+    row.auth_method !== 'password' ||
+    row.host !== input.host.trim() ||
+    row.port !== 993 ||
+    row.username !== input.username.trim() ||
+    row.folder !== (input.folder ?? 'INBOX')
+  ) {
+    return null;
+  }
+  const tenantId = await currentTenant(trx);
+  try {
+    const stored = await openField(
+      kms,
+      {
+        ciphertext: row.password_ct,
+        iv: row.password_iv,
+        tag: row.password_tag,
+        wrappedDek: row.password_dek_wrapped,
+        keyId: row.password_kek_id,
+        version: row.password_enc_version,
+      },
+      aadFor(tenantId, company, row.id),
+    );
+    return stored === input.password ? row.id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Poll one active mailbox of a tenant. Never throws for mail-server problems (see PollResult). */
+export async function pollBillsMailbox(
+  db: Kysely<Database>,
+  deps: PollDeps,
+  c: { tenantId: string; mailboxId: string },
+): Promise<PollResult> {
+  const now = deps.now ?? (() => new Date());
+  const maxBytes = deps.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES;
+  const maxPerPoll = deps.maxPerPoll ?? 50;
+  const base = { mailboxId: c.mailboxId, ingested: 0, replayed: 0, refused: [], remaining: false };
+
+  // 1. Read the configuration and open the secret (short transaction, no network).
+  const loaded = await loadMailbox(db, deps.kms, c.tenantId, c.mailboxId);
   if (!loaded) return { ...base, status: 'skipped' };
-  if (loaded.password === null) {
+  if (loaded.secret === null) {
     await record(db, c.tenantId, c.mailboxId, now(), 'credentials_unreadable');
     return { ...base, status: 'failed', error: 'credentials_unreadable' };
   }
-  const { row, password } = loaded;
+  const { row, secret: password } = loaded;
 
   // 1b. OAuth: a fresh access token (network, outside any transaction); keep a rotated refresh
-  // token (ADR-0105 rules 6–7). The IMAP host is the provider's, never the stored one.
-  let accessToken: string | null = null;
-  let endpoint = { host: row.host, port: row.port };
-  if (row.auth_method === 'oauth2') {
-    const provider = row.oauth_provider;
-    if (!provider || !deps.oauth) {
-      await record(db, c.tenantId, row.id, now(), 'connect_failed');
-      return { ...base, status: 'failed', error: 'connect_failed' };
+  // token (ADR-0105 rules 6-7, T-0243). The IMAP host is the provider's, never the stored one.
+  const access = await accessFor(db, deps, c.tenantId, row, password, {
+    now: now(),
+    polled: true,
+  });
+  if ('gone' in access) return { ...base, status: 'skipped' };
+  if ('error' in access) {
+    if (access.error !== 'token_rotation_failed') {
+      await record(db, c.tenantId, row.id, now(), access.error);
     }
-    const spec = MAILBOX_OAUTH_PROVIDERS[provider];
-    endpoint = { host: spec.imapHost, port: spec.imapPort };
-    let rotated: string | null = null;
-    try {
-      const t = await refreshAccessToken(deps.oauth, provider, password);
-      accessToken = t.accessToken;
-      if (t.refreshToken !== null && t.refreshToken !== password) rotated = t.refreshToken;
-    } catch (e) {
-      if (!(e instanceof MailboxOAuthError)) throw e;
-      const kind = e.kind === 'auth_failed' ? 'auth_failed' : 'connect_failed';
-      await record(db, c.tenantId, row.id, now(), kind);
-      return { ...base, status: 'failed', error: kind };
-    }
-    if (rotated !== null) {
-      // Keep the rotated token before using the access token: a provider with reuse detection
-      // can revoke the grant when the old one is presented again (RQ-0190 F2).
-      let kept: boolean;
-      try {
-        kept = await rotateRefreshToken(db, deps.kms, c.tenantId, row, rotated);
-      } catch {
-        await withTenant(db, c.tenantId, (trx) =>
-          trx
-            .updateTable('app.bill_inbox_mailbox')
-            .set({ secret_rotation_failed_at: now(), last_polled_at: now() })
-            .where('id', '=', row.id)
-            .execute(),
-        );
-        return { ...base, status: 'failed', error: 'token_rotation_failed' };
-      }
-      if (!kept) return { ...base, status: 'skipped' };
-    }
+    return { ...base, status: 'failed', error: access.error };
   }
+  const { accessToken, endpoint } = access;
   const connector = (deps.connector ?? ((m) => tlsConnector(m.host, m.port)))(endpoint);
 
   // 2. Talk to the server; each message is committed on its own.

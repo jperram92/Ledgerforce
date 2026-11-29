@@ -1,0 +1,11 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42545
+[31m[Nest] 23960  - [39m11/24/2026, 3:21:23 AM [31m  ERROR[39m [38;5;3m[MailgunInbound] [39m[31minbound webhook failed: DatabaseError P0001[39m
+
+ Test Files  3 passed (3)
+      Tests  43 passed (43)
+   Start at  03:21:09
+   Duration  19.88s (transform 2.05s, setup 0ms, import 5.65s, tests 12.82s, environment 0ms)
+

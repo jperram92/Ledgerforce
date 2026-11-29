@@ -5,8 +5,10 @@ export * from './inbox-mailbox.ts';
 export * from './mailbox-oauth.ts';
 export * from './mailbox-oauth-connect.ts';
 export * from './inbound-webhook.ts';
+export * from './mailbox-destination.ts';
 export {
   ImapClient,
+  ImapConnectRefusal,
   ImapError,
   tlsConnector,
   type ImapConnector,

@@ -282,3 +282,21 @@ describe('T-0216 bills mailbox OAuth client configuration from the environment (
     ).toThrow(/LF_MAILBOX_OAUTH_GOOGLE_CLIENT_SECRET/);
   });
 });
+
+describe('T-0237 bills mailbox install switch for private mail servers (ADR-0111 rule 2)', () => {
+  it('SS-PLAT-207 off unless LF_MAILBOX_ALLOW_PRIVATE_HOSTS is true; anything else is refused', () => {
+    expect(apiOptionsFromEnv(base, readFile).billsMailbox).toEqual({ allowPrivateHosts: false });
+    expect(
+      apiOptionsFromEnv({ ...base, LF_MAILBOX_ALLOW_PRIVATE_HOSTS: 'false' }, readFile)
+        .billsMailbox,
+    ).toEqual({ allowPrivateHosts: false });
+    expect(
+      apiOptionsFromEnv({ ...base, LF_MAILBOX_ALLOW_PRIVATE_HOSTS: 'true' }, readFile).billsMailbox,
+    ).toEqual({ allowPrivateHosts: true });
+    for (const bad of ['1', 'yes', 'TRUE ', 'on']) {
+      expect(() =>
+        apiOptionsFromEnv({ ...base, LF_MAILBOX_ALLOW_PRIVATE_HOSTS: bad }, readFile),
+      ).toThrow(/LF_MAILBOX_ALLOW_PRIVATE_HOSTS/);
+    }
+  });
+});
