@@ -325,6 +325,114 @@
       "provider": "unknown",
       "timestamp": "2026-11-13T19:32:10.958Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-10",
+      "file": ".agent/evidence/T-0087/20261129-193305-SS-UC06-10-batch-awaiting-release-1440.png",
+      "test": "web/payment-batch.spec.ts › SS-UC06-10 Release screen with step-up prompt @ 1440 [T-0087]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:05.912Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-10",
+      "file": ".agent/evidence/T-0087/20261129-193306-SS-UC06-10-release-step-up-prompt-1440.png",
+      "test": "web/payment-batch.spec.ts › SS-UC06-10 Release screen with step-up prompt @ 1440 [T-0087]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:06.787Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-10",
+      "file": ".agent/evidence/T-0087/20261129-193309-SS-UC06-10-batch-first-release-given-1440.png",
+      "test": "web/payment-batch.spec.ts › SS-UC06-10 Release screen with step-up prompt @ 1440 [T-0087]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:09.030Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-10",
+      "file": ".agent/evidence/T-0087/20261129-193311-SS-UC06-10-batch-awaiting-release-390.png",
+      "test": "web/payment-batch.spec.ts › SS-UC06-10 Release screen with step-up prompt @ 390 [T-0087]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:11.648Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-10",
+      "file": ".agent/evidence/T-0087/20261129-193312-SS-UC06-10-release-step-up-prompt-390.png",
+      "test": "web/payment-batch.spec.ts › SS-UC06-10 Release screen with step-up prompt @ 390 [T-0087]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:12.682Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-10",
+      "file": ".agent/evidence/T-0087/20261129-193314-SS-UC06-10-batch-first-release-given-390.png",
+      "test": "web/payment-batch.spec.ts › SS-UC06-10 Release screen with step-up prompt @ 390 [T-0087]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:14.975Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-09",
+      "file": ".agent/evidence/T-0087/20261129-193322-SS-UC06-09-bank-details-to-verify-1440.png",
+      "test": "web/payment-batch.spec.ts › SS-UC06-09 Bank-detail change needs a different verifier: verification screen with step-up @ 1440 [T-0087]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:22.654Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-09",
+      "file": ".agent/evidence/T-0087/20261129-193323-SS-UC06-09-bank-details-step-up-prompt-1440.png",
+      "test": "web/payment-batch.spec.ts › SS-UC06-09 Bank-detail change needs a different verifier: verification screen with step-up @ 1440 [T-0087]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:23.376Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-09",
+      "file": ".agent/evidence/T-0087/20261129-193325-SS-UC06-09-bank-details-verified-1440.png",
+      "test": "web/payment-batch.spec.ts › SS-UC06-09 Bank-detail change needs a different verifier: verification screen with step-up @ 1440 [T-0087]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:25.073Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-09",
+      "file": ".agent/evidence/T-0087/20261129-193327-SS-UC06-09-bank-details-to-verify-390.png",
+      "test": "web/payment-batch.spec.ts › SS-UC06-09 Bank-detail change needs a different verifier: verification screen with step-up @ 390 [T-0087]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:27.033Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-09",
+      "file": ".agent/evidence/T-0087/20261129-193327-SS-UC06-09-bank-details-step-up-prompt-390.png",
+      "test": "web/payment-batch.spec.ts › SS-UC06-09 Bank-detail change needs a different verifier: verification screen with step-up @ 390 [T-0087]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:27.805Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-09",
+      "file": ".agent/evidence/T-0087/20261129-193329-SS-UC06-09-bank-details-verified-390.png",
+      "test": "web/payment-batch.spec.ts › SS-UC06-09 Bank-detail change needs a different verifier: verification screen with step-up @ 390 [T-0087]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:29.713Z",
+      "result": "passed"
     }
   ]
 }

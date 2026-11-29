@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0241",
+  "entries": [
+    {
+      "scenario": "SS-UC06-15",
+      "file": ".agent/evidence/T-0241/20261129-193149-SS-UC06-15-cancel-unreleased-batch-form-1440.png",
+      "test": "web/payment-batch-cancel.spec.ts › SS-UC06-15 the payment batch screen offers Cancel for an unreleased batch @ 1440 [T-0241]",
+      "commit": "af01238aa444",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:31:49.839Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-UC06-15",
+      "file": ".agent/evidence/T-0241/20261129-193154-SS-UC06-15-cancel-unreleased-batch-form-390.png",
+      "test": "web/payment-batch-cancel.spec.ts › SS-UC06-15 the payment batch screen offers Cancel for an unreleased batch @ 390 [T-0241]",
+      "commit": "af01238aa444",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:31:54.232Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-UC06-15",
+      "file": ".agent/evidence/T-0241/20261129-193245-SS-UC06-15-cancel-unreleased-batch-form-1440.png",
+      "test": "web/payment-batch-cancel.spec.ts › SS-UC06-15 the payment batch screen offers Cancel for an unreleased batch @ 1440 [T-0241]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:32:45.967Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-15",
+      "file": ".agent/evidence/T-0241/20261129-193246-SS-UC06-15-cancel-step-up-prompt-1440.png",
+      "test": "web/payment-batch-cancel.spec.ts › SS-UC06-15 the payment batch screen offers Cancel for an unreleased batch @ 1440 [T-0241]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:32:46.982Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-15",
+      "file": ".agent/evidence/T-0241/20261129-193248-SS-UC06-15-batch-cancelled-1440.png",
+      "test": "web/payment-batch-cancel.spec.ts › SS-UC06-15 the payment batch screen offers Cancel for an unreleased batch @ 1440 [T-0241]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:32:48.756Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-15",
+      "file": ".agent/evidence/T-0241/20261129-193250-SS-UC06-15-cancel-unreleased-batch-form-390.png",
+      "test": "web/payment-batch-cancel.spec.ts › SS-UC06-15 the payment batch screen offers Cancel for an unreleased batch @ 390 [T-0241]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:32:50.486Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-15",
+      "file": ".agent/evidence/T-0241/20261129-193251-SS-UC06-15-cancel-step-up-prompt-390.png",
+      "test": "web/payment-batch-cancel.spec.ts › SS-UC06-15 the payment batch screen offers Cancel for an unreleased batch @ 390 [T-0241]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:32:51.324Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-15",
+      "file": ".agent/evidence/T-0241/20261129-193253-SS-UC06-15-batch-cancelled-390.png",
+      "test": "web/payment-batch-cancel.spec.ts › SS-UC06-15 the payment batch screen offers Cancel for an unreleased batch @ 390 [T-0241]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:32:53.513Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-12",
+      "file": ".agent/evidence/T-0241/20261129-193404-tests-db.json",
+      "test": "3 test(s): packages/modules/ap/src/payment-batch-cancel.db.test.ts › SS-UC06-12: an unreleased payment batch is cancelled once and frees its bills and refunds › SS-UC06-12 a draft batch is cancelled with a reason; a repeat replays; its bill goes into the next batch and its refund can be cancelled | packages/modules/ap/src/payment-batch-cancel.db.test.ts › SS-UC06-12: an unreleased payment batch is cancelled once and frees its bills and refunds › SS-UC06-12 a partially released batch is cancelled by a releaser; the release stays as history and does not carry over; its refund goes into the next batch | packages/modules/ap/src/payment-batch-cancel.db.test.ts › SS-UC06-12: an unreleased payment batch is cancelled once and frees its bills and refunds › SS-UC06-12 a blank or over-long reason, or a batch of another company, is refused with nothing written",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:34:04.508Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-13",
+      "file": ".agent/evidence/T-0241/20261129-193404-tests-db.json",
+      "test": "4 test(s): packages/modules/ap/src/payment-batch-cancel.db.test.ts › SS-UC06-13: a batch money can still leave from, or has left from, is never cancelled › SS-UC06-13 a released batch (and its bank file) and a confirmed batch are refused NOT_CANCELLABLE; the database refuses the raw moves | packages/modules/ap/src/payment-batch-cancel.db.test.ts › SS-UC06-13: a batch money can still leave from, or has left from, is never cancelled › SS-UC06-13 a bank file is recorded only for a released batch; an unreleased batch with a recorded bank file (a widened export path) is never cancelled | packages/modules/ap/src/payment-batch-cancel.db.test.ts › SS-UC06-13: a batch money can still leave from, or has left from, is never cancelled › SS-UC06-13 the database refuses a cancel without its cancellation row | packages/modules/ap/src/payment-batch-cancel.db.test.ts › SS-UC06-13: a batch money can still leave from, or has left from, is never cancelled › SS-UC06-13 a release and a cancel racing: the cancel waits for the release and is then refused",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:34:04.508Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-14",
+      "file": ".agent/evidence/T-0241/20261129-193409-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/payment-batch-cancel.db.test.ts › SS-UC06-14: the cancel route (permission, step-up, Idempotency-Key, audit, tenant) › SS-UC06-14 the AP Clerk cancels its own draft batch; a repeat replays; audited once; the batch view shows the cancellation | apps/api/src/ap/payment-batch-cancel.db.test.ts › SS-UC06-14: the cancel route (permission, step-up, Idempotency-Key, audit, tenant) › SS-UC06-14 a releaser cancels a batch another releaser partly released; the release is kept as history | apps/api/src/ap/payment-batch-cancel.db.test.ts › SS-UC06-14: the cancel route (permission, step-up, Idempotency-Key, audit, tenant) › SS-UC06-14 needs ap.payment_batch.cancel (Finance Admin and Auditor 403), a fresh step-up, an Idempotency-Key and a reason; released 422; another tenant 404",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:34:09.996Z",
+      "result": "passed"
+    }
+  ]
+}

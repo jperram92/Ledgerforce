@@ -352,6 +352,60 @@
       "provider": "unknown",
       "timestamp": "2026-11-24T03:04:45.089Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-18",
+      "file": ".agent/evidence/T-0207/20261129-193334-SS-UC11-18-refund-cancel-confirm-390.png",
+      "test": "web/refunds.spec.ts › T-0207 cancel a requested refund from the refund region › SS-UC11-18: the Clerk cancels an approved bank refund no payment batch pays, freeing the credit @ 390 [T-0207]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:34.400Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-18",
+      "file": ".agent/evidence/T-0207/20261129-193335-SS-UC11-18-refund-cancelled-390.png",
+      "test": "web/refunds.spec.ts › T-0207 cancel a requested refund from the refund region › SS-UC11-18: the Clerk cancels an approved bank refund no payment batch pays, freeing the credit @ 390 [T-0207]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:35.119Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-18",
+      "file": ".agent/evidence/T-0207/20261129-193338-SS-UC11-18-refund-cancel-confirm-1440.png",
+      "test": "web/refunds.spec.ts › T-0207 cancel a requested refund from the refund region › SS-UC11-18: the Clerk cancels an approved bank refund no payment batch pays, freeing the credit @ 1440 [T-0207]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:38.126Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-18",
+      "file": ".agent/evidence/T-0207/20261129-193338-SS-UC11-18-refund-cancelled-1440.png",
+      "test": "web/refunds.spec.ts › T-0207 cancel a requested refund from the refund region › SS-UC11-18: the Clerk cancels an approved bank refund no payment batch pays, freeing the credit @ 1440 [T-0207]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:38.937Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-19",
+      "file": ".agent/evidence/T-0207/20261129-193339-SS-UC11-19-refund-in-draft-batch-1440.png",
+      "test": "web/refunds.spec.ts › T-0207 cancel a requested refund from the refund region › SS-UC11-19: a bank refund in a draft payment batch names the batch and offers no Cancel [T-0207]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:39.283Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-20",
+      "file": ".agent/evidence/T-0207/20261129-193341-SS-UC11-20-stripe-request-withdraw-confirm-1440.png",
+      "test": "web/refunds.spec.ts › T-0207 cancel a requested refund from the refund region › SS-UC11-20: an unapproved Stripe request offers Cancel, checked with Stripe first [T-0207]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:41.920Z",
+      "result": "passed"
     }
   ]
 }

@@ -109,6 +109,42 @@
       "provider": "unknown",
       "timestamp": "2026-11-13T21:27:12.513Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-11",
+      "file": ".agent/evidence/T-0154/20261129-193306-SS-UC06-11-bank-file-ready-1440.png",
+      "test": "web/payment-batch.spec.ts › bank file [T-0154] › SS-UC06-11 Bank file download from a released batch @ 1440 [T-0154]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:06.683Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-11",
+      "file": ".agent/evidence/T-0154/20261129-193307-SS-UC06-11-bank-file-downloaded-1440.png",
+      "test": "web/payment-batch.spec.ts › bank file [T-0154] › SS-UC06-11 Bank file download from a released batch @ 1440 [T-0154]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:07.616Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-11",
+      "file": ".agent/evidence/T-0154/20261129-193310-SS-UC06-11-bank-file-ready-390.png",
+      "test": "web/payment-batch.spec.ts › bank file [T-0154] › SS-UC06-11 Bank file download from a released batch @ 390 [T-0154]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:10.260Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-11",
+      "file": ".agent/evidence/T-0154/20261129-193311-SS-UC06-11-bank-file-downloaded-390.png",
+      "test": "web/payment-batch.spec.ts › bank file [T-0154] › SS-UC06-11 Bank file download from a released batch @ 390 [T-0154]",
+      "commit": "af01238aa444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T19:33:11.074Z",
+      "result": "passed"
     }
   ]
 }

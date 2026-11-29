@@ -22,7 +22,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Money } from '@ledgerforce/ui';
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Failure, Loading, PageHead, useAccess, useFailureRouting } from '../admin/common.tsx';
 import { dayLabel, timeLabel } from '../admin/dates.ts';
 import { useServices } from '../env.tsx';
@@ -100,6 +100,8 @@ function BatchView({
   companyId: string;
   can: (p: string) => boolean;
 }) {
+  // While the cancel's step-up prompt is shown it is the one main action (P3): Release steps back.
+  const [cancelPrompting, setCancelPrompting] = useState(false);
   return (
     <>
       <PageHead
@@ -112,8 +114,8 @@ function BatchView({
         </span>{' '}
         Total <Money value={batch.total} />
       </p>
-      <Release batch={batch} companyId={companyId} can={can} />
-      <CancelBatch batch={batch} companyId={companyId} can={can} />
+      <Release batch={batch} companyId={companyId} can={can} quiet={cancelPrompting} />
+      <CancelBatch batch={batch} companyId={companyId} can={can} onPrompting={setCancelPrompting} />
       <BankFile batch={batch} companyId={companyId} can={can} />
 
       <Region heading="Payments in this batch">
@@ -196,10 +198,13 @@ function Release({
   batch,
   companyId,
   can,
+  quiet = false,
 }: {
   batch: Batch;
   companyId: string;
   can: (p: string) => boolean;
+  /** Another region holds the screen's main action; the release button is then secondary. */
+  quiet?: boolean;
 }) {
   const { payments, api } = useServices();
   const queryClient = useQueryClient();
@@ -251,7 +256,7 @@ function Release({
         <div className="gl-actions">
           <button
             type="button"
-            className="primary"
+            className={quiet ? 'secondary' : 'primary'}
             disabled={blocked || release.isPending || me.isPending}
             {...(blocked ? { 'aria-describedby': whyId } : {})}
             onClick={() => release.mutate()}
@@ -322,10 +327,12 @@ function CancelBatch({
   batch,
   companyId,
   can,
+  onPrompting,
 }: {
   batch: Batch;
   companyId: string;
   can: (p: string) => boolean;
+  onPrompting: (showing: boolean) => void;
 }) {
   const { payments } = useServices();
   const queryClient = useQueryClient();
@@ -345,6 +352,10 @@ function CancelBatch({
   });
   useMutationFailureRouting(cancel.error);
   const outlook = cancelOutlook(batch, can);
+  const showingPrompt = outlook === 'offer' && prompting && isStepUp(cancel.error);
+  useEffect(() => {
+    onPrompting(showingPrompt);
+  }, [onPrompting, showingPrompt]);
 
   let body: ReactNode;
   if (outlook === 'cancelled') {
