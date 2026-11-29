@@ -1,0 +1,23 @@
+     × SS-UC11-22 M1 a failed 1,375.00 refund (the whole payment) is reversed and a new 1,375.00 Stripe refund is requested, approved and sent once 309ms
+     × SS-UC11-22 L1 a failure row whose reversal entry is another entry, or whose Stripe refund belongs to another entry, cannot cancel the paid document 5ms
+     × SS-UC11-22 L1 a Stripe refund recorded against another entry cannot be named by the failure row 3ms
+     × SS-UC11-24 M2 an AR-locked period with policy reject: NOT_POSTABLE (nothing reversed), one committed not-postable event per Stripe refund, a structured log line; SS-UC11-21 L2 then the redirect policy dates allocation reversal, entry reversal and failure record 2026-12-01 245ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+RefundError: no card payment through Stripe of this customer covers a refund of 1375.00 (one refund goes back to one payment); refund by payment batch or split the refund
+    227|     throw new RefundError(
+AssertionError: expected 'TypeError: Cannot read properties of …' to match /rolled back: the guard allowed it/
+- Expected:
++ Received:
+"TypeError: Cannot read properties of undefined (reading 'entryId')"
+AssertionError: expected 'TypeError: Cannot read properties of …' to match /cannot move from paid to cancelled|ch…/
+- Expected:
++ Received:
+"TypeError: Cannot read properties of undefined (reading 'creditNoteEntryId')"
+AssertionError: expected [] to deeply equal [ 're_d5693264727708245b31' ]
+- Expected
++ Received
+- [
+-   "re_d5693264727708245b31",
+- ]
++ []
+      Tests  4 failed (4)

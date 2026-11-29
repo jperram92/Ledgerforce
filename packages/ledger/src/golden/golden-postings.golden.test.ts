@@ -16,6 +16,7 @@ import { SOURCE_TYPES, sourceClassOf, storedSourceType } from '../period-matrix.
 import {
   GoldenDraftError,
   approvedTables,
+  checkReversalDeclarations,
   parsePostings,
   toCommand,
   type GoldenEntry,
@@ -109,6 +110,31 @@ describe('SS-PLAT-12: Every Approved golden posting is reproduced exactly — pa
     const [a, b] = t053;
     expect(b?.lines.map((l) => [l.binding, l.credit, l.debit, l.party])).toEqual(
       a?.lines.map((l) => [l.binding, l.debit, l.credit, l.party]),
+    );
+  });
+
+  it('a declared reversal_of_id needs a reversal table and an original with exactly one non-reversal table [T-0229 review r13 L6]', () => {
+    expect(() => checkReversalDeclarations(entries)).not.toThrow();
+    const table = (src: string) =>
+      `| # | Account | Ref | Debit | Credit | Tax code | Party |\n|---|---|---|---:|---:|---|---|\n` +
+      `| 1 | system:SUSPENSE | 2900 | 1.00 | | — | — |\n| 2 | system:ROUNDING | 6900 | | 1.00 | — | — |\n` +
+      `| | **Total** | | **1.00** | **1.00** | | |\n${src}`;
+    const entry = (id: string, st: string, tables: number) =>
+      `## ${id} — x\n\n- **Status: Approved** · Source type: ${st}\n\n` +
+      Array.from({ length: tables }, () => table('\n')).join('');
+    // Declared, but no table of the entry is a reversal: the declaration would be ignored.
+    const noReversal = parsePostings(
+      entry('GP-901', '`manual_journal`', 1) +
+        entry('GP-902', '`manual_journal` (reversal_of_id = GP-901 entry)', 1),
+    );
+    expect(() => checkReversalDeclarations(noReversal)).toThrow(/GP-902.*no reversal table/);
+    // The original has two non-reversal tables: which one is reversed would be ambiguous.
+    const ambiguous = parsePostings(
+      entry('GP-903', '`manual_journal`', 2) +
+        entry('GP-904', '`ledger.reversal` (reversal_of_id = GP-903 entry)', 1),
+    );
+    expect(() => checkReversalDeclarations(ambiguous)).toThrow(
+      /GP-904.*GP-903.*2 non-reversal tables/,
     );
   });
 

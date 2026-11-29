@@ -36,8 +36,10 @@ import {
   AllocationError,
   PeriodLockedError,
   PostingError,
+  resolvePostingDate,
   reverse,
   reverseAllocation,
+  storedSourceType,
   subledgerEntriesOf,
 } from '@ledgerforce/ledger';
 import { Decimal } from 'decimal.js';
@@ -47,6 +49,7 @@ import type { StripeEvent } from './webhook-signature.ts';
 import {
   StripeWebhookError,
   type IgnoredReason,
+  type NotPostableDetail,
   type StripeWebhookConfig,
   type WebhookOutcome,
 } from './webhook.ts';
@@ -67,6 +70,10 @@ export const isRefundEventType = (t: string): t is RefundEventType =>
 export const STRIPE_REFUND_FAILED = 'ar.refund.stripe_failed';
 /** Its read-only handler, whose dead letter is the Sync issue. Never rename. */
 export const STRIPE_REFUND_FAILED_HANDLER = 'stripe.refund.failed_notice';
+/** Review r13 M2: a failure whose reversal the engine refused (one per Stripe refund). */
+export const STRIPE_REFUND_FAILURE_NOT_POSTABLE = 'ar.refund.stripe_failure_not_postable';
+/** Its read-only handler, whose dead letter is the Sync issue. Never rename. */
+export const STRIPE_REFUND_FAILURE_NOT_POSTABLE_HANDLER = 'stripe.refund.failure_not_postable';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RE = /^re_[A-Za-z0-9]{1,250}$/;
@@ -209,6 +216,16 @@ export async function processRefundEvent(
   let reversalEntryId: string;
   let reversedOn: string;
   try {
+    // Review r13 L2: the engine's effective date for the reversal (the tenant lock-date policy may
+    // move it to the first open date); the allocation reversal, the entry reversal and the failure
+    // record all carry it. A refusal (PERIOD_LOCKED) is a ledger refusal like the engine's own.
+    const effective = (
+      await resolvePostingDate(trx, {
+        companyId,
+        entryDate: failedOn,
+        sourceType: storedSourceType('ledger.reversal'),
+      })
+    ).entryDate;
     // GP-053 (1): undo the refund's allocation to the credit note, so the entry can be reversed
     // (reverse() refuses allocated items, postings.md Q11) and the credit is open again.
     const [item] = await subledgerEntriesOf(trx, entryId);
@@ -227,7 +244,7 @@ export async function processRefundEvent(
         companyId,
         idempotencyKey: `stripe-refund-failed-alloc:${a.id}`,
         allocationId: a.id,
-        allocationDate: failedOn,
+        allocationDate: effective,
         memo,
       });
     }
@@ -238,7 +255,7 @@ export async function processRefundEvent(
         companyId,
         entryId,
         idempotencyKey: `stripe-refund-failed:${r.id}`,
-        entryDate: failedOn,
+        entryDate: effective,
         memo,
       },
       cfg.posting ?? {},
@@ -248,9 +265,23 @@ export async function processRefundEvent(
   } catch (e) {
     if (!isLedgerRefusal(e)) throw e;
     // Nothing is written (the caller's transaction rolls back); Stripe retries the event.
+    const engineCode = String((e as { code?: unknown }).code ?? (e as Error).name);
+    const engineMessage = (e instanceof Error ? e.message : String(e)).slice(0, 300);
     throw new StripeWebhookError(
       'NOT_POSTABLE',
-      `Stripe ${r.status} refund ${r.id} of ${doc.refundNo} could not be reversed: ${e instanceof Error ? e.message : String(e)}`,
+      `Stripe ${r.status} refund ${r.id} of ${doc.refundNo} could not be reversed: ${engineMessage}`,
+      {
+        companyId,
+        refundId: doc.refundId,
+        refundNo: doc.refundNo,
+        amount: doc.amount,
+        stripeRefundId: r.id,
+        stripeStatus: r.status,
+        stripeEventId: event.id,
+        failedOn,
+        engineCode,
+        engineMessage,
+      },
     );
   }
 
@@ -420,6 +451,100 @@ export function stripeRefundFailedHandler(): {
         'REFUND_FAILED_AT_STRIPE',
         refundFailedMessage({ refundNo: doc.refundNo, amount: doc.amount, failure }),
         failure.stripeRefundId,
+      );
+    },
+  };
+}
+
+/**
+ * Review r13 M2: a failure whose reversal the engine refused is reported once per Stripe refund,
+ * in its own committed transaction (the webhook's transaction rolled back and answers 503, so
+ * Stripe still retries). Idempotent: a retry of the event publishes nothing more.
+ */
+export async function reportFailureNotPostable(
+  trx: Trx,
+  outbox: StripeWebhookConfig['outbox'],
+  d: NotPostableDetail,
+): Promise<boolean> {
+  const seen = (
+    await sql<{ id: string }>`
+      SELECT id::text FROM app.outbox_event
+       WHERE company_id = ${d.companyId}::uuid AND topic = ${STRIPE_REFUND_FAILURE_NOT_POSTABLE}
+         AND aggregate_id = ${d.refundId}::uuid AND payload->>'stripeRefundId' = ${d.stripeRefundId}
+       LIMIT 1`.execute(trx)
+  ).rows[0];
+  if (seen) return false;
+  await outbox.publish(trx, {
+    companyId: d.companyId,
+    topic: STRIPE_REFUND_FAILURE_NOT_POSTABLE,
+    aggregateType: 'customer_refund',
+    aggregateId: d.refundId,
+    payload: { ...d },
+  });
+  return true;
+}
+
+/** The Sync issue's message for a failure LedgerForce could not reverse. */
+export function failureNotPostableMessage(c: {
+  refundNo: string;
+  amount: string;
+  stripeRefundId: string;
+  stripeStatus: string;
+  engineCode: string;
+  engineMessage: string;
+}): string {
+  return `Stripe ${c.stripeStatus} refund ${c.stripeRefundId} for refund ${c.refundNo} of ${new Decimal(c.amount).toFixed(2)}, but LedgerForce could not reverse it (${c.engineCode}: ${c.engineMessage}). The books still show the refund paid and the customer's credit used. Open the period for reversals, or set the lock-date policy to post on the first open date; then resend the Stripe event from the Stripe Dashboard (Stripe also retries it for up to three days) and retry this issue.`.slice(
+    0,
+    1000,
+  );
+}
+
+/**
+ * The not-postable report's handler (review r13 M2): read-only. While no failure is recorded for
+ * the Stripe refund it fails permanently (REFUND_FAILURE_NOT_POSTED, `retryable: false`), so the
+ * dead letter becomes the Sync issue naming the document; once the reversal has been recorded (a
+ * later delivery of the event succeeded) it succeeds and a retried issue resolves.
+ */
+export function stripeRefundFailureNotPostableHandler(): {
+  readonly name: string;
+  readonly topics: readonly string[];
+  handle(
+    trx: Trx,
+    event: {
+      companyId: string | null;
+      aggregateId: string;
+      payload?: Record<string, unknown>;
+    },
+  ): Promise<void>;
+} {
+  return {
+    name: STRIPE_REFUND_FAILURE_NOT_POSTABLE_HANDLER,
+    topics: [STRIPE_REFUND_FAILURE_NOT_POSTABLE],
+    async handle(trx, event) {
+      if (!event.companyId) throw new StripeRefundError('INVALID_REFUND', 'event has no company');
+      const companyId = event.companyId.toLowerCase();
+      const p = event.payload ?? {};
+      const re = typeof p['stripeRefundId'] === 'string' ? p['stripeRefundId'] : '';
+      if (!RE.test(re)) {
+        throw new StripeRefundError('INVALID_REFUND', 'event names no Stripe refund');
+      }
+      if (await failureByRefund(trx, companyId, re)) return;
+      const doc = await getCustomerRefund(trx, companyId, event.aggregateId);
+      const text = (k: string, dflt: string) => {
+        const v = p[k];
+        return typeof v === 'string' ? v : dflt;
+      };
+      throw new StripeRefundError(
+        'REFUND_FAILURE_NOT_POSTED',
+        failureNotPostableMessage({
+          refundNo: doc.refundNo,
+          amount: doc.amount,
+          stripeRefundId: re,
+          stripeStatus: text('stripeStatus', 'failed'),
+          engineCode: text('engineCode', 'NOT_POSTABLE'),
+          engineMessage: text('engineMessage', 'the engine refused the reversal'),
+        }),
+        re,
       );
     },
   };

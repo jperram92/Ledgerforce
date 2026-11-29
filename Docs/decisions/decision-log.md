@@ -5103,6 +5103,33 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: separate pages per mailbox type (more navigation for a one-off setup).
 - ADR: ADR-0111 · Status: accepted
 
+### DL-1007 — A failed Stripe refund no longer counts against the payment's refundable amount
+- Date: 2026-11-29 · By: claude · Task: T-0229 · Category: accounting
+- Decision: `stripeRefundTarget` subtracts only Stripe refunds without a `stripe_refund_failure` row from the payment's refundable amount (review r13 M1). The adoption path uses the same target; excluding failed rows cannot re-target a payment Stripe still counts, because Stripe's own `amount_refunded` excludes failed refunds.
+- Why: AC-3 — a new refund of the reopened credit must be possible; a failed full refund blocked the card method with NO_STRIPE_PAYMENT.
+- Alternatives: leave it for T-0253 (rejected by the reviewer: contradicts AC-3).
+- ADR: ADR-0112 addendum · Status: accepted
+
+### DL-1008 — A refused reversal is reported once per Stripe refund in a separate committed write, and logged
+- Date: 2026-11-29 · By: claude · Task: T-0229 · Category: architecture
+- Decision: On NOT_POSTABLE the webhook transaction rolls back (503, Stripe retries); handleStripeWebhook then publishes, in its own `withTenant` transaction, `ar.refund.stripe_failure_not_postable` unless one exists for the document and Stripe refund, and writes a structured warn line (`cfg.log`, default JSON on stderr; ids and engine code only). Handler `stripe.refund.failure_not_postable` (never renamed) fails permanently (`REFUND_FAILURE_NOT_POSTED`) until the failure is recorded.
+- Why: review r13 M2 — after Stripe's three days of retries the failure would be lost silently.
+- Alternatives: log only (rejected: nobody reads logs at the right time); acknowledge with 200 and record without the reversal (rejected: books and document would disagree, DL-1005).
+- ADR: ADR-0112 addendum · Status: accepted
+
+### DL-1009 — Migration 0088 ties the cancel to the document's own Stripe refund and reversal; dates follow the engine
+- Date: 2026-11-29 · By: claude · Task: T-0229 · Category: security
+- Decision: `0088_ar_stripe_refund_failure_guard.sql` (next free after the base's 0087) replaces `app.customer_refund_guard` (same contract) with two more joins: the failure row's `stripe_refund` must carry the document's entry, and its `reversal_entry_id` must be the posted reversal of that entry (review r13 L1). The reversal date is resolved with `resolvePostingDate` before anything is written, and the allocation reversal, the reversal entry and the failure row carry that date (L2).
+- Why: defence in depth (lf_app can insert failure rows); as-at aging of a locked period must not change after the lock.
+- Alternatives: a BEFORE INSERT trigger on the failure table (not needed: the guard is where credit is freed; it would also complicate the cross-tenant generator).
+- ADR: ADR-0112 addendum · Status: accepted
+
+### DL-1010 — Review r13 L3–L6: AASB 110 year-end check, ADR wording, T-0253 note, golden runner check
+- Date: 2026-11-29 · By: claude · Task: T-0229 · Category: accounting
+- Decision: RQ-0194 addendum A records AASB 110 para 3(a)/8 and a year-end check in UC-10 (ledger dating unchanged; adjusting failures handled by an approved reporting journal). ADR-0112's livemode wording corrected by addendum (L4). T-0253's note names `processRefundEvent` (L5). The golden runner refuses a `reversal_of_id` without a reversal table, or whose original has other than one non-reversal table (`checkReversalDeclarations`, L6). GP-053 unchanged.
+- Why: independent review r13 findings.
+- Alternatives: back-date the reversal to the reporting date in the ledger (rejected: never back-date into a locked period; the judgement is the preparer's).
+- ADR: ADR-0112 addendum · Status: accepted
 ### DL-0997 — Test connection uses only its request's connection, bounded in number, with a pool timeout (r13 F1)
 - Date: 2026-11-29 · By: claude · Task: T-0237 · Category: security
 - Decision: `testBillsMailbox` takes the request transaction and does load, decrypt and refresh-token re-seal on it (re-seal inside a savepoint; a failure is flagged and the request still commits). At most 2 Tests per API process and 1 per company run at once (429 `test_in_progress`); the transaction sets `idle_in_transaction_session_timeout` 90 s; IMAP commands time out after 10 s; the API pool gets `connectionTimeoutMillis` 10 s. `@OwnTransactions` is not extended to this POST.

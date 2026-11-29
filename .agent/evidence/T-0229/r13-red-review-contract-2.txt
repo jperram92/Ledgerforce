@@ -1,0 +1,20 @@
+     × SS-UC11-22 L1 a failure row whose reversal entry is another entry, or whose Stripe refund belongs to another entry, cannot cancel the paid document 66ms
+     × SS-UC11-22 L1 a Stripe refund recorded against another entry cannot be named by the failure row 24ms
+     × SS-UC11-24 M2 an AR-locked period with policy reject: NOT_POSTABLE (nothing reversed), one committed not-postable event per Stripe refund, a structured log line; SS-UC11-21 L2 then the redirect policy dates allocation reversal, entry reversal and failure record 2026-12-01 182ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'Error: rolled back: the guard allowed…' to match /cannot move from paid to cancelled|ch…/
+- Expected:
++ Received:
+"Error: rolled back: the guard allowed it"
+AssertionError: expected 'Error: rolled back: the guard allowed…' to match /cannot move from paid to cancelled|ch…/
+- Expected:
++ Received:
+"Error: rolled back: the guard allowed it"
+AssertionError: expected [] to deeply equal [ 're_f181843decdac1d8f513' ]
+- Expected
++ Received
+- [
+-   "re_f181843decdac1d8f513",
+- ]
++ []
+      Tests  3 failed | 1 passed (4)

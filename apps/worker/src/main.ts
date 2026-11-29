@@ -15,6 +15,7 @@ import { invoiceEmailHandler, reminderEmailHandler, SmtpSender } from '@ledgerfo
 import {
   StripeClient,
   stripeRefundFailedHandler,
+  stripeRefundFailureNotPostableHandler,
   stripeRefundSendHandler,
   stripeRefundUnrecordedHandler,
 } from '@ledgerforce/connector-stripe';
@@ -92,6 +93,8 @@ if (process.env['LF_SMTP_URL'] && process.env['LF_SMTP_FROM']) {
 // A Stripe refund that failed after it was recorded (T-0229, ADR-0112) becomes a Sync issue through
 // a read-only handler that calls nothing at Stripe, so it is registered with or without a key.
 registry.register(stripeRefundFailedHandler());
+// Review r13 M2: a failure whose reversal the engine refused becomes a Sync issue (read-only).
+registry.register(stripeRefundFailureNotPostableHandler());
 const stripeClient = process.env['LF_STRIPE_SECRET_KEY'] ? StripeClient.fromEnv(process.env) : null;
 if (stripeClient) {
   registry.register(
