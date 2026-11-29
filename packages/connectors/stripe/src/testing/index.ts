@@ -46,6 +46,12 @@ export const REFUND_RECHECK_FIXTURE = new URL(
   import.meta.url,
 );
 
+/** The documented fixture of the nightly sweep for failures whose webhook never came (T-0253, RQ-0195). */
+export const REFUND_FAILURE_SWEEP_FIXTURE = new URL(
+  '../../fixtures/documented/stripe-refunds-failure-sweep-20261129.json',
+  import.meta.url,
+);
+
 /** The documented fixture of recorded refunds that Stripe later fails or cancels (T-0229, RQ-0194). */
 export const REFUND_FAILED_FIXTURE = new URL(
   '../../fixtures/documented/stripe-refunds-failed-20261123.json',

@@ -11,12 +11,22 @@
  *   fails permanently, and the dead letter becomes one open Sync issue with the plain message;
  * - a second run that night adds no event and no issue; nothing is recorded and nothing is created
  *   at Stripe.
+ * SS-UC11-28 (T-0253): the same job also reports a paid document whose recorded Stripe refund
+ * Stripe failed without a webhook; through the outbox its handler reverses it once (GP-053).
  */
 import { randomUUID } from 'node:crypto';
-import { createCustomerRefund, type DocumentOutbox } from '@ledgerforce/ar';
+import {
+  approveCustomerRefund,
+  createCustomerRefund,
+  getCustomerRefund,
+  type DocumentOutbox,
+} from '@ledgerforce/ar';
 import { seedBillableCustomers, seedBillingCompany } from '@ledgerforce/ar/testing';
 import {
   assertStripeRefundable,
+  sendStripeCustomerRefund,
+  STRIPE_REFUND_FAILURE_UNSEEN,
+  stripeRefundFailureUnseenHandler,
   STRIPE_REFUND_UNRECORDED,
   STRIPE_REFUND_UNRECORDED_HANDLER,
   StripeClient,
@@ -24,6 +34,7 @@ import {
 } from '@ledgerforce/connector-stripe';
 import {
   loadCassette,
+  REFUND_FAILURE_SWEEP_FIXTURE,
   REFUND_SWEEP_FIXTURE,
   seedStripePaidCredit,
   startRecordedStripe,
@@ -53,6 +64,7 @@ let suspended = '';
 let strayId = '';
 let strayNo = '';
 let cleanId = '';
+let profiles: Awaited<ReturnType<typeof seedBillingCompany>>;
 const running: PgBoss[] = [];
 
 async function runtime(): Promise<PgBoss> {
@@ -65,7 +77,11 @@ async function stop(b: PgBoss): Promise<void> {
   running.splice(running.indexOf(b), 1);
 }
 
-const registry = () => new HandlerRegistry().register(stripeRefundUnrecordedHandler({ client }));
+let failureOutbox: DocumentOutbox = { publish: async () => {} };
+const registry = () =>
+  new HandlerRegistry()
+    .register(stripeRefundUnrecordedHandler({ client }))
+    .register(stripeRefundFailureUnseenHandler({ client, outbox: failureOutbox }));
 
 /** One outbox worker pass that ends when `jobId` is settled. */
 async function outboxPass(jobId: string): Promise<JobResult> {
@@ -169,7 +185,12 @@ async function seedDoc(prefix: string, profiles: Awaited<ReturnType<typeof seedB
 }
 
 beforeAll(async () => {
-  stub = await startRecordedStripe(loadCassette(REFUND_SWEEP_FIXTURE));
+  const sweep = loadCassette(REFUND_SWEEP_FIXTURE);
+  const failures = loadCassette(REFUND_FAILURE_SWEEP_FIXTURE);
+  stub = await startRecordedStripe({
+    ...sweep,
+    interactions: [...sweep.interactions, ...failures.interactions],
+  });
   client = new StripeClient({ secretKey: 'sk_test_dummy', mode: 'test', baseUrl: stub.url });
   f = await createLedgerFixture('01900000-0000-7000-8000-000000020811');
   h = await createOutboxHarness(f.tdb);
@@ -178,7 +199,7 @@ beforeAll(async () => {
     `INSERT INTO app.tenant (id, name, status) VALUES ($1, 'Gone Pty Ltd', 'suspended')`,
     [suspended],
   );
-  const profiles = await seedBillingCompany(f);
+  profiles = await seedBillingCompany(f);
   Object.assign(stub.vars, { tenantId: f.tenantId, companyId: f.companyId });
   const stray = await seedDoc('unapproved', profiles);
   strayId = stray.refundId;
@@ -274,5 +295,84 @@ describe('SS-UC11-17 the nightly Stripe refund sweep runs per tenant and lands s
     await expect(
       runTenantStripeRefundSweep(h.app, { client, outbox }, 'not-a-tenant'),
     ).rejects.toThrow(/tenantId/);
+  });
+});
+
+describe('SS-UC11-28 T-0253 the nightly job also reverses a recorded Stripe refund that Stripe failed without a webhook', () => {
+  it('SS-UC11-28 the tenant job reports the paid document once; the outbox delivers it to the handler, which reverses it once (GP-053) and creates nothing at Stripe', async () => {
+    const approver = randomUUID();
+    await f.admin.query(
+      `INSERT INTO app.app_user (id, tenant_id, email, display_name, status) VALUES ($1, $2, $3, $3, 'active')`,
+      [approver, f.tenantId, `${approver}@t0253.test`],
+    );
+    const r = await seedDoc('missed', profiles);
+    // seedDoc names its Stripe refund re_1SQbT0208Job<prefix>; the fixture answers that id.
+    const posts = stub.received.filter((x) => x.method === 'POST').length;
+    await f.inTenant(async (trx) => {
+      await approveCustomerRefund(trx, {
+        companyId: f.companyId,
+        refundId: r.refundId,
+        approvedBy: approver,
+        today: '2026-11-24',
+      });
+      return sendStripeCustomerRefund(trx, client, {
+        companyId: f.companyId,
+        refundId: r.refundId,
+        now: new Date('2026-11-24T00:00:00Z'),
+      });
+    });
+    expect(stub.received.filter((x) => x.method === 'POST').length).toBe(posts + 1);
+
+    const boss = await runtime();
+    const outbox: DocumentOutbox = {
+      publish: async (trx, e) => {
+        await enqueue(trx, boss, e);
+      },
+    };
+    failureOutbox = outbox;
+    const run = await runTenantStripeRefundSweep(h.app, { client, outbox }, f.tenantId);
+    expect(run.companies.flatMap((c) => c.reported)).toEqual([
+      { refundId: r.refundId, finding: 'failed_at_stripe' },
+    ]);
+    const ev = (
+      await f.admin.query<{ id: string }>(
+        `SELECT id::text FROM app.outbox_event WHERE tenant_id = $1 AND topic = $2 AND aggregate_id = $3`,
+        [f.tenantId, STRIPE_REFUND_FAILURE_UNSEEN, r.refundId],
+      )
+    ).rows;
+    expect(ev).toHaveLength(1);
+    expect((await outboxPass(ev[0]?.id ?? '')).status).toBe('completed');
+    await stop(boss);
+    const failure = await f.admin.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM app.stripe_refund_failure WHERE tenant_id = $1 AND refund_id = $2`,
+      [f.tenantId, r.refundId],
+    );
+    expect(failure.rows[0]?.n).toBe(1);
+    expect(
+      (await f.inTenant((trx) => getCustomerRefund(trx, f.companyId, r.refundId))).status,
+    ).toBe('cancelled');
+    // The next night: nothing more to report.
+    const boss2 = await runtime();
+    const again = await runTenantStripeRefundSweep(
+      h.app,
+      {
+        client,
+        outbox: {
+          publish: async (trx, e) => {
+            await enqueue(trx, boss2, e);
+          },
+        },
+      },
+      f.tenantId,
+    );
+    await stop(boss2);
+    expect(again.companies.flatMap((c) => c.reported)).toEqual([]);
+    expect(
+      stub.received.filter(
+        (x) => x.method === 'POST' && x.form['metadata[lf_refund_id]'] === r.refundId,
+      ),
+    ).toHaveLength(1);
+    expect(stub.mismatches).toEqual([]);
+    expect(h.errors).toEqual([]);
   });
 });

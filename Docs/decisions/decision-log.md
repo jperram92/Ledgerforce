@@ -5158,3 +5158,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: security review r13 "Test gap": the cancel-first order was only tested sequentially.
 - Alternatives: a fixed sleep (rejected: does not prove the wait).
 - ADR: ADR-0107 · Status: accepted
+
+### DL-1024 — The nightly sweep looks at paid Stripe documents of the last 120 days (RQ-0195)
+- Date: 2026-11-29 · By: claude · Task: T-0253 · Category: architecture
+- Decision: `stripeFailureSweepCandidates` lists paid Stripe documents with `paid_on` in the last `SWEEP_PAID_DAYS` = 120 days whose recorded `stripe_refund` has no `stripe_refund_failure` row; `sweepStripeRefundFailure` looks each up at Stripe (List Refunds of its PaymentIntent, read-only, under the party lock) and publishes one `ar.refund.stripe_failure_unseen` per Stripe refund it finds `failed` or `canceled` (none while an earlier one is undelivered). The nightly tenant job runs it after the T-0208 candidates and counts both in `swept`.
+- Why: T-0253 / DL-1005: a failure whose webhook never arrived was never seen again. Card refunds can be returned up to 30 days after posting and bank-transfer refunds fail after 45 days in requires_action (RQ-0195 finding 1); 120 days leaves a month of margin.
+- Alternatives: 30 days (rejected: misses bank-transfer failures); every paid document ever (rejected: unbounded nightly lookups); one List Events call per night instead of per-document lookups (rejected: misses failures whose events were already gone and couples detection to event retention).
+- ADR: ADR-0112 (unchanged) · Status: accepted
+
+### DL-1025 — The sweep's failure handler reverses from Stripe's own event through processRefundEvent; no migration
+- Date: 2026-11-29 · By: claude · Task: T-0253 · Category: architecture
+- Decision: Handler `stripe.refund.failure_sweep_check` (never renamed) repeats the look, fetches the failure's genuine event with the new read-only `StripeClient.listRefundEvents` (GET /v1/events, `types[]` refund.failed / refund.updated / charge.refund.updated, `created[gte]` = the refund's creation), requires its metadata tenant, company and document to be the report's, and runs the webhook's `processRefundEvent` on it in the delivery transaction (GP-053 reversal, failure record, document cancelled, `ar.refund.stripe_failed` notice). Permanent errors: `FAILURE_EVENT_GONE` (no event listed any more, Stripe keeps 30 days) and `REFUND_FAILURE_NOT_POSTED` (engine refusal; its retry once the period is open reverses, which also lets DL-1008's not-postable report resolve). The card note's "extract the block" became unnecessary: the whole `processRefundEvent` is reused, so webhook and sweep share every check.
+- Why: the failure row's `event_id` must be a real `evt_` id with one of three types (0087); relaxing that would be a constraint drop (directive 6) and a synthetic id would misstate provenance. Failure row uniqueness and the party lock make webhook and sweep reverse at most once together (RQ-0195 finding 3). Nothing creates at Stripe or moves money: a failed refund paid nothing out.
+- Alternatives: a new table for sweep-observed failures plus a guard change (rejected: every consumer of failures would need both tables); report only and let a person reverse (rejected: AC-1 and no in-app path exists past the 0088 guard).
+- ADR: ADR-0112 (unchanged) · Status: accepted
+
+### DL-1026 — T-0255 and T-0253 IDs used
+- Date: 2026-11-29 · By: claude · Task: T-0253 · Category: process
+- Decision: From the round-14 reserved range (row A): DL-1020..DL-1026 (1027..1029 unused), ADR-0113, RQ-0195, SS-UC11-25..29; cards T-0257..T-0258 unused; migration 0090 unused (no schema change in either card).
+- Why: lead's ID allocation.
+- Alternatives: none.
+- ADR: none · Status: accepted

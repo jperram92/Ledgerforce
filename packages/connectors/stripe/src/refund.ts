@@ -112,7 +112,12 @@ export type StripeRefundErrorCode =
   /** T-0229 (ADR-0112): Stripe failed or canceled a refund after it was recorded (Sync issue). */
   | 'REFUND_FAILED_AT_STRIPE'
   /** T-0229 review r13 M2: the engine refused a failed refund's reversal (Sync issue). */
-  | 'REFUND_FAILURE_NOT_POSTED';
+  | 'REFUND_FAILURE_NOT_POSTED'
+  /**
+   * T-0253 (RQ-0195): Stripe reports a recorded refund failed or canceled, but no longer lists
+   * the event that says so (List Events keeps 30 days), so it cannot be reversed automatically.
+   */
+  | 'FAILURE_EVENT_GONE';
 
 export class StripeRefundError extends Error {
   readonly code: StripeRefundErrorCode;

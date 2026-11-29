@@ -1,0 +1,23 @@
+# T-0253 RED (2026-11-29), before implementation
+
+## db: packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts
+     × SS-UC11-28 AC-1 a paid document whose Stripe refund failed at Stripe (no failure row) is reported once; the handler reverses it once (GP-053) from Stripe’s own event; a second run changes nothing 6ms
+     × SS-UC11-28 AC-2 a paid document whose Stripe refund is live is not reported; nothing is created at Stripe and nothing changes 123ms
+     × SS-UC11-29 no event listed any more: the handler fails permanently (FAILURE_EVENT_GONE) naming the document, and records nothing 170ms
+     × SS-UC11-29 an AR-locked period: the handler fails permanently (REFUND_FAILURE_NOT_POSTED) and writes nothing; once the period is open the retry reverses once 116ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected undefined to be 120 // Object.is equality
+TypeError: sweepStripeRefundFailure is not a function
+TypeError: sweepStripeRefundFailure is not a function
+TypeError: sweepStripeRefundFailure is not a function
+      Tests  4 failed | 3 passed (7)
+
+Reason: SWEEP_PAID_DAYS, sweepStripeRefundFailure and the failure handler do not exist yet (the 3 T-0208 tests pass).
+
+## db: apps/worker/src/stripe-refund-sweep.db.test.ts (worker wiring reverted to the base for this run)
+     × SS-UC11-28 the tenant job reports the paid document once; the outbox delivers it to the handler, which reverses it once (GP-053) and creates nothing at Stripe 134ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [] to deeply equal [ { …(2) } ]
+      Tests  1 failed | 2 passed (3)
+
+Reason: the nightly tenant job does not sweep paid documents yet, so nothing is reported.
