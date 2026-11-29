@@ -5164,3 +5164,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: review findings F7 and F8 (informational).
 - Alternatives: none.
 - ADR: ADR-0111 (addendum) · Status: accepted
+
+### DL-1060 — T-0237 security re-review passed; low follow-ups become T-0265
+- Date: 2026-11-29 · By: claude · Task: T-0237 · Category: security
+- Decision: The re-review of the T-0237 fixes passed F1–F8 (one pool connection on every Test path, caps released on every exit, fast failure on a full pool, guarded poller, IPv6 public only in 2000::/3, no internal-name oracle). Its new low findings (rate-limit key not tenant-scoped; re-sealed token lost if the request rolls back; per-process cap shareable by one tenant) become card T-0265. ADR-0111's independent-review condition (DL-0691) is met.
+- Why: none blocks; each needs its own test.
+- Alternatives: fix inside T-0237 (rejected: it passed review and is merged).
+- ADR: ADR-0111 · Status: accepted
