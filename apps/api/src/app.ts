@@ -31,7 +31,7 @@ import {
 import type { DocumentOutbox } from '@ledgerforce/ar';
 import 'reflect-metadata';
 import { type DynamicModule, Module, type INestApplication, type Type } from '@nestjs/common';
-import { APP_INTERCEPTOR, NestFactory } from '@nestjs/core';
+import { APP_INTERCEPTOR, DiscoveryModule, NestFactory } from '@nestjs/core';
 import type { Database } from '@ledgerforce/db';
 import { Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
@@ -60,6 +60,7 @@ import { BankDetailChangesController } from './parties/bank-detail-changes.contr
 import { ManualJournalsController } from './journals/manual-journals.controller.ts';
 import type { Kms } from '@ledgerforce/shared/crypto';
 import { TenantInterceptor } from './tenancy/tenant.interceptor.ts';
+import { OwnTransactionsCheck } from './tenancy/own-transactions.check.ts';
 import {
   refuseAllResolver,
   TENANT_RESOLVER,
@@ -225,6 +226,8 @@ class AppModule {
   ): DynamicModule {
     return {
       module: AppModule,
+      // DiscoveryService for the bootstrap check of @OwnTransactions routes (T-0256).
+      imports: [DiscoveryModule],
       controllers: [
         HealthController,
         CompaniesController,
@@ -289,6 +292,7 @@ class AppModule {
         TenantTx,
         AuditTrail,
         Authz,
+        OwnTransactionsCheck,
         { provide: APP_INTERCEPTOR, useClass: TenantInterceptor },
       ],
     };

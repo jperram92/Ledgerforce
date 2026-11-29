@@ -74,6 +74,9 @@ export async function startInboxPollWorker(opts: {
       for (const r of results) {
         if (r.status === 'failed') {
           console.warn(`bills mailbox ${r.mailboxId}: poll failed (${r.error ?? 'unknown'})`);
+        } else if (r.error) {
+          // Backed off after a failed token re-seal (T-0256): still an operator signal.
+          console.warn(`bills mailbox ${r.mailboxId}: poll backed off (${r.error})`);
         }
       }
     }

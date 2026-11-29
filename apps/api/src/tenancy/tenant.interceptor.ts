@@ -32,7 +32,7 @@ import {
 } from '../authz/permission.decorator.ts';
 import type { Clock } from '../auth/session.service.ts';
 import { ownTransactionsOf } from './own-transactions.decorator.ts';
-import { runInTenantTx, runOutsideTenantTx } from './tenant-tx.ts';
+import { runInTenantTx, runOutsideTenantTx, type RunAccess } from './tenant-tx.ts';
 import { sodOf } from '../sod/sod.decorator.ts';
 import { checkSod, recordSod, SodViolation, type SodCheck } from '../sod/sod.service.ts';
 
@@ -236,9 +236,10 @@ export class TenantInterceptor implements NestInterceptor {
    * tenant transaction, then the handler runs with NO transaction open, so it can call a slow
    * provider without holding a pooled connection or a lock. Each TenantTx.run opens a fresh tenant
    * transaction that repeats every access check first (a session revoked or a role removed
-   * meanwhile stops the work). Only read-method routes without SoD may opt in; the handler audits
-   * its own changes (there is no request-level audit row for read methods). Anything else fails
-   * closed.
+   * meanwhile stops the work) and publishes its result to the handler (TenantTx.stepUpVerified,
+   * the request's permissions; T-0256). Only read-method routes without SoD may opt in; the
+   * handler audits its own changes (there is no request-level audit row for read methods).
+   * Anything else fails closed here and is refused at bootstrap (OwnTransactionsCheck).
    */
   private async runOwnTransactions(
     req: Request,
@@ -248,20 +249,20 @@ export class TenantInterceptor implements NestInterceptor {
     stepUp: number | null,
     next: CallHandler,
   ): Promise<unknown> {
+    // Defence in depth: OwnTransactionsCheck already refuses to boot with such a route (T-0256).
     if (!READ_METHODS.has(req.method) || hasSod) {
       throw new Error('@OwnTransactions is only for read-method routes without @SoD (ADR-0108)');
     }
+    const found = (a: Authorized): RunAccess => ({
+      access: { userId: a.userId, permissions: a.permissions },
+      stepUpVerified: a.stepUpMet ? stepUp : null,
+    });
     const first = await withTenant(this.db, tenantId, authorize);
-    const run = <T>(fn: (trx: Transaction<Database>) => Promise<T>): Promise<T> =>
-      withTenant(this.db, tenantId, async (trx) => {
-        await authorize(trx);
-        return fn(trx);
-      });
     return runOutsideTenantTx(
-      run,
-      { userId: first.userId, permissions: first.permissions },
+      (fn) => withTenant(this.db, tenantId, fn),
+      async (trx) => found(await authorize(trx)),
+      found(first),
       () => lastValueFrom(next.handle(), { defaultValue: undefined }),
-      first.stepUpMet ? stepUp : null,
     );
   }
 

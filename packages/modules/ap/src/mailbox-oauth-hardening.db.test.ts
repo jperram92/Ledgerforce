@@ -9,6 +9,10 @@
  * - SS-PLAT-198: the PKCE verifier is cleared when the request is consumed, cancelled or expired
  *   (write-once-to-NULL for every role); the rotation function's owner, SECURITY DEFINER flag,
  *   pinned search_path and grants are what migration 0083 says.
+ * - SS-PLAT-213 (T-0256, review r13 L3/L5, RQ-0196 F4/F5): the tenant poll job backs off a mailbox
+ *   flagged secret_rotation_failed_at for an hour instead of replaying the old refresh token every
+ *   5 minutes; the flagging poll clears last_error so the view shows the rotation failure; the
+ *   stale-verifier sweep skips rows another transaction holds, so it never waits (no deadlock).
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { withTenant, type Database } from '@ledgerforce/db';
@@ -21,6 +25,7 @@ import {
   listBillsMailboxes,
   pollBillsMailbox,
   pollTenantMailboxes,
+  ROTATION_FAILURE_BACKOFF_MS,
   saveOAuthBillsMailbox,
   type PollDeps,
 } from './inbox-mailbox.ts';
@@ -412,5 +417,137 @@ describe('SS-PLAT-198: the rotation function is a narrow, pinned SECURITY DEFINE
         proconfig: ['search_path=pg_catalog, pg_temp'],
       },
     ]);
+  });
+});
+
+describe('SS-PLAT-213: a flagged mailbox is backed off; the verifier sweep never waits [T-0256]', () => {
+  const flagged = async (name: string, at: Date) => {
+    const company = await f.addCompany(name);
+    const id = await f.inTenant((trx) =>
+      saveOAuthBillsMailbox(trx, kms, company, {
+        provider: 'microsoft',
+        username: 'bills@harbour.example',
+        refreshToken: FIRST_REFRESH,
+      }),
+    );
+    await f.admin.query(
+      'UPDATE app.bill_inbox_mailbox SET secret_rotation_failed_at = $2, last_polled_at = $2 WHERE id = $1',
+      [id, at],
+    );
+    return { company, id };
+  };
+  const polled = async (id: string) =>
+    (
+      await f.admin.query<{ last_polled_at: Date | null; last_error: string | null }>(
+        'SELECT last_polled_at, last_error FROM app.bill_inbox_mailbox WHERE id = $1',
+        [id],
+      )
+    ).rows[0];
+
+  it('SS-PLAT-213 the tenant poll skips a flagged mailbox for an hour after the failure, reporting token_rotation_failed; then tries again', async () => {
+    expect(ROTATION_FAILURE_BACKOFF_MS).toBe(60 * 60_000);
+    const failedAt = new Date('2026-11-29T00:00:00.000Z');
+    const { id } = await flagged('T0256 Co A', failedAt);
+    // 59 minutes later: not polled and nothing written. (No OAuth client is configured here, so
+    // a polled OAuth mailbox would answer connect_failed and record it.)
+    const early = await pollTenantMailboxes(
+      f.db,
+      { kms, now: () => new Date(failedAt.getTime() + 59 * 60_000) },
+      f.tenantId,
+    );
+    expect(early.find((r) => r.mailboxId === id)).toEqual({
+      mailboxId: id,
+      status: 'skipped',
+      error: 'token_rotation_failed',
+      ingested: 0,
+      replayed: 0,
+      refused: [],
+      remaining: false,
+    });
+    expect(await polled(id)).toEqual({ last_polled_at: failedAt, last_error: null });
+    // An hour later: polled again.
+    const retryAt = new Date(failedAt.getTime() + 60 * 60_000);
+    const later = await pollTenantMailboxes(f.db, { kms, now: () => retryAt }, f.tenantId);
+    expect(later.find((r) => r.mailboxId === id)).toMatchObject({
+      status: 'failed',
+      error: 'connect_failed',
+    });
+    expect(await polled(id)).toEqual({ last_polled_at: retryAt, last_error: 'connect_failed' });
+  });
+
+  it('SS-PLAT-213 a direct poll of one mailbox (operator path) is not backed off', async () => {
+    const { id } = await flagged('T0256 Co B', new Date());
+    const tok = recordedTokenFetch();
+    tok.queue('microsoft_invalid_grant');
+    const res = await pollBillsMailbox(
+      f.db,
+      { kms, oauth: config(tok.fetch) },
+      {
+        tenantId: f.tenantId,
+        mailboxId: id,
+      },
+    );
+    expect(res).toMatchObject({ status: 'failed', error: 'auth_failed' });
+  });
+
+  it('SS-PLAT-213 the poll that sets the flag clears an older last_error, so the view shows the rotation failure', async () => {
+    const company = await f.addCompany('T0256 Co C');
+    const id = await f.inTenant((trx) =>
+      saveOAuthBillsMailbox(trx, kms, company, {
+        provider: 'microsoft',
+        username: 'bills@harbour.example',
+        refreshToken: FIRST_REFRESH,
+      }),
+    );
+    await f.admin.query(
+      "UPDATE app.bill_inbox_mailbox SET last_error = 'connect_failed', last_polled_at = now() - interval '1 hour' WHERE id = $1",
+      [id],
+    );
+    const tok = recordedTokenFetch();
+    tok.queue('microsoft_refresh');
+    const at = new Date('2026-11-29T02:00:00.000Z');
+    const res = await pollBillsMailbox(
+      f.db,
+      { kms: flakyKms(1000), oauth: config(tok.fetch), now: () => at },
+      { tenantId: f.tenantId, mailboxId: id },
+    );
+    expect(res).toMatchObject({ status: 'failed', error: 'token_rotation_failed' });
+    expect(await polled(id)).toEqual({ last_polled_at: at, last_error: null });
+    const [view] = await f.inTenant((trx) => listBillsMailboxes(trx, company));
+    expect(view).toMatchObject({ lastError: null, secretRotationFailedAt: at });
+  });
+
+  it('SS-PLAT-213 the sweep skips a request row another transaction has locked instead of waiting for it', async () => {
+    const company = await f.addCompany('T0256 Co D');
+    const cfg = config(recordedTokenFetch().fetch);
+    const locked = await start(company, cfg);
+    const free = await start(company, cfg);
+    await f.admin.query(
+      `UPDATE app.bill_inbox_oauth_request
+          SET created_at = created_at - interval '11 minutes', expires_at = expires_at - interval '11 minutes'
+        WHERE id = ANY($1::uuid[])`,
+      [[locked.id, free.id]],
+    );
+    const holder = await f.admin.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT id FROM app.bill_inbox_oauth_request WHERE id = $1 FOR UPDATE', [
+        locked.id,
+      ]);
+      // A waiting sweep would hit the lock timeout; one that skips returns at once.
+      const cleared = await f.inTenant(async (trx) => {
+        await sql`SET LOCAL lock_timeout = '2s'`.execute(trx);
+        return clearStaleMailboxOAuthVerifiers(trx);
+      });
+      expect(cleared).toBe(1);
+      expect((await requestRow(free.id)).code_verifier).toBeNull();
+      expect((await requestRow(locked.id)).code_verifier).not.toBeNull();
+    } finally {
+      await holder.query('ROLLBACK');
+      holder.release();
+    }
+    // The next sweep clears the row that was skipped.
+    expect(await f.inTenant((trx) => clearStaleMailboxOAuthVerifiers(trx))).toBe(1);
+    expect((await requestRow(locked.id)).code_verifier).toBeNull();
   });
 });

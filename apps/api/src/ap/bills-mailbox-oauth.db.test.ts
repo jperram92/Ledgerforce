@@ -34,6 +34,7 @@ const cookies = new Map<string, string>();
 const people: Record<string, { id: string; roles: string[] }> = {
   fa: { id: randomUUID(), roles: ['finance_admin'] },
   fa2: { id: randomUUID(), roles: ['finance_admin'] },
+  fa3: { id: randomUUID(), roles: ['finance_admin'] },
   clerk: { id: randomUUID(), roles: ['accountant'] },
 };
 
@@ -170,6 +171,7 @@ beforeAll(async () => {
   bare = await createApi({ databaseUrl: f.tdb.url('lf_app'), sessions: {}, kms });
   await login('fa', 30);
   await login('fa2', 30);
+  await login('fa3', 30);
   await login('clerk', 1);
 }, 180_000);
 
@@ -469,5 +471,76 @@ describe('SS-PLAT-196: the callback holds no database connection while the provi
     const res = await pending;
     expect(res.status).toBe(401);
     expect((await mailboxes()).length).toBe(count);
+  });
+
+  it('SS-PLAT-212 the role removed during the exchange stops the save: revoke-all makes it 401, no new mailbox, the request stays consumed [T-0256]', async () => {
+    await stepUp('fa3');
+    const { state } = await start('fa3');
+    const count = (await mailboxes()).length;
+    const slow = slowAnswer();
+    const pending = callback('fa3', { state, code: 'code-role-removed' });
+    await slow.waiting;
+    try {
+      // The role-change trigger bumps the user's session epoch (ADR-0016): every session ends.
+      await f.admin.query(
+        `UPDATE app.user_role SET revoked_at = now(), revoke_reason = 'T-0256 removed during the exchange'
+          WHERE tenant_id = $1 AND user_id = $2 AND role = 'finance_admin'`,
+        [f.tenantId, people.fa3?.id],
+      );
+    } finally {
+      slow.release();
+    }
+    const res = await pending;
+    expect(res.status).toBe(401);
+    expect((await mailboxes()).length).toBe(count);
+    const row = (
+      await f.admin.query<{ consumed_at: Date | null; code_verifier: string | null }>(
+        'SELECT consumed_at, code_verifier FROM app.bill_inbox_oauth_request WHERE state_sha256 = $1',
+        [createHash('sha256').update(state).digest('hex')],
+      )
+    ).rows[0];
+    expect(row?.consumed_at).not.toBeNull();
+    expect(row?.code_verifier).toBeNull();
+    expect(
+      (await auditRows('ap.bills_mailbox.oauth_connected')).filter(
+        (r) => r.actor_user_id === people.fa3?.id,
+      ),
+    ).toEqual([]);
+  });
+
+  it('SS-PLAT-213 the mailbox view reports token_rotation_failed while the flag is set and no later check failed otherwise [T-0256]', async () => {
+    const active = (await mailboxes()).find((m) => m.status === 'active');
+    if (!active) throw new Error('no active mailbox');
+    const at = new Date('2026-11-29T01:00:00.000Z');
+    const view = async () => {
+      const res = await call(api, 'GET', `/setup/bills-mailbox?company_id=${f.companyId}`, 'fa2');
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as {
+        mailboxes: {
+          id: string;
+          last_error: string | null;
+          secret_rotation_failed_at: string | null;
+        }[];
+      };
+      return body.mailboxes.find((m) => m.id === active.id);
+    };
+    expect(await view()).toMatchObject({ last_error: null, secret_rotation_failed_at: null });
+    await f.admin.query(
+      'UPDATE app.bill_inbox_mailbox SET secret_rotation_failed_at = $2, last_polled_at = $2, last_error = NULL WHERE id = $1',
+      [active.id, at],
+    );
+    expect(await view()).toMatchObject({
+      last_error: 'token_rotation_failed',
+      secret_rotation_failed_at: at.toISOString(),
+    });
+    // A later poll that failed for another reason (e.g. the grant revoked) shows that reason.
+    await f.admin.query(
+      "UPDATE app.bill_inbox_mailbox SET last_error = 'auth_failed' WHERE id = $1",
+      [active.id],
+    );
+    expect(await view()).toMatchObject({
+      last_error: 'auth_failed',
+      secret_rotation_failed_at: at.toISOString(),
+    });
   });
 });
