@@ -101,3 +101,29 @@ nothing can follow: a resend needs a `requested` document (security review r10, 
 - Gate 4 of verify waits for the product owner's merge of GP-053 (ADR-0047), as expected.
 - Follow-up T-0253: the nightly sweep also looks at paid Stripe documents whose Stripe refund is
   failed or canceled, for failures the webhook could not post within Stripe's retry window.
+
+## Addendum (2026-11-29, security and accounting review r13): fixes M1, M2, L1, L2, L4
+Added by claude for the findings of the independent review r13 (DL-1007 … DL-1010). It
+strengthens the decision above and does not change this ADR's status.
+
+- **L4 (correction).** "The event's `livemode` must equal the deployment's mode and the
+  object's" is wrong: a Stripe Refund object has no `livemode` field. Only the event's `livemode`
+  (the mode of the object, RQ-0194 S5) is compared with the deployment's mode; that is what the
+  code does and what SS-UC11-23 tests.
+- **M1.** The amount still refundable on a payment excludes Stripe refunds that have a failure
+  row (as Stripe's `amount_refunded` does), so a failed refund of the payment's full amount can be
+  refunded again through Stripe.
+- **M2.** When the engine refuses the reversal, the webhook still rolls back and answers 503, and
+  then, in a separate committed transaction, publishes one `ar.refund.stripe_failure_not_postable`
+  event per Stripe refund whose read-only handler `stripe.refund.failure_not_postable` dead-letters
+  into a Sync issue naming the document and the engine's reason (it succeeds once the reversal is
+  recorded). A structured warn log line (`stripe.refund_failure_not_postable`, ids and the engine
+  code only) is written on every refusal.
+- **L2.** The reversal's effective date is resolved first (the engine's lock-date policy); the
+  allocation reversal, the entry reversal and the failure record all carry it.
+- **L1.** Migration 0088 (next free after the base's 0087; reserved range per the lead) replaces
+  `app.customer_refund_guard` with the same contract: `paid → cancelled` also needs the failure
+  row's Stripe refund to be the one recorded with the document's entry and its reversal entry to
+  be the posted reversal of that entry.
+- **L3** is an accounting-policy note (RQ-0194 addendum A, UC-10 year-end check); **L5** and **L6**
+  are a card note and a golden-runner check (`checkReversalDeclarations`).

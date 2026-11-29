@@ -145,3 +145,30 @@ their source (RQ-0173); the Xero/QuickBooks note is secondary.
   Stripe for three days and then lost; the nightly sweep (T-0208) looks only at requested and
   cancelled documents. Card T-0253 adds paid Stripe documents whose Stripe refund is failed to
   the nightly sweep, so such a failure is found and reversed later.
+
+## Addendum A (2026-11-29, security and accounting review r13, finding L3): events after the reporting date
+
+Added by claude for review r13 L3 (DL-1010). It refines finding 2 and does not change the
+conclusion for an ordinary failure.
+
+- **Source.** AASB 110 *Events after the Reporting Period* para 3(a) (adjusting events provide
+  evidence of conditions that existed at the end of the reporting period) and para 8 (an entity
+  adjusts the amounts recognised for adjusting events). Cited from the standard as used in
+  RQ-0095/RQ-0096; the AASB site was not reachable from this sandbox.
+- **Finding.** A refund that was still `pending` at a reporting date and that Stripe reports
+  `failed` after that date but before the financial statements are authorised can be evidence
+  that the customer's credit was not discharged at the reporting date (the refund was never going
+  to reach the customer, e.g. `expired_or_canceled_card`). That is an adjusting event under AASB 110
+  para 3(a): the statements for the earlier period would show the credit as still owed. A failure
+  for a reason that arose after the reporting date (e.g. `charge_for_pending_refund_disputed` on a
+  dispute opened later) is non-adjusting.
+- **Decision.** The ledger keeps GP-053's dating (the failure date, engine period rules): it is
+  the system of record and never back-dates into a locked period. Whether a failure is an
+  adjusting event is a year-end judgement for the preparer. The year-end close gets a check: list
+  the Stripe refunds that were pending at period end and that failed before sign-off (the
+  `stripe_refund_failure` rows with `failed_on` after the period end whose `stripe_refund` was
+  recorded on or before it); for adjusting ones the preparer posts a reporting adjustment in the
+  closing period through the usual manual journal (with its approval), which reverses in the next
+  period. Recorded in UC-10 (business rules) and GP-053's rationale stays as written.
+- **Confidence.** medium: the standard's text is quoted from memory of RQ-0095/0096 and should be
+  checked against the current AASB 110 compilation when the site is reachable.
