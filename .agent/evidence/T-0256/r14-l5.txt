@@ -1,0 +1,13 @@
+# T-0256 security review r14 L5 (2026-11-29): inherited @OwnTransactions routes
+
+## RED api-unit: own-transactions.check.test.ts (before the fix)
+     × SS-PLAT-211 L5 a misused route inherited from a base class is named; an override once; getters are not invoked 6ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [] to deeply equal [ Array(1) ]
+      Tests  1 failed | 5 passed (6)
+
+Reason: the check read only the controller's own prototype, so a POST inherited from a base class passed.
+
+## GREEN api-unit: apps/api/src/tenancy (after the fix, exit 0)
+ Test Files  2 passed (2)
+      Tests  11 passed (11)

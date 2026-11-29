@@ -152,3 +152,34 @@ Rules (each checked by a test, see below):
 | R5 | SS-UC11-26 (a Stripe request is not held) |
 | Race (AC-4) | `packages/modules/ap/src/customer-refund-cancel.db.test.ts` SS-UC11-27 (cancel first: the batch line is observed blocked, then refused by the 0084 guard) |
 | All | `pnpm typecheck`, `pnpm -s lint`, db and api-db projects; independent security review |
+
+## Addendum A — security review r14 (2026-11-29, DL-1027..DL-1029)
+
+Accepted by claude under DL-0691 with RQ-0189 addendum B. The rules above stand, with these
+corrections and additions:
+
+- **R1 (wording).** The delivery job's `start_after` is pg-boss `job_now()` + 600 s, and
+  `job_now()` is the *start* of the cancel's transaction, not its commit (review L3). The real
+  delay after the commit is 600 s minus the time the cancel spent asking Stripe (seconds; 30 s
+  per request at most). The margin over the 30 s request deadline still holds.
+- **R2a (M1).** The worker registers the read-only re-check and failure-sweep handlers with or
+  without a Stripe key (`stripeRefundHandlers`). Without one they fail permanently with
+  `STRIPE_NOT_CONFIGURED`, so the report becomes a Sync issue that can be retried once the key is
+  set, or ignored with a note. A report can no longer complete unanswered.
+- **R3a (L1).** The hold matches the report's Sync issues under `stripe.refund.unrecorded_check`
+  and under `outbox.deliver` (a dead letter that carries no handler output).
+- **R4 (replaced, L2).** Only an issue ignored with a non-empty note releases the hold. The API
+  refuses to ignore an open issue of `ar.refund.stripe_unrecorded` without a note
+  (400 `note_required`). A bank refund's GET and approval views, and the approval's audit row,
+  carry `stripe_hold_released` (refund, Sync issue, who, when, note) for releases of the
+  customer's holds in the last 30 days. Whoever released one may not approve that customer's bank
+  refunds (403 `SOD_HOLD_RELEASE_SELF_APPROVAL`). No extra permission and no step-up are required
+  to release (RQ-0189 addendum B).
+- **Tests (L4).** Webhook and sweep racing in both orders, a listed event naming another tenant
+  or of live mode, and List Events paging past 20 pages (`too_many_events`, retryable) are covered.
+
+| Rule | Enforced by |
+|---|---|
+| R2a, R3a, R4 (module) | `apps/worker/src/stripe-refund-recheck.db.test.ts` SS-UC11-26 r14 tests (no key, generic dead letter, note, releases, releaser SoD) |
+| R4 (API) | `apps/api/src/ar/refunds-stripe.db.test.ts` SS-UC11-26 r14 L2 (400 without note, view and audit row, 403 for the releaser) |
+| L4 | `packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts` (race, foreign tenant, livemode); `client.contract.test.ts` (too_many_events) |

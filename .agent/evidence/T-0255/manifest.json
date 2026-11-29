@@ -118,6 +118,141 @@
       "provider": "claude",
       "timestamp": "2026-11-29T11:26:32.311Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-25",
+      "file": ".agent/evidence/T-0255/20261129-201124-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-recheck.db.test.ts › SS-UC11-25 a withdrawn Stripe refund is asked about again at Stripe 10 minutes later › SS-UC11-25 the withdrawal queues one delayed read-only re-check; a refund Stripe completed after all becomes one open Sync issue; nothing recorded or created",
+      "commit": "747b69047c51-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T20:11:24.532Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-26",
+      "file": ".agent/evidence/T-0255/20261129-201124-tests-db.json",
+      "test": "4 test(s): apps/worker/src/stripe-refund-recheck.db.test.ts › SS-UC11-26 no bank refund for the customer while a withdrawn Stripe refund is unchecked › SS-UC11-26 a new bank request and the approval of an earlier one are refused until the re-check found nothing at Stripe; then both go ahead | apps/worker/src/stripe-refund-recheck.db.test.ts › SS-UC11-26 security review r14: the hold always ends in something a person can act on › SS-UC11-26 M1 a worker without a Stripe key still registers the re-check: it dead-letters STRIPE_NOT_CONFIGURED into a Sync issue, and ignoring it with a note releases the hold | apps/worker/src/stripe-refund-recheck.db.test.ts › SS-UC11-26 security review r14: the hold always ends in something a person can act on › SS-UC11-26 L1 a dead letter without handler output (worker died holding the job) holds, and ignoring that generic issue with a note releases it | apps/worker/src/stripe-refund-recheck.db.test.ts › SS-UC11-26 security review r14: the hold always ends in something a person can act on › SS-UC11-26 L2 a released hold is shown (who, when, note) and its releaser may not approve a bank refund of that customer; another approver may",
+      "commit": "747b69047c51-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T20:11:24.532Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-17",
+      "file": ".agent/evidence/T-0255/20261129-201124-tests-db.json",
+      "test": "3 test(s): packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts › SS-UC11-17 the nightly sweep reports Stripe refunds no document records, and records and creates nothing › SS-UC11-17 one report per stray document (unapproved, approved-unrecorded, cancelled, two live); none for clean or failed-only; no create, no journal; a second sweep adds nothing | packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts › SS-UC11-17 the nightly sweep reports Stripe refunds no document records, and records and creates nothing › SS-UC11-17 tenant isolation: one tenant's sweep never sees, asks Stripe about or reports another tenant's documents | packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts › SS-UC11-17 the nightly sweep reports Stripe refunds no document records, and records and creates nothing › SS-UC11-17 the report handler repeats the read-only look: a permanent HELD_AT_STRIPE error while the stray is there, success once a person recorded it",
+      "commit": "747b69047c51-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T20:11:24.532Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-28",
+      "file": ".agent/evidence/T-0255/20261129-201124-tests-db.json",
+      "test": "4 test(s): packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts › SS-UC11-28 T-0253 the nightly sweep finds recorded Stripe refunds that Stripe failed without a webhook › SS-UC11-28 AC-1 a paid document whose Stripe refund failed at Stripe (no failure row) is reported once; the handler reverses it once (GP-053) from Stripe’s own event; a second run changes nothing | packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts › SS-UC11-28 T-0253 the nightly sweep finds recorded Stripe refunds that Stripe failed without a webhook › SS-UC11-28 AC-2 a paid document whose Stripe refund is live is not reported; nothing is created at Stripe and nothing changes | packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts › SS-UC11-28 security review r14 L4: the webhook and the sweep reverse a failure once, in either order › SS-UC11-28 L4 webhook first: the sweep finds nothing and a stale report does nothing | packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts › SS-UC11-28 security review r14 L4: the webhook and the sweep reverse a failure once, in either order › SS-UC11-28 L4 sweep first: the late webhook is refund_duplicate and changes nothing",
+      "commit": "747b69047c51-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T20:11:24.532Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-29",
+      "file": ".agent/evidence/T-0255/20261129-201124-tests-db.json",
+      "test": "4 test(s): packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts › SS-UC11-29 T-0253 a failure the sweep cannot reverse stays a Sync issue and changes nothing › SS-UC11-29 no event listed any more: the handler fails permanently (FAILURE_EVENT_GONE) naming the document, and records nothing | packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts › SS-UC11-29 T-0253 a failure the sweep cannot reverse stays a Sync issue and changes nothing › SS-UC11-29 an AR-locked period: the handler fails permanently (REFUND_FAILURE_NOT_POSTED) and writes nothing; once the period is open the retry reverses once | packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts › SS-UC11-29 security review r14 L4: a listed event that is not this tenant’s, or of the other mode, is never used › SS-UC11-29 L4 another tenant in the event metadata: FAILURE_EVENT_GONE, nothing written | packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts › SS-UC11-29 security review r14 L4: a listed event that is not this tenant’s, or of the other mode, is never used › SS-UC11-29 L4 a live-mode event on a test-mode deployment: refused (livemode_mismatch), nothing written",
+      "commit": "747b69047c51-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T20:11:24.532Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-09",
+      "file": ".agent/evidence/T-0255/20261129-201131-tests-api-db.json",
+      "test": "7 test(s): apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-09 approving a Stripe refund: step-up, SoD, sent once, GP-006 Stripe variant › SS-UC11-09 a stepped-up Approver approves a Stripe refund: Stripe is called once, GP-006 (Stripe) posts, a repeat replays | apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-09 approving a Stripe refund: step-up, SoD, sent once, GP-006 Stripe variant › SS-UC11-09 approving a Stripe refund without a fresh step-up is 401 step_up_required (300 s); a bank refund needs none | apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-09 approving a Stripe refund: step-up, SoD, sent once, GP-006 Stripe variant › SS-UC11-09 the person who requested a Stripe refund is refused its approval (SOD_REFUND_SELF_APPROVAL), even stepped up | apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-09 approving a Stripe refund: step-up, SoD, sent once, GP-006 Stripe variant › SS-UC11-09 another tenant's Stripe refund is 404; a Stripe refund with no Stripe payment behind it is 422 NO_STRIPE_PAYMENT | apps/api/src/ar/refunds-stripe.db.test.ts › Security review r8: a Stripe success that cannot be posted, and step-up the handler re-checks › SS-UC11-09 F3 the handler refuses a Stripe refund whose step-up was not verified, even when the route condition saw none | apps/api/src/ar/refunds-stripe.db.test.ts › RQ-0165 Q1: the step-up condition fails closed, and an API token never approves a Stripe refund › SS-UC11-09 RQ-0165 test 2: an error thrown by the step-up condition fails the request: no approval, no event, no Stripe call, nothing posted | apps/api/src/ar/refunds-stripe.db.test.ts › RQ-0165 Q1: the step-up condition fails closed, and an API token never approves a Stripe refund › SS-UC11-09 RQ-0165 test 4: an API token holding ar.refund.approve cannot approve a Stripe refund: 401 step_up_required, no Stripe call",
+      "commit": "747b69047c51-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T20:11:31.059Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-10",
+      "file": ".agent/evidence/T-0255/20261129-201131-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-10 a Stripe refund that cannot be sent at approval is retried, never posted twice › SS-UC11-10 Stripe unreachable: the approval and its outbox event commit, nothing is posted, the answer says it will be retried | apps/api/src/ar/refunds-stripe.db.test.ts › Security review r8: a Stripe success that cannot be posted, and step-up the handler re-checks › SS-UC11-10 F1 the posting fails after Stripe accepted: the answer is failed SENT_NOT_POSTED with the Stripe refund id, nothing is posted",
+      "commit": "747b69047c51-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T20:11:31.059Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-11",
+      "file": ".agent/evidence/T-0255/20261129-201131-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-11 T-0190: cancel a Stripe refund that Stripe refused permanently › SS-UC11-11 a refused Stripe refund shows failed after a reload, the clerk cancels it (a repeat replays) and its credit is freed | apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-11 T-0190: cancel a Stripe refund that Stripe refused permanently › SS-UC11-11 a sent (paid) Stripe refund is 422 NOT_CANCELLABLE; another tenant's is 404; a malformed id is 400",
+      "commit": "747b69047c51-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T20:11:31.059Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-12",
+      "file": ".agent/evidence/T-0255/20261129-201131-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ar/refunds-stripe.db.test.ts › T-0189 a Stripe refund older than 23 hours: check at Stripe, record once, or resend after a second person (ADR-0091) › SS-UC11-12 stripe-check records a refund Stripe holds for an expired send once, dated the Stripe refund date; an AR Clerk cannot check",
+      "commit": "747b69047c51-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T20:11:31.059Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-13",
+      "file": ".agent/evidence/T-0255/20261129-201131-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ar/refunds-stripe.db.test.ts › T-0189 a Stripe refund older than 23 hours: check at Stripe, record once, or resend after a second person (ADR-0091) › SS-UC11-13 nothing at Stripe: one person asks a resend, the same person cannot confirm, a stale step-up is refused, a second person confirms and it is sent once with a new key | apps/api/src/ar/refunds-stripe.db.test.ts › Security review r10 L3: confirming a resend sends money, so an API token never confirms it › SS-UC11-13 an API token holding ar.refund.approve cannot confirm a Stripe refund resend: 401 step_up_required, no Stripe call, nothing confirmed",
+      "commit": "747b69047c51-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T20:11:31.059Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-16",
+      "file": ".agent/evidence/T-0255/20261129-201131-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ar/refunds-stripe.db.test.ts › T-0189 a Stripe refund older than 23 hours: check at Stripe, record once, or resend after a second person (ADR-0091) › SS-UC11-16 the GET view shows a waiting resend: who asked (id and name), when and why; none before it is asked",
+      "commit": "747b69047c51-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T20:11:31.059Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-22",
+      "file": ".agent/evidence/T-0255/20261129-201131-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-22 T-0229: a sent Stripe refund that Stripe fails afterwards (ADR-0112, GP-053) › SS-UC11-22 the signed refund.updated reverses it once (a redelivery is a duplicate) and the refund view shows it cancelled, failed at Stripe",
+      "commit": "747b69047c51-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T20:11:31.059Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-26",
+      "file": ".agent/evidence/T-0255/20261129-201131-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-26 T-0255: no bank refund of a withdrawn Stripe request until Stripe was asked again › SS-UC11-26 after a withdrawal the bank request is 409 AWAITING_STRIPE_CHECK and nothing is stored; once the re-check completed it is 201 | apps/api/src/ar/refunds-stripe.db.test.ts › SS-UC11-26 T-0255: no bank refund of a withdrawn Stripe request until Stripe was asked again › SS-UC11-26 security review r14 L2: releasing the hold needs a note; the bank refund shows who released it; the releaser cannot approve it, another approver can (audited)",
+      "commit": "747b69047c51-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T20:11:31.059Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-25",
+      "file": ".agent/evidence/T-0255/20261129-201131-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/sync/sync-issues.db.test.ts › SS-PLAT-25 Sync issues API › SS-PLAT-25 GET /sync-issues lists the open issues with error, attempts and payload reference | apps/api/src/sync/sync-issues.db.test.ts › SS-PLAT-25 Sync issues API › SS-PLAT-25 GET /sync-issues/:id shows the payload; another tenant gets 404 | apps/api/src/sync/sync-issues.db.test.ts › SS-PLAT-25 Sync issues API › SS-PLAT-25 POST /sync-issues/:id/retry re-queues the delivery once and is audited",
+      "commit": "747b69047c51-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T20:11:31.059Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-91",
+      "file": ".agent/evidence/T-0255/20261129-201131-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/sync/sync-issues.db.test.ts › SS-PLAT-91 Sync issues API: ignore, refusals, permissions › SS-PLAT-91 POST /sync-issues/:id/ignore parks an issue with a note | apps/api/src/sync/sync-issues.db.test.ts › SS-PLAT-91 Sync issues API: ignore, refusals, permissions › SS-PLAT-91 a resolved issue can be neither retried nor ignored (409) | apps/api/src/sync/sync-issues.db.test.ts › SS-PLAT-91 Sync issues API: ignore, refusals, permissions › SS-PLAT-91 the Auditor may read but not act; a clerk may not read; no session is 401",
+      "commit": "747b69047c51-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T20:11:31.059Z",
+      "result": "passed"
     }
   ]
 }

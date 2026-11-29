@@ -117,7 +117,9 @@ export type StripeRefundErrorCode =
    * T-0253 (RQ-0195): Stripe reports a recorded refund failed or canceled, but no longer lists
    * the event that says so (List Events keeps 30 days), so it cannot be reversed automatically.
    */
-  | 'FAILURE_EVENT_GONE';
+  | 'FAILURE_EVENT_GONE'
+  /** Security review r14 M1: a read-only Stripe check ran on a worker without a Stripe key. */
+  | 'STRIPE_NOT_CONFIGURED';
 
 export class StripeRefundError extends Error {
   readonly code: StripeRefundErrorCode;

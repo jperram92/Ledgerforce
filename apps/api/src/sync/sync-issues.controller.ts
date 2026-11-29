@@ -22,6 +22,7 @@ import {
   type SyncIssue,
   type SyncIssueStatus,
 } from '@ledgerforce/outbox';
+import { STRIPE_REFUND_UNRECORDED } from '@ledgerforce/ar';
 import { Authz } from '../authz/authz.ts';
 import { RequirePermission } from '../authz/permission.decorator.ts';
 import { AuditTrail, TenantTx } from '../tenancy/tenant-tx.ts';
@@ -177,6 +178,22 @@ export class SyncIssuesController {
     const note = (body as Record<string, unknown> | null | undefined)?.note;
     if (note !== undefined && note !== null && (typeof note !== 'string' || note.length > 500)) {
       throw new BadRequestException({ error: 'invalid_note' });
+    }
+    // Security review r14 L2 (ADR-0113 addendum): ignoring a Stripe re-check report releases a
+    // hold on the customer's bank refunds, so it needs a note saying why (the hold itself is only
+    // released by an issue ignored with a non-empty note).
+    const current = await getSyncIssue(this.tx.get(), id);
+    if (!current) throw notFound();
+    if (
+      current.topic === STRIPE_REFUND_UNRECORDED &&
+      current.status === 'open' &&
+      (typeof note !== 'string' || note.trim() === '')
+    ) {
+      throw new BadRequestException({
+        error: 'note_required',
+        message:
+          "ignoring this issue releases the hold on the customer's bank refunds: say what you checked (for example in the Stripe Dashboard) and why no bank refund would pay the customer twice",
+      });
     }
     const issue = await ignoreSyncIssue(
       this.tx.get(),

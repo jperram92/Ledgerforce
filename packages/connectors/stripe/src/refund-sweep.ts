@@ -213,7 +213,19 @@ interface UnrecordedEvent {
 }
 
 /** The report's handler (ADR-0103): read-only; fails permanently while the stray is there. */
-export function stripeRefundUnrecordedHandler(deps: { client: StripeClient }): {
+/**
+ * Security review r14 M1: the worker registers the read-only checks even without a Stripe key, so
+ * a report never completes unanswered (which would hold a customer's bank refunds for good). Without
+ * a client the check fails permanently: the dead letter is a Sync issue a person retries once the
+ * key is set, or ignores with a note.
+ */
+const notConfigured = () =>
+  new StripeRefundError(
+    'STRIPE_NOT_CONFIGURED',
+    'LedgerForce could not ask Stripe: the worker has no Stripe key (LF_STRIPE_SECRET_KEY). Set the key and retry this issue, or check the refund in the Stripe Dashboard and ignore this issue with a note saying what you found.',
+  );
+
+export function stripeRefundUnrecordedHandler(deps: { client: StripeClient | null }): {
   readonly name: string;
   readonly topics: readonly string[];
   handle(trx: Trx, event: UnrecordedEvent): Promise<void>;
@@ -223,6 +235,7 @@ export function stripeRefundUnrecordedHandler(deps: { client: StripeClient }): {
     topics: [STRIPE_REFUND_UNRECORDED],
     async handle(trx, event) {
       if (!event.companyId) throw new StripeRefundError('INVALID_REFUND', 'event has no company');
+      if (!deps.client) throw notConfigured();
       const found = await findUnrecordedStripeRefund(trx, deps.client, {
         companyId: event.companyId,
         refundId: event.aggregateId,
@@ -399,7 +412,7 @@ export function failureEventGoneMessage(u: UnseenStripeRefundFailure): string {
  * once the period is open reverses), or when the event does not match the record.
  */
 export function stripeRefundFailureUnseenHandler(deps: {
-  client: StripeClient;
+  client: StripeClient | null;
   outbox: DocumentOutbox;
   posting?: PostOptions;
 }): {
@@ -413,7 +426,9 @@ export function stripeRefundFailureUnseenHandler(deps: {
     async handle(trx, event) {
       if (!event.companyId) throw new StripeRefundError('INVALID_REFUND', 'event has no company');
       const companyId = event.companyId.toLowerCase();
-      const found = await findUnseenStripeRefundFailure(trx, deps.client, {
+      const client = deps.client;
+      if (!client) throw notConfigured();
+      const found = await findUnseenStripeRefundFailure(trx, client, {
         companyId,
         refundId: event.aggregateId,
       });
@@ -421,7 +436,7 @@ export function stripeRefundFailureUnseenHandler(deps: {
       const tenant = (
         await sql<{ t: string }>`SELECT current_setting('app.tenant_id') AS t`.execute(trx)
       ).rows[0]?.t;
-      const candidates = await deps.client.listRefundEvents(found.stripeRefundId, found.created);
+      const candidates = await client.listRefundEvents(found.stripeRefundId, found.created);
       const usable = candidates
         .filter((e) => isRefundEventType(e.type))
         .map((e) => ({ e, facts: refundFactsOf(e) }))
@@ -444,7 +459,7 @@ export function stripeRefundFailureUnseenHandler(deps: {
       const facts = usable.facts as RefundFacts;
       try {
         const out = await processRefundEvent(trx, ev, facts, {
-          mode: deps.client.mode,
+          mode: client.mode,
           outbox: deps.outbox,
           ...(deps.posting ? { posting: deps.posting } : {}),
         });

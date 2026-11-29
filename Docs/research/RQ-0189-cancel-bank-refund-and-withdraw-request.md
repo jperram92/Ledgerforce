@@ -158,3 +158,34 @@ Conclusion (ADR-0113):
 3. A new *Stripe* request is not held by this guard: its approval's lookup lists every live
    refund of the party's cancelled documents (r10 M1(c)); the remaining seconds-long overlap
    needs a second person and a step-up within those seconds and is accepted.
+
+## Addendum B — security review r14 of T-0255: who may release the hold, and how (2026-11-29)
+
+Security review r14 (L2) found that one person with `sync.issues.manage` (Owner, Finance Admin,
+Accountant) can release a customer's bank-refund hold by ignoring the re-check's Sync issue, with
+an optional note, and that the bank refund's approver is not told. Question: require a note,
+`ar.refund.approve`, a step-up, or a second person?
+
+| # | Source | Accessed | Kind | What it says |
+|---|---|---|---|---|
+| S17 | SAP Learning, "Releasing Blocked Invoices" (https://learning.sap.com/courses/invoice-verification-in-sap-s-4hana/releasing-blocked-invoices-1), via web search summary | 2026-11-29 | comparable commercial | A blocked invoice is released per blocking reason; authorization object M_RECH_SPG limits which blocking reasons a user may delete, and display-only M_RECH_EKG prevents an overall release. The block is a separate step from paying. |
+| S18 | SAP KBA 2145211 (https://userapps.support.sap.com/sap/support/knowledge/en/2145211), via web search summary | 2026-11-29 | vendor note | A missing authorization check in the release transaction let users without access release invoices: release rights are a known weak point. |
+| S19 | Design §6.5 (maker-checker for money out), ADR-0074 (refund approval by another person) | 2026-11-29 | design | Money leaves only after a second person approves; the approver must see what they approve. |
+
+Findings:
+
+1. The release is a decision about money out ("no bank refund would pay twice"), so it must say
+   why: a non-empty note is required to ignore an issue of the re-check topic (API 400
+   `note_required`), and an issue ignored without a note does not release the hold (the module
+   reads the note, so a direct call cannot bypass it).
+2. Requiring `ar.refund.approve` to release would exclude the Accountant, the role that
+   reconciles Stripe, and would let one Approver both release and approve. Comparable systems put
+   the control on the release *reason* (S17) and keep payment approval a separate step. A step-up
+   adds nothing at release time, because no money moves then.
+3. The double-pay risk sits at the bank refund's approval. So the approval view and its audit row
+   show every release of the customer's holds in the last 30 days (who, when, note), and whoever
+   released one may not approve that customer's bank refund (SOD_HOLD_RELEASE_SELF_APPROVAL,
+   403). The approver is then a second person who sees the release.
+
+Conclusion: note required (API and module), releases shown on the bank refund view and audit row,
+releaser excluded from approving (DL-1028); no extra permission and no step-up for the release.

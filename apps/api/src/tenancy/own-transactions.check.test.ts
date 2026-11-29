@@ -153,3 +153,53 @@ describe('SS-PLAT-211: the API refuses to start on a misused @OwnTransactions ro
     ).rejects.toThrow(/MutatingController\.post \(POST\)/);
   });
 });
+
+/** Security review r14 L5: a route inherited from a base class is mounted by Nest too. */
+class BaseRoutes256 {
+  @Post('inherited')
+  @OwnTransactions()
+  inherited(): string {
+    return 'inherited';
+  }
+
+  /** A getter on the prototype chain must never be run by the check. */
+  get boom(): string {
+    throw new Error('the check ran a getter');
+  }
+}
+
+@Controller('t256-child')
+@AnyMember()
+class ChildController256 extends BaseRoutes256 {
+  @Get('own')
+  @OwnTransactions()
+  own(): string {
+    return 'own';
+  }
+
+  /** An override is reported once, under the subclass, with its own method. */
+  @Put('inherited')
+  @OwnTransactions()
+  override inherited(): string {
+    return 'overridden';
+  }
+
+  get alsoBoom(): string {
+    throw new Error('the check ran a getter');
+  }
+}
+
+@Controller('t256-child2')
+@AnyMember()
+class OnlyInheritsController256 extends BaseRoutes256 {}
+
+describe('SS-PLAT-211 security review r14 L5: inherited routes are checked, getters never run', () => {
+  it('SS-PLAT-211 L5 a misused route inherited from a base class is named; an override once; getters are not invoked', () => {
+    expect(ownTransactionsMisuse([OnlyInheritsController256])).toEqual([
+      'OnlyInheritsController256.inherited (POST)',
+    ]);
+    expect(ownTransactionsMisuse([ChildController256])).toEqual([
+      'ChildController256.inherited (PUT)',
+    ]);
+  });
+});

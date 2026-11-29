@@ -12,14 +12,7 @@ import { allowPrivateMailHostsFromEnv, mailboxOAuthConfigFromEnv } from '@ledger
 import { createDb, databaseUrlFromEnv } from '@ledgerforce/db';
 import { PdfRenderer } from '@ledgerforce/documents';
 import { invoiceEmailHandler, reminderEmailHandler, SmtpSender } from '@ledgerforce/email';
-import {
-  StripeClient,
-  stripeRefundFailedHandler,
-  stripeRefundFailureNotPostableHandler,
-  stripeRefundSendHandler,
-  stripeRefundFailureUnseenHandler,
-  stripeRefundUnrecordedHandler,
-} from '@ledgerforce/connector-stripe';
+import { StripeClient } from '@ledgerforce/connector-stripe';
 import { enqueue, HandlerRegistry, ledgerOutbox, runtimeBossOptions } from '@ledgerforce/outbox';
 import { kmsFromEnv } from '@ledgerforce/shared/crypto';
 import { sql } from 'kysely';
@@ -29,7 +22,7 @@ import { startReminderWorker } from './daily-jobs.ts';
 import { startInboxPollWorker } from './inbox-poll-jobs.ts';
 import { startOutboxWorker } from './outbox-worker.ts';
 import { startSecurityNoticeWorker } from './security-notices.ts';
-import { startStripeRefundSweepWorker } from './stripe-refund-sweep.ts';
+import { startStripeRefundSweepWorker, stripeRefundHandlers } from './stripe-refund-sweep.ts';
 import { startSyncIssueWorker } from './sync-issue-worker.ts';
 
 let url: string;
@@ -91,36 +84,25 @@ if (process.env['LF_SMTP_URL'] && process.env['LF_SMTP_FROM']) {
     'LF_SMTP_URL / LF_SMTP_FROM not set: invoice, reminder and security notice emails are not sent',
   );
 }
-// Approved Stripe refunds whose send failed at approval are retried here (T-0172, ADR-0083).
-// Without LF_STRIPE_SECRET_KEY the events wait undelivered to this handler and the gap is logged.
-// The nightly sweep's reports of Stripe refunds no document records become Sync issues through
-// a read-only handler (T-0208, ADR-0103).
-// A Stripe refund that failed after it was recorded (T-0229, ADR-0112) becomes a Sync issue through
-// a read-only handler that calls nothing at Stripe, so it is registered with or without a key.
-registry.register(stripeRefundFailedHandler());
-// Review r13 M2: a failure whose reversal the engine refused becomes a Sync issue (read-only).
-registry.register(stripeRefundFailureNotPostableHandler());
+// Stripe refunds (security review r14 M1, ADR-0113). The read-only checks and notices are
+// registered with or without LF_STRIPE_SECRET_KEY: a recorded refund that failed (T-0229), a
+// refused reversal (review r13 M2), the nightly sweep's reports and the re-check after a withdrawal
+// (T-0208, T-0255), and the failure sweep (T-0253). Without the key the checks fail permanently
+// (STRIPE_NOT_CONFIGURED), so each report becomes a Sync issue a person retries once the key is set
+// or ignores with a note. Approved Stripe refunds whose send failed at approval are retried by the
+// send handler, which needs the key; without it those approval events are completed by the outbox
+// with no handler, so nothing is sent or retried (follow-up T-0257).
 const stripeClient = process.env['LF_STRIPE_SECRET_KEY'] ? StripeClient.fromEnv(process.env) : null;
-if (stripeClient) {
-  registry.register(
-    stripeRefundSendHandler({
-      client: stripeClient,
-      posting: { outbox: ledgerOutbox(boss) },
-    }),
-  );
-  registry.register(stripeRefundUnrecordedHandler({ client: stripeClient }));
-  // T-0253: a recorded refund Stripe failed without a webhook is reversed from Stripe's own event
-  // (GP-053, read-only at Stripe), as the webhook would have done.
-  registry.register(
-    stripeRefundFailureUnseenHandler({
-      client: stripeClient,
-      outbox: documentOutbox,
-      posting: { outbox: ledgerOutbox(boss) },
-    }),
-  );
-} else {
+for (const handler of stripeRefundHandlers({
+  client: stripeClient,
+  outbox: documentOutbox,
+  posting: { outbox: ledgerOutbox(boss) },
+})) {
+  registry.register(handler);
+}
+if (!stripeClient) {
   console.warn(
-    'LF_STRIPE_SECRET_KEY not set: approved Stripe refunds are not retried and not swept nightly',
+    'LF_STRIPE_SECRET_KEY not set: approved Stripe refunds are not retried, not swept nightly, and Stripe re-checks become Sync issues (STRIPE_NOT_CONFIGURED)',
   );
 }
 await startOutboxWorker({ boss, db, registry });

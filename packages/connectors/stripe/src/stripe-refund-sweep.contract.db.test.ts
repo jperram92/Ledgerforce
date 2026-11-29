@@ -41,7 +41,13 @@ import {
   checkStripeCustomerRefund,
   sendStripeCustomerRefund,
 } from './refund.ts';
-import { STRIPE_REFUND_FAILED } from './refund-failed.ts';
+import {
+  processRefundEvent,
+  refundFactsOf,
+  STRIPE_REFUND_FAILED,
+  type RefundEventType,
+} from './refund-failed.ts';
+import type { StripeEvent } from './webhook-signature.ts';
 import {
   STRIPE_REFUND_FAILURE_UNSEEN,
   STRIPE_REFUND_FAILURE_UNSEEN_HANDLER,
@@ -592,6 +598,108 @@ describe('SS-UC11-29 T-0253 a failure the sweep cannot reverse stays a Sync issu
     await f.inTenant((trx) => handler.handle(trx, unseenEvent(locked.refund.refundId)));
     expect(await failureRows(locked.refund.refundId)).toHaveLength(1);
     expect(await reversalsOf(locked.entryId)).toHaveLength(1);
+    expect(stub.mismatches).toEqual([]);
+  });
+});
+
+/** The failure event the fixture lists for `prefix`, filled with the run's ids (the webhook body). */
+function listedFailureEvent(prefix: string) {
+  const it = loadCassette(REFUND_FAILURE_SWEEP_FIXTURE).interactions.find(
+    (x) => x.name === `list-events-${prefix}`,
+  );
+  const body = JSON.parse(
+    JSON.stringify(it?.response.body ?? {}).replace(
+      /\{\{(\w+)\}\}/g,
+      (_m, k: string) => stub.vars[k] ?? `{{${k}}}`,
+    ),
+  ) as { data: StripeEvent[] };
+  const ev = body.data[0];
+  if (!ev) throw new Error(`no listed event for ${prefix}`);
+  return ev as StripeEvent & { type: RefundEventType };
+}
+
+/** What the signed webhook does once its signature is verified (handleStripeWebhook). */
+const webhook = (ev: StripeEvent & { type: RefundEventType }) =>
+  f.inTenant((trx) => {
+    const facts = refundFactsOf(ev);
+    if (typeof facts !== 'object') throw new Error(`not refund facts: ${facts}`);
+    return processRefundEvent(trx, ev, facts, { mode: 'test', outbox });
+  });
+
+describe('SS-UC11-28 security review r14 L4: the webhook and the sweep reverse a failure once, in either order', () => {
+  it('SS-UC11-28 L4 webhook first: the sweep finds nothing and a stale report does nothing', async () => {
+    const d = await paidStripeDoc('raceA');
+    const ev = listedFailureEvent('raceA');
+    expect(await webhook(ev)).toMatchObject({ kind: 'refund_reversed' });
+    expect(await sweepFailure(d.refund.refundId)).toEqual({ finding: null, published: false });
+    const before = await ledgerState(f);
+    await f.inTenant((trx) =>
+      stripeRefundFailureUnseenHandler({ client, outbox }).handle(
+        trx,
+        unseenEvent(d.refund.refundId),
+      ),
+    );
+    expect(await ledgerState(f)).toEqual(before);
+    expect(await failureRows(d.refund.refundId)).toHaveLength(1);
+    expect(await reversalsOf(d.entryId)).toHaveLength(1);
+  });
+
+  it('SS-UC11-28 L4 sweep first: the late webhook is refund_duplicate and changes nothing', async () => {
+    const d = await paidStripeDoc('raceB');
+    expect((await sweepFailure(d.refund.refundId)).published).toBe(true);
+    await f.inTenant((trx) =>
+      stripeRefundFailureUnseenHandler({ client, outbox }).handle(
+        trx,
+        unseenEvent(d.refund.refundId),
+      ),
+    );
+    const before = await ledgerState(f);
+    expect(await webhook(listedFailureEvent('raceB'))).toMatchObject({ kind: 'refund_duplicate' });
+    expect(await ledgerState(f)).toEqual(before);
+    expect(await failureRows(d.refund.refundId)).toHaveLength(1);
+    expect(await reversalsOf(d.entryId)).toHaveLength(1);
+  });
+});
+
+describe('SS-UC11-29 security review r14 L4: a listed event that is not this tenant’s, or of the other mode, is never used', () => {
+  it('SS-UC11-29 L4 another tenant in the event metadata: FAILURE_EVENT_GONE, nothing written', async () => {
+    Object.assign(stub.vars, { otherTenantId: other.tenantId });
+    const d = await paidStripeDoc('alien');
+    const before = await ledgerState(f);
+    const err = await f
+      .inTenant((trx) =>
+        stripeRefundFailureUnseenHandler({ client, outbox }).handle(
+          trx,
+          unseenEvent(d.refund.refundId),
+        ),
+      )
+      .then(
+        () => null,
+        (e: unknown) => e as { code?: string; retryable?: boolean },
+      );
+    expect(err).toMatchObject({ code: 'FAILURE_EVENT_GONE', retryable: false });
+    expect(await ledgerState(f)).toEqual(before);
+    expect(await failureRows(d.refund.refundId)).toEqual([]);
+  });
+
+  it('SS-UC11-29 L4 a live-mode event on a test-mode deployment: refused (livemode_mismatch), nothing written', async () => {
+    const d = await paidStripeDoc('livemode');
+    const before = await ledgerState(f);
+    const err = await f
+      .inTenant((trx) =>
+        stripeRefundFailureUnseenHandler({ client, outbox }).handle(
+          trx,
+          unseenEvent(d.refund.refundId),
+        ),
+      )
+      .then(
+        () => null,
+        (e: unknown) => e as { code?: string; retryable?: boolean; message?: string },
+      );
+    expect(err).toMatchObject({ code: 'FAILURE_EVENT_GONE', retryable: false });
+    expect(err?.message).toContain('livemode_mismatch');
+    expect(await ledgerState(f)).toEqual(before);
+    expect(await failureRows(d.refund.refundId)).toEqual([]);
     expect(stub.mismatches).toEqual([]);
   });
 });
