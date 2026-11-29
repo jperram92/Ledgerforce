@@ -5130,3 +5130,38 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: independent review r13 findings.
 - Alternatives: back-date the reversal to the reporting date in the ledger (rejected: never back-date into a locked period; the judgement is the preparer's).
 - ADR: ADR-0112 addendum · Status: accepted
+
+### DL-1050 — Cancel an unreleased payment batch: draft or partially released only, with a reason; ADR-0116 accepted
+- Date: 2026-11-29 · By: claude · Task: T-0241 · Category: security
+- Decision: `cancelPaymentBatch` and `POST /ap/payment-batches/:id/cancel` cancel a draft or partially released batch with a 1–500 character reason, once (a repeat replays the stored cancellation). Released or confirmed batches are refused `NOT_CANCELLABLE`. A cancelled batch frees its bills and refunds for the next batch, and a requested bank refund it held can then be cancelled (ADR-0107). ADR-0116 accepted under DL-0691 with RQ-0198.
+- Why: money leaves only through a released batch's bank file; every comparable system (Oracle PPR terminate, SAP F110 delete proposal, bank portals) allows withdrawing a run before its file exists and only voiding after (RQ-0198 findings 1, 3).
+- Alternatives: drop single lines from a draft batch (rejected in ADR-0107: changes the frozen total releasers approve); keep batches uncancellable (rejected: refunds and bills stay locked).
+- ADR: ADR-0116 · Status: accepted
+
+### DL-1051 — New permission ap.payment_batch.cancel (Owner, AP Clerk, Approver), step-up, no SoD rule; not Finance Admin
+- Date: 2026-11-29 · By: claude · Task: T-0241 · Category: security
+- Decision: The maker (AP Clerk) and a checker (Approver) may each cancel, as may the Owner; the Finance Admin may not. The permission is in `STEP_UP_PERMISSIONS` (fresh step-up, 300 s; never an API-token scope, mirrored in `app.token_scope_allowed`). No SoD conflict: the creator and a releaser who already signed may cancel; releases never carry over because the rebuilt batch is a new SoD subject.
+- Why: a cancel lets no money out but discards step-up releases and can stall payments (the same class as a bank-detail change request); one route takes one permission, and neither create nor release covers both people (RQ-0198 findings 3, 4).
+- Alternatives: reuse ap.payment_batch.release (rejected: the maker cannot withdraw); reuse ap.payment_batch.create (rejected: an Approver cannot reject, no step-up); give it to Finance Admin (rejected: least privilege, design §6.4); conditional step-up for partially released only (rejected: the condition is read before the batch lock, a release could slip in between).
+- ADR: ADR-0116 · Status: accepted
+
+### DL-1052 — Bank files are recorded; the database refuses a cancel once a file, a confirmation or a payment exists (review r13 I4)
+- Date: 2026-11-29 · By: claude · Task: T-0241 · Category: security
+- Decision: Migration 0092 adds `app.payment_batch_bank_file` (one row per ABA file produced, released batches only, append-only) written by `exportPaymentBatchAba`, and `app.payment_batch_cancellation` (reason, status before, release count; one per batch). `payment_batch_guard` v3 refuses `→ cancelled` without a cancellation row, or when a bank file, a posted `ap_payment` entry for the batch or a paid refund line exists; the confirmed refusal of 0054 stays first. "Any line released" means the batch reached released: releases are batch-level, and released is refused.
+- Why: today only the audit log (INSERT-only for lf_app) knows a file was produced; the refusal must not depend on today's export rule (RQ-0198 finding 2, DL-0956).
+- Alternatives: rely on "only released batches are exported" (rejected: silent if export ever widens); read the audit log (rejected: lf_app cannot SELECT it, by design).
+- ADR: ADR-0116 · Status: accepted
+
+### DL-1053 — Cancel shares the release lock; Idempotency-Key required, not stored; audited once
+- Date: 2026-11-29 · By: claude · Task: T-0241 · Category: architecture
+- Decision: The cancel takes `ap-payment-batch-release:<id>` and locks the batch row FOR UPDATE; the bank-file insert reads the batch FOR SHARE. The route requires an `Idempotency-Key` header (400 `idempotency_key_required`) but is idempotent by state, as ADR-0097/ADR-0107; the first cancel is audited with before/after; another tenant's batch is 404.
+- Why: a release and a cancel of the same batch serialise; whichever commits first wins and the other is refused by state (RQ-0198 finding 6).
+- Alternatives: store idempotency keys (rejected: state already gives the same answer; consistent with sibling cancel routes).
+- ADR: ADR-0116 · Status: accepted
+
+### DL-1054 — T-0241 ids: migration 0092 (run locally as 0089), SS-UC06-12..15, no new cards
+- Date: 2026-11-29 · By: claude · Task: T-0241 · Category: process
+- Decision: The reserved migration 0092 is numbered 0089 locally (the next free number on the base, 0088; 0089 is reserved for T-0237, the lead renumbers at merge). Success scenarios SS-UC06-12..15. ADR-0116, RQ-0198. No card from T-0263..0264 is needed.
+- Why: the migration runner needs a gapless local sequence (round-14 id rules).
+- Alternatives: none.
+- ADR: none · Status: accepted
