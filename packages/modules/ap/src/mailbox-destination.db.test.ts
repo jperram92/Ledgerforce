@@ -67,17 +67,20 @@ const rebound: MailboxLookup = () => Promise.resolve([{ address: '127.0.0.1', fa
 
 describe('SS-PLAT-207: the guarded connector on a real socket', () => {
   it('SS-PLAT-207 by default loopback is refused by IP, by localhost and by a name resolving to it; nothing connects', async () => {
-    for (const c of [
-      connectorFor('127.0.0.1', false),
-      connectorFor('localhost', false),
-      connectorFor('imap.rebind.test', false, rebound),
-    ]) {
+    for (const c of [connectorFor('127.0.0.1', false), connectorFor('localhost', false)]) {
       const err = await ImapClient.connect(c).then(
         () => null,
         (e: unknown) => e,
       );
       expect(err).toBeInstanceOf(MailboxDestinationError);
     }
+    // A name resolving to it answers like a name that does not resolve (r13 F4).
+    const named = await ImapClient.connect(connectorFor('imap.rebind.test', false, rebound)).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(named).toBeInstanceOf(ImapError);
+    expect((named as ImapError).kind).toBe('connect_failed');
     expect(connections).toBe(0);
   });
 

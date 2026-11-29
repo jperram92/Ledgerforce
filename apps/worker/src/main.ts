@@ -8,7 +8,7 @@
  * that the file is fresh.
  */
 import { writeFileSync } from 'node:fs';
-import { mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
+import { allowPrivateMailHostsFromEnv, mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
 import { createDb, databaseUrlFromEnv } from '@ledgerforce/db';
 import { PdfRenderer } from '@ledgerforce/documents';
 import { invoiceEmailHandler, reminderEmailHandler, SmtpSender } from '@ledgerforce/email';
@@ -120,8 +120,16 @@ await startSecurityNoticeWorker({ boss, db, sender });
 // passwords are sealed, so polling needs the KMS; without it no mailbox is read.
 // OAuth mailboxes (Microsoft 365, Google; ADR-0105) refresh with the install's client
 // configuration (LF_MAILBOX_OAUTH_*); without it they are recorded as connect_failed.
+// Every connection goes through the destination guard (port 993, public addresses only; ADR-0111,
+// security review r13 F2); LF_MAILBOX_ALLOW_PRIVATE_HOSTS=true (single-tenant installs) lifts it.
 const mailboxOAuth = mailboxOAuthConfigFromEnv(process.env);
-if (kms) await startInboxPollWorker({ boss, db, deps: { kms, oauth: mailboxOAuth } });
+const allowPrivateHosts = allowPrivateMailHostsFromEnv(process.env);
+if (kms)
+  await startInboxPollWorker({
+    boss,
+    db,
+    deps: { kms, oauth: mailboxOAuth, allowPrivateHosts },
+  });
 else console.warn('LF_KMS_PROVIDER not set: bills mailboxes are not polled');
 // The nightly sweep for Stripe refunds no document records, one job per tenant (T-0208): it only
 // looks and reports; it records nothing and creates nothing at Stripe.

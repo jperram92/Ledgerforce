@@ -22,6 +22,8 @@ import {
   Get,
   Headers,
   HttpCode,
+  HttpException,
+  HttpStatus,
   Inject,
   NotFoundException,
   Post,
@@ -46,17 +48,17 @@ import {
   type MailboxLookup,
   type MailboxTransport,
 } from '@ledgerforce/ap';
-import type { Database } from '@ledgerforce/db';
 import type { Kms } from '@ledgerforce/shared/crypto';
 import type { Response } from 'express';
-import { sql, type Kysely } from 'kysely';
+import { sql } from 'kysely';
 import { Authz } from '../authz/authz.ts';
 import { RequirePermission, RequireStepUp } from '../authz/permission.decorator.ts';
 import { bad, bodyOf, companyOf, requireKey, uuid } from '../settings/settings-common.ts';
 import { AuditTrail, scope, TenantTx } from '../tenancy/tenant-tx.ts';
-import { BILLS_MAILBOX, DB, KMS, MAILBOX_OAUTH, MAILGUN_INBOUND } from '../tokens.ts';
+import { BILLS_MAILBOX, KMS, MAILBOX_OAUTH, MAILGUN_INBOUND } from '../tokens.ts';
 import type { MailboxOAuthOptions } from './bills-mailbox-oauth.controller.ts';
 import type { MailgunInboundConfig } from './mailgun-inbound.controller.ts';
+import { MailboxLimits, type MailboxLimitPolicy } from './mailbox-limits.ts';
 
 /** Step-up window, as for other credential settings (ADR-0025, ADR-0105 rule 3). */
 const STEP_UP_SECONDS = 300;
@@ -68,7 +70,17 @@ export interface BillsMailboxOptions {
   /** Test hooks: name resolution and the TLS transport behind the destination guard. */
   readonly lookup?: MailboxLookup;
   readonly transport?: MailboxTransport;
+  /** Per-command timeout of Test connection (default 10 s); a test hook. */
+  readonly commandTimeoutMs?: number;
+  /** Concurrency and per-company limits (security review r13 F1, F6); defaults in mailbox-limits.ts. */
+  readonly limits?: Partial<MailboxLimitPolicy>;
 }
+
+/**
+ * The longest a Test may leave its request transaction idle (r13 F1): token refresh (15 s) plus
+ * connect and four IMAP commands at 10 s each, with margin. A backstop; the caller is bounded.
+ */
+const TEST_IDLE_TIMEOUT = '90s';
 
 const mailboxOf = (m: BillsMailboxView) => ({
   id: m.id,
@@ -98,12 +110,26 @@ export class BillsMailboxController {
     private readonly tx: TenantTx,
     private readonly audit: AuditTrail,
     private readonly authz: Authz,
-    @Inject(DB) private readonly db: Kysely<Database>,
     @Inject(KMS) private readonly kms: Kms | null,
     @Inject(MAILBOX_OAUTH) private readonly oauth: MailboxOAuthOptions | null,
     @Inject(MAILGUN_INBOUND) private readonly inbound: MailgunInboundConfig | null,
     @Inject(BILLS_MAILBOX) private readonly options: BillsMailboxOptions | null,
-  ) {}
+  ) {
+    this.limits = new MailboxLimits(options?.limits ?? {});
+  }
+
+  private readonly limits: MailboxLimits;
+
+  /** 429 with Retry-After when the company used up its minute (r13 F6). */
+  private limit(res: Response, kind: 'test' | 'save', companyId: string): void {
+    const hit = this.limits.hit(kind, companyId);
+    if (hit.allowed) return;
+    res.setHeader('Retry-After', String(hit.retryAfterSeconds));
+    throw new HttpException(
+      { error: 'rate_limited', retry_after: hit.retryAfterSeconds },
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
+  }
 
   private get allowPrivate(): boolean {
     return this.options?.allowPrivateHosts === true;
@@ -166,6 +192,7 @@ export class BillsMailboxController {
     requireKey(key);
     const b = bodyOf(body);
     const companyId = uuid(b['company_id'], 'company_id');
+    this.limit(res, 'save', companyId);
     if (b['port'] !== undefined) bad('port is not an input: the mailbox is always IMAPS on 993');
     const host = text(b, 'host').trim();
     const username = text(b, 'username');
@@ -222,9 +249,14 @@ export class BillsMailboxController {
   @Post('test')
   @HttpCode(200)
   @RequirePermission('settings.setup.manage')
-  async test(@Headers('idempotency-key') key: string | undefined, @Body() body: unknown) {
+  async test(
+    @Res({ passthrough: true }) res: Response,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: unknown,
+  ) {
     requireKey(key);
     const companyId = uuid(bodyOf(body)['company_id'], 'company_id');
+    this.limit(res, 'test', companyId);
     const trx = this.tx.get();
     await companyOf(trx, companyId);
     const active = (await listBillsMailboxes(trx, companyId)).find((m) => m.status === 'active');
@@ -235,31 +267,42 @@ export class BillsMailboxController {
       });
     }
     if (!this.kms) throw new ServiceUnavailableException({ error: 'kms_not_configured' });
-    const { rows } = await sql<{ tenant_id: string }>`
-      SELECT current_setting('app.tenant_id') AS tenant_id`.execute(trx);
-    const tenantId = rows[0]?.tenant_id ?? '';
-    const o = this.options;
-    const result = await testBillsMailbox(
-      this.db,
-      {
-        kms: this.kms,
-        oauth: this.oauth,
-        connector: (m) =>
-          guardedImapConnector(m.host, m.port, {
-            allowPrivate: this.allowPrivate,
-            ...(o?.lookup ? { lookup: o.lookup } : {}),
-            ...(o?.transport ? { transport: o.transport } : {}),
-          }),
-      },
-      { tenantId, mailboxId: active.id },
-    );
-    if (result === null) {
-      throw new NotFoundException({
-        error: 'NO_MAILBOX',
-        message: 'the company has no active bills mailbox',
-      });
+    // Security review r13 F1: a Test keeps this request's one connection while it talks to the
+    // mail server and asks the pool for no other; at most a few run at once, one per company.
+    const release = this.limits.startTest(companyId);
+    if (!release) {
+      throw new HttpException({ error: 'test_in_progress' }, HttpStatus.TOO_MANY_REQUESTS);
     }
-    return { mailbox_id: active.id, result };
+    try {
+      await sql`SELECT set_config('idle_in_transaction_session_timeout', ${TEST_IDLE_TIMEOUT}, true)`.execute(
+        trx,
+      );
+      const o = this.options;
+      const result = await testBillsMailbox(
+        trx,
+        {
+          kms: this.kms,
+          oauth: this.oauth,
+          connector: (m) =>
+            guardedImapConnector(m.host, m.port, {
+              allowPrivate: this.allowPrivate,
+              ...(o?.lookup ? { lookup: o.lookup } : {}),
+              ...(o?.transport ? { transport: o.transport } : {}),
+            }),
+          ...(o?.commandTimeoutMs ? { commandTimeoutMs: o.commandTimeoutMs } : {}),
+        },
+        active.id,
+      );
+      if (result === null) {
+        throw new NotFoundException({
+          error: 'NO_MAILBOX',
+          message: 'the company has no active bills mailbox',
+        });
+      }
+      return { mailbox_id: active.id, result };
+    } finally {
+      release();
+    }
   }
 
   @Post('inbound-address/rotate')

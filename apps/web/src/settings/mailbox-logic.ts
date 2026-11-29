@@ -21,7 +21,8 @@ export function mailboxTitle(m: BillsMailbox): string {
 
 /** What a failure class means and what to do; shared by the poll status and Test connection. */
 const CLASS_TEXT: Record<string, string> = {
-  connect_failed: 'LedgerForce could not reach the mail server. Check the server name.',
+  connect_failed:
+    'LedgerForce could not reach the mail server. Check the server name: it must be the server’s public name.',
   tls_failed:
     'The mail server’s security certificate could not be verified, so LedgerForce did not send the password.',
   auth_failed: 'The mail server refused the user name or password.',

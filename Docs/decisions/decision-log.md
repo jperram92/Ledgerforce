@@ -5130,6 +5130,47 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: independent review r13 findings.
 - Alternatives: back-date the reversal to the reporting date in the ledger (rejected: never back-date into a locked period; the judgement is the preparer's).
 - ADR: ADR-0112 addendum · Status: accepted
+### DL-0997 — Test connection uses only its request's connection, bounded in number, with a pool timeout (r13 F1)
+- Date: 2026-11-29 · By: claude · Task: T-0237 · Category: security
+- Decision: `testBillsMailbox` takes the request transaction and does load, decrypt and refresh-token re-seal on it (re-seal inside a savepoint; a failure is flagged and the request still commits). At most 2 Tests per API process and 1 per company run at once (429 `test_in_progress`); the transaction sets `idle_in_transaction_session_timeout` 90 s; IMAP commands time out after 10 s; the API pool gets `connectionTimeoutMillis` 10 s. `@OwnTransactions` is not extended to this POST.
+- Why: security review r13 F1 — each Test held connection A and waited for B with no pool timeout, so ten parallel Tests froze the API. One connection per Test removes the deadlock; the cap bounds idle connections; the pool timeout turns any future exhaustion into errors instead of a hang. Keeping ADR-0108's guard read-only avoids a deliberate exception that T-0256's start-up checks would have to carve out.
+- Alternatives: `@OwnTransactions` on a POST (needs the ADR-0108 guard relaxed for a mutating route and its own audit row); committing mid-handler (the interceptor owns the transaction).
+- ADR: ADR-0111 (addendum) · Status: accepted
+
+### DL-0998 — The poller connects through the destination guard now; a refusal is stored as connect_failed (r13 F2)
+- Date: 2026-11-29 · By: claude · Task: T-0237 · Category: security
+- Decision: `pollBillsMailbox`'s default connector is `guardedImapConnector` with `allowPrivateHosts` (worker reads `LF_MAILBOX_ALLOW_PRIVATE_HOSTS` with the shared `allowPrivateMailHostsFromEnv`, as the API does); `ImapConnectRefusal` is recorded as the existing `connect_failed`. T-0251 keeps the migration for a stored `host_not_allowed`. Supersedes DL-0994's "poller guard later" part.
+- Why: the stored `last_error` gave a five-minute open/closed/filtered probe of internal hosts through names (nip.io, rebinding). No migration needed for the stop-gap.
+- Alternatives: wait for T-0251 (leaves the probe open until then).
+- ADR: ADR-0111 (addendum) · Status: accepted
+
+### DL-0999 — Per-company limits on Test connection and mailbox saves (r13 F6)
+- Date: 2026-11-29 · By: claude · Task: T-0237 · Category: security
+- Decision: 6 Tests and 6 saves per company per fixed minute, in process (`MailboxLimits`, bounded key map), 429 `rate_limited` with `Retry-After`; counted before any work. Configurable only through `createApi` options (tests).
+- Why: the global 300/min/IP write limit let a manager use the deployment's address to guess passwords at third-party IMAP servers (PUT inside a step-up window, then Test), risking the deployment's IP reputation.
+- Alternatives: count only `auth_failed` results (more state for little gain); a database-backed limiter (one API process in the compose MVP, as ADR-0054).
+- ADR: ADR-0111 (addendum) · Status: accepted
+
+### DL-1015 — IPv6 public only inside 2000::/3; a name resolving to a non-public address answers like an unresolvable one (r13 F3, F4, F5)
+- Date: 2026-11-29 · By: claude · Task: T-0237 · Category: security
+- Decision: `isPublicAddress` treats IPv6 as public only inside global unicast 2000::/3 minus the listed blocks (3fff::/20 added); mapped and NAT64 are still judged by their IPv4. With the install switch off, a name with any non-public address throws `ImapError('connect_failed')` — the same class and message as NXDOMAIN; `host_not_allowed` stays for typed IP literals, localhost and other ports.
+- Why: `::127.0.0.1`, `::ffff:0:7f00:1`, `3fff::1`, `5f00::1` were judged public; the distinct class let a manager enumerate split-horizon internal names. An allowlist also covers future IANA reservations.
+- Alternatives: keep the blocklist and add ::/96 and ::ffff:0:0:0/96 (misses future reservations); accept the name oracle as a residual (the review allowed it, but the fix is cheap and the UI explains "use the public name").
+- ADR: ADR-0111 (addendum) · Status: accepted
+
+### DL-1016 — The private-hosts switch is documented as single-tenant only; constant-time password replay compare (r13 F7, F8)
+- Date: 2026-11-29 · By: claude · Task: T-0237 · Category: security
+- Decision: `Docs/ops/install.md` and the ADR-0111 addendum say `LF_MAILBOX_ALLOW_PRIVATE_HOSTS=true` is for single-tenant / self-hosted installs only and must be set for api and worker; `sameBillsMailbox` compares SHA-256 digests with `timingSafeEqual`. No migration (0088 unused); no new SS ids (SS-PLAT-207 covers the fixes).
+- Why: review findings F7 and F8 (informational).
+- Alternatives: none.
+- ADR: ADR-0111 (addendum) · Status: accepted
+
+### DL-1060 — T-0237 security re-review passed; low follow-ups become T-0265
+- Date: 2026-11-29 · By: claude · Task: T-0237 · Category: security
+- Decision: The re-review of the T-0237 fixes passed F1–F8 (one pool connection on every Test path, caps released on every exit, fast failure on a full pool, guarded poller, IPv6 public only in 2000::/3, no internal-name oracle). Its new low findings (rate-limit key not tenant-scoped; re-sealed token lost if the request rolls back; per-process cap shareable by one tenant) become card T-0265. ADR-0111's independent-review condition (DL-0691) is met.
+- Why: none blocks; each needs its own test.
+- Alternatives: fix inside T-0237 (rejected: it passed review and is merged).
+- ADR: ADR-0111 · Status: accepted
 
 ### DL-1030 — T-0256 success scenarios SS-PLAT-210..213
 - Date: 2026-11-29 · By: claude · Task: T-0256 · Category: process

@@ -9,6 +9,7 @@
 import { duplexPair } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import {
+  allowPrivateMailHostsFromEnv,
   guardedImapConnector,
   IMAP_TLS_PORT,
   isPublicAddress,
@@ -71,6 +72,18 @@ describe('SS-PLAT-207: which addresses are public', () => {
     'fe80::1',
     'fec0::1',
     'ff02::1',
+    // Security review r13 F3/F5: IPv4-compatible (::/96), IPv4-translated (::ffff:0:0:0/96) and
+    // anything outside global unicast 2000::/3 (e.g. 3fff::/20 RFC 9637, 5f00::/16 RFC 9602).
+    '::127.0.0.1',
+    '::7f00:1',
+    '::a00:1',
+    '::a9fe:a9fe',
+    '::ffff:0:7f00:1',
+    '::ffff:0:a9fe:a9fe',
+    '3fff::1',
+    '5f00::1',
+    '4000::1',
+    'e000::1',
   ])('SS-PLAT-207 %s is not public', (ip) => {
     expect(isPublicAddress(ip)).toBe(false);
   });
@@ -156,15 +169,8 @@ describe('SS-PLAT-207: resolving a destination', () => {
     ).resolves.toBe('52.97.0.1');
   });
 
-  it('SS-PLAT-207 any non-public address refuses the name (host_not_allowed)', async () => {
-    for (const h of [
-      'intranet.harbour.example',
-      'mixed.harbour.example',
-      'metadata.harbour.example',
-      'mapped.harbour.example',
-      'localhost',
-      '127.0.0.1',
-    ]) {
+  it('SS-PLAT-207 a typed localhost or non-public IP literal is refused (host_not_allowed)', async () => {
+    for (const h of ['localhost', '127.0.0.1', '::a9fe:a9fe']) {
       const e = await resolveMailboxDestination(h, { allowPrivate: false, lookup }).then(
         () => null,
         (x: unknown) => x,
@@ -172,6 +178,31 @@ describe('SS-PLAT-207: resolving a destination', () => {
       expect(e, h).toBeInstanceOf(MailboxDestinationError);
       expect((e as MailboxDestinationError).kind).toBe('host_not_allowed');
       expect((e as Error).message).not.toContain(h);
+    }
+  });
+
+  it('SS-PLAT-207 a name with any non-public address is refused exactly like a name that does not resolve (r13 F4)', async () => {
+    const unknown = await resolveMailboxDestination('nowhere.harbour.example', {
+      allowPrivate: false,
+      lookup,
+    }).then(
+      () => null,
+      (x: unknown) => x,
+    );
+    for (const h of [
+      'intranet.harbour.example',
+      'mixed.harbour.example',
+      'metadata.harbour.example',
+      'mapped.harbour.example',
+    ]) {
+      const e = await resolveMailboxDestination(h, { allowPrivate: false, lookup }).then(
+        () => null,
+        (x: unknown) => x,
+      );
+      expect(e, h).toBeInstanceOf(ImapError);
+      expect(e).toEqual(unknown);
+      expect((e as ImapError).kind).toBe('connect_failed');
+      expect((e as Error).message).toBe((unknown as Error).message);
     }
   });
 
@@ -240,8 +271,24 @@ describe('SS-PLAT-207: the guarded connector', () => {
         () => null,
         (x: unknown) => x,
       );
-      expect(e, `${host}:${String(port)}`).toBeInstanceOf(MailboxDestinationError);
+      expect(e, `${host}:${String(port)}`).toBeInstanceOf(
+        host === 'intranet.harbour.example' ? ImapError : MailboxDestinationError,
+      );
     }
     expect(used).toBe(0);
+  });
+});
+
+describe('SS-PLAT-207: the install switch from the environment (API and worker alike)', () => {
+  it('SS-PLAT-207 only true or false; unset is false', () => {
+    expect(allowPrivateMailHostsFromEnv({})).toBe(false);
+    expect(allowPrivateMailHostsFromEnv({ LF_MAILBOX_ALLOW_PRIVATE_HOSTS: '' })).toBe(false);
+    expect(allowPrivateMailHostsFromEnv({ LF_MAILBOX_ALLOW_PRIVATE_HOSTS: 'false' })).toBe(false);
+    expect(allowPrivateMailHostsFromEnv({ LF_MAILBOX_ALLOW_PRIVATE_HOSTS: 'true' })).toBe(true);
+    for (const bad of ['1', 'yes', 'TRUE ', 'on']) {
+      expect(() => allowPrivateMailHostsFromEnv({ LF_MAILBOX_ALLOW_PRIVATE_HOSTS: bad })).toThrow(
+        /LF_MAILBOX_ALLOW_PRIVATE_HOSTS must be true or false/,
+      );
+    }
   });
 });

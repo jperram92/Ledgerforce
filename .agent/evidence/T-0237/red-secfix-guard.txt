@@ -1,0 +1,90 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf
+
+ ❯ |unit| packages/modules/ap/src/mailbox-destination.test.ts (76 tests | 13 failed) 36ms
+     × SS-PLAT-207 ::127.0.0.1 is not public 8ms
+     × SS-PLAT-207 ::7f00:1 is not public 1ms
+     × SS-PLAT-207 ::a00:1 is not public 1ms
+     × SS-PLAT-207 ::a9fe:a9fe is not public 2ms
+     × SS-PLAT-207 ::ffff:0:7f00:1 is not public 1ms
+     × SS-PLAT-207 ::ffff:0:a9fe:a9fe is not public 0ms
+     × SS-PLAT-207 3fff::1 is not public 1ms
+     × SS-PLAT-207 5f00::1 is not public 0ms
+     × SS-PLAT-207 4000::1 is not public 1ms
+     × SS-PLAT-207 e000::1 is not public 0ms
+     × SS-PLAT-207 a typed localhost or non-public IP literal is refused (host_not_allowed) 1ms
+     × SS-PLAT-207 a name with any non-public address is refused exactly like a name that does not resolve (r13 F4) 2ms
+     × SS-PLAT-207 refuses any other port and a refused host before the transport is used 1ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 13 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/ap/src/mailbox-destination.test.ts > SS-PLAT-207: which addresses are public > SS-PLAT-207 ::127.0.0.1 is not public
+ FAIL  |unit| packages/modules/ap/src/mailbox-destination.test.ts > SS-PLAT-207: which addresses are public > SS-PLAT-207 ::7f00:1 is not public
+ FAIL  |unit| packages/modules/ap/src/mailbox-destination.test.ts > SS-PLAT-207: which addresses are public > SS-PLAT-207 ::a00:1 is not public
+ FAIL  |unit| packages/modules/ap/src/mailbox-destination.test.ts > SS-PLAT-207: which addresses are public > SS-PLAT-207 ::a9fe:a9fe is not public
+ FAIL  |unit| packages/modules/ap/src/mailbox-destination.test.ts > SS-PLAT-207: which addresses are public > SS-PLAT-207 ::ffff:0:7f00:1 is not public
+ FAIL  |unit| packages/modules/ap/src/mailbox-destination.test.ts > SS-PLAT-207: which addresses are public > SS-PLAT-207 ::ffff:0:a9fe:a9fe is not public
+ FAIL  |unit| packages/modules/ap/src/mailbox-destination.test.ts > SS-PLAT-207: which addresses are public > SS-PLAT-207 3fff::1 is not public
+ FAIL  |unit| packages/modules/ap/src/mailbox-destination.test.ts > SS-PLAT-207: which addresses are public > SS-PLAT-207 5f00::1 is not public
+ FAIL  |unit| packages/modules/ap/src/mailbox-destination.test.ts > SS-PLAT-207: which addresses are public > SS-PLAT-207 4000::1 is not public
+ FAIL  |unit| packages/modules/ap/src/mailbox-destination.test.ts > SS-PLAT-207: which addresses are public > SS-PLAT-207 e000::1 is not public
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ packages/modules/ap/src/mailbox-destination.test.ts:87:33
+     85|     'e000::1',
+     86|   ])('SS-PLAT-207 %s is not public', (ip) => {
+     87|     expect(isPublicAddress(ip)).toBe(false);
+       |                                 ^
+     88|   });
+     89|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/13]⎯
+
+ FAIL  |unit| packages/modules/ap/src/mailbox-destination.test.ts > SS-PLAT-207: resolving a destination > SS-PLAT-207 a typed localhost or non-public IP literal is refused (host_not_allowed)
+AssertionError: ::a9fe:a9fe: expected null to be an instance of MailboxDestinationError
+ ❯ packages/modules/ap/src/mailbox-destination.test.ts:177:20
+    175|         (x: unknown) => x,
+    176|       );
+    177|       expect(e, h).toBeInstanceOf(MailboxDestinationError);
+       |                    ^
+    178|       expect((e as MailboxDestinationError).kind).toBe('host_not_allow…
+    179|       expect((e as Error).message).not.toContain(h);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/13]⎯
+
+ FAIL  |unit| packages/modules/ap/src/mailbox-destination.test.ts > SS-PLAT-207: resolving a destination > SS-PLAT-207 a name with any non-public address is refused exactly like a name that does not resolve (r13 F4)
+AssertionError: intranet.harbour.example: expected MailboxDestinationError: the mail server … { kind: '…' } to be an instance of ImapError
+ ❯ packages/modules/ap/src/mailbox-destination.test.ts:201:20
+    199|         (x: unknown) => x,
+    200|       );
+    201|       expect(e, h).toBeInstanceOf(ImapError);
+       |                    ^
+    202|       expect(e).toEqual(unknown);
+    203|       expect((e as ImapError).kind).toBe('connect_failed');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/13]⎯
+
+ FAIL  |unit| packages/modules/ap/src/mailbox-destination.test.ts > SS-PLAT-207: the guarded connector > SS-PLAT-207 refuses any other port and a refused host before the transport is used
+AssertionError: intranet.harbour.example:993: expected MailboxDestinationError: the mail server … { kind: '…' } to be an instance of ImapError
+ ❯ packages/modules/ap/src/mailbox-destination.test.ts:273:44
+    271|         (x: unknown) => x,
+    272|       );
+    273|       expect(e, `${host}:${String(port)}`).toBeInstanceOf(
+       |                                            ^
+    274|         host === 'intranet.harbour.example' ? ImapError : MailboxDesti…
+    275|       );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/13]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  13 failed | 63 passed (76)
+   Start at  03:23:51
+   Duration  326ms (transform 77ms, setup 0ms, import 114ms, tests 36ms, environment 0ms)
+
