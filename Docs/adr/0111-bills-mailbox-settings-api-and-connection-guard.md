@@ -122,3 +122,43 @@ the ADR-0099 review said needs a permission and step-up.
 ## Links
 
 RQ-0193, RQ-0177, RQ-0187, ADR-0018, ADR-0025, ADR-0095, ADR-0099, ADR-0105, DL-0990..DL-0996.
+
+## Addendum 2026-11-29 — security review r13 fixes (status unchanged)
+
+The independent security review r13 failed T-0237 on one High availability finding (F1) and
+listed Medium/Low gaps. Changes, decided under DL-0691 (DL-0997..DL-0999, DL-1015..DL-1016):
+
+1. **F1 — Test connection cannot exhaust the pool.** `testBillsMailbox(trx, …)` now does every
+   database step (load, decrypt, re-seal of a rotated refresh token) on the request's own
+   transaction: one connection per Test, never a second one requested while the first is held.
+   A failed re-seal rolls back to a savepoint and sets `secret_rotation_failed_at`, so the
+   request still commits. The request's transaction sets
+   `idle_in_transaction_session_timeout = 90s` as a backstop; IMAP commands time out after 10 s.
+   At most **2 Tests run at once per API process and 1 per company**; beyond that 429
+   `test_in_progress`. The API pool has `connectionTimeoutMillis` 10 s, so an exhausted pool
+   answers an error instead of hanging. `@OwnTransactions` (ADR-0108) was not extended to this
+   POST: that guard stays read-only (T-0256 adds start-up checks for it) and the bounded
+   single-connection design needs no exception (DL-0997).
+2. **F6 — per-company limits.** 6 Tests and 6 mailbox saves per company per minute (fixed
+   window, in process like ADR-0054), 429 `rate_limited` + `Retry-After` (DL-0999).
+3. **F2 — the poller is guarded now.** `pollBillsMailbox`'s default connector is the
+   destination guard (`allowPrivateHosts` from `LF_MAILBOX_ALLOW_PRIVATE_HOSTS`, read by the
+   worker as by the API); a refusal is stored as `connect_failed` until T-0251 adds the stored
+   class `host_not_allowed`. Rule 3 of the decision above is superseded by this item (DL-0998).
+4. **F3/F5 — IPv6 is public only inside 2000::/3** (minus the listed blocks and 3fff::/20), so
+   IPv4-compatible `::/96`, IPv4-translated `::ffff:0:0:0/96`, `5f00::/16` and future
+   reservations are refused (DL-1015).
+5. **F4 — no internal-name oracle.** When the install switch is off, a name that resolves to a
+   non-public address answers `connect_failed` exactly like a name that does not resolve;
+   `host_not_allowed` remains only for what the administrator typed (a non-public IP literal,
+   localhost, another port) (DL-1015).
+6. **F7 — the install switch is for single-tenant / self-hosted installs only**: on a shared
+   install it gives every tenant reach into the internal network on port 993
+   (`Docs/ops/install.md`) (DL-1016).
+7. **F8** — the replay comparison of passwords is constant-time over SHA-256 digests (DL-1016).
+
+Validation added: `mailbox-destination.test.ts` (new IPv6 cases, uniform refusal, env switch),
+`mailbox-destination.db.test.ts`, `inbox-mailbox-guard.db.test.ts` (poller refuses loopback
+before any socket), `apps/api/src/ap/mailbox-limits.test.ts`, and in `bills-mailbox.db.test.ts`
+six parallel Tests against a stalled server on a 3-connection pool (2 run, 4 get 429, `/health`
+and GET answer within 1 s) and the per-company limits. No migration.

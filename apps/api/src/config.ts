@@ -18,7 +18,7 @@ import {
   type ReadFile,
 } from '@ledgerforce/db';
 import { readFileSync } from 'node:fs';
-import { mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
+import { allowPrivateMailHostsFromEnv, mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
 import type { MailboxOAuthOptions } from './ap/bills-mailbox-oauth.controller.ts';
 import type { ApiOptions } from './app.ts';
 import { DEFAULT_RATE_LIMITS } from './security/rate-limit.ts';
@@ -113,10 +113,11 @@ export function apiOptionsFromEnv(
  * install setting, never a tenant one. Only `true` or `false`.
  */
 function allowPrivateMailHosts(env: Env): boolean {
-  const raw = env['LF_MAILBOX_ALLOW_PRIVATE_HOSTS'];
-  if (raw === undefined || raw === '' || raw === 'false') return false;
-  if (raw === 'true') return true;
-  throw new ConfigError('LF_MAILBOX_ALLOW_PRIVATE_HOSTS must be true or false');
+  try {
+    return allowPrivateMailHostsFromEnv(env);
+  } catch (e) {
+    throw new ConfigError((e as Error).message);
+  }
 }
 
 /**

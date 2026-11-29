@@ -129,6 +129,14 @@ After the Owner's first sign-in, setup refuses to reissue.
     `/webhooks/mailgun/messages.mime` persist for more than about 15 minutes. Mailgun keeps
     retrying for about 8 hours and then drops the message, so a sustained alert means supplier
     bills are at risk; check the client addresses in the log and block or allow-list.
+- **Bills mailbox (IMAP)** (T-0237, ADR-0111): the API's "Test connection" and the worker's
+  poller connect to a company's mail server only on port 993 and only at public addresses (a
+  name that resolves to a private, loopback or reserved address is refused like a name that does
+  not exist). `LF_MAILBOX_ALLOW_PRIVATE_HOSTS=true` (set it for both `api` and `worker`) lifts the
+  address check so an on-premises mail server works. **Use it only on a single-tenant or
+  self-hosted install**: on an install shared by several organisations it lets every one of them
+  reach your internal network on port 993. Test connection is limited to 2 at once per API
+  process, 1 per company, and 6 Tests and 6 mailbox saves per company per minute (429 beyond).
 - **Reachability**: the api container must reach `LF_PUBLIC_URL` (it fetches the OIDC discovery
   document from it). With public DNS this works through your reverse proxy; check with
   `docker compose … exec api node -e "fetch(process.env.LF_PUBLIC_URL+'/realms/ledgerforce').then(r=>console.log(r.status))"`.

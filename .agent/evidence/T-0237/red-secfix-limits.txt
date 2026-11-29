@@ -1,0 +1,25 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf
+
+ ❯ |api-unit| apps/api/src/ap/mailbox-limits.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-unit| apps/api/src/ap/mailbox-limits.test.ts [ apps/api/src/ap/mailbox-limits.test.ts ]
+Error: Cannot find module './mailbox-limits.js' imported from /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf/apps/api/src/ap/mailbox-limits.test.ts
+ ❯ apps/api/src/ap/mailbox-limits.test.ts:7:1
+      5|  */
+      6| import { describe, expect, it } from 'vitest';
+      7| import { MailboxLimits } from './mailbox-limits.ts';
+       | ^
+      8|
+      9| describe('SS-PLAT-207: Test connection concurrency', () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  03:27:20
+   Duration  202ms (transform 28ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

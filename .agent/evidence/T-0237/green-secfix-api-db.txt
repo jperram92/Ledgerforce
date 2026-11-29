@@ -1,0 +1,15 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:33203
+ ✓ |api-db| apps/api/src/ap/bills-mailbox.db.test.ts (16 tests) 3403ms
+     ✓ SS-PLAT-206 saving needs settings.setup.manage, a fresh step-up, an Idempotency-Key and valid input  301ms
+     ✓ SS-PLAT-207 twice poolSize parallel Tests on a stalled server: at most 2 run (1 per company), the rest are 429, the API keeps answering  1523ms
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  11:04:10
+   Duration  41.08s (transform 16.21s, setup 0ms, import 36.29s, tests 3.40s, environment 0ms)
+
+JSON report written to /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf/.agent/evidence/T-0237/20261129-110410-tests-api-db.json
+record-tests: 3 scenario(s) → .agent/evidence/T-0237/20261129-110410-tests-api-db.json: SS-PLAT-206=passed, SS-PLAT-207=passed, SS-PLAT-208=passed
