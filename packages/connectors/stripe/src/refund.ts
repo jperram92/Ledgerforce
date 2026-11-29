@@ -108,7 +108,9 @@ export type StripeRefundErrorCode =
   /** T-0208 (ADR-0103): the nightly sweep found a live Stripe refund no document records. */
   | 'HELD_AT_STRIPE'
   /** T-0229 (ADR-0112): Stripe failed or canceled a refund after it was recorded (Sync issue). */
-  | 'REFUND_FAILED_AT_STRIPE';
+  | 'REFUND_FAILED_AT_STRIPE'
+  /** T-0229 review r13 M2: the engine refused a failed refund's reversal (Sync issue). */
+  | 'REFUND_FAILURE_NOT_POSTED';
 
 export class StripeRefundError extends Error {
   readonly code: StripeRefundErrorCode;
@@ -199,7 +201,13 @@ async function stripeRefundTarget(
                    w.amount - coalesce((
                      SELECT sum(r.amount) FROM app.stripe_refund r
                       WHERE r.company_id = cn.company_id
-                        AND r.payment_intent_id = w.payment_intent_id), 0) AS refundable
+                        AND r.payment_intent_id = w.payment_intent_id
+                        -- T-0229 review r13 M1: a refund Stripe failed or canceled gave nothing
+                        -- back to the customer (Stripe's amount_refunded excludes it too).
+                        AND NOT EXISTS (
+                          SELECT 1 FROM app.stripe_refund_failure x
+                           WHERE x.tenant_id = r.tenant_id AND x.company_id = r.company_id
+                             AND x.stripe_refund_id = r.stripe_refund_id)), 0) AS refundable
               FROM app.credit_note cn
               JOIN app.subledger_entry s
                 ON s.company_id = cn.company_id AND s.entry_id = cn.entry_id

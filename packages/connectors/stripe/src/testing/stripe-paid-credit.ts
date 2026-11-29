@@ -35,6 +35,11 @@ export async function seedStripePaidCredit(
     readonly partyId: string;
     /** The Stripe clearing GL account (GP-003, GP-006 Stripe variant). */
     readonly clearingAccountId: string;
+    /**
+     * Ex-GST amount credited on the invoice line (default 200.00 → a 220.00 credit); 1250.00
+     * credits the whole 1,375.00 payment (T-0229 review r13 M1).
+     */
+    readonly creditLineAmount?: string;
   },
 ): Promise<StripePaidCredit> {
   const pi = `pi_${randomBytes(10).toString('hex')}`;
@@ -104,7 +109,7 @@ export async function seedStripePaidCredit(
       id: randomUUID(),
       issueDate: '2026-11-20',
       reasonCode: 'scope_reduction',
-      lines: [{ invoiceLineNo: 1, amount: '200.00' }],
+      lines: [{ invoiceLineNo: 1, amount: o.creditLineAmount ?? '200.00' }],
     });
     const posted = await approveCreditNote(trx, {
       companyId: f.companyId,

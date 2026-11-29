@@ -192,10 +192,44 @@ export function parsePostings(markdown: string): GoldenEntry[] {
   });
 }
 
+const isReversalType = (t: string | undefined) =>
+  sourceClassOf(storedSourceType(t ?? '')) === 'reversal';
+
+/** Per-table source types of an entry (as approvedTables assigns them). */
+const tableTypes = (e: GoldenEntry) => {
+  const types = TABLE_SOURCE_TYPES[e.id] ?? e.sourceTypes;
+  return e.tables.map((_, i) => (types.length === e.tables.length ? types[i] : types[0]));
+};
+
+/**
+ * T-0229 review r13 L6: a `reversal_of_id = GP-NNN` declaration is never silently ignored. The
+ * declaring entry must hold at least one reversal-class table, and the original it names must
+ * have exactly one non-reversal table (the journal replayReversal posts and reverses).
+ */
+export function checkReversalDeclarations(entries: readonly GoldenEntry[]): void {
+  for (const e of entries.filter((x) => x.reversalOf && x.status === 'approved')) {
+    if (!tableTypes(e).some(isReversalType)) {
+      throw new Error(
+        `${e.id} declares reversal_of_id = ${String(e.reversalOf)} but has no reversal table`,
+      );
+    }
+    const original = entries.find((x) => x.id === e.reversalOf);
+    const plainTables = original
+      ? tableTypes(original).filter((t) => !isReversalType(t)).length
+      : 0;
+    if (plainTables !== 1) {
+      throw new Error(
+        `${e.id} reverses ${String(e.reversalOf)}, which has ${String(plainTables)} non-reversal tables (exactly one is needed)`,
+      );
+    }
+  }
+}
+
 /** Approved journals, one per table. Refuses any Draft entry; skips superseded ones. */
 export function approvedTables(entries: readonly GoldenEntry[]): GoldenJournal[] {
   const drafts = entries.filter((e) => e.status === 'draft').map((e) => e.id);
   if (drafts.length > 0) throw new GoldenDraftError(drafts);
+  checkReversalDeclarations(entries);
   const out: GoldenJournal[] = [];
   for (const e of entries.filter((x) => x.status === 'approved')) {
     const types = TABLE_SOURCE_TYPES[e.id] ?? e.sourceTypes;
