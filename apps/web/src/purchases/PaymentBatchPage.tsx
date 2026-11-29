@@ -12,6 +12,12 @@
  * audits (T-0056), saved as a file and never shown, since it holds the full account numbers. The
  * action follows the same rules as the release: hidden without ap.payment_batch.release, a
  * step-up answer shows the prompt, and refusals (including separation-of-duties) are explained.
+ *
+ * Before it is released, a batch can be cancelled with a reason (T-0241, ADR-0116, SS-UC06-15) by
+ * holders of ap.payment_batch.cancel (the AP Clerk who builds batches, an Approver, the Owner).
+ * The API asks for a fresh step-up and refuses once a bank file exists or money is recorded as
+ * gone; the screen shows the step-up prompt (keeping the typed reason) and explains refusals. A
+ * cancelled batch shows who cancelled it, when and why.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -27,12 +33,15 @@ import {
   accountLabel,
   bankFileRefusalWords,
   BATCH_STATUS_WORD,
+  cancelOutlook,
+  cancelRefusalWords,
   exclusionText,
   refusalWords,
   releaseOutlook,
   releaseProgress,
   sodWords,
   STEP_UP_WHY_BANK_FILE,
+  STEP_UP_WHY_CANCEL,
   STEP_UP_WHY_RELEASE,
 } from './payments-logic.ts';
 import { isStepUp, StepUpPrompt, useMutationFailureRouting } from './StepUpPrompt.tsx';
@@ -104,6 +113,7 @@ function BatchView({
         Total <Money value={batch.total} />
       </p>
       <Release batch={batch} companyId={companyId} can={can} />
+      <CancelBatch batch={batch} companyId={companyId} can={can} />
       <BankFile batch={batch} companyId={companyId} can={can} />
 
       <Region heading="Payments in this batch">
@@ -287,6 +297,153 @@ function Release({
       {action}
     </Region>
   );
+}
+
+const reasonKey = (batchId: string) => `lf:batch-cancel-reason:${batchId}`;
+
+function readReason(batchId: string): string {
+  try {
+    return sessionStorage.getItem(reasonKey(batchId)) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function keepReason(batchId: string, reason: string | null): void {
+  try {
+    if (reason === null) sessionStorage.removeItem(reasonKey(batchId));
+    else sessionStorage.setItem(reasonKey(batchId), reason);
+  } catch {
+    // Storage blocked: the reason is typed again after the step-up.
+  }
+}
+
+function CancelBatch({
+  batch,
+  companyId,
+  can,
+}: {
+  batch: Batch;
+  companyId: string;
+  can: (p: string) => boolean;
+}) {
+  const { payments } = useServices();
+  const queryClient = useQueryClient();
+  const reasonId = useId();
+  const helpId = useId();
+  const [reason, setReason] = useState(() => readReason(batch.id));
+  const [key] = useState(() => crypto.randomUUID());
+  const [prompting, setPrompting] = useState(false);
+  const cancel = useMutation({
+    mutationFn: () => payments.cancel(companyId, batch.id, reason, key),
+    onSuccess: async () => {
+      keepReason(batch.id, null);
+      await queryClient.invalidateQueries({ queryKey: ['ap', 'payment-batch', batch.id] });
+      await queryClient.invalidateQueries({ queryKey: ['ap', 'payment-batches'] });
+    },
+    onError: (e) => setPrompting(isStepUp(e)),
+  });
+  useMutationFailureRouting(cancel.error);
+  const outlook = cancelOutlook(batch, can);
+
+  let body: ReactNode;
+  if (outlook === 'cancelled') {
+    const c = batch.cancellation;
+    body = (
+      <>
+        {cancel.isSuccess ? (
+          <p role="status" className="admin-note">
+            You cancelled {batch.batch_no}. Its bills and refunds go into the next payment batch.
+          </p>
+        ) : null}
+        <p className="admin-note">
+          {c
+            ? `Cancelled by ${c.cancelled_by_name ?? 'someone no longer listed'}, ${timeLabel(c.cancelled_at)}. Reason: ${c.reason}`
+            : 'This batch was cancelled.'}
+        </p>
+        {c && c.release_count > 0 ? (
+          <p className="admin-note">
+            {c.release_count === 1
+              ? 'The release given before it was cancelled no longer counts.'
+              : `The ${String(c.release_count)} releases given before it was cancelled no longer count.`}
+          </p>
+        ) : null}
+        <p className="admin-note">
+          Nothing was paid from this batch. Its bills and refunds go into the next batch, and a
+          refund it held can now be cancelled.
+        </p>
+      </>
+    );
+  } else if (outlook === 'too_late')
+    body = (
+      <p className="admin-note">
+        A released batch can no longer be cancelled: its bank file may already be with the bank. If
+        a payment has to be stopped, contact your bank.
+      </p>
+    );
+  else if (outlook === 'not_allowed')
+    body = (
+      <p className="admin-note">
+        The AP Clerk, an Approver or the Owner can cancel a batch before it is released. You can see
+        this batch but not cancel it.
+      </p>
+    );
+  else if (prompting && isStepUp(cancel.error))
+    body = (
+      <StepUpPrompt
+        error={cancel.error}
+        why={STEP_UP_WHY_CANCEL}
+        onLeave={() => keepReason(batch.id, reason)}
+        onCancel={() => {
+          setPrompting(false);
+          cancel.reset();
+        }}
+      />
+    );
+  else
+    body = (
+      <form
+        className="gl-actions-col"
+        onSubmit={(e) => {
+          e.preventDefault();
+          cancel.mutate();
+        }}
+      >
+        <div className="field">
+          <label htmlFor={reasonId}>Why you are cancelling it</label>
+          <p id={helpId} className="admin-note">
+            Cancelling pays nothing.{' '}
+            {batch.releases.length > 0 ? 'The release already given no longer counts, and ' : ''}
+            its bills and refunds go into the next batch, which needs its own releases.
+          </p>
+          <textarea
+            id={reasonId}
+            aria-describedby={helpId}
+            required
+            maxLength={500}
+            rows={2}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </div>
+        <div className="gl-actions">
+          <button
+            type="submit"
+            className="secondary"
+            disabled={cancel.isPending || reason.trim() === ''}
+          >
+            Cancel payment batch
+          </button>
+        </div>
+        {cancel.isError && !isStepUp(cancel.error) ? (
+          <p className="refusal" role="alert">
+            {cancelRefusalWords(cancel.error)}
+          </p>
+        ) : null}
+      </form>
+    );
+
+  return <Region heading="Cancel this batch">{body}</Region>;
 }
 
 /** Hands the browser the file to save; the bytes are never read or shown here. */

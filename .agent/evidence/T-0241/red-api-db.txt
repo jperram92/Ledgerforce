@@ -1,0 +1,78 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-af1f65188017aab07
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:46673
+ ❯ |api-db| apps/api/src/ap/payment-batch-cancel.db.test.ts (3 tests | 3 failed) 2536ms
+     × SS-UC06-14 the AP Clerk cancels its own draft batch; a repeat replays; audited once; the batch view shows the cancellation 168ms
+     × SS-UC06-14 a releaser cancels a batch another releaser partly released; the release is kept as history 179ms
+     × SS-UC06-14 needs ap.payment_batch.cancel (Finance Admin and Auditor 403), a fresh step-up, an Idempotency-Key and a reason; released 422; another tenant 404 76ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ap/payment-batch-cancel.db.test.ts > SS-UC06-14: the cancel route (permission, step-up, Idempotency-Key, audit, tenant) > SS-UC06-14 the AP Clerk cancels its own draft batch; a repeat replays; audited once; the batch view shows the cancellation
+AssertionError: expected { …(14) } to match object { status: 'draft', …(2) }
+(13 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "bank_file_count": 0,
+-   "cancellation": null,
+    "status": "draft",
+  }
+
+ ❯ apps/api/src/ap/payment-batch-cancel.db.test.ts:148:31
+    146|     const id = await build('2026-11-02');
+    147|     const live = await call('GET', `/ap/payment-batches/${id}?${q()}`,…
+    148|     expect(await live.json()).toMatchObject({ status: 'draft', cancell…
+       |                               ^
+    149|
+    150|     const key = randomUUID();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |api-db| apps/api/src/ap/payment-batch-cancel.db.test.ts > SS-UC06-14: the cancel route (permission, step-up, Idempotency-Key, audit, tenant) > SS-UC06-14 a releaser cancels a batch another releaser partly released; the release is kept as history
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/ap/payment-batch-cancel.db.test.ts:189:23
+    187|     expect(await r.json()).toMatchObject({ status: 'partially_released…
+    188|     const ok = await cancel(id, 'releaserB', { reason: 'Rejected: dupl…
+    189|     expect(ok.status).toBe(200);
+       |                       ^
+    190|     expect(await ok.json()).toMatchObject({
+    191|       status: 'cancelled',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |api-db| apps/api/src/ap/payment-batch-cancel.db.test.ts > SS-UC06-14: the cancel route (permission, step-up, Idempotency-Key, audit, tenant) > SS-UC06-14 needs ap.payment_batch.cancel (Finance Admin and Auditor 403), a fresh step-up, an Idempotency-Key and a reason; released 422; another tenant 404
+AssertionError: financeAdmin: expected 404 to be 403 // Object.is equality
+
+- Expected
++ Received
+
+- 403
++ 404
+
+ ❯ apps/api/src/ap/payment-batch-cancel.db.test.ts:212:34
+    210|     for (const who of ['financeAdmin', 'auditor']) {
+    211|       const denied = await cancel(id, who);
+    212|       expect(denied.status, who).toBe(403);
+       |                                  ^
+    213|       expect(await denied.json()).toEqual({
+    214|         error: 'forbidden',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  11:20:42
+   Duration  7.23s (transform 2.29s, setup 0ms, import 3.72s, tests 2.54s, environment 0ms)
+

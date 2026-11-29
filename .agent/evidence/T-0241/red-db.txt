@@ -1,0 +1,151 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-af1f65188017aab07
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:46343
+ ❯ |db| packages/modules/ap/src/payment-batch-cancel.db.test.ts (7 tests | 7 failed) 1800ms
+     × SS-UC06-12 a draft batch is cancelled with a reason; a repeat replays; its bill goes into the next batch and its refund can be cancelled 175ms
+     × SS-UC06-12 a partially released batch is cancelled by a releaser; the release stays as history and does not carry over; its refund goes into the next batch 126ms
+     × SS-UC06-12 a blank or over-long reason, or a batch of another company, is refused with nothing written 36ms
+     × SS-UC06-13 a released batch (and its bank file) and a confirmed batch are refused NOT_CANCELLABLE; the database refuses the raw moves 37ms
+     × SS-UC06-13 a bank file is recorded only for a released batch; an unreleased batch with a recorded bank file (a widened export path) is never cancelled 50ms
+     × SS-UC06-13 the database refuses a cancel without its cancellation row 42ms
+     × SS-UC06-13 a release and a cancel racing: the cancel waits for the release and is then refused 350ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ap/src/payment-batch-cancel.db.test.ts > SS-UC06-12: an unreleased payment batch is cancelled once and frees its bills and refunds > SS-UC06-12 a draft batch is cancelled with a reason; a repeat replays; its bill goes into the next batch and its refund can be cancelled
+AssertionError: expected undefined to be null
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/modules/ap/src/payment-batch-cancel.db.test.ts:205:28
+    203|     expect(b.payments.map((x) => x.billId)).toEqual([bill]);
+    204|     expect(b.refunds.map((x) => x.refundId)).toEqual([refundId]);
+    205|     expect(b.cancellation).toBeNull();
+       |                            ^
+    206|     // While the draft batch pays it, the refund cannot be cancelled (…
+    207|     const held = await refusal(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |db| packages/modules/ap/src/payment-batch-cancel.db.test.ts > SS-UC06-12: an unreleased payment batch is cancelled once and frees its bills and refunds > SS-UC06-12 a partially released batch is cancelled by a releaser; the release stays as history and does not carry over; its refund goes into the next batch
+TypeError: cancelPaymentBatch is not a function
+ ❯ packages/modules/ap/src/payment-batch-cancel.db.test.ts:166:5
+    164| const cancel = (batchId: string, reason = 'Supplier asked to hold the …
+    165|   f.inTenant((trx) =>
+    166|     cancelPaymentBatch(trx, { companyId: f.companyId, batchId, reason,…
+       |     ^
+    167|   );
+    168|
+ ❯ packages/db/src/tenant.ts:34:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ap/src/payment-batch-cancel.db.test.ts:261:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |db| packages/modules/ap/src/payment-batch-cancel.db.test.ts > SS-UC06-12: an unreleased payment batch is cancelled once and frees its bills and refunds > SS-UC06-12 a blank or over-long reason, or a batch of another company, is refused with nothing written
+AssertionError: expected undefined to be 'INVALID_BATCH' // Object.is equality
+
+- Expected:
+"INVALID_BATCH"
+
++ Received:
+undefined
+
+ ❯ packages/modules/ap/src/payment-batch-cancel.db.test.ts:280:61
+    278|     await p.postBill(s, 'CR-1', '40.00', '2026-11-06');
+    279|     const b = await build('2026-11-06');
+    280|     expect((await refusal(cancel(b.batchId, '   ')))?.code).toBe('INVA…
+       |                                                             ^
+    281|     expect((await refusal(cancel(b.batchId, 'x'.repeat(501))))?.code).…
+    282|     expect((await refusal(cancel(randomUUID())))?.code).toBe('INVALID_…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |db| packages/modules/ap/src/payment-batch-cancel.db.test.ts > SS-UC06-13: a batch money can still leave from, or has left from, is never cancelled > SS-UC06-13 a released batch (and its bank file) and a confirmed batch are refused NOT_CANCELLABLE; the database refuses the raw moves
+AssertionError: expected undefined to be 'NOT_CANCELLABLE' // Object.is equality
+
+- Expected:
+"NOT_CANCELLABLE"
+
++ Received:
+undefined
+
+ ❯ packages/modules/ap/src/payment-batch-cancel.db.test.ts:299:21
+    297|     await release(b.batchId, releaser);
+    298|     const e = await refusal(cancel(b.batchId));
+    299|     expect(e?.code).toBe('NOT_CANCELLABLE');
+       |                     ^
+    300|     expect(e?.message).toContain(b.batchNo);
+    301|     expect(e?.message).toMatch(/released/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |db| packages/modules/ap/src/payment-batch-cancel.db.test.ts > SS-UC06-13: a batch money can still leave from, or has left from, is never cancelled > SS-UC06-13 a bank file is recorded only for a released batch; an unreleased batch with a recorded bank file (a widened export path) is never cancelled
+AssertionError: expected 'error: relation "app.payment_batch_ba…' to match /only a released payment batch has a b…/
+
+- Expected:
+/only a released payment batch has a bank file/
+
++ Received:
+"error: relation \"app.payment_batch_bank_file\" does not exist"
+
+ ❯ packages/modules/ap/src/payment-batch-cancel.db.test.ts:352:7
+    350|                       (company_id, batch_id, format, file_name, paymen…
+    351|                     VALUES (${f.companyId}::uuid, ${b.batchId}::uuid, …
+    352|     ).toMatch(/only a released payment batch has a bank file/);
+       |       ^
+    353|     // Simulate a file produced by a future path that bypassed that ru…
+    354|     const admin = await f.admin.connect();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |db| packages/modules/ap/src/payment-batch-cancel.db.test.ts > SS-UC06-13: a batch money can still leave from, or has left from, is never cancelled > SS-UC06-13 the database refuses a cancel without its cancellation row
+AssertionError: expected 'ok' to match /needs a recorded cancellation/
+
+- Expected:
+/needs a recorded cancellation/
+
++ Received:
+"ok"
+
+ ❯ packages/modules/ap/src/payment-batch-cancel.db.test.ts:387:7
+    385|     expect(
+    386|       await raw(sql`UPDATE app.payment_batch SET status = 'cancelled' …
+    387|     ).toMatch(/needs a recorded cancellation/);
+       |       ^
+    388|     expect((await read(b.batchId)).status).toBe('draft');
+    389|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |db| packages/modules/ap/src/payment-batch-cancel.db.test.ts > SS-UC06-13: a batch money can still leave from, or has left from, is never cancelled > SS-UC06-13 a release and a cancel racing: the cancel waits for the release and is then refused
+AssertionError: expected undefined to be 'NOT_CANCELLABLE' // Object.is equality
+
+- Expected:
+"NOT_CANCELLABLE"
+
++ Received:
+undefined
+
+ ❯ packages/modules/ap/src/payment-batch-cancel.db.test.ts:414:38
+    412|     commit();
+    413|     expect((await releasing).status).toBe('released');
+    414|     expect((await cancelling)?.code).toBe('NOT_CANCELLABLE');
+       |                                      ^
+    415|     expect(await cancellationRows(b.batchId)).toBe(0);
+    416|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed (7)
+   Start at  11:13:42
+   Duration  4.04s (transform 765ms, setup 0ms, import 1.33s, tests 1.80s, environment 0ms)
+

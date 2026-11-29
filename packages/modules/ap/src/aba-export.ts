@@ -1,7 +1,7 @@
 /**
  * ABA (Cemtex) file for a released supplier payment batch (T-0056, UC-06 step 3, design §5.7,
- * RQ-0006, DL-0292). Read-only: nothing is posted or changed here (the payments post on bank
- * confirmation, T-0057).
+ * RQ-0006, DL-0292). Nothing is posted here (the payments post on bank confirmation, T-0057);
+ * the only write is the record that a file was produced (below).
  *
  * Only a released batch is exported. The funding account is the company bank account bound to the
  * batch's GL account (app.bank_account, T-0058), which must carry the APCA user id, ABA user name
@@ -12,6 +12,9 @@
  * writer, never altered. Transaction code 50; no self-balancing record (RQ-0006 defaults).
  * Customer refunds in the batch (T-0055, DL-0305) follow the bills, to the customer's recorded
  * bank account, with the refund number as the lodgement reference.
+ *
+ * Each file produced is recorded in app.payment_batch_bank_file (T-0241, ADR-0116, migration
+ * 0089): once a batch has a bank file it can never be cancelled, whatever its status.
  */
 import { revealCompanyBankAccountNumber } from '@ledgerforce/bank';
 import { AbaFormatError, toBecs, writeAba } from '@ledgerforce/connector-aba';
@@ -47,7 +50,7 @@ export interface AbaExport {
 export async function exportPaymentBatchAba(
   trx: Transaction<Database>,
   kms: Kms,
-  c: { companyId: string; batchId: string },
+  c: { companyId: string; batchId: string; exportedBy?: string },
 ): Promise<AbaExport> {
   const batch = await getPaymentBatch(trx, c.companyId, c.batchId).catch((e: unknown) => {
     if (e instanceof PaymentBatchError) throw new AbaExportError('INVALID_BATCH', e.message);
@@ -133,10 +136,23 @@ export async function exportPaymentBatchAba(
     if (e instanceof AbaFormatError) throw new AbaExportError('INVALID_ABA_DATA', e.message);
     throw e;
   }
+  const fileName = `${batch.batchNo.replace(/[^A-Za-z0-9._-]/g, '_')}-${batch.paymentDate.replace(/-/g, '')}.aba`;
+  await trx
+    .insertInto('app.payment_batch_bank_file')
+    .values({
+      company_id: c.companyId.toLowerCase(),
+      batch_id: batch.batchId,
+      format: 'aba',
+      file_name: fileName,
+      payment_count: lines.length,
+      total: batch.total,
+      exported_by: c.exportedBy ?? null,
+    })
+    .execute();
   return {
     batchId: batch.batchId,
     batchNo: batch.batchNo,
-    fileName: `${batch.batchNo.replace(/[^A-Za-z0-9._-]/g, '_')}-${batch.paymentDate.replace(/-/g, '')}.aba`,
+    fileName,
     content,
     paymentCount: lines.length,
     total: batch.total,

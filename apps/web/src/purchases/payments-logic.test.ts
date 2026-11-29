@@ -3,6 +3,8 @@ import {
   abaFileName,
   accountLabel,
   bankFileRefusalWords,
+  cancelOutlook,
+  cancelRefusalWords,
   exclusionText,
   refusalWords,
   releaseOutlook,
@@ -115,5 +117,35 @@ describe('bank file words [T-0154]', () => {
       ),
     ).toMatch(/^You created this batch\./);
     expect(bankFileRefusalWords(new Error('offline'))).toMatch(/did not answer/);
+  });
+});
+
+describe('cancelling an unreleased payment batch [T-0241]', () => {
+  it('SS-UC06-15 offers Cancel only for a draft or partially released batch, to holders of ap.payment_batch.cancel', () => {
+    const yes = () => true;
+    const no = () => false;
+    expect(cancelOutlook({ status: 'draft' }, yes)).toBe('offer');
+    expect(cancelOutlook({ status: 'partially_released' }, yes)).toBe('offer');
+    expect(cancelOutlook({ status: 'draft' }, no)).toBe('not_allowed');
+    expect(cancelOutlook({ status: 'released' }, yes)).toBe('too_late');
+    expect(cancelOutlook({ status: 'cancelled' }, yes)).toBe('cancelled');
+  });
+
+  it('SS-UC06-15 explains a refusal of the cancel in plain words', () => {
+    expect(
+      cancelRefusalWords(
+        new AdminApiError(422, {
+          error: 'NOT_CANCELLABLE',
+          message:
+            'payment batch PB-0012 is released to the bank; only a draft or partially released batch can be cancelled',
+        }),
+      ),
+    ).toBe(
+      'This batch can no longer be cancelled: money may already be on its way to the bank (payment batch PB-0012 is released to the bank; only a draft or partially released batch can be cancelled).',
+    );
+    expect(
+      cancelRefusalWords(new AdminApiError(422, { error: 'INVALID_BATCH', message: 'a reason' })),
+    ).toBe('LedgerForce did not accept this: a reason');
+    expect(cancelRefusalWords(new Error('offline'))).toMatch(/did not answer/);
   });
 });

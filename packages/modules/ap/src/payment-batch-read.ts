@@ -95,7 +95,11 @@ export async function paymentBatchNames(trx: Trx, b: PaymentBatchView): Promise<
     ...b.payments.map((x) => x.bankAccountId),
     ...b.refunds.map((x) => x.bankAccountId),
   ]);
-  const userIds = unique([b.createdBy, ...b.releases.map((x) => x.releasedBy)]);
+  const userIds = unique([
+    b.createdBy,
+    ...b.releases.map((x) => x.releasedBy),
+    b.cancellation?.cancelledBy ?? null,
+  ]);
   const parties = partyIds.length
     ? await trx
         .selectFrom('app.party')

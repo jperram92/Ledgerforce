@@ -109,6 +109,7 @@ describe('SS-PLAT-59: Step-up fails closed', () => {
     expect(STEP_UP_PERMISSIONS).toEqual(
       expect.arrayContaining([
         'ap.payment_batch.release',
+        'ap.payment_batch.cancel', // T-0241, ADR-0116
         'payroll.net_pay_batch.release',
         'parties.bank_account.change_request',
         'parties.bank_account.verify',

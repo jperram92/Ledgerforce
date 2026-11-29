@@ -81,6 +81,36 @@ export const STEP_UP_WHY_RELEASE =
 export const STEP_UP_WHY_VERIFY =
   'Verifying bank details decides where future payments go, so LedgerForce asks you to confirm it is really you with your second sign-in step (multi-factor authentication) before it accepts the verification.';
 
+// --- Cancelling an unreleased batch (T-0241, ADR-0116) --------------------------------------
+
+/**
+ * What the cancel region shows: the Cancel form (`offer`) for a draft or partially released batch
+ * to holders of ap.payment_batch.cancel; a note otherwise. The API decides again (step-up, the
+ * bank-file and money-out guards).
+ */
+export function cancelOutlook(
+  b: Pick<Batch, 'status'>,
+  can: (p: string) => boolean,
+): 'offer' | 'not_allowed' | 'too_late' | 'cancelled' {
+  if (b.status === 'cancelled') return 'cancelled';
+  if (b.status === 'released') return 'too_late';
+  return can('ap.payment_batch.cancel') ? 'offer' : 'not_allowed';
+}
+
+/** A refusal of the cancel in plain words (step-up challenges are routed elsewhere). */
+export function cancelRefusalWords(error: unknown): string {
+  if (
+    error instanceof AdminApiError &&
+    error.code === 'NOT_CANCELLABLE' &&
+    typeof error.body['message'] === 'string'
+  )
+    return `This batch can no longer be cancelled: money may already be on its way to the bank (${error.body['message']}).`;
+  return refusalWords(error);
+}
+
+export const STEP_UP_WHY_CANCEL =
+  'Cancelling a payment batch discards its releases and puts its bills and refunds back for the next batch, so LedgerForce asks you to confirm it is really you with your second sign-in step (multi-factor authentication). It asks whenever your last confirmation is more than 5 minutes old.';
+
 // --- The bank file (T-0154, UC-06 step 3) ---------------------------------------------------
 
 /**

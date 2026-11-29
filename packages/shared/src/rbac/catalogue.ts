@@ -79,6 +79,8 @@ export const PERMISSIONS = P({
   'ap.payment_batch.create': 'write',
   'ap.payment_batch.approve': 'write',
   'ap.payment_batch.release': 'write',
+  // T-0241, ADR-0116: cancel an unreleased batch (maker or checker); step-up, never a token scope.
+  'ap.payment_batch.cancel': 'write',
   // Payroll (by integration, ADR-0010)
   'payroll.read': 'read',
   'payroll.employee_bank.read': 'read',
@@ -232,6 +234,7 @@ export const ROLE_TEMPLATES: Readonly<Record<RoleId, RoleTemplate>> = Object.fre
       'ap.read',
       'ap.bill.enter',
       'ap.payment_batch.create',
+      'ap.payment_batch.cancel', // ADR-0116: withdraws an unreleased batch
     ],
     mfaRequired: true,
     interactiveLogin: true,
@@ -256,6 +259,7 @@ export const ROLE_TEMPLATES: Readonly<Record<RoleId, RoleTemplate>> = Object.fre
       'ap.bill.approve',
       'ap.payment_batch.approve',
       'ap.payment_batch.release',
+      'ap.payment_batch.cancel', // ADR-0116: rejects an unreleased batch
     ],
     mfaRequired: false,
     interactiveLogin: true,
@@ -327,11 +331,13 @@ export function rolesRequireMfa(roles: Iterable<string>): boolean {
 
 /**
  * Design §6.2 / ADR-0025: actions that need a fresh step-up re-authentication — releasing payment
- * batches, changing bank details, reopening a locked period. A route whose permission is listed
- * here needs step-up even if it forgot `@RequireStepUp` (fail closed, T-0013).
+ * batches (and cancelling an unreleased one, ADR-0116), changing bank details, reopening a locked
+ * period. A route whose permission is listed here needs step-up even if it forgot
+ * `@RequireStepUp` (fail closed, T-0013).
  */
 export const STEP_UP_PERMISSIONS: readonly Permission[] = Object.freeze([
   'ap.payment_batch.release',
+  'ap.payment_batch.cancel', // T-0241, ADR-0116: discards releases, stalls payments
   'payroll.net_pay_batch.release',
   'parties.bank_account.change_request',
   'parties.bank_account.verify',
