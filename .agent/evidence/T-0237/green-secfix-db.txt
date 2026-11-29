@@ -1,0 +1,15 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40445
+ ✓ |db| packages/modules/ap/src/inbox-mailbox-oauth.db.test.ts (7 tests) 4281ms
+ ✓ |db| packages/modules/ap/src/inbox-mailbox-guard.db.test.ts (2 tests) 949ms
+ ✓ |db| packages/modules/ap/src/mailbox-destination.db.test.ts (2 tests) 2378ms
+
+ Test Files  3 passed (3)
+      Tests  11 passed (11)
+   Start at  11:02:39
+   Duration  88.37s (transform 12.53s, setup 0ms, import 29.67s, tests 7.61s, environment 0ms)
+
+JSON report written to /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf/.agent/evidence/T-0237/20261129-110224-tests-db.json
+record-tests: 2 scenario(s) → .agent/evidence/T-0237/20261129-110224-tests-db.json: SS-PLAT-207=passed, SS-PLAT-191=passed
