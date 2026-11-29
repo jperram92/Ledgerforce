@@ -271,6 +271,249 @@
       "provider": "unknown",
       "timestamp": "2026-11-24T13:23:01.832Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-154",
+      "file": ".agent/evidence/T-0237/20261129-030141-tests-db.json",
+      "test": "5 test(s): apps/worker/src/inbox-poll-jobs.db.test.ts › SS-PLAT-154: bills mailboxes are polled every 5 minutes, per tenant › SS-PLAT-154 installs the 5-minute schedule idempotently | apps/worker/src/inbox-poll-jobs.db.test.ts › SS-PLAT-154: bills mailboxes are polled every 5 minutes, per tenant › SS-PLAT-154 fans out one poll job per active tenant and slot; the same slot adds nothing | apps/worker/src/inbox-poll-jobs.db.test.ts › SS-PLAT-154: bills mailboxes are polled every 5 minutes, per tenant › SS-PLAT-154 the worker polls the tenant mailbox into one inbox item; another tenant job polls nothing here | packages/modules/ap/src/inbox-mailbox.db.test.ts › SS-PLAT-154: A message in the bills mailbox becomes one inbox item › SS-PLAT-154 one item per message; re-poll, a UIDVALIDITY reset and concurrent polls add nothing; the mailbox is untouched | packages/modules/ap/src/inbox-mailbox.db.test.ts › SS-PLAT-154: A message in the bills mailbox becomes one inbox item › SS-PLAT-154 the tenant poll covers every active mailbox of the tenant and only those",
+      "commit": "8b39dd5d6da9",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:01:41.950Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-156",
+      "file": ".agent/evidence/T-0237/20261129-030141-tests-db.json",
+      "test": "5 test(s): packages/modules/ap/src/imap-client.tls.db.test.ts › SS-PLAT-156: the IMAP connector verifies the server certificate › SS-PLAT-156 a self-signed certificate is refused as tls_failed and nothing is sent | packages/modules/ap/src/imap-client.tls.db.test.ts › SS-PLAT-156: the IMAP connector verifies the server certificate › SS-PLAT-156 a closed port is connect_failed | packages/modules/ap/src/inbox-mailbox.db.test.ts › SS-PLAT-156: Mailbox credentials are sealed and failures never leak them › SS-PLAT-156 the password is envelope-encrypted, AAD-bound to its row, never returned; a change supersedes | packages/modules/ap/src/inbox-mailbox.db.test.ts › SS-PLAT-156: Mailbox credentials are sealed and failures never leak them › SS-PLAT-156 a refused login is recorded as auth_failed without server text; the cursor stays; the poll does not throw | packages/modules/ap/src/inbox-mailbox.db.test.ts › SS-PLAT-156: Mailbox credentials are sealed and failures never leak them › SS-PLAT-156 lf_app cannot rewrite the identity or secret columns, and input is validated",
+      "commit": "8b39dd5d6da9",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:01:41.950Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-191",
+      "file": ".agent/evidence/T-0237/20261129-030141-tests-db.json",
+      "test": "7 test(s): packages/modules/ap/src/inbox-mailbox-oauth.db.test.ts › SS-PLAT-191: OAuth mailbox credentials are sealed as a refresh token › SS-PLAT-191 the refresh token is sealed with AAD field refresh_token (not openable as a password), the host is the provider’s, reads carry no secret | packages/modules/ap/src/inbox-mailbox-oauth.db.test.ts › SS-PLAT-191: an OAuth mailbox polls with a refreshed access token › SS-PLAT-191 Microsoft: refresh, XOAUTH2 at outlook.office365.com, one inbox item; the rotated refresh token is re-sealed in place and used next time | packages/modules/ap/src/inbox-mailbox-oauth.db.test.ts › SS-PLAT-191: an OAuth mailbox polls with a refreshed access token › SS-PLAT-191 Google: a refresh without a new refresh token keeps the sealed one | packages/modules/ap/src/inbox-mailbox-oauth.db.test.ts › SS-PLAT-191: an OAuth mailbox polls with a refreshed access token › SS-PLAT-191 a revoked grant (invalid_grant) is auth_failed: no IMAP connection, cursor unchanged, no provider text stored | packages/modules/ap/src/inbox-mailbox-oauth.db.test.ts › SS-PLAT-191: an OAuth mailbox polls with a refreshed access token › SS-PLAT-191 a wrong access token at the IMAP server is auth_failed; a worker without OAuth configuration records connect_failed | packages/modules/ap/src/inbox-mailbox-oauth.db.test.ts › SS-PLAT-191: mailbox secrets stay write-once except an OAuth rotation (migration 0082, reserved 0084) › SS-PLAT-191 lf_app has no UPDATE on secret or identity columns; the rotation function changes only an active OAuth row of its own tenant | packages/modules/ap/src/inbox-mailbox-oauth.db.test.ts › SS-PLAT-191: mailbox secrets stay write-once except an OAuth rotation (migration 0082, reserved 0084) › SS-PLAT-191 the trigger refuses a secret change on a password row or without a new secret_rotated_at, for every role (defence in depth)",
+      "commit": "8b39dd5d6da9",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:01:41.950Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-155",
+      "file": ".agent/evidence/T-0237/20261129-030141-tests-db.json",
+      "test": "1 test(s): packages/modules/ap/src/inbox-mailbox.db.test.ts › SS-PLAT-155: Oversize or invalid mail is refused without blocking the inbox › SS-PLAT-155 a too-large message is not downloaded, a 10 MB+ PDF is refused, later mail still arrives; batches resume",
+      "commit": "8b39dd5d6da9",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:01:41.950Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-207",
+      "file": ".agent/evidence/T-0237/20261129-030141-tests-db.json",
+      "test": "2 test(s): packages/modules/ap/src/mailbox-destination.db.test.ts › SS-PLAT-207: the guarded connector on a real socket › SS-PLAT-207 by default loopback is refused by IP, by localhost and by a name resolving to it; nothing connects | packages/modules/ap/src/mailbox-destination.db.test.ts › SS-PLAT-207: the guarded connector on a real socket › SS-PLAT-207 with the install switch it connects to the checked address and still refuses a self-signed certificate",
+      "commit": "8b39dd5d6da9",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:01:41.950Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-167",
+      "file": ".agent/evidence/T-0237/20261129-030214-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-167 a signed Mailgun forward() delivers one inbox item; a redelivery adds nothing › SS-PLAT-167 the recorded supplier email lands in the addressed company with its PDF; the token is recorded | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-167 a signed Mailgun forward() delivers one inbox item; a redelivery adds nothing › SS-PLAT-167 a redelivery of the same message with a fresh token answers duplicate and adds no item",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:14.803Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-168",
+      "file": ".agent/evidence/T-0237/20261129-030214-tests-api-db.json",
+      "test": "8 test(s): apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 no signature, a forged signature or a wrong key answers 401 | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 a correctly signed but stale or future timestamp (outside ±300 s) answers 401 | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 a reused token answers 406 unless it carries the same message and recipient (a genuine retry is a duplicate, r11 F2) | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 the signature is checked before the message: an invalid message with a bad signature is 401, with a good one 406 | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 a store() route (attachments field) or a forward without body-mime answers 406 | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 malformed forms answer 400; a JSON or urlencoded body answers 415 | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 a body over 26 MiB answers 413, by Content-Length and by count when streamed | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 without a signing key and inbound domain the route answers 503 and stores nothing",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:14.803Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-169",
+      "file": ".agent/evidence/T-0237/20261129-030214-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-169 the recipient token picks the company; unknown recipients learn nothing › SS-PLAT-169 each signed delivery lands only in the company and tenant its token belongs to | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-169 the recipient token picks the company; unknown recipients learn nothing › SS-PLAT-169 unknown, superseded, foreign-domain, listed or malformed recipients all answer the same 406 | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-169 the recipient token picks the company; unknown recipients learn nothing › SS-PLAT-169 answers never contain the signing key, tokens, tenant or company ids | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-169 the recipient token picks the company; unknown recipients learn nothing › SS-PLAT-169 the route counts against its own inbound_email rate-limit class, lower than /webhooks/* (429 once spent, r11 F1)",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:14.803Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-177",
+      "file": ".agent/evidence/T-0237/20261129-030214-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-177 the unauthenticated upload path is bounded: in-flight cap, byte budget, timeout, connection closed on refusal (r11 F1, F4) › SS-PLAT-177 a second upload while one is in flight answers 503 with Retry-After without being read; the first still lands | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-177 the unauthenticated upload path is bounded: in-flight cap, byte budget, timeout, connection closed on refusal (r11 F1, F4) › SS-PLAT-177 a declared length over the remaining byte budget answers 503 before reading | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-177 the unauthenticated upload path is bounded: in-flight cap, byte budget, timeout, connection closed on refusal (r11 F1, F4) › SS-PLAT-177 a body not sent within the timeout answers 408 and frees the slot | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-177 the unauthenticated upload path is bounded: in-flight cap, byte budget, timeout, connection closed on refusal (r11 F1, F4) › SS-PLAT-177 every refusal closes the connection (415, 413, 401, 406, 400)",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:14.803Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-178",
+      "file": ".agent/evidence/T-0237/20261129-030214-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-178 a Mailgun token is consumed right after the signature check, bound to the message and recipient (r11 F2) › SS-PLAT-178 after a refused message (406) the same token with another message answers replayed | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-178 a Mailgun token is consumed right after the signature check, bound to the message and recipient (r11 F2) › SS-PLAT-178 after an unknown recipient (406) the same token to a valid recipient answers replayed | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-178 a Mailgun token is consumed right after the signature check, bound to the message and recipient (r11 F2) › SS-PLAT-178 after a server failure (500, logged without message content) the identical retry lands | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-178 a Mailgun token is consumed right after the signature check, bound to the message and recipient (r11 F2) › SS-PLAT-178 two identical deliveries racing: one created, one duplicate; two different ones racing: one created, one replayed",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:14.803Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-192",
+      "file": ".agent/evidence/T-0237/20261129-030214-tests-api-db.json",
+      "test": "7 test(s): apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-192: starting a mailbox connection › SS-PLAT-192 needs a fresh step-up and settings.setup.manage; an Idempotency-Key; a valid body | apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-192: starting a mailbox connection › SS-PLAT-192 an unconfigured provider or server is 503 oauth_not_configured | apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-192: starting a mailbox connection › SS-PLAT-192 answers the provider authorization URL with PKCE S256 and state; stores only the state hash; audited without state or verifier | apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-192: the callback connects the mailbox once, for the same person › SS-PLAT-192 another user’s or another session’s callback is refused and leaves the request usable; the owner connects: 303 to Settings, mailbox sealed, old one superseded, audited without secret | apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-192: the callback connects the mailbox once, for the same person › SS-PLAT-192 an expired request (over 10 minutes) is refused without calling the provider | apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-192: the callback connects the mailbox once, for the same person › SS-PLAT-192 a refused consent, a refused code (invalid_grant) or a provider outage redirects with a fixed code; no mailbox changes; the request is used up | apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-192: the callback connects the mailbox once, for the same person › SS-PLAT-192 the callback needs settings.setup.manage and a malformed one is invalid_request",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:14.803Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-196",
+      "file": ".agent/evidence/T-0237/20261129-030214-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-196: the callback holds no database connection while the provider answers (T-0243, ADR-0108) › SS-PLAT-196 while the code exchange waits, the request is consumed (committed), its verifier cleared and no lf_app transaction is open; then the mailbox is saved and audited | apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-196: the callback holds no database connection while the provider answers (T-0243, ADR-0108) › SS-PLAT-196 a session revoked during the exchange stops the save: 401, no new mailbox",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:14.803Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-206",
+      "file": ".agent/evidence/T-0237/20261129-030214-tests-api-db.json",
+      "test": "5 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 an empty company: no mailbox, no address, what is configured | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 saving needs settings.setup.manage, a fresh step-up, an Idempotency-Key and valid input | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 saves at port 993, never returns or audits the password, and a repeat replays | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 a changed password supersedes the active mailbox; the sealed secret opens to the new one | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 the settings list every mailbox newest first, without any secret",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:14.803Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-207",
+      "file": ".agent/evidence/T-0237/20261129-030214-tests-api-db.json",
+      "test": "6 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 needs settings.setup.manage and an Idempotency-Key, not a step-up | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 tests the active password mailbox read-only at the checked address on 993 | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 a wrong password and a missing folder are fixed classes without server text | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 a host that resolves into the private network is host_not_allowed and nothing connects; the install switch allows it | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 an OAuth mailbox refreshes, keeps a rotated refresh token and signs in at the provider host | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 without an active mailbox it is 404 NO_MAILBOX",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:14.803Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-208",
+      "file": ".agent/evidence/T-0237/20261129-030214-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-208: show and rotate the inbound address › SS-PLAT-208 creating needs settings.setup.manage, a fresh step-up and an Idempotency-Key | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-208: show and rotate the inbound address › SS-PLAT-208 creates the first address; a repeat is a replay; the manager sees it in full, a reader masked | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-208: show and rotate the inbound address › SS-PLAT-208 rotating replaces it: the old address stops routing, the new one routes; audited without the token",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:14.803Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261129-030248-SS-PLAT-209-mailbox-empty-1440.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 1440 [T-0237]",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:48.801Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261129-030250-SS-PLAT-209-mailbox-password-tested-1440.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 1440 [T-0237]",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:50.139Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261129-030254-SS-PLAT-209-mailbox-empty-390.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 390 [T-0237]",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:54.030Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261129-030255-SS-PLAT-209-mailbox-password-tested-390.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 390 [T-0237]",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:55.417Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261129-030252-SS-PLAT-209-mailbox-oauth-connected-1440.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 1440 [T-0237]",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:52.723Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261129-030253-SS-PLAT-209-mailbox-oauth-reconnect-1440.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 1440 [T-0237]",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:53.928Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261129-030255-SS-PLAT-209-mailbox-oauth-declined-1440.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 1440 [T-0237]",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:55.502Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261129-030257-SS-PLAT-209-mailbox-read-only-1440.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: an Accountant sees the bills mailbox read-only with the address masked @ 1440 [T-0237]",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:57.028Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261129-030258-SS-PLAT-209-mailbox-oauth-connected-390.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 390 [T-0237]",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:58.083Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261129-030259-SS-PLAT-209-mailbox-oauth-reconnect-390.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 390 [T-0237]",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:02:59.405Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261129-030301-SS-PLAT-209-mailbox-oauth-declined-390.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 390 [T-0237]",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:03:01.052Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261129-030302-SS-PLAT-209-mailbox-read-only-390.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: an Accountant sees the bills mailbox read-only with the address masked @ 390 [T-0237]",
+      "commit": "8b39dd5d6da9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T03:03:02.455Z",
+      "result": "passed"
     }
   ]
 }
