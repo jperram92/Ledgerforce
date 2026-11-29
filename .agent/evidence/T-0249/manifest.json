@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0249",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-217",
+      "file": ".agent/evidence/T-0249/20261129-112524-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/single-supply-cash-final.prop.db.test.ts › SS-PLAT-217: cash-basis single-supply invariants after the final invoice (GP-022) › SS-PLAT-217 total-invoice rounding (GP-023a): every entry balances; GST reported per contract = GST on the final price; CUSTOMER_PREPAYMENTS for the contract ends at zero; AR open = total − received (non-reversed receipts); one ar.invoice.posted; a final invoice below the cash received is refused [T-0249] | packages/modules/ar/src/single-supply-cash-final.prop.db.test.ts › SS-PLAT-217: cash-basis single-supply invariants after the final invoice (GP-022) › SS-PLAT-217 per-line rounding (GP-023b): the same invariants with GST on the final price as the sum of the rounded line GST [T-0249]",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T11:25:24.219Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-157",
+      "file": ".agent/evidence/T-0249/20261129-112524-tests-db.json",
+      "test": "5 test(s): packages/modules/ar/src/single-supply-final.db.test.ts › SS-PLAT-157: the final tax invoice of a single supply posts GP-045 (whole invoice on AR, receipts allocated) › SS-PLAT-157 AC-1 price unchanged posts GP-045a line for line: register invoice 11,000.00 with the fixed GST, AR credit 6,600.00 allocated, unbilled and prepayments cleared, contract finalised, replay idempotent, second finalisation and later receipts refused [T-0204] | packages/modules/ar/src/single-supply-final.db.test.ts › SS-PLAT-157: the final tax invoice of a single supply posts GP-045 (whole invoice on AR, receipts allocated) › SS-PLAT-157 AC-1 a price increase agreed on the invoice date posts GP-045b: the 500.00 change coded with its own 50.00 GST, invoice 11,550.00, due 4,950.00, GST for the contract 1,050.00 [T-0204] | packages/modules/ar/src/single-supply-final.db.test.ts › SS-PLAT-157: the final tax invoice of a single supply posts GP-045 (whole invoice on AR, receipts allocated) › SS-PLAT-157 AC-1 AC-10 a price reduction agreed on the invoice date posts GP-045c and the document carries adjustment-note particulars although 50.00 GST is within the $75 threshold [T-0204] | packages/modules/ar/src/single-supply-final.db.test.ts › SS-PLAT-157: the final tax invoice of a single supply posts GP-045 (whole invoice on AR, receipts allocated) › SS-PLAT-157 AC-1 several lines: one uncoded revenue line per account, the change coded on the largest line, the fixed GST spread over the printed lines by the GP-023a residual rule [T-0204] | packages/modules/ar/src/single-supply-final.db.test.ts › SS-PLAT-157: the finalisation record (migration 0078) is immutable and one per contract › SS-PLAT-157 AC-1 lf_app cannot UPDATE or DELETE a finalisation, and a second row for the contract is refused by the key [T-0204]",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T11:25:24.219Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-158",
+      "file": ".agent/evidence/T-0249/20261129-112524-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/single-supply-final.db.test.ts › SS-PLAT-158: final invoices the goldens do not cover are refused with nothing written › SS-PLAT-158 AC-6 AC-8 a changed price without a variation agreed on the invoice date, a final price below the cash received, and a change larger than its line are refused by name [T-0204] | packages/modules/ar/src/single-supply-final.db.test.ts › SS-PLAT-158: final invoices the goldens do not cover are refused with nothing written › SS-PLAT-158 an invoice dated after a basis change on an open contract is refused BASIS_CHANGED (ADR-0089 R8) [T-0204]",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T11:25:24.219Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-214",
+      "file": ".agent/evidence/T-0249/20261129-112524-tests-db.json",
+      "test": "4 test(s): packages/modules/ar/src/single-supply-final.db.test.ts › SS-PLAT-214: the final invoice of a cash-basis single supply posts GP-022a and applies the GP-020 receipts by GP-022b › SS-PLAT-214 GP-022 line for line: 22a invoice 11,000.00 with GST on the final price, 22b applies the 3,300.00 receipt (Dr prepayments coded −300.00 GST, Dr GST collected, Cr AR) allocated to the invoice; prepayments end at zero, contract GST 1,000.00, contract finalised, replay idempotent [T-0249] | packages/modules/ar/src/single-supply-final.db.test.ts › SS-PLAT-214: the final invoice of a cash-basis single supply posts GP-022a and applies the GP-020 receipts by GP-022b › SS-PLAT-214 only receipts not reversed are applied, each with the GST it reported: three 1,000.00 receipts, the last reversed, apply 1,818.18 + GST 181.82; the contract reports GST on the final price exactly [T-0249] | packages/modules/ar/src/single-supply-final.db.test.ts › SS-PLAT-214: the final invoice of a cash-basis single supply posts GP-022a and applies the GP-020 receipts by GP-022b › SS-PLAT-214 a cash-basis contract with no receipt posts GP-022a alone; a price change agreed on the invoice date is the price, with its GST and no adjustment note; several lines are grouped per account and coded [T-0249] | packages/modules/ar/src/single-supply-final.db.test.ts › SS-PLAT-214: the final invoice of a cash-basis single supply posts GP-022a and applies the GP-020 receipts by GP-022b › SS-PLAT-214 a cash-basis final invoice below the cash received or with a price change not agreed on the invoice date is refused with nothing written [T-0249]",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T11:25:24.219Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-215",
+      "file": ".agent/evidence/T-0249/20261129-112524-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/single-supply-final.db.test.ts › SS-PLAT-215: the final invoice of an accruals contract with nothing attributed is an ordinary GP-022a invoice that finalises the contract › SS-PLAT-215 no receipt: GP-022a line for line, whole invoice open on AR, no prepayment or unbilled balance, no application entry, contract finalised and later receipts refused [T-0249] | packages/modules/ar/src/single-supply-final.db.test.ts › SS-PLAT-215: the final invoice of an accruals contract with nothing attributed is an ordinary GP-022a invoice that finalises the contract › SS-PLAT-215 the only receipt (GP-040a) reversed: the contract is back to nothing attributed and its final invoice is GP-022a; contract GST 1,000.00 once [T-0249] | packages/modules/ar/src/single-supply-final.db.test.ts › SS-PLAT-215: the final invoice of an accruals contract with nothing attributed is an ordinary GP-022a invoice that finalises the contract › SS-PLAT-215 a price decrease agreed on the invoice date is simply the price: GST on 9,500.00, no adjustment-note particulars (nothing was attributed) [T-0249]",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T11:25:24.219Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-216",
+      "file": ".agent/evidence/T-0249/20261129-112524-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/single-supply-final.db.test.ts › SS-PLAT-216: every single-supply final invoice publishes ar.invoice.posted to the Billing To recipients; NO_BILLING_TO is refused › SS-PLAT-216 the accruals GP-045, cash GP-022 and nothing-attributed invoices each publish one ar.invoice.posted with the Billing To e-mail; a replay publishes nothing [T-0249] | packages/modules/ar/src/single-supply-final.db.test.ts › SS-PLAT-216: every single-supply final invoice publishes ar.invoice.posted to the Billing To recipients; NO_BILLING_TO is refused › SS-PLAT-216 a customer without an active Billing To contact is refused NO_BILLING_TO on every path, with nothing written or published [T-0249]",
+      "commit": "fb2c3f80052e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-29T11:25:24.219Z",
+      "result": "passed"
+    }
+  ]
+}

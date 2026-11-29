@@ -1,0 +1,25 @@
+T-0249 SS-PLAT-217 — the property bites (mutation checks, 2026-11-29)
+File: packages/modules/ar/src/single-supply-cash-final.prop.db.test.ts (default numRuns, never lowered)
+Command each time: VITEST_MAX_WORKERS=1 pnpm exec vitest run --project db packages/modules/ar/src/single-supply-cash-final.prop.db.test.ts
+Each mutation was applied to packages/modules/ar/src/single-supply-final.ts, run, and restored (restore verified by grep).
+
+Mutation 1 — GP-022a GST rounded per line regardless of the company rule
+  (gstOn: rounding: 'per_line_2dp' instead of rounding.tax_rounding), first version of the property
+  (total-invoice company only):
+  exit 1 — "Property failed after 14 tests", Counterexample: [186232005n,[1],1,0,0,1]
+  Caused by: new row for relation "single_supply_finalisation" violates check constraint
+  "single_supply_finalisation_check".
+  Finding: the first implementation stored the change's GST as (GST on the final price − GST on the
+  known net); with two separately rounded document totals that difference is non-zero although the
+  price is unchanged (and may have the opposite sign of a 1-cent change), which the 0078 CHECKs
+  forbid. A real company on per-line rounding (GP-023b) would have hit it. Fixed: the stored change
+  GST is the GST on the change itself, signed like it (RQ-0197 Q1, DL-1040); the property now runs
+  for both company rounding settings.
+
+Mutation 2 — the first (buggy) stored-change-GST rule restored, property for both settings:
+  exit 1 — "× SS-PLAT-217 per-line rounding (GP-023b) …", Tests 1 failed | 1 passed (2)
+  Counterexample: [5n,[1],1,0,0,200]
+  Caused by: new row for relation "single_supply_finalisation" violates check constraint
+  "single_supply_finalisation_check".
+
+After restore: exit 0, Tests 2 passed (2) (see green-step1.txt).

@@ -5171,3 +5171,46 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: none blocks; each needs its own test.
 - Alternatives: fix inside T-0237 (rejected: it passed review and is merged).
 - ADR: ADR-0111 · Status: accepted
+
+
+### DL-1040 — Single-supply GP-022a paths: a price change only as agreed on the invoice date, never adjustment-note particulars
+- Date: 2026-11-29 · By: claude · Task: T-0249 · Category: accounting
+- Decision: On the cash-basis and the nothing-attributed final invoice a final price that differs from the contract's known net is accepted only with a price change agreed on the invoice date and a 1–500 character reason (else VARIATION_NOT_ON_INVOICE_DATE), as on GP-045; the finalisation row stores the net change and the GST on the change itself, signed like it (as GP-045; the 0078 sign CHECK rules out a difference of two rounded totals); the GST charged is the GST on the final price. `adjustmentNote` is always null there; CHANGE_EXCEEDS_LINE does not apply.
+- Why: RQ-0197 Q1 — no GST was attributed on the contract price on these paths, so no adjustment event arises (RQ-0192 Q6, GP-022); the invoice-date rule keeps one rule for the contract record and leaves the variation document to T-0232.
+- Alternatives: accept any price silently (rejected: the contract record would change without a reason); refuse any change (rejected: stricter than GP-045 without a reason).
+- ADR: none (within ADR-0089 R6/R8) · Status: accepted
+
+### DL-1041 — The single-supply 22b application is sourced to the contract; no new table (migration 0091 unused)
+- Date: 2026-11-29 · By: claude · Task: T-0249 · Category: architecture
+- Decision: The GP-022b entry has source type `ar_prepayment_application`, source id = the contract (as its GP-020 receipts), idempotency key `ar-single-supply-final-apply:<contract>`; the final-invoice view finds it by source. The reserved migration 0091 is not used.
+- Why: RQ-0197 Q2 — the finalisation row keeps the 22a entry; both entries are fixed by the allocation (Q11) and the contract is finalised, so a separate application table would only duplicate the journal.
+- Alternatives: an additive `single_supply_prepayment_application` table (rejected: no reader needs it); source id = the invoice (rejected: receipts are sourced to the contract).
+- ADR: none · Status: accepted
+
+### DL-1042 — Lift CASH_BASIS_NOT_BUILT and NOTHING_ATTRIBUTED; keep the other refusals
+- Date: 2026-11-29 · By: claude · Task: T-0249 · Category: accounting
+- Decision: `finaliseSingleSupply` no longer refuses cash-basis contracts (GP-022a + 22b) or accruals contracts with nothing attributed (GP-022a only). BELOW_CASH_RECEIVED, BASIS_CHANGED, VARIATION_NOT_ON_INVOICE_DATE and the input refusals apply to every path; an accruals contract with receipts but no attribution is refused INVALID_SINGLE_SUPPLY as inconsistent. The T-0204 test that asserted the two refusals "until built" is superseded by the T-0249 positive golden tests (the BASIS_CHANGED assertion stays).
+- Why: RQ-0192 Q5/Q6 (DL-0985, DL-0986), RQ-0197 Q3; the card's acceptance criteria lift both codes.
+- Alternatives: keep NOTHING_ATTRIBUTED for contracts whose receipts were all reversed (rejected: after a full reversal the contract is a contract with no receipt, RQ-0192 Q2).
+- ADR: none · Status: accepted
+
+### DL-1043 — Every single-supply final invoice publishes ar.invoice.posted; NO_BILLING_TO first; finaliseSingleSupply takes InvoiceDeps
+- Date: 2026-11-29 · By: claude · Task: T-0249 · Category: architecture
+- Decision: `finaliseSingleSupply(trx, c, deps: InvoiceDeps)` (outbox required, posting options optional) reads the active Billing To e-mails before writing anything, refuses NO_BILLING_TO (`SingleSupplyError` code), and publishes `ar.invoice.posted` (aggregate `sales_invoice`, payload invoiceId, invoiceNo, entryId (22a), partyId, gross, recipients) in the posting transaction on every path (GP-045, GP-022, nothing attributed); a replay publishes nothing.
+- Why: RQ-0192 Q7, RQ-0197 Q4 — the final invoice is a register invoice and must be delivered as `approveInvoice` delivers.
+- Alternatives: an optional outbox (rejected: a caller could forget delivery silently).
+- ADR: none · Status: accepted
+
+### DL-1044 — GST of the single-supply 22a by computeTax with the company rule; 22b from the non-reversed receipts
+- Date: 2026-11-29 · By: claude · Task: T-0249 · Category: accounting
+- Decision: 22a's GST is `computeTax` over the printed lines (exclusive, company `tax_rounding`), revenue grouped by account and tax code as `approveInvoice`; 22b's net and GST are the sums of the contract's non-reversed receipts as stored. GST reported for the contract therefore equals the GST on the final price.
+- Why: RQ-0197 Q5; GP-022 check line; GP-023a.
+- Alternatives: recompute the receipts' GST at the invoice (rejected: would not remove exactly what was reported).
+- ADR: none · Status: accepted
+
+### DL-1045 — Primary law still unreachable for T-0249
+- Date: 2026-11-29 · By: claude · Task: T-0249 · Category: accounting
+- Decision: Recorded that legislation.gov.au and austlii.edu.au refused CONNECT and ato.gov.au answered 403 on 2026-11-29 (`.agent/evidence/T-0249/primary-source-probe.txt`); RQ-0197 claims no primary text and rests on Approved GP-020/022/023/040 and RQ-0192.
+- Why: research directive; honest sourcing.
+- Alternatives: none.
+- ADR: none · Status: accepted

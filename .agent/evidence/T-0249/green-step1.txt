@@ -1,0 +1,10 @@
+T-0249 steps 1+2 GREEN — 2026-11-29
+Command: LF_TASK_ID=T-0249 VITEST_MAX_WORKERS=1 pnpm evidence:tests --project db --require SS-PLAT-214 --require SS-PLAT-215 --require SS-PLAT-216 --require SS-PLAT-217 packages/modules/ar/src/single-supply-final.db.test.ts packages/modules/ar/src/single-supply-cash-final.prop.db.test.ts (exit 0, 0 skipped)
+> node packages/testing/src/evidence/record-tests.ts --project db --require SS-PLAT-214 --require SS-PLAT-215 --require SS-PLAT-216 --require SS-PLAT-217 packages/modules/ar/src/single-supply-final.db.test.ts packages/modules/ar/src/single-supply-cash-final.prop.db.test.ts
+ ✓ |db| packages/modules/ar/src/single-supply-cash-final.prop.db.test.ts (2 tests) 18389ms
+     ✓ SS-PLAT-217 total-invoice rounding (GP-023a): every entry balances; GST reported per contract = GST on the final price; CUSTOMER_PREPAYMENTS for the contract ends at zero; AR open = total − received (non-reversed receipts); one ar.invoice.posted; a final invoice below the cash received is refused [T-0249]  8642ms
+     ✓ SS-PLAT-217 per-line rounding (GP-023b): the same invariants with GST on the final price as the sum of the rounded line GST [T-0249]  9000ms
+ ✓ |db| packages/modules/ar/src/single-supply-final.db.test.ts (16 tests) 3019ms
+ Test Files  2 passed (2)
+      Tests  18 passed (18)
+record-tests: 6 scenario(s) → .agent/evidence/T-0249/20261129-112524-tests-db.json: SS-PLAT-217=passed, SS-PLAT-157=passed, SS-PLAT-158=passed, SS-PLAT-214=passed, SS-PLAT-215=passed, SS-PLAT-216=passed

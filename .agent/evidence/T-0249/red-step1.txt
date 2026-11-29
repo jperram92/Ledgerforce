@@ -1,0 +1,26 @@
+T-0249 steps 1+2 RED — 2026-11-29
+Command: VITEST_MAX_WORKERS=1 pnpm exec vitest run --project db packages/modules/ar/src/single-supply-final.db.test.ts  (exit 1)
+Result: Tests 14 failed | 2 passed (16)
+
+Why each fails (the right reason):
+ - SS-PLAT-214 (cash basis, 4 tests): finaliseSingleSupply refuses cash-basis contracts
+   CASH_BASIS_NOT_BUILT ("its final invoice applies the receipts by GP-022, not built yet").
+ - SS-PLAT-215 (nothing attributed, 3 tests): refused NOTHING_ATTRIBUTED ("no golden covers its
+   final invoice yet").
+ - SS-PLAT-216 (2 tests) and SS-PLAT-157 (5 tests, now called with InvoiceDeps { outbox }): the
+   function takes no delivery dependency; the third argument falls through as the posting
+   engine's PostOptions ("TypeError: outbox.enqueue is not a function"), so no ar.invoice.posted
+   is published and no NO_BILLING_TO check exists (RQ-0192 Q7: "It needs an outbox dependency
+   the function does not take today").
+
+Distinct failure messages (uniq -c):
+      1 AssertionError: contract FIN-11 is on the cash basis: its final invoice applies the receipts by GP-022, not built yet (T-0217): expected 'CASH_BASIS_NOT_BUILT' to be 'BELOW_CASH_RECEIVED'
+      1 AssertionError: nobill-gp045: outbox.enqueue is not a function: expected undefined to be 'NO_BILLING_TO'
+      1 SingleSupplyError: contract FIN-10 is on the cash basis: its final invoice applies the receipts by GP-022, not built yet (T-0217)
+      1 SingleSupplyError: contract FIN-12 has no receipt, so no GST was attributed; no golden covers its final invoice yet
+      1 SingleSupplyError: contract FIN-13 has no receipt, so no GST was attributed; no golden covers its final invoice yet
+      1 SingleSupplyError: contract FIN-14 has no receipt, so no GST was attributed; no golden covers its final invoice yet
+      1 SingleSupplyError: contract FIN-8 is on the cash basis: its final invoice applies the receipts by GP-022, not built yet (T-0217)
+      1 SingleSupplyError: contract FIN-9 is on the cash basis: its final invoice applies the receipts by GP-022, not built yet (T-0217)
+      6 TypeError: outbox.enqueue is not a function
+Passing (unchanged behaviour): SS-PLAT-158 refusals (AC-6/AC-8) and BASIS_CHANGED.

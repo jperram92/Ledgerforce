@@ -13,14 +13,17 @@ import { resolve } from 'node:path';
 import { subledgerEntriesOf } from '@ledgerforce/ledger';
 import { approvedTables, parsePostings, type GoldenJournal } from '@ledgerforce/ledger/golden';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
+import { setPartyProfiles } from '@ledgerforce/products';
 import { setTaxSettings } from '@ledgerforce/tax';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { DocumentEvent, DocumentOutbox } from './invoices.ts';
 import {
   createSingleSupplyContract,
   recordSingleSupplyReceipt,
   singleSupplyContract,
 } from './single-supply.ts';
+import { reverseSingleSupplyReceipt } from './single-supply-reversal.ts';
 import { finaliseSingleSupply, type FinalInvoiceLineInput } from './single-supply-final.ts';
 import { seedBillableCustomers, seedBillingCompany } from './testing/batch-fixture.ts';
 
@@ -34,6 +37,14 @@ const golden = (id: string): GoldenJournal => {
 
 let f: LedgerFixture;
 let acme = '';
+/** A customer with a posting profile but no Billing To contact (NO_BILLING_TO). */
+let nobill = '';
+const events: DocumentEvent[] = [];
+const outbox: DocumentOutbox = {
+  publish: async (_trx, e) => {
+    events.push(e);
+  },
+};
 let owner = '';
 let bank = '';
 let services = '';
@@ -117,12 +128,13 @@ async function contractWithReceipts(o: {
   knownNet?: string;
   date?: string;
   receipts?: readonly (readonly [string, string])[];
+  partyId?: string;
 }) {
   const n = ++seq;
   const c = await f.inTenant((trx) =>
     createSingleSupplyContract(trx, {
       companyId: f.companyId,
-      partyId: acme,
+      partyId: o.partyId ?? acme,
       reference: `FIN-${String(n)}`,
       contractDate: o.date ?? '2026-11-01',
       knownNet: o.knownNet ?? '10000.00',
@@ -134,8 +146,9 @@ async function contractWithReceipts(o: {
     ['2026-11-10', '3300.00'],
     ['2026-11-25', '3300.00'],
   ];
+  const receiptIds: string[] = [];
   for (const [i, [date, gross]] of receipts.entries()) {
-    await f.inTenant((trx) =>
+    const r = await f.inTenant((trx) =>
       recordSingleSupplyReceipt(trx, {
         companyId: f.companyId,
         contractId: c.contractId,
@@ -145,8 +158,9 @@ async function contractWithReceipts(o: {
         idempotencyKey: `fin-${String(n)}-r${String(i)}`,
       }),
     );
+    receiptIds.push(r.receiptId);
   }
-  return c;
+  return { ...c, receiptIds };
 }
 
 const line = (amount: string, profile = services, description = 'Project completed') =>
@@ -162,15 +176,19 @@ const finalise = (
   },
 ) =>
   f.inTenant((trx) =>
-    finaliseSingleSupply(trx, {
-      companyId: f.companyId,
-      contractId,
-      invoiceDate: o.date ?? '2026-12-15',
-      lines: o.lines ?? [line('10000.00')],
-      ...(o.priceChange ? { priceChange: o.priceChange } : {}),
-      idempotencyKey: o.key,
-      createdBy: owner,
-    }),
+    finaliseSingleSupply(
+      trx,
+      {
+        companyId: f.companyId,
+        contractId,
+        invoiceDate: o.date ?? '2026-12-15',
+        lines: o.lines ?? [line('10000.00')],
+        ...(o.priceChange ? { priceChange: o.priceChange } : {}),
+        idempotencyKey: o.key,
+        createdBy: owner,
+      },
+      { outbox },
+    ),
   );
 
 /** Balance (debit − credit) of a role's account carrying one contract's dimension value. */
@@ -195,7 +213,10 @@ const contractGst = (contractId: string) =>
         JOIN app.account_role_binding rb ON rb.account_id = l.account_id AND rb.role = 'GST_COLLECTED'
        WHERE l.entry_id IN (
          SELECT entry_id FROM app.single_supply_receipt WHERE contract_id = ${contractId}::uuid
-         UNION SELECT entry_id FROM app.single_supply_contract_status WHERE contract_id = ${contractId}::uuid)`.execute(
+         UNION SELECT entry_id FROM app.single_supply_contract_status WHERE contract_id = ${contractId}::uuid
+         UNION SELECT id FROM app.journal_entry
+          WHERE source_type = 'ar_prepayment_application' AND source_id = ${contractId}
+         UNION SELECT entry_id FROM app.single_supply_receipt_reversal WHERE contract_id = ${contractId}::uuid)`.execute(
       trx,
     );
     return money(r.rows[0]?.g ?? '0');
@@ -208,6 +229,21 @@ beforeAll(async () => {
     count: 1,
     prefix: 'Acme',
     billDate: '2026-11-01',
+  });
+  nobill = await f.inTenant(async (trx) => {
+    const p = await trx
+      .insertInto('app.party')
+      .values({ company_id: f.companyId, legal_name: 'Nobill Pty Ltd', status: 'active' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto('app.party_role')
+      .values({ company_id: f.companyId, party_id: p.id, role: 'customer' })
+      .execute();
+    await setPartyProfiles(trx, f.companyId, p.id, {
+      customerProfileId: profiles.partyProfiles.get('DOMESTIC_CUSTOMER') ?? '',
+    });
+    return p.id;
   });
   services = profiles.productProfiles.get('PROFESSIONAL_SERVICES') ?? '';
   subscriptions = profiles.productProfiles.get('SUBSCRIPTION') ?? '';
@@ -536,23 +572,401 @@ describe('SS-PLAT-158: final invoices the goldens do not cover are refused with 
     expect(view.status).toBe('open');
   });
 
-  it('SS-PLAT-158 a contract with nothing attributed, a cash-basis contract and an invoice dated after a basis change are refused by name until their goldens are built (T-0217) [T-0204]', async () => {
-    const none = await contractWithReceipts({ receipts: [] });
-    const cash = await contractWithReceipts({
-      date: '2027-03-01',
-      receipts: [['2027-03-05', '3300.00']],
-    });
+  // T-0249 (DL-1042) superseded the T-0204 assertions that a contract with nothing attributed
+  // and a cash-basis contract are refused until built: both are now issued (SS-PLAT-214/215).
+  it('SS-PLAT-158 an invoice dated after a basis change on an open contract is refused BASIS_CHANGED (ADR-0089 R8) [T-0204]', async () => {
     const changed = await contractWithReceipts({});
     const before = await counts();
-    expect(await refusal(finalise(none.contractId, { key: 'nothing-attributed' }))).toMatchObject({
-      code: 'NOTHING_ATTRIBUTED',
-    });
-    expect(
-      await refusal(finalise(cash.contractId, { key: 'cash-final', date: '2027-03-20' })),
-    ).toMatchObject({ code: 'CASH_BASIS_NOT_BUILT' });
     expect(
       await refusal(finalise(changed.contractId, { key: 'basis-changed', date: '2027-03-20' })),
     ).toMatchObject({ code: 'BASIS_CHANGED' });
     expect(await counts()).toEqual(before);
+  });
+});
+
+/** The GP-022b application entry of a contract (source = the contract, RQ-0197 Q2). */
+const applicationEntryOf = (contractId: string) =>
+  f.inTenant(async (trx) =>
+    (
+      await sql<{ id: string }>`
+          SELECT id::text FROM app.journal_entry
+           WHERE source_type = 'ar_prepayment_application' AND source_id = ${contractId}`.execute(
+        trx,
+      )
+    ).rows.map((r) => r.id),
+  );
+
+const reverseReceipt = (receiptId: string, key: string, date: string) =>
+  f.inTenant((trx) =>
+    reverseSingleSupplyReceipt(trx, {
+      companyId: f.companyId,
+      receiptId,
+      reversalDate: date,
+      reason: 'Payment dishonoured',
+      idempotencyKey: key,
+      createdBy: owner,
+    }),
+  );
+
+describe('SS-PLAT-214: the final invoice of a cash-basis single supply posts GP-022a and applies the GP-020 receipts by GP-022b', () => {
+  it('SS-PLAT-214 GP-022 line for line: 22a invoice 11,000.00 with GST on the final price, 22b applies the 3,300.00 receipt (Dr prepayments coded −300.00 GST, Dr GST collected, Cr AR) allocated to the invoice; prepayments end at zero, contract GST 1,000.00, contract finalised, replay idempotent [T-0249]', async () => {
+    const c = await contractWithReceipts({
+      date: '2027-03-01',
+      receipts: [['2027-03-05', '3300.00']],
+    });
+    const inv = await finalise(c.contractId, { key: 'gp022-cash', date: '2027-03-20' });
+    expect(inv).toMatchObject({
+      contractId: c.contractId,
+      replayed: false,
+      issueDate: '2027-03-20',
+      netTotal: '10000.0000',
+      taxTotal: '1000.0000',
+      grossTotal: '11000.0000',
+      receivedGross: '3300.0000',
+      amountDue: '7700.0000',
+      priceChange: null,
+    });
+    expect(inv.lines).toEqual([
+      {
+        lineNo: 1,
+        description: 'Project completed',
+        net: '10000.0000',
+        tax: '1000.0000',
+        gross: '11000.0000',
+      },
+    ]);
+    await expectGolden(inv.entryId, 'GP-022a', c.contractId);
+    const [application = '', ...more] = await applicationEntryOf(c.contractId);
+    expect(more).toEqual([]);
+    expect(inv.applicationEntryId).toBe(application);
+    await expectGolden(application, 'GP-022b', c.contractId);
+
+    const invoiceItems = await f.inTenant((trx) => subledgerEntriesOf(trx, inv.entryId));
+    expect(invoiceItems.map((i) => [i.originalAmount, i.openAmount])).toEqual([
+      ['11000.0000', '7700.0000'],
+    ]);
+    const appItems = await f.inTenant((trx) => subledgerEntriesOf(trx, application));
+    expect(appItems.map((i) => [i.originalAmount, i.openAmount])).toEqual([
+      ['-3300.0000', '0.0000'],
+    ]);
+    expect(await contractBalance('CUSTOMER_PREPAYMENTS', c.contractId)).toBe('0.0000');
+    expect(await contractBalance('GST_ATTRIBUTED_UNBILLED', c.contractId)).toBe('0.0000');
+    expect(await contractGst(c.contractId)).toBe('1000.0000');
+    const sources = await f.inTenant(
+      async (trx) =>
+        (
+          await sql<{ source_type: string; entry_date: string }>`
+            SELECT source_type, to_char(entry_date, 'YYYY-MM-DD') AS entry_date
+              FROM app.journal_entry WHERE id IN (${inv.entryId}::uuid, ${application}::uuid)
+             ORDER BY source_type`.execute(trx)
+        ).rows,
+    );
+    expect(sources).toEqual([
+      { source_type: 'ar_invoice', entry_date: '2027-03-20' },
+      { source_type: 'ar_prepayment_application', entry_date: '2027-03-20' },
+    ]);
+    const view = await f.inTenant((trx) => singleSupplyContract(trx, f.companyId, c.contractId));
+    expect(view.status).toBe('finalised');
+
+    const before = await counts();
+    const again = await finalise(c.contractId, { key: 'gp022-cash', date: '2027-03-20' });
+    expect(again).toMatchObject({
+      replayed: true,
+      invoiceId: inv.invoiceId,
+      entryId: inv.entryId,
+      applicationEntryId: application,
+    });
+    expect(
+      await refusal(finalise(c.contractId, { key: 'gp022-cash-second', date: '2027-03-20' })),
+    ).toMatchObject({ code: 'CONTRACT_NOT_OPEN' });
+    expect(
+      await refusal(
+        f.inTenant((trx) =>
+          recordSingleSupplyReceipt(trx, {
+            companyId: f.companyId,
+            contractId: c.contractId,
+            receiptDate: '2027-03-25',
+            gross: '100.00',
+            depositTo: { accountId: bank },
+            idempotencyKey: 'gp022-cash-late-receipt',
+          }),
+        ),
+      ),
+    ).toMatchObject({ code: 'CONTRACT_NOT_OPEN' });
+    expect(await counts()).toEqual(before);
+  });
+
+  it('SS-PLAT-214 only receipts not reversed are applied, each with the GST it reported: three 1,000.00 receipts, the last reversed, apply 1,818.18 + GST 181.82; the contract reports GST on the final price exactly [T-0249]', async () => {
+    const c = await contractWithReceipts({
+      date: '2027-03-01',
+      receipts: [
+        ['2027-03-02', '1000.00'],
+        ['2027-03-03', '1000.00'],
+        ['2027-03-04', '1000.00'],
+      ],
+    });
+    await reverseReceipt(c.receiptIds[2] ?? '', 'gp022-reverse-last', '2027-03-06');
+    const inv = await finalise(c.contractId, { key: 'gp022-reversed', date: '2027-03-20' });
+    expect(inv).toMatchObject({
+      grossTotal: '11000.0000',
+      receivedGross: '2000.0000',
+      amountDue: '9000.0000',
+    });
+    const rows = await linesOf(inv.applicationEntryId ?? '');
+    expect(rows.map((r) => [r.code, r.debit, r.credit, r.tax_code, r.tax_amount])).toEqual([
+      [codeOf['system:CUSTOMER_PREPAYMENTS'], '1818.1800', '0.0000', 'GST', '181.8200'],
+      [codeOf['system:GST_COLLECTED'], '181.8200', '0.0000', null, null],
+      [codeOf['system:AR_CONTROL'], '0.0000', '2000.0000', null, null],
+    ]);
+    expect(rows[0]?.contract_value).toBe(c.contractId);
+    expect(await contractBalance('CUSTOMER_PREPAYMENTS', c.contractId)).toBe('0.0000');
+    expect(await contractGst(c.contractId)).toBe('1000.0000');
+  });
+
+  it('SS-PLAT-214 a cash-basis contract with no receipt posts GP-022a alone; a price change agreed on the invoice date is the price, with its GST and no adjustment note; several lines are grouped per account and coded [T-0249]', async () => {
+    const none = await contractWithReceipts({ date: '2027-03-01', receipts: [] });
+    const plain = await finalise(none.contractId, { key: 'gp022-cash-none', date: '2027-03-20' });
+    expect(plain).toMatchObject({ receivedGross: '0.0000', amountDue: '11000.0000' });
+    expect(plain.applicationEntryId).toBeNull();
+    await expectGolden(plain.entryId, 'GP-022a', none.contractId);
+    expect(await applicationEntryOf(none.contractId)).toEqual([]);
+
+    const changed = await contractWithReceipts({
+      date: '2027-03-01',
+      receipts: [['2027-03-05', '3300.00']],
+    });
+    const inv = await finalise(changed.contractId, {
+      key: 'gp022-cash-change',
+      date: '2027-03-20',
+      lines: [
+        line('6000.00', services, 'Build'),
+        line('4000.00', subscriptions, 'Hosting'),
+        line('500.00', services, 'Extra'),
+      ],
+      priceChange: { variationDate: '2027-03-20', reason: 'Additional scope agreed at handover' },
+    });
+    expect(inv).toMatchObject({
+      netTotal: '10500.0000',
+      taxTotal: '1050.0000',
+      grossTotal: '11550.0000',
+      amountDue: '8250.0000',
+      priceChange: {
+        net: '500.0000',
+        tax: '50.0000',
+        variationDate: '2027-03-20',
+        reason: 'Additional scope agreed at handover',
+        adjustmentNote: null,
+      },
+    });
+    const revenue = (await linesOf(inv.entryId)).filter((r) => r.code.startsWith('4'));
+    expect(revenue.map((r) => [r.credit, r.tax_code, r.tax_amount])).toEqual([
+      ['6500.0000', 'GST', '650.0000'],
+      ['4000.0000', 'GST', '400.0000'],
+    ]);
+    expect(await contractGst(changed.contractId)).toBe('1050.0000');
+
+    const decreased = await contractWithReceipts({
+      date: '2027-03-01',
+      receipts: [['2027-03-05', '3300.00']],
+    });
+    const lower = await finalise(decreased.contractId, {
+      key: 'gp022-cash-decrease',
+      date: '2027-03-20',
+      lines: [line('9000.00')],
+      priceChange: { variationDate: '2027-03-20', reason: 'Price concession' },
+    });
+    expect(lower.priceChange).toEqual({
+      net: '-1000.0000',
+      tax: '-100.0000',
+      variationDate: '2027-03-20',
+      reason: 'Price concession',
+      adjustmentNote: null,
+    });
+    expect(await contractGst(decreased.contractId)).toBe('900.0000');
+  });
+
+  it('SS-PLAT-214 a cash-basis final invoice below the cash received or with a price change not agreed on the invoice date is refused with nothing written [T-0249]', async () => {
+    const c = await contractWithReceipts({
+      date: '2027-03-01',
+      receipts: [['2027-03-05', '3300.00']],
+    });
+    const before = await counts();
+    const cases: [string, () => Promise<unknown>][] = [
+      [
+        'BELOW_CASH_RECEIVED',
+        () =>
+          finalise(c.contractId, {
+            key: 'cash-below',
+            date: '2027-03-20',
+            lines: [line('2000.00')],
+            priceChange: { variationDate: '2027-03-20', reason: 'Scope cut' },
+          }),
+      ],
+      [
+        'VARIATION_NOT_ON_INVOICE_DATE',
+        () =>
+          finalise(c.contractId, {
+            key: 'cash-no-variation',
+            date: '2027-03-20',
+            lines: [line('10500.00')],
+          }),
+      ],
+      [
+        'INVALID_SINGLE_SUPPLY',
+        () => finalise(c.contractId, { key: 'cash-before-receipt', date: '2027-03-04' }),
+      ],
+    ];
+    for (const [code, run] of cases) {
+      const r = await refusal(run());
+      expect(r.code, r.message).toBe(code);
+    }
+    expect(await counts()).toEqual(before);
+    const view = await f.inTenant((trx) => singleSupplyContract(trx, f.companyId, c.contractId));
+    expect(view.status).toBe('open');
+  });
+});
+
+describe('SS-PLAT-215: the final invoice of an accruals contract with nothing attributed is an ordinary GP-022a invoice that finalises the contract', () => {
+  it('SS-PLAT-215 no receipt: GP-022a line for line, whole invoice open on AR, no prepayment or unbilled balance, no application entry, contract finalised and later receipts refused [T-0249]', async () => {
+    const c = await contractWithReceipts({ receipts: [] });
+    const inv = await finalise(c.contractId, { key: 'gp022a-none' });
+    expect(inv).toMatchObject({
+      netTotal: '10000.0000',
+      taxTotal: '1000.0000',
+      grossTotal: '11000.0000',
+      receivedGross: '0.0000',
+      amountDue: '11000.0000',
+      priceChange: null,
+      applicationEntryId: null,
+    });
+    await expectGolden(inv.entryId, 'GP-022a', c.contractId);
+    const items = await f.inTenant((trx) => subledgerEntriesOf(trx, inv.entryId));
+    expect(items.map((i) => [i.originalAmount, i.openAmount])).toEqual([
+      ['11000.0000', '11000.0000'],
+    ]);
+    expect(await contractBalance('CUSTOMER_PREPAYMENTS', c.contractId)).toBe('0.0000');
+    expect(await contractBalance('GST_ATTRIBUTED_UNBILLED', c.contractId)).toBe('0.0000');
+    expect(await contractGst(c.contractId)).toBe('1000.0000');
+    const view = await f.inTenant((trx) => singleSupplyContract(trx, f.companyId, c.contractId));
+    expect(view.status).toBe('finalised');
+    expect(
+      await refusal(
+        f.inTenant((trx) =>
+          recordSingleSupplyReceipt(trx, {
+            companyId: f.companyId,
+            contractId: c.contractId,
+            receiptDate: '2026-12-20',
+            gross: '100.00',
+            depositTo: { accountId: bank },
+            idempotencyKey: 'gp022a-none-late-receipt',
+          }),
+        ),
+      ),
+    ).toMatchObject({ code: 'CONTRACT_NOT_OPEN' });
+  });
+
+  it('SS-PLAT-215 the only receipt (GP-040a) reversed: the contract is back to nothing attributed and its final invoice is GP-022a; contract GST 1,000.00 once [T-0249]', async () => {
+    const c = await contractWithReceipts({ receipts: [['2026-11-10', '3300.00']] });
+    await reverseReceipt(c.receiptIds[0] ?? '', 'gp022a-reverse-only', '2026-11-12');
+    const inv = await finalise(c.contractId, { key: 'gp022a-after-reversal' });
+    expect(inv).toMatchObject({ receivedGross: '0.0000', amountDue: '11000.0000' });
+    await expectGolden(inv.entryId, 'GP-022a', c.contractId);
+    expect(await contractBalance('CUSTOMER_PREPAYMENTS', c.contractId)).toBe('0.0000');
+    expect(await contractBalance('GST_ATTRIBUTED_UNBILLED', c.contractId)).toBe('0.0000');
+    expect(await contractGst(c.contractId)).toBe('1000.0000');
+  });
+
+  it('SS-PLAT-215 a price decrease agreed on the invoice date is simply the price: GST on 9,500.00, no adjustment-note particulars (nothing was attributed) [T-0249]', async () => {
+    const c = await contractWithReceipts({ receipts: [] });
+    const inv = await finalise(c.contractId, {
+      key: 'gp022a-decrease',
+      lines: [line('9500.00')],
+      priceChange: { variationDate: '2026-12-15', reason: 'Price concession' },
+    });
+    expect(inv).toMatchObject({ netTotal: '9500.0000', taxTotal: '950.0000' });
+    expect(inv.priceChange).toEqual({
+      net: '-500.0000',
+      tax: '-50.0000',
+      variationDate: '2026-12-15',
+      reason: 'Price concession',
+      adjustmentNote: null,
+    });
+    expect(await contractGst(c.contractId)).toBe('950.0000');
+  });
+});
+
+describe('SS-PLAT-216: every single-supply final invoice publishes ar.invoice.posted to the Billing To recipients; NO_BILLING_TO is refused', () => {
+  it('SS-PLAT-216 the accruals GP-045, cash GP-022 and nothing-attributed invoices each publish one ar.invoice.posted with the Billing To e-mail; a replay publishes nothing [T-0249]', async () => {
+    const paths = [
+      { c: await contractWithReceipts({}), key: 'event-gp045', date: '2026-12-15' },
+      {
+        c: await contractWithReceipts({
+          date: '2027-03-01',
+          receipts: [['2027-03-05', '3300.00']],
+        }),
+        key: 'event-gp022',
+        date: '2027-03-20',
+      },
+      { c: await contractWithReceipts({ receipts: [] }), key: 'event-none', date: '2026-12-15' },
+    ];
+    for (const p of paths) {
+      const from = events.length;
+      const inv = await finalise(p.c.contractId, { key: p.key, date: p.date });
+      expect(events.slice(from), p.key).toEqual([
+        {
+          companyId: f.companyId,
+          topic: 'ar.invoice.posted',
+          aggregateType: 'sales_invoice',
+          aggregateId: inv.invoiceId,
+          payload: {
+            invoiceId: inv.invoiceId,
+            invoiceNo: inv.invoiceNo,
+            entryId: inv.entryId,
+            partyId: acme,
+            gross: '11000.0000',
+            recipients: ['ap@acme1.example'],
+          },
+        },
+      ]);
+      const replayFrom = events.length;
+      await finalise(p.c.contractId, { key: p.key, date: p.date });
+      expect(events.slice(replayFrom), `${p.key} replay`).toEqual([]);
+    }
+  });
+
+  it('SS-PLAT-216 a customer without an active Billing To contact is refused NO_BILLING_TO on every path, with nothing written or published [T-0249]', async () => {
+    const paths = [
+      {
+        c: await contractWithReceipts({ partyId: nobill }),
+        key: 'nobill-gp045',
+        date: '2026-12-15',
+      },
+      {
+        c: await contractWithReceipts({
+          partyId: nobill,
+          date: '2027-03-01',
+          receipts: [['2027-03-05', '3300.00']],
+        }),
+        key: 'nobill-gp022',
+        date: '2027-03-20',
+      },
+      {
+        c: await contractWithReceipts({ partyId: nobill, receipts: [] }),
+        key: 'nobill-none',
+        date: '2026-12-15',
+      },
+    ];
+    const before = await counts();
+    const published = events.length;
+    for (const p of paths) {
+      const r = await refusal(finalise(p.c.contractId, { key: p.key, date: p.date }));
+      expect(r.code, `${p.key}: ${r.message}`).toBe('NO_BILLING_TO');
+      const view = await f.inTenant((trx) =>
+        singleSupplyContract(trx, f.companyId, p.c.contractId),
+      );
+      expect(view.status).toBe('open');
+    }
+    expect(await counts()).toEqual(before);
+    expect(events.length).toBe(published);
   });
 });
