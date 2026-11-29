@@ -1,5 +1,5 @@
 {
-  "source": "Built for T-0255 (ADR-0113, RQ-0189 addendum) in the shape of the T-0208 sweep fixture (RQ-0185), from the Refund object and RefundListParams of the official stripe@23.1.0 type definitions (Refund.status pending | requires_action | succeeded | failed | canceled). Not recorded from a live account: no Stripe key or network was available. It answers list requests only; there is deliberately no POST interaction, so any create the withdrawal, the delayed re-check or the bank guard attempted would be answered 400 and listed as a mismatch. 'withdrawn': the lookup at the withdrawal finds nothing (once); afterwards Stripe holds a pending refund carrying the withdrawn document's lf_refund_id: a request that reached Stripe from an approval whose transaction was lost (security review r13 L1). 'quiet': Stripe never holds anything for the withdrawn document. 'apiWithdrawn': the same for the API test.",
+  "source": "Built for T-0255 (ADR-0113, RQ-0189 addendum) in the shape of the T-0208 sweep fixture (RQ-0185), from the Refund object and RefundListParams of the official stripe@23.1.0 type definitions (Refund.status pending | requires_action | succeeded | failed | canceled). Not recorded from a live account: no Stripe key or network was available. It answers list requests only; there is deliberately no POST interaction, so any create the withdrawal, the delayed re-check or the bank guard attempted would be answered 400 and listed as a mismatch. 'withdrawn': the lookup at the withdrawal finds nothing (once); afterwards Stripe holds a pending refund carrying the withdrawn document's lf_refund_id: a request that reached Stripe from an approval whose transaction was lost (security review r13 L1). 'quiet': Stripe never holds anything for the withdrawn document. 'apiWithdrawn' and 'apiReleased': the same for the API tests. Security review r14 (2026-11-29): 'nokey' (a worker without a Stripe key, M1), 'abandoned' (a dead letter without handler output, L1) and 'released' (held, then released by a person with a note, L2).",
   "apiVersion": "2026-10-28.endive",
   "accessed": "2026-11-29",
   "placeholders": "{{name}} is replaced by the test before matching (ids generated at run time). `times` limits how often an interaction answers (then the next matching one answers).",
@@ -94,6 +94,129 @@
         "path": "/v1/refunds",
         "form": {
           "payment_intent": "{{apiWithdrawnPaymentIntentId}}",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [],
+          "has_more": false,
+          "url": "/v1/refunds"
+        }
+      }
+    },
+    {
+      "name": "list-refunds-nokey-at-withdrawal",
+      "request": {
+        "method": "GET",
+        "path": "/v1/refunds",
+        "form": {
+          "payment_intent": "{{nokeyPaymentIntentId}}",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [],
+          "has_more": false,
+          "url": "/v1/refunds"
+        }
+      }
+    },
+    {
+      "name": "list-refunds-abandoned-at-withdrawal",
+      "request": {
+        "method": "GET",
+        "path": "/v1/refunds",
+        "form": {
+          "payment_intent": "{{abandonedPaymentIntentId}}",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [],
+          "has_more": false,
+          "url": "/v1/refunds"
+        }
+      }
+    },
+    {
+      "name": "list-refunds-released-at-withdrawal",
+      "request": {
+        "method": "GET",
+        "path": "/v1/refunds",
+        "form": {
+          "payment_intent": "{{releasedPaymentIntentId}}",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [],
+          "has_more": false,
+          "url": "/v1/refunds"
+        }
+      },
+      "times": 1
+    },
+    {
+      "name": "list-refunds-released-later",
+      "request": {
+        "method": "GET",
+        "path": "/v1/refunds",
+        "form": {
+          "payment_intent": "{{releasedPaymentIntentId}}",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "{{releasedStripeRefundId}}",
+              "object": "refund",
+              "amount": 20000,
+              "balance_transaction": "txn_1SQbT0255Withdrawn",
+              "charge": "ch_1SQbT0255Withdrawn",
+              "created": 1795564800,
+              "currency": "aud",
+              "metadata": {
+                "lf_tenant_id": "{{tenantId}}",
+                "lf_company_id": "{{companyId}}",
+                "lf_refund_id": "{{releasedRefundId}}",
+                "lf_refund_no": "{{releasedRefundNo}}",
+                "lf_credit_note_id": "{{releasedCreditNoteId}}",
+                "lf_credit_note_no": "{{releasedCreditNoteNo}}"
+              },
+              "payment_intent": "{{releasedPaymentIntentId}}",
+              "reason": "requested_by_customer",
+              "receipt_number": null,
+              "status": "pending"
+            }
+          ],
+          "has_more": false,
+          "url": "/v1/refunds"
+        }
+      }
+    },
+    {
+      "name": "list-refunds-apireleased-none",
+      "request": {
+        "method": "GET",
+        "path": "/v1/refunds",
+        "form": {
+          "payment_intent": "{{apiReleasedPaymentIntentId}}",
           "limit": "100"
         }
       },

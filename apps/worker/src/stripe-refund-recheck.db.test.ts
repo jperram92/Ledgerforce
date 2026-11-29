@@ -19,6 +19,7 @@ import {
   approveCustomerRefund,
   createCustomerRefund,
   getCustomerRefund,
+  stripeHoldReleases,
   type CustomerRefundView,
   type DocumentOutbox,
 } from '@ledgerforce/ar';
@@ -47,6 +48,7 @@ import {
   getSyncIssue,
   HandlerRegistry,
   ignoreSyncIssue,
+  recordSyncIssue,
   type SyncIssue,
 } from '@ledgerforce/outbox';
 import { createOutboxHarness, type OutboxHarness } from '@ledgerforce/outbox/testing';
@@ -54,6 +56,7 @@ import type { Transaction } from 'kysely';
 import type { JobResult, PgBoss } from 'pg-boss';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startOutboxWorker } from './outbox-worker.ts';
+import { stripeRefundHandlers } from './stripe-refund-sweep.ts';
 import { startSyncIssueWorker } from './sync-issue-worker.ts';
 
 let f: LedgerFixture;
@@ -80,7 +83,7 @@ async function stop(b: PgBoss): Promise<void> {
 const registry = () => new HandlerRegistry().register(stripeRefundUnrecordedHandler({ client }));
 
 /** One outbox worker pass that ends when `jobId` is settled. */
-async function outboxPass(jobId: string): Promise<JobResult> {
+async function outboxPass(jobId: string, reg: HandlerRegistry = registry()): Promise<JobResult> {
   const w = await runtime();
   let resolve: (r: JobResult) => void = () => {};
   const settled = new Promise<JobResult>((r) => {
@@ -89,7 +92,7 @@ async function outboxPass(jobId: string): Promise<JobResult> {
   await startOutboxWorker({
     boss: w,
     db: h.app,
-    registry: registry(),
+    registry: reg,
     onResult: (j, r) => {
       if (j.id === jobId) resolve(r);
     },
@@ -332,5 +335,121 @@ describe('SS-UC11-26 no bank refund for the customer while a withdrawn Stripe re
     expect((await bankRequest(credit.partyId, '50.00')).status).toBe('requested');
     expect(stub.received.filter((x) => x.method !== 'GET')).toEqual([]);
     expect(stub.mismatches).toEqual([]);
+  });
+});
+
+describe('SS-UC11-26 security review r14: the hold always ends in something a person can act on', () => {
+  it('SS-UC11-26 M1 a worker without a Stripe key still registers the re-check: it dead-letters STRIPE_NOT_CONFIGURED into a Sync issue, and ignoring it with a note releases the hold', async () => {
+    // The worker's Stripe handlers without a client: the read-only checks are always there.
+    const noKey = stripeRefundHandlers({ client: null, outbox, posting: {} });
+    expect(noKey.map((x) => x.name)).toEqual(
+      expect.arrayContaining([
+        STRIPE_REFUND_UNRECORDED_HANDLER,
+        'stripe.refund.failure_sweep_check',
+        'stripe.refund.failed_notice',
+        'stripe.refund.failure_not_postable',
+      ]),
+    );
+    expect(noKey.map((x) => x.name)).not.toContain('stripe.refund.send'); // T-0257
+    const credit = await seedCustomer('NoKey');
+    const r = await stripeRequest(credit, '200.00');
+    useVars('nokey', credit, r);
+    await withdraw(r);
+    const [ev] = await rechecks(r.refundId);
+    await h.clock.tick((STRIPE_REFUND_RECHECK_DELAY_SECONDS + 1) * 1000);
+    const reg = new HandlerRegistry();
+    for (const x of noKey) reg.register(x);
+    expect((await outboxPass(ev?.id ?? '', reg)).status).toBe('deadletter');
+    const issue = await deadLetterPass(ev?.id ?? '');
+    expect(issue).toMatchObject({ handler: STRIPE_REFUND_UNRECORDED_HANDLER, status: 'open' });
+    const stored = await inApp((trx) => getSyncIssue(trx, issue.id));
+    expect(stored?.errorCode).toBe('STRIPE_NOT_CONFIGURED');
+    expect(stored?.retryable).toBe(false);
+    expect(await codeOf(bankRequest(credit.partyId, '20.00'))).toBe('AWAITING_STRIPE_CHECK');
+    await inApp((trx) =>
+      ignoreSyncIssue(trx, issue.id, approver, 'checked in the Stripe Dashboard: none'),
+    );
+    expect((await bankRequest(credit.partyId, '20.00')).status).toBe('requested');
+  });
+
+  it('SS-UC11-26 L1 a dead letter without handler output (worker died holding the job) holds, and ignoring that generic issue with a note releases it', async () => {
+    const credit = await seedCustomer('Abandoned');
+    const r = await stripeRequest(credit, '200.00');
+    useVars('abandoned', credit, r);
+    await withdraw(r);
+    const [ev] = await rechecks(r.refundId);
+    const issue = await inApp((trx) =>
+      recordSyncIssue(trx, {
+        eventId: ev?.id ?? '',
+        attempts: 11,
+        deadLetterJobId: randomUUID(),
+        output: null,
+      }),
+    );
+    expect(issue).toMatchObject({ handler: 'outbox.deliver', status: 'open' });
+    const held = await bankRequest(credit.partyId, '20.00').then(
+      () => null,
+      (e: unknown) => e as { code?: string; message?: string },
+    );
+    expect(held).toMatchObject({ code: 'AWAITING_STRIPE_CHECK' });
+    expect(held?.message).toMatch(/Sync issues/);
+    // L2: an issue ignored without a note does not release the hold.
+    await inApp((trx) => ignoreSyncIssue(trx, issue.id, approver, null));
+    expect(await codeOf(bankRequest(credit.partyId, '20.00'))).toBe('AWAITING_STRIPE_CHECK');
+    // A later dead letter re-opens it; ignored with a note, it releases.
+    await inApp((trx) =>
+      recordSyncIssue(trx, {
+        eventId: ev?.id ?? '',
+        attempts: 1,
+        deadLetterJobId: randomUUID(),
+        output: null,
+      }),
+    );
+    await inApp((trx) => ignoreSyncIssue(trx, issue.id, approver, 'redelivered by hand: clear'));
+    expect((await bankRequest(credit.partyId, '20.00')).status).toBe('requested');
+    // The job itself is still due later; deliver it so later tests' passes find only their own.
+    await h.clock.tick((STRIPE_REFUND_RECHECK_DELAY_SECONDS + 1) * 1000);
+    expect((await outboxPass(ev?.id ?? '')).status).toBe('completed');
+  });
+
+  it('SS-UC11-26 L2 a released hold is shown (who, when, note) and its releaser may not approve a bank refund of that customer; another approver may', async () => {
+    const credit = await seedCustomer('Released');
+    const earlier = await bankRequest(credit.partyId, '20.00');
+    const r = await stripeRequest(credit, '200.00');
+    useVars('released', credit, r);
+    await withdraw(r);
+    const [ev] = await rechecks(r.refundId);
+    await h.clock.tick((STRIPE_REFUND_RECHECK_DELAY_SECONDS + 1) * 1000);
+    expect((await outboxPass(ev?.id ?? '')).status).toBe('deadletter');
+    const issue = await deadLetterPass(ev?.id ?? '');
+    const releaser = approver;
+    await inApp((trx) =>
+      ignoreSyncIssue(trx, issue.id, releaser, 'customer confirmed card refund'),
+    );
+    const shown = await inApp((trx) => stripeHoldReleases(trx, f.companyId, credit.partyId));
+    expect(shown).toEqual([
+      {
+        refundId: r.refundId,
+        refundNo: r.refundNo,
+        issueId: issue.id,
+        releasedBy: releaser,
+        releasedAt: expect.any(String) as unknown,
+        note: 'customer confirmed card refund',
+      },
+    ]);
+    expect(await codeOf(approveBank(earlier.refundId))).toBe('SOD_HOLD_RELEASE_SELF_APPROVAL');
+    const other = randomUUID();
+    await f.admin.query(
+      `INSERT INTO app.app_user (id, tenant_id, email, display_name, status) VALUES ($1, $2, $3, $3, 'active')`,
+      [other, f.tenantId, `${other}@t0255r14.test`],
+    );
+    const ok = await inApp((trx) =>
+      approveCustomerRefund(trx, {
+        companyId: f.companyId,
+        refundId: earlier.refundId,
+        approvedBy: other,
+      }),
+    );
+    expect(ok.approval).toBe('approved');
   });
 });

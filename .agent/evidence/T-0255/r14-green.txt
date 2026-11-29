@@ -1,0 +1,27 @@
+# T-0255 security review r14 fixes: GREEN (2026-11-29); exit codes checked, 0 skipped
+
+## db (evidence:tests): recheck worker + sweep contract
+> node packages/testing/src/evidence/record-tests.ts --project db --require SS-UC11-25 --require SS-UC11-26 --require SS-UC11-28 --require SS-UC11-29 apps/worker/src/stripe-refund-recheck.db.test.ts packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts
+ Test Files  2 passed (2)
+      Tests  16 passed (16)
+record-tests: 5 scenario(s) → .agent/evidence/T-0255/20261129-201124-tests-db.json: SS-UC11-25=passed, SS-UC11-26=passed, SS-UC11-17=passed, SS-UC11-28=passed, SS-UC11-29=passed
+
+## api-db (evidence:tests): refunds-stripe + sync
+> node packages/testing/src/evidence/record-tests.ts --project api-db --require SS-UC11-26 apps/api/src/ar/refunds-stripe.db.test.ts apps/api/src/sync
+ Test Files  2 passed (2)
+      Tests  24 passed (24)
+record-tests: 10 scenario(s) → .agent/evidence/T-0255/20261129-201131-tests-api-db.json: SS-UC11-09=passed, SS-UC11-10=passed, SS-UC11-11=passed, SS-UC11-12=passed, SS-UC11-13=passed, SS-UC11-16=passed, SS-UC11-22=passed, SS-UC11-26=passed, SS-PLAT-25=passed, SS-PLAT-91=passed
+
+## db regression: connectors/stripe, apps/worker, modules/ar, ap cancel, outbox
+ Test Files  49 passed (49)
+      Tests  254 passed (254)
+
+## api-db regression: apps/api/src/ar, payments, sync
+ Test Files  10 passed (10)
+      Tests  67 passed (67)
+
+## unit + api-unit: outbox, connector-stripe, ar, api tenancy, api sync
+ Test Files  12 passed (12)
+      Tests  71 passed (71)
+
+pnpm typecheck, lint, format:check, lint-backlog: see the commit body.

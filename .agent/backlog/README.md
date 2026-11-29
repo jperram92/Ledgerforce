@@ -307,6 +307,7 @@ graph LR
 | [T-0244](T-0244.md) | Backup role hardening: detect missing lf_backup on upgrade, large-object refusal, pg_hba script robustness, /32 rule | MVP | todo | T-0227 | — | 0 |
 | [T-0255](T-0255.md) | Refunds: close the post-withdrawal Stripe window (re-check at Stripe after a withdrawal; hold bank refunds of freed credit until it clears) | MVP | verifying | T-0207, T-0208 | UC-11 | 0 |
 | [T-0256](T-0256.md) | Own-transaction routes: startup guard and tests for misuse; refresh step-up/permissions per run; role-removed test; flagged-mailbox backoff | MVP | todo | T-0243 | UC-05 | 0 |
+| [T-0257](T-0257.md) | Stripe: a worker without a Stripe key turns approval send retries into Sync issues instead of completing them silently | MVP | todo | T-0255 | UC-11 | 0 |
 | [T-0265](T-0265.md) | Mailbox Test connection follow-ups: tenant-scoped rate-limit key, commit a re-sealed token before IMAP, per-tenant concurrency cap | MVP | todo | T-0237 | UC-05 | 0 |
 | [T-0266](T-0266.md) | Payment batches: database requires a cancelled status once a cancellation row exists; inserts start as draft only | MVP | todo | T-0241 | UC-06 | 0 |
 | [T-0243](T-0243.md) | Bills mailbox OAuth2 hardening: code exchange outside the DB transaction, rotation failure handling, verifier cleanup, rotation-function tests | MVP | todo | T-0216 | UC-05 | 0 |

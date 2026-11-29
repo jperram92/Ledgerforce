@@ -1,0 +1,22 @@
+# T-0255 security review r14 fixes: RED (2026-11-29), before the fixes
+
+## db: apps/worker/src/stripe-refund-recheck.db.test.ts (M1, L1, L2 module tests)
+     × SS-UC11-26 M1 a worker without a Stripe key still registers the re-check: it dead-letters STRIPE_NOT_CONFIGURED into a Sync issue, and ignoring it with a note releases the hold 4ms
+     × SS-UC11-26 L1 a dead letter without handler output (worker died holding the job) holds, and ignoring that generic issue with a note releases it 72ms
+     × SS-UC11-26 L2 a released hold is shown (who, when, note) and its releaser may not approve a bank refund of that customer; another approver may 60002ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+TypeError: stripeRefundHandlers is not a function
+AssertionError: expected 'this customer\'s Stripe refund RF-000…' to match /Sync issues/
+Error: Test timed out in 60000ms.
+      Tests  3 failed | 2 passed (5)
+
+Reasons: M1 stripeRefundHandlers did not exist (no handler without a key); L1 a generic outbox.deliver issue did not count as held (message still 'waiting'); L2 timed out because an earlier test's due job blocked the single fake-clock poll (fixed in the test by delivering it), and the release/SoD did not exist.
+
+## api-db: refunds-stripe.db.test.ts -t 'r14 L2'
+     × SS-UC11-26 security review r14 L2: releasing the hold needs a note; the bank refund shows who released it; the releaser cannot approve it, another approver can (audited) 215ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 200 to be 400 // Object.is equality
+      Tests  1 failed | 17 skipped (18)
+
+Reason: ignoring the re-check issue without a note was accepted (200).
+L4 (race, foreign tenant, livemode, too_many_events) are characterisation tests: they passed on the base. L5 RED/GREEN: .agent/evidence/T-0256/r14-l5.txt.

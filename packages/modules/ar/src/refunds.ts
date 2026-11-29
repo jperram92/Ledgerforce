@@ -50,6 +50,13 @@ export const REFUND_NUMBER_SERIES = 'ar_refund_document';
 export const STRIPE_REFUND_UNRECORDED = 'ar.refund.stripe_unrecorded';
 /** Its handler: the Stripe connector's read-only re-check whose dead letter is the Sync issue. */
 export const STRIPE_REFUND_UNRECORDED_HANDLER = 'stripe.refund.unrecorded_check';
+/**
+ * Security review r14 L1: the Sync issue handler of a dead letter that carries no handler output
+ * (the worker died holding the job), @ledgerforce/outbox UNKNOWN_HANDLER. Never rename.
+ */
+const DELIVERY_ISSUE_HANDLER = 'outbox.deliver';
+/** Security review r14 L2: released holds are shown to approvers for this many days. */
+export const STRIPE_HOLD_RELEASE_DAYS = 30;
 export const REFUND_SOURCE_TYPE = 'ar_refund';
 
 export type RefundMethod = 'bank_batch' | 'stripe';
@@ -79,7 +86,12 @@ export type RefundErrorCode =
    * Stripe has not yet been asked again whether it holds a refund for it, or it does (an open
    * report). No bank refund is requested or approved for the customer meanwhile.
    */
-  | 'AWAITING_STRIPE_CHECK';
+  | 'AWAITING_STRIPE_CHECK'
+  /**
+   * Security review r14 L2: whoever released a customer's Stripe hold (ignored its Sync issue)
+   * may not approve that customer's bank refunds; another approver must.
+   */
+  | 'SOD_HOLD_RELEASE_SELF_APPROVAL';
 
 export class RefundError extends Error {
   readonly code: RefundErrorCode;
@@ -274,8 +286,10 @@ export async function lockCustomerRefundParty(
  * cancelled after a failed send) has an `ar.refund.stripe_unrecorded` report (the delayed re-check
  * published with the cancel, or a nightly sweep finding) that its read-only handler has not yet
  * completed: the re-check is still waiting or retrying, or it found a live Stripe refund and its
- * Sync issue is open or being retried. An issue a person ignored no longer holds (they decided it
- * is dealt with). Returns why, or null. Read-only; the caller holds the party lock, which the
+ * Sync issue is open or being retried. Security review r14: issues are matched under the check's
+ * handler and under `outbox.deliver` (a dead letter without handler output, L1); an issue ignored
+ * WITH a non-empty note releases the hold (the person decided it is dealt with and said why, L2),
+ * one ignored without a note does not. Returns why, or null. Read-only; the caller holds the party lock, which the
  * cancel holds while it publishes the re-check, so the two never interleave.
  */
 export async function stripeWithdrawalHold(
@@ -285,31 +299,93 @@ export async function stripeWithdrawalHold(
 ): Promise<string | null> {
   const row = (
     await sql<{ refund_no: string; held: boolean; after: string }>`
-      SELECT r.refund_no,
-             EXISTS (SELECT 1 FROM app.sync_issue i
-                      WHERE i.event_id = e.id AND i.handler = ${STRIPE_REFUND_UNRECORDED_HANDLER}
-                        AND i.status IN ('open', 'retried')) AS held,
-             to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"') AS after
-        FROM app.customer_refund r
-        JOIN app.outbox_event e
-          ON e.tenant_id = r.tenant_id AND e.company_id = r.company_id
-         AND e.topic = ${STRIPE_REFUND_UNRECORDED} AND e.aggregate_id = r.id
-       WHERE r.company_id = ${companyId.toLowerCase()}::uuid
-         AND r.party_id = ${partyId.toLowerCase()}::uuid
-         AND r.method = 'stripe' AND r.status = 'cancelled'
-         AND NOT EXISTS (SELECT 1 FROM app.outbox_inbox x
-                          WHERE x.tenant_id = e.tenant_id AND x.event_id = e.id
+      WITH ev AS (
+        SELECT r.refund_no, e.id, e.tenant_id, e.created_at,
+               EXISTS (SELECT 1 FROM app.sync_issue i
+                        WHERE i.event_id = e.id AND i.handler IN (${STRIPE_REFUND_UNRECORDED_HANDLER}, ${DELIVERY_ISSUE_HANDLER})
+                          AND i.status IN ('open', 'retried')) AS held,
+               EXISTS (SELECT 1 FROM app.sync_issue i
+                        WHERE i.event_id = e.id AND i.handler IN (${STRIPE_REFUND_UNRECORDED_HANDLER}, ${DELIVERY_ISSUE_HANDLER})
+                          AND i.status = 'ignored' AND nullif(btrim(i.note), '') IS NOT NULL) AS released
+          FROM app.customer_refund r
+          JOIN app.outbox_event e
+            ON e.tenant_id = r.tenant_id AND e.company_id = r.company_id
+           AND e.topic = ${STRIPE_REFUND_UNRECORDED} AND e.aggregate_id = r.id
+         WHERE r.company_id = ${companyId.toLowerCase()}::uuid
+           AND r.party_id = ${partyId.toLowerCase()}::uuid
+           AND r.method = 'stripe' AND r.status = 'cancelled')
+      SELECT ev.refund_no, ev.held,
+             to_char(ev.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"') AS after
+        FROM ev
+       WHERE NOT EXISTS (SELECT 1 FROM app.outbox_inbox x
+                          WHERE x.tenant_id = ev.tenant_id AND x.event_id = ev.id
                             AND x.handler = ${STRIPE_REFUND_UNRECORDED_HANDLER})
-         AND NOT EXISTS (SELECT 1 FROM app.sync_issue i
-                          WHERE i.event_id = e.id AND i.handler = ${STRIPE_REFUND_UNRECORDED_HANDLER}
-                            AND i.status = 'ignored')
-       ORDER BY e.created_at, e.id
+         AND (ev.held OR NOT ev.released)
+       ORDER BY ev.created_at, ev.id
        LIMIT 1`.execute(trx)
   ).rows[0];
   if (!row) return null;
   return row.held
-    ? `Stripe holds a refund for this customer's cancelled refund ${row.refund_no} (see Sync issues): the money may already have left through Stripe. No bank refund is requested or approved for this customer until that issue is resolved or ignored`
+    ? `the check at Stripe for this customer's cancelled refund ${row.refund_no} did not clear (see Sync issues): Stripe may hold a refund for it, so the money may already have left, or Stripe could not be asked. No bank refund is requested or approved for this customer until that issue is resolved, or ignored with a note saying why`
     : `this customer's Stripe refund ${row.refund_no} was cancelled at ${row.after} and Stripe is asked again about 10 minutes later whether it still received the refund; request or approve a bank refund for this customer once that check is clear`;
+}
+
+/** A hold a person released by ignoring its Sync issue with a note (security review r14 L2). */
+export interface StripeHoldRelease {
+  /** The cancelled Stripe refund document the report was about. */
+  readonly refundId: string;
+  readonly refundNo: string;
+  readonly issueId: string;
+  readonly releasedBy: string | null;
+  /** ISO timestamp of the release. */
+  readonly releasedAt: string;
+  readonly note: string;
+}
+
+/**
+ * Security review r14 L2: the holds of this customer that a person released by ignoring the Sync
+ * issue with a note, in the last STRIPE_HOLD_RELEASE_DAYS days, oldest first. The bank refund's
+ * approval view and audit row show them, and their releasers may not approve the customer's bank
+ * refunds (SOD_HOLD_RELEASE_SELF_APPROVAL). Read-only.
+ */
+export async function stripeHoldReleases(
+  trx: Trx,
+  companyId: string,
+  partyId: string,
+): Promise<StripeHoldRelease[]> {
+  const rows = (
+    await sql<{
+      refund_id: string;
+      refund_no: string;
+      issue_id: string;
+      released_by: string | null;
+      released_at: string;
+      note: string;
+    }>`
+      SELECT r.id::text AS refund_id, r.refund_no, i.id::text AS issue_id,
+             i.status_changed_by::text AS released_by, i.note,
+             to_char(i.status_changed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS released_at
+        FROM app.customer_refund r
+        JOIN app.outbox_event e
+          ON e.tenant_id = r.tenant_id AND e.company_id = r.company_id
+         AND e.topic = ${STRIPE_REFUND_UNRECORDED} AND e.aggregate_id = r.id
+        JOIN app.sync_issue i
+          ON i.event_id = e.id AND i.handler IN (${STRIPE_REFUND_UNRECORDED_HANDLER}, ${DELIVERY_ISSUE_HANDLER})
+       WHERE r.company_id = ${companyId.toLowerCase()}::uuid
+         AND r.party_id = ${partyId.toLowerCase()}::uuid
+         AND r.method = 'stripe' AND r.status = 'cancelled'
+         AND i.status = 'ignored' AND nullif(btrim(i.note), '') IS NOT NULL
+         AND i.status_changed_at > clock_timestamp() - make_interval(days => ${STRIPE_HOLD_RELEASE_DAYS})
+       ORDER BY i.status_changed_at, i.id`.execute(trx)
+  ).rows;
+  return rows.map((x) => ({
+    refundId: x.refund_id,
+    refundNo: x.refund_no,
+    issueId: x.issue_id,
+    releasedBy: x.released_by,
+    releasedAt: x.released_at,
+    note: x.note,
+  }));
 }
 
 /** Refuse a bank refund request or approval while a Stripe withdrawal is unsettled (T-0255). */
@@ -685,7 +761,18 @@ export async function approveCustomerRefund(
   if (r.status !== 'requested') {
     throw new RefundError('NOT_APPROVABLE', `refund ${r.refundNo} is ${r.status}`);
   }
-  if (r.method === 'bank_batch') await assertNoStripeWithdrawalHold(trx, companyId, r.partyId);
+  if (r.method === 'bank_batch') {
+    await assertNoStripeWithdrawalHold(trx, companyId, r.partyId);
+    const mine = (await stripeHoldReleases(trx, companyId, r.partyId)).find(
+      (x) => x.releasedBy === c.approvedBy.toLowerCase(),
+    );
+    if (mine) {
+      throw new RefundError(
+        'SOD_HOLD_RELEASE_SELF_APPROVAL',
+        `you released the Stripe hold of this customer's cancelled refund ${mine.refundNo} on ${mine.releasedAt.slice(0, 10)}; another approver must approve refund ${r.refundNo}`,
+      );
+    }
+  }
   if (r.method === 'stripe' && c.today !== undefined && r.refundDate > c.today) {
     throw new RefundError(
       'NOT_DUE',

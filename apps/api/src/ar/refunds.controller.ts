@@ -35,6 +35,7 @@ import {
   Body,
   ConflictException,
   Controller,
+  ForbiddenException,
   Get,
   Headers,
   HttpCode,
@@ -57,8 +58,10 @@ import {
   getCustomerRefund,
   previewCustomerRefundJournal,
   RefundError,
+  stripeHoldReleases,
   type CustomerRefundView,
   type DocumentOutbox,
+  type StripeHoldRelease,
 } from '@ledgerforce/ar';
 import {
   assertStripeRefundable,
@@ -128,6 +131,10 @@ const refusal = (e: unknown): never => {
   }
   if (e instanceof StripeRefundError) {
     throw new UnprocessableEntityException({ error: e.code, message: e.message });
+  }
+  // Security review r14 L2: whoever released a customer's Stripe hold may not approve its refund.
+  if (e instanceof RefundError && e.code === 'SOD_HOLD_RELEASE_SELF_APPROVAL') {
+    throw new ForbiddenException({ error: e.code, message: e.message });
   }
   // T-0255 (ADR-0113): a bank refund waits for the re-check of a withdrawn Stripe refund.
   if (e instanceof RefundError && (e.code === 'AT_STRIPE' || e.code === 'AWAITING_STRIPE_CHECK')) {
@@ -318,7 +325,34 @@ const sentView = (o: StripeSendOutcome): StripeView =>
         }
       : { status: 'pending', stripe_refund_id: null, message: o.message, resend: null };
 
-function viewOf(r: CustomerRefundView, stripe?: StripeView) {
+/**
+ * Security review r14 L2: a bank refund's view shows the customer's Stripe holds a person released
+ * (ignored the re-check's Sync issue with a note), so its approver sees them; present only when
+ * there are any.
+ */
+const holdReleasesView = (releases: readonly StripeHoldRelease[]) =>
+  releases.length === 0
+    ? {}
+    : {
+        stripe_hold_released: releases.map((x) => ({
+          refund_id: x.refundId,
+          refund_no: x.refundNo,
+          sync_issue_id: x.issueId,
+          released_by: x.releasedBy,
+          released_at: x.releasedAt,
+          note: x.note,
+        })),
+      };
+
+/** The bank refund's released holds (security review r14 L2), or none for a Stripe refund. */
+const releasesOf = async (trx: Transaction<Database>, companyId: string, r: CustomerRefundView) =>
+  r.method === 'bank_batch' ? stripeHoldReleases(trx, companyId, r.partyId) : [];
+
+function viewOf(
+  r: CustomerRefundView,
+  stripe?: StripeView,
+  releases: readonly StripeHoldRelease[] = [],
+) {
   return {
     id: r.refundId,
     replayed: r.replayed,
@@ -348,6 +382,7 @@ function viewOf(r: CustomerRefundView, stripe?: StripeView) {
         }
       : {}),
     ...(stripe ? { stripe } : {}),
+    ...holdReleasesView(releases),
   };
 }
 
@@ -435,13 +470,14 @@ export class ArRefundsController {
         refundId,
         approvedBy: approvedBy as string,
       }).catch(refusal);
+      const view = viewOf(r, undefined, await releasesOf(trx, cid, r));
       if (!r.replayed)
         this.audit.describe({
           entityType: 'customer_refund',
           entityId: r.refundId,
-          after: viewOf(r),
+          after: view,
         });
-      return viewOf(r);
+      return view;
     }
     // A Stripe refund (ADR-0083) moves money: refuse unless the interceptor verified the step-up
     // for this request, whatever the route's condition read before (security review r8 F3).
@@ -722,7 +758,7 @@ export class ArRefundsController {
     const cid = uuid(companyId, 'company_id');
     const trx = this.tx.get();
     const r = await getCustomerRefund(trx, cid, uuid(id, 'id')).catch(refusal);
-    return viewOf(r, await storedStripeView(trx, cid, r));
+    return viewOf(r, await storedStripeView(trx, cid, r), await releasesOf(trx, cid, r));
   }
 
   @Get('parties/:id/credit')

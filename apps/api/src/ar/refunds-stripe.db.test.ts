@@ -1280,4 +1280,87 @@ describe('SS-UC11-26 T-0255: no bank refund of a withdrawn Stripe request until 
     expect(await ok.json()).toMatchObject({ status: 'requested', method: 'bank_batch' });
     expect(stub.received.slice(asked).filter((x) => x.method !== 'GET')).toEqual([]);
   });
+
+  it('SS-UC11-26 security review r14 L2: releasing the hold needs a note; the bank refund shows who released it; the releaser cannot approve it, another approver can (audited)', async () => {
+    const credit = await seedCredit(f, 'Released', profiles);
+    const id = randomUUID();
+    const created = await call('PUT', `/ar/refunds/${id}`, 'arClerk', stripeBody(credit.partyId));
+    const c = (await created.json()) as { refund_no: string };
+    Object.assign(stub.vars, { apiReleasedPaymentIntentId: credit.paymentIntentId });
+    expect((await cancelAs(`/ar/refunds/${id}/cancel?${q()}`, 'arClerk')).status).toBe(200);
+    // The re-check found a live Stripe refund: its dead letter is an open Sync issue.
+    const issueId = await f.inTenant(async (trx) => {
+      const event = (
+        await sql<{ id: string }>`SELECT id::text FROM app.outbox_event
+          WHERE aggregate_id = ${id} AND topic = 'ar.refund.stripe_unrecorded'`.execute(trx)
+      ).rows[0];
+      if (!event) throw new Error('no re-check event');
+      const failureId = await recordDeliveryFailure(trx, {
+        eventId: event.id,
+        handler: 'stripe.refund.unrecorded_check',
+        attempt: 1,
+        failure: describeFailure(
+          Object.assign(new Error(`Stripe holds refund re_1 for cancelled refund ${c.refund_no}`), {
+            retryable: false,
+            errorCode: 'HELD_AT_STRIPE',
+          }),
+        ),
+      });
+      return (
+        await recordSyncIssue(trx, {
+          eventId: event.id,
+          attempts: 1,
+          deadLetterJobId: randomUUID(),
+          output: { handler: 'stripe.refund.unrecorded_check', failureId },
+        })
+      ).id;
+    });
+    const bankId = randomUUID();
+    const bankBody = { ...stripeBody(credit.partyId, '20.00'), method: 'bank_batch' };
+    expect((await call('PUT', `/ar/refunds/${bankId}`, 'arClerk', bankBody)).status).toBe(409);
+
+    // A note is required to release it; whitespace is not a note.
+    for (const body of [{}, { note: '   ' }]) {
+      const refused = await call('POST', `/sync-issues/${issueId}/ignore`, 'financeAdmin', body);
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toMatchObject({ error: 'note_required' });
+    }
+    expect((await call('PUT', `/ar/refunds/${bankId}`, 'arClerk', bankBody)).status).toBe(409);
+    const note = 'Card refund re_1 confirmed paid in the Stripe Dashboard; books adjusted by JE';
+    const ignored = await call('POST', `/sync-issues/${issueId}/ignore`, 'financeAdmin', { note });
+    expect(ignored.status).toBe(200);
+
+    const ok = await call('PUT', `/ar/refunds/${bankId}`, 'arClerk', bankBody);
+    expect(ok.status).toBe(201);
+    const release = {
+      refund_id: id,
+      refund_no: c.refund_no,
+      sync_issue_id: issueId,
+      released_by: people['financeAdmin']?.id,
+      released_at: expect.any(String) as unknown,
+      note,
+    };
+    const read = await call('GET', `/ar/refunds/${bankId}?${q()}`, 'approver');
+    expect(await read.json()).toMatchObject({ stripe_hold_released: [release] });
+
+    // The person who released the hold may not approve the customer's bank refund.
+    const self = await call('POST', `/ar/refunds/${bankId}/approve?${q()}`, 'financeAdmin');
+    expect(self.status).toBe(403);
+    expect(await self.json()).toMatchObject({ error: 'SOD_HOLD_RELEASE_SELF_APPROVAL' });
+    const approved = await call('POST', `/ar/refunds/${bankId}/approve?${q()}`, 'approver');
+    expect(approved.status).toBe(200);
+    expect(await approved.json()).toMatchObject({
+      approval: 'approved',
+      stripe_hold_released: [release],
+    });
+    const audit = await f.admin.query<{ after: { stripe_hold_released?: unknown[] } }>(
+      `SELECT after FROM audit.audit_log
+        WHERE tenant_id = $1 AND entity_type = 'customer_refund' AND entity_id = $2
+          AND after->>'approval' = 'approved'`,
+      [f.tenantId, bankId],
+    );
+    expect(audit.rows.map((r) => r.after.stripe_hold_released)).toEqual([
+      [expect.objectContaining({ sync_issue_id: issueId, note })],
+    ]);
+  });
 });

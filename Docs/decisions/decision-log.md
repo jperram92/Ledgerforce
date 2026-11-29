@@ -5353,3 +5353,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the review is the condition DL-0691 sets for ADR-0116.
 - Alternatives: none.
 - ADR: ADR-0116 · Status: accepted
+
+### DL-1027 — Stripe re-checks are registered on every worker; without a key they become Sync issues (review r14 M1)
+- Date: 2026-11-29 · By: claude · Task: T-0255 · Category: security
+- Decision: `stripeRefundHandlers` (apps/worker) always registers the failed-refund notice, the not-postable notice, the re-check `stripe.refund.unrecorded_check` and the failure sweep check; the last two take a nullable client and, without one, throw permanent `STRIPE_NOT_CONFIGURED`. Only the send handler still needs the key (follow-up T-0257). The main.ts comment that said such events "wait undelivered" is corrected: with no handler the outbox completes them.
+- Why: security review r14 M1: a worker without the key completed the re-check with no inbox row and no Sync issue, so the customer's bank refunds were held for good with nothing to release. A dead letter is something a person can retry or ignore.
+- Alternatives: make `deliver` fail when a topic has no handler (rejected for now: it changes every topic, including ones that intentionally have no consumer, such as `ledger.entry.posted` without subscribers).
+- ADR: ADR-0113 addendum A · Status: accepted
+
+### DL-1028 — Releasing the hold needs a note; approvers see releases; the releaser cannot approve (review r14 L1, L2)
+- Date: 2026-11-29 · By: claude · Task: T-0255 · Category: security
+- Decision: The hold matches Sync issues under the check handler and `outbox.deliver`; only an issue ignored with a non-empty note releases it. The sync-issues ignore route refuses an open issue of `ar.refund.stripe_unrecorded` without a note (400 `note_required`). `stripeHoldReleases` (30 days) is shown as `stripe_hold_released` on a bank refund's GET and approval views and in the approval's audit row, and `approveCustomerRefund` refuses `SOD_HOLD_RELEASE_SELF_APPROVAL` (API 403) to whoever released one. No `ar.refund.approve` and no step-up for the release itself.
+- Why: RQ-0189 addendum B: the release is a money-out decision, so it states its reason (SAP releases blocks per reason, authorization-controlled); requiring `ar.refund.approve` would exclude the Accountant who reconciles Stripe and still let one Approver both release and approve; the risk is at the approval, where a second person now sees the release.
+- Alternatives: require `ar.refund.approve` or a step-up to ignore (rejected, above); warn only (rejected: no control).
+- ADR: ADR-0113 addendum A · Status: accepted
+
+### DL-1029 — Review r14 L3–L5: ADR-0113 R1 wording, race and adversarial tests, inherited routes
+- Date: 2026-11-29 · By: claude · Task: T-0255 · Category: security
+- Decision: ADR-0113 addendum A corrects R1: the 600 s count from the cancel transaction's start (`job_now()`), not its commit (L3). New tests cover the webhook and the sweep racing in both orders, a listed event with another tenant's metadata or of live mode, and `too_many_events` past 20 pages (L4); all passed on the base (characterisation). T-0256 L5: `ownTransactionsMisuse` walks the prototype chain and reads property descriptors, so a misused route inherited from a base class is named and no getter runs (test first: it failed before).
+- Why: security review r14.
+- Alternatives: an absolute `startAfter` from `clock_timestamp()` before commit (rejected: the margin already absorbs seconds, and the transaction can still wait after that point).
+- ADR: ADR-0113 addendum A; ADR-0108 addendum · Status: accepted
+
+### DL-1062 — Follow-up card T-0257: a worker without a Stripe key loses approval send retries
+- Date: 2026-11-29 · By: claude · Task: T-0255 · Category: scope
+- Decision: Card T-0257 makes `stripe.refund.send` fail visibly (Sync issue) on a worker without a Stripe key instead of the outbox completing the approval event with no handler. Not done here: the send path's retry window, quiet window and cancel rules depend on it and need their own tests.
+- Why: found while fixing review r14 M1 (same root cause, money-out path).
+- Alternatives: fix in this branch (rejected: scope, and it changes the send/cancel interplay reviewed in r10).
+- ADR: none · Status: accepted

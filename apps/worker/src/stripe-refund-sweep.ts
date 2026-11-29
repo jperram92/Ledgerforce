@@ -23,6 +23,11 @@
 import type { DocumentOutbox } from '@ledgerforce/ar';
 import {
   stripeFailureSweepCandidates,
+  stripeRefundFailedHandler,
+  stripeRefundFailureNotPostableHandler,
+  stripeRefundFailureUnseenHandler,
+  stripeRefundSendHandler,
+  stripeRefundUnrecordedHandler,
   stripeRefundSweepCandidates,
   sweepStripeRefund,
   sweepStripeRefundFailure,
@@ -30,9 +35,42 @@ import {
   type UnrecordedFinding,
 } from '@ledgerforce/connector-stripe';
 import { withTenant, type Database } from '@ledgerforce/db';
+import type { PostOptions } from '@ledgerforce/ledger';
+import type { OutboxHandler } from '@ledgerforce/outbox';
 import type { Kysely } from 'kysely';
 import type { PgBoss } from 'pg-boss';
 import { activeTenantIds, jobId, parseTenantJob } from './daily-jobs.ts';
+
+/**
+ * The worker's Stripe refund handlers (security review r14 M1). The read-only checks and notices
+ * are registered with or without a Stripe key: without one the re-check
+ * (`stripe.refund.unrecorded_check`) and the failure sweep check fail permanently with
+ * STRIPE_NOT_CONFIGURED, so their reports become Sync issues instead of completing unanswered
+ * (which would hold a customer's bank refunds for good, ADR-0113). Only the send handler needs
+ * the key: without it, approval events complete with nothing sent (T-0257).
+ */
+export function stripeRefundHandlers(deps: {
+  client: StripeClient | null;
+  outbox: DocumentOutbox;
+  posting: PostOptions;
+}): OutboxHandler[] {
+  const out: OutboxHandler[] = [
+    stripeRefundFailedHandler(),
+    stripeRefundFailureNotPostableHandler(),
+    stripeRefundUnrecordedHandler({ client: deps.client }),
+    stripeRefundFailureUnseenHandler({
+      client: deps.client,
+      outbox: deps.outbox,
+      posting: deps.posting,
+    }),
+  ] as OutboxHandler[];
+  if (deps.client) {
+    out.push(
+      stripeRefundSendHandler({ client: deps.client, posting: deps.posting }) as OutboxHandler,
+    );
+  }
+  return out;
+}
 
 export const STRIPE_REFUND_SWEEP_FANOUT_QUEUE = 'stripe.refunds.sweep.fanout';
 export const STRIPE_REFUND_SWEEP_QUEUE = 'stripe.refunds.sweep';
