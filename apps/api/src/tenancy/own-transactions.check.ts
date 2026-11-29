@@ -15,10 +15,22 @@ const READ = new Set<RequestMethod>([RequestMethod.GET, RequestMethod.HEAD, Requ
 export function ownTransactionsMisuse(controllers: readonly Type[]): string[] {
   const out: string[] = [];
   for (const cls of controllers) {
-    const proto = cls.prototype as Record<string, unknown>;
-    for (const key of Object.getOwnPropertyNames(proto)) {
-      if (key === 'constructor') continue;
-      const handler = proto[key];
+    // Security review r14 L5: Nest mounts inherited route methods too, so walk the prototype
+    // chain (nearest definition wins, as for a call) and read descriptors, never running a getter.
+    const seen = new Set<string>();
+    const handlers: [string, unknown][] = [];
+    for (
+      let proto: object | null = cls.prototype as object;
+      proto && proto !== Object.prototype;
+      proto = Object.getPrototypeOf(proto) as object | null
+    ) {
+      for (const key of Object.getOwnPropertyNames(proto)) {
+        if (key === 'constructor' || seen.has(key)) continue;
+        seen.add(key);
+        handlers.push([key, Object.getOwnPropertyDescriptor(proto, key)?.value]);
+      }
+    }
+    for (const [key, handler] of handlers) {
       if (typeof handler !== 'function' || !ownTransactionsOf(handler)) continue;
       const method = Reflect.getMetadata(METHOD_METADATA, handler) as RequestMethod | undefined;
       if (method === undefined) continue; // not a route: the decorator has no effect
