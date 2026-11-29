@@ -92,7 +92,10 @@ const mailboxOf = (m: BillsMailboxView) => ({
   folder: m.folder,
   status: m.status,
   last_polled_at: m.lastPolledAt?.toISOString() ?? null,
-  last_error: m.lastError,
+  // A rotated refresh token that could not be kept (ADR-0108) is the latest problem unless a
+  // later check recorded another class (T-0256; the last_error CHECK cannot carry it).
+  last_error: m.lastError ?? (m.secretRotationFailedAt ? 'token_rotation_failed' : null),
+  secret_rotation_failed_at: m.secretRotationFailedAt?.toISOString() ?? null,
   created_at: m.createdAt.toISOString(),
 });
 

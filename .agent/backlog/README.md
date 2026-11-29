@@ -15,9 +15,9 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 |---|---:|
 | blocked | 7 |
 | done | 3 |
-| in_progress | 1 |
+| in_progress | 2 |
 | review | 146 |
-| todo | 30 |
+| todo | 29 |
 | verifying | 26 |
 | **total** | **213** |
 

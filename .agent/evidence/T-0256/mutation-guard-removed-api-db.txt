@@ -1,0 +1,54 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a132d53a51316b1ae
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:33281
+ ❯ |api-db| apps/api/src/tenancy/own-transactions.db.test.ts (6 tests | 2 failed | 3 skipped) 713ms
+     × SS-PLAT-210 POST + @OwnTransactions: 500, the handler never runs, no SQL, no write, no audit row 56ms
+     × SS-PLAT-210 GET + @OwnTransactions + @SoD: 500, the handler never runs, no SQL, no audit row 10ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/tenancy/own-transactions.db.test.ts > SS-PLAT-210: the interceptor refuses a misused @OwnTransactions route before any work > SS-PLAT-210 POST + @OwnTransactions: 500, the handler never runs, no SQL, no write, no audit row
+AssertionError: expected 201 to be 500 // Object.is equality
+
+- Expected
++ Received
+
+- 500
++ 201
+
+ ❯ apps/api/src/tenancy/own-transactions.db.test.ts:263:24
+    261|     const q0 = queries;
+    262|     const res = await bareCall('POST', '/t256/post');
+    263|     expect(res.status).toBe(500);
+       |                        ^
+    264|     expect(queries).toBe(q0);
+    265|     expect(ran.post).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |api-db| apps/api/src/tenancy/own-transactions.db.test.ts > SS-PLAT-210: the interceptor refuses a misused @OwnTransactions route before any work > SS-PLAT-210 GET + @OwnTransactions + @SoD: 500, the handler never runs, no SQL, no audit row
+AssertionError: expected 403 to be 500 // Object.is equality
+
+- Expected
++ Received
+
+- 500
++ 403
+
+ ❯ apps/api/src/tenancy/own-transactions.db.test.ts:273:24
+    271|     const q0 = queries;
+    272|     const res = await bareCall('GET', '/t256/sod');
+    273|     expect(res.status).toBe(500);
+       |                        ^
+    274|     expect(queries).toBe(q0);
+    275|     expect(ran.sod).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed | 3 skipped (6)
+   Start at  11:15:20
+   Duration  4.32s (transform 1.50s, setup 0ms, import 2.75s, tests 713ms, environment 0ms)
+

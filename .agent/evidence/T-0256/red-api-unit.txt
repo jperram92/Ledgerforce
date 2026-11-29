@@ -1,0 +1,99 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a132d53a51316b1ae
+
+ ❯ |api-unit| apps/api/src/tenancy/tenant-tx.test.ts (5 tests | 5 failed) 12ms
+     × SS-PLAT-212 a run replaces the permissions and step-up seen by the handler with its own check 8ms
+     × SS-PLAT-212 a fresher check is published too (step-up met only in the later run) 1ms
+     × SS-PLAT-212 a run inside a run is refused before it opens a transaction or checks access 1ms
+     × SS-PLAT-212 parallel runs from the handler are each checked and allowed 1ms
+     × SS-PLAT-212 TenantTx.get still throws inside a run (handlers use the run’s trx argument) 1ms
+ ❯ |api-unit| apps/api/src/tenancy/own-transactions.check.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-unit| apps/api/src/tenancy/own-transactions.check.test.ts [ apps/api/src/tenancy/own-transactions.check.test.ts ]
+Error: Cannot find module './own-transactions.check.js' imported from /home/user/Ledgerforce/.claude/worktrees/agent-a132d53a51316b1ae/apps/api/src/tenancy/own-transactions.check.test.ts
+ ❯ apps/api/src/tenancy/own-transactions.check.test.ts:17:1
+     15| import { fromBody, SoD } from '../sod/sod.decorator.ts';
+     16| import { OwnTransactions } from './own-transactions.decorator.ts';
+     17| import { OwnTransactionsCheck, ownTransactionsMisuse } from './own-tra…
+       | ^
+     18|
+     19| @Controller('t256-good')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-unit| apps/api/src/tenancy/tenant-tx.test.ts > SS-PLAT-212: TenantTx.run refreshes the access view and refuses nesting > SS-PLAT-212 a run replaces the permissions and step-up seen by the handler with its own check
+TypeError: Function.prototype.apply was called on #<Object>, which is an object and not a function
+ ❯ runOutsideTenantTx apps/api/src/tenancy/tenant-tx.ts:62:18
+     60| ): Promise<T> {
+     61|   const scope: RequestScope = { trx: null, run, access, stepUpVerified…
+     62|   return storage.run(scope, fn);
+       |                  ^
+     63| }
+     64|
+ ❯ apps/api/src/tenancy/tenant-tx.test.ts:43:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |api-unit| apps/api/src/tenancy/tenant-tx.test.ts > SS-PLAT-212: TenantTx.run refreshes the access view and refuses nesting > SS-PLAT-212 a fresher check is published too (step-up met only in the later run)
+TypeError: Function.prototype.apply was called on #<Object>, which is an object and not a function
+ ❯ runOutsideTenantTx apps/api/src/tenancy/tenant-tx.ts:62:18
+     60| ): Promise<T> {
+     61|   const scope: RequestScope = { trx: null, run, access, stepUpVerified…
+     62|   return storage.run(scope, fn);
+       |                  ^
+     63| }
+     64|
+ ❯ apps/api/src/tenancy/tenant-tx.test.ts:72:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |api-unit| apps/api/src/tenancy/tenant-tx.test.ts > SS-PLAT-212: TenantTx.run refreshes the access view and refuses nesting > SS-PLAT-212 a run inside a run is refused before it opens a transaction or checks access
+TypeError: Function.prototype.apply was called on #<Object>, which is an object and not a function
+ ❯ runOutsideTenantTx apps/api/src/tenancy/tenant-tx.ts:62:18
+     60| ): Promise<T> {
+     61|   const scope: RequestScope = { trx: null, run, access, stepUpVerified…
+     62|   return storage.run(scope, fn);
+       |                  ^
+     63| }
+     64|
+ ❯ apps/api/src/tenancy/tenant-tx.test.ts:83:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |api-unit| apps/api/src/tenancy/tenant-tx.test.ts > SS-PLAT-212: TenantTx.run refreshes the access view and refuses nesting > SS-PLAT-212 parallel runs from the handler are each checked and allowed
+TypeError: Function.prototype.apply was called on #<Object>, which is an object and not a function
+ ❯ runOutsideTenantTx apps/api/src/tenancy/tenant-tx.ts:62:18
+     60| ): Promise<T> {
+     61|   const scope: RequestScope = { trx: null, run, access, stepUpVerified…
+     62|   return storage.run(scope, fn);
+       |                  ^
+     63| }
+     64|
+ ❯ apps/api/src/tenancy/tenant-tx.test.ts:98:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |api-unit| apps/api/src/tenancy/tenant-tx.test.ts > SS-PLAT-212: TenantTx.run refreshes the access view and refuses nesting > SS-PLAT-212 TenantTx.get still throws inside a run (handlers use the run’s trx argument)
+TypeError: Function.prototype.apply was called on #<Object>, which is an object and not a function
+ ❯ runOutsideTenantTx apps/api/src/tenancy/tenant-tx.ts:62:18
+     60| ): Promise<T> {
+     61|   const scope: RequestScope = { trx: null, run, access, stepUpVerified…
+     62|   return storage.run(scope, fn);
+       |                  ^
+     63| }
+     64|
+ ❯ apps/api/src/tenancy/tenant-tx.test.ts:109:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  5 failed (5)
+   Start at  11:13:06
+   Duration  2.02s (transform 1.14s, setup 0ms, import 179ms, tests 12ms, environment 0ms)
+

@@ -25,6 +25,12 @@
  * gets secret_rotation_failed_at and the result is `token_rotation_failed` (cleared by the next
  * good rotation). Each tenant poll also clears the PKCE verifiers of consumed or expired OAuth
  * connect requests.
+ *
+ * T-0256 (review r13 L3/L5, RQ-0196): the tenant poll job backs off a flagged mailbox for
+ * ROTATION_FAILURE_BACKOFF_MS after its last failure instead of presenting the old refresh token
+ * every 5 minutes (a direct poll or Test connection is not backed off); the flagging poll clears
+ * last_error so the view shows the rotation failure; the verifier sweep skips rows another
+ * transaction holds (it never waits, so concurrent starts cannot deadlock on it).
  */
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { withTenant, type Database } from '@ledgerforce/db';
@@ -697,7 +703,8 @@ export async function pollBillsMailbox(
       await withTenant(db, c.tenantId, (trx) =>
         trx
           .updateTable('app.bill_inbox_mailbox')
-          .set({ secret_rotation_failed_at: now(), last_polled_at: now() })
+          // This poll's outcome is the rotation failure, not an older error class (T-0256).
+          .set({ secret_rotation_failed_at: now(), last_polled_at: now(), last_error: null })
           .where('id', '=', row.id)
           .execute(),
       );
@@ -788,7 +795,18 @@ export async function pollBillsMailbox(
   return { mailboxId: row.id, status: 'ok', ingested, replayed, refused, remaining };
 }
 
-/** Poll every active mailbox of one tenant (the `ap.inbox.poll` job). */
+/**
+ * How long the tenant poll job leaves a mailbox flagged secret_rotation_failed_at alone after its
+ * last failure (T-0256, RQ-0196 F4): one attempt an hour instead of every 5 minutes, so the old
+ * refresh token is presented again rarely; it recovers by itself once the key service is healthy.
+ */
+export const ROTATION_FAILURE_BACKOFF_MS = 60 * 60_000;
+
+/**
+ * Poll every active mailbox of one tenant (the `ap.inbox.poll` job). A mailbox whose rotated
+ * refresh token could not be kept less than ROTATION_FAILURE_BACKOFF_MS ago is not polled; it is
+ * reported `skipped` with `token_rotation_failed`.
+ */
 export async function pollTenantMailboxes(
   db: Kysely<Database>,
   deps: PollDeps,
@@ -798,26 +816,50 @@ export async function pollTenantMailboxes(
     await clearStaleMailboxOAuthVerifiers(trx);
     return trx
       .selectFrom('app.bill_inbox_mailbox')
-      .select('id')
+      .select(['id', 'secret_rotation_failed_at'])
       .where('status', '=', 'active')
       .orderBy('id')
       .execute();
   });
+  const now = (deps.now ?? (() => new Date()))().getTime();
   const out: PollResult[] = [];
-  for (const { id } of ids) out.push(await pollBillsMailbox(db, deps, { tenantId, mailboxId: id }));
+  for (const { id, secret_rotation_failed_at: failedAt } of ids) {
+    if (failedAt !== null && now - failedAt.getTime() < ROTATION_FAILURE_BACKOFF_MS) {
+      out.push({
+        mailboxId: id,
+        status: 'skipped',
+        error: 'token_rotation_failed',
+        ingested: 0,
+        replayed: 0,
+        refused: [],
+        remaining: false,
+      });
+      continue;
+    }
+    out.push(await pollBillsMailbox(db, deps, { tenantId, mailboxId: id }));
+  }
   return out;
 }
 
 /**
  * Clear the PKCE verifier of every request of the current tenant that is consumed or expired
  * (by the database clock, as the guard trigger checks) and still holds one (T-0243, RQ-0190 F3).
- * Run by each start and by the tenant's inbox poll. Returns how many were cleared.
+ * Run by each start and by the tenant's inbox poll. Returns how many were cleared. Rows another
+ * transaction has locked are skipped (in id order, SKIP LOCKED): the sweep never waits, so it
+ * cannot deadlock with a concurrent start or callback; the next sweep clears them (T-0256).
  */
 export async function clearStaleMailboxOAuthVerifiers(trx: Trx): Promise<number> {
   const r = await sql`
-    UPDATE app.bill_inbox_oauth_request
+    WITH stale AS (
+      SELECT id FROM app.bill_inbox_oauth_request
+       WHERE code_verifier IS NOT NULL
+         AND (consumed_at IS NOT NULL OR expires_at <= clock_timestamp())
+       ORDER BY id
+         FOR UPDATE SKIP LOCKED
+    )
+    UPDATE app.bill_inbox_oauth_request r
        SET code_verifier = NULL, verifier_cleared_at = clock_timestamp()
-     WHERE code_verifier IS NOT NULL
-       AND (consumed_at IS NOT NULL OR expires_at <= clock_timestamp())`.execute(trx);
+      FROM stale
+     WHERE r.id = stale.id`.execute(trx);
   return Number.parseInt(String(r.numAffectedRows ?? 0n), 10);
 }

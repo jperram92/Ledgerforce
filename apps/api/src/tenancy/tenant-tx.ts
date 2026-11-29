@@ -21,6 +21,13 @@ export interface RequestAccess {
 /** Opens a fresh tenant transaction that repeats the access checks first (ADR-0108). */
 export type TenantRunner = <T>(fn: (trx: Transaction<Database>) => Promise<T>) => Promise<T>;
 
+/** What one access check found: who acts, what they may do, and the step-up it verified. */
+export interface RunAccess {
+  access: RequestAccess;
+  /** The step-up max age (seconds) the check verified the session against, or null. */
+  stepUpVerified: number | null;
+}
+
 interface RequestScope {
   /** The request's tenant transaction; null on an @OwnTransactions route (use `run`). */
   trx: Transaction<Database> | null;
@@ -30,9 +37,12 @@ interface RequestScope {
   audit?: AuditDescription;
   /**
    * The step-up max age (seconds) TenantInterceptor verified this request's session against, or
-   * null when it verified none (security review r8 F3).
+   * null when it verified none (security review r8 F3). On an @OwnTransactions route, the result
+   * of the latest check (each TenantTx.run replaces it, T-0256).
    */
   stepUpVerified: number | null;
+  /** True inside a TenantTx.run callback: a nested run is refused (T-0256, review r13 I2). */
+  inRun?: boolean;
 }
 
 const storage = new AsyncLocalStorage<RequestScope>();
@@ -50,16 +60,38 @@ export function runInTenantTx<T>(
 
 /**
  * Runs `fn` for an @OwnTransactions route (ADR-0108): no transaction is open; handlers open
- * short ones with TenantTx.run, which repeats the access checks in each.
+ * short ones with TenantTx.run. Each run opens a tenant transaction with `open`, repeats the
+ * access checks in it with `authorize` and then publishes their result (permissions, step-up) to
+ * the handler before its callback runs (T-0256, review r13 L1). A run started from inside a run's
+ * callback is refused: it would wait for a second pooled connection while holding the first
+ * (review r13 I2). Runs the handler starts side by side are allowed.
  */
 export function runOutsideTenantTx<T>(
-  run: TenantRunner,
-  access: RequestAccess,
+  open: TenantRunner,
+  authorize: (trx: Transaction<Database>) => Promise<RunAccess>,
+  first: RunAccess,
   fn: () => Promise<T>,
-  stepUpVerified: number | null = null,
 ): Promise<T> {
-  const scope: RequestScope = { trx: null, run, access, stepUpVerified };
-  return storage.run(scope, fn);
+  const request: RequestScope = {
+    trx: null,
+    run: null,
+    access: first.access,
+    stepUpVerified: first.stepUpVerified,
+  };
+  request.run = async <R>(work: (trx: Transaction<Database>) => Promise<R>): Promise<R> => {
+    if (storage.getStore()?.inRun) {
+      throw new Error(
+        'TenantTx.run cannot be nested: use the trx of the run you are in (ADR-0108)',
+      );
+    }
+    return open(async (trx) => {
+      const now = await authorize(trx);
+      request.access = now.access;
+      request.stepUpVerified = now.stepUpVerified;
+      return storage.run({ ...request, inRun: true }, () => work(trx));
+    });
+  };
+  return storage.run(request, fn);
 }
 
 export function scope(): RequestScope {
@@ -80,8 +112,10 @@ export class TenantTx {
   /**
    * On an @OwnTransactions route only (ADR-0108): run `fn` in a new tenant transaction, committed
    * when `fn` returns, after the session, permission and step-up checks have been repeated in it.
+   * From then on `stepUpVerified` and the request's permissions are those of this check. Not
+   * from inside another run's `fn` (refused).
    */
-  run<T>(fn: (trx: Transaction<Database>) => Promise<T>): Promise<T> {
+  async run<T>(fn: (trx: Transaction<Database>) => Promise<T>): Promise<T> {
     const run = scope().run;
     if (!run) throw new Error('TenantTx.run is only for @OwnTransactions routes (ADR-0108)');
     return run(fn);
