@@ -92,6 +92,8 @@ non-taxable codes (GST-free credit note lines) are unchanged: they still reduce 
 GST adjustment exists for them. A new golden GP-058 states these tables with their tax codes; it
 changes no Approved journal (accounts, amounts and parties are identical) and makes the
 "carry GST-ADJ" sentences of GP-029/041/042/044/045/057 precise.
+Addendum (build, DL-1207): an adjustment whose GST is 0.00 (rounding) adjusts no GST and keeps
+the taxable coding under both settings.
 
 **Q3 — same period.** GP-029 keeps a credit note in the same BAS period as its invoice netted
 under both settings, and source 4 describes the adjustment as arising for a sale attributed to an

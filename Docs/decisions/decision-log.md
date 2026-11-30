@@ -5807,3 +5807,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the runner refuses gaps (`MigrationSequenceError`), and 0094 (T-0289) is not on this base, so a local 0095 cannot run.
 - Alternatives: 0095 with a gap (rejected: the runner refuses it; no DB test could pass).
 - ADR: ADR-0124 · Status: accepted
+
+### DL-1207 — A credit whose GST rounds to 0.00 keeps the taxable coding under ato_adjustment
+- Date: 2026-11-30 · By: claude · Task: T-0283 · Category: accounting
+- Decision: The credit note, final-invoice change and variation builders ask for GST-ADJ only when the adjustment's GST is non-zero; a zero-GST credit (e.g. 0.01 ex GST) keeps the GP-005 coding and reduces G1 by its gross, with nothing at 1A/1B, under both settings.
+- Why: the SS-PLAT-253 property found it (counterexample price 0.01, credit 0.01; `.agent/evidence/T-0283/counterexample-property-zero-gst.txt`). A Div 19 adjustment is an amount of GST; with none there is nothing to report at 1B, and GP-058 codes only "the adjusted GST". 1A − 1B is unaffected. The property now states the rule for both cases (no assertion removed).
+- Alternatives: code GST-ADJ with tax 0.00 (rejected: G1 would silently keep a reduced sale, and no adjustment exists to report).
+- ADR: ADR-0124 · Status: accepted

@@ -38,8 +38,8 @@ const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate
  */
 export function basPeriodOf(date: string, frequency: BasFrequency): { from: string; to: string } {
   if (!isDate(date)) throw new RangeError(`not a date (YYYY-MM-DD): ${date}`);
-  const y = Number(date.slice(0, 4));
-  const m = Number(date.slice(5, 7));
+  const y = Number.parseInt(date.slice(0, 4), 10);
+  const m = Number.parseInt(date.slice(5, 7), 10);
   if (frequency === 'monthly') return { from: ymd(y, m, 1), to: ymd(y, m, lastDay(y, m)) };
   if (frequency === 'quarterly') {
     const start = m - ((m - 1) % 3);

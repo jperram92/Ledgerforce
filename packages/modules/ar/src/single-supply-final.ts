@@ -57,6 +57,7 @@ import { Decimal } from 'decimal.js';
 import { sql, type Transaction } from 'kysely';
 import { INVOICE_NUMBER_SERIES, INVOICE_POSTED, type InvoiceDeps } from './invoices.ts';
 import {
+  contractAdjustmentCoding,
   SingleSupplyError,
   singleSupplyContract,
   type SingleSupplyErrorCode,
@@ -437,11 +438,18 @@ export async function finaliseSingleSupply(
   };
   let lines: PostingLineInput[];
   if (attributed) {
+    // credit_note_bas (ADR-0124, GP-058c / GP-045b): a price change of GST attributed in an
+    // earlier BAS period is coded GST-ADJ under ato_adjustment.
+    const adj =
+      delta.isZero() || deltaTaxAbs.isZero()
+        ? null
+        : await contractAdjustmentCoding(trx, companyId, k, c.invoiceDate);
+    const gstExtra = adj ? { taxCodeId: adj } : {};
     const change = (side: 'debit' | 'credit'): PostingLineInput[] => [
       {
         account: { id: changeAccount },
         [side]: numeric(delta.abs()),
-        taxCodeId: k.taxCodeId,
+        taxCodeId: adj ?? k.taxCodeId,
         taxAmount: numeric(deltaTaxAbs),
         partyId: k.partyId,
       },
@@ -450,7 +458,7 @@ export async function finaliseSingleSupply(
       arDebit,
       ...signed({ role: 'CUSTOMER_PREPAYMENTS' }, new Decimal(k.receivedNet), onContract),
       ...(delta.isNegative()
-        ? [...change('debit'), ...signed({ role: 'GST_COLLECTED' }, deltaTaxAbs)]
+        ? [...change('debit'), ...signed({ role: 'GST_COLLECTED' }, deltaTaxAbs, gstExtra)]
         : []),
       ...[...revenue].map(([account, amount]) => ({
         account: { id: account },
@@ -459,7 +467,7 @@ export async function finaliseSingleSupply(
       })),
       ...(delta.gt(0) ? change('credit') : []),
       ...signed({ role: 'GST_ATTRIBUTED_UNBILLED' }, new Decimal(k.unbilledTax).neg(), onContract),
-      ...(delta.gt(0) ? signed({ role: 'GST_COLLECTED' }, deltaTaxAbs.neg()) : []),
+      ...(delta.gt(0) ? signed({ role: 'GST_COLLECTED' }, deltaTaxAbs.neg(), gstExtra) : []),
       ...signed(ar, received.neg(), { partyId: k.partyId }),
     ];
   } else {
