@@ -5758,3 +5758,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: directive 3 — never weaken a test; fix the code.
 - Alternatives: none.
 - ADR: none · Status: accepted
+
+### DL-1220 — App status snapshot and a Playwright showcase recipe that writes outside the repository
+- Date: 2026-11-30 · By: claude · Task: — · Category: process
+- Decision: Add `Docs/status/2026-11-30-app-status.md` (what the app does, what is pending, owner gates) with a screenshot recipe that runs the existing web specs with `LF_EVIDENCE_ONLY_TASK=SHOWCASE`, so every spec writes into a temp folder instead of `.agent/evidence/` manifests.
+- Why: the owner asked for a status document and a way to show the app working; reusing the evidence fixture's existing redirect needs no new code and keeps tracked evidence untouched.
+- Alternatives: a new showcase spec or script (rejected for now: duplicates the 34 specs and their fakes).
+- ADR: none · Status: accepted
