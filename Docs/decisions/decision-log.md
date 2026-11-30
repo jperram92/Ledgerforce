@@ -5618,3 +5618,38 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: directive 4 (sources) and the brief (never claim unread law).
 - Alternatives: none.
 - ADR: none · Status: accepted
+
+### DL-1140 — BAS preparation presents a netted negative label as an adjustment (G18/1B, G7/1A); unpresentable negatives are refused
+- Date: 2026-11-30 · By: claude · Task: T-0218 · Category: accounting
+- Decision: BAS preparation (T-0204 AC-7) moves, from the raw labels of one period at once: a negative taxable-sales amount T = G1 − G2 − G3 − G4 to G18 (G1 := G2 + G3 + G4), a negative 1A to 1B, a negative G10 or G11 to G7, a negative 1B to 1A. Each move is returned as a note. Any label still negative (G2, G3, G4, G13, G14, W1, W2) refuses `NEGATIVE_LABEL_UNPRESENTABLE`. The raw `basLabels` query is unchanged.
+- Why: RQ-0206 Q1: the ATO worksheet has G7 (sales-side adjustments, → G9 = 1A) and G18 (purchases-side adjustments, → G20 = 1B) and no negative path (Odoo l10n_au worksheet; accounting review finding 11, extract); Approved GP-029 (`ato_adjustment` = 1B/G18), GP-044 and ADR-0089 addendum A R10 already require it. 1A − 1B (the amount payable) is unchanged by every move.
+- Alternatives: refuse and require `credit_note_bas = ato_adjustment` (rejected: blocks lodging on the default setting for a routine cancellation; the setting is not built); move all of G1 (rejected: would put GST-free sales in G18); clamp to zero (rejected: loses the decrease).
+- ADR: ADR-0089 (addendum A, R10) · Status: accepted
+
+### DL-1141 — BAS preparation basis guard: refuse missing, changing or mismatched basis; flag contracts on another basis
+- Date: 2026-11-30 · By: claude · Task: T-0218 · Category: accounting
+- Decision: BAS preparation uses the `tax_settings` basis in force on the period's first day and refuses `NO_TAX_SETTINGS`, `BASIS_CHANGED_IN_PERIOD` (a row with a different basis takes effect inside the period) and `BASIS_MISMATCH` (caller asks for the other basis). Single-supply contracts whose recorded basis differs from the period basis are listed in `basisFlags`, not refused.
+- Why: RQ-0171 cash-basis finding and RQ-0206 Q2; a what-if on the other basis stays possible through `basLabels`, but is not BAS preparation.
+- Alternatives: flag only (rejected: a wrong-basis BAS must not be preparable); refuse on a contract basis mismatch (rejected: RQ-0171 refuses only the contract's own documents).
+- ADR: none · Status: accepted
+
+### DL-1142 — Aged unbilled GST report: ledger balance per contract dimension, aged from the latest attribution, over 90 days at period end
+- Date: 2026-11-30 · By: claude · Task: T-0218 · Category: accounting
+- Decision: The aged unbilled list (T-0204 AC-4) takes, per single-supply contract, the GST_ATTRIBUTED_UNBILLED balance (debit − credit, non-draft entries dated on or before the period end) on lines carrying the contract's `supply_contract` dimension value; it is aged from the latest attribution or renewal date on or before the period end and listed when non-zero and more than 90 days old.
+- Why: RQ-0206 Q3: the ledger reflects finalisation, cancellation and reversal exactly; the attribution date is when the current balance arose.
+- Alternatives: the contract record's attributed − received GST (rejected: ignores finalisation and cancellation entries); age from the contract date (rejected: no balance exists before the first receipt).
+- ADR: none · Status: accepted
+
+### DL-1143 — BAS preparation lists contributing prepayments with their supply pattern and error-correction reversals
+- Date: 2026-11-30 · By: claude · Task: T-0218 · Category: accounting
+- Decision: Contributing prepayments are `customer_prepayment` rows (pattern = `supply_type`) and `single_supply_receipt` rows (pattern `single_supply`, contract reference and basis, reversed flag) received in the period. Error corrections are `single_supply_receipt_reversal` rows with `bas_treatment = error_correction` dated in the period. The BAS preparation that adds these lists lives in modules/ar (`single-supply-bas.ts`) on top of the tax module's guard and presentation, so the tax module reads no AR table.
+- Why: RQ-0206 Q4/Q5; module layering (ar depends on tax, not the reverse).
+- Alternatives: one function in modules/tax reading AR tables by SQL (rejected: hidden reverse dependency).
+- ADR: none · Status: accepted
+
+### DL-1144 — T-0218 split: credit_note_bas to T-0283, AC-5 rest and AC-11 to T-0284
+- Date: 2026-11-30 · By: claude · Task: T-0218 · Category: scope
+- Decision: T-0218 builds AC-4, AC-7 and AC-9 presentation (read-only, no migration, no golden change; `adr_required` false). T-0283 takes the `credit_note_bas` setting with AC-1's GST-ADJ variant (accounting ADR-0124, migration). T-0284 takes AC-5 rest and AC-11 (primary text still unreachable on 2026-11-30). No new golden: Approved GP-044 already states the G18/1B presentation; the test derives it from GP-044a alone in a period.
+- Why: RQ-0206 Q6: the three parts are independent (read-only report, posting change with schema, properties/reading) and together exceed the card size limit.
+- Alternatives: build all on one branch (rejected: oversized; the ADR and migration change posting behaviour of every credit note).
+- ADR: none · Status: accepted

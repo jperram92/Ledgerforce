@@ -1,0 +1,37 @@
+# T-0218 AC-11 / AC-7 primary-source reachability probe, 2026-11-30 (build environment agent proxy)
+# curl -sS -m 20 -o /dev/null -w '%{http_code}' <url>
+https://www.ato.gov.au/businesses-and-organisations/preparing-lodging-and-paying/business-activity-statements-bas/goods-and-services-tax-gst/completing-your-bas-for-gst -> 403
+https://www.legislation.gov.au/C2004A00446/latest/text -> curl: (56) CONNECT tunnel failed, response 403 000
+https://www.ato.gov.au/law/view/document?docid=GST/GSTR200029/NAT/ATO/00001 -> 403
+https://www.aasb.gov.au/ -> curl: (56) CONNECT tunnel failed, response 403 000
+https://www.ato.gov.au/ -> 403
+https://www.legislation.gov.au/ -> curl: (56) CONNECT tunnel failed, response 403 000
+Result: primary law, ATO BAS instructions and AASB texts NOT read (third probe after 2026-11-16 and 2026-11-22).
+
+# Comparable system (reachable, HTTP 200): Odoo 17.0 addons/l10n_au/data/account_tax_report_data.xml
+# fetched from the Odoo source repository (raw file, branch 17.0). BAS GST worksheet lines and formulas
+# (line numbers in that file):
+21:  G1: Total Sales (including any GST)
+32:  G2: Export sales
+43:  G3: Other GST-free sales
+54:  G4: Input taxed sales
+67:  G5: G2 + G3 + G4                                  (G2.balance+G3.balance+G4.balance)
+72:  G6: Total sales subject to GST (G1 minus G5)      (G1.balance-G5.balance)
+77:  G7: Adjustments (if applicable)
+90:  G8: Total sales subject to GST after adjustments (G6 + G7)
+95:  G9: GST on sales (G8 divided by eleven)           (G8.balance/11)
+106: G10: Capital purchases (including any GST)
+117: G11: Non-capital purchases (including GST)
+128: G12: G10 + G11
+133: G13: Purchases for making input taxed sales
+144: G14: Purchases without GST in the price
+155: G15: Estimated purchases for private use or not income tax deductible
+168: G16: G13 + G14 + G15
+173: G17: Total purchases subject to GST (G12 minus G16)
+178: G18: Adjustments (if applicable)
+191: G19: Total purchases subject to GST after adjustments (G17 + G18)
+196: GST on purchases (G19 divided by eleven)          (G19.balance/11)
+212: G20: GST on purchases
+223: 1A: GST on sales                                  (G9.balance)
+228: 1B: GST on purchases                              (G20.balance)
+234: 9: Your payment                                   (1A.balance-1B.balance)
