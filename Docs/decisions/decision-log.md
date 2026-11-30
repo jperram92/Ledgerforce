@@ -5653,3 +5653,45 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: RQ-0206 Q6: the three parts are independent (read-only report, posting change with schema, properties/reading) and together exceed the card size limit.
 - Alternatives: build all on one branch (rejected: oversized; the ADR and migration change posting behaviour of every credit note).
 - ADR: none · Status: accepted
+
+### DL-1170 — ADR-0127 accepted: no-recipient security notices are listed; failing notices are counted for a shell alert
+- Date: 2026-11-30 · By: claude · Task: T-0219 · Category: security
+- Decision: Accept ADR-0127 under the owner's delegation (DL-0691), backed by RQ-0209: `GET /security-notices/no-recipient` (security_notices.read) lists the tenant's no-recipient notices; failing notices will be counted on `GET /auth/me` for a shell alert (T-0220). No table, migration or permission is added (reserved migration 0095 unused).
+- Why: A notice with nobody to receive it silently defeated the design §6.5 rule 2 control (T-0219); the failed list was seen only on Settings (T-0220). RQ-0209 compares NIST SP 800-63B-4 notification rules and Odoo's failed/missing-address mail handling.
+- Alternatives: see ADR-0127 (re-targeting to a later contact, a polled count route, counting no-recipient notices).
+- ADR: ADR-0127 · Status: accepted
+
+### DL-1171 — A contact added after a change never receives that change's security notice
+- Date: 2026-11-30 · By: claude · Task: T-0219 · Category: security
+- Decision: No automatic or on-request re-send of a no-recipient notice to a contact added later. The screen tells the administrator to phone the supplier on a number held before the change and to add a Remittance contact in Salesforce for the next change.
+- Why: RQ-0209 F1–F2: the addressee is the *previous* remittance contact, snapshotted at request time (design §6.5 rule 2, 0025); NIST SP 800-63B-4 sends notices to stored addresses through a channel independent of the change; Odoo re-sends only to the original recipients. A contact added after the change may have come from the fraudulent request itself.
+- Alternatives: re-send to every new remittance contact (rejected: not independent); a manual "send to this contact" action (rejected: same weakness, and a new write path on an immutable row).
+- ADR: ADR-0127 · Status: accepted
+
+### DL-1172 — No-recipient notices: same Settings screen, second table; supplier rows link to the Salesforce Account
+- Date: 2026-11-30 · By: claude · Task: T-0219 · Category: ui
+- Decision: Settings → Failed security notices gets a second table "Not sent: no address on record" (newest first; why not sent; what to do), loaded on its own so either list can fail alone, shown only when there are any. Supplier rows link to `<instance_url>/<salesforce_account_id>` of the company's active Salesforce connection ("Open <supplier> in Salesforce", new tab), else say the supplier is not linked; remittance rows link to People and roles. The failed list's empty text changes to "No email about a changed bank account is waiting to be tried again." (still true when notices were not sent). Follow-up T-0290 proves the URL form in a scratch org.
+- Why: Contacts are mastered in Salesforce (design D1) and LedgerForce has no contact editor; Purchases → Bank details lists only changes awaiting verification, so it cannot show a verified change (RQ-0209 F5). The `/<id>` form is the long-standing Salesforce record URL; not re-verified against an org from here (confidence medium).
+- Alternatives: link to `/purchases/bank-details?change=` (rejected: the verified change is not shown there); a Lightning `/lightning/r/Account/<id>/view` URL (kept as the fallback for T-0290); a separate page (rejected: one place for undelivered notices).
+- ADR: ADR-0127 · Status: accepted
+
+### DL-1173 — The failing-notices count rides on GET /auth/me (attention), not a new polled route
+- Date: 2026-11-30 · By: claude · Task: T-0220 · Category: architecture
+- Decision: `GET /auth/me` returns `attention: { failed_security_notices: n }` only when the caller's effective permissions include `security_notices.read` and `n > 0`; otherwise the body is unchanged. `n` = `countFailingSecurityNotices` (status `failed` in both notice tables, RLS-scoped, partial-index backed). The shell shows the alert from it.
+- Why: RQ-0209 F6: the shell already asks /auth/me on every page and on focus, so this adds no request and no polling (the card's constraint); a separate route would double shell requests and 404 in the 33 e2e specs that fake the API per path. Unchanged bodies keep every existing /auth/me test valid (5 regression files, 72 tests green).
+- Alternatives: `GET /security-notices/failed/count` fetched by the shell (rejected: extra request, fake breakage); embedding it in `/auth/me/access` (rejected: not fetched by the shell on every page).
+- ADR: ADR-0127 · Status: accepted
+
+### DL-1174 — The shell alert counts failed notices only; no-recipient notices wait for acknowledgement (T-0289)
+- Date: 2026-11-30 · By: claude · Task: T-0220 · Category: scope
+- Decision: The alert and the count include `failed` notices only. Counting `no_recipient` notices needs an acknowledgement so the alert can clear; that is new card T-0289.
+- Why: RQ-0209 F7: no-recipient rows never change, so an alert counting them would never go away and would be ignored (P8 pairs visible exceptions with acknowledgement). The card asks for failing notices.
+- Alternatives: count recent no-recipient notices (rejected: an arbitrary window); build acknowledgement here (rejected: a migration, a write route and a permission decision beyond the card's ~150 lines).
+- ADR: ADR-0127 · Status: accepted
+
+### DL-1175 — Shell alert: words under the top bar on every page except the list
+- Date: 2026-11-30 · By: claude · Task: T-0220 · Category: ui
+- Decision: An `<aside aria-label="Needs your attention">` under the top bar: "N security notice(s) could not be emailed. They tell people that a bank account changed. LedgerForce keeps trying; you can see why and send them again now. Review failed security notices" (link). Hidden on `/settings/security-notices`. No bell, badge or dot. Two untracked screenshots from intermediate runs of this card were removed by mistake before commit; their two dangling, never-committed manifest entries were dropped so the manifest lists only files that exist (the final run's screenshots are complete).
+- Why: P13 (say who acts and what, no anonymous badge), G5 (no bell), P8 (visible on Home and beyond). "Outside the Settings page" per the card.
+- Alternatives: a count beside the Settings nav item (rejected: a bare number is the anonymous badge P13 forbids); a Timeline card only (rejected: not seen on other pages).
+- ADR: ADR-0127 · Status: accepted

@@ -18,6 +18,8 @@ export interface Me {
   tenant_id: string;
   user_id: string;
   display_name: string;
+  /** What the shell puts in front of this user, only when there is something (T-0220). */
+  attention?: { failed_security_notices?: number };
 }
 
 export interface ApiClient {

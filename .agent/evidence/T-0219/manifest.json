@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0219",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-243",
+      "file": ".agent/evidence/T-0219/20261130-162259-SS-PLAT-243-not-sent-owner-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 1440 [T-0219]",
+      "commit": "ea992ca73bf3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:22:59.447Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-243",
+      "file": ".agent/evidence/T-0219/20261130-162302-SS-PLAT-243-not-sent-owner-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 390 [T-0219]",
+      "commit": "ea992ca73bf3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:23:02.375Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-243",
+      "file": ".agent/evidence/T-0219/20261130-162304-SS-PLAT-243-not-sent-auditor-nothing-failing-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: with nothing failing, the Auditor still sees the notices not sent; the Accountant sees neither [T-0219]",
+      "commit": "ea992ca73bf3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:23:04.723Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-243",
+      "file": ".agent/evidence/T-0219/20261130-162307-SS-PLAT-243-not-sent-error-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the notices not sent fail to load on their own; the failed list stays [T-0219]",
+      "commit": "ea992ca73bf3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:23:07.996Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-242",
+      "file": ".agent/evidence/T-0219/20261130-162449-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-visibility.db.test.ts › SS-PLAT-242: no-recipient security notices are listed in their tenant › SS-PLAT-242 both kinds, newest first, with context, last 3 digits and change id; nothing else [T-0219] | packages/modules/email/src/security-notice-visibility.db.test.ts › SS-PLAT-242: no-recipient security notices are listed in their tenant › SS-PLAT-242 another tenant lists none [T-0219]",
+      "commit": "ea992ca73bf3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:24:49.023Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-242",
+      "file": ".agent/evidence/T-0219/20261130-162508-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/security-notices/security-notices-undeliverable.db.test.ts › SS-PLAT-242: no-recipient security notices are listed for administrators of their tenant › SS-PLAT-242 Owner, Finance Admin and Auditor see both kinds, newest first, masked [T-0219] | apps/api/src/security-notices/security-notices-undeliverable.db.test.ts › SS-PLAT-242: no-recipient security notices are listed for administrators of their tenant › SS-PLAT-242 the Accountant and a clerk are refused; another tenant sees none [T-0219]",
+      "commit": "ea992ca73bf3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:25:08.110Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-243",
+      "file": ".agent/evidence/T-0219/20261130-163535-SS-PLAT-243-not-sent-owner-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 390 [T-0219]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:35:35.449Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-243",
+      "file": ".agent/evidence/T-0219/20261130-163538-SS-PLAT-243-not-sent-auditor-nothing-failing-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: with nothing failing, the Auditor still sees the notices not sent; the Accountant sees neither [T-0219]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:35:38.042Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-243",
+      "file": ".agent/evidence/T-0219/20261130-163541-SS-PLAT-243-not-sent-error-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the notices not sent fail to load on their own; the failed list stays [T-0219]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:35:41.646Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-243",
+      "file": ".agent/evidence/T-0219/20261130-163555-SS-PLAT-243-not-sent-owner-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 1440 [T-0219]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:35:55.653Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-243",
+      "file": ".agent/evidence/T-0219/20261130-163633-SS-PLAT-243-not-sent-owner-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 390 [T-0219]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:36:33.493Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-243",
+      "file": ".agent/evidence/T-0219/20261130-163636-SS-PLAT-243-not-sent-auditor-nothing-failing-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: with nothing failing, the Auditor still sees the notices not sent; the Accountant sees neither [T-0219]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:36:36.021Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-243",
+      "file": ".agent/evidence/T-0219/20261130-163640-SS-PLAT-243-not-sent-error-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the notices not sent fail to load on their own; the failed list stays [T-0219]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:36:40.852Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-243",
+      "file": ".agent/evidence/T-0219/20261130-163656-SS-PLAT-243-not-sent-owner-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 1440 [T-0219]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:36:56.603Z",
+      "result": "passed"
+    }
+  ]
+}

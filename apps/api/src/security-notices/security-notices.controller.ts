@@ -11,9 +11,11 @@ import {
 import {
   isSecurityNoticeKind,
   listFailedSecurityNotices,
+  listNoRecipientSecurityNotices,
   requestSecurityNoticeRetry,
   SecurityNoticeRetryRefused,
   type FailedSecurityNotice,
+  type NoRecipientSecurityNotice,
 } from '@ledgerforce/email';
 import type { Response } from 'express';
 import { Authz } from '../authz/authz.ts';
@@ -55,6 +57,26 @@ const view = (n: FailedSecurityNotice): NoticeView => ({
   retry_requested: n.retryRequested,
 });
 
+interface NoRecipientView {
+  kind: string;
+  id: string;
+  context: string;
+  account_last3: string | null;
+  created_at: Date;
+  change_id: string;
+  salesforce_account_url: string | null;
+}
+
+const noRecipientView = (n: NoRecipientSecurityNotice): NoRecipientView => ({
+  kind: n.kind,
+  id: n.id,
+  context: n.context,
+  account_last3: n.accountLast3,
+  created_at: n.createdAt,
+  change_id: n.changeId,
+  salesforce_account_url: n.salesforceAccountUrl,
+});
+
 const notFound = (): NotFoundException => new NotFoundException({ error: 'not_found' });
 
 /**
@@ -77,6 +99,18 @@ export class SecurityNoticesController {
   @RequirePermission('security_notices.read')
   async failed(): Promise<{ notices: NoticeView[] }> {
     return { notices: (await listFailedSecurityNotices(this.tx.get())).map(view) };
+  }
+
+  /**
+   * Notices with nobody on record to receive them (T-0219, ADR-0127): never sent, never re-sent
+   * to a contact added later (RQ-0209). Newest first; account numbers last 3 digits only.
+   */
+  @Get('no-recipient')
+  @RequirePermission('security_notices.read')
+  async noRecipient(): Promise<{ notices: NoRecipientView[] }> {
+    return {
+      notices: (await listNoRecipientSecurityNotices(this.tx.get())).map(noRecipientView),
+    };
   }
 
   @Post(':kind/:id/retry')

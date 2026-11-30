@@ -1,0 +1,95 @@
+/**
+ * Undeliverable security notices (T-0219, ADR-0127, RQ-0209) and the failing-notices count
+ * (T-0220).
+ *
+ * A security notice with nobody on record to receive it is written as `no_recipient` (0025:
+ * a supplier without a remittance contact; 0072: no active Owner or Finance Admin) and is never
+ * sent. `listNoRecipientSecurityNotices` puts those in front of an administrator: what the notice
+ * is about, the new account's last 3 digits (masked payload only) and the change it reports.
+ * The notice is never re-sent to a contact added later (RQ-0209 Q1): that contact is not the
+ * previous contact and is not an independent channel.
+ * Runs as lf_app inside the caller's tenant transaction (RLS).
+ */
+import type { Database } from '@ledgerforce/db';
+import { sql, type Transaction } from 'kysely';
+import type { SecurityNoticeKind } from './security-notice-email.ts';
+
+type Trx = Transaction<Database>;
+
+export interface NoRecipientSecurityNotice {
+  readonly kind: SecurityNoticeKind;
+  readonly id: string;
+  /** Whose notice: the company (remittance account) or the supplier (bank details). */
+  readonly context: string;
+  /** Last 3 digits of the new account, from the masked payload. */
+  readonly accountLast3: string | null;
+  readonly createdAt: Date;
+  /** The remittance account change or the supplier bank-detail change the notice reports. */
+  readonly changeId: string;
+  /**
+   * The supplier's Account in Salesforce, where its contacts are kept (design D1): the active
+   * connection's instance URL and the Account id. Null for remittance notices, for suppliers not
+   * linked to Salesforce, or without an active connection.
+   */
+  readonly salesforceAccountUrl: string | null;
+}
+
+interface Row {
+  kind: SecurityNoticeKind;
+  id: string;
+  context: string | null;
+  account_number: string | null;
+  created_at: Date;
+  change_id: string;
+  salesforce_account_url: string | null;
+}
+
+/** The tenant's no-recipient notices, newest first. */
+export async function listNoRecipientSecurityNotices(
+  trx: Trx,
+): Promise<NoRecipientSecurityNotice[]> {
+  const { rows } = await sql<Row>`
+    SELECT 'remittance_account_changed'::text AS kind, n.id, n.created_at, n.change_id,
+           coalesce(n.payload->>'company_name', co.legal_name, co.name) AS context,
+           n.payload->'account'->>'account_number' AS account_number,
+           NULL::text AS salesforce_account_url
+      FROM app.remittance_account_notice n
+      JOIN app.company co ON co.tenant_id = n.tenant_id AND co.id = n.company_id
+     WHERE n.status = 'no_recipient'
+    UNION ALL
+    SELECT 'bank_details_changed'::text, n.id, n.created_at, n.change_id, p.legal_name,
+           n.payload->'new_account'->>'account_number',
+           sc.instance_url || '/' || p.salesforce_account_id
+      FROM app.bank_detail_change_notice n
+      JOIN app.bank_detail_change c ON c.tenant_id = n.tenant_id AND c.id = n.change_id
+      JOIN app.party p ON p.tenant_id = c.tenant_id AND p.id = c.party_id
+      LEFT JOIN app.salesforce_connection sc
+             ON sc.tenant_id = p.tenant_id AND sc.company_id = p.company_id
+            AND sc.status = 'active'
+     WHERE n.status = 'no_recipient'
+     ORDER BY created_at DESC, id DESC`.execute(trx);
+  return rows.map((r) => ({
+    kind: r.kind,
+    id: r.id,
+    context: r.context ?? '',
+    accountLast3:
+      r.account_number === null ? null : (/(\d{3})$/.exec(r.account_number)?.[1] ?? null),
+    createdAt: r.created_at,
+    changeId: r.change_id,
+    salesforceAccountUrl: r.salesforce_account_url,
+  }));
+}
+
+/**
+ * How many of the tenant's notices are failing (T-0220, ADR-0127): `failed` rows of both notice
+ * tables. Cheap enough for every `GET /auth/me`: the partial indexes
+ * `*_notice_pending_idx (tenant_id, created_at) WHERE status IN ('pending', 'failed')` hold only
+ * undelivered notices. No-recipient notices are not counted: they never resolve (RQ-0209 Q4).
+ */
+export async function countFailingSecurityNotices(trx: Trx): Promise<number> {
+  const { rows } = await sql<{ n: number }>`
+    SELECT ((SELECT count(*) FROM app.remittance_account_notice WHERE status = 'failed')
+          + (SELECT count(*) FROM app.bank_detail_change_notice WHERE status = 'failed'))::int AS n
+  `.execute(trx);
+  return rows[0]?.n ?? 0;
+}

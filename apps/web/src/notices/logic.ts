@@ -4,7 +4,7 @@
  */
 import { AdminApiError } from '../admin/client.ts';
 import { messageFor } from '../admin/messages.ts';
-import type { FailedNotice } from './client.ts';
+import type { FailedNotice, NoRecipientNotice } from './client.ts';
 
 export const NOTICE_READERS = 'Only the Owner, a Finance Admin or an Auditor';
 export const NOTICE_RETRIERS = 'Only the Owner or a Finance Admin';
@@ -44,4 +44,21 @@ export function retryMessageFor(error: unknown): string {
   if (error instanceof AdminApiError && error.code === 'security_notice_not_failed')
     return 'This notice is no longer failing: it was sent, or it is waiting for its first try. Reload the list.';
   return messageFor(error);
+}
+
+/** Why a no-recipient notice was not sent (T-0219, RQ-0209). */
+export function notSentReason(n: Pick<NoRecipientNotice, 'kind'>): string {
+  return n.kind === 'remittance_account_changed'
+    ? 'Nobody was an active Owner or Finance Admin when the change was approved.'
+    : 'The supplier had no remittance contact with an email address.';
+}
+
+/**
+ * What to do instead. The notice is never sent to a contact added later: that person did not know
+ * the old details (RQ-0209 Q1), so the check is a phone call on a number held before the change.
+ */
+export function notSentAdvice(n: Pick<NoRecipientNotice, 'kind' | 'context'>): string {
+  return n.kind === 'remittance_account_changed'
+    ? 'Check the new account with the person who asked for it, and give someone the Owner or Finance Admin role so the next change is emailed.'
+    : `Phone ${n.context || 'the supplier'} on a number you had before the change to confirm it. Add a contact with the Remittance role in Salesforce so the next change is emailed.`;
 }

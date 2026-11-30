@@ -6,9 +6,15 @@
  * the next dispatch (within a minute). Reading needs security_notices.read (Owner, Finance Admin,
  * Auditor); retrying needs security_notices.retry (Owner, Finance Admin). Recipients arrive
  * masked; account numbers show the last 3 digits only.
+ *
+ * SS-PLAT-243 (T-0219, ADR-0127, RQ-0209): below the list, the notices that had nobody to go to
+ * ("Not sent: no address on record"), with why and what to do instead. They are never sent to a
+ * contact added later; the link goes to the supplier's Account in Salesforce (where contacts are
+ * kept) or to People and roles.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useId, useMemo, useState } from 'react';
 import { useServices } from '../env.tsx';
 import {
   Empty,
@@ -21,13 +27,15 @@ import {
 } from '../admin/common.tsx';
 import { AdminApiError } from '../admin/client.ts';
 import { timeLabel } from '../admin/dates.ts';
-import { createNoticesClient, type FailedNotice } from './client.ts';
+import { createNoticesClient, type FailedNotice, type NoticesClient } from './client.ts';
 import {
   audienceLabel,
   explainFailure,
   NOTICE_READERS,
   NOTICE_RETRIERS,
   noticeLabel,
+  notSentAdvice,
+  notSentReason,
   retryMessageFor,
 } from './logic.ts';
 
@@ -87,7 +95,7 @@ export function SecurityNoticesPage() {
   else if (list.data.notices.length === 0)
     body = (
       <Empty heading="No failed security notices">
-        Every notice about a changed bank account has been delivered, or is on its first try.
+        No email about a changed bank account is waiting to be tried again.
       </Empty>
     );
   else
@@ -174,6 +182,74 @@ export function SecurityNoticesPage() {
     <>
       <PageHead title={TITLE} gloss={GLOSS} />
       {body}
+      {canRead && !access.isPending && !access.isError ? <NotSent client={client} /> : null}
     </>
+  );
+}
+
+const NOT_SENT = 'Not sent: no address on record';
+
+/** Notices with nobody on record to receive them (T-0219). Shown only when there are some. */
+function NotSent({ client }: { client: NoticesClient }) {
+  const headingId = useId();
+  const list = useQuery({
+    queryKey: ['security-notices', 'no-recipient'],
+    queryFn: () => client.noRecipient(),
+  });
+  useFailureRouting(list.error);
+  if (list.isPending) return <Loading what="the notices not sent" />;
+  if (list.isError)
+    return (
+      <Failure
+        heading="We could not load the notices not sent"
+        error={list.error}
+        onRetry={() => void list.refetch()}
+      />
+    );
+  if (list.data.notices.length === 0) return null;
+  return (
+    <section className="admin-block" aria-labelledby={headingId}>
+      <h2 id={headingId}>{NOT_SENT}</h2>
+      <p className="admin-note">
+        Nobody was on record to receive these emails, so nobody was told. LedgerForce never sends
+        them to a contact added later: that person did not know the old bank details.
+      </p>
+      <table className="admin-table" aria-label={NOT_SENT}>
+        <thead>
+          <tr>
+            <th scope="col">Notice</th>
+            <th scope="col">Why not sent</th>
+            <th scope="col">What to do</th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.data.notices.map((n) => (
+            <tr key={`${n.kind}-${n.id}`}>
+              <td data-label="Notice">
+                {noticeLabel(n)}
+                <div className="muted">{timeLabel(n.created_at)}</div>
+              </td>
+              <td data-label="Why not sent">{notSentReason(n)}</td>
+              <td data-label="What to do">
+                {notSentAdvice(n)}
+                <div>
+                  {n.kind === 'remittance_account_changed' ? (
+                    <Link to="/settings/users">People and roles</Link>
+                  ) : n.salesforce_account_url ? (
+                    <a href={n.salesforce_account_url} target="_blank" rel="noreferrer noopener">
+                      Open {n.context || 'the supplier'} in Salesforce
+                    </a>
+                  ) : (
+                    <span className="muted">
+                      This supplier is not linked to a Salesforce account.
+                    </span>
+                  )}
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }

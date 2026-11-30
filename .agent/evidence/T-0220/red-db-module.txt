@@ -1,0 +1,50 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9a338232254c2f27
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:46453
+ ❯ |db| packages/modules/email/src/security-notice-visibility.db.test.ts (4 tests | 2 failed) 1198ms
+     × SS-PLAT-244 counts failed notices of both kinds only [T-0220] 10ms
+     × SS-PLAT-244 another tenant counts zero [T-0220] 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-visibility.db.test.ts > SS-PLAT-244: failing security notices are counted cheaply, per tenant > SS-PLAT-244 counts failed notices of both kinds only [T-0220]
+Error: not implemented
+ ❯ countFailingSecurityNotices packages/modules/email/src/security-notice-visibility.ts:84:25
+     82| /** The tenant's failing notices (T-0220): not implemented yet. */
+     83| export function countFailingSecurityNotices(_trx: Trx): Promise<number…
+     84|   return Promise.reject(new Error('not implemented'));
+       |                         ^
+     85| }
+     86|
+ ❯ packages/modules/email/src/security-notice-visibility.db.test.ts:298:38
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/email/src/security-notice-visibility.db.test.ts:298:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-visibility.db.test.ts > SS-PLAT-244: failing security notices are counted cheaply, per tenant > SS-PLAT-244 another tenant counts zero [T-0220]
+Error: not implemented
+ ❯ countFailingSecurityNotices packages/modules/email/src/security-notice-visibility.ts:84:25
+     82| /** The tenant's failing notices (T-0220): not implemented yet. */
+     83| export function countFailingSecurityNotices(_trx: Trx): Promise<number…
+     84|   return Promise.reject(new Error('not implemented'));
+       |                         ^
+     85| }
+     86|
+ ❯ packages/modules/email/src/security-notice-visibility.db.test.ts:302:51
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/email/src/security-notice-visibility.db.test.ts:302:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed (4)
+   Start at  16:32:32
+   Duration  3.50s (transform 896ms, setup 0ms, import 1.26s, tests 1.20s, environment 0ms)
+

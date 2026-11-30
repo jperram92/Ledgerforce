@@ -6,11 +6,20 @@
  *    with a Retry now button for the Owner and a Finance Admin (Idempotency-Key per press); the
  *    Auditor sees it read-only; an Accountant is refused; empty, error and refusal states.
  *
+ *  - SS-PLAT-243 (T-0219, ADR-0127, RQ-0209): the same screen lists notices that had nobody to go
+ *    to ("Not sent: no address on record") with why, what to do instead, and a link to the
+ *    supplier's Account in Salesforce (where contacts live) or to People and roles.
+ *
+ *  - SS-PLAT-245 (T-0220, ADR-0127): when notices are failing, every page of the shell shows a
+ *    one-line alert to holders of security_notices.read ("N security notices could not be
+ *    emailed", link to the list), from the `attention` count on /auth/me; none at zero, none for
+ *    others, none on the list itself.
+ *
  * Every screen at 1440 and 390 with axe WCAG 2.2 AA (0 violations), the genericness probes, no
  * horizontal scroll and no console errors. The app is served in-process by Vite (as
  * sync-issues.spec.ts) and the API is faked per test with `page.route`; the contract faked is the
  * one apps/api/src/security-notices/security-notices.db.test.ts proves. Times in Australia/Sydney.
- * Screenshots go to .agent/evidence/T-0209/.
+ * Screenshots go to .agent/evidence/T-0209/ (T-0219 for SS-PLAT-243, T-0220 for SS-PLAT-245).
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -116,16 +125,58 @@ const seed = (): Notice[] => [
   },
 ];
 
+interface NoRecipient {
+  kind: 'remittance_account_changed' | 'bank_details_changed';
+  id: string;
+  context: string;
+  account_last3: string | null;
+  created_at: string;
+  change_id: string;
+  salesforce_account_url: string | null;
+}
+
+const noRecipientSeed = (): NoRecipient[] => [
+  {
+    kind: 'bank_details_changed',
+    id: id(0x20b1),
+    context: 'Quiet Traders',
+    account_last3: '654',
+    created_at: '2026-11-24T23:30:00.000Z',
+    change_id: id(0x20c1),
+    salesforce_account_url: 'https://harbour.my.salesforce.com/001G000001SUbc4IAD',
+  },
+  {
+    kind: 'remittance_account_changed',
+    id: id(0x20b2),
+    context: 'Harbour & Co Pty Ltd',
+    account_last3: '678',
+    created_at: '2026-11-02T01:00:00.000Z',
+    change_id: id(0x20c2),
+    salesforce_account_url: null,
+  },
+];
+
 interface Fake {
   who: Who;
   notices: Notice[];
+  noRecipient: NoRecipient[];
+  /** Failing notices the API counts for /auth/me `attention` (T-0220). */
+  failing: number;
   posts: { path: string; key: string | undefined }[];
   errors: string[];
   override: Map<string, { status: number; body: unknown }>;
 }
 
 async function fakeApi(page: Page, who: Who, notices = seed()): Promise<Fake> {
-  const f: Fake = { who, notices, posts: [], errors: [], override: new Map() };
+  const f: Fake = {
+    who,
+    notices,
+    noRecipient: [],
+    failing: 0,
+    posts: [],
+    errors: [],
+    override: new Map(),
+  };
   page.on('console', (m) => {
     // The fake answers 4xx/5xx on purpose in some tests; Chromium logs those as failed resources.
     if (m.type() === 'error' && !/status of (403|409|500)/.test(m.text())) f.errors.push(m.text());
@@ -142,11 +193,15 @@ async function fakeApi(page: Page, who: Who, notices = seed()): Promise<Fake> {
       const o = f.override.get(`${method} ${path}`);
       if (o) return send(route, o.status, o.body);
       const me = ME[f.who];
+      const may = (p: string) => (permissionsOf(ME[f.who].roles) as readonly string[]).includes(p);
       if (path === '/auth/me')
         return send(route, 200, {
           tenant_id: 't-harbour',
           user_id: me.user_id,
           display_name: me.display_name,
+          ...(f.failing > 0 && may('security_notices.read')
+            ? { attention: { failed_security_notices: f.failing } }
+            : {}),
         });
       if (path === '/auth/me/access')
         return send(route, 200, {
@@ -154,11 +209,15 @@ async function fakeApi(page: Page, who: Who, notices = seed()): Promise<Fake> {
           permissions: f.who === 'owner' ? [...ALL_PERMISSIONS].sort() : permissionsOf(me.roles),
         });
       if (path === '/users') return send(route, 200, []);
-      const may = (p: string) => (permissionsOf(ME[f.who].roles) as readonly string[]).includes(p);
       if (path === '/security-notices/failed' && method === 'GET') {
         if (!may('security_notices.read'))
           return send(route, 403, { error: 'forbidden', permission: 'security_notices.read' });
         return send(route, 200, { notices: f.notices });
+      }
+      if (path === '/security-notices/no-recipient' && method === 'GET') {
+        if (!may('security_notices.read'))
+          return send(route, 403, { error: 'forbidden', permission: 'security_notices.read' });
+        return send(route, 200, { notices: f.noRecipient });
       }
       const m = /^\/security-notices\/([a-z_]+)\/([^/]+)\/retry$/.exec(path);
       if (m && method === 'POST') {
@@ -332,6 +391,163 @@ test.describe('SS-PLAT-161 failed security notices', () => {
     ).toBeVisible();
     await assertPage(page, 390);
     await evidence('SS-PLAT-161', 'failed-notices-error-390');
+    expect(f.errors).toEqual([]);
+  });
+});
+
+test.describe('SS-PLAT-243 notices not sent: no address on record', () => {
+  test.use({ evidenceTaskId: 'T-0219' });
+
+  for (const width of [1440, 390] as const) {
+    test(`SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ ${String(width)} [T-0219]`, async ({
+      page,
+      evidence,
+    }) => {
+      const f = await fakeApi(page, 'owner');
+      f.noRecipient = noRecipientSeed();
+      await open(page, '/settings/security-notices', width);
+      await expect(
+        page.getByRole('heading', { level: 2, name: 'Not sent: no address on record' }),
+      ).toBeVisible();
+      await expect(page.getByText(/never sends them to a contact added later/)).toBeVisible();
+      const table = page.getByRole('table', { name: 'Not sent: no address on record' });
+      await expect(table.getByRole('row')).toHaveCount(3);
+      const supplier = table.getByRole('row').nth(1);
+      await expect(supplier).toContainText(
+        'Bank details of Quiet Traders changed, new account ending in 654',
+      );
+      await expect(supplier).toContainText('25 Nov 2026');
+      await expect(supplier).toContainText(
+        'The supplier had no remittance contact with an email address.',
+      );
+      await expect(supplier).toContainText(
+        'Phone Quiet Traders on a number you had before the change',
+      );
+      await expect(
+        supplier.getByRole('link', { name: 'Open Quiet Traders in Salesforce' }),
+      ).toHaveAttribute('href', 'https://harbour.my.salesforce.com/001G000001SUbc4IAD');
+      const company = table.getByRole('row').nth(2);
+      await expect(company).toContainText(
+        'Remittance account of Harbour & Co Pty Ltd changed, new account ending in 678',
+      );
+      await expect(company).toContainText('Nobody was an active Owner or Finance Admin');
+      await expect(company.getByRole('link', { name: 'People and roles' })).toHaveAttribute(
+        'href',
+        '/settings/users',
+      );
+      // The failed list above is unchanged.
+      await expect(
+        page.getByRole('table', { name: 'Failed security notices' }).getByRole('row'),
+      ).toHaveCount(3);
+      await assertPage(page, width);
+      await evidence('SS-PLAT-243', `not-sent-owner-${String(width)}`);
+      expect(f.errors).toEqual([]);
+    });
+  }
+
+  test('SS-PLAT-243: with nothing failing, the Auditor still sees the notices not sent; the Accountant sees neither [T-0219]', async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, 'auditor', []);
+    f.noRecipient = noRecipientSeed();
+    await open(page, '/settings/security-notices', 390);
+    await expect(page.getByRole('heading', { name: 'No failed security notices' })).toBeVisible();
+    await expect(
+      page.getByRole('table', { name: 'Not sent: no address on record' }).getByRole('row'),
+    ).toHaveCount(3);
+    await assertPage(page, 390);
+    await evidence('SS-PLAT-243', 'not-sent-auditor-nothing-failing-390');
+
+    f.who = 'accountant';
+    await page.reload();
+    await expect(page.getByRole('heading', { name: "You can't see this list" })).toBeVisible();
+    await expect(page.getByRole('table')).toHaveCount(0);
+    expect(f.errors).toEqual([]);
+  });
+
+  test('SS-PLAT-243: the notices not sent fail to load on their own; the failed list stays [T-0219]', async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, 'fa');
+    f.override.set('GET /security-notices/no-recipient', { status: 500, body: { error: 'boom' } });
+    await open(page, '/settings/security-notices', 1440);
+    await expect(
+      page.getByRole('heading', { name: 'We could not load the notices not sent' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('table', { name: 'Failed security notices' }).getByRole('row'),
+    ).toHaveCount(3);
+    await assertPage(page, 1440);
+    await evidence('SS-PLAT-243', 'not-sent-error-1440');
+    expect(f.errors).toEqual([]);
+  });
+});
+
+test.describe('SS-PLAT-245 failing notices are noticed outside Settings', () => {
+  test.use({ evidenceTaskId: 'T-0220' });
+  const ALERT = 'Needs your attention';
+
+  for (const width of [1440, 390] as const) {
+    test(`SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ ${String(width)} [T-0220]`, async ({
+      page,
+      evidence,
+    }) => {
+      const f = await fakeApi(page, 'owner');
+      f.failing = 2;
+      await open(page, '/', width);
+      const alert = page.getByRole('complementary', { name: ALERT });
+      await expect(alert).toContainText('2 security notices could not be emailed.');
+      await expect(alert).toContainText('LedgerForce keeps trying');
+      await assertPage(page, width);
+      await evidence('SS-PLAT-245', `alert-timeline-owner-${String(width)}`);
+      await alert.getByRole('link', { name: 'Review failed security notices' }).click();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Failed security notices');
+      await expect(page).toHaveURL(/\/settings\/security-notices$/);
+      await expect(page.getByRole('complementary', { name: ALERT })).toHaveCount(0);
+      expect(f.errors).toEqual([]);
+    });
+  }
+
+  test('SS-PLAT-245: one failing notice, on another page, for the Auditor, by keyboard [T-0220]', async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, 'auditor');
+    f.failing = 1;
+    await open(page, '/settings', 1440);
+    const alert = page.getByRole('complementary', { name: ALERT });
+    await expect(alert).toContainText('1 security notice could not be emailed.');
+    const link = alert.getByRole('link', { name: 'Review failed security notices' });
+    await link.focus();
+    const ring = await page.evaluate(() =>
+      Number.parseFloat(getComputedStyle(document.activeElement ?? document.body).outlineWidth),
+    );
+    expect(ring).toBeGreaterThanOrEqual(2);
+    await assertPage(page, 1440);
+    await evidence('SS-PLAT-245', 'alert-settings-auditor-1440');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Failed security notices');
+    expect(f.errors).toEqual([]);
+  });
+
+  test('SS-PLAT-245: no alert at zero, and none for the Accountant [T-0220]', async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, 'owner');
+    await open(page, '/', 390);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('complementary', { name: ALERT })).toHaveCount(0);
+    await assertPage(page, 390);
+    await evidence('SS-PLAT-245', 'no-alert-at-zero-390');
+
+    f.who = 'accountant';
+    f.failing = 3;
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('complementary', { name: ALERT })).toHaveCount(0);
     expect(f.errors).toEqual([]);
   });
 });

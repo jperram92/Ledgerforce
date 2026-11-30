@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { AdminApiError } from '../admin/client.ts';
-import { explainFailure, noticeLabel, retryMessageFor } from './logic.ts';
+import {
+  explainFailure,
+  noticeLabel,
+  notSentAdvice,
+  notSentReason,
+  retryMessageFor,
+} from './logic.ts';
 
 describe('SS-PLAT-161 failed security notices: plain words', () => {
   it('SS-PLAT-161 names the change with the last 3 digits only [T-0209]', () => {
@@ -40,5 +46,25 @@ describe('SS-PLAT-161 failed security notices: plain words', () => {
     expect(
       retryMessageFor(new AdminApiError(409, { error: 'security_notice_not_failed' })),
     ).toMatch(/no longer failing/);
+  });
+});
+
+describe('SS-PLAT-243 notices not sent: plain words', () => {
+  it('SS-PLAT-243 says why and never suggests sending to a contact added later [T-0219]', () => {
+    expect(notSentReason({ kind: 'bank_details_changed' })).toBe(
+      'The supplier had no remittance contact with an email address.',
+    );
+    expect(notSentReason({ kind: 'remittance_account_changed' })).toMatch(
+      /Nobody was an active Owner or Finance Admin/,
+    );
+    const supplier = notSentAdvice({ kind: 'bank_details_changed', context: 'Quiet Traders' });
+    expect(supplier).toMatch(/^Phone Quiet Traders on a number you had before the change/);
+    expect(supplier).toMatch(/Remittance role in Salesforce so the next change is emailed/);
+    expect(notSentAdvice({ kind: 'bank_details_changed', context: '' })).toMatch(
+      /^Phone the supplier/,
+    );
+    expect(notSentAdvice({ kind: 'remittance_account_changed', context: 'Harbour' })).toMatch(
+      /Owner or Finance Admin role/,
+    );
   });
 });
