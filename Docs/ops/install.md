@@ -137,6 +137,15 @@ After the Owner's first sign-in, setup refuses to reissue.
   self-hosted install**: on an install shared by several organisations it lets every one of them
   reach your internal network on port 993. Test connection is limited to 2 at once per API
   process, 1 per company, and 6 Tests and 6 mailbox saves per company per minute (429 beyond).
+- **Stripe key: every worker or none** (T-0277, security review r15 I-1): if you use Stripe
+  refunds, give the Stripe secret key (environment variable `LF_STRIPE_SECRET_KEY`; the bundled
+  compose file does not set it) to the `api` and to **every** `worker` you run, or to none of
+  them. Do not
+  run a mix. An approved refund whose send failed at approval is retried by whichever worker
+  picks it up; a worker without the key sends nothing and opens a Sync issue
+  (`STRIPE_NOT_CONFIGURED`) that a person must retry once a worker has the key, within 23 hours
+  of the approval, or cancel. This fails safe (nothing is sent twice or without approval) but
+  turns an automatic retry into manual work. A worker without the key logs a warning at start.
 - **Reachability**: the api container must reach `LF_PUBLIC_URL` (it fetches the OIDC discovery
   document from it). With public DNS this works through your reverse proxy; check with
   `docker compose … exec api node -e "fetch(process.env.LF_PUBLIC_URL+'/realms/ledgerforce').then(r=>console.log(r.status))"`.

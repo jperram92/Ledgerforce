@@ -52,6 +52,7 @@ import { withTenant, type Database } from '@ledgerforce/db';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import {
   bossRequeue,
+  describeFailure,
   enqueue,
   getSyncIssue,
   HandlerRegistry,
@@ -59,7 +60,7 @@ import {
   type SyncIssue,
 } from '@ledgerforce/outbox';
 import { createOutboxHarness, type OutboxHarness } from '@ledgerforce/outbox/testing';
-import type { Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import type { JobResult, PgBoss } from 'pg-boss';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startOutboxWorker } from './outbox-worker.ts';
@@ -485,5 +486,137 @@ describe('SS-UC11-32 the cancel rules hold for a send the keyless worker could n
     expect((await inApp((trx) => getSyncIssue(trx, issue.id)))?.status).toBe('resolved');
     expect(await recordedState()).toEqual(before);
     expect(stub.mismatches).toEqual([]);
+  });
+});
+
+/** The worker's `stripe.refund.send` handler, with or without a Stripe key (T-0277). */
+function sendHandler(c: StripeClient | null) {
+  const x = stripeRefundHandlers({ client: c, outbox, posting: {} }).find(
+    (y) => y.name === STRIPE_REFUND_SEND_HANDLER,
+  );
+  if (!x) throw new Error('no send handler');
+  return x as unknown as {
+    handle(
+      trx: Transaction<Database>,
+      e: { companyId: string; aggregateId: string },
+    ): Promise<void>;
+  };
+}
+
+/** What the handler throws for one delivery of the approval event, as the outbox sees it. */
+const delivered = (c: StripeClient | null, refundId: string, before?: string) =>
+  refusal(
+    inApp(async (trx) => {
+      if (before) await sql.raw(before).execute(trx);
+      await sendHandler(c).handle(trx, { companyId: f.companyId, aggregateId: refundId });
+    }),
+  );
+
+describe('SS-UC11-33 a keyless worker re-throws a transient read error (retryable), not a permanent "no approved refund"', () => {
+  it('SS-UC11-33 a lock timeout while reading the refund surfaces as itself and is retryable on both workers; a refund that does not exist is still NOT_APPROVED', async () => {
+    const credit = await seedCustomer('Transient');
+    const r = await stripeRequest(credit);
+    useVars('keylessTransient', credit, r);
+    expect((await approveAndSend(r, unreachable)).status).toBe('pending');
+    const before = await recordedState();
+
+    // Another session holds the refund table: the handler's read times out (55P03), a transient
+    // database error that must stay retryable instead of becoming a permanent Sync issue.
+    const blocker = await f.admin.connect();
+    let keyless: { code: string; message: string };
+    let keyed: { code: string; message: string };
+    let raw: unknown;
+    try {
+      await blocker.query('BEGIN');
+      await blocker.query('LOCK TABLE app.customer_refund IN ACCESS EXCLUSIVE MODE');
+      const timeout = `SET LOCAL lock_timeout = '300ms'`;
+      keyless = await delivered(null, r.refundId, timeout);
+      keyed = await delivered(unreachable, r.refundId, timeout);
+      raw = await inApp(async (trx) => {
+        await sql.raw(timeout).execute(trx);
+        await sendHandler(null).handle(trx, { companyId: f.companyId, aggregateId: r.refundId });
+      }).catch((e: unknown) => e);
+    } finally {
+      await blocker.query('ROLLBACK');
+      blocker.release();
+    }
+    expect(keyless.code).toBe('55P03');
+    expect(keyless.message).not.toMatch(/no approved refund/);
+    expect(keyed.code).toBe('55P03');
+    expect(describeFailure(raw)).toMatchObject({ retryable: true, errorCode: null });
+
+    // REFUND_NOT_FOUND alone still maps to the permanent NOT_APPROVED, on both workers.
+    const missing = randomUUID();
+    for (const c of [null, unreachable]) {
+      const gone = await delivered(c, missing);
+      expect(gone.code).toBe('NOT_APPROVED');
+      expect(gone.message).toContain(`there is no approved refund ${missing}`);
+    }
+
+    // Nothing was asked, recorded or posted; the document still awaits its send.
+    expect(askedAbout(credit)).toEqual([]);
+    expect(await recordedState()).toEqual(before);
+    const now = await inApp((trx) => getCustomerRefund(trx, f.companyId, r.refundId));
+    expect(now).toMatchObject({ status: 'requested', approval: 'approved' });
+  });
+});
+
+describe('SS-UC11-34 a keyless worker refuses a paid refund with no Stripe refund (NOT_PAYABLE) and an unapproved one (NOT_APPROVED), as a worker with the key does', () => {
+  it('SS-UC11-34 a paid Stripe refund with no recorded Stripe refund is NOT_PAYABLE on both workers; nothing is asked or posted', async () => {
+    const credit = await seedCustomer('Unbacked');
+    const r = await stripeRequest(credit);
+    useVars('keylessUnbacked', credit, r);
+    expect((await approveAndSend(r, unreachable)).status).toBe('pending');
+    // An anomaly only a bug could reach (superuser, guards off): the document is paid against a
+    // journal entry with no Stripe refund recorded for it.
+    const entry = (
+      await f.admin.query<{ id: string }>(
+        `SELECT id::text FROM app.journal_entry WHERE tenant_id = $1 ORDER BY created_at LIMIT 1`,
+        [f.tenantId],
+      )
+    ).rows[0]?.id;
+    expect(entry).toBeDefined();
+    const admin = await f.admin.connect();
+    try {
+      await admin.query('BEGIN');
+      await admin.query('SET LOCAL session_replication_role = replica');
+      await admin.query(
+        `UPDATE app.customer_refund SET status = 'paid', entry_id = $2, paid_on = '2026-11-25'
+          WHERE id = $1`,
+        [r.refundId, entry],
+      );
+      await admin.query('COMMIT');
+    } finally {
+      admin.release();
+    }
+    const before = await recordedState();
+
+    const keyless = await delivered(null, r.refundId);
+    const keyed = await delivered(unreachable, r.refundId);
+    expect(keyless).toEqual({
+      code: 'NOT_PAYABLE',
+      message: `refund ${r.refundNo} was not paid through Stripe`,
+    });
+    expect(keyed).toEqual(keyless);
+    expect(askedAbout(credit)).toEqual([]);
+    expect(await recordedState()).toEqual(before);
+  });
+
+  it('SS-UC11-34 an unapproved Stripe refund is NOT_APPROVED on both workers, never described as approved', async () => {
+    const credit = await seedCustomer('Unapproved');
+    const r = await stripeRequest(credit);
+    useVars('keylessUnapproved', credit, r);
+    const before = await recordedState();
+
+    const keyless = await delivered(null, r.refundId);
+    const keyed = await delivered(unreachable, r.refundId);
+    expect(keyless.code).toBe('NOT_APPROVED');
+    expect(keyless.message).toContain(`refund ${r.refundNo} is not approved`);
+    expect(keyless.message).not.toMatch(/was approved/);
+    expect(keyed).toEqual(keyless);
+    expect(askedAbout(credit)).toEqual([]);
+    expect(await recordedState()).toEqual(before);
+    const now = await inApp((trx) => getCustomerRefund(trx, f.companyId, r.refundId));
+    expect(now).toMatchObject({ status: 'requested', approval: 'pending' });
   });
 });
