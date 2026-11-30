@@ -125,7 +125,7 @@ vendor page itself.
   resolves (none → 406 `unknown_recipient`) → per company, in its tenant transaction: receipt
   `(sendgrid, SHA-256(timestamp ‖ body), company)` (conflict → `duplicate`, nothing parsed) →
   `ingestBillEmail` → link.
-- New tenant-owned table `app.inbound_delivery_receipt` (migration 0094) because the 0079/0081
+- New tenant-owned table `app.inbound_delivery_receipt` (migration 0094, built locally as 0092 — gapless runner) because the 0079/0081
   provider CHECKs cannot be widened (S11). Provider is checked by format, not by a list, so a
   later transport (T-0224) needs no new table.
 - No new dependency (`node:crypto`).
@@ -144,4 +144,4 @@ retry semantics (support-article extract); `low` for whether retries are re-sign
   multi-recipient `recipient`; re-read both vendor pages when reachable.
 
 **Affects:** packages/modules/ap (sendgrid-inbound.ts), apps/api (route, body reader, rate class,
-config), packages/db migration 0094, ADR-0126, design §6, UC-05.
+config), packages/db migration 0094 (built locally as 0092), ADR-0126, design §6, UC-05.

@@ -3,6 +3,7 @@
  * lf_app only, sessions on, OIDC from the environment with the client secret from a file, and a
  * plain-http issuer or public URL only on a loopback host (a local install), never elsewhere.
  */
+import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { apiOptionsFromEnv } from './config.ts';
 import { DEFAULT_RATE_LIMITS } from './security/rate-limit.ts';
@@ -212,6 +213,76 @@ describe('T-0215 Mailgun inbound webhook signing key and inbound domain from the
         read,
       ),
     ).toThrow(/LF_INBOUND_EMAIL_DOMAIN/);
+  });
+});
+
+describe('SS-PLAT-241 SendGrid Inbound Parse public key and inbound domain from the environment (ADR-0126)', () => {
+  const pub = (curve: string) =>
+    generateKeyPairSync('ec', { namedCurve: curve })
+      .publicKey.export({ type: 'spki', format: 'der' })
+      .toString('base64');
+  const k1 = pub('P-256');
+  const k2 = pub('P-256');
+  const read = (p: string): string => {
+    if (p === '/run/secrets/sendgrid_key') return `${k1},${k2}\n`;
+    const v = files[p];
+    if (v === undefined) throw new Error(`ENOENT ${p}`);
+    return v;
+  };
+
+  it('SS-PLAT-241 nothing configured: the route stays off (503)', () => {
+    expect(apiOptionsFromEnv(base, read).sendgridInbound).toBeUndefined();
+  });
+
+  it('SS-PLAT-241 keys from a file (comma-separated during a roll) with the shared inbound domain; Mailgun stays off', () => {
+    const o = apiOptionsFromEnv(
+      {
+        ...base,
+        LF_SENDGRID_INBOUND_PUBLIC_KEY_FILE: '/run/secrets/sendgrid_key',
+        LF_INBOUND_EMAIL_DOMAIN: 'Inbound.LedgerForce.example',
+      },
+      read,
+    );
+    expect(o.sendgridInbound).toEqual({
+      publicKeys: [k1, k2],
+      inboundDomain: 'inbound.ledgerforce.example',
+    });
+    expect(o.mailgunInbound).toBeUndefined();
+  });
+
+  it('SS-PLAT-241 both providers may share the domain', () => {
+    const o = apiOptionsFromEnv(
+      {
+        ...base,
+        LF_MAILGUN_SIGNING_KEY: 'k',
+        LF_SENDGRID_INBOUND_PUBLIC_KEY: k1,
+        LF_INBOUND_EMAIL_DOMAIN: 'inbound.example',
+      },
+      read,
+    );
+    expect(o.mailgunInbound?.inboundDomain).toBe('inbound.example');
+    expect(o.sendgridInbound?.inboundDomain).toBe('inbound.example');
+  });
+
+  it('SS-PLAT-241 a key without a domain, a non-P-256 key or garbage is refused at start-up', () => {
+    expect(() => apiOptionsFromEnv({ ...base, LF_SENDGRID_INBOUND_PUBLIC_KEY: k1 }, read)).toThrow(
+      /LF_INBOUND_EMAIL_DOMAIN/,
+    );
+    for (const bad of [pub('P-384'), 'not-a-key', `${k1},`]) {
+      expect(() =>
+        apiOptionsFromEnv(
+          {
+            ...base,
+            LF_SENDGRID_INBOUND_PUBLIC_KEY: bad,
+            LF_INBOUND_EMAIL_DOMAIN: 'inbound.example',
+          },
+          read,
+        ),
+      ).toThrow(/LF_SENDGRID_INBOUND_PUBLIC_KEY/);
+    }
+    expect(() =>
+      apiOptionsFromEnv({ ...base, LF_INBOUND_EMAIL_DOMAIN: 'inbound.example' }, read),
+    ).toThrow(/LF_SENDGRID_INBOUND_PUBLIC_KEY/);
   });
 });
 

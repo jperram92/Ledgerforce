@@ -15,7 +15,7 @@ import {
 import { SENDGRID_VECTOR, sendgridKeyPair, sendgridSign } from './testing/sendgrid-parse.ts';
 
 const V = SENDGRID_VECTOR;
-const NOW = Number(V.timestamp);
+const NOW = 1600112502; // V.timestamp, in seconds
 const KEY = sendgridPublicKey(V.publicKey);
 
 const reason = (fn: () => unknown): string => {

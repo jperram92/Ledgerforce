@@ -5564,7 +5564,7 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: signature as id (malleable); 406 `replayed` for repeats (rejected: 72 h of useless retries after a lost 2xx); Mailgun's consume-before-routing (rejected: exists only for an unsigned body).
 - ADR: ADR-0126 · Status: accepted
 
-### DL-1162 — New tenant-owned app.inbound_delivery_receipt (migration 0094) instead of provider 'sendgrid' in inbound_webhook_receipt
+### DL-1162 — New tenant-owned app.inbound_delivery_receipt (migration 0094, built locally as 0092 — gapless runner) instead of provider 'sendgrid' in inbound_webhook_receipt
 - Date: 2026-11-30 · By: claude · Task: T-0223 · Category: architecture
 - Decision: Migration 0094 adds `app.inbound_delivery_receipt (tenant_id, company_id, provider, replay_sha256, inbox_item_id, received_at)` with a global unique index on (provider, replay_sha256, company_id); provider is checked by format (`^[a-z][a-z0-9_]{1,31}$`), not by a list. RLS ENABLE + FORCE, tenant_isolation, lf_app SELECT/INSERT + UPDATE (inbox_item_id); never deleted.
 - Why: the card named `app.inbound_webhook_receipt` provider `sendgrid`, but its CHECK `provider IN ('mailgun')` cannot be widened (the runner refuses DROP CONSTRAINT; precedents 0054, 0062, 0091). A format check lets T-0224 reuse the table.

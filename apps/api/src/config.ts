@@ -18,7 +18,11 @@ import {
   type ReadFile,
 } from '@ledgerforce/db';
 import { readFileSync } from 'node:fs';
-import { allowPrivateMailHostsFromEnv, mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
+import {
+  allowPrivateMailHostsFromEnv,
+  mailboxOAuthConfigFromEnv,
+  sendgridPublicKey,
+} from '@ledgerforce/ap';
 import type { MailboxOAuthOptions } from './ap/bills-mailbox-oauth.controller.ts';
 import type { ApiOptions } from './app.ts';
 import { DEFAULT_RATE_LIMITS } from './security/rate-limit.ts';
@@ -101,6 +105,8 @@ export function apiOptionsFromEnv(
   if (webhook) opts.stripeWebhook = webhook;
   const inbound = mailgunInbound(env, readFile);
   if (inbound) opts.mailgunInbound = inbound;
+  const sendgrid = sendgridInbound(env, readFile);
+  if (sendgrid) opts.sendgridInbound = sendgrid;
   const mailbox = mailboxOAuth(env, readFile);
   if (mailbox) opts.mailboxOAuth = mailbox;
   opts.billsMailbox = { allowPrivateHosts: allowPrivateMailHosts(env) };
@@ -150,16 +156,31 @@ function mailgunInbound(
   readFile: ReadFile,
 ): { signingKeys: string[]; inboundDomain: string } | undefined {
   const raw = readSecret(env, 'LF_MAILGUN_SIGNING_KEY', readFile)?.trim() ?? '';
-  const domain = (env['LF_INBOUND_EMAIL_DOMAIN'] ?? '').trim().toLowerCase();
-  if (raw === '' && domain === '') return undefined;
-  if (raw === '')
-    throw new ConfigError('LF_MAILGUN_SIGNING_KEY is required with LF_INBOUND_EMAIL_DOMAIN');
-  if (domain === '')
-    throw new ConfigError('LF_INBOUND_EMAIL_DOMAIN is required with LF_MAILGUN_SIGNING_KEY');
+  const domain = inboundDomain(env, raw !== '', 'LF_MAILGUN_SIGNING_KEY');
+  if (raw === '') return undefined;
   const signingKeys = raw.split(',').map((k) => k.trim());
   if (signingKeys.some((k) => !/^\S+$/.test(k))) {
     throw new ConfigError('LF_MAILGUN_SIGNING_KEY must be one or more non-empty keys');
   }
+  return { signingKeys, inboundDomain: domain };
+}
+
+/**
+ * LF_INBOUND_EMAIL_DOMAIN, shared by the inbound providers (DL-1164): required when a provider key
+ * is set; set alone (no Mailgun signing key and no SendGrid public key) it is a startup error.
+ */
+function inboundDomain(env: Env, keySet: boolean, keyName: string): string {
+  const domain = (env['LF_INBOUND_EMAIL_DOMAIN'] ?? '').trim().toLowerCase();
+  const anyKey =
+    readSecretName(env, 'LF_MAILGUN_SIGNING_KEY') ||
+    readSecretName(env, 'LF_SENDGRID_INBOUND_PUBLIC_KEY');
+  if (domain !== '' && !anyKey) {
+    throw new ConfigError(
+      'LF_MAILGUN_SIGNING_KEY or LF_SENDGRID_INBOUND_PUBLIC_KEY is required with LF_INBOUND_EMAIL_DOMAIN',
+    );
+  }
+  if (!keySet) return domain;
+  if (domain === '') throw new ConfigError(`LF_INBOUND_EMAIL_DOMAIN is required with ${keyName}`);
   if (
     !/^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/.test(
       domain,
@@ -167,7 +188,36 @@ function mailgunInbound(
   ) {
     throw new ConfigError('LF_INBOUND_EMAIL_DOMAIN must be a domain name');
   }
-  return { signingKeys, inboundDomain: domain };
+  return domain;
+}
+
+/** Whether NAME or NAME_FILE is set to a non-empty value (the value itself is not read here). */
+const readSecretName = (env: Env, name: string): boolean =>
+  (env[name] ?? '').trim() !== '' || (env[`${name}_FILE`] ?? '').trim() !== '';
+
+/**
+ * SendGrid Inbound Parse (ADR-0126): LF_SENDGRID_INBOUND_PUBLIC_KEY[_FILE] — the Parse security
+ * policy's public key(s), base64 SPKI DER or PEM, comma-separated during a roll; each must be an
+ * EC P-256 key — with LF_INBOUND_EMAIL_DOMAIN. Unset: POST /webhooks/sendgrid/inbound answers 503.
+ */
+function sendgridInbound(
+  env: Env,
+  readFile: ReadFile,
+): { publicKeys: string[]; inboundDomain: string } | undefined {
+  const raw = readSecret(env, 'LF_SENDGRID_INBOUND_PUBLIC_KEY', readFile)?.trim() ?? '';
+  const domain = inboundDomain(env, raw !== '', 'LF_SENDGRID_INBOUND_PUBLIC_KEY');
+  if (raw === '') return undefined;
+  const publicKeys = raw.split(',').map((k) => k.trim());
+  for (const k of publicKeys) {
+    try {
+      sendgridPublicKey(k);
+    } catch {
+      throw new ConfigError(
+        'LF_SENDGRID_INBOUND_PUBLIC_KEY must be one or more EC P-256 public keys (base64 SPKI DER or PEM)',
+      );
+    }
+  }
+  return { publicKeys, inboundDomain: domain };
 }
 
 /**

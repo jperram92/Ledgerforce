@@ -9,6 +9,10 @@ import {
   MailgunInboundController,
   type MailgunInboundConfig,
 } from './ap/mailgun-inbound.controller.ts';
+import {
+  SendgridInboundController,
+  type SendgridInboundConfig,
+} from './ap/sendgrid-inbound.controller.ts';
 import { ApPaymentBatchesController } from './ap/payment-batches.controller.ts';
 import { ArReceiptsController } from './ar/receipts.controller.ts';
 import { ArRefundsController, type StripeRefundsOptions } from './ar/refunds.controller.ts';
@@ -81,6 +85,7 @@ import {
   DOCUMENT_OUTBOX,
   MAILBOX_OAUTH,
   MAILGUN_INBOUND,
+  SENDGRID_INBOUND,
   POSTING_OUTBOX,
   STRIPE_REFUNDS,
   STRIPE_WEBHOOK,
@@ -136,6 +141,11 @@ export interface ApiOptions {
    * Without it POST /webhooks/mailgun/messages.mime answers 503 and reads no body.
    */
   mailgunInbound?: MailgunInboundConfig;
+  /**
+   * SendGrid Inbound Parse for the bills inbox (ADR-0126): security-policy public keys and the
+   * inbound domain. Without it POST /webhooks/sendgrid/inbound answers 503 and reads no body.
+   */
+  sendgridInbound?: SendgridInboundConfig;
   /**
    * Bills mailbox OAuth (ADR-0105): Microsoft / Google client configuration and redirect URI.
    * Without it the connect routes answer 503 `oauth_not_configured`.
@@ -195,6 +205,7 @@ export const API_CONTROLLERS: readonly Type[] = [
   ApPaymentBatchesController,
   StripeWebhookController,
   MailgunInboundController,
+  SendgridInboundController,
   BillsMailboxOAuthController,
   BillsMailboxController,
   ReportsController,
@@ -230,6 +241,7 @@ class AppModule {
     documentOutbox: DocumentOutbox | null,
     stripeRefunds: StripeRefundsOptions | null,
     mailgunInbound: MailgunInboundConfig | null,
+    sendgridInbound: SendgridInboundConfig | null,
     mailboxOAuth: MailboxOAuthOptions | null,
     billsMailbox: BillsMailboxOptions | null,
   ): DynamicModule {
@@ -264,6 +276,7 @@ class AppModule {
         ApPaymentBatchesController,
         StripeWebhookController,
         MailgunInboundController,
+        SendgridInboundController,
         BillsMailboxOAuthController,
         BillsMailboxController,
         ReportsController,
@@ -296,6 +309,7 @@ class AppModule {
         { provide: DOCUMENT_OUTBOX, useValue: documentOutbox },
         { provide: STRIPE_REFUNDS, useValue: stripeRefunds },
         { provide: MAILGUN_INBOUND, useValue: mailgunInbound },
+        { provide: SENDGRID_INBOUND, useValue: sendgridInbound },
         { provide: MAILBOX_OAUTH, useValue: mailboxOAuth },
         { provide: BILLS_MAILBOX, useValue: billsMailbox },
         TenantTx,
@@ -369,6 +383,7 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
       opts.documentOutbox ?? null,
       opts.stripeRefunds ?? null,
       opts.mailgunInbound ?? null,
+      opts.sendgridInbound ?? null,
       opts.mailboxOAuth ?? null,
       opts.billsMailbox ?? null,
     ),
@@ -385,8 +400,14 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
   // up to 1 MiB the same way (ADR-0100).
   app.use(statementImportBody());
   app.use(logoUploadBody());
-  // The Mailgun inbound route reads multipart up to 26 MiB itself, only when configured (ADR-0099).
-  app.use(inboundWebhookBody(opts.mailgunInbound !== undefined, opts.mailgunInbound?.limits));
+  // The Mailgun and SendGrid inbound routes read multipart up to 26 MiB themselves, each only when
+  // configured, with one shared set of slots and byte budget (ADR-0099 addendum, ADR-0126 rule 2).
+  app.use(
+    inboundWebhookBody(
+      { mailgun: opts.mailgunInbound !== undefined, sendgrid: opts.sendgridInbound !== undefined },
+      opts.mailgunInbound?.limits ?? opts.sendgridInbound?.limits,
+    ),
+  );
   app.use(requestIdMiddleware);
   await app.listen(opts.port ?? 0, opts.host ?? '127.0.0.1');
   const addr = app.getHttpServer().address() as AddressInfo;

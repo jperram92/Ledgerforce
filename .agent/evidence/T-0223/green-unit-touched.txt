@@ -1,0 +1,93 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a8a7c0804edd365d2
+
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 GET /t/acme/auth/login → auth [T-0142] 2ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 GET /auth/callback → auth [T-0142] 5ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 GET /auth/step-up → auth [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 HEAD /auth/callback → auth [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 GET /Auth//Callback/ → auth [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 POST /webhooks/stripe → webhook [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 POST /WEBHOOKS/stripe/ → webhook [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 POST /webhooks/mailgun/messages.mime → inbound_email [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 POST /Webhooks//Mailgun/messages.mime/ → inbound_email [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 POST /webhooks/sendgrid/inbound → inbound_email [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 POST /WEBHOOKS/SendGrid/inbound/ → inbound_email [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 POST /webhooks/sendgridx/inbound → webhook [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 POST /auth/logout → mutating [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 POST /ar/invoices → mutating [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 put /companies/1 → mutating [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 PATCH /users/1 → mutating [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 DELETE /api-tokens/1 → mutating [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 GET /ar/invoices → null [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 GET /webhooks/stripe → null [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 OPTIONS /ar/invoices → null [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 rate limit route classes > AC-4 GET /t/acme/auth/login/extra → null [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 fixed-window limiter > AC-4 allows the class limit per key, then refuses with the seconds left in the window [T-0142] 1ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 fixed-window limiter > AC-4 Retry-After is at least one second [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 fixed-window limiter > AC-4 the key map is bounded: the oldest key is evicted, memory never exceeds maxKeys [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 fixed-window limiter > AC-5 production defaults are 30 auth, 300 mutating, 600 webhook, 60 inbound email per 60 s [T-0142][T-0215] 0ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > T-0142 fixed-window limiter > SS-PLAT-177 the inbound email class has its own counter and falls back to the default when unset [T-0215] 1ms
+ ✓ |unit| packages/modules/ap/src/sendgrid-inbound.test.ts > SS-PLAT-239 SendGrid signature: ECDSA P-256/SHA-256 over timestamp ‖ raw body, ±300 s > SS-PLAT-239 accepts SendGrid's recorded vector, and any configured key during a roll 9ms
+ ✓ |unit| packages/modules/ap/src/sendgrid-inbound.test.ts > SS-PLAT-239 SendGrid signature: ECDSA P-256/SHA-256 over timestamp ‖ raw body, ±300 s > SS-PLAT-239 refuses a changed body, timestamp or signature, or another key 2ms
+ ✓ |unit| packages/modules/ap/src/sendgrid-inbound.test.ts > SS-PLAT-239 SendGrid signature: ECDSA P-256/SHA-256 over timestamp ‖ raw body, ±300 s > SS-PLAT-239 missing headers are missing_signature; malformed ones bad_signature or malformed 4ms
+ ✓ |unit| packages/modules/ap/src/sendgrid-inbound.test.ts > SS-PLAT-239 SendGrid signature: ECDSA P-256/SHA-256 over timestamp ‖ raw body, ±300 s > SS-PLAT-239 a valid signature outside ±300 s is stale, checked after the signature 2ms
+ ✓ |unit| packages/modules/ap/src/sendgrid-inbound.test.ts > SS-PLAT-239 SendGrid signature: ECDSA P-256/SHA-256 over timestamp ‖ raw body, ±300 s > SS-PLAT-239 no key configured is not_configured 0ms
+ ✓ |unit| packages/modules/ap/src/sendgrid-inbound.test.ts > SS-PLAT-239 SendGrid signature: ECDSA P-256/SHA-256 over timestamp ‖ raw body, ±300 s > SS-PLAT-239 the replay key is SHA-256(timestamp ‖ body): the malleated twin of a signature verifies but has the same key 2ms
+ ✓ |unit| packages/modules/ap/src/sendgrid-inbound.test.ts > SS-PLAT-239 SendGrid public keys: P-256 only, base64 SPKI DER or PEM > SS-PLAT-239 parses the base64 DER SendGrid shows and the same key as PEM 1ms
+ ✓ |unit| packages/modules/ap/src/sendgrid-inbound.test.ts > SS-PLAT-239 SendGrid public keys: P-256 only, base64 SPKI DER or PEM > SS-PLAT-239 refuses other curves, RSA keys, private keys and garbage 189ms
+ ✓ |unit| packages/modules/ap/src/sendgrid-inbound.test.ts > SS-PLAT-240 SendGrid envelope: JSON object with a `to` array of strings > SS-PLAT-240 returns the envelope recipients in order 2ms
+ ✓ |unit| packages/modules/ap/src/sendgrid-inbound.test.ts > SS-PLAT-240 SendGrid envelope: JSON object with a `to` array of strings > SS-PLAT-240 anything else is malformed_form (at most 50 recipients) 2ms
+ ✓ |unit| packages/modules/ap/src/inbound-webhook.test.ts > SS-PLAT-168 Mailgun signature: HMAC-SHA256(timestamp‖token), constant time, ±300 s > SS-PLAT-168 accepts the recorded Mailgun vector and any configured key during a roll 2ms
+ ✓ |unit| packages/modules/ap/src/inbound-webhook.test.ts > SS-PLAT-168 Mailgun signature: HMAC-SHA256(timestamp‖token), constant time, ±300 s > SS-PLAT-168 refuses a wrong key, a changed token or timestamp, and malformed signatures 1ms
+ ✓ |unit| packages/modules/ap/src/inbound-webhook.test.ts > SS-PLAT-168 Mailgun signature: HMAC-SHA256(timestamp‖token), constant time, ±300 s > SS-PLAT-168 refuses a stale or future timestamp outside ±300 s even when correctly signed 9ms
+ ✓ |unit| packages/modules/ap/src/inbound-webhook.test.ts > SS-PLAT-168 Mailgun signature: HMAC-SHA256(timestamp‖token), constant time, ±300 s > SS-PLAT-168 moving characters across timestamp‖token (same signed string) is refused (r11 F7) 0ms
+ ✓ |unit| packages/modules/ap/src/inbound-webhook.test.ts > SS-PLAT-168 Mailgun signature: HMAC-SHA256(timestamp‖token), constant time, ±300 s > SS-PLAT-168 refuses missing or malformed fields and an empty key set 0ms
+ ✓ |unit| packages/modules/ap/src/inbound-webhook.test.ts > SS-PLAT-168 Mailgun signature: HMAC-SHA256(timestamp‖token), constant time, ±300 s > SS-PLAT-168 error messages never contain the key, token or signature 0ms
+ ✓ |unit| packages/modules/ap/src/inbound-webhook.test.ts > SS-PLAT-168 multipart/form-data parser: octet-exact, bounded > SS-PLAT-168 returns every field with its bytes unchanged, including 8-bit and CRLF content 11ms
+ ✓ |unit| packages/modules/ap/src/inbound-webhook.test.ts > SS-PLAT-168 multipart/form-data parser: octet-exact, bounded > SS-PLAT-168 reads what a standard client (fetch FormData) encodes, with a quoted boundary and file parts 99ms
+ ✓ |unit| packages/modules/ap/src/inbound-webhook.test.ts > SS-PLAT-168 multipart/form-data parser: octet-exact, bounded > SS-PLAT-168 refuses a missing boundary, a truncated body, too many parts and oversized part headers 2ms
+ ✓ |unit| packages/modules/ap/src/inbound-webhook.test.ts > SS-PLAT-169 recipient → inbound token > SS-PLAT-169 new tokens are 26 base32 characters (130 bits) and differ every time 6ms
+ ✓ |unit| packages/modules/ap/src/inbound-webhook.test.ts > SS-PLAT-169 recipient → inbound token > SS-PLAT-169 accepts exactly one bills-<token> address at the configured domain, case-insensitively 0ms
+ ✓ |unit| packages/modules/ap/src/inbound-webhook.test.ts > SS-PLAT-169 recipient → inbound token > SS-PLAT-169 refuses other domains, look-alike domains, lists, display names and malformed tokens 0ms
+ ✓ |api-unit| apps/api/src/config.test.ts > SS-PLAT-86 API configuration from the environment > SS-PLAT-86 a local install: lf_app, sessions, OIDC with the secret from its file 18ms
+ ✓ |api-unit| apps/api/src/config.test.ts > SS-PLAT-86 API configuration from the environment > SS-PLAT-86 HOST and PORT are honoured and a bad port is refused 8ms
+ ✓ |api-unit| apps/api/src/config.test.ts > SS-PLAT-86 API configuration from the environment > SS-PLAT-86 an https deployment does not allow insecure requests 0ms
+ ✓ |api-unit| apps/api/src/config.test.ts > SS-PLAT-86 API configuration from the environment > SS-PLAT-86 plain http is refused for any host that is not loopback 30ms
+ ✓ |api-unit| apps/api/src/config.test.ts > SS-PLAT-86 API configuration from the environment > SS-PLAT-86 OIDC needs a client id and secret, and refuses a database role other than lf_app 1ms
+ ✓ |api-unit| apps/api/src/config.test.ts > SS-PLAT-86 API configuration from the environment > SS-PLAT-86 without an issuer the API runs with sessions but no login routes 0ms
+ ✓ |api-unit| apps/api/src/config.test.ts > T-0074 Stripe webhook signing secret from the environment (ADR-0049) > SS-UC03-06 no secret configured: the webhook route stays off (503), never unverified 0ms
+ ✓ |api-unit| apps/api/src/config.test.ts > T-0074 Stripe webhook signing secret from the environment (ADR-0049) > SS-UC03-06 secrets from a file, comma-separated during a roll; test mode unless LF_STRIPE_MODE=live 1ms
+ ✓ |api-unit| apps/api/src/config.test.ts > T-0074 Stripe webhook signing secret from the environment (ADR-0049) > SS-UC03-06 a secret that is not whsec_… or a bad mode is refused at start-up 35ms
+ ✓ |api-unit| apps/api/src/config.test.ts > T-0215 Mailgun inbound webhook signing key and inbound domain from the environment (ADR-0099) > SS-PLAT-168 nothing configured: the inbound route stays off (503), never unverified 0ms
+ ✓ |api-unit| apps/api/src/config.test.ts > T-0215 Mailgun inbound webhook signing key and inbound domain from the environment (ADR-0099) > SS-PLAT-168 keys from a file (comma-separated during a roll) with the inbound domain, lower-cased 1ms
+ ✓ |api-unit| apps/api/src/config.test.ts > T-0215 Mailgun inbound webhook signing key and inbound domain from the environment (ADR-0099) > SS-PLAT-168 a key without a domain, a domain without a key, an empty key or a bad domain is refused at start-up 5ms
+ ✓ |api-unit| apps/api/src/config.test.ts > SS-PLAT-241 SendGrid Inbound Parse public key and inbound domain from the environment (ADR-0126) > SS-PLAT-241 nothing configured: the route stays off (503) 0ms
+ ✓ |api-unit| apps/api/src/config.test.ts > SS-PLAT-241 SendGrid Inbound Parse public key and inbound domain from the environment (ADR-0126) > SS-PLAT-241 keys from a file (comma-separated during a roll) with the shared inbound domain; Mailgun stays off 1ms
+ ✓ |api-unit| apps/api/src/config.test.ts > SS-PLAT-241 SendGrid Inbound Parse public key and inbound domain from the environment (ADR-0126) > SS-PLAT-241 both providers may share the domain 0ms
+ ✓ |api-unit| apps/api/src/config.test.ts > SS-PLAT-241 SendGrid Inbound Parse public key and inbound domain from the environment (ADR-0126) > SS-PLAT-241 a key without a domain, a non-P-256 key or garbage is refused at start-up 6ms
+ ✓ |api-unit| apps/api/src/config.test.ts > T-0142 AC-5 security headers and rate limits from the environment (ADR-0054) > AC-5 production always enables the default limits; no trusted proxy unless configured [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/config.test.ts > T-0142 AC-5 security headers and rate limits from the environment (ADR-0054) > AC-5 an https public URL turns HSTS on [T-0142] 0ms
+ ✓ |api-unit| apps/api/src/config.test.ts > T-0142 AC-5 security headers and rate limits from the environment (ADR-0054) > AC-5 LF_TRUST_PROXY_HOPS is an integer 0–5; anything else is refused at start-up [T-0142] 1ms
+ ✓ |api-unit| apps/api/src/config.test.ts > T-0216 bills mailbox OAuth client configuration from the environment (ADR-0105) > SS-PLAT-189 nothing configured: the connect routes stay off (503) 0ms
+ ✓ |api-unit| apps/api/src/config.test.ts > T-0216 bills mailbox OAuth client configuration from the environment (ADR-0105) > SS-PLAT-189 a configured provider and an optional Settings return path 0ms
+ ✓ |api-unit| apps/api/src/config.test.ts > T-0216 bills mailbox OAuth client configuration from the environment (ADR-0105) > SS-PLAT-189 a return path that could leave the site, or a provider without a secret, is refused at start-up 9ms
+ ✓ |api-unit| apps/api/src/config.test.ts > T-0237 bills mailbox install switch for private mail servers (ADR-0111 rule 2) > SS-PLAT-207 off unless LF_MAILBOX_ALLOW_PRIVATE_HOSTS is true; anything else is refused 5ms
+ ✓ |api-unit| apps/api/src/security/inbound-body.test.ts > T-0230 slow-upload protection (fake clock) > SS-PLAT-186 at most one upload in flight per client address > SS-PLAT-186 AC-1 a second concurrent upload from the same address is refused 503 + Retry-After without taking a global slot [T-0230] 16ms
+ ✓ |api-unit| apps/api/src/security/inbound-body.test.ts > T-0230 slow-upload protection (fake clock) > SS-PLAT-186 at most one upload in flight per client address > SS-PLAT-186 AC-1 IPv4-mapped IPv6 and plain IPv4 spellings are the same client [T-0230] 1ms
+ ✓ |api-unit| apps/api/src/security/inbound-body.test.ts > T-0230 slow-upload protection (fake clock) > SS-PLAT-186 at most one upload in flight per client address > SS-PLAT-186 AC-1 the per-client cap is configurable and must lie between 1 and the global cap [T-0230] 2ms
+ ✓ |api-unit| apps/api/src/security/inbound-body.test.ts > T-0230 slow-upload protection (fake clock) > SS-PLAT-186 at most one upload in flight per client address > SS-PLAT-186 AC-1 defaults: one per client, first byte 3 s, 64 KiB/s after 5 s (RQ-0186 F2) [T-0230] 1ms
+ ✓ |api-unit| apps/api/src/security/inbound-body.test.ts > T-0230 slow-upload protection (fake clock) > SS-PLAT-187 a slow or silent upload is aborted with Connection: close and its slots released > SS-PLAT-187 AC-2 no first byte within the first-byte timeout answers 408 first_byte_timeout and frees both slots [T-0230] 14ms
+ ✓ |api-unit| apps/api/src/security/inbound-body.test.ts > T-0230 slow-upload protection (fake clock) > SS-PLAT-187 a slow or silent upload is aborted with Connection: close and its slots released > SS-PLAT-187 AC-2 an upload averaging under 64 KiB/s after the first 5 s answers 408 upload_too_slow [T-0230] 5ms
+ ✓ |api-unit| apps/api/src/security/inbound-body.test.ts > T-0230 slow-upload protection (fake clock) > SS-PLAT-187 a slow or silent upload is aborted with Connection: close and its slots released > SS-PLAT-187 AC-2 an upload at or above the floor is not aborted by the rate check [T-0230] 2ms
+ ✓ |api-unit| apps/api/src/security/inbound-body.test.ts > T-0230 slow-upload protection (fake clock) > SS-PLAT-187 a slow or silent upload is aborted with Connection: close and its slots released > SS-PLAT-187 AC-2 a chunked (no Content-Length) trickle is aborted the same way [T-0230] 1ms
+ ✓ |api-unit| apps/api/src/security/inbound-body.test.ts > T-0230 slow-upload protection (fake clock) > SS-PLAT-187 a slow or silent upload is aborted with Connection: close and its slots released > SS-PLAT-187 AC-2 no slot leaks: after silent, slow, aborted, refused, mismatched and completed uploads every counter is back to zero [T-0230] 16ms
+ ✓ |api-unit| apps/api/src/security/inbound-body.test.ts > T-0230 slow-upload protection (fake clock) > SS-PLAT-188 a trickling upload is refused long before the 60 s body timeout; a normal delivery afterwards lands > SS-PLAT-188 AC-3 one byte every 500 ms is refused within 6 s; the next delivery from the same address is passed on and answered 200 [T-0230] 10ms
+ ✓ |api-unit| apps/api/src/security/inbound-body.test.ts > SS-PLAT-186 the client address comes from the trusted-proxy setting, never from X-Forwarded-For alone > SS-PLAT-186 AC-1 with no trusted hop, uploads claiming different X-Forwarded-For from one socket address share one slot [T-0230] 330ms
+ ✓ |api-unit| apps/api/src/security/inbound-body.test.ts > SS-PLAT-186 the client address comes from the trusted-proxy setting, never from X-Forwarded-For alone > SS-PLAT-186 AC-1 behind one trusted proxy, the forwarded address is the client: two addresses get two slots [T-0230] 10ms
+ ✓ |api-unit| apps/api/src/security/inbound-body.test.ts > SS-PLAT-186 the client address comes from the trusted-proxy setting, never from X-Forwarded-For alone > SS-PLAT-186 AC-1 the reader and the rate limiter use the same address helper [T-0230] 0ms
+
+ Test Files  5 passed (5)
+      Tests  84 passed (84)
+   Start at  16:36:38
+   Duration  8.31s (transform 8.77s, setup 0ms, import 16.61s, tests 955ms, environment 2ms)
+

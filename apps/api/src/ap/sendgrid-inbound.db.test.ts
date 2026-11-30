@@ -59,7 +59,7 @@ async function post(
   const res = await fetch(`${target.url}${PATH}`, {
     method: 'POST',
     headers: { 'content-type': req.contentType, ...(req.headers ?? {}) },
-    body: req.body,
+    body: new Uint8Array(req.body),
   });
   const text = await res.text();
   let json: Record<string, unknown> = {};

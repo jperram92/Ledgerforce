@@ -41,7 +41,7 @@ export interface MailgunInboundConfig {
  * errors quote values (a unique-violation detail names the Message-ID), so only the error class
  * and a SQLSTATE-shaped code are kept.
  */
-function failureLine(e: unknown): string {
+export function failureLine(e: unknown): string {
   const name = e instanceof Error ? e.constructor.name : typeof e;
   const code = (e as { code?: unknown } | null)?.code;
   const safeCode = typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) ? ` ${code}` : '';

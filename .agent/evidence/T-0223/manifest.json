@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0223",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-238",
+      "file": ".agent/evidence/T-0223/20261130-163945-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing › SS-PLAT-238 the recorded supplier email lands in the addressed company with its PDF; the receipt is recorded | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing › SS-PLAT-238 the identical request again (a retry after a lost answer) answers duplicate and stores nothing | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing › SS-PLAT-238 the same message re-signed later answers duplicate and adds no item",
+      "commit": "c3875829f937-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:39:45.524Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-239",
+      "file": ".agent/evidence/T-0223/20261130-163945-tests-api-db.json",
+      "test": "9 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 no signature headers answer 401 missing_signature | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a forged signature, a key that is not configured or a tampered body answers 401 bad_signature | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a correctly signed but stale or future timestamp (outside ±300 s) answers 401 stale_timestamp | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 the signature is checked before the form: signed garbage is 400, unsigned garbage 401 | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 the unsigned Content-Type cannot pick another boundary than the signed body has | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a Parse setting without send_raw (no email field), or no envelope, answers 406 misconfigured_route | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a malformed envelope answers 400; a JSON or urlencoded body 415; over 26 MiB 413 | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 without a public key the route answers 503 and stores nothing | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a captured request replayed later parses and stores nothing (duplicate), and is stale once the window is over",
+      "commit": "c3875829f937-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:39:45.524Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-240",
+      "file": ".agent/evidence/T-0223/20261130-163945-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant › SS-PLAT-240 one message to two companies in two tenants and an outside address: one item in each, the outside ignored | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant › SS-PLAT-240 unknown, superseded, foreign-domain or malformed recipients all answer the same 406 | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant › SS-PLAT-240 answers never contain keys, tokens, tenant or company ids",
+      "commit": "c3875829f937-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:39:45.524Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-241",
+      "file": ".agent/evidence/T-0223/20261130-163945-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 the route counts against the inbound_email rate class (429 once spent) | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 a second upload while one is in flight answers 503 + Retry-After unread; the first still lands | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 a body not sent within the timeout answers 408; refusals close the connection | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 lf_app may insert receipts and link an item only; the receipt key is unique across tenants",
+      "commit": "c3875829f937-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:39:45.524Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-86",
+      "file": ".agent/evidence/T-0223/20261130-163958-tests-api-unit.json",
+      "test": "6 test(s): apps/api/src/config.test.ts › SS-PLAT-86 API configuration from the environment › SS-PLAT-86 a local install: lf_app, sessions, OIDC with the secret from its file | apps/api/src/config.test.ts › SS-PLAT-86 API configuration from the environment › SS-PLAT-86 HOST and PORT are honoured and a bad port is refused | apps/api/src/config.test.ts › SS-PLAT-86 API configuration from the environment › SS-PLAT-86 an https deployment does not allow insecure requests | apps/api/src/config.test.ts › SS-PLAT-86 API configuration from the environment › SS-PLAT-86 plain http is refused for any host that is not loopback | apps/api/src/config.test.ts › SS-PLAT-86 API configuration from the environment › SS-PLAT-86 OIDC needs a client id and secret, and refuses a database role other than lf_app | apps/api/src/config.test.ts › SS-PLAT-86 API configuration from the environment › SS-PLAT-86 without an issuer the API runs with sessions but no login routes",
+      "commit": "c3875829f937-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:39:58.142Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC03-06",
+      "file": ".agent/evidence/T-0223/20261130-163958-tests-api-unit.json",
+      "test": "3 test(s): apps/api/src/config.test.ts › T-0074 Stripe webhook signing secret from the environment (ADR-0049) › SS-UC03-06 no secret configured: the webhook route stays off (503), never unverified | apps/api/src/config.test.ts › T-0074 Stripe webhook signing secret from the environment (ADR-0049) › SS-UC03-06 secrets from a file, comma-separated during a roll; test mode unless LF_STRIPE_MODE=live | apps/api/src/config.test.ts › T-0074 Stripe webhook signing secret from the environment (ADR-0049) › SS-UC03-06 a secret that is not whsec_… or a bad mode is refused at start-up",
+      "commit": "c3875829f937-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:39:58.142Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-168",
+      "file": ".agent/evidence/T-0223/20261130-163958-tests-api-unit.json",
+      "test": "3 test(s): apps/api/src/config.test.ts › T-0215 Mailgun inbound webhook signing key and inbound domain from the environment (ADR-0099) › SS-PLAT-168 nothing configured: the inbound route stays off (503), never unverified | apps/api/src/config.test.ts › T-0215 Mailgun inbound webhook signing key and inbound domain from the environment (ADR-0099) › SS-PLAT-168 keys from a file (comma-separated during a roll) with the inbound domain, lower-cased | apps/api/src/config.test.ts › T-0215 Mailgun inbound webhook signing key and inbound domain from the environment (ADR-0099) › SS-PLAT-168 a key without a domain, a domain without a key, an empty key or a bad domain is refused at start-up",
+      "commit": "c3875829f937-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:39:58.142Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-241",
+      "file": ".agent/evidence/T-0223/20261130-163958-tests-api-unit.json",
+      "test": "4 test(s): apps/api/src/config.test.ts › SS-PLAT-241 SendGrid Inbound Parse public key and inbound domain from the environment (ADR-0126) › SS-PLAT-241 nothing configured: the route stays off (503) | apps/api/src/config.test.ts › SS-PLAT-241 SendGrid Inbound Parse public key and inbound domain from the environment (ADR-0126) › SS-PLAT-241 keys from a file (comma-separated during a roll) with the shared inbound domain; Mailgun stays off | apps/api/src/config.test.ts › SS-PLAT-241 SendGrid Inbound Parse public key and inbound domain from the environment (ADR-0126) › SS-PLAT-241 both providers may share the domain | apps/api/src/config.test.ts › SS-PLAT-241 SendGrid Inbound Parse public key and inbound domain from the environment (ADR-0126) › SS-PLAT-241 a key without a domain, a non-P-256 key or garbage is refused at start-up",
+      "commit": "c3875829f937-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:39:58.142Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-189",
+      "file": ".agent/evidence/T-0223/20261130-163958-tests-api-unit.json",
+      "test": "3 test(s): apps/api/src/config.test.ts › T-0216 bills mailbox OAuth client configuration from the environment (ADR-0105) › SS-PLAT-189 nothing configured: the connect routes stay off (503) | apps/api/src/config.test.ts › T-0216 bills mailbox OAuth client configuration from the environment (ADR-0105) › SS-PLAT-189 a configured provider and an optional Settings return path | apps/api/src/config.test.ts › T-0216 bills mailbox OAuth client configuration from the environment (ADR-0105) › SS-PLAT-189 a return path that could leave the site, or a provider without a secret, is refused at start-up",
+      "commit": "c3875829f937-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:39:58.142Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-207",
+      "file": ".agent/evidence/T-0223/20261130-163958-tests-api-unit.json",
+      "test": "1 test(s): apps/api/src/config.test.ts › T-0237 bills mailbox install switch for private mail servers (ADR-0111 rule 2) › SS-PLAT-207 off unless LF_MAILBOX_ALLOW_PRIVATE_HOSTS is true; anything else is refused",
+      "commit": "c3875829f937-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:39:58.142Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-239",
+      "file": ".agent/evidence/T-0223/20261130-164005-tests-unit.json",
+      "test": "8 test(s): packages/modules/ap/src/sendgrid-inbound.test.ts › SS-PLAT-239 SendGrid signature: ECDSA P-256/SHA-256 over timestamp ‖ raw body, ±300 s › SS-PLAT-239 accepts SendGrid's recorded vector, and any configured key during a roll | packages/modules/ap/src/sendgrid-inbound.test.ts › SS-PLAT-239 SendGrid signature: ECDSA P-256/SHA-256 over timestamp ‖ raw body, ±300 s › SS-PLAT-239 refuses a changed body, timestamp or signature, or another key | packages/modules/ap/src/sendgrid-inbound.test.ts › SS-PLAT-239 SendGrid signature: ECDSA P-256/SHA-256 over timestamp ‖ raw body, ±300 s › SS-PLAT-239 missing headers are missing_signature; malformed ones bad_signature or malformed | packages/modules/ap/src/sendgrid-inbound.test.ts › SS-PLAT-239 SendGrid signature: ECDSA P-256/SHA-256 over timestamp ‖ raw body, ±300 s › SS-PLAT-239 a valid signature outside ±300 s is stale, checked after the signature | packages/modules/ap/src/sendgrid-inbound.test.ts › SS-PLAT-239 SendGrid signature: ECDSA P-256/SHA-256 over timestamp ‖ raw body, ±300 s › SS-PLAT-239 no key configured is not_configured | packages/modules/ap/src/sendgrid-inbound.test.ts › SS-PLAT-239 SendGrid signature: ECDSA P-256/SHA-256 over timestamp ‖ raw body, ±300 s › SS-PLAT-239 the replay key is SHA-256(timestamp ‖ body): the malleated twin of a signature verifies but has the same key | packages/modules/ap/src/sendgrid-inbound.test.ts › SS-PLAT-239 SendGrid public keys: P-256 only, base64 SPKI DER or PEM › SS-PLAT-239 parses the base64 DER SendGrid shows and the same key as PEM | packages/modules/ap/src/sendgrid-inbound.test.ts › SS-PLAT-239 SendGrid public keys: P-256 only, base64 SPKI DER or PEM › SS-PLAT-239 refuses other curves, RSA keys, private keys and garbage",
+      "commit": "c3875829f937-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:40:05.123Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-240",
+      "file": ".agent/evidence/T-0223/20261130-164005-tests-unit.json",
+      "test": "2 test(s): packages/modules/ap/src/sendgrid-inbound.test.ts › SS-PLAT-240 SendGrid envelope: JSON object with a `to` array of strings › SS-PLAT-240 returns the envelope recipients in order | packages/modules/ap/src/sendgrid-inbound.test.ts › SS-PLAT-240 SendGrid envelope: JSON object with a `to` array of strings › SS-PLAT-240 anything else is malformed_form (at most 50 recipients)",
+      "commit": "c3875829f937-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:40:05.123Z",
+      "result": "passed"
+    }
+  ]
+}
