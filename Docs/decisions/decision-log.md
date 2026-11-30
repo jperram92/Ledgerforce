@@ -5814,3 +5814,38 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: AC-1/AC-2 need a deterministic RED and a seeded property run, and the property test file stays unchanged (DL-1182).
 - Alternatives: add an `LF_FC_SEED` hook to the property test (changes a test the card says to leave as it is).
 - ADR: none · Status: accepted
+
+### DL-1195 — Acknowledging a no-recipient security notice needs a new permission, not a token scope, not step-up
+- Date: 2026-11-30 · By: claude · Task: T-0289 · Category: security
+- Decision: New permission `security_notices.acknowledge` (write) for Owner and Finance Admin; listed in `TOKEN_FORBIDDEN_SCOPES` and `app.token_scope_allowed`; not a step-up permission.
+- Why: RQ-0211 Q1 — an acknowledgement is an attestation that silences the fraud alert, a different act from retry; a bearer token cannot truthfully attest a phone call; it moves no money and changes no bank details, so step-up (reserved for those) is not needed.
+- Alternatives: reuse `security_notices.retry` (rejected: a retry scope would also silence the alert); step-up (rejected: see Why).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1196 — The acknowledgement is an append-only record with a 10..1000 character note, one per notice, never withdrawn
+- Date: 2026-11-30 · By: claude · Task: T-0289 · Category: security
+- Decision: `app.security_notice_acknowledgement` (migration 0094 locally): kind, one notice id, note (10..1000 trimmed), acknowledged_by, acknowledged_at from the database clock; UNIQUE per notice; RLS ENABLE + FORCE; lf_app SELECT, INSERT; UPDATE/DELETE refused. Acknowledged notices stay listed with who, when and the note.
+- Why: RQ-0211 Q2 — project precedent `app.sod_exception_ack`; GitHub alert dismissal and Odoo activity feedback keep who/when/comment and keep the item visible.
+- Alternatives: a status column on the notice tables (rejected: they are immutable for no_recipient and their grants would widen); allow withdrawal (rejected: evidence must stay).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1197 — The person who requested the change cannot acknowledge its no-recipient notice (except in small-team mode)
+- Date: 2026-11-30 · By: claude · Task: T-0289 · Category: security
+- Decision: The BEFORE INSERT guard refuses an acknowledgement by the change's requester unless the tenant's latest `app.sod_settings.small_team_mode` is true, and refuses an acknowledger who is not an active Owner or Finance Admin; the API answers 403 `security_notice_acknowledger_requested_change`.
+- Why: RQ-0211 Q3/F4 — otherwise one person could change the bank account and silence the only remaining alert; same exemption shape as SOD_REMITTANCE_SELF_APPROVAL (0071).
+- Alternatives: route the rule through the SoD engine with a new step (rejected: the notice has no recorded SoD history and the database guard covers every path); no rule (rejected).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1198 — `/auth/me` counts unacknowledged no-recipient notices separately; the alert words both counts with one link
+- Date: 2026-11-30 · By: claude · Task: T-0289 · Category: ui
+- Decision: `attention.unacknowledged_no_recipient_security_notices` beside `failed_security_notices`, each only when above zero, for holders of `security_notices.read`. The shell alert says each count in its own sentence and keeps "Review failed security notices"; the route replays (same user, same note) with 200 and answers 409 for a different second acknowledgement.
+- Why: RQ-0211 Q4/Q5 — no new request (ADR-0127); one screen holds both tables.
+- Alternatives: one combined number (rejected: the two need different actions).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1199 — T-0289 migration numbered 0094; existing SS-PLAT-242/244 assertions extended
+- Date: 2026-11-30 · By: claude · Task: T-0289 · Category: process
+- Decision: The acknowledgement migration is `0094_platform_security_notice_acknowledgement.sql` (the number reserved for T-0289; the lead renumbers at merge if needed). The T-0219/T-0220 API and module tests that compare whole bodies now also expect `acknowledgement: null` and, on `/auth/me`, `unacknowledged_no_recipient_security_notices: 2`; the cross-tenant prerequisite makes the generated acknowledger an Owner. On the screen the acknowledged state is the word "Confirmed" plus a separate line, because a long nowrap badge overflowed at 390 px (first-run screenshots kept as evidence).
+- Why: ADR-0129 changes those response bodies by addition; the assertions were extended, none weakened or removed.
+- Alternatives: leave the new field out of the list response (rejected: the screen needs it without a second request).
+- ADR: ADR-0129 · Status: accepted

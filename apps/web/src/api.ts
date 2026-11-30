@@ -19,7 +19,11 @@ export interface Me {
   user_id: string;
   display_name: string;
   /** What the shell puts in front of this user, only when there is something (T-0220). */
-  attention?: { failed_security_notices?: number };
+  attention?: {
+    failed_security_notices?: number;
+    /** No-recipient notices nobody has confirmed yet (T-0289, ADR-0129). */
+    unacknowledged_no_recipient_security_notices?: number;
+  };
 }
 
 export interface ApiClient {

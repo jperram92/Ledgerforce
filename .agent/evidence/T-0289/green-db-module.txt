@@ -1,0 +1,8 @@
+GREEN db module: VITEST_MAX_WORKERS=1 npx vitest run --project db packages/modules/email/src/security-notice-acknowledgement.db.test.ts packages/modules/email/src/security-notice-visibility.db.test.ts -> exit 0
+ Test Files  2 passed (2)
+      Tests  12 passed (12)
+
+GREEN cross-tenant suite: VITEST_MAX_WORKERS=1 npx vitest run --project db packages/db/src/rls.db.test.ts -> exit 0
+ Test Files  1 passed (1)
+      Tests  1065 passed (1065)
+

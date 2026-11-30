@@ -93,6 +93,10 @@
 .word[data-status='invited'] {
   border-style: dotted;
 }
+/* T-0289: a note typed by a person may hold a long address or number; never widen the page. */
+.ack-note {
+  overflow-wrap: anywhere;
+}
 .admin-table details summary {
   cursor: pointer;
   font-weight: 600;

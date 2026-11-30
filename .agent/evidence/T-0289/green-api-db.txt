@@ -1,0 +1,4 @@
+GREEN api-db: VITEST_MAX_WORKERS=1 npx vitest run --project api-db apps/api/src/users apps/api/src/authz apps/api/src/auth apps/api/src/security-notices apps/api/src/tokens -> exit 0
+ Test Files  10 passed (10)
+      Tests  113 passed (113)
+

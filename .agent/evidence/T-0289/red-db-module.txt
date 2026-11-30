@@ -1,0 +1,162 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aef9e823dc5270412
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44813
+ ❯ |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts (8 tests | 8 failed) 734ms
+     × SS-PLAT-248 before any acknowledgement: three unacknowledged, two failed, nothing on the list [T-0289] 7ms
+     × SS-PLAT-248 the Owner acknowledges with who, when and how; the list carries it; the count drops [T-0289] 2ms
+     × SS-PLAT-248 a replay adds nothing; a different second acknowledgement is refused [T-0289] 1ms
+     × SS-PLAT-248 a short note, a failed notice, an unknown notice and an Accountant are refused [T-0289] 1ms
+     × SS-PLAT-248 the database refuses a direct insert by someone without the role, and forces the time [T-0289] 6ms
+     × SS-PLAT-248 the requester of the change is refused, unless small-team mode is on [T-0289] 1ms
+     × SS-PLAT-248 acknowledgements are never updated or deleted [T-0289] 3ms
+     × SS-PLAT-248 another tenant sees, counts and acknowledges nothing of this tenant [T-0289] 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts > SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record > SS-PLAT-248 before any acknowledgement: three unacknowledged, two failed, nothing on the list [T-0289]
+Error: not implemented
+ ❯ countUnacknowledgedNoRecipientSecurityNotices packages/modules/email/src/security-notice-acknowledgement.ts:42:25
+     40|
+     41| export function countUnacknowledgedNoRecipientSecurityNotices(_trx: Tr…
+     42|   return Promise.reject(new Error('not implemented'));
+       |                         ^
+     43| }
+     44|
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:230:38
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:230:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts > SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record > SS-PLAT-248 the Owner acknowledges with who, when and how; the list carries it; the count drops [T-0289]
+Error: not implemented
+ ❯ acknowledgeSecurityNotice packages/modules/email/src/security-notice-acknowledgement.ts:38:25
+     36|   _r: { kind: SecurityNoticeKind; noticeId: string; acknowledgedBy: st…
+     37| ): Promise<{ created: boolean; acknowledgement: SecurityNoticeAcknowle…
+     38|   return Promise.reject(new Error('not implemented'));
+       |                         ^
+     39| }
+     40|
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:179:5
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:238:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts > SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record > SS-PLAT-248 a replay adds nothing; a different second acknowledgement is refused [T-0289]
+Error: not implemented
+ ❯ acknowledgeSecurityNotice packages/modules/email/src/security-notice-acknowledgement.ts:38:25
+     36|   _r: { kind: SecurityNoticeKind; noticeId: string; acknowledgedBy: st…
+     37| ): Promise<{ created: boolean; acknowledgement: SecurityNoticeAcknowle…
+     38|   return Promise.reject(new Error('not implemented'));
+       |                         ^
+     39| }
+     40|
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:179:5
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:259:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts > SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record > SS-PLAT-248 a short note, a failed notice, an unknown notice and an Accountant are refused [T-0289]
+Error: not implemented
+ ❯ acknowledgeSecurityNotice packages/modules/email/src/security-notice-acknowledgement.ts:38:25
+     36|   _r: { kind: SecurityNoticeKind; noticeId: string; acknowledgedBy: st…
+     37| ): Promise<{ created: boolean; acknowledgement: SecurityNoticeAcknowle…
+     38|   return Promise.reject(new Error('not implemented'));
+       |                         ^
+     39| }
+     40|
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:179:5
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ refusal packages/modules/email/src/security-notice-acknowledgement.db.test.ts:164:5
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:269:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts > SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record > SS-PLAT-248 the database refuses a direct insert by someone without the role, and forces the time [T-0289]
+AssertionError: expected error: relation "app.security_notice_ackn… { …(15) } to match object { code: '23514' }
+(17 matching properties omitted from actual)
+
+- Expected
++ Received
+
+- {
+-   "code": "23514",
++ DatabaseError {
++   "code": "42P01",
+  }
+
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:290:6
+    288|             VALUES ('bank_details_changed', ${lonelyNotice2}, ${PHONED…
+    289|       ),
+    290|     ).rejects.toMatchObject({ code: '23514' });
+       |      ^
+    291|     await expect(
+    292|       f.inTenant((trx) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts > SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record > SS-PLAT-248 the requester of the change is refused, unless small-team mode is on [T-0289]
+Error: not implemented
+ ❯ acknowledgeSecurityNotice packages/modules/email/src/security-notice-acknowledgement.ts:38:25
+     36|   _r: { kind: SecurityNoticeKind; noticeId: string; acknowledgedBy: st…
+     37| ): Promise<{ created: boolean; acknowledgement: SecurityNoticeAcknowle…
+     38|   return Promise.reject(new Error('not implemented'));
+       |                         ^
+     39| }
+     40|
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:179:5
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ refusal packages/modules/email/src/security-notice-acknowledgement.db.test.ts:164:5
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:303:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts > SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record > SS-PLAT-248 acknowledgements are never updated or deleted [T-0289]
+error: relation "app.security_notice_acknowledgement" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:331:22
+    329|       f.inTenant((trx) => sql`DELETE FROM app.security_notice_acknowle…
+    330|     ).rejects.toThrow();
+    331|     const { rows } = await f.admin.query<{ n: number }>(
+       |                      ^
+    332|       `SELECT count(*)::int AS n FROM app.security_notice_acknowledgem…
+    333|       [TENANT],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts > SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record > SS-PLAT-248 another tenant sees, counts and acknowledges nothing of this tenant [T-0289]
+Error: not implemented
+ ❯ countUnacknowledgedNoRecipientSecurityNotices packages/modules/email/src/security-notice-acknowledgement.ts:42:25
+     40|
+     41| export function countUnacknowledgedNoRecipientSecurityNotices(_trx: Tr…
+     42|   return Promise.reject(new Error('not implemented'));
+       |                         ^
+     43| }
+     44|
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:340:46
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:340:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  8 failed (8)
+   Start at  21:31:39
+   Duration  2.37s (transform 440ms, setup 0ms, import 646ms, tests 734ms, environment 0ms)
+

@@ -314,7 +314,7 @@ graph LR
 | [T-0266](T-0266.md) | Payment batches: database requires a cancelled status once a cancellation row exists; inserts start as draft only | MVP | verifying | T-0241 | UC-06 | 0 |
 | [T-0277](T-0277.md) | Keyless send and batch guard follow-ups: re-throw transient read errors, NOT_PAYABLE parity, release-vs-cancel race test, runbook note | MVP | verifying | T-0257, T-0266 | UC-11, UC-06 | 0 |
 | [T-0278](T-0278.md) | createPool end(): bounded wait, then destroy remaining sockets; narrow and log shutdown errors | MVP | verifying | T-0247 | — | 0 |
-| [T-0289](T-0289.md) | Platform: acknowledge a no-recipient security notice (who, when, how confirmed) so unacknowledged ones join the shell alert | MVP | todo | T-0219, T-0220 | UC-01, UC-06 | 0 |
+| [T-0289](T-0289.md) | Platform: acknowledge a no-recipient security notice (who, when, how confirmed) so unacknowledged ones join the shell alert | MVP | verifying | T-0219, T-0220 | UC-01, UC-06 | 0 |
 | [T-0290](T-0290.md) | Salesforce: prove the <instance_url>/<record id> link opens the Account in a scratch org (no-recipient notices) | MVP | todo | T-0219 | UC-06 | 0 |
 | [T-0291](T-0291.md) | AR: fix the zero-amount customer-prepayments line on a cash-basis single-supply receipt (LINE_SIDE property counterexample) | MVP | verifying | T-0249 | UC-04 | 0 |
 | [T-0292](T-0292.md) | AR: single-supply variation follow-ups from the T-0232 accounting review — narrow the ordering refusals, measure change GST as a difference | MVP | todo | T-0232 | UC-04, UC-11 | 0 |

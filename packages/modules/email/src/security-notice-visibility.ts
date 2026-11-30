@@ -12,6 +12,7 @@
  */
 import type { Database } from '@ledgerforce/db';
 import { sql, type Transaction } from 'kysely';
+import type { SecurityNoticeAcknowledgement } from './security-notice-acknowledgement.ts';
 import type { SecurityNoticeKind } from './security-notice-email.ts';
 
 type Trx = Transaction<Database>;
@@ -32,6 +33,8 @@ export interface NoRecipientSecurityNotice {
    * linked to Salesforce, or without an active connection.
    */
   readonly salesforceAccountUrl: string | null;
+  /** Who confirmed the change another way, when and how (T-0289, ADR-0129); null if nobody yet. */
+  readonly acknowledgement: SecurityNoticeAcknowledgement | null;
 }
 
 interface Row {
@@ -42,13 +45,18 @@ interface Row {
   created_at: Date;
   change_id: string;
   salesforce_account_url: string | null;
+  ack_by: string | null;
+  ack_by_name: string | null;
+  ack_at: Date | null;
+  ack_note: string | null;
 }
 
-/** The tenant's no-recipient notices, newest first. */
+/** The tenant's no-recipient notices, newest first, with their acknowledgement (T-0289). */
 export async function listNoRecipientSecurityNotices(
   trx: Trx,
 ): Promise<NoRecipientSecurityNotice[]> {
   const { rows } = await sql<Row>`
+    WITH n AS (
     SELECT 'remittance_account_changed'::text AS kind, n.id, n.created_at, n.change_id,
            coalesce(n.payload->>'company_name', co.legal_name, co.name) AS context,
            n.payload->'account'->>'account_number' AS account_number,
@@ -67,7 +75,15 @@ export async function listNoRecipientSecurityNotices(
              ON sc.tenant_id = p.tenant_id AND sc.company_id = p.company_id
             AND sc.status = 'active'
      WHERE n.status = 'no_recipient'
-     ORDER BY created_at DESC, id DESC`.execute(trx);
+    )
+    SELECT n.*, a.acknowledged_by AS ack_by, u.display_name AS ack_by_name,
+           a.acknowledged_at AS ack_at, a.note AS ack_note
+      FROM n
+      LEFT JOIN app.security_notice_acknowledgement a
+             ON (n.kind = 'remittance_account_changed' AND a.remittance_notice_id = n.id)
+             OR (n.kind = 'bank_details_changed' AND a.bank_detail_notice_id = n.id)
+      LEFT JOIN app.app_user u ON u.tenant_id = a.tenant_id AND u.id = a.acknowledged_by
+     ORDER BY n.created_at DESC, n.id DESC`.execute(trx);
   return rows.map((r) => ({
     kind: r.kind,
     id: r.id,
@@ -77,6 +93,15 @@ export async function listNoRecipientSecurityNotices(
     createdAt: r.created_at,
     changeId: r.change_id,
     salesforceAccountUrl: r.salesforce_account_url,
+    acknowledgement:
+      r.ack_by === null || r.ack_at === null
+        ? null
+        : {
+            byUserId: r.ack_by,
+            byName: r.ack_by_name ?? '',
+            at: new Date(r.ack_at),
+            note: r.ack_note ?? '',
+          },
   }));
 }
 

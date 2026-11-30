@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { AdminApiError } from '../admin/client.ts';
 import {
+  acknowledgeMessageFor,
+  acknowledgementLine,
+  attentionSentences,
   explainFailure,
+  notePreflight,
   noticeLabel,
   notSentAdvice,
   notSentReason,
@@ -66,5 +70,60 @@ describe('SS-PLAT-243 notices not sent: plain words', () => {
     expect(notSentAdvice({ kind: 'remittance_account_changed', context: 'Harbour' })).toMatch(
       /Owner or Finance Admin role/,
     );
+  });
+});
+
+describe('SS-PLAT-250 acknowledging notices not sent: plain words', () => {
+  it('SS-PLAT-250 the alert words the failed and the unacknowledged counts in their own sentences [T-0289]', () => {
+    expect(attentionSentences(0, 0)).toEqual([]);
+    expect(attentionSentences(2, 0)).toEqual([
+      '2 security notices could not be emailed. They tell people that a bank account changed. LedgerForce keeps trying; you can see why and send them again now.',
+    ]);
+    expect(attentionSentences(1, 0)).toEqual([
+      '1 security notice could not be emailed. It tells people that a bank account changed. LedgerForce keeps trying; you can see why and send it again now.',
+    ]);
+    expect(attentionSentences(0, 1)).toEqual([
+      '1 security notice was not sent because nobody was on record to receive it. Confirm the change another way and record how.',
+    ]);
+    expect(attentionSentences(2, 3)).toEqual([
+      '2 security notices could not be emailed. They tell people that a bank account changed. LedgerForce keeps trying; you can see why and send them again now.',
+      '3 security notices were not sent because nobody was on record to receive them. Confirm each change another way and record how.',
+    ]);
+    // Anything that is not a positive whole number is ignored, never shown.
+    expect(attentionSentences(-1, Number.NaN)).toEqual([]);
+  });
+
+  it('SS-PLAT-250 the note is at least 10 and at most 1000 characters after trimming [T-0289]', () => {
+    expect(notePreflight('  ok  ')).toBe(
+      'Say how you confirmed the change, in at least 10 characters.',
+    );
+    expect(notePreflight('x'.repeat(1001))).toBe('Keep it to 1000 characters.');
+    expect(notePreflight('  Phoned them on the number on file.  ')).toBeNull();
+  });
+
+  it('SS-PLAT-250 refusals are explained; the record says who, when and how [T-0289]', () => {
+    expect(
+      acknowledgeMessageFor(
+        new AdminApiError(403, { error: 'security_notice_acknowledger_requested_change' }),
+      ),
+    ).toBe('You asked for this change, so someone else must confirm it and record how.');
+    expect(
+      acknowledgeMessageFor(
+        new AdminApiError(409, { error: 'security_notice_already_acknowledged' }),
+      ),
+    ).toMatch(/already recorded how this change was confirmed/);
+    expect(
+      acknowledgeMessageFor(new AdminApiError(409, { error: 'security_notice_not_no_recipient' })),
+    ).toMatch(/had someone to send it to/);
+    expect(acknowledgeMessageFor(new AdminApiError(400, { error: 'invalid_note' }))).toMatch(
+      /at least 10 characters/,
+    );
+    expect(
+      acknowledgementLine({
+        by: 'Sam Nguyen',
+        at: '2026-11-26T01:00:00.000Z',
+        note: 'Phoned them.',
+      }),
+    ).toMatch(/^Confirmed by Sam Nguyen on 26 Nov 2026/);
   });
 });

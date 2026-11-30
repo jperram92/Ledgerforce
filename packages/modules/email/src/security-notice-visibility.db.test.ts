@@ -250,6 +250,7 @@ describe('SS-PLAT-242: no-recipient security notices are listed in their tenant'
         createdAt: expect.any(Date) as unknown,
         changeId: quietChange,
         salesforceAccountUrl: 'https://harbour.my.salesforce.com/001G000001SUbc4IAD',
+        acknowledgement: null,
       },
       {
         kind: 'bank_details_changed',
@@ -259,6 +260,7 @@ describe('SS-PLAT-242: no-recipient security notices are listed in their tenant'
         createdAt: expect.any(Date) as unknown,
         changeId: lonelyChange,
         salesforceAccountUrl: null,
+        acknowledgement: null,
       },
       {
         kind: 'remittance_account_changed',
@@ -268,6 +270,7 @@ describe('SS-PLAT-242: no-recipient security notices are listed in their tenant'
         createdAt: expect.any(Date) as unknown,
         changeId: expect.any(String) as unknown,
         salesforceAccountUrl: null,
+        acknowledgement: null,
       },
     ]);
     expect(JSON.stringify(list)).not.toMatch(/555666777|000111654|666777|111654/);

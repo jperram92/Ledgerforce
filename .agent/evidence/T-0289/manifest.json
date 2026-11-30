@@ -1,0 +1,285 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0289",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214316-SS-PLAT-250-alert-both-counts-owner-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:16.260Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214317-SS-PLAT-250-acknowledge-form-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:17.041Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214317-SS-PLAT-250-acknowledged-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:17.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214319-SS-PLAT-250-alert-both-counts-owner-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:19.538Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214320-SS-PLAT-250-acknowledge-form-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:20.273Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214324-SS-PLAT-250-alert-unacknowledged-only-auditor-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: only unacknowledged notices; the Auditor sees the record without the action [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:24.269Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214328-SS-PLAT-250-acknowledge-refused-requester-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: a short note and a refusal are explained in words [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:28.379Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214350-SS-PLAT-250-alert-unacknowledged-only-auditor-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: only unacknowledged notices; the Auditor sees the record without the action [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:50.606Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214351-SS-PLAT-250-acknowledged-auditor-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: only unacknowledged notices; the Auditor sees the record without the action [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:51.323Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214350-SS-PLAT-250-alert-both-counts-owner-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:50.642Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214351-SS-PLAT-250-acknowledge-form-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:51.395Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214352-SS-PLAT-250-acknowledged-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:52.176Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214352-SS-PLAT-250-acknowledge-refused-requester-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: a short note and a refusal are explained in words [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:52.974Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214353-SS-PLAT-250-alert-both-counts-owner-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:53.367Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214353-SS-PLAT-250-acknowledge-form-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:53.905Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214354-SS-PLAT-250-acknowledged-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:54.466Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-248",
+      "file": ".agent/evidence/T-0289/20261130-214826-tests-db.json",
+      "test": "8 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 before any acknowledgement: three unacknowledged, two failed, nothing on the list [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 the Owner acknowledges with who, when and how; the list carries it; the count drops [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 a replay adds nothing; a different second acknowledgement is refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 a short note, a failed notice, an unknown notice and an Accountant are refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 the database refuses a direct insert by someone without the role, and forces the time [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 the requester of the change is refused, unless small-team mode is on [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 acknowledgements are never updated or deleted [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 another tenant sees, counts and acknowledges nothing of this tenant [T-0289]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:26.697Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-249",
+      "file": ".agent/evidence/T-0289/20261130-214834-tests-api-db.json",
+      "test": "5 test(s): apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP › SS-PLAT-249 /auth/me counts failed and unacknowledged notices separately for readers only [T-0289] | apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP › SS-PLAT-249 the permission is known and never a token scope [T-0289] | apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP › SS-PLAT-249 refusals: key, note, role, requester, unknown, other tenant, had a recipient [T-0289] | apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP › SS-PLAT-249 201 records it, a replay answers 200, a different second one 409; audited; listed [T-0289] | apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP › SS-PLAT-249 once every notice is acknowledged the count leaves /auth/me [T-0289]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:34.601Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-48",
+      "file": ".agent/evidence/T-0289/20261130-214839-tests-unit.json",
+      "test": "63 test(s): packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › has the ten role templates of §6.4, each with its id | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › lists the holders of every write permission (no write permission is unlisted) | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › users.manage is held by exactly [\"owner\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › users.roles.assign is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › users.roles.assign_owner is held by exactly [\"owner\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › subscription.manage is held by exactly [\"owner\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › settings.sod.manage is held by exactly [\"owner\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › settings.chart.manage is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › settings.setup.manage is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › settings.tax.manage is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › settings.posting_rules.author is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › settings.posting_rules.activate is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › period.close is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › period.lock is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › period.lock.override is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › period.reopen is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › gl.journal.post is held by exactly [\"owner\",\"finance_admin\",\"accountant\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › gl.journal.approve is held by exactly [\"owner\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › parties.manage is held by exactly [\"owner\",\"finance_admin\",\"accountant\",\"ar_clerk\",\"ap_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › parties.bank_account.change_request is held by exactly [\"owner\",\"ap_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › parties.bank_account.verify is held by exactly [\"owner\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › bank.statement.import is held by exactly [\"owner\",\"finance_admin\",\"accountant\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › bank.reconcile is held by exactly [\"owner\",\"finance_admin\",\"accountant\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › tax.bas.prepare is held by exactly [\"owner\",\"finance_admin\",\"accountant\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.invoice.create is held by exactly [\"owner\",\"ar_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.invoice.send is held by exactly [\"owner\",\"ar_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.credit_note.create is held by exactly [\"owner\",\"ar_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.credit_note.approve is held by exactly [\"owner\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.receipt.record is held by exactly [\"owner\",\"ar_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.dunning.run is held by exactly [\"owner\",\"ar_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.batch.run is held by exactly [\"owner\",\"ar_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.batch.approve is held by exactly [\"owner\",\"finance_admin\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.invoice.approve is held by exactly [\"owner\",\"finance_admin\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.refund.create is held by exactly [\"owner\",\"finance_admin\",\"ar_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.refund.approve is held by exactly [\"owner\",\"finance_admin\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ap.bill.enter is held by exactly [\"owner\",\"ap_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ap.bill.approve is held by exactly [\"owner\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ap.payment_batch.create is held by exactly [\"owner\",\"ap_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ap.payment_batch.approve is held by exactly [\"owner\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ap.payment_batch.release is held by exactly [\"owner\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ap.payment_batch.cancel is held by exactly [\"owner\",\"ap_clerk\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › payroll.pay_run.import is held by exactly [\"owner\",\"payroll_officer\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › payroll.net_pay_batch.create is held by exactly [\"owner\",\"payroll_officer\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › payroll.net_pay_batch.release is held by exactly [\"owner\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › sync.issues.manage is held by exactly [\"owner\",\"finance_admin\",\"accountant\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › security_notices.retry is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › security_notices.acknowledge is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › owner: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › finance_admin: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › accountant: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar_clerk: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ap_clerk: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › approver: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › payroll_officer: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › auditor: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › sales_user: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › integration: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › Owner holds every permission; Auditor holds every read permission and no write | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › Sales user and Integration hold nothing and never log in interactively | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › MFA is mandatory exactly for Owner, Finance Admin, Accountant, AP Clerk, Payroll Officer (§6.2) | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › permissions of several roles are their union; unknown roles grant nothing | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › granting or revoking Owner needs users.roles.assign_owner; any other role users.roles.assign | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › templates cannot be changed at runtime",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:39.738Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-161",
+      "file": ".agent/evidence/T-0289/20261130-214839-tests-unit.json",
+      "test": "1 test(s): packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-161: failed security notices are an administrator list (ADR-0097) › SS-PLAT-161 security_notices.read is held by Owner, Finance Admin and (read-only) Auditor only [T-0209]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:39.738Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC02-07",
+      "file": ".agent/evidence/T-0289/20261130-214839-tests-unit.json",
+      "test": "11 test(s): packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › owner may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › finance_admin may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › accountant may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › ar_clerk may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › ap_clerk may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › approver may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › payroll_officer may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › auditor may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › sales_user may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › integration may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › a user with no role may not run a batch",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:39.738Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-249",
+      "file": ".agent/evidence/T-0289/20261130-214839-tests-unit.json",
+      "test": "1 test(s): packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-249: acknowledging a no-recipient security notice is a human act (ADR-0129) › SS-PLAT-249 security_notices.acknowledge is a write for Owner and Finance Admin, never a token scope, not step-up [T-0289]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:39.738Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214858-SS-PLAT-250-alert-both-counts-owner-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:58.037Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214858-SS-PLAT-250-acknowledge-form-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:58.783Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214859-SS-PLAT-250-acknowledged-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:59.432Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214900-SS-PLAT-250-alert-both-counts-owner-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:49:00.810Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214901-SS-PLAT-250-acknowledge-form-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:49:01.471Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214902-SS-PLAT-250-acknowledged-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:49:02.105Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214903-SS-PLAT-250-alert-unacknowledged-only-auditor-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: only unacknowledged notices; the Auditor sees the record without the action [T-0289]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:49:03.399Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214903-SS-PLAT-250-acknowledged-auditor-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: only unacknowledged notices; the Auditor sees the record without the action [T-0289]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:49:03.994Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214905-SS-PLAT-250-acknowledge-refused-requester-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: a short note and a refusal are explained in words [T-0289]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:49:05.720Z",
+      "result": "passed"
+    }
+  ]
+}

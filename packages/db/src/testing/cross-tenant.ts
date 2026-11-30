@@ -496,6 +496,12 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     notice_kind: () => 'bank_details_changed',
     after_attempt: () => '1',
   },
+  // Acknowledgement of a no-recipient notice (T-0289, ADR-0129): the notice is seeded by the
+  // prerequisite below; the note meets the 10-character minimum.
+  'app.security_notice_acknowledgement': {
+    notice_kind: () => 'bank_details_changed',
+    note: () => 'Phoned the supplier on the number on file.',
+  },
   // Salesforce Pub/Sub subscriber state (migration 0026): a CDC channel name, a cdc:/event: key,
   // an opaque replay id; a resync request for a rejected replay id has no entity or records.
   'app.salesforce_replay_cursor': { channel: () => '/data/AccountChangeEvent' },
@@ -864,6 +870,25 @@ export const PREREQUISITES: Readonly<
     );
     row.set('bank_detail_notice_id', String(notice['id']));
     row.delete('remittance_notice_id');
+  },
+  // An acknowledgement names one no-recipient notice of its tenant (T-0289): seed a bank-detail
+  // notice (generated as no_recipient) and point the row at it.
+  'app.security_notice_acknowledgement': async (admin, row) => {
+    const notice = await seedRow(
+      admin,
+      {
+        schema: 'app',
+        table: 'bank_detail_change_notice',
+        qualified: 'app.bank_detail_change_notice',
+      },
+      row.get('tenant_id') ?? '',
+      DEFAULT_ROW_OVERRIDES,
+      1,
+    );
+    row.set('bank_detail_notice_id', String(notice['id']));
+    row.delete('remittance_notice_id');
+    // The acknowledger must be an active Owner or Finance Admin (insert guard).
+    await grantRole(admin, row.get('tenant_id'), row.get('acknowledged_by'), 'owner');
   },
   // Migration 0077 (T-0189, ADR-0091): a resend's key is fixed by its id; seeded unconfirmed. Its
   // refund must be an approved, requested Stripe refund (insert guard): make the generated parent

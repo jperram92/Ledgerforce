@@ -1,0 +1,121 @@
+
+Running 4 tests using 2 workers
+
+  ✘  1 [chromium] › tests/e2e/web/security-notices.spec.ts:601:5 › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289] (7.2s)
+  ✘  2 [chromium] › tests/e2e/web/security-notices.spec.ts:650:3 › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: only unacknowledged notices; the Auditor sees the record without the action [T-0289] (7.3s)
+  ✘  3 [chromium] › tests/e2e/web/security-notices.spec.ts:601:5 › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289] (7.2s)
+  ✘  4 [chromium] › tests/e2e/web/security-notices.spec.ts:682:3 › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: a short note and a refusal are explained in words [T-0289] (30.1s)
+
+
+  1) [chromium] › tests/e2e/web/security-notices.spec.ts:601:5 › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('complementary', { name: 'Needs your attention' })
+    Expected substring: "2 security notices were not sent because nobody was on record to receive them. Confirm each change another way and record how."
+    Received string:    "2 security notices could not be emailed. They tell people that a bank account changed. LedgerForce keeps trying; you can see why and send them again now. Review failed security notices"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('complementary', { name: 'Needs your attention' }) with timeout 5000ms
+      - waiting for getByRole('complementary', { name: 'Needs your attention' })
+        14 × locator resolved to <aside class="attention" aria-label="Needs your attention">…</aside>
+           - unexpected value "2 security notices could not be emailed. They tell people that a bank account changed. LedgerForce keeps trying; you can see why and send them again now. Review failed security notices"
+
+
+      610 |       const alert = page.getByRole('complementary', { name: ALERT });
+      611 |       await expect(alert).toContainText('2 security notices could not be emailed.');
+    > 612 |       await expect(alert).toContainText(
+          |                           ^
+      613 |         '2 security notices were not sent because nobody was on record to receive them. Confirm each change another way and record how.',
+      614 |       );
+      615 |       await assertPage(page, width);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-aef9e823dc5270412/tests/e2e/web/security-notices.spec.ts:612:27
+
+    Error Context: test-results/web-security-notices-SS-PL-8bf68--was-confirmed-1440-T-0289--chromium/error-context.md
+
+    Error Context: test-results/web-security-notices-SS-PL-8bf68--was-confirmed-1440-T-0289--chromium/error-context.md
+
+  2) [chromium] › tests/e2e/web/security-notices.spec.ts:601:5 › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('complementary', { name: 'Needs your attention' })
+    Expected substring: "2 security notices were not sent because nobody was on record to receive them. Confirm each change another way and record how."
+    Received string:    "2 security notices could not be emailed. They tell people that a bank account changed. LedgerForce keeps trying; you can see why and send them again now. Review failed security notices"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('complementary', { name: 'Needs your attention' }) with timeout 5000ms
+      - waiting for getByRole('complementary', { name: 'Needs your attention' })
+        14 × locator resolved to <aside class="attention" aria-label="Needs your attention">…</aside>
+           - unexpected value "2 security notices could not be emailed. They tell people that a bank account changed. LedgerForce keeps trying; you can see why and send them again now. Review failed security notices"
+
+
+      610 |       const alert = page.getByRole('complementary', { name: ALERT });
+      611 |       await expect(alert).toContainText('2 security notices could not be emailed.');
+    > 612 |       await expect(alert).toContainText(
+          |                           ^
+      613 |         '2 security notices were not sent because nobody was on record to receive them. Confirm each change another way and record how.',
+      614 |       );
+      615 |       await assertPage(page, width);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-aef9e823dc5270412/tests/e2e/web/security-notices.spec.ts:612:27
+
+    Error Context: test-results/web-security-notices-SS-PL-76321-e-was-confirmed-390-T-0289--chromium/error-context.md
+
+    Error Context: test-results/web-security-notices-SS-PL-76321-e-was-confirmed-390-T-0289--chromium/error-context.md
+
+  3) [chromium] › tests/e2e/web/security-notices.spec.ts:650:3 › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: only unacknowledged notices; the Auditor sees the record without the action [T-0289] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('complementary', { name: 'Needs your attention' })
+    Expected substring: "1 security notice was not sent because nobody was on record to receive it. Confirm the change another way and record how."
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('complementary', { name: 'Needs your attention' }) with timeout 5000ms
+      - waiting for getByRole('complementary', { name: 'Needs your attention' })
+
+
+      660 |     await open(page, '/settings', 390);
+      661 |     const alert = page.getByRole('complementary', { name: ALERT });
+    > 662 |     await expect(alert).toContainText(
+          |                         ^
+      663 |       '1 security notice was not sent because nobody was on record to receive it. Confirm the change another way and record how.',
+      664 |     );
+      665 |     await expect(alert).not.toContainText('could not be emailed');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-aef9e823dc5270412/tests/e2e/web/security-notices.spec.ts:662:25
+
+    Error Context: test-results/web-security-notices-SS-PL-d59b1--without-the-action-T-0289--chromium/error-context.md
+
+    Error Context: test-results/web-security-notices-SS-PL-d59b1--without-the-action-T-0289--chromium/error-context.md
+
+  4) [chromium] › tests/e2e/web/security-notices.spec.ts:682:3 › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: a short note and a refusal are explained in words [T-0289] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('table', { name: 'Not sent: no address on record' }).getByRole('button', { name: /^Record how you confirmed it: Remittance account/ })
+
+
+      688 |     await open(page, '/settings/security-notices', 1440);
+      689 |     const table = page.getByRole('table', { name: 'Not sent: no address on record' });
+    > 690 |     await table.getByRole('button', { name: /^Record how you confirmed it: Remittance account/ }).click();
+          |                                                                                                   ^
+      691 |     await page.getByRole('textbox', { name: 'How did you confirm the change?' }).fill('ok');
+      692 |     await page.getByRole('button', { name: 'Acknowledge' }).click();
+      693 |     await expect(page.getByRole('alert')).toContainText(
+        at /home/user/Ledgerforce/.claude/worktrees/agent-aef9e823dc5270412/tests/e2e/web/security-notices.spec.ts:690:99
+
+    Error Context: test-results/web-security-notices-SS-PL-319b1--explained-in-words-T-0289--chromium/error-context.md
+
+    Error Context: test-results/web-security-notices-SS-PL-319b1--explained-in-words-T-0289--chromium/error-context.md
+
+  4 failed
+    [chromium] › tests/e2e/web/security-notices.spec.ts:601:5 › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289] 
+    [chromium] › tests/e2e/web/security-notices.spec.ts:601:5 › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289] 
+    [chromium] › tests/e2e/web/security-notices.spec.ts:650:3 › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: only unacknowledged notices; the Auditor sees the record without the action [T-0289] 
+    [chromium] › tests/e2e/web/security-notices.spec.ts:682:3 › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: a short note and a refusal are explained in words [T-0289] 
