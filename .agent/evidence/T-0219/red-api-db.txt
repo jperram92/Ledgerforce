@@ -1,0 +1,54 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9a338232254c2f27
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34217
+ ❯ |api-db| apps/api/src/security-notices/security-notices-undeliverable.db.test.ts (2 tests | 2 failed) 2962ms
+     × SS-PLAT-242 Owner, Finance Admin and Auditor see both kinds, newest first, masked [T-0219] 27ms
+     × SS-PLAT-242 the Accountant and a clerk are refused; another tenant sees none [T-0219] 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/security-notices/security-notices-undeliverable.db.test.ts > SS-PLAT-242: no-recipient security notices are listed for administrators of their tenant > SS-PLAT-242 Owner, Finance Admin and Auditor see both kinds, newest first, masked [T-0219]
+AssertionError: owner: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/security-notices/security-notices-undeliverable.db.test.ts:178:31
+    176|     for (const who of ['owner', 'fa', 'auditor']) {
+    177|       const res = await call('/security-notices/no-recipient', who);
+    178|       expect(res.status, who).toBe(200);
+       |                               ^
+    179|       const body = (await res.json()) as { notices: Record<string, unk…
+    180|       expect(body.notices).toEqual([
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |api-db| apps/api/src/security-notices/security-notices-undeliverable.db.test.ts > SS-PLAT-242: no-recipient security notices are listed for administrators of their tenant > SS-PLAT-242 the Accountant and a clerk are refused; another tenant sees none [T-0219]
+AssertionError: accountant: expected 404 to be 403 // Object.is equality
+
+- Expected
++ Received
+
+- 403
++ 404
+
+ ❯ apps/api/src/security-notices/security-notices-undeliverable.db.test.ts:204:79
+    202|   it('SS-PLAT-242 the Accountant and a clerk are refused; another tena…
+    203|     for (const who of ['accountant', 'clerk']) {
+    204|       expect((await call('/security-notices/no-recipient', who)).statu…
+       |                                                                               ^
+    205|     }
+    206|     const other = await call('/security-notices/no-recipient', 'ownerB…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  16:18:04
+   Duration  11.28s (transform 4.52s, setup 0ms, import 7.25s, tests 2.96s, environment 0ms)
+

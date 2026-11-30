@@ -1,0 +1,210 @@
+/**
+ * Undeliverable security notices over HTTP (T-0219, ADR-0127, RQ-0209). Real PostgreSQL as lf_app,
+ * real sessions; the notices are written by the real approving transactions (0072, 0025). The
+ * superuser only seeds users and sessions and inspects.
+ *
+ * SS-PLAT-242 (API) — GET /security-notices/no-recipient lists the tenant's no-recipient notices
+ *   (both kinds, newest first, account last 3 digits, change id) for holders of
+ *   security_notices.read (Owner, Finance Admin, Auditor); the Accountant and clerks get 403;
+ *   another tenant sees none.
+ */
+import 'reflect-metadata';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { approveRemittanceAccountChange, requestRemittanceAccountChange } from '@ledgerforce/ar';
+import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
+import { createParty, requestBankDetailChange, verifyBankDetailChange } from '@ledgerforce/parties';
+import { LocalKeyringKms } from '@ledgerforce/shared/crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createApi, type Api } from '../app.ts';
+
+const TENANT = '01900000-0000-7000-8000-000000021911';
+const OTHER = '01900000-0000-7000-8000-000000021912';
+
+const kms = LocalKeyringKms.fromJson(
+  JSON.stringify({ active: 'k1', keys: { k1: randomBytes(32).toString('base64') } }),
+);
+
+let f: LedgerFixture;
+let api: Api;
+const cookies = new Map<string, string>();
+const people: Record<string, { id: string; tenant: string; role: string }> = {
+  owner: { id: randomUUID(), tenant: TENANT, role: 'owner' },
+  fa: { id: randomUUID(), tenant: TENANT, role: 'finance_admin' },
+  auditor: { id: randomUUID(), tenant: TENANT, role: 'auditor' },
+  accountant: { id: randomUUID(), tenant: TENANT, role: 'accountant' },
+  clerk: { id: randomUUID(), tenant: TENANT, role: 'ap_clerk' },
+  approver: { id: randomUUID(), tenant: TENANT, role: 'approver' },
+  ownerB: { id: randomUUID(), tenant: OTHER, role: 'owner' },
+};
+const idOf = (who: string): string => people[who]?.id ?? '';
+
+function call(path: string, who: string): Promise<Response> {
+  const h: Record<string, string> = { 'sec-fetch-site': 'same-origin' };
+  const c = cookies.get(who);
+  if (c) h.cookie = `lf_session=${c}`;
+  return fetch(`${api.url}${path}`, { headers: h });
+}
+
+async function addPerson(who: string): Promise<void> {
+  const p = people[who];
+  if (!p) throw new Error(who);
+  await f.admin.query(
+    `INSERT INTO app.app_user (id, tenant_id, email, display_name, status) VALUES ($1, $2, $3, $4, 'active')`,
+    [p.id, p.tenant, `${who.toLowerCase()}@undeliverable.test`, who],
+  );
+  await f.admin.query('INSERT INTO app.user_role (tenant_id, user_id, role) VALUES ($1, $2, $3)', [
+    p.tenant,
+    p.id,
+    p.role,
+  ]);
+}
+
+/** A fresh MFA session of a user (step-up for bank-detail writes, migration 0025). */
+async function session(userId: string): Promise<string> {
+  const { rows } = await f.admin.query<{ id: string }>(
+    `INSERT INTO app.session (tenant_id, user_id, secret_sha256, created_at, last_seen_at,
+                              absolute_expires_at, idle_timeout_seconds, user_session_epoch,
+                              amr, acr, auth_time)
+     VALUES ($1, $2, $3, clock_timestamp() - interval '1 hour', clock_timestamp(),
+             clock_timestamp() + interval '11 hours', 1800,
+             (SELECT session_epoch FROM app.app_user WHERE tenant_id = $1 AND id = $2),
+             ARRAY['pwd','otp'], NULL, clock_timestamp() - interval '5 seconds')
+     RETURNING id`,
+    [f.tenantId, userId, randomBytes(32).toString('hex')],
+  );
+  return rows[0]?.id ?? '';
+}
+
+let remittanceChangeId = '';
+let supplierChangeId = '';
+
+beforeAll(async () => {
+  f = await createLedgerFixture(TENANT);
+  await f.admin.query(`INSERT INTO app.tenant (id, name) VALUES ($1, 'Other Pty Ltd')`, [OTHER]);
+  // Nobody holds Owner or Finance Admin yet: the approval writes one no_recipient notice (0072).
+  for (const who of ['accountant', 'approver', 'ownerB']) await addPerson(who);
+  const bankAccountId = randomUUID();
+  await f.inTenant((trx) =>
+    trx
+      .insertInto('app.bank_account')
+      .values({
+        id: bankAccountId,
+        company_id: f.companyId,
+        gl_account_id: f.acct['1010'] ?? '',
+        name: 'Operating',
+        currency: 'AUD',
+        bsb: '062-000',
+        account_name: 'Harbour',
+        account_number_last3: '678',
+        account_number_ct: randomBytes(8),
+        account_number_iv: randomBytes(12),
+        account_number_tag: randomBytes(16),
+        dek_wrapped: randomBytes(60),
+        kek_id: 'k1',
+        enc_version: 1,
+      })
+      .execute(),
+  );
+  remittanceChangeId = randomUUID();
+  const companyId = f.companyId;
+  await f.inTenant((trx) =>
+    requestRemittanceAccountChange(trx, {
+      companyId,
+      changeId: remittanceChangeId,
+      bankAccountId,
+      requestedBy: idOf('accountant'),
+    }),
+  );
+  await f.inTenant((trx) =>
+    approveRemittanceAccountChange(trx, {
+      companyId,
+      changeId: remittanceChangeId,
+      approvedBy: idOf('approver'),
+    }),
+  );
+  for (const who of ['owner', 'fa', 'auditor', 'clerk']) await addPerson(who);
+  // A supplier with no remittance contact: verification writes one no_recipient notice (0025).
+  const party = await f.inTenant((trx) =>
+    createParty(trx, companyId, { legalName: 'No Contact Pty Ltd', roles: ['supplier'] }),
+  );
+  const clerkSession = await session(idOf('clerk'));
+  const { changeId } = await f.inTenant((trx) =>
+    requestBankDetailChange(trx, kms, {
+      partyId: party,
+      account: {
+        bsb: '062-000',
+        accountNumber: '555666777',
+        accountName: 'Supplier',
+        source: 'ui',
+      },
+      requestedBy: idOf('clerk'),
+      sessionId: clerkSession,
+    }),
+  );
+  supplierChangeId = changeId;
+  const ownerSession = await session(idOf('owner'));
+  await f.inTenant((trx) =>
+    verifyBankDetailChange(trx, {
+      changeId,
+      verifiedBy: idOf('owner'),
+      sessionId: ownerSession,
+      confirmationNote: 'Phoned the supplier on the number on file; confirmed.',
+    }),
+  );
+  api = await createApi({ databaseUrl: f.tdb.url('lf_app'), sessions: {} });
+  for (const [who, p] of Object.entries(people)) {
+    if (!api.sessions) throw new Error('sessions not configured');
+    cookies.set(
+      who,
+      await api.sessions.create(p.tenant, {
+        userId: p.id,
+        amr: ['pwd', 'otp'],
+        acr: null,
+        authTime: new Date(),
+      }),
+    );
+  }
+}, 180_000);
+
+afterAll(async () => {
+  await (api as Api | undefined)?.close();
+  await (f as LedgerFixture | undefined)?.close();
+});
+
+describe('SS-PLAT-242: no-recipient security notices are listed for administrators of their tenant', () => {
+  it('SS-PLAT-242 Owner, Finance Admin and Auditor see both kinds, newest first, masked [T-0219]', async () => {
+    for (const who of ['owner', 'fa', 'auditor']) {
+      const res = await call('/security-notices/no-recipient', who);
+      expect(res.status, who).toBe(200);
+      const body = (await res.json()) as { notices: Record<string, unknown>[] };
+      expect(body.notices).toEqual([
+        {
+          kind: 'bank_details_changed',
+          id: expect.any(String) as unknown,
+          context: 'No Contact Pty Ltd',
+          account_last3: '777',
+          created_at: expect.any(String) as unknown,
+          change_id: supplierChangeId,
+        },
+        {
+          kind: 'remittance_account_changed',
+          id: expect.any(String) as unknown,
+          context: 'Harbour & Co Pty Ltd',
+          account_last3: '678',
+          created_at: expect.any(String) as unknown,
+          change_id: remittanceChangeId,
+        },
+      ]);
+      expect(JSON.stringify(body)).not.toMatch(/555666777|666777/);
+    }
+  });
+
+  it('SS-PLAT-242 the Accountant and a clerk are refused; another tenant sees none [T-0219]', async () => {
+    for (const who of ['accountant', 'clerk']) {
+      expect((await call('/security-notices/no-recipient', who)).status, who).toBe(403);
+    }
+    const other = await call('/security-notices/no-recipient', 'ownerB');
+    expect(other.status).toBe(200);
+    expect(await other.json()).toEqual({ notices: [] });
+  });
+});
