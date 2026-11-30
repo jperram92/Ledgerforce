@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0265",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-207",
+      "file": ".agent/evidence/T-0265/20261130-013312-tests-api-unit.json",
+      "test": "3 test(s): apps/api/src/ap/mailbox-limits.test.ts › SS-PLAT-207: Test connection concurrency › SS-PLAT-207 one Test per tenant (so per company) and at most maxConcurrentTests in the process; a slot is freed once | apps/api/src/ap/mailbox-limits.test.ts › SS-PLAT-207: per-company rate limits › SS-PLAT-207 allows perMinute per company and kind, then answers how long to wait | apps/api/src/ap/mailbox-limits.test.ts › SS-PLAT-207: per-company rate limits › SS-PLAT-207 defaults: 2 Tests at once, 6 Tests and 6 saves a minute per company; the key map is bounded",
+      "commit": "5ce9b4c75741-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-30T01:33:12.983Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-221",
+      "file": ".agent/evidence/T-0265/20261130-013312-tests-api-unit.json",
+      "test": "2 test(s): apps/api/src/ap/mailbox-limits.test.ts › SS-PLAT-221: the per-minute limits are keyed by tenant and company (T-0265 R1) › SS-PLAT-221 another tenant naming the same company UUID fills only its own bucket | apps/api/src/ap/mailbox-limits.test.ts › SS-PLAT-221: the per-minute limits are keyed by tenant and company (T-0265 R1) › SS-PLAT-221 a tenant and company that only concatenate alike are different keys",
+      "commit": "5ce9b4c75741-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-30T01:33:12.983Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-223",
+      "file": ".agent/evidence/T-0265/20261130-013312-tests-api-unit.json",
+      "test": "2 test(s): apps/api/src/ap/mailbox-limits.test.ts › SS-PLAT-223: at most one concurrent Test per tenant (T-0265 R3) › SS-PLAT-223 a tenant with two companies runs one Test at a time; another tenant still gets the second process slot | apps/api/src/ap/mailbox-limits.test.ts › SS-PLAT-223: at most one concurrent Test per tenant (T-0265 R3) › SS-PLAT-223 the same company UUID under another tenant does not block the owner",
+      "commit": "5ce9b4c75741-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-30T01:33:12.983Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-04",
+      "file": ".agent/evidence/T-0265/20261130-013314-tests-db.json",
+      "test": "6 test(s): packages/db/src/tenant-context.db.test.ts › SS-PLAT-04: RLS isolates tenants on every tenant table — tenant context › sets the context inside the transaction and clears it on COMMIT for the next user of the connection | packages/db/src/tenant-context.db.test.ts › SS-PLAT-04: RLS isolates tenants on every tenant table — tenant context › clears the context on ROLLBACK and re-throws the error | packages/db/src/tenant-context.db.test.ts › SS-PLAT-04: RLS isolates tenants on every tenant table — tenant context › a tenant sees only its own company on the same reused connection | packages/db/src/tenant-context.db.test.ts › SS-PLAT-04: RLS isolates tenants on every tenant table — tenant context › without a context nothing is visible and inserts are rejected | packages/db/src/tenant-context.db.test.ts › SS-PLAT-04: RLS isolates tenants on every tenant table — tenant context › fails closed when a session-level app.tenant_id has leaked onto the connection | packages/db/src/tenant-context.db.test.ts › SS-PLAT-04: RLS isolates tenants on every tenant table — tenant context › rejects a tenant id that is not a UUID before touching the database",
+      "commit": "5ce9b4c75741-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-30T01:33:14.941Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-222",
+      "file": ".agent/evidence/T-0265/20261130-013314-tests-db.json",
+      "test": "2 test(s): packages/db/src/tenant-context.db.test.ts › SS-PLAT-222: commitAndContinue (T-0265, ADR-0119) › SS-PLAT-222 keeps the work before it when the rest throws, on the same connection, in the same tenant context | packages/db/src/tenant-context.db.test.ts › SS-PLAT-222: commitAndContinue (T-0265, ADR-0119) › SS-PLAT-222 refuses on an aborted transaction and commits nothing",
+      "commit": "5ce9b4c75741-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-30T01:33:14.941Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-206",
+      "file": ".agent/evidence/T-0265/20261130-013412-tests-api-db.json",
+      "test": "5 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 an empty company: no mailbox, no address, what is configured | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 saving needs settings.setup.manage, a fresh step-up, an Idempotency-Key and valid input | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 saves at port 993, never returns or audits the password, and a repeat replays | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 a changed password supersedes the active mailbox; the sealed secret opens to the new one | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 the settings list every mailbox newest first, without any secret",
+      "commit": "5ce9b4c75741-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-30T01:34:12.243Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-207",
+      "file": ".agent/evidence/T-0265/20261130-013412-tests-api-db.json",
+      "test": "8 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 needs settings.setup.manage and an Idempotency-Key, not a step-up | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 tests the active password mailbox read-only at the checked address on 993 | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 a wrong password and a missing folder are fixed classes without server text | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 a host that resolves into the private network answers like an unresolvable one and nothing connects; the install switch allows it | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 an OAuth mailbox refreshes, keeps a rotated refresh token and signs in at the provider host | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 without an active mailbox it is 404 NO_MAILBOX | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection cannot freeze the API (security review r13 F1, F6) › SS-PLAT-207 SS-PLAT-223 twice poolSize parallel Tests on a stalled server from two tenants: at most 2 run (1 per tenant), the rest are 429, the API keeps answering | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection cannot freeze the API (security review r13 F1, F6) › SS-PLAT-207 per company: the 7th Test and the 7th save within a minute are 429 with Retry-After",
+      "commit": "5ce9b4c75741-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-30T01:34:12.243Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-223",
+      "file": ".agent/evidence/T-0265/20261130-013412-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection cannot freeze the API (security review r13 F1, F6) › SS-PLAT-207 SS-PLAT-223 twice poolSize parallel Tests on a stalled server from two tenants: at most 2 run (1 per tenant), the rest are 429, the API keeps answering | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-221 / SS-PLAT-223: Test limits belong to the tenant (T-0265 R1, R3) › SS-PLAT-221 another tenant naming this company cannot use up its Tests or saves: it gets 404 and the owner still gets 200/201 | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-221 / SS-PLAT-223: Test limits belong to the tenant (T-0265 R1, R3) › SS-PLAT-223 one tenant cannot run two Tests at once, even for two companies; another tenant still can",
+      "commit": "5ce9b4c75741-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-30T01:34:12.243Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-221",
+      "file": ".agent/evidence/T-0265/20261130-013412-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-221 / SS-PLAT-223: Test limits belong to the tenant (T-0265 R1, R3) › SS-PLAT-221 another tenant naming this company cannot use up its Tests or saves: it gets 404 and the owner still gets 200/201 | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-221 / SS-PLAT-223: Test limits belong to the tenant (T-0265 R1, R3) › SS-PLAT-223 one tenant cannot run two Tests at once, even for two companies; another tenant still can",
+      "commit": "5ce9b4c75741-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-30T01:34:12.243Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-222",
+      "file": ".agent/evidence/T-0265/20261130-013412-tests-api-db.json",
+      "test": "5 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-222: a rotated refresh token is committed before the IMAP part (T-0265 R2) › SS-PLAT-222 the re-seal succeeds and the request then fails (its audit row cannot be written): the new token is kept and audited | apps/api/src/tenancy/commit-point.db.test.ts › SS-PLAT-222: the request commit point keeps the work before it › SS-PLAT-222 the handler throws after the commit point: the work before it stays, with its own audit row; the work after it is rolled back | apps/api/src/tenancy/commit-point.db.test.ts › SS-PLAT-222: the request commit point keeps the work before it › SS-PLAT-222 a successful request goes on in the tenant context on the same backend and writes both audit rows | apps/api/src/tenancy/commit-point.db.test.ts › SS-PLAT-222: the request commit point keeps the work before it › SS-PLAT-222 the access checks run again at the commit point: a step-up gone stale is 401 and the rest of the handler does not run | apps/api/src/tenancy/commit-point.db.test.ts › SS-PLAT-222: the request commit point keeps the work before it › SS-PLAT-222 refused on a read-method route, on an @SoD route and on an aborted transaction; nothing is committed",
+      "commit": "5ce9b4c75741-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-30T01:34:12.243Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-208",
+      "file": ".agent/evidence/T-0265/20261130-013412-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-208: show and rotate the inbound address › SS-PLAT-208 creating needs settings.setup.manage, a fresh step-up and an Idempotency-Key | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-208: show and rotate the inbound address › SS-PLAT-208 creates the first address; a repeat is a replay; the manager sees it in full, a reader masked | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-208: show and rotate the inbound address › SS-PLAT-208 rotating replaces it: the old address stops routing, the new one routes; audited without the token",
+      "commit": "5ce9b4c75741-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-30T01:34:12.243Z",
+      "result": "passed"
+    }
+  ]
+}

@@ -25,14 +25,41 @@ export async function withTenant<DB, T>(
     throw new TypeError(`withTenant: tenantId must be a UUID, got ${JSON.stringify(tenantId)}`);
   }
   return db.transaction().execute(async (trx) => {
-    const leaked = await sql<{ t: string | null }>`
-      SELECT nullif(current_setting('app.tenant_id', true), '') AS t`.execute(trx);
-    if (leaked.rows[0]?.t) {
-      throw new TenantContextLeakError();
-    }
-    await sql`SELECT set_config('app.tenant_id', ${tenantId}, true)`.execute(trx);
+    await enterTenant(trx, tenantId);
     return fn(trx);
   });
+}
+
+/** The first statements of every tenant transaction: the leak guard, then the local tenant. */
+async function enterTenant<DB>(trx: Transaction<DB>, tenantId: string): Promise<void> {
+  const leaked = await sql<{ t: string | null }>`
+    SELECT nullif(current_setting('app.tenant_id', true), '') AS t`.execute(trx);
+  if (leaked.rows[0]?.t) {
+    throw new TenantContextLeakError();
+  }
+  await sql`SELECT set_config('app.tenant_id', ${tenantId}, true)`.execute(trx);
+}
+
+/**
+ * A commit point inside a `withTenant` transaction (T-0265, ADR-0119): makes everything so far
+ * durable, then goes on in a new transaction **on the same connection**, started exactly like
+ * `withTenant` (leak guard, local tenant). No second pooled connection is taken (review r13 F1).
+ * Refuses (throws, nothing committed) when the transaction is already aborted, because COMMIT of
+ * an aborted transaction silently rolls back. Every transaction-local setting ends at the
+ * commit; the caller sets any it still needs. `withTenant`'s final COMMIT or ROLLBACK then acts
+ * on the new transaction.
+ */
+export async function commitAndContinue<DB>(trx: Transaction<DB>, tenantId: string): Promise<void> {
+  if (!UUID_RE.test(tenantId)) {
+    throw new TypeError(
+      `commitAndContinue: tenantId must be a UUID, got ${JSON.stringify(tenantId)}`,
+    );
+  }
+  // Fails with 25P02 when the transaction is aborted, before anything is ended.
+  await sql`SELECT 1`.execute(trx);
+  await sql`COMMIT`.execute(trx);
+  await sql`BEGIN`.execute(trx);
+  await enterTenant(trx, tenantId);
 }
 
 /** A session-level app.tenant_id was found on a pooled connection; tenant work was refused. */

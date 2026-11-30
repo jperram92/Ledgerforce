@@ -96,9 +96,9 @@ class CommitPointController {
     const pid0 = await this.backend();
     const first = await this.company(`First ${randomUUID()}`);
     await this.tx.commit({ entityType: 'company', entityId: first });
-    const tenant = await sql<{ t: string }>`SELECT current_setting('app.tenant_id', true) AS t`.execute(
-      this.tx.get(),
-    );
+    const tenant = await sql<{
+      t: string;
+    }>`SELECT current_setting('app.tenant_id', true) AS t`.execute(this.tx.get());
     const second = await this.company(`Second ${randomUUID()}`);
     this.audit.describe({ entityType: 'company', entityId: second });
     return {

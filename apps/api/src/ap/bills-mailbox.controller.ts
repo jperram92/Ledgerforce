@@ -11,6 +11,8 @@
  * - `POST /setup/bills-mailbox/test` {company_id} (settings.setup.manage + Idempotency-Key): tests
  *   the active mailbox through the destination guard (port 993, public addresses only, pinned;
  *   install switch allowPrivateHosts) and answers `{mailbox_id, result}` with a fixed class.
+ *   A rotated OAuth refresh token is committed before the IMAP part (commit point, ADR-0119).
+ *   Limits per tenant and company, one Test per tenant at a time (T-0265).
  * - `POST /setup/bills-mailbox/inbound-address/rotate` {company_id, address_id | null}
  *   (settings.setup.manage + step-up 300 s + Idempotency-Key): creates the first address or
  *   replaces the one named; naming an address that is no longer active (or null when one exists)
@@ -120,9 +122,12 @@ export class BillsMailboxController {
 
   private readonly limits: MailboxLimits;
 
-  /** 429 with Retry-After when the company used up its minute (r13 F6). */
+  /**
+   * 429 with Retry-After when the company used up its minute (r13 F6). Keyed by the request's
+   * verified tenant and the company, so another tenant naming the UUID cannot use it up (T-0265).
+   */
   private limit(res: Response, kind: 'test' | 'save', companyId: string): void {
-    const hit = this.limits.hit(kind, companyId);
+    const hit = this.limits.hit(kind, this.tx.tenantId(), companyId);
     if (hit.allowed) return;
     res.setHeader('Retry-After', String(hit.retryAfterSeconds));
     throw new HttpException(
@@ -268,15 +273,17 @@ export class BillsMailboxController {
     }
     if (!this.kms) throw new ServiceUnavailableException({ error: 'kms_not_configured' });
     // Security review r13 F1: a Test keeps this request's one connection while it talks to the
-    // mail server and asks the pool for no other; at most a few run at once, one per company.
-    const release = this.limits.startTest(companyId);
+    // mail server and asks the pool for no other; at most a few run at once, one per tenant.
+    const release = this.limits.startTest(this.tx.tenantId());
     if (!release) {
       throw new HttpException({ error: 'test_in_progress' }, HttpStatus.TOO_MANY_REQUESTS);
     }
-    try {
-      await sql`SELECT set_config('idle_in_transaction_session_timeout', ${TEST_IDLE_TIMEOUT}, true)`.execute(
+    const idleTimeout = () =>
+      sql`SELECT set_config('idle_in_transaction_session_timeout', ${TEST_IDLE_TIMEOUT}, true)`.execute(
         trx,
       );
+    try {
+      await idleTimeout();
       const o = this.options;
       const result = await testBillsMailbox(
         trx,
@@ -290,6 +297,16 @@ export class BillsMailboxController {
               ...(o?.transport ? { transport: o.transport } : {}),
             }),
           ...(o?.commandTimeoutMs ? { commandTimeoutMs: o.commandTimeoutMs } : {}),
+          // T-0265 (ADR-0119): a re-sealed refresh token is committed, with its own audit row,
+          // before the IMAP part; the new transaction gets the idle timeout again.
+          commit: async () => {
+            await this.tx.commit({
+              entityType: 'bill_inbox_mailbox',
+              entityId: active.id,
+              after: { refresh_token_rotated: true },
+            });
+            await idleTimeout();
+          },
         },
         active.id,
       );

@@ -2,24 +2,26 @@
  * SS-PLAT-207 — limits on the bills mailbox routes (T-0237 security review r13 F1, F6; ADR-0111
  * addendum; DL-0997, DL-0999): at most N Tests run at once in the process and one per company;
  * per company, Tests and saves are limited per minute (fixed window).
+ * SS-PLAT-221 / SS-PLAT-223 (T-0265, RQ-0201): the windows are keyed by tenant and company, and
+ * the concurrency slot by tenant (one Test per tenant at a time).
  */
 import { describe, expect, it } from 'vitest';
 import { MailboxLimits } from './mailbox-limits.ts';
 
 describe('SS-PLAT-207: Test connection concurrency', () => {
-  it('SS-PLAT-207 one Test per company and at most maxConcurrentTests in the process; a slot is freed once', () => {
+  it('SS-PLAT-207 one Test per tenant (so per company) and at most maxConcurrentTests in the process; a slot is freed once', () => {
     const l = new MailboxLimits({ maxConcurrentTests: 2 }, () => 0);
-    const a = l.startTest('t-a', 'co-a');
+    const a = l.startTest('t-a');
     expect(a).not.toBeNull();
-    expect(l.startTest('t-a', 'co-a')).toBeNull();
-    const b = l.startTest('t-b', 'co-b');
+    expect(l.startTest('t-a')).toBeNull();
+    const b = l.startTest('t-b');
     expect(b).not.toBeNull();
-    expect(l.startTest('t-c', 'co-c')).toBeNull();
+    expect(l.startTest('t-c')).toBeNull();
     a?.();
     a?.(); // a second release is harmless: it frees one slot only
-    const c = l.startTest('t-c', 'co-c');
+    const c = l.startTest('t-c');
     expect(c).not.toBeNull();
-    expect(l.startTest('t-a', 'co-a')).toBeNull(); // the process is full again (b and c)
+    expect(l.startTest('t-a')).toBeNull(); // the process is full again (b and c)
     b?.();
     c?.();
     expect(l.running).toBe(0);
@@ -74,17 +76,17 @@ describe('SS-PLAT-221: the per-minute limits are keyed by tenant and company (T-
 describe('SS-PLAT-223: at most one concurrent Test per tenant (T-0265 R3)', () => {
   it('SS-PLAT-223 a tenant with two companies runs one Test at a time; another tenant still gets the second process slot', () => {
     const l = new MailboxLimits({ maxConcurrentTests: 2 }, () => 0);
-    const first = l.startTest('t-a', 'co-1');
+    const first = l.startTest('t-a');
     expect(first).not.toBeNull();
-    expect(l.startTest('t-a', 'co-2')).toBeNull();
-    const other = l.startTest('t-b', 'co-3');
+    expect(l.startTest('t-a')).toBeNull();
+    const other = l.startTest('t-b');
     expect(other).not.toBeNull();
     expect(l.running).toBe(2);
     first?.();
-    const again = l.startTest('t-a', 'co-2');
+    const again = l.startTest('t-a');
     expect(again).not.toBeNull();
     // A slot of another tenant is not affected by t-a's release.
-    expect(l.startTest('t-b', 'co-4')).toBeNull();
+    expect(l.startTest('t-b')).toBeNull();
     again?.();
     other?.();
     expect(l.running).toBe(0);
@@ -92,8 +94,8 @@ describe('SS-PLAT-223: at most one concurrent Test per tenant (T-0265 R3)', () =
 
   it('SS-PLAT-223 the same company UUID under another tenant does not block the owner', () => {
     const l = new MailboxLimits({ maxConcurrentTests: 2 }, () => 0);
-    const intruder = l.startTest('t-intruder', 'co-a');
+    const intruder = l.startTest('t-intruder');
     expect(intruder).not.toBeNull();
-    expect(l.startTest('t-owner', 'co-a')).not.toBeNull();
+    expect(l.startTest('t-owner')).not.toBeNull();
   });
 });
