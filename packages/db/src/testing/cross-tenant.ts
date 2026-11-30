@@ -264,6 +264,11 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     provider: () => 'mailgun',
     provider_token: () => randomBytes(25).toString('hex'),
   },
+  // T-0223 (migration 0093): signed-body delivery receipts (SHA-256 replay key).
+  'app.inbound_delivery_receipt': {
+    provider: () => 'sendgrid',
+    replay_sha256: () => `\\x${randomBytes(32).toString('hex')}`,
+  },
   'app.document_attachment': {
     owner_type: () => 'bill_inbox_item',
     content_type: () => 'application/pdf',

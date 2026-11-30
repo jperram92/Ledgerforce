@@ -58,9 +58,10 @@ import { RequirePermission, RequireStepUp } from '../authz/permission.decorator.
 import { bad, bodyOf, companyOf, requireKey, uuid } from '../settings/settings-common.ts';
 import { CommitPoint } from '../tenancy/commit-point.decorator.ts';
 import { AuditTrail, scope, TenantTx } from '../tenancy/tenant-tx.ts';
-import { BILLS_MAILBOX, KMS, MAILBOX_OAUTH, MAILGUN_INBOUND } from '../tokens.ts';
+import { BILLS_MAILBOX, KMS, MAILBOX_OAUTH, MAILGUN_INBOUND, SENDGRID_INBOUND } from '../tokens.ts';
 import type { MailboxOAuthOptions } from './bills-mailbox-oauth.controller.ts';
 import type { MailgunInboundConfig } from './mailgun-inbound.controller.ts';
+import type { SendgridInboundConfig } from './sendgrid-inbound.controller.ts';
 import { MailboxLimits, type MailboxLimitPolicy } from './mailbox-limits.ts';
 
 /** Step-up window, as for other credential settings (ADR-0025, ADR-0105 rule 3). */
@@ -116,6 +117,7 @@ export class BillsMailboxController {
     @Inject(KMS) private readonly kms: Kms | null,
     @Inject(MAILBOX_OAUTH) private readonly oauth: MailboxOAuthOptions | null,
     @Inject(MAILGUN_INBOUND) private readonly inbound: MailgunInboundConfig | null,
+    @Inject(SENDGRID_INBOUND) private readonly sendgrid: SendgridInboundConfig | null,
     @Inject(BILLS_MAILBOX) private readonly options: BillsMailboxOptions | null,
   ) {
     this.limits = new MailboxLimits(options?.limits ?? {});
@@ -142,7 +144,8 @@ export class BillsMailboxController {
   }
 
   private get domain(): string | null {
-    return this.inbound?.inboundDomain || null;
+    // The shared LF_INBOUND_EMAIL_DOMAIN, whichever provider is configured (DL-1164).
+    return this.inbound?.inboundDomain || this.sendgrid?.inboundDomain || null;
   }
 
   /** The active address, full or masked (DL-0992), or null. */

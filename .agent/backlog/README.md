@@ -278,7 +278,7 @@ graph LR
 | [T-0216](T-0216.md) | Bills mailbox: OAuth2 sign-in (authorization code + PKCE) and IMAP XOAUTH2 for Microsoft 365 and Google Workspace | MVP | verifying | T-0127 |
 | [T-0227](T-0227.md) | Ops - least-privilege lf_backup role for the nightly backup (replace the superuser) | MVP | todo | T-0143 |
 | [T-0228](T-0228.md) | Ops - point-in-time recovery (WAL archiving) for the hosted RPO 15 min and optional self-host PITR | Phase 1 | todo | T-0143 |
-| [T-0223](T-0223.md) | Bills inbox transport: SendGrid Inbound Parse (signed security policy, send_raw) | MVP | todo | T-0215 |
+| [T-0223](T-0223.md) | Bills inbox transport: SendGrid Inbound Parse (signed security policy, send_raw) | MVP | verifying | T-0215 |
 | [T-0224](T-0224.md) | Bills inbox transport: Postmark inbound (Basic credentials) and AWS SES via S3 + SNS | MVP | todo | T-0215 |
 | [T-0128](T-0128.md) | Restore the unit-coverage gate after the Line A integration | MVP | in_progress | — | — | 0 |
 | [T-0129](T-0129.md) | Per-party overdue-reminder pause (audited); daily job split to T-0147 | MVP | review | T-0068 | UC-04 | 0 |
@@ -316,6 +316,9 @@ graph LR
 | [T-0278](T-0278.md) | createPool end(): bounded wait, then destroy remaining sockets; narrow and log shutdown errors | MVP | verifying | T-0247 | — | 0 |
 | [T-0289](T-0289.md) | Platform: acknowledge a no-recipient security notice (who, when, how confirmed) so unacknowledged ones join the shell alert | MVP | todo | T-0219, T-0220 | UC-01, UC-06 | 0 |
 | [T-0290](T-0290.md) | Salesforce: prove the <instance_url>/<record id> link opens the Account in a scratch org (no-recipient notices) | MVP | todo | T-0219 | UC-06 | 0 |
+| [T-0291](T-0291.md) | AR: fix the zero-amount customer-prepayments line on a cash-basis single-supply receipt (LINE_SIDE property counterexample) | MVP | todo | T-0249 | UC-04 | 0 |
+| [T-0292](T-0292.md) | AR: single-supply variation follow-ups from the T-0232 accounting review — narrow the ordering refusals, measure change GST as a difference | MVP | todo | T-0232 | UC-04, UC-11 | 0 |
+| [T-0293](T-0293.md) | AR/tax: issue adjustment notes as numbered documents and flag decreases over $75 without a note in BAS preparation | MVP | todo | T-0232, T-0218 | UC-04, UC-11 | 0 |
 | [T-0266](T-0266.md) | Payment batches: database requires a cancelled status once a cancellation row exists; inserts start as draft only | MVP | todo | T-0241 | UC-06 | 0 |
 | [T-0275](T-0275.md) | API and scheduler pg pools: drain on shutdown and decide what an idle connection terminated by the server does | MVP | verifying | T-0247 | — | 0 |
 | [T-0243](T-0243.md) | Bills mailbox OAuth2 hardening: code exchange outside the DB transaction, rotation failure handling, verifier cleanup, rotation-function tests | MVP | todo | T-0216 | UC-05 | 0 |
@@ -338,6 +341,7 @@ graph LR
 | [T-0159](T-0159.md) | Mark ar_settings.ecl_allowance_account_id deprecated (column comment) and drop the template suggestion | MVP | review | T-0145 | UC-03 | 0 |
 | [T-0169](T-0169.md) | RBAC: ar.invoice.approve, ar.refund.create/approve, settings.setup.manage (DL-0477) | MVP | review | — | UC-01, UC-11 | 1 |
 | [T-0182](T-0182.md) | Setup wizard end to end: a fresh tenant completes setup through the UI (T-0091 AC-1) | MVP | todo | T-0091, T-0176, T-0177, T-0188 | UC-SETUP | 0 |
+| [T-0287](T-0287.md) | Inbound transports: live confirmation of SendGrid signed Parse and Mailgun retry facts | MVP | todo | T-0223 |
 
 ## Latest update — 2026-11-01
 Existing T-0095 work saved as WIP at user request:

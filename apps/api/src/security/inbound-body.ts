@@ -1,6 +1,7 @@
 /**
- * Route-scoped raw body reader for the Mailgun inbound webhook (T-0215, ADR-0099 + addendum,
- * RQ-0181 F6, security review r11 F1/F4).
+ * Route-scoped raw body reader for the inbound email webhooks — Mailgun (T-0215, ADR-0099 +
+ * addendum, RQ-0181 F6, security review r11 F1/F4) and SendGrid Inbound Parse (T-0223, ADR-0126
+ * rule 2), sharing one set of slots, per-client counts and byte budget.
  *
  * `POST /webhooks/mailgun/messages.mime` carries a whole email as multipart/form-data, which no
  * Nest parser reads, and nothing about the request is authenticated until the form is parsed. So
@@ -32,6 +33,11 @@ import type { NextFunction, Request, Response } from 'express';
 import { clientAddress } from './rate-limit.ts';
 
 export const MAILGUN_INBOUND_PATH = /^\/webhooks\/mailgun\/messages\.mime\/?$/i;
+/** SendGrid Inbound Parse (T-0223, ADR-0126 rule 2): same reader, same slots and budget. */
+export const SENDGRID_INBOUND_PATH = /^\/webhooks\/sendgrid\/inbound\/?$/i;
+
+/** Which inbound routes are configured (only those are read); `true` means both. */
+export type InboundRoutes = boolean | { readonly mailgun?: boolean; readonly sendgrid?: boolean };
 
 export interface InboundBodyLimits {
   readonly maxBytes: number;
@@ -82,7 +88,7 @@ const bodies = new WeakMap<Request, Buffer>();
 export const inboundBodyOf = (req: Request): Buffer | undefined => bodies.get(req);
 
 export function inboundWebhookBody(
-  enabled: boolean,
+  enabled: InboundRoutes,
   overrides: Partial<InboundBodyLimits> = {},
 ): InboundBodyMiddleware {
   const limits: InboundBodyLimits = { ...DEFAULT_INBOUND_BODY_LIMITS, ...overrides };
@@ -95,8 +101,16 @@ export function inboundWebhookBody(
   // Only addresses with an upload in flight are kept, so the map is bounded by maxInFlight.
   const perClient = new Map<string, number>();
 
+  const routes =
+    typeof enabled === 'boolean'
+      ? { mailgun: enabled, sendgrid: enabled }
+      : { mailgun: enabled.mailgun === true, sendgrid: enabled.sendgrid === true };
+  const isInbound = (path: string): boolean =>
+    (routes.mailgun && MAILGUN_INBOUND_PATH.test(path)) ||
+    (routes.sendgrid && SENDGRID_INBOUND_PATH.test(path));
+
   const middleware = (req: Request, res: Response, next: NextFunction): void => {
-    if (!enabled || req.method !== 'POST' || !MAILGUN_INBOUND_PATH.test(req.path)) {
+    if (req.method !== 'POST' || !isInbound(req.path)) {
       next();
       return;
     }

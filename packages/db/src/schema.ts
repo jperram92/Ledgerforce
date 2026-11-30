@@ -1232,6 +1232,17 @@ export interface InboundWebhookReceiptTable {
   received_at: ColumnType<Date, Date | string | undefined, never>;
 }
 
+/** Signed-body provider deliveries (T-0223, ADR-0126, migration 0093). */
+export interface InboundDeliveryReceiptTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  provider: string;
+  replay_sha256: Buffer;
+  inbox_item_id: string | null;
+  received_at: ColumnType<Date, Date | string | undefined, never>;
+}
+
 export interface DocumentAttachmentTable {
   id: Generated<string>;
   tenant_id: TenantId;
@@ -1746,6 +1757,7 @@ export interface Database {
   'app.bill_inbox_oauth_request': BillInboxOauthRequestTable;
   'app.bill_inbox_address': BillInboxAddressTable;
   'app.inbound_webhook_receipt': InboundWebhookReceiptTable;
+  'app.inbound_delivery_receipt': InboundDeliveryReceiptTable;
   'app.document_attachment': DocumentAttachmentTable;
   'app.customer_prepayment': CustomerPrepaymentTable;
   'app.prepayment_application': PrepaymentApplicationTable;
