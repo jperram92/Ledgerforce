@@ -179,6 +179,20 @@ h1[tabindex='-1']:focus {
   font-weight: 600;
 }
 
+/* Failing security notices (T-0220): one line under the top bar, words only. */
+.attention {
+  padding: var(--s3) var(--s5);
+  border-bottom: 1px solid var(--ink);
+  background: var(--lane);
+}
+.attention p {
+  margin: 0;
+  max-width: none;
+}
+.attention a {
+  font-weight: 600;
+}
+
 /* Buttons */
 .primary {
   margin-top: var(--s4);

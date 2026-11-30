@@ -5570,3 +5570,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: Contacts are mastered in Salesforce (design D1) and LedgerForce has no contact editor; Purchases → Bank details lists only changes awaiting verification, so it cannot show a verified change (RQ-0209 F5). The `/<id>` form is the long-standing Salesforce record URL; not re-verified against an org from here (confidence medium).
 - Alternatives: link to `/purchases/bank-details?change=` (rejected: the verified change is not shown there); a Lightning `/lightning/r/Account/<id>/view` URL (kept as the fallback for T-0290); a separate page (rejected: one place for undelivered notices).
 - ADR: ADR-0127 · Status: accepted
+
+### DL-1173 — The failing-notices count rides on GET /auth/me (attention), not a new polled route
+- Date: 2026-11-30 · By: claude · Task: T-0220 · Category: architecture
+- Decision: `GET /auth/me` returns `attention: { failed_security_notices: n }` only when the caller's effective permissions include `security_notices.read` and `n > 0`; otherwise the body is unchanged. `n` = `countFailingSecurityNotices` (status `failed` in both notice tables, RLS-scoped, partial-index backed). The shell shows the alert from it.
+- Why: RQ-0209 F6: the shell already asks /auth/me on every page and on focus, so this adds no request and no polling (the card's constraint); a separate route would double shell requests and 404 in the 33 e2e specs that fake the API per path. Unchanged bodies keep every existing /auth/me test valid (5 regression files, 72 tests green).
+- Alternatives: `GET /security-notices/failed/count` fetched by the shell (rejected: extra request, fake breakage); embedding it in `/auth/me/access` (rejected: not fetched by the shell on every page).
+- ADR: ADR-0127 · Status: accepted
+
+### DL-1174 — The shell alert counts failed notices only; no-recipient notices wait for acknowledgement (T-0289)
+- Date: 2026-11-30 · By: claude · Task: T-0220 · Category: scope
+- Decision: The alert and the count include `failed` notices only. Counting `no_recipient` notices needs an acknowledgement so the alert can clear; that is new card T-0289.
+- Why: RQ-0209 F7: no-recipient rows never change, so an alert counting them would never go away and would be ignored (P8 pairs visible exceptions with acknowledgement). The card asks for failing notices.
+- Alternatives: count recent no-recipient notices (rejected: an arbitrary window); build acknowledgement here (rejected: a migration, a write route and a permission decision beyond the card's ~150 lines).
+- ADR: ADR-0127 · Status: accepted
+
+### DL-1175 — Shell alert: words under the top bar on every page except the list
+- Date: 2026-11-30 · By: claude · Task: T-0220 · Category: ui
+- Decision: An `<aside aria-label="Needs your attention">` under the top bar: "N security notice(s) could not be emailed. They tell people that a bank account changed. LedgerForce keeps trying; you can see why and send them again now. Review failed security notices" (link). Hidden on `/settings/security-notices`. No bell, badge or dot. Two untracked screenshots from intermediate runs of this card were removed by mistake before commit; their two dangling, never-committed manifest entries were dropped so the manifest lists only files that exist (the final run's screenshots are complete).
+- Why: P13 (say who acts and what, no anonymous badge), G5 (no bell), P8 (visible on Home and beyond). "Outside the Settings page" per the card.
+- Alternatives: a count beside the Settings nav item (rejected: a bare number is the anonymous badge P13 forbids); a Timeline card only (rejected: not seen on other pages).
+- ADR: ADR-0127 · Status: accepted

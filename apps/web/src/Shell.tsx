@@ -2,6 +2,9 @@
  * The authenticated shell (SS-PLAT-53): who is signed in (`GET /auth/me`), the section navigation
  * in the Timeline direction's top bar (no icon sidebar, no search/bell/avatar: genericness G5),
  * the user menu with sign-out, and the loading / error / signed-out paths (SS-PLAT-52, DL-0110).
+ * SS-PLAT-245 (T-0220, ADR-0127): when security notices are failing, a one-line alert in words
+ * under the top bar on every page but their list, from the `attention` count on /auth/me (no
+ * extra request; the API sends it only to holders of security_notices.read).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
@@ -84,6 +87,7 @@ export function Shell() {
           }}
         />
       </header>
+      <AttentionAlert failing={me.data.attention?.failed_security_notices ?? 0} />
       {signOut.isError ? (
         <p className="banner" role="alert">
           Sign-out did not finish. You are still signed in; try again in a moment.
@@ -94,6 +98,25 @@ export function Shell() {
         <Outlet />
       </main>
     </>
+  );
+}
+
+const NOTICES_PATH = '/settings/security-notices';
+
+/** Failing security notices, said in words with who acts (P13) and where (no bell or dot, G5). */
+function AttentionAlert({ failing }: { failing: number }) {
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  if (!Number.isInteger(failing) || failing <= 0 || path === NOTICES_PATH) return null;
+  const what = failing === 1 ? '1 security notice' : `${String(failing)} security notices`;
+  return (
+    <aside className="attention" aria-label="Needs your attention">
+      <p>
+        {what} could not be emailed. {failing === 1 ? 'It tells' : 'They tell'} people that a bank
+        account changed. LedgerForce keeps trying; you can see why and send{' '}
+        {failing === 1 ? 'it' : 'them'} again now.{' '}
+        <Link to={NOTICES_PATH}>Review failed security notices</Link>
+      </p>
+    </aside>
   );
 }
 

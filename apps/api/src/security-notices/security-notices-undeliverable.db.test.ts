@@ -7,10 +7,14 @@
  *   (both kinds, newest first, account last 3 digits, change id) for holders of
  *   security_notices.read (Owner, Finance Admin, Auditor); the Accountant and clerks get 403;
  *   another tenant sees none.
+ * SS-PLAT-244 (API) — GET /auth/me carries `attention.failed_security_notices` (the tenant's failed
+ *   notices) for holders of security_notices.read only, and only when it is above zero; for
+ *   everyone else the body is unchanged (T-0220).
  */
 import 'reflect-metadata';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { approveRemittanceAccountChange, requestRemittanceAccountChange } from '@ledgerforce/ar';
+import { dispatchSecurityNotices, type EmailMessage, type EmailSender } from '@ledgerforce/email';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { createParty, requestBankDetailChange, verifyBankDetailChange } from '@ledgerforce/parties';
 import { LocalKeyringKms } from '@ledgerforce/shared/crypto';
@@ -23,6 +27,18 @@ const OTHER = '01900000-0000-7000-8000-000000021912';
 const kms = LocalKeyringKms.fromJson(
   JSON.stringify({ active: 'k1', keys: { k1: randomBytes(32).toString('base64') } }),
 );
+
+const refusing: EmailSender = {
+  send(m: EmailMessage): Promise<string> {
+    const e = new Error(`421 4.7.0 <${m.to.join(',')}> try again later`) as Error & {
+      code: string;
+      responseCode: number;
+    };
+    e.code = 'EENVELOPE';
+    e.responseCode = 421;
+    return Promise.reject(e);
+  },
+};
 
 let f: LedgerFixture;
 let api: Api;
@@ -75,27 +91,20 @@ async function session(userId: string): Promise<string> {
   return rows[0]?.id ?? '';
 }
 
-let remittanceChangeId = '';
-let supplierChangeId = '';
-
-beforeAll(async () => {
-  f = await createLedgerFixture(TENANT);
-  await f.admin.query(`INSERT INTO app.tenant (id, name) VALUES ($1, 'Other Pty Ltd')`, [OTHER]);
-  // Nobody holds Owner or Finance Admin yet: the approval writes one no_recipient notice (0072).
-  for (const who of ['accountant', 'approver', 'ownerB']) await addPerson(who);
-  const bankAccountId = randomUUID();
+async function bankAccount(glAccountId: string, last3: string): Promise<string> {
+  const id = randomUUID();
   await f.inTenant((trx) =>
     trx
       .insertInto('app.bank_account')
       .values({
-        id: bankAccountId,
+        id,
         company_id: f.companyId,
-        gl_account_id: f.acct['1010'] ?? '',
-        name: 'Operating',
+        gl_account_id: glAccountId,
+        name: `Account ${last3}`,
         currency: 'AUD',
         bsb: '062-000',
         account_name: 'Harbour',
-        account_number_last3: '678',
+        account_number_last3: last3,
         account_number_ct: randomBytes(8),
         account_number_iv: randomBytes(12),
         account_number_tag: randomBytes(16),
@@ -105,27 +114,43 @@ beforeAll(async () => {
       })
       .execute(),
   );
-  remittanceChangeId = randomUUID();
+  return id;
+}
+
+async function remittanceChange(bankAccountId: string): Promise<string> {
+  const changeId = randomUUID();
   const companyId = f.companyId;
   await f.inTenant((trx) =>
     requestRemittanceAccountChange(trx, {
       companyId,
-      changeId: remittanceChangeId,
+      changeId,
       bankAccountId,
       requestedBy: idOf('accountant'),
     }),
   );
   await f.inTenant((trx) =>
-    approveRemittanceAccountChange(trx, {
-      companyId,
-      changeId: remittanceChangeId,
-      approvedBy: idOf('approver'),
-    }),
+    approveRemittanceAccountChange(trx, { companyId, changeId, approvedBy: idOf('approver') }),
   );
+  return changeId;
+}
+
+let remittanceChangeId = '';
+let supplierChangeId = '';
+
+beforeAll(async () => {
+  f = await createLedgerFixture(TENANT);
+  await f.admin.query(`INSERT INTO app.tenant (id, name) VALUES ($1, 'Other Pty Ltd')`, [OTHER]);
+  // Nobody holds Owner or Finance Admin yet: the approval writes one no_recipient notice (0072).
+  for (const who of ['accountant', 'approver', 'ownerB']) await addPerson(who);
+  const bankAccountId = await bankAccount(f.acct['1010'] ?? '', '678');
+  remittanceChangeId = await remittanceChange(bankAccountId);
   for (const who of ['owner', 'fa', 'auditor', 'clerk']) await addPerson(who);
+  // Failing: a change now notifies the Owner and the Finance Admin; the mail server refuses both.
+  await remittanceChange(await bankAccount(f.acct['1020'] ?? '', '321'));
+  await dispatchSecurityNotices(f.db, f.tenantId, { sender: refusing, now: new Date() });
   // A supplier with no remittance contact: verification writes one no_recipient notice (0025).
   const party = await f.inTenant((trx) =>
-    createParty(trx, companyId, { legalName: 'No Contact Pty Ltd', roles: ['supplier'] }),
+    createParty(trx, f.companyId, { legalName: 'No Contact Pty Ltd', roles: ['supplier'] }),
   );
   const clerkSession = await session(idOf('clerk'));
   const { changeId } = await f.inTenant((trx) =>
@@ -208,5 +233,38 @@ describe('SS-PLAT-242: no-recipient security notices are listed for administrato
     const other = await call('/security-notices/no-recipient', 'ownerB');
     expect(other.status).toBe(200);
     expect(await other.json()).toEqual({ notices: [] });
+  });
+});
+
+describe('SS-PLAT-244: /auth/me tells administrators how many security notices are failing', () => {
+  it('SS-PLAT-244 Owner, Finance Admin and Auditor get the count of failed notices [T-0220]', async () => {
+    for (const who of ['owner', 'fa', 'auditor']) {
+      const res = await call('/auth/me', who);
+      expect(res.status, who).toBe(200);
+      expect(await res.json(), who).toEqual({
+        tenant_id: TENANT,
+        user_id: idOf(who),
+        display_name: who,
+        attention: { failed_security_notices: 2 },
+      });
+    }
+  });
+
+  it('SS-PLAT-244 without security_notices.read, or at zero, the body is unchanged [T-0220]', async () => {
+    for (const who of ['accountant', 'clerk', 'approver']) {
+      const res = await call('/auth/me', who);
+      expect(res.status, who).toBe(200);
+      expect(await res.json(), who).toEqual({
+        tenant_id: TENANT,
+        user_id: idOf(who),
+        display_name: who,
+      });
+    }
+    const other = await call('/auth/me', 'ownerB');
+    expect(await other.json()).toEqual({
+      tenant_id: OTHER,
+      user_id: idOf('ownerB'),
+      display_name: 'ownerB',
+    });
   });
 });

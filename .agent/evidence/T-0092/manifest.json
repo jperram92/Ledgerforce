@@ -2116,6 +2116,240 @@
       "provider": "claude",
       "timestamp": "2026-11-22T19:47:11.498Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-97",
+      "file": ".agent/evidence/T-0092/20261130-163759-SS-PLAT-97-inbox-open-accountant-1440.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-97 sync issues inbox › SS-PLAT-97: an Accountant opens the inbox from Settings @ 1440 [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:37:59.739Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-97",
+      "file": ".agent/evidence/T-0092/20261130-163803-SS-PLAT-97-inbox-open-accountant-390.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-97 sync issues inbox › SS-PLAT-97: an Accountant opens the inbox from Settings @ 390 [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:03.261Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-97",
+      "file": ".agent/evidence/T-0092/20261130-163806-SS-PLAT-97-inbox-ignored-filter-1440.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-97 sync issues inbox › SS-PLAT-97: filter by status and page through all issues [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:06.366Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-97",
+      "file": ".agent/evidence/T-0092/20261130-163807-SS-PLAT-97-inbox-all-second-page-1440.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-97 sync issues inbox › SS-PLAT-97: filter by status and page through all issues [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:07.639Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-99",
+      "file": ".agent/evidence/T-0092/20261130-163808-SS-PLAT-99-retry-confirm-1440.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-99 retry and ignore › SS-PLAT-99: the Owner retries after confirming @ 1440 [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:08.414Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-99",
+      "file": ".agent/evidence/T-0092/20261130-163809-SS-PLAT-99-retry-sent-1440.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-99 retry and ignore › SS-PLAT-99: the Owner retries after confirming @ 1440 [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:09.676Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-99",
+      "file": ".agent/evidence/T-0092/20261130-163812-SS-PLAT-99-retry-confirm-390.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-99 retry and ignore › SS-PLAT-99: the Owner retries after confirming @ 390 [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:12.704Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-99",
+      "file": ".agent/evidence/T-0092/20261130-163813-SS-PLAT-99-retry-sent-390.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-99 retry and ignore › SS-PLAT-99: the Owner retries after confirming @ 390 [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:13.787Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-99",
+      "file": ".agent/evidence/T-0092/20261130-163816-SS-PLAT-99-ignore-confirm-note-1440.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-99 retry and ignore › SS-PLAT-99: an Accountant ignores with a note, by keyboard; Cancel sends nothing [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:16.027Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-99",
+      "file": ".agent/evidence/T-0092/20261130-163817-SS-PLAT-99-ignored-1440.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-99 retry and ignore › SS-PLAT-99: an Accountant ignores with a note, by keyboard; Cancel sends nothing [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:17.368Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-97",
+      "file": ".agent/evidence/T-0092/20261130-163809-SS-PLAT-97-inbox-loading-1440.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-97 sync issues inbox › SS-PLAT-97: loading, empty, error with Try again, and forbidden [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:09.728Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-97",
+      "file": ".agent/evidence/T-0092/20261130-163812-SS-PLAT-97-inbox-empty-390.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-97 sync issues inbox › SS-PLAT-97: loading, empty, error with Try again, and forbidden [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:12.270Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-97",
+      "file": ".agent/evidence/T-0092/20261130-163814-SS-PLAT-97-inbox-error-390-dark.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-97 sync issues inbox › SS-PLAT-97: loading, empty, error with Try again, and forbidden [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:14.150Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-97",
+      "file": ".agent/evidence/T-0092/20261130-163816-SS-PLAT-97-inbox-forbidden-1440.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-97 sync issues inbox › SS-PLAT-97: loading, empty, error with Try again, and forbidden [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:16.103Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-97",
+      "file": ".agent/evidence/T-0092/20261130-163817-SS-PLAT-97-inbox-forbidden-390.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-97 sync issues inbox › SS-PLAT-97: loading, empty, error with Try again, and forbidden [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:17.807Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-99",
+      "file": ".agent/evidence/T-0092/20261130-163820-SS-PLAT-99-actions-disabled-auditor-1440.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-99 retry and ignore › SS-PLAT-99: an Auditor sees the actions disabled with the reason @ 1440 [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:20.082Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-98",
+      "file": ".agent/evidence/T-0092/20261130-163821-SS-PLAT-98-issue-detail-1440.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-98 one sync issue › SS-PLAT-98: error in plain words, payload reference and attempts @ 1440 [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:21.095Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-99",
+      "file": ".agent/evidence/T-0092/20261130-163822-SS-PLAT-99-actions-disabled-auditor-390.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-99 retry and ignore › SS-PLAT-99: an Auditor sees the actions disabled with the reason @ 390 [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:22.584Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-98",
+      "file": ".agent/evidence/T-0092/20261130-163823-SS-PLAT-98-issue-detail-390.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-98 one sync issue › SS-PLAT-98: error in plain words, payload reference and attempts @ 390 [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:23.537Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-98",
+      "file": ".agent/evidence/T-0092/20261130-163826-SS-PLAT-98-issue-record-refused-1440-dark.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-98 one sync issue › SS-PLAT-98: a refused record names the Salesforce code; an unknown id is not found [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:26.028Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-98",
+      "file": ".agent/evidence/T-0092/20261130-163827-SS-PLAT-98-issue-not-found-390.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-98 one sync issue › SS-PLAT-98: a refused record names the Salesforce code; an unknown id is not found [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:27.736Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-99",
+      "file": ".agent/evidence/T-0092/20261130-163824-SS-PLAT-99-ignored-issue-actions-390.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-99 retry and ignore › SS-PLAT-99: status decides the actions; refusals in plain words; step-up [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:24.889Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-99",
+      "file": ".agent/evidence/T-0092/20261130-163827-SS-PLAT-99-fixed-issue-1440.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-99 retry and ignore › SS-PLAT-99: status decides the actions; refusals in plain words; step-up [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:27.045Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-99",
+      "file": ".agent/evidence/T-0092/20261130-163829-SS-PLAT-99-retry-queue-down-1440.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-99 retry and ignore › SS-PLAT-99: status decides the actions; refusals in plain words; step-up [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:29.143Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-99",
+      "file": ".agent/evidence/T-0092/20261130-163831-SS-PLAT-99-ignore-conflict-reloaded-1440.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-99 retry and ignore › SS-PLAT-99: status decides the actions; refusals in plain words; step-up [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:31.404Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-99",
+      "file": ".agent/evidence/T-0092/20261130-163832-SS-PLAT-99-step-up-redirect-1440.png",
+      "test": "web/sync-issues.spec.ts › SS-PLAT-99 retry and ignore › SS-PLAT-99: status decides the actions; refusals in plain words; step-up [T-0092]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:32.765Z",
+      "result": "passed"
     }
   ]
 }

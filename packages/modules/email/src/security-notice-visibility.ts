@@ -1,5 +1,6 @@
 /**
- * Undeliverable security notices (T-0219, ADR-0127, RQ-0209).
+ * Undeliverable security notices (T-0219, ADR-0127, RQ-0209) and the failing-notices count
+ * (T-0220).
  *
  * A security notice with nobody on record to receive it is written as `no_recipient` (0025:
  * a supplier without a remittance contact; 0072: no active Owner or Finance Admin) and is never
@@ -77,4 +78,18 @@ export async function listNoRecipientSecurityNotices(
     changeId: r.change_id,
     salesforceAccountUrl: r.salesforce_account_url,
   }));
+}
+
+/**
+ * How many of the tenant's notices are failing (T-0220, ADR-0127): `failed` rows of both notice
+ * tables. Cheap enough for every `GET /auth/me`: the partial indexes
+ * `*_notice_pending_idx (tenant_id, created_at) WHERE status IN ('pending', 'failed')` hold only
+ * undelivered notices. No-recipient notices are not counted: they never resolve (RQ-0209 Q4).
+ */
+export async function countFailingSecurityNotices(trx: Trx): Promise<number> {
+  const { rows } = await sql<{ n: number }>`
+    SELECT ((SELECT count(*) FROM app.remittance_account_notice WHERE status = 'failed')
+          + (SELECT count(*) FROM app.bank_detail_change_notice WHERE status = 'failed'))::int AS n
+  `.execute(trx);
+  return rows[0]?.n ?? 0;
 }

@@ -1,14 +1,16 @@
 /**
- * Undeliverable security notices (T-0219, ADR-0127, RQ-0209) against a real PostgreSQL as
- * lf_app. The notices are written by the real approving transactions (0072 remittance account
- * changes, 0025 supplier bank-detail changes) and fail through the real dispatcher (T-0197) with
- * a refusing sender. The superuser only seeds sessions and the Salesforce connection, and
- * inspects.
+ * Undeliverable security notices and the failing-notices count (T-0219, T-0220, ADR-0127,
+ * RQ-0209) against a real PostgreSQL as lf_app. The notices are written by the real approving
+ * transactions (0072 remittance account changes, 0025 supplier bank-detail changes) and fail
+ * through the real dispatcher (T-0197) with a refusing sender. The superuser only seeds sessions
+ * and the Salesforce connection, and inspects.
  *
  * SS-PLAT-242 (db) — `listNoRecipientSecurityNotices` lists the tenant's no-recipient notices of
  *   both kinds, newest first, with what they are about, the account's last 3 digits, the change
  *   id and, for a supplier linked to Salesforce, the link to its Account (where contacts live);
  *   sent, pending and failed notices are not in it; another tenant lists none.
+ * SS-PLAT-244 (db) — `countFailingSecurityNotices` counts the tenant's failed notices only (never
+ *   pending, sent or no-recipient ones); another tenant counts zero.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { approveRemittanceAccountChange, requestRemittanceAccountChange } from '@ledgerforce/ar';
@@ -25,7 +27,10 @@ import { LocalKeyringKms } from '@ledgerforce/shared/crypto';
 import type { Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dispatchSecurityNotices } from './security-notice-email.ts';
-import { listNoRecipientSecurityNotices } from './security-notice-visibility.ts';
+import {
+  countFailingSecurityNotices,
+  listNoRecipientSecurityNotices,
+} from './security-notice-visibility.ts';
 import type { EmailMessage, EmailSender } from './sender.ts';
 
 type Trx = Transaction<Database>;
@@ -270,5 +275,29 @@ describe('SS-PLAT-242: no-recipient security notices are listed in their tenant'
 
   it('SS-PLAT-242 another tenant lists none [T-0219]', async () => {
     expect(await withTenant(f.db, OTHER, (trx) => listNoRecipientSecurityNotices(trx))).toEqual([]);
+  });
+});
+
+describe('SS-PLAT-244: failing security notices are counted cheaply, per tenant', () => {
+  it('SS-PLAT-244 counts failed notices of both kinds only [T-0220]', async () => {
+    const { rows } = await f.admin.query<{ status: string; n: number }>(
+      `SELECT status, count(*)::int AS n FROM (
+         SELECT status FROM app.remittance_account_notice WHERE tenant_id = $1
+         UNION ALL SELECT status FROM app.bank_detail_change_notice WHERE tenant_id = $1) s
+        GROUP BY status ORDER BY status`,
+      [TENANT],
+    );
+    // The fixture really has every status, so the count below proves what it leaves out.
+    expect(rows).toEqual([
+      { status: 'failed', n: 2 },
+      { status: 'no_recipient', n: 3 },
+      { status: 'pending', n: 1 },
+      { status: 'sent', n: 1 },
+    ]);
+    expect(await f.inTenant((trx) => countFailingSecurityNotices(trx))).toBe(2);
+  });
+
+  it('SS-PLAT-244 another tenant counts zero [T-0220]', async () => {
+    expect(await withTenant(f.db, OTHER, (trx) => countFailingSecurityNotices(trx))).toBe(0);
   });
 });

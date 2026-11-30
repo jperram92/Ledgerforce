@@ -1,0 +1,18 @@
+
+Running 14 tests using 2 workers
+
+[1/14] [chromium] › tests/e2e/web/security-notices.spec.ts:272:5 › SS-PLAT-161 failed security notices › SS-PLAT-161: the Owner opens the failed notices from Settings @ 1440 [T-0209]
+[2/14] [chromium] › tests/e2e/web/security-notices.spec.ts:402:5 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 390 [T-0219]
+[3/14] [chromium] › tests/e2e/web/security-notices.spec.ts:272:5 › SS-PLAT-161 failed security notices › SS-PLAT-161: the Owner opens the failed notices from Settings @ 390 [T-0209]
+[4/14] [chromium] › tests/e2e/web/security-notices.spec.ts:448:3 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: with nothing failing, the Auditor still sees the notices not sent; the Accountant sees neither [T-0219]
+[5/14] [chromium] › tests/e2e/web/security-notices.spec.ts:301:3 › SS-PLAT-161 failed security notices › SS-PLAT-161: a Finance Admin retries one notice now by keyboard [T-0209]
+[6/14] [chromium] › tests/e2e/web/security-notices.spec.ts:469:3 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the notices not sent fail to load on their own; the failed list stays [T-0219]
+[7/14] [chromium] › tests/e2e/web/security-notices.spec.ts:334:3 › SS-PLAT-161 failed security notices › SS-PLAT-161: a refused retry is explained next to the list [T-0209]
+[8/14] [chromium] › tests/e2e/web/security-notices.spec.ts:493:5 › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 1440 [T-0220]
+[9/14] [chromium] › tests/e2e/web/security-notices.spec.ts:351:3 › SS-PLAT-161 failed security notices › SS-PLAT-161: the Auditor sees the list without the retry action [T-0209]
+[10/14] [chromium] › tests/e2e/web/security-notices.spec.ts:493:5 › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 390 [T-0220]
+[11/14] [chromium] › tests/e2e/web/security-notices.spec.ts:369:3 › SS-PLAT-161 failed security notices › SS-PLAT-161: an Accountant is refused; empty and error states [T-0209]
+[12/14] [chromium] › tests/e2e/web/security-notices.spec.ts:513:3 › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: one failing notice, on another page, for the Auditor, by keyboard [T-0220]
+[13/14] [chromium] › tests/e2e/web/security-notices.spec.ts:535:3 › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: no alert at zero, and none for the Accountant [T-0220]
+[14/14] [chromium] › tests/e2e/web/security-notices.spec.ts:402:5 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 1440 [T-0219]
+  14 passed (29.6s)
