@@ -34,8 +34,10 @@ const CLASS_TEXT: Record<string, string> = {
     'The saved password can no longer be read on this server. Enter it again or reconnect.',
   token_rotation_failed:
     'The provider issued a new sign-in, but LedgerForce could not store it. Test the connection again; if it keeps failing, reconnect.',
+  // A typed localhost, non-public IP address or other port; a name that resolves into a private
+  // network is reported as connect_failed instead (r13 F4, T-0251).
   host_not_allowed:
-    'This server name points into a private or internal network, which LedgerForce does not connect to. Use the mail server’s public name.',
+    'LedgerForce connects only to a mail server’s public address on port 993, not to localhost or a private or internal network address. Save the mail server’s public name.',
 };
 
 export const needsReconnect = (m: BillsMailbox): boolean =>

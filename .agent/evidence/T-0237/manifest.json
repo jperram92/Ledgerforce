@@ -667,6 +667,114 @@
       "provider": "unknown",
       "timestamp": "2026-11-29T11:04:10.212Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261130-011517-SS-PLAT-209-mailbox-empty-1440.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 1440 [T-0237]",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:15:17.857Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261130-011520-SS-PLAT-209-mailbox-password-tested-1440.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 1440 [T-0237]",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:15:20.319Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261130-011518-SS-PLAT-209-mailbox-oauth-connected-390.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 390 [T-0237]",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:15:18.950Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261130-011521-SS-PLAT-209-mailbox-oauth-reconnect-390.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 390 [T-0237]",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:15:21.768Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261130-011525-SS-PLAT-209-mailbox-oauth-declined-390.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 390 [T-0237]",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:15:25.160Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261130-011528-SS-PLAT-209-mailbox-read-only-390.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: an Accountant sees the bills mailbox read-only with the address masked @ 390 [T-0237]",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:15:28.068Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261130-011526-SS-PLAT-209-mailbox-oauth-connected-1440.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 1440 [T-0237]",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:15:26.111Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261130-011528-SS-PLAT-209-mailbox-oauth-reconnect-1440.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 1440 [T-0237]",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:15:28.678Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261130-011531-SS-PLAT-209-mailbox-oauth-declined-1440.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 1440 [T-0237]",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:15:31.353Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261130-011534-SS-PLAT-209-mailbox-read-only-1440.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: an Accountant sees the bills mailbox read-only with the address masked @ 1440 [T-0237]",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:15:34.885Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261130-011537-SS-PLAT-209-mailbox-empty-390.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 390 [T-0237]",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:15:37.388Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-209",
+      "file": ".agent/evidence/T-0237/20261130-011539-SS-PLAT-209-mailbox-password-tested-390.png",
+      "test": "web/settings-bills-mailbox.spec.ts › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 390 [T-0237]",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:15:39.388Z",
+      "result": "passed"
     }
   ]
 }

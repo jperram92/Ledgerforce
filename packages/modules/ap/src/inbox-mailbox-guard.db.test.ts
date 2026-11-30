@@ -2,9 +2,9 @@
  * SS-PLAT-207 — the poller is guarded too (T-0237 security review r13 F2, ADR-0111 addendum,
  * DL-0998): without an injected connector, pollBillsMailbox connects through the destination
  * guard. A stored loopback / localhost host (rows saved before the API's host check, or through
- * the module directly) is refused before any socket opens and recorded as the existing class
- * connect_failed (T-0251 adds a stored host_not_allowed); the cursor does not move. Real
- * PostgreSQL as lf_app.
+ * the module directly) is refused before any socket opens and recorded as host_not_allowed (T-0251,
+ * migration 0090, DL-1071; until then the DL-0998 stop-gap stored connect_failed); the cursor
+ * does not move. Real PostgreSQL as lf_app.
  */
 import { createServer, type Server } from 'node:net';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
@@ -36,7 +36,7 @@ afterAll(async () => {
 
 describe('SS-PLAT-207: the poller connects only through the destination guard', () => {
   it.each(['127.0.0.1', 'localhost'])(
-    'SS-PLAT-207 a stored %s host is refused before connecting and recorded as connect_failed',
+    'SS-PLAT-207 a stored %s host is refused before connecting and recorded as host_not_allowed',
     async (host) => {
       const port = (listener.address() as { port: number }).port;
       const id = await f.inTenant((trx) =>
@@ -48,12 +48,12 @@ describe('SS-PLAT-207: the poller connects only through the destination guard', 
         }),
       );
       const r = await pollBillsMailbox(f.db, { kms }, { tenantId: f.tenantId, mailboxId: id });
-      expect(r).toMatchObject({ status: 'failed', error: 'connect_failed', ingested: 0 });
+      expect(r).toMatchObject({ status: 'failed', error: 'host_not_allowed', ingested: 0 });
       expect(connections).toBe(0);
       const row = (await f.inTenant((trx) => listBillsMailboxes(trx, f.companyId))).find(
         (m) => m.id === id,
       );
-      expect(row).toMatchObject({ lastError: 'connect_failed', lastUid: 0 });
+      expect(row).toMatchObject({ lastError: 'host_not_allowed', lastUid: 0 });
     },
   );
 });

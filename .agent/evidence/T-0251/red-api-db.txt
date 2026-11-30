@@ -1,0 +1,55 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-T0251
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:41445
+ ❯ |api-db| apps/api/src/ap/bills-mailbox.db.test.ts (18 tests | 2 failed) 4678ms
+     × SS-PLAT-219 a private IP literal saved while the install switch was on is shown as host_not_allowed after the poll 39ms
+     × SS-PLAT-220 a name resolving into the private network is shown as connect_failed, without its address 112ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-219/220: the settings show what the poller recorded (T-0251) > SS-PLAT-219 a private IP literal saved while the install switch was on is shown as host_not_allowed after the poll
+AssertionError: expected { …(7) } to match object { status: 'failed', …(1) }
+(5 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "error": "host_not_allowed",
++   "error": "connect_failed",
+    "status": "failed",
+  }
+
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:648:32
+    646|     });
+    647|     expect(literal.status).toBe(201);
+    648|     expect(await pollActive()).toMatchObject({ status: 'failed', error…
+       |                                ^
+    649|     expect(transportCalls).toEqual([]);
+    650|     const { active } = await shown();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-219/220: the settings show what the poller recorded (T-0251) > SS-PLAT-220 a name resolving into the private network is shown as connect_failed, without its address
+AssertionError: expected '{"company_id":"01a22a03-89e5-79b0-ac4…' not to contain '10.0.0.5'
+
+Expected: "10.0.0.5"
+Received: "{"company_id":"01a22a03-89e5-79b0-ac41-865468d46b2e","mailboxes":[{"id":"9c7e2d9d-a79e-45f2-b169-df27a26fe817","auth_method":"password","provider":null,"host":"intranet.harbour.example","port":993,"username":"bills@harbour.example","folder":"INBOX","status":"active","last_polled_at":"2026-11-30T01:13:27.884Z","last_error":"connect_failed","secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:27.876Z"},{"id":"bf8b2e99-703e-469d-b490-3f7efbae3048","auth_method":"password","provider":null,"host":"10.0.0.6","port":993,"username":"bills@harbour.example","folder":"INBOX","status":"superseded","last_polled_at":"2026-11-30T01:13:27.842Z","last_error":"connect_failed","secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:27.829Z"},{"id":"136293e6-ee94-4318-aa1b-62084100f817","auth_method":"password","provider":null,"host":"imap.harbour.example","port":993,"username":"bills@harbour.example","folder":"INBOX","status":"superseded","last_polled_at":null,"last_error":null,"secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:27.810Z"},{"id":"14a15216-3155-4cad-9886-8c98542efe3b","auth_method":"password","provider":null,"host":"imap.harbour.example","port":993,"username":"bills@harbour.example","folder":"INBOX","status":"superseded","last_polled_at":null,"last_error":null,"secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:27.797Z"},{"id":"9acf7b7e-b617-4821-94fb-34858424e2e1","auth_method":"password","provider":null,"host":"imap.harbour.example","port":993,"username":"bills@harbour.example","folder":"INBOX","status":"superseded","last_polled_at":null,"last_error":null,"secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:27.784Z"},{"id":"e05fa895-693a-40c0-8c9e-c443c4d5e472","auth_method":"password","provider":null,"host":"imap.harbour.example","port":993,"username":"bills@harbour.example","folder":"INBOX","status":"superseded","last_polled_at":null,"last_error":null,"secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:27.759Z"},{"id":"5b35a1da-c87f-46b3-90ab-828bb1e601e4","auth_method":"password","provider":null,"host":"imap.harbour.example","port":993,"username":"bills@harbour.example","folder":"INBOX","status":"superseded","last_polled_at":null,"last_error":null,"secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:27.747Z"},{"id":"e512483e-2ad0-412d-a678-96cf1c306bd4","auth_method":"password","provider":null,"host":"imap.harbour.example","port":993,"username":"bills@harbour.example","folder":"INBOX","status":"superseded","last_polled_at":null,"last_error":null,"secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:27.739Z"},{"id":"74bf982f-bfba-450d-a006-e05a72211538","auth_method":"password","provider":null,"host":"imap.harbour.example","port":993,"username":"bills@harbour.example","folder":"INBOX","status":"superseded","last_polled_at":null,"last_error":null,"secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:26.009Z"},{"id":"561a3bba-a373-41e8-8f18-b928fe56c0ed","auth_method":"oauth2","provider":"microsoft","host":"outlook.office365.com","port":993,"username":"bills@harbour.example","folder":"INBOX","status":"disabled","last_polled_at":null,"last_error":null,"secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:25.953Z"},{"id":"ede67db1-5ea4-4990-b542-606bfbb928a6","auth_method":"password","provider":null,"host":"imap.harbour.example","port":993,"username":"bills@harbour.example","folder":"INBOX","status":"superseded","last_polled_at":null,"last_error":null,"secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:25.943Z"},{"id":"169db1ec-794a-41ba-98a8-fddca48a78e9","auth_method":"password","provider":null,"host":"10.0.0.5","port":993,"username":"bills@harbour.example","folder":"INBOX","status":"superseded","last_polled_at":null,"last_error":null,"secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:25.933Z"},{"id":"4b04a0fd-bdd4-431c-a878-c00323b461d2","auth_method":"password","provider":null,"host":"intranet.harbour.example","port":993,"username":"bills@harbour.example","folder":"INBOX","status":"superseded","last_polled_at":null,"last_error":null,"secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:25.888Z"},{"id":"5aca3da5-a8f7-49a0-b44f-2d20350ece9d","auth_method":"password","provider":null,"host":"imap.harbour.example","port":993,"username":"bills@harbour.example","folder":"INBOX","status":"superseded","last_polled_at":null,"last_error":null,"secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:25.881Z"},{"id":"d2eef0f1-b038-41be-9b23-ae0099fac9e9","auth_method":"password","provider":null,"host":"imap.harbour.example","port":993,"username":"bills@harbour.example","folder":"Nope","status":"superseded","last_polled_at":null,"last_error":null,"secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:25.862Z"},{"id":"c01465c5-94b2-488d-9284-d27a8adc1284","auth_method":"password","provider":null,"host":"imap.harbour.example","port":993,"username":"bills@harbour.example","folder":"INBOX","status":"superseded","last_polled_at":null,"last_error":null,"secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:25.849Z"},{"id":"228fd07d-b7ba-4cbc-bf1b-89681a7b40b5","auth_method":"password","provider":null,"host":"imap.harbour.example","port":993,"username":"bills@harbour.example","folder":"INBOX","status":"superseded","last_polled_at":null,"last_error":null,"secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:25.765Z"},{"id":"3aeb662a-d42a-4ddf-87ab-94f3766d0982","auth_method":"password","provider":null,"host":"imap.harbour.example","port":993,"username":"bills@harbour.example","folder":"INBOX","status":"superseded","last_polled_at":null,"last_error":null,"secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:25.735Z"},{"id":"46571e34-8860-47fb-8814-e45e60ea95aa","auth_method":"password","provider":null,"host":"imap.harbour.example","port":993,"username":"bills@harbour.example","folder":"Bills","status":"superseded","last_polled_at":null,"last_error":null,"secret_rotation_failed_at":null,"created_at":"2026-11-30T01:13:25.647Z"}],"inbound_address":null,"inbound_configured":true,"oauth_providers":["microsoft"],"kms_configured":true,"allow_private_hosts":false}"
+
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:660:24
+    658|     const { r, active } = await shown();
+    659|     expect(active).toMatchObject({ last_error: 'connect_failed' });
+    660|     expect(r.text).not.toContain('10.0.0.5');
+       |                        ^
+    661|     expect(r.text).not.toContain('host_refused');
+    662|     expect((await save({ host: 'imap.harbour.example' })).status).toBe…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 16 passed (18)
+   Start at  01:13:18
+   Duration  10.13s (transform 2.88s, setup 0ms, import 4.38s, tests 4.68s, environment 0ms)
+

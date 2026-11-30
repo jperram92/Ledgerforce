@@ -5381,3 +5381,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: found while fixing review r14 M1 (same root cause, money-out path).
 - Alternatives: fix in this branch (rejected: scope, and it changes the send/cancel interplay reviewed in r10).
 - ADR: none · Status: accepted
+
+### DL-1070 — A poll refused by the destination guard is stored in a new column host_refused_at (migration 0090)
+- Date: 2026-11-30 · By: claude · Task: T-0251 · Category: data
+- Decision: Migration 0090 adds `app.bill_inbox_mailbox.host_refused_at timestamptz`, a CHECK `host_refused_at IS NULL OR last_error IS NULL`, and `GRANT UPDATE (host_refused_at)` to lf_app. The poller sets it (last_error NULL) when `guardedImapConnector` refuses outright and clears it on any other outcome, including the token-rotation failure. The module view reports `lastError = last_error ?? 'host_not_allowed'`. The card's wording "add a new constraint" cannot widen a CHECK (all CHECKs must pass), so the state gets its own column, as `secret_rotation_failed_at` did in 0086.
+- Why: AC-1/AC-2. The 0074 last_error CHECK cannot be widened without DROP CONSTRAINT, which the runner refuses.
+- Alternatives: a new `poll_error` column replacing last_error (no backfill possible under FORCE RLS; two columns to coalesce); a lookup table + FK (more extensible, too much scope for one class; preferred if a further class is ever needed); keep connect_failed (misleads the administrator).
+- ADR: ADR-0117 · Status: accepted
+
+### DL-1071 — host_not_allowed is stored only for a refused literal, localhost or port; internal names stay connect_failed
+- Date: 2026-11-30 · By: claude · Task: T-0251 · Category: security
+- Decision: The card's AC-2 ("a host that resolves to a private address records host_not_allowed") is applied as narrowed by DL-1015 (r13 F4): only `MailboxDestinationError` (stored non-public IP literal, localhost, port ≠ 993) is recorded as host_not_allowed. A name with any non-public address keeps answering `connect_failed`, the same as NXDOMAIN, in the poll result, the stored row, the module view and the API. Tests SS-PLAT-220 (module and API) pin this. The SS-PLAT-207 poller test now expects host_not_allowed for its stored 127.0.0.1/localhost rows. It was written for the DL-0998 stop-gap, and its assertions (class, cursor, zero connections) stay as strict.
+- Why: keeps the internal-name oracle closed while showing administrators the real reason for values they typed themselves (no information they do not already have).
+- Alternatives: record host_not_allowed for private-resolving names too, as the card first said (rejected: reopens F4).
+- ADR: ADR-0117; ADR-0111 addendum (unchanged) · Status: accepted
+
+### DL-1072 — The host_not_allowed text covers port 993 and literals; used for poll status and Test result
+- Date: 2026-11-30 · By: claude · Task: T-0251 · Category: ui
+- Decision: The shared Settings text for host_not_allowed now says "LedgerForce connects only to a mail server's public address on port 993, not to localhost or a private or internal network address. Save the mail server's public name." It is shown after "Not working since the check on …" as the poll status (AC-4) and after a Test. The old text ("This server name points into a private or internal network") described a case that is now connect_failed (DL-1015) and did not mention the port. New SS ids SS-PLAT-218..220. RQ-0199 and cards T-0267/T-0268 are unused.
+- Why: AC-4. Plain words that tell the administrator what to do.
+- Alternatives: a separate poll-only text (rejected: the two cases are the same refusal).
+- ADR: ADR-0117 · Status: accepted
