@@ -5905,3 +5905,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the SS-PLAT-253 property found it (counterexample price 0.01, credit 0.01; `.agent/evidence/T-0283/counterexample-property-zero-gst.txt`). A Div 19 adjustment is an amount of GST; with none there is nothing to report at 1B, and GP-058 codes only "the adjusted GST". 1A − 1B is unaffected. The property now states the rule for both cases (no assertion removed).
 - Alternatives: code GST-ADJ with tax 0.00 (rejected: G1 would silently keep a reduced sale, and no adjustment exists to report).
 - ADR: ADR-0124 · Status: accepted
+
+### DL-1224 — T-0283 accounting review: pass with majors; M1 and minors carded (T-0301, T-0298, T-0299)
+- Date: 2026-11-30 · By: claude · Task: T-0283 · Category: accounting
+- Decision: The independent AI accounting review re-derived GP-058a–d exactly (1A − 1B identical under both settings), confirmed coding both base and GST lines GST-ADJ, the earlier-BAS-period rule, no cash-basis effect, DL-1207 and no double count with presentBas. M1 (a credit note on a GP-045 final invoice dated by the invoice, not the contract's attribution) and minors 1, 2, 6 go to T-0301 with a candidate golden GP-058e; minors 3–4 to T-0298; minor 5 and G18 worksheet amounts to T-0299.
+- Why: no blocker; M1 changes the reported period, not the payable, and needs a new golden.
+- Alternatives: fix inside T-0283 (rejected: merged, awaiting cross-review; the golden needs its own research note).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1225 — "Earlier BAS period" is the intended test for GST-ADJ, not "earlier lodged period"
+- Date: 2026-11-30 · By: claude · Task: T-0283 · Category: accounting
+- Decision: Keep DL-1203's rule; ADR-0124's "Bad" consequence is reworded in T-0301. An adjustment follows attribution, not lodgement (reviewer's inference; GST Act Div 19 unread here).
+- Why: the reviewer judged it the better legal test.
+- Alternatives: track lodgement dates (rejected: no lodgement record; attribution is the legal anchor).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1226 — ato_adjustment is accruals-only in the interface; changes take effect from a BAS period start (planned, T-0298)
+- Date: 2026-11-30 · By: claude · Task: T-0298 · Category: accounting
+- Decision: The settings screen shows `ato_adjustment` only for accruals and refuses mid-period changes.
+- Why: on cash it is silently ignored; a mid-quarter change mixes presentations in one BAS.
+- Alternatives: allow and warn (rejected: silent mixing is hard to audit).
+- ADR: ADR-0124 · Status: accepted
