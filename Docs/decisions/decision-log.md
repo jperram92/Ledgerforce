@@ -5521,3 +5521,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: review r15 L3, I1.
 - Alternatives: none.
 - ADR: ADR-0119 (addendum) · Status: accepted
+
+### DL-1065 — Security re-review r15: T-0265 fixes pass; ADR-0119 review condition met
+- Date: 2026-11-30 · By: claude · Task: T-0265 · Category: security
+- Decision: The re-review passed all six T-0265 findings: the commit point is opt-in via @CommitPoint with a startup check (prototype chain included) and a pinned allow-list; commitAndContinue is one batch with an anchored UUID check (no injection path); savepoints are tracked for every savepoint style in the code base; audit rows mark commit points; the limit table fails closed. Three info items (refuse @All, single controller list, discard a connection after a tenant leak) are noted on the T-0265 card for a later card. ADR-0119's independent-review condition (DL-0691) is met.
+- Why: closes the r15 M1.
+- Alternatives: none.
+- ADR: ADR-0119 · Status: accepted
