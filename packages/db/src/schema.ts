@@ -703,6 +703,23 @@ export interface SingleSupplyAttributionRenewalTable {
   created_at: Timestamp;
 }
 
+/** T-0232 (0093, ADR-0125): a contract variation dated at agreement (GP-057). Immutable. */
+export interface SingleSupplyVariationTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  contract_id: string;
+  variation_date: ColumnType<Date, string, never>;
+  varied_net: Numeric;
+  change_net: Numeric;
+  change_tax: Numeric;
+  entry_id: string | null;
+  reason: string;
+  idempotency_key: string;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+
 export interface SalesInvoiceDepositTable {
   tenant_id: TenantId;
   company_id: string;
@@ -1742,6 +1759,7 @@ export interface Database {
   'app.single_supply_refund': SingleSupplyRefundTable;
   'app.single_supply_receipt_reversal': SingleSupplyReceiptReversalTable;
   'app.single_supply_attribution_renewal': SingleSupplyAttributionRenewalTable;
+  'app.single_supply_variation': SingleSupplyVariationTable;
   'app.credit_note_line': CreditNoteLineTable;
   'app.billing_format': BillingFormatTable;
   'app.email_delivery': EmailDeliveryTable;

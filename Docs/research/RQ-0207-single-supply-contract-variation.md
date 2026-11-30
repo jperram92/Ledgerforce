@@ -130,8 +130,9 @@ Decrease: source `ar.credit_note` — the adjustment-note document, as 44a/c. A 
 tenant-owned table `app.single_supply_variation` (migration 0093) holds one row per variation:
 date, signed net change, signed GST posted (0 when no journal), entry (NULL when no journal),
 reason, idempotency key, creator; RLS ENABLE + FORCE, lf_app SELECT/INSERT only, UPDATE/DELETE
-raise, CHECKs for whole cents, non-zero change, sign of GST = sign of change, entry present iff GST
-posted. The contract view derives the varied totals from it.
+raise, CHECKs for whole cents, non-zero change, sign of GST = sign of change, an entry
+whenever GST is posted (a change whose GST rounds to 0.00 on an attributed contract still posts
+its coded line on CUSTOMER_PREPAYMENTS so G1 carries it, and keeps its entry). The contract view derives the varied totals from it.
 
 **Q9 — primary law.** Not readable (S8): s 29-20, s 19-10, s 29-80, AASB 15 remain unread from this
 environment; the findings rely on the review's ATO extracts (S2) and the Approved goldens' own

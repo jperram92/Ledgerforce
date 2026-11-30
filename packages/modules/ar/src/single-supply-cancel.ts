@@ -4,7 +4,7 @@
  *
  * cancelSingleSupply — cancels an open contract on a date the user states, with the refund
  * decision (`agreed` | `undecided`; `forfeited` is refused FORFEITURE_NOT_SUPPORTED) and a reason.
- * With N the known net, T the attributed GST, Rn/Rt/Rg the net/GST/gross received and U the
+ * With N the known net and T the attributed GST (both including recorded variations, T-0232), Rn/Rt/Rg the net/GST/gross received and U the
  * contract's unbilled GST balance (T − Rt):
  *  - accruals, refund agreed (GP-044a, source ar_credit_note): Dr CUSTOMER_PREPAYMENTS coded N
  *    (tax T) / Dr GST collected T / Cr CUSTOMER_PREPAYMENTS uncoded (N − Rn) / Cr
@@ -210,6 +210,12 @@ export async function cancelSingleSupply(
     fail(
       'INVALID_SINGLE_SUPPLY',
       `the cancellation is dated on or after the contract (${k.contractDate}) and its last receipt (${String(last)})`,
+    );
+  }
+  if (k.lastVariationDate && c.cancelDate < k.lastVariationDate) {
+    fail(
+      'INVALID_SINGLE_SUPPLY',
+      `the cancellation is dated on or after the last variation of ${k.reference} (${k.lastVariationDate})`,
     );
   }
   await basisGuard(trx, companyId, k, c.cancelDate);

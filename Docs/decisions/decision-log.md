@@ -5580,7 +5580,7 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 
 ### DL-1154 — Variation source types: increase `ar_prepayment`, decrease `ar_credit_note`; record in app.single_supply_variation (migration 0093)
 - Date: 2026-11-30 · By: claude · Task: T-0232 · Category: architecture
-- Decision: the increase entry is source `ar_prepayment` with the contract as source id (an attribution like 40a, no AR line); the decrease entry is `ar_credit_note` (an adjustment-note document like 44a/c). One immutable row per variation in `app.single_supply_variation` (0093; tenant-owned, RLS ENABLE + FORCE, lf_app SELECT/INSERT, UPDATE/DELETE raise, CHECKs: whole cents, non-zero change, GST sign = change sign, entry present iff GST posted).
+- Decision: the increase entry is source `ar_prepayment` with the contract as source id (an attribution like 40a, no AR line); the decrease entry is `ar_credit_note` (an adjustment-note document like 44a/c). One immutable row per variation in `app.single_supply_variation` (0093; tenant-owned, RLS ENABLE + FORCE, lf_app SELECT/INSERT, UPDATE/DELETE raise, CHECKs: whole cents, non-zero change, GST sign = change sign, an entry whenever GST is posted — a change whose GST rounds to 0.00 on an attributed contract still posts its coded line and keeps its entry).
 - Why: RQ-0207 Q8; existing source types, no engine change.
 - Alternatives: a new source type `ar.contract_variation` (rejected: engine and period-matrix change for no reporting gain).
 - ADR: ADR-0125 · Status: accepted
