@@ -5389,6 +5389,55 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: refuse to start the worker without a key (rejected: every non-Stripe job would stop); a transient failure with backoff (rejected: it never succeeds without the key, it would retry for hours and keep the cancel blocked as "still being sent", and the issue would appear only after the retries ran out); skip the handler and warn (the old behaviour, rejected).
 - ADR: none (no contract or model change; ADR-0083's handler behaves as before with a key) · Status: accepted
 
+### DL-1100 — Payment batch cancellation: deferred commit check plus refusals while a cancellation row exists
+- Date: 2026-11-30 · By: claude · Task: T-0266 · Category: security
+- Decision: Migration 0090 (reserved 0091) adds a deferred constraint trigger requiring a cancellation row's batch to be `cancelled` at commit, and a guard (on the batch UPDATE, release, bank-file and confirmation inserts) refusing release, a bank file or a confirmation while a cancellation row exists. Both review r14 L1 fixes, not one: the deferred check stops the state arising; the guard stops it being used if a superuser or future bug creates it anyway.
+- Why: security review r14 of T-0241 L1 (DL-1061); PostgreSQL constraint triggers fire at commit when `INITIALLY DEFERRED` (same mechanism as the journal balance check, ADR-0004). `SET CONSTRAINTS ... IMMEDIATE` can only make the check earlier, never skip it.
+- Alternatives: only the deferred check (rejected: no second layer); a v4 `CREATE OR REPLACE` of `payment_batch_guard` and the confirmation/bank-file guards (rejected: new triggers are additive and leave reviewed bodies untouched; names sort before the existing guards so these messages come first).
+- ADR: ADR-0116 addendum A · Status: accepted
+
+### DL-1101 — A payment batch row is inserted as draft only
+- Date: 2026-11-30 · By: claude · Task: T-0266 · Category: security
+- Decision: BEFORE INSERT trigger `payment_batch_insert_guard` refuses any status but `draft`, for every role (no other-tenant early return: the status is wrong for any tenant, and RLS still refuses another tenant's row). Checked: `createPaymentBatch` is the only insert in the code (column default `draft`); the cross-tenant generator seeds `draft`; no test or fixture inserts a later status.
+- Why: review r14 I1: lf_app could insert `released` (skipping release SoD rows) or `cancelled` (skipping the cancellation record).
+- Alternatives: a CHECK constraint (rejected: cannot tell INSERT from UPDATE); revoking INSERT (rejected: the module needs it).
+- ADR: ADR-0116 addendum A · Status: accepted
+
+### DL-1102 — T-0266 ids and test-harness change: migration 0091 (local 0090), SS-UC06-16..17, cancellation committed with companions
+- Date: 2026-11-30 · By: claude · Task: T-0266 · Category: process
+- Decision: Migration reserved 0091, numbered 0090 locally (next free after the base's 0089). New scenarios SS-UC06-16 (cancellation commit check and refusals) and SS-UC06-17 (insert as draft). `app.payment_batch_cancellation` joins `COMMIT_WITH_COMPANIONS` in the cross-tenant suite: it is seeded as superuser in replica mode and its INSERT positive control rolls back before the deferred check, exactly as the journal tables. ADR-0116 gets addendum A (also the I4 text note: a paid refund line blocks a cancel). No new card; review L2 was already closed by DL-1061.
+- Why: the generic seeder inserts a cancellation row for a draft batch, which the new deferred check refuses at commit.
+- Alternatives: a seed hook that also cancels the batch (rejected: the guard needs the row first, then the UPDATE, in one transaction, which the generic seeder does not do).
+- ADR: ADR-0116 addendum A · Status: accepted
+
+### DL-1090 — Test connection and save limits are keyed by the verified tenant and the company (T-0265 R1)
+- Date: 2026-11-30 · By: claude · Task: T-0265 · Category: security
+- Decision: `MailboxLimits.hit(kind, tenantId, companyId)` keys its window by the request's verified tenant (`TenantTx.tenantId()`, from the interceptor's claim) and the company, as a JSON tuple; the limit still runs before any work. Supersedes the key part of DL-0999.
+- Why: RQ-0201 Q1 — a manager of another tenant who knew the UUID could use up the company's 6/min; with the tenant in the key it fills only its own bucket and gets 404 at the RLS check.
+- Alternatives: count after the company check (rejected: 404 probes would run uncounted work).
+- ADR: ADR-0119 · Status: accepted
+
+### DL-1091 — One Test connection per tenant at a time (T-0265 R3)
+- Date: 2026-11-30 · By: claude · Task: T-0265 · Category: security
+- Decision: `MailboxLimits.startTest(tenantId)` allows one running Test per tenant (and so per company) and at most 2 per process as before; beyond that 429 `test_in_progress`. The SS-PLAT-207 parallel stalled-server test now sends Tests from two tenants and expects one per tenant.
+- Why: RQ-0201 Q3 — a tenant with two companies could hold the whole process cap; an operator action needs no parallelism within one tenant.
+- Alternatives: a per-tenant cap of 2 with a larger process cap (rejected: more idle connections for no use).
+- ADR: ADR-0119 · Status: accepted
+
+### DL-1092 — Request commit point `TenantTx.commit(audit)` on the request's own connection
+- Date: 2026-11-30 · By: claude · Task: T-0265 · Category: security
+- Decision: TenantInterceptor offers mutating routes without `@SoD` a commit point: audit row for the committed work, `commitAndContinue` (probe, COMMIT, BEGIN, tenant start on the same connection), then every access check again with the result published. Refused on read-method, `@SoD` and `@OwnTransactions` routes and on an aborted transaction. `@OwnTransactions` stays read-only (ADR-0108).
+- Why: RQ-0201 Q2 — PostgreSQL has no autonomous transaction on one connection; a second connection is the F1 deadlock; a savepoint is not durable; keeping the interceptor in charge keeps central access checks and auditing.
+- Alternatives: `@OwnTransactions` on a POST; an own transaction on a second pooled connection; savepoint only (all rejected, ADR-0119).
+- ADR: ADR-0119 · Status: accepted
+
+### DL-1093 — Test connection commits a re-sealed refresh token before the IMAP part (T-0265 R2)
+- Date: 2026-11-30 · By: claude · Task: T-0265 · Category: security
+- Decision: `testBillsMailbox` takes an optional `commit` hook and calls it once after a successful re-seal and before any IMAP connection; the API passes `TenantTx.commit` with audit `bill_inbox_mailbox` / `{refresh_token_rotated: true}` and re-sets its 90 s idle timeout. The failed re-seal path is unchanged. Scenarios SS-PLAT-221..223 (lead's round-15 range, row C). No migration (reserved none), no new dependency.
+- Why: RQ-0201 Q2; ADR-0105 rule 6 / T-0243 — a rotated token lost to a later failure is replayed at the next refresh.
+- Alternatives: retry the re-seal like the poller (not needed for durability; left as a possible card).
+- ADR: ADR-0119 · Status: accepted
+
 ### DL-1070 — A poll refused by the destination guard is stored in a new column host_refused_at (migration 0091)
 - Date: 2026-11-30 · By: claude · Task: T-0251 · Category: data
 - Decision: Migration 0091 adds `app.bill_inbox_mailbox.host_refused_at timestamptz`, a CHECK `host_refused_at IS NULL OR last_error IS NULL`, and `GRANT UPDATE (host_refused_at)` to lf_app. The poller sets it (last_error NULL) when `guardedImapConnector` refuses outright and clears it on any other outcome, including the token-rotation failure. The module view reports `lastError = last_error ?? 'host_not_allowed'`. The card's wording "add a new constraint" cannot widen a CHECK (all CHECKs must pass), so the state gets its own column, as `secret_rotation_failed_at` did in 0086.

@@ -1,0 +1,16 @@
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+error: terminating connection due to administrator command
+This error originated in "packages/ledger/src/ops/restore-drill.db.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+ Test Files  202 passed (202)
+      Tests  2418 passed (2418)
+   Duration  927.47s (transform 8.13s, setup 0ms, import 165.52s, tests 712.97s, environment 22ms)
+[vitest-pool]: Timeout terminating forks worker for test files /home/user/Ledgerforce/.claude/worktrees/agent-t0266/packages/db/src/testing/start-test-database.db.test.ts.
+exit=1
+--- restore-drill rerun alone (known flake, .agent/evidence/T-0244/flake-restore-drill-57P01.txt):
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+exit=0
+--- focused run (payment-batch-defence, payment-batch-cancel, payment-confirmation):
+ Test Files  3 passed (3)
+      Tests  23 passed (23)
+exit=0

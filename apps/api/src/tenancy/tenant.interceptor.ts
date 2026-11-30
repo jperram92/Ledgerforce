@@ -6,7 +6,7 @@ import {
   type ExecutionContext,
   type NestInterceptor,
 } from '@nestjs/common';
-import { withTenant, type Database } from '@ledgerforce/db';
+import { commitAndContinue, withTenant, type Database } from '@ledgerforce/db';
 import { permissionsOf, rolesRequireMfa, type Permission } from '@ledgerforce/shared/rbac';
 import { subjectTypeOf } from '@ledgerforce/shared/sod';
 import type { Request } from 'express';
@@ -32,7 +32,12 @@ import {
 } from '../authz/permission.decorator.ts';
 import type { Clock } from '../auth/session.service.ts';
 import { ownTransactionsOf } from './own-transactions.decorator.ts';
-import { runInTenantTx, runOutsideTenantTx, type RunAccess } from './tenant-tx.ts';
+import {
+  runInTenantTx,
+  runOutsideTenantTx,
+  type AuditDescription,
+  type RunAccess,
+} from './tenant-tx.ts';
 import { sodOf } from '../sod/sod.decorator.ts';
 import { checkSod, recordSod, SodViolation, type SodCheck } from '../sod/sod.service.ts';
 
@@ -73,6 +78,12 @@ function actorOf(req: Request): { userId: string | null; tokenId: string | null 
   };
 }
 
+/** What a check publishes to the handler (TenantTx.run, TenantTx.commit). */
+const runAccessOf = (a: Authorized, stepUp: number | null): RunAccess => ({
+  access: { userId: a.userId, permissions: a.permissions },
+  stepUpVerified: a.stepUpMet ? stepUp : null,
+});
+
 const routeOf = (req: Request): string =>
   (req.route as { path?: string } | undefined)?.path ?? req.path;
 const ipOf = (req: Request): string | null => (req.ip ? req.ip.replace(/^::ffff:/, '') : null);
@@ -85,7 +96,8 @@ const ipOf = (req: Request): string | null => (req.ip ? req.ip.replace(/^::ffff:
  * user's active role grants; undeclared routes refused) → step-up (ADR-0025: 401
  * step_up_required when the route needs a fresher MFA authentication) → segregation of duties
  * on routes declaring `@SoD` (ADR-0026: 403 sod_violation, or a small-team exception) → handler
- * runs with the transaction in async-local storage → the SoD step (and any exception) is
+ * runs with the transaction in async-local storage (a mutating route without SoD may call the
+ * commit point TenantTx.commit, ADR-0119) → the SoD step (and any exception) is
  * recorded → for a successful mutation, one audit row in the same transaction (design §6.8,
  * SS-PLAT-30) → commit or roll back.
  * Refused or failed requests write no audit row in the request transaction (it never commits);
@@ -123,40 +135,27 @@ export class TenantInterceptor implements NestInterceptor {
           ? this.runOwnTransactions(req, claim.tenantId, authorize, sod !== undefined, stepUp, next)
           : withTenant(this.db, claim.tenantId, async (trx) => {
               const { userId, permissions, stepUpMet, sodCheck } = await authorize(trx);
+              // The commit point (ADR-0119): only on mutating routes without SoD. It audits the
+              // work it makes durable, commits on this same connection, and repeats the checks.
+              const commit =
+                READ_METHODS.has(req.method) || sod !== undefined
+                  ? null
+                  : async (audit: AuditDescription): Promise<RunAccess> => {
+                      await this.writeAudit(trx, req, audit);
+                      await commitAndContinue(trx, claim.tenantId);
+                      return runAccessOf(await authorize(trx), stepUp);
+                    };
               return runInTenantTx(
                 trx,
                 { userId, permissions },
                 async (scope) => {
                   const result = await lastValueFrom(next.handle(), { defaultValue: undefined });
                   if (sodCheck) await recordSod(trx, sodCheck, requestIdOf(req) ?? null);
-                  if (!READ_METHODS.has(req.method)) {
-                    const actor = actorOf(req);
-                    await trx
-                      .insertInto('audit.audit_log')
-                      .values({
-                        actor_type: actor.userId ? 'user' : 'system',
-                        actor_user_id: actor.userId,
-                        api_token_id: actor.tokenId,
-                        action: `${req.method} ${routeOf(req)}`,
-                        entity_type: scope.audit?.entityType ?? 'request',
-                        entity_id: scope.audit?.entityId ?? null,
-                        before:
-                          scope.audit?.before === undefined
-                            ? null
-                            : JSON.stringify(scope.audit.before),
-                        after:
-                          scope.audit?.after === undefined
-                            ? null
-                            : JSON.stringify(scope.audit.after),
-                        ip: ipOf(req),
-                        user_agent: req.headers['user-agent'] ?? null,
-                        request_id: requestIdOf(req) ?? null,
-                      })
-                      .execute();
-                  }
+                  if (!READ_METHODS.has(req.method)) await this.writeAudit(trx, req, scope.audit);
                   return result;
                 },
                 stepUpMet ? stepUp : null,
+                { tenantId: claim.tenantId, commit },
               );
             });
         return from(handled).pipe(
@@ -253,10 +252,7 @@ export class TenantInterceptor implements NestInterceptor {
     if (!READ_METHODS.has(req.method) || hasSod) {
       throw new Error('@OwnTransactions is only for read-method routes without @SoD (ADR-0108)');
     }
-    const found = (a: Authorized): RunAccess => ({
-      access: { userId: a.userId, permissions: a.permissions },
-      stepUpVerified: a.stepUpMet ? stepUp : null,
-    });
+    const found = (a: Authorized): RunAccess => runAccessOf(a, stepUp);
     const first = await withTenant(this.db, tenantId, authorize);
     return runOutsideTenantTx(
       (fn) => withTenant(this.db, tenantId, fn),
@@ -264,6 +260,31 @@ export class TenantInterceptor implements NestInterceptor {
       found(first),
       () => lastValueFrom(next.handle(), { defaultValue: undefined }),
     );
+  }
+
+  /** The request audit row (design §6.8): one per successful mutation, and one per commit point. */
+  private async writeAudit(
+    trx: Transaction<Database>,
+    req: Request,
+    audit: AuditDescription | undefined,
+  ): Promise<void> {
+    const actor = actorOf(req);
+    await trx
+      .insertInto('audit.audit_log')
+      .values({
+        actor_type: actor.userId ? 'user' : 'system',
+        actor_user_id: actor.userId,
+        api_token_id: actor.tokenId,
+        action: `${req.method} ${routeOf(req)}`,
+        entity_type: audit?.entityType ?? 'request',
+        entity_id: audit?.entityId ?? null,
+        before: audit?.before === undefined ? null : JSON.stringify(audit.before),
+        after: audit?.after === undefined ? null : JSON.stringify(audit.after),
+        ip: ipOf(req),
+        user_agent: req.headers['user-agent'] ?? null,
+        request_id: requestIdOf(req) ?? null,
+      })
+      .execute();
   }
 
   /** The request transaction rolled back; the refusal is recorded in its own transaction. */

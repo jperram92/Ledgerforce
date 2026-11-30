@@ -575,6 +575,11 @@ export interface MailboxTestDeps {
   /** How to reach the mailbox; the API passes the destination guard (ADR-0111 rule 2). */
   readonly connector: (m: { host: string; port: number }) => ImapConnector;
   readonly commandTimeoutMs?: number;
+  /**
+   * Makes the request's work so far durable before any IMAP connection (the API passes its
+   * commit point, ADR-0119): called once, right after a rotated refresh token was re-sealed.
+   */
+  readonly commit?: () => Promise<void>;
 }
 
 /**
@@ -586,7 +591,8 @@ export interface MailboxTestDeps {
  * one database connection per Test, never a second one from the pool while the first waits, so
  * parallel Tests cannot exhaust the pool. The caller bounds how many run at once. A failed
  * re-seal is rolled back to a savepoint and flagged (secret_rotation_failed_at), so the request
- * transaction can still commit.
+ * transaction can still commit; a good one is committed through `deps.commit` before the IMAP
+ * part starts (T-0265), so a later failure of the request keeps the new token.
  */
 export async function testBillsMailbox(
   trx: Trx,
@@ -600,10 +606,10 @@ export async function testBillsMailbox(
   const { row, secret } = loaded;
   const access = await accessFor(deps, row, secret, async (token) => {
     await sql`SAVEPOINT bill_inbox_reseal`.execute(trx);
+    let ok: boolean;
     try {
-      const ok = await resealInTx(trx, deps.kms, tenantId, row, token);
+      ok = await resealInTx(trx, deps.kms, tenantId, row, token);
       await sql`RELEASE SAVEPOINT bill_inbox_reseal`.execute(trx);
-      return ok ? 'kept' : 'gone';
     } catch {
       await sql`ROLLBACK TO SAVEPOINT bill_inbox_reseal`.execute(trx);
       await trx
@@ -613,6 +619,10 @@ export async function testBillsMailbox(
         .execute();
       return 'failed';
     }
+    if (!ok) return 'gone';
+    // Durable before the IMAP part: a later failure of the request must not lose it (T-0265).
+    await deps.commit?.();
+    return 'kept';
   });
   if ('gone' in access) return null;
   if ('error' in access) return access.error;

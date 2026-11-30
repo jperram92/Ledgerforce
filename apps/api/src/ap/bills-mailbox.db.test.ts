@@ -52,6 +52,10 @@ let api: Api;
 let lenient: Api;
 let stalled: Api;
 let limited: Api;
+let common: Parameters<typeof createApi>[0];
+/** T-0265: a manager of OTHER_TENANT, its company with an active mailbox, and its session. */
+const INTRUDER = randomUUID();
+let otherTenantCompany = '';
 const tok = recordedTokenFetch();
 const kms = LocalKeyringKms.fromJson(
   JSON.stringify({ active: 'k1', keys: { k1: randomBytes(32).toString('base64') } }),
@@ -231,7 +235,7 @@ beforeAll(async () => {
   await withTenant(f.db, OTHER_TENANT, (trx) =>
     trx.insertInto('app.tenant').values({ id: OTHER_TENANT, name: 'Other Pty Ltd' }).execute(),
   );
-  const common = {
+  common = {
     databaseUrl: f.tdb.url('lf_app'),
     sessions: {},
     kms,
@@ -257,6 +261,38 @@ beforeAll(async () => {
   });
   await login('fa', 30);
   await login('accountant', 1);
+  // T-0265: another tenant with a manager, a company and an active password mailbox.
+  otherTenantCompany = await withTenant(f.db, OTHER_TENANT, async (trx) => {
+    await trx
+      .insertInto('app.app_user')
+      .values({ id: INTRUDER, email: 'manager@other.test', display_name: 'O', status: 'active' })
+      .execute();
+    await trx
+      .insertInto('app.user_role')
+      .values({ user_id: INTRUDER, role: 'finance_admin' })
+      .execute();
+    const c = await trx
+      .insertInto('app.company')
+      .values({ name: 'Other Co Pty Ltd', base_currency: 'AUD' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await saveBillsMailbox(trx, kms, c.id, {
+      host: 'imap.harbour.example',
+      username: 'bills@other-tenant.example',
+      password: PASSWORD,
+    });
+    return c.id;
+  });
+  if (!api.sessions) throw new Error('sessions not configured');
+  cookies.set(
+    'intruder',
+    await api.sessions.create(OTHER_TENANT, {
+      userId: INTRUDER,
+      amr: ['pwd', 'otp'],
+      acr: null,
+      authTime: new Date(Date.now() - 30 * 60 * 1000),
+    }),
+  );
 }, 180_000);
 
 afterAll(async () => {
@@ -528,7 +564,7 @@ describe('SS-PLAT-207: Test connection', () => {
 });
 
 describe('SS-PLAT-207: Test connection cannot freeze the API (security review r13 F1, F6)', () => {
-  it('SS-PLAT-207 twice poolSize parallel Tests on a stalled server: at most 2 run (1 per company), the rest are 429, the API keeps answering', async () => {
+  it('SS-PLAT-207 SS-PLAT-223 twice poolSize parallel Tests on a stalled server from two tenants: at most 2 run (1 per tenant), the rest are 429, the API keeps answering', async () => {
     // Both companies get an active password mailbox on the (stalled) public server.
     await f.inTenant((trx) =>
       saveBillsMailbox(trx, kms, f.companyId, {
@@ -544,10 +580,17 @@ describe('SS-PLAT-207: Test connection cannot freeze the API (security review r1
         password: PASSWORD,
       }),
     );
-    const runs = Array.from({ length: 6 }, (_, i) =>
-      call(stalled, 'POST', `${BASE}/test`, 'fa', {
-        company_id: i % 2 === 0 ? f.companyId : f.otherCompanyId,
-      }),
+    // Three from this tenant (over its two companies) and three from the other tenant.
+    const from = [
+      ['fa', f.companyId],
+      ['intruder', otherTenantCompany],
+      ['fa', f.otherCompanyId],
+      ['intruder', otherTenantCompany],
+      ['fa', f.companyId],
+      ['intruder', otherTenantCompany],
+    ] as const;
+    const runs = from.map(([who, company]) =>
+      call(stalled, 'POST', `${BASE}/test`, who, { company_id: company }),
     );
     await new Promise((r) => setTimeout(r, 300));
     const t0 = Date.now();
@@ -558,6 +601,9 @@ describe('SS-PLAT-207: Test connection cannot freeze the API (security review r1
     expect(Date.now() - t0).toBeLessThan(1_000);
     const done = await Promise.all(runs);
     expect(done.map((r) => r.status).sort()).toEqual([200, 200, 429, 429, 429, 429]);
+    // One Test per tenant ran (T-0265 R3).
+    const ranFor = from.filter((_, i) => done[i]?.status === 200).map(([who]) => who);
+    expect(ranFor.sort()).toEqual(['fa', 'intruder']);
     for (const r of done.filter((x) => x.status === 200)) {
       expect(r.json).toMatchObject({ result: 'timeout' });
     }
@@ -662,6 +708,157 @@ describe('SS-PLAT-219/220: the settings show what the poller recorded (T-0251)',
     expect(r.text).not.toContain('host_refused');
     expect((await save({ host: 'imap.harbour.example' })).status).toBe(201);
   });
+});
+
+describe('SS-PLAT-221 / SS-PLAT-223: Test limits belong to the tenant (T-0265 R1, R3)', () => {
+  let fresh: Api;
+  beforeAll(async () => {
+    // Default limits, fast fake server, a window nobody used yet.
+    fresh = await createApi({
+      ...common,
+      billsMailbox: {
+        lookup: billsMailbox(false).lookup,
+        transport: billsMailbox(false).transport,
+      },
+    });
+  });
+  afterAll(async () => {
+    await (fresh as Api | undefined)?.close();
+  });
+
+  it('SS-PLAT-221 another tenant naming this company cannot use up its Tests or saves: it gets 404 and the owner still gets 200/201', async () => {
+    for (let i = 0; i < 8; i++) {
+      const r = await call(fresh, 'POST', `${BASE}/test`, 'intruder', { company_id: f.companyId });
+      expect([404, 429], `intruder test ${String(i)}`).toContain(r.status);
+    }
+    await stepUp('fa');
+    const intruderSession = cookies.get('intruder')?.split('.')[1] ?? '';
+    await withTenant(
+      f.db,
+      OTHER_TENANT,
+      (trx) =>
+        api.sessions?.reauthenticateInTx(trx, intruderSession, {
+          amr: ['pwd', 'otp'],
+          acr: null,
+          authTime: new Date(),
+        }) ?? Promise.resolve(),
+    );
+    for (let i = 0; i < 8; i++) {
+      const r = await call(fresh, 'PUT', BASE, 'intruder', {
+        company_id: f.companyId,
+        host: 'imap.harbour.example',
+        username: 'x@harbour.example',
+        password: `guess-${String(i)}`,
+      });
+      expect([404, 429], `intruder save ${String(i)}`).toContain(r.status);
+    }
+    const mine = await call(fresh, 'POST', `${BASE}/test`, 'fa', { company_id: f.companyId });
+    // Not 429: the Test ran (its class depends on the password an earlier test saved).
+    expect(mine.status).toBe(200);
+    expect(mine.json).toHaveProperty('result');
+    const put = await call(fresh, 'PUT', BASE, 'fa', {
+      company_id: f.companyId,
+      host: 'imap.harbour.example',
+      username: 'bills@harbour.example',
+      password: PASSWORD,
+    });
+    expect([200, 201]).toContain(put.status);
+  });
+
+  it('SS-PLAT-223 one tenant cannot run two Tests at once, even for two companies; another tenant still can', async () => {
+    let releaseServer!: () => void;
+    const held = new Promise<void>((r) => {
+      releaseServer = r;
+    });
+    let reached!: () => void;
+    const connected = new Promise<void>((r) => {
+      reached = r;
+    });
+    const slow = await createApi({
+      ...common,
+      billsMailbox: {
+        lookup: billsMailbox(false).lookup,
+        limits: { testsPerMinute: 1000 },
+        transport: async () => {
+          reached();
+          await held;
+          return imap.connect();
+        },
+      },
+    });
+    try {
+      const first = call(slow, 'POST', `${BASE}/test`, 'fa', { company_id: f.companyId });
+      await connected;
+      const second = await call(slow, 'POST', `${BASE}/test`, 'fa', {
+        company_id: f.otherCompanyId,
+      });
+      expect(second.status).toBe(429);
+      expect(second.json).toEqual({ error: 'test_in_progress' });
+      releaseServer();
+      expect((await first).status).toBe(200);
+      const other = await call(slow, 'POST', `${BASE}/test`, 'intruder', {
+        company_id: otherTenantCompany,
+      });
+      expect(other.status).toBe(200);
+    } finally {
+      releaseServer();
+      await slow.close();
+    }
+  }, 30_000);
+});
+
+describe('SS-PLAT-222: a rotated refresh token is committed before the IMAP part (T-0265 R2)', () => {
+  it('SS-PLAT-222 the re-seal succeeds and the request then fails (its audit row cannot be written): the new token is kept and audited', async () => {
+    await f.inTenant((trx) =>
+      saveOAuthBillsMailbox(trx, kms, f.companyId, {
+        provider: 'microsoft',
+        username: 'bills@harbour.example',
+        refreshToken: OAUTH_REFRESH,
+      }),
+    );
+    const mailboxId = (
+      await f.admin.query<{ id: string }>(
+        `SELECT id FROM app.bill_inbox_mailbox WHERE company_id = $1 AND status = 'active'`,
+        [f.companyId],
+      )
+    ).rows[0]?.id;
+    // When the IMAP part starts, the request's final audit row is made to fail.
+    let revoked = false;
+    const failing = await createApi({
+      ...common,
+      billsMailbox: {
+        lookup: billsMailbox(false).lookup,
+        limits: { testsPerMinute: 1000 },
+        transport: async (t: { address: string; host: string; port: number }) => {
+          await f.admin.query('REVOKE INSERT ON audit.audit_log FROM lf_app');
+          revoked = true;
+          return billsMailbox(false).transport(t);
+        },
+      },
+    });
+    try {
+      tok.queue('microsoft_refresh');
+      const r = await call(failing, 'POST', `${BASE}/test`, 'fa', { company_id: f.companyId });
+      expect(revoked).toBe(true);
+      expect(r.status).toBe(500);
+    } finally {
+      await f.admin.query('GRANT INSERT ON audit.audit_log TO lf_app');
+      await failing.close();
+    }
+    // The next refresh presents the rotated token, not the one it replaced.
+    tok.queue('microsoft_invalid_grant');
+    const next = await test();
+    expect(next.json).toMatchObject({ result: 'auth_failed' });
+    expect(tok.seen.at(-1)?.form['refresh_token']).toBe(MS_REFRESH_2);
+    const rows = (await audits('POST /setup/bills-mailbox/test')).filter(
+      (a) => a.entity_type === 'bill_inbox_mailbox',
+    );
+    expect(rows.at(-1)).toMatchObject({
+      entity_id: mailboxId,
+      after: { refresh_token_rotated: true },
+    });
+    expect(JSON.stringify(rows)).not.toContain(MS_REFRESH_2);
+  }, 30_000);
 });
 
 describe('SS-PLAT-208: show and rotate the inbound address', () => {
