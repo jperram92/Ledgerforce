@@ -1131,6 +1131,12 @@ export interface TaxSettingsTable {
   effective_from: ColumnType<Date, string, string>;
   gst_basis: 'cash' | 'accrual';
   bas_frequency: 'monthly' | 'quarterly' | 'annual';
+  /** Migration 0095 (T-0283, ADR-0124): BAS presentation of sales adjustments; default net. */
+  credit_note_bas: ColumnType<
+    'net' | 'ato_adjustment',
+    'net' | 'ato_adjustment' | undefined,
+    'net' | 'ato_adjustment'
+  >;
   set_by: string | null;
   set_at: Timestamp;
 }

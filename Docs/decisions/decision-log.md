@@ -5758,3 +5758,52 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: directive 3 — never weaken a test; fix the code.
 - Alternatives: none.
 - ADR: none · Status: accepted
+
+### DL-1200 — credit_note_bas lives on effective-dated app.tax_settings, read at posting time
+- Date: 2026-11-30 · By: claude · Task: T-0283 · Category: accounting
+- Decision: Additive column `app.tax_settings.credit_note_bas` (`net` default | `ato_adjustment`), effective-dated with the GST basis and BAS frequency (ADR-0071), read on the adjustment event's date when the journal is built. Saving settings without the field keeps the value in force for that month. Migration 0095 locally (reserved; the lead renumbers at merge).
+- Why: RQ-0212 Q1 — the BAS query is code-driven, so the presentation must be fixed by the stored tax codes; effective dating keeps lodged periods reproducible.
+- Alternatives: ar_settings (no effective dating; single-supply documents do not read it); a BAS-time parameter (figures of lodged periods would change; adjustments indistinguishable from sales).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1201 — ato_adjustment codes both the base line and the GST collected line GST-ADJ
+- Date: 2026-11-30 · By: claude · Task: T-0283 · Category: accounting
+- Decision: Under `ato_adjustment` the coded taxable base line of an adjustment keeps its tax amount but carries GST-ADJ, and the GST collected line carries GST-ADJ; uncoded and non-taxable lines are unchanged.
+- Why: RQ-0212 Q2 — coding only the GST line (literal reading of GP-041's sentence) makes `bas.ts` report the decrease at G1/1A and again at 1B; GP-029 requires G1 unchanged. GP-007/GP-026 already code both lines GST-ADJ.
+- Alternatives: change `bas.ts` to ignore taxable base lines in entries with a GST-ADJ tax line (rejected: implicit, breaks the per-line contract of RQ-0097); leave the base line uncoded (rejected: loses the tax amount on the line).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1202 — GP-058 approved under DL-0263
+- Date: 2026-11-30 · By: claude · Task: T-0283 · Category: accounting
+- Decision: Golden GP-058 (58a credit note, 58b GP-044a cancellation, 58c GP-045c reduction, 58d GP-057a increase, all under `ato_adjustment`, monthly lodger) is added and Approved by claude under the owner's standing accounting delegation. It supersedes nothing: accounts, amounts and parties equal the Approved tables; only the tax codes of the `ato_adjustment` variant are fixed.
+- Why: the Approved entries describe the variant only in prose; the code needs exact tables (RQ-0212). Research RQ-0212 with the RQ-0096 report (ATO adjustments, Xero/QuickBooks/Zoho behaviour), Odoo's AU worksheet (RQ-0206 source 1).
+- Alternatives: supersede GP-029/044/045/057 (rejected: their journals and default figures are right; superseding would churn the runner and the approval record for a coding detail).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1203 — Same-period rule: adjustment coding only when the adjusted GST was reported in an earlier BAS period
+- Date: 2026-11-30 · By: claude · Task: T-0283 · Category: accounting
+- Decision: GST-ADJ applies when the attributed date (credited invoice's entry date; single-supply attribution date) is before the first day of the BAS period containing the event, the period taken from the BAS frequency in force on the event date (month; Jul–Sep/Oct–Dec/Jan–Mar/Apr–Jun; 1 July financial year). Otherwise the Approved taxable coding applies.
+- Why: GP-029 "same BAS period: G1/1A net under both settings"; RQ-0096 report: the adjustment arises for a sale attributed to an earlier period. LedgerForce does not record lodgement, so "earlier lodged period" is approximated by "earlier BAS period"; 1A − 1B is identical either way.
+- Alternatives: always GST-ADJ under the setting (rejected: contradicts GP-029); first-day-of-month comparison regardless of frequency (rejected: a quarterly lodger would see adjustments inside one BAS).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1204 — credit_note_bas has no effect on the cash basis
+- Date: 2026-11-30 · By: claude · Task: T-0283 · Category: accounting
+- Decision: The coding rule applies only when the GST basis in force on the event date is accrual; on the cash basis lines are coded as today.
+- Why: RQ-0212 Q4 — on the cash basis `bas.ts` reports a GST-ADJ base line as a sale by cash share, i.e. the `net` figures anyway; leaving cash-basis ledgers unchanged avoids two codings with one meaning.
+- Alternatives: code GST-ADJ on cash too (rejected: no BAS difference, needless ledger variance).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1205 — T-0283 scope; voids, API/wizard and worksheet amounts carded
+- Date: 2026-11-30 · By: claude · Task: T-0283 · Category: scope
+- Decision: T-0283 builds the column, settings read/write, the coding rule and its use on credit notes, single-supply cancellation/refund, final-invoice price change and variation (incl. GP-057, T-0232 review finding 4). New cards: T-0298 (PUT/GET /setup/tax and wizard step 3 expose credit_note_bas, public API + UI evidence), T-0299 (GP-019 later-period void follows the setting; worksheet G7/G18 amounts for code-driven adjustments). The adjustment-note document and the over-$75 flag stay on T-0293.
+- Why: keep the card within ~400 lines; the API change needs its own contract review and UI evidence.
+- Alternatives: build the API here (rejected: scope); leave voids silent (rejected: GP-029 names them).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1206 — T-0283 migration is 0094 on the branch (reserved 0095)
+- Date: 2026-11-30 · By: claude · Task: T-0283 · Category: process
+- Decision: The credit_note_bas migration is `0094_tax_credit_note_bas.sql` on this branch although 0095 is reserved for it; the lead renumbers at merge (to 0095 if T-0289's 0094 merges first).
+- Why: the runner refuses gaps (`MigrationSequenceError`), and 0094 (T-0289) is not on this base, so a local 0095 cannot run.
+- Alternatives: 0095 with a gap (rejected: the runner refuses it; no DB test could pass).
+- ADR: ADR-0124 · Status: accepted

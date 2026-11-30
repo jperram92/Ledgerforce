@@ -20,7 +20,15 @@ export const GST_BASES: readonly GstBasis[] = ['cash', 'accrual'];
 export const BAS_FREQUENCIES = ['monthly', 'quarterly', 'annual'] as const;
 export type BasFrequency = (typeof BAS_FREQUENCIES)[number];
 
-export type TaxSettingsErrorCode = 'INVALID_TAX_SETTINGS' | 'UNKNOWN_COMPANY';
+/**
+ * BAS presentation of sales adjustments (GP-029, ADR-0124): `net` (default) nets them into G1/1A;
+ * `ato_adjustment` codes later-period adjustments GST-ADJ (1B/1A, GP-058; credit-note-bas.ts).
+ */
+export const CREDIT_NOTE_BAS = ['net', 'ato_adjustment'] as const;
+export type CreditNoteBas = (typeof CREDIT_NOTE_BAS)[number];
+
+export type TaxSettingsErrorCode =
+  'INVALID_TAX_SETTINGS' | 'UNKNOWN_COMPANY' | 'ADJUSTMENT_CODE_NOT_IN_FORCE';
 
 /** A tax-settings request refused; nothing was written. */
 export class TaxSettingsError extends DomainError {
@@ -33,6 +41,8 @@ export interface SetTaxSettings {
   readonly effectiveFrom: string;
   readonly gstBasis: GstBasis;
   readonly basFrequency: BasFrequency;
+  /** Omitted: the value in force on effectiveFrom is kept (`net` when none, ADR-0124 R1). */
+  readonly creditNoteBas?: CreditNoteBas;
   readonly setBy?: string | null;
 }
 
@@ -41,6 +51,7 @@ export interface TaxSettings {
   readonly effectiveFrom: string;
   readonly gstBasis: GstBasis;
   readonly basFrequency: BasFrequency;
+  readonly creditNoteBas: CreditNoteBas;
   readonly setBy: string | null;
   readonly setAt: Date;
 }
@@ -56,6 +67,7 @@ const columns = [
   sql<string>`to_char(effective_from, 'YYYY-MM-DD')`.as('effective_from'),
   'gst_basis',
   'bas_frequency',
+  'credit_note_bas',
   'set_by',
   'set_at',
 ] as const;
@@ -65,6 +77,7 @@ const toView = (r: {
   effective_from: string;
   gst_basis: GstBasis;
   bas_frequency: BasFrequency;
+  credit_note_bas: CreditNoteBas;
   set_by: string | null;
   set_at: Date;
 }): TaxSettings => ({
@@ -72,6 +85,7 @@ const toView = (r: {
   effectiveFrom: r.effective_from,
   gstBasis: r.gst_basis,
   basFrequency: r.bas_frequency,
+  creditNoteBas: r.credit_note_bas,
   setBy: r.set_by,
   setAt: r.set_at,
 });
@@ -84,15 +98,22 @@ export async function setTaxSettings(trx: Trx, s: SetTaxSettings): Promise<TaxSe
   if (!GST_BASES.includes(s.gstBasis)) throw invalid('gstBasis must be cash or accrual');
   if (!(BAS_FREQUENCIES as readonly string[]).includes(s.basFrequency))
     throw invalid('basFrequency must be monthly, quarterly or annual');
+  if (s.creditNoteBas !== undefined && !CREDIT_NOTE_BAS.includes(s.creditNoteBas))
+    throw invalid('creditNoteBas must be net or ato_adjustment');
   const company = await trx
     .selectFrom('app.company')
     .select('id')
     .where('id', '=', s.companyId)
     .executeTakeFirst();
   if (!company) throw new TaxSettingsError('UNKNOWN_COMPANY', 'company not found');
+  const creditNoteBas =
+    s.creditNoteBas ??
+    (await taxSettingsOf(trx, s.companyId, s.effectiveFrom))?.creditNoteBas ??
+    'net';
   const values = {
     gst_basis: s.gstBasis,
     bas_frequency: s.basFrequency,
+    credit_note_bas: creditNoteBas,
     set_by: s.setBy ?? null,
   };
   const row = await trx

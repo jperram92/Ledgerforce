@@ -930,6 +930,7 @@ above has been changed.
 | 2026-11-16 | claude (T-0168 review fixes) | GP-044 supersedes GP-042 (whole decrease at cancellation when the refund is agreed; undecided-refund variant) and GP-045 supersedes GP-041 (whole tax invoice on AR, receipts allocated), by their bold successor declarations (DL-0322 mechanism); DL-0755, DL-0756. GP-042 and GP-041 bytes unchanged. GP-043 is reserved for T-0126. |
 | 2026-11-23 | claude (T-0229) | GP-053 reversal of a GP-006 Stripe-variant refund that failed at Stripe after it was recorded (allocation reversed, entry reversed, credit reopened) added and approved under the standing delegation (DL-0263); basis RQ-0194, ADR-0112; DL-1001. No existing entry changed. |
 | 2026-11-30 | claude (T-0232) | GP-057 contract variation of a GP-040 single supply agreed before the final invoice (57a increase, 57b decrease with adjustment note, 57c/57d final invoice at the varied price) added and approved under the standing delegation (DL-0263); basis RQ-0207, ADR-0125; DL-1151. No existing entry changed. |
+| 2026-11-30 | claude (T-0283) | GP-058 `credit_note_bas = ato_adjustment` coding (58a credit note, 58b cancellation, 58c final-invoice reduction, 58d variation increase; base and GST collected lines GST-ADJ when the adjusted GST was reported in an earlier BAS period) added and approved under the standing delegation (DL-0263); basis RQ-0212, ADR-0124; DL-1202. No existing entry changed. |
 
 ## GP-038 — Gross expected-credit-loss allowance and subsequent release
 
@@ -1326,3 +1327,57 @@ Allowance zero; net impairment expense 1,250.00. No GST on remeasurement; no aut
 - **Tax/BAS (accruals):** 57a (2026-11) G1 +550.00, 1A +50.00; 57b (2026-11) G1 −550.00, 1A −50.00 (default netted presentation, GP-029; `credit_note_bas = ato_adjustment` → line 2 of 57b and line 4 of 57a carry GST-ADJ, reported at 1B / 1A); 57c/57d (2026-12) none. A netted label below zero is presented by BAS preparation as a decreasing adjustment (G18/1B), never as a negative G1 (T-0204/T-0218).
 - **Generalisation:** with N the contract net, T the attributed GST, Δ the signed change and δ the GST on |Δ| by the company rounding rule, 57a/57b post Δ and δ on these lines; afterwards the contract's net is N + Δ and its attributed GST T ± δ for receipts (limited by the varied total), the final invoice (GP-045 with the varied amounts; a further change agreed on the invoice date still posts 45b/c) and the cancellation (GP-044 with N and T varied). **No journal** when nothing is attributed (accruals before any receipt, or after the attributing receipt was reversed) or on the cash basis: the variation only changes the contract price, and the first receipt (GP-040a) or the cash-basis final invoice (GP-022) uses it.
 - **Refused until researched:** a variation on a finalised or cancelled contract; a varied total (GST included) below the cash received (credit and refund of the difference); reversing the attributing receipt after a posted variation.
+
+## GP-058 — `credit_note_bas = ato_adjustment`: adjustment lines coded GST-ADJ when the adjusted GST was reported in an earlier BAS period
+
+- **Status: Approved (claude under the owner's standing accounting delegation, DL-0263, DL-1202, 2026-11-30; RQ-0212, ADR-0124, T-0232 accounting review finding 4 / DL-1181)** · Phase: MVP · Source type: `ar.credit_note`, `ar.credit_note`, `ar.invoice`, `ar.prepayment` · Use cases: UC-04, UC-11 · Design: §3.6, §4.3
+- **Why a new entry:** GP-029 offers the setting `credit_note_bas = ato_adjustment` (1B +20.00, G1 unchanged) and GP-041, GP-042, GP-044, GP-045 and GP-057 say that with it "the GST collected line(s) carry GST-ADJ", without a table. The code-driven BAS query reports a taxable base line as a sale (G1 and 1A) and an adjustment-coded tax line at 1B/1A, so coding only the GST collected line would report the decrease twice (G1 −, 1A − and 1B +), contrary to GP-029's "G1 unchanged". GP-058 fixes the coding: the **coded base line of the adjustment and its GST collected line both carry GST-ADJ** (the base line keeps its tax amount), as GP-007 and GP-026 code both lines. Accounts, amounts and parties are exactly those of the Approved tables; GP-058 supersedes nothing and changes no Approved entry; it makes their `ato_adjustment` sentences precise.
+- **When it applies:** the company's `credit_note_bas` in force on the event date is `ato_adjustment`, the GST basis in force that day is **accruals**, and the adjusted GST was attributed **before the first day of the BAS period containing the event** (period from the BAS frequency in force that day: calendar month; quarter Jul–Sep, Oct–Dec, Jan–Mar, Apr–Jun; financial year 1 July – 30 June). The attributed date is the credit-noted invoice's entry date (GP-029) or the single-supply contract's attribution date (GP-040a). Otherwise — `net`, cash basis, or the same BAS period — the Approved tables apply unchanged (GP-029 "same BAS period: G1/1A net under both settings").
+- **Scenario:** Demo Co reports GST **monthly** on the accruals basis with `credit_note_bas = ato_adjustment`. **58a:** GP-029 — INV-000123 posted 2026-11-05, CN-000007 ($200.00 + GST 20.00) issued 2027-01-20. **58b:** GP-044a — GP-040a attributed on 2026-11-10, cancelled with the refund agreed on 2026-12-05. **58c:** GP-045c — after GP-040a/b (2026-11-10/25), final invoice INV-000171 on 2026-12-15 with the price reduced to 9,500.00. **58d:** GP-057a — after GP-040a/b, the price increased to 10,500.00 by a variation agreed on 2026-12-03 (a later month than the attribution).
+
+### 58a — Credit note in a later BAS period (GP-029, `ato_adjustment`)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | product:PROFESSIONAL_SERVICES.revenue | 4000 | 200.00 | | GST-ADJ (tax 20.00) | Acme |
+| 2 | tax:GST.collected | 2200 | 20.00 | | GST-ADJ | — |
+| 3 | system:AR_CONTROL | 1200 | | 220.00 | — | Acme |
+| | **Total** | | **220.00** | **220.00** | | |
+
+### 58b — Cancellation with the refund agreed (GP-044a, `ato_adjustment`)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:CUSTOMER_PREPAYMENTS (supply cancelled) | 2400 | 10,000.00 | | GST-ADJ (tax 1,000.00) | Acme |
+| 2 | tax:GST.collected | 2200 | 1,000.00 | | GST-ADJ | — |
+| 3 | system:CUSTOMER_PREPAYMENTS (consideration never to be received) | 2400 | | 7,000.00 | — | Acme |
+| 4 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 700.00 | — | Acme |
+| 5 | system:AR_CONTROL (refund owed) | 1200 | | 3,300.00 | — | Acme |
+| | **Total** | | **11,000.00** | **11,000.00** | | |
+
+### 58c — Final invoice with a price reduction (GP-045c, `ato_adjustment`)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:AR_CONTROL (tax invoice) | 1200 | 10,450.00 | | — | Acme |
+| 2 | system:CUSTOMER_PREPAYMENTS | 2400 | 6,000.00 | | — | Acme |
+| 3 | product:PROFESSIONAL_SERVICES.revenue (price reduction) | 4000 | 500.00 | | GST-ADJ (tax 50.00) | Acme |
+| 4 | tax:GST.collected | 2200 | 50.00 | | GST-ADJ | — |
+| 5 | product:PROFESSIONAL_SERVICES.revenue | 4000 | | 10,000.00 | — | Acme |
+| 6 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 400.00 | — | Acme |
+| 7 | system:AR_CONTROL (received before invoice) | 1200 | | 6,600.00 | — | Acme |
+| | **Total** | | **17,000.00** | **17,000.00** | | |
+
+### 58d — Variation increasing the price (GP-057a, `ato_adjustment`)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:CUSTOMER_PREPAYMENTS (varied consideration not yet received) | 2400 | 500.00 | | — | Acme |
+| 2 | system:GST_ATTRIBUTED_UNBILLED | 1230 | 50.00 | | — | Acme |
+| 3 | system:CUSTOMER_PREPAYMENTS (price increase attributed) | 2400 | | 500.00 | GST-ADJ (tax 50.00) | Acme |
+| 4 | tax:GST.collected | 2200 | | 50.00 | GST-ADJ | — |
+| | **Total** | | **550.00** | **550.00** | | |
+
+- **Check:** 58a 200.00 + 20.00 = 220.00 ✓ · 58b 10,000.00 + 1,000.00 = 11,000.00 = 7,000.00 + 700.00 + 3,300.00 ✓ · 58c 10,450.00 + 6,000.00 + 500.00 + 50.00 = 17,000.00 = 10,000.00 + 400.00 + 6,600.00 ✓ · 58d 500.00 + 50.00 = 550.00 ✓
+- **The same coding** applies to the other adjustment documents of the Approved entries: GP-044c (line 1 GST-ADJ, tax = the unbilled GST; line 2 GST-ADJ), GP-044d (lines 1 and 2), GP-045b (lines 4 and 6, an increase), GP-057b (lines 1 and 2). Lines without a taxable code (uncoded contras, GST-free credit note lines) are unchanged.
+- **Tax/BAS (accruals):** 58a (Jan 2027) 1B +20.00, G1 and 1A unchanged (GP-029). 58b (Dec 2026) 1B +1,000.00. 58c (Dec 2026) 1B +50.00. 58d (Dec 2026) 1A +50.00. G1 is unchanged by every GP-058 table; the worksheet carries the GST-inclusive amounts at G18 (decreases) / G7 (increases). 1A − 1B equals the `net` figures of the Approved entries in every case. BAS preparation (T-0218) moves nothing for these lines. **Same BAS period** (e.g. a quarterly lodger: 58b and 58c fall in Oct–Dec 2026 with GP-040a): the Approved tables (GST) apply. **Cash basis:** the Approved tables apply.
