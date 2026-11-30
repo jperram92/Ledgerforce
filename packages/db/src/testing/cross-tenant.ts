@@ -37,12 +37,18 @@ export const RLS_SCHEMAS: readonly string[] = ['app', 'audit'];
 
 /**
  * Tables whose rows can only commit together with companion rows, because a deferred constraint
- * trigger checks them at commit (journal: at least two balanced lines, ADR-0004). The generator
+ * trigger checks them at commit (journal: at least two balanced lines, ADR-0004; a payment batch
+ * cancellation: its batch cancelled, ADR-0116). The generator
  * seeds these as superuser with `session_replication_role = replica` in one transaction (a test
  * harness step only; lf_app cannot do this). Their INSERT positive control checks the row inside
  * the transaction and rolls back, so RLS WITH CHECK is still exercised at the statement.
  */
-export const COMMIT_WITH_COMPANIONS: readonly string[] = ['app.journal_entry', 'app.journal_line'];
+export const COMMIT_WITH_COMPANIONS: readonly string[] = [
+  'app.journal_entry',
+  'app.journal_line',
+  // A cancellation row commits only with its batch cancelled (migration 0090, T-0266).
+  'app.payment_batch_cancellation',
+];
 
 const isPool = (q: Queryable): q is pg.Pool => 'totalCount' in q;
 
