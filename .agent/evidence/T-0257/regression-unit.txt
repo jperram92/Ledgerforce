@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/t0257
+
+
+ Test Files  4 passed (4)
+      Tests  28 passed (28)
+   Start at  01:20:58
+   Duration  2.66s (transform 1.73s, setup 0ms, import 2.99s, tests 480ms, environment 0ms)
+

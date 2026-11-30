@@ -1,0 +1,24 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/t0257
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42787
+[31m[Nest] 24084  - [39m11/30/2026, 1:20:54 AM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39mError: step-up condition failed
+    at stepUpWhen [90m(/home/user/Ledgerforce/.claude/worktrees/t0257/[39mapps/api/src/ar/refunds-stripe.db.test.ts:608:29[90m)[39m
+    at TenantInterceptor.authorize [90m(/home/user/Ledgerforce/.claude/worktrees/t0257/[39mapps/api/src/tenancy/tenant.interceptor.ts:214:38[90m)[39m
+[90m    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)[39m
+    at [90m/home/user/Ledgerforce/.claude/worktrees/t0257/[39mapps/api/src/tenancy/tenant.interceptor.ts:125:68
+    at async [90mfile:///home/user/Ledgerforce/.claude/worktrees/t0257/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/kysely.js:690:32
+    at async DefaultConnectionProvider.provideConnection [90m(file:///home/user/Ledgerforce/.claude/worktrees/t0257/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/driver/default-connection-provider.js:10:20[90m)[39m
+[31m[Nest] 24084  - [39m11/30/2026, 1:20:54 AM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39mError: step-up condition failed
+    at stepUpWhen [90m(/home/user/Ledgerforce/.claude/worktrees/t0257/[39mapps/api/src/ar/refunds-stripe.db.test.ts:608:29[90m)[39m
+    at TenantInterceptor.authorize [90m(/home/user/Ledgerforce/.claude/worktrees/t0257/[39mapps/api/src/tenancy/tenant.interceptor.ts:214:38[90m)[39m
+[90m    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)[39m
+    at [90m/home/user/Ledgerforce/.claude/worktrees/t0257/[39mapps/api/src/tenancy/tenant.interceptor.ts:125:68
+    at async [90mfile:///home/user/Ledgerforce/.claude/worktrees/t0257/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/kysely.js:690:32
+    at async DefaultConnectionProvider.provideConnection [90m(file:///home/user/Ledgerforce/.claude/worktrees/t0257/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/driver/default-connection-provider.js:10:20[90m)[39m
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  01:20:44
+   Duration  13.18s (transform 2.57s, setup 0ms, import 4.16s, tests 7.61s, environment 0ms)
+
