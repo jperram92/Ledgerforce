@@ -46,8 +46,10 @@ import { activeTenantIds, jobId, parseTenantJob } from './daily-jobs.ts';
  * are registered with or without a Stripe key: without one the re-check
  * (`stripe.refund.unrecorded_check`) and the failure sweep check fail permanently with
  * STRIPE_NOT_CONFIGURED, so their reports become Sync issues instead of completing unanswered
- * (which would hold a customer's bank refunds for good, ADR-0113). Only the send handler needs
- * the key: without it, approval events complete with nothing sent (T-0257).
+ * (which would hold a customer's bank refunds for good, ADR-0113). The send handler too (T-0257):
+ * without a key an approval whose send did not happen at approval fails permanently with
+ * STRIPE_NOT_CONFIGURED, so it becomes a Sync issue (retried once the key is set, or the refund is
+ * cancelled under the usual SEND_NOT_FINISHED rules) instead of completing with nothing sent.
  */
 export function stripeRefundHandlers(deps: {
   client: StripeClient | null;
@@ -63,12 +65,8 @@ export function stripeRefundHandlers(deps: {
       outbox: deps.outbox,
       posting: deps.posting,
     }),
+    stripeRefundSendHandler({ client: deps.client, posting: deps.posting }),
   ] as OutboxHandler[];
-  if (deps.client) {
-    out.push(
-      stripeRefundSendHandler({ client: deps.client, posting: deps.posting }) as OutboxHandler,
-    );
-  }
   return out;
 }
 

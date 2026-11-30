@@ -350,7 +350,8 @@ describe('SS-UC11-26 security review r14: the hold always ends in something a pe
         'stripe.refund.failure_not_postable',
       ]),
     );
-    expect(noKey.map((x) => x.name)).not.toContain('stripe.refund.send'); // T-0257
+    // T-0257: the send is registered too (SS-UC11-30, stripe-refund-keyless-send.db.test.ts).
+    expect(noKey.map((x) => x.name)).toContain('stripe.refund.send');
     const credit = await seedCustomer('NoKey');
     const r = await stripeRequest(credit, '200.00');
     useVars('nokey', credit, r);

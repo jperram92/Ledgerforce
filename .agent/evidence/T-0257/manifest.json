@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0257",
+  "entries": [
+    {
+      "scenario": "SS-UC11-30",
+      "file": ".agent/evidence/T-0257/20261130-012111-tests-db.json",
+      "test": "2 test(s): apps/worker/src/stripe-refund-keyless-send.db.test.ts › SS-UC11-30 a worker without a Stripe key reports an approval it cannot send › SS-UC11-30 the send handler is registered without a key; a send that failed at approval dead-letters STRIPE_NOT_CONFIGURED into one open Sync issue; nothing asked, created or posted | apps/worker/src/stripe-refund-keyless-send.db.test.ts › SS-UC11-30 a worker without a Stripe key reports an approval it cannot send › SS-UC11-30 an approval already sent at approval completes on the keyless worker with nothing reported or asked",
+      "commit": "80f41692d75c-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:21:11.059Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-31",
+      "file": ".agent/evidence/T-0257/20261130-012111-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-keyless-send.db.test.ts › SS-UC11-31 retrying the Sync issue on a worker with the key sends once › SS-UC11-31 the retry sends once with lf-refund-v2-<refund id>, posts once and resolves the issue; nothing is sent again",
+      "commit": "80f41692d75c-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:21:11.059Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-32",
+      "file": ".agent/evidence/T-0257/20261130-012111-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-keyless-send.db.test.ts › SS-UC11-32 the cancel rules hold for a send the keyless worker could not make › SS-UC11-32 SEND_NOT_FINISHED while waiting, within 15 minutes of the failure and while retried; once stopped and quiet the cancel asks Stripe and cancels; a retry then sends nothing",
+      "commit": "80f41692d75c-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:21:11.059Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-25",
+      "file": ".agent/evidence/T-0257/20261130-012111-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-recheck.db.test.ts › SS-UC11-25 a withdrawn Stripe refund is asked about again at Stripe 10 minutes later › SS-UC11-25 the withdrawal queues one delayed read-only re-check; a refund Stripe completed after all becomes one open Sync issue; nothing recorded or created",
+      "commit": "80f41692d75c-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:21:11.059Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-26",
+      "file": ".agent/evidence/T-0257/20261130-012111-tests-db.json",
+      "test": "4 test(s): apps/worker/src/stripe-refund-recheck.db.test.ts › SS-UC11-26 no bank refund for the customer while a withdrawn Stripe refund is unchecked › SS-UC11-26 a new bank request and the approval of an earlier one are refused until the re-check found nothing at Stripe; then both go ahead | apps/worker/src/stripe-refund-recheck.db.test.ts › SS-UC11-26 security review r14: the hold always ends in something a person can act on › SS-UC11-26 M1 a worker without a Stripe key still registers the re-check: it dead-letters STRIPE_NOT_CONFIGURED into a Sync issue, and ignoring it with a note releases the hold | apps/worker/src/stripe-refund-recheck.db.test.ts › SS-UC11-26 security review r14: the hold always ends in something a person can act on › SS-UC11-26 L1 a dead letter without handler output (worker died holding the job) holds, and ignoring that generic issue with a note releases it | apps/worker/src/stripe-refund-recheck.db.test.ts › SS-UC11-26 security review r14: the hold always ends in something a person can act on › SS-UC11-26 L2 a released hold is shown (who, when, note) and its releaser may not approve a bank refund of that customer; another approver may",
+      "commit": "80f41692d75c-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:21:11.059Z",
+      "result": "passed"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/t0257
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42063
+(node:7532) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/stripe-refund-keyless-send.db.test.ts (4 tests | 3 failed) 1755ms
+     × SS-UC11-30 the send handler is registered without a key; a send that failed at approval dead-letters STRIPE_NOT_CONFIGURED into one open Sync issue; nothing asked, created or posted 10ms
+     × SS-UC11-31 the retry sends once with lf-refund-v2-<refund id>, posts once and resolves the issue; nothing is sent again 43ms
+     × SS-UC11-32 SEND_NOT_FINISHED while waiting, within 15 minutes of the failure and while retried; once stopped and quiet the cancel asks Stripe and cancels; a retry then sends nothing 212ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-keyless-send.db.test.ts > SS-UC11-30 a worker without a Stripe key reports an approval it cannot send > SS-UC11-30 the send handler is registered without a key; a send that failed at approval dead-letters STRIPE_NOT_CONFIGURED into one open Sync issue; nothing asked, created or posted
+AssertionError: expected [ 'stripe.refund.failed_notice', …(3) ] to include 'stripe.refund.send'
+ ❯ apps/worker/src/stripe-refund-keyless-send.db.test.ts:320:19
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-keyless-send.db.test.ts > SS-UC11-31 retrying the Sync issue on a worker with the key sends once > SS-UC11-31 the retry sends once with lf-refund-v2-<refund id>, posts once and resolves the issue; nothing is sent again
+RefundError: refund undefined is not in company 01a22a03-1be9-739e-b53b-d3173e4532bf
+ ❯ getCustomerRefund packages/modules/ar/src/refunds.ts:174:11
+    172|   const cid = companyId.toLowerCase();
+    173|   if (!UUID_RE.test(refundId) || !UUID_RE.test(cid))
+    174|     throw new RefundError('REFUND_NOT_FOUND', `refund ${refundId} is n…
+       |           ^
+    175|   const r = await trx
+    176|     .selectFrom('app.customer_refund as r')
+ ❯ apps/worker/src/stripe-refund-keyless-send.db.test.ts:377:7
+ ❯ packages/db/src/tenant.ts:34:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ apps/worker/src/stripe-refund-keyless-send.db.test.ts:376:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-keyless-send.db.test.ts > SS-UC11-32 the cancel rules hold for a send the keyless worker could not make > SS-UC11-32 SEND_NOT_FINISHED while waiting, within 15 minutes of the failure and while retried; once stopped and quiet the cancel asks Stripe and cancels; a retry then sends nothing
+AssertionError: expected 'completed' to be 'deadletter' // Object.is equality
+
+Expected: "deadletter"
+Received: "completed"
+
+ ❯ apps/worker/src/stripe-refund-keyless-send.db.test.ts:447:70
+    445|
+    446|     // The keyless worker gives up at once: an open issue, but the qui…
+    447|     expect((await outboxPass(eventId, workerRegistry(null))).status).t…
+       |                                                                      ^
+    448|     const issue = await deadLetterPass(eventId);
+    449|     expect(issue).toMatchObject({ status: 'open', errorCode: 'STRIPE_N…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 1 passed (4)
+   Start at  01:12:53
+   Duration  4.13s (transform 764ms, setup 0ms, import 1.19s, tests 1.76s, environment 0ms)
+
