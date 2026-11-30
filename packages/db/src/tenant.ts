@@ -11,7 +11,7 @@
  * one is. lint rule lf/no-session-tenant-context stops such code being written at all.
  */
 import { Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
-import { createPool } from './pool.ts';
+import { createPool, type PoolLogger } from './pool.ts';
 import type { Database } from './schema.ts';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -93,10 +93,21 @@ export class TenantContextLeakError extends Error {
 
 /**
  * Kysely instance over a pg Pool. Callers own `destroy()`, which resolves only after every
- * connection has closed (createPool, T-0247).
+ * connection has closed, within a bound (createPool, T-0247, T-0278). A connection the server
+ * drops (idle or checked out) is logged and replaced, never an uncaught exception: the work on
+ * it fails and the next checkout reconnects (T-0275, RQ-0204, DL-1121).
  */
-export function createDb(connectionString: string, poolSize = 10): Kysely<Database> {
+export function createDb(
+  connectionString: string,
+  poolSize = 10,
+  options: { logger?: PoolLogger } = {},
+): Kysely<Database> {
   return new Kysely<Database>({
-    dialect: new PostgresDialect({ pool: createPool({ connectionString, max: poolSize }) }),
+    dialect: new PostgresDialect({
+      pool: createPool(
+        { connectionString, max: poolSize },
+        { connectionErrors: 'log', ...(options.logger ? { logger: options.logger } : {}) },
+      ),
+    }),
   });
 }
