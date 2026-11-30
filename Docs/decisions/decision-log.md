@@ -5758,3 +5758,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: directive 3 — never weaken a test; fix the code.
 - Alternatives: none.
 - ADR: none · Status: accepted
+
+### DL-1195 — Acknowledging a no-recipient security notice needs a new permission, not a token scope, not step-up
+- Date: 2026-11-30 · By: claude · Task: T-0289 · Category: security
+- Decision: New permission `security_notices.acknowledge` (write) for Owner and Finance Admin; listed in `TOKEN_FORBIDDEN_SCOPES` and `app.token_scope_allowed`; not a step-up permission.
+- Why: RQ-0211 Q1 — an acknowledgement is an attestation that silences the fraud alert, a different act from retry; a bearer token cannot truthfully attest a phone call; it moves no money and changes no bank details, so step-up (reserved for those) is not needed.
+- Alternatives: reuse `security_notices.retry` (rejected: a retry scope would also silence the alert); step-up (rejected: see Why).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1196 — The acknowledgement is an append-only record with a 10..1000 character note, one per notice, never withdrawn
+- Date: 2026-11-30 · By: claude · Task: T-0289 · Category: security
+- Decision: `app.security_notice_acknowledgement` (migration 0094 locally): kind, one notice id, note (10..1000 trimmed), acknowledged_by, acknowledged_at from the database clock; UNIQUE per notice; RLS ENABLE + FORCE; lf_app SELECT, INSERT; UPDATE/DELETE refused. Acknowledged notices stay listed with who, when and the note.
+- Why: RQ-0211 Q2 — project precedent `app.sod_exception_ack`; GitHub alert dismissal and Odoo activity feedback keep who/when/comment and keep the item visible.
+- Alternatives: a status column on the notice tables (rejected: they are immutable for no_recipient and their grants would widen); allow withdrawal (rejected: evidence must stay).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1197 — The person who requested the change cannot acknowledge its no-recipient notice (except in small-team mode)
+- Date: 2026-11-30 · By: claude · Task: T-0289 · Category: security
+- Decision: The BEFORE INSERT guard refuses an acknowledgement by the change's requester unless the tenant's latest `app.sod_settings.small_team_mode` is true, and refuses an acknowledger who is not an active Owner or Finance Admin; the API answers 403 `security_notice_acknowledger_requested_change`.
+- Why: RQ-0211 Q3/F4 — otherwise one person could change the bank account and silence the only remaining alert; same exemption shape as SOD_REMITTANCE_SELF_APPROVAL (0071).
+- Alternatives: route the rule through the SoD engine with a new step (rejected: the notice has no recorded SoD history and the database guard covers every path); no rule (rejected).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1198 — `/auth/me` counts unacknowledged no-recipient notices separately; the alert words both counts with one link
+- Date: 2026-11-30 · By: claude · Task: T-0289 · Category: ui
+- Decision: `attention.unacknowledged_no_recipient_security_notices` beside `failed_security_notices`, each only when above zero, for holders of `security_notices.read`. The shell alert says each count in its own sentence and keeps "Review failed security notices"; the route replays (same user, same note) with 200 and answers 409 for a different second acknowledgement.
+- Why: RQ-0211 Q4/Q5 — no new request (ADR-0127); one screen holds both tables.
+- Alternatives: one combined number (rejected: the two need different actions).
+- ADR: ADR-0129 · Status: accepted
