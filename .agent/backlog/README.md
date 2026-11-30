@@ -18,8 +18,8 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | in_progress | 2 |
 | review | 146 |
 | todo | 30 |
-| verifying | 40 |
-| **total** | **228** |
+| verifying | 42 |
+| **total** | **230** |
 
 | Phase | Cards |
 |---|---:|
@@ -297,7 +297,7 @@ graph LR
 | [T-0208](T-0208.md) | Refund region: check a Stripe refund with Stripe and ask or confirm a resend; nightly sweep for Stripe refunds no document records | MVP | todo | T-0189 | UC-11 | 0 |
 | [T-0217](T-0217.md) | Single-supply cancellation and refund (GP-044a-d): refund approval path, contract refund with maker-checker, adjustment-note particulars | MVP | verifying | T-0204 | UC-04, UC-11 | 0 |
 | [T-0218](T-0218.md) | Single-supply BAS preparation: basis guard, aged unbilled GST report, no negative G1/1A (G18/1B), credit_note_bas setting, lifecycle properties and primary-law reading | MVP | verifying | T-0217, T-0231 | UC-04, UC-11 | 0 |
-| [T-0283](T-0283.md) | credit_note_bas company setting (accounting ADR-0124): GST-ADJ on credit notes, GP-044/GP-045c decreases and the single-supply final price reduction | MVP | todo | T-0218 | UC-04, UC-11 | 0 |
+| [T-0283](T-0283.md) | credit_note_bas company setting (accounting ADR-0124): GST-ADJ on credit notes, GP-044/GP-045c decreases and the single-supply final price reduction | MVP | verifying | T-0218 | UC-04, UC-11 | 0 |
 | [T-0284](T-0284.md) | Single-supply lifecycle properties with cancellation and refund (T-0204 AC-5 rest) and the primary-law reading (AC-11) | MVP | todo | T-0218 | UC-04, UC-11 | 0 |
 | [T-0208](T-0208.md) | Refund region: check a Stripe refund with Stripe and ask or confirm a resend; nightly sweep for Stripe refunds no document records | MVP | verifying | T-0189 | UC-11 | 0 |
 | [T-0217](T-0217.md) | Single-supply cancellation, refund, receipt reversal, contract-variation document and cash-basis final invoice (GP-044, candidate GP-047+, GP-022) | MVP | todo | T-0204 | UC-04, UC-11 | 0 |
@@ -321,6 +321,8 @@ graph LR
 | [T-0293](T-0293.md) | AR/tax: issue adjustment notes as numbered documents and flag decreases over $75 without a note in BAS preparation | MVP | todo | T-0232, T-0218 | UC-04, UC-11 | 0 |
 | [T-0300](T-0300.md) | Security follow-ups from the round-16 review: link-once receipt trigger, one inbound limits source, token test for the attention count, Salesforce link host allowlist | MVP | todo | T-0223, T-0219, T-0220 | UC-05, UC-06 | 0 |
 | [T-0294](T-0294.md) | Tax/AR: report on the cash-basis BAS the GST of a prepaid single-supply contract that no receipt carried (GST-only rounding residue) | MVP | todo | T-0291 | UC-04, UC-11 | 0 |
+| [T-0298](T-0298.md) | Settings API and setup wizard step 3: expose the credit_note_bas setting (net \| ato_adjustment) | MVP | todo | T-0283 | UC-04, UC-11 | 0 |
+| [T-0299](T-0299.md) | credit_note_bas follow-ups: a GP-019 void in a later BAS period follows the setting; worksheet G7/G18 amounts for code-driven adjustments | MVP | todo | T-0283 | UC-10, UC-11 | 0 |
 | [T-0266](T-0266.md) | Payment batches: database requires a cancelled status once a cancellation row exists; inserts start as draft only | MVP | todo | T-0241 | UC-06 | 0 |
 | [T-0275](T-0275.md) | API and scheduler pg pools: drain on shutdown and decide what an idle connection terminated by the server does | MVP | verifying | T-0247 | — | 0 |
 | [T-0243](T-0243.md) | Bills mailbox OAuth2 hardening: code exchange outside the DB transaction, rotation failure handling, verifier cleanup, rotation-function tests | MVP | todo | T-0216 | UC-05 | 0 |

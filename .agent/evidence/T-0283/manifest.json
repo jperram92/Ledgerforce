@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0283",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-252",
+      "file": ".agent/evidence/T-0283/20261130-214754-tests-db.json",
+      "test": "11 test(s): packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-252: later-period adjustments post GP-058 under credit_note_bas = ato_adjustment › SS-PLAT-252 a credit note in a later month than its invoice posts GP-058a (revenue and GST collected GST-ADJ); in the same month it posts the GP-005 coding [T-0283] | packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-252: later-period adjustments post GP-058 under credit_note_bas = ato_adjustment › SS-PLAT-252 a quarterly lodger crediting inside the quarter, a net company and a cash-basis company keep the GP-005 coding [T-0283] | packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-252: later-period adjustments post GP-058 under credit_note_bas = ato_adjustment › SS-PLAT-252 a cancellation with the refund agreed in a later month than the attribution posts GP-058b; in the attribution month it posts GP-044a [T-0283] | packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-252: later-period adjustments post GP-058 under credit_note_bas = ato_adjustment › SS-PLAT-252 an undecided cancellation and the later refund (GP-044c/d) code their coded and GST collected lines GST-ADJ [T-0283] | packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-252: later-period adjustments post GP-058 under credit_note_bas = ato_adjustment › SS-PLAT-252 a final invoice reducing the price in a later month posts GP-058c; an increase codes its change and GST lines GST-ADJ (GP-045b lines 4 and 6) [T-0283] | packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-252: later-period adjustments post GP-058 under credit_note_bas = ato_adjustment › SS-PLAT-252 a variation increasing the price in a later month posts GP-058d; a decrease codes GST-ADJ too; in the attribution month GP-057a keeps GST [T-0283] | packages/modules/tax/src/credit-note-bas-preparation.db.test.ts › SS-PLAT-252: BAS preparation reports GP-058 adjustments at 1B/1A with G1 unchanged › SS-PLAT-252 GP-058b alone in 2026-12: raw and presented {\"1B\":\"1000.0000\"}, G1 0.00, no move [T-0283] | packages/modules/tax/src/credit-note-bas-preparation.db.test.ts › SS-PLAT-252: BAS preparation reports GP-058 adjustments at 1B/1A with G1 unchanged › SS-PLAT-252 GP-058a alone in 2027-01: raw and presented {\"1B\":\"20.0000\"}, G1 0.00, no move [T-0283] | packages/modules/tax/src/credit-note-bas-preparation.db.test.ts › SS-PLAT-252: BAS preparation reports GP-058 adjustments at 1B/1A with G1 unchanged › SS-PLAT-252 GP-058c alone in 2027-02: raw and presented {\"1B\":\"50.0000\"}, G1 0.00, no move [T-0283] | packages/modules/tax/src/credit-note-bas-preparation.db.test.ts › SS-PLAT-252: BAS preparation reports GP-058 adjustments at 1B/1A with G1 unchanged › SS-PLAT-252 GP-058d alone in 2027-03: raw and presented {\"1A\":\"50.0000\"}, G1 0.00, no move [T-0283] | packages/modules/tax/src/credit-note-bas-preparation.db.test.ts › SS-PLAT-252: BAS preparation reports GP-058 adjustments at 1B/1A with G1 unchanged › SS-PLAT-252 the attribution month is unaffected: GP-001 and GP-040a report G1 12,375.00 / 1A 1,125.00 [T-0283]",
+      "commit": "b2d19fe80ad5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:47:54.216Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-253",
+      "file": ".agent/evidence/T-0283/20261130-214754-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/credit-note-bas.prop.db.test.ts › SS-PLAT-253: GST payable is identical under net and ato_adjustment › SS-PLAT-253 for random invoice and credit amounts 1A − 1B moves by −GST under both settings; ato_adjustment leaves G1 and 1A and puts the GST at 1B (a zero-GST credit keeps GP-005, DL-1207) [T-0283]",
+      "commit": "b2d19fe80ad5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:47:54.216Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-251",
+      "file": ".agent/evidence/T-0283/20261130-214754-tests-db.json",
+      "test": "6 test(s): packages/modules/tax/src/credit-note-bas.db.test.ts › SS-PLAT-251: credit_note_bas is an effective-dated company tax setting that codes later-period adjustments GST-ADJ › SS-PLAT-251 defaults to net, is effective-dated and is kept when a later save does not name it [T-0283] | packages/modules/tax/src/credit-note-bas.db.test.ts › SS-PLAT-251: credit_note_bas is an effective-dated company tax setting that codes later-period adjustments GST-ADJ › SS-PLAT-251 the database refuses an unknown value and a row without one is net [T-0283] | packages/modules/tax/src/credit-note-bas.db.test.ts › SS-PLAT-251: credit_note_bas is an effective-dated company tax setting that codes later-period adjustments GST-ADJ › SS-PLAT-251 another tenant sees none of the rows [T-0283] | packages/modules/tax/src/credit-note-bas.db.test.ts › SS-PLAT-251: credit_note_bas is an effective-dated company tax setting that codes later-period adjustments GST-ADJ › SS-PLAT-251 BAS periods: calendar month, ATO quarters, 1 July financial year [T-0283] | packages/modules/tax/src/credit-note-bas.db.test.ts › SS-PLAT-251: credit_note_bas is an effective-dated company tax setting that codes later-period adjustments GST-ADJ › SS-PLAT-251 GST-ADJ only under ato_adjustment on accruals for GST attributed in an earlier BAS period [T-0283] | packages/modules/tax/src/credit-note-bas.db.test.ts › SS-PLAT-251: credit_note_bas is an effective-dated company tax setting that codes later-period adjustments GST-ADJ › SS-PLAT-251 refuses when GST-ADJ is needed but not in force, and bad input [T-0283]",
+      "commit": "b2d19fe80ad5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:47:54.216Z",
+      "result": "passed"
+    }
+  ]
+}

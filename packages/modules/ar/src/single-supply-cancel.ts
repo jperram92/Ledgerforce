@@ -39,6 +39,7 @@ import { taxSettingsOf } from '@ledgerforce/tax';
 import { Decimal } from 'decimal.js';
 import { sql, type Transaction } from 'kysely';
 import {
+  contractAdjustmentCoding,
   SingleSupplyError,
   singleSupplyContract,
   type SingleSupplyContractView,
@@ -234,15 +235,16 @@ export async function cancelSingleSupply(
     if (decision === 'agreed') {
       decreaseNet = knownNet;
       decreaseTax = attributed;
+      const adj = await contractAdjustmentCoding(trx, companyId, k, c.cancelDate);
       lines = [
         {
           account: prepay,
           debit: numeric(knownNet),
-          taxCodeId: k.taxCodeId,
+          taxCodeId: adj ?? k.taxCodeId,
           taxAmount: numeric(attributed),
           ...onContract,
         },
-        ...signed({ role: 'GST_COLLECTED' }, attributed),
+        ...signed({ role: 'GST_COLLECTED' }, attributed, adj ? { taxCodeId: adj } : {}),
         ...signed(prepay, notReceived.neg(), onContract),
         ...signed({ role: 'GST_ATTRIBUTED_UNBILLED' }, unbilled.neg(), onContract),
         ...signed({ role: 'AR_CONTROL' }, new Decimal(k.receivedGross).neg(), {
@@ -261,15 +263,16 @@ export async function cancelSingleSupply(
     } else {
       decreaseNet = notReceived;
       decreaseTax = unbilled;
+      const adj = await contractAdjustmentCoding(trx, companyId, k, c.cancelDate);
       lines = [
         {
           account: prepay,
           debit: numeric(notReceived),
-          taxCodeId: k.taxCodeId,
+          taxCodeId: adj ?? k.taxCodeId,
           taxAmount: numeric(unbilled),
           ...onContract,
         },
-        ...signed({ role: 'GST_COLLECTED' }, unbilled),
+        ...signed({ role: 'GST_COLLECTED' }, unbilled, adj ? { taxCodeId: adj } : {}),
         ...signed(prepay, notReceived.neg(), onContract),
         ...signed({ role: 'GST_ATTRIBUTED_UNBILLED' }, unbilled.neg(), onContract),
       ];
@@ -446,6 +449,7 @@ export async function refundCancelledSingleSupply(
 
   const net = new Decimal(k.receivedNet);
   const tax = new Decimal(k.receivedTax);
+  const adj = tax.isZero() ? null : await contractAdjustmentCoding(trx, companyId, k, c.refundDate);
   const posted = await post(
     trx,
     {
@@ -460,12 +464,12 @@ export async function refundCancelledSingleSupply(
         {
           account: { role: 'CUSTOMER_PREPAYMENTS' },
           debit: numeric(net),
-          taxCodeId: k.taxCodeId,
+          taxCodeId: adj ?? k.taxCodeId,
           taxAmount: numeric(tax),
           partyId: k.partyId,
           dimensions: [k.dimensionValueId],
         },
-        ...signed({ role: 'GST_COLLECTED' }, tax),
+        ...signed({ role: 'GST_COLLECTED' }, tax, adj ? { taxCodeId: adj } : {}),
         { account: { id: c.payFrom.accountId }, credit: numeric(gross) },
       ],
     },

@@ -34,6 +34,7 @@ import { computeTax, taxSettingsOf } from '@ledgerforce/tax';
 import { Decimal } from 'decimal.js';
 import { sql, type Transaction } from 'kysely';
 import {
+  contractAdjustmentCoding,
   SingleSupplyError,
   singleSupplyContract,
   type SingleSupplyErrorCode,
@@ -205,7 +206,13 @@ export async function recordSingleSupplyVariation(
     const gst = { role: 'GST_COLLECTED' };
     const net = numeric(delta.abs());
     const tax = numeric(deltaTaxAbs);
-    const coded = { taxCodeId: k.taxCodeId, taxAmount: tax, ...onContract };
+    // credit_note_bas (ADR-0124, GP-058d): a change of GST attributed in an earlier BAS period
+    // is coded GST-ADJ (base and GST collected lines) under ato_adjustment.
+    const adj = deltaTaxAbs.isZero()
+      ? null
+      : await contractAdjustmentCoding(trx, companyId, k, c.variationDate);
+    const coded = { taxCodeId: adj ?? k.taxCodeId, taxAmount: tax, ...onContract };
+    const gstCoded = adj ? { taxCodeId: adj } : {};
     const withTax = (line: PostingLineInput): PostingLineInput[] =>
       deltaTaxAbs.isZero() ? [] : [line];
     const increase = delta.gt(0);
@@ -214,11 +221,11 @@ export async function recordSingleSupplyVariation(
           { account: prepay, debit: net, ...onContract },
           ...withTax({ account: unbilled, debit: tax, ...onContract }),
           { account: prepay, credit: net, ...coded },
-          ...withTax({ account: gst, credit: tax }),
+          ...withTax({ account: gst, credit: tax, ...gstCoded }),
         ]
       : [
           { account: prepay, debit: net, ...coded },
-          ...withTax({ account: gst, debit: tax }),
+          ...withTax({ account: gst, debit: tax, ...gstCoded }),
           { account: prepay, credit: net, ...onContract },
           ...withTax({ account: unbilled, credit: tax, ...onContract }),
         ];
