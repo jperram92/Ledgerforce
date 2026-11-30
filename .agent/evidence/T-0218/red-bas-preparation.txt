@@ -1,0 +1,26 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-af2cc8fff0a007518
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42209
+ ❯ |db| packages/modules/tax/src/bas-preparation.db.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/tax/src/bas-preparation.db.test.ts [ packages/modules/tax/src/bas-preparation.db.test.ts ]
+Error: Cannot find module './bas-preparation.ts' imported from /home/user/Ledgerforce/.claude/worktrees/agent-af2cc8fff0a007518/packages/modules/tax/src/bas-preparation.db.test.ts
+ ❯ packages/modules/tax/src/bas-preparation.db.test.ts:24:1
+     22| import { BAS_LABELS } from './bas.ts';
+     23| import { PRESENTED_BAS_LABELS } from './bas-presentation.ts';
+     24| import { prepareBas } from './bas-preparation.ts';
+       | ^
+     25| import { seedTaxCodes, taxCodeIdOn } from './tax-codes.ts';
+     26| import { setTaxSettings } from './tax-settings.ts';
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  16:19:30
+   Duration  2.41s (transform 850ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

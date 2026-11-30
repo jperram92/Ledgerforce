@@ -1,0 +1,25 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-af2cc8fff0a007518
+
+ ❯ |unit| packages/modules/tax/src/bas-presentation.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-presentation.test.ts [ packages/modules/tax/src/bas-presentation.test.ts ]
+Error: Cannot find module './bas-presentation.ts' imported from /home/user/Ledgerforce/.claude/worktrees/agent-af2cc8fff0a007518/packages/modules/tax/src/bas-presentation.test.ts
+ ❯ packages/modules/tax/src/bas-presentation.test.ts:14:1
+     12| import { describe, expect, it } from 'vitest';
+     13| import { BAS_LABELS, type BasLabel } from './bas.ts';
+     14| import { PRESENTED_BAS_LABELS, presentBas, type PresentedBasLabel } fr…
+       | ^
+     15|
+     16| const zero = Object.fromEntries(BAS_LABELS.map((l) => [l, '0.0000'])) …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  16:18:02
+   Duration  921ms (transform 447ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+
