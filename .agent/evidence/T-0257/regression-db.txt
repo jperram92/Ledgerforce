@@ -1,0 +1,16 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/t0257
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44887
+(node:22533) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:22820) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:23000) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+ Test Files  11 passed (11)
+      Tests  70 passed (70)
+   Start at  01:19:50
+   Duration  45.97s (transform 1.94s, setup 0ms, import 7.64s, tests 33.83s, environment 1ms)
+

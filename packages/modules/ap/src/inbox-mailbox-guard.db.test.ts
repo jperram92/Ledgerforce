@@ -3,7 +3,7 @@
  * DL-0998): without an injected connector, pollBillsMailbox connects through the destination
  * guard. A stored loopback / localhost host (rows saved before the API's host check, or through
  * the module directly) is refused before any socket opens and recorded as host_not_allowed (T-0251,
- * migration 0090, DL-1071; until then the DL-0998 stop-gap stored connect_failed); the cursor
+ * migration 0091, DL-1071; until then the DL-0998 stop-gap stored connect_failed); the cursor
  * does not move. Real PostgreSQL as lf_app.
  */
 import { createServer, type Server } from 'node:net';

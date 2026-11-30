@@ -2,7 +2,7 @@
  * T-0251 — the bills mailbox poller stores a destination-guard refusal as `host_not_allowed`
  * (ADR-0111 rule 3 and addendum, ADR-0117, DL-0998, DL-1015) against a real PostgreSQL as lf_app.
  *
- * - SS-PLAT-218: migration 0090. The 0074 last_error CHECK cannot be widened (the runner refuses
+ * - SS-PLAT-218: migration 0091. The 0074 last_error CHECK cannot be widened (the runner refuses
  *   DROP CONSTRAINT and a second CHECK can only narrow), so the refusal has its own column
  *   host_refused_at: lf_app may set it, it never coexists with a last_error class, last_error
  *   itself still refuses the text 'host_not_allowed', and another tenant cannot touch it (RLS).
@@ -123,7 +123,7 @@ const stored = async (id: string) =>
 const poll = (deps: PollDeps, mailboxId: string) =>
   pollBillsMailbox(f.db, deps, { tenantId: f.tenantId, mailboxId });
 
-describe('SS-PLAT-218: migration 0090 records a refused host in its own column', () => {
+describe('SS-PLAT-218: migration 0091 records a refused host in its own column', () => {
   it('SS-PLAT-218 host_refused_at exists, lf_app may set it, it excludes a last_error class, last_error still refuses the text, and another tenant cannot touch it', async () => {
     const id = await mailbox('imap.harbour.example');
     const col = await f.admin.query<{ data_type: string; is_nullable: string }>(

@@ -69,7 +69,7 @@ Constraints"; `ALTER TABLE … ADD table_constraint`).
 
 ## Decision outcome
 
-Option 1, in migration 0090:
+Option 1, in migration 0091:
 
 - `ADD COLUMN host_refused_at timestamptz` (nullable, no default) with a column comment.
 - `ADD CONSTRAINT bill_inbox_mailbox_host_refused_ck CHECK (host_refused_at IS NULL OR last_error IS NULL)`.

@@ -32,7 +32,7 @@
  * last_error so the view shows the rotation failure; the verifier sweep skips rows another
  * transaction holds (it never waits, so concurrent starts cannot deadlock on it).
  *
- * T-0251 (ADR-0117, migration 0090): a poll the destination guard refuses (a stored non-public IP
+ * T-0251 (ADR-0117, migration 0091): a poll the destination guard refuses (a stored non-public IP
  * literal, localhost, or a port other than 993) is `host_not_allowed`, stored in host_refused_at
  * because the last_error CHECK cannot carry it; a name resolving to a non-public address stays
  * `connect_failed`, like a name that does not resolve (r13 F4).
@@ -295,7 +295,7 @@ export async function listBillsMailboxes(trx: Trx, companyId: string): Promise<B
     lastUid: Number.parseInt(r.last_uid, 10),
     refusedCount: r.refused_count,
     lastPolledAt: r.last_polled_at,
-    // A guard refusal has its own column (migration 0090; the last_error CHECK cannot carry it).
+    // A guard refusal has its own column (migration 0091; the last_error CHECK cannot carry it).
     lastError: r.last_error ?? (r.host_refused_at ? 'host_not_allowed' : null),
     createdAt: r.created_at,
     authMethod: r.auth_method === 'oauth2' ? 'oauth2' : 'login',
@@ -449,7 +449,7 @@ async function rotateRefreshToken(
   }
 }
 
-/** One outcome per poll: a guard refusal goes to host_refused_at (migration 0090), any other class to last_error. */
+/** One outcome per poll: a guard refusal goes to host_refused_at (migration 0091), any other class to last_error. */
 async function record(
   db: Kysely<Database>,
   tenantId: string,
@@ -796,7 +796,7 @@ export async function pollBillsMailbox(
   } catch (e) {
     client?.close();
     // A guard refusal (stored non-public IP literal, localhost, port not 993) is host_not_allowed
-    // (T-0251, migration 0090). A name resolving to a non-public address already arrives as
+    // (T-0251, migration 0091). A name resolving to a non-public address already arrives as
     // ImapError connect_failed, like a name that does not resolve (r13 F4, DL-1015).
     const kind =
       e instanceof ImapError ? e.kind : e instanceof ImapConnectRefusal ? 'host_not_allowed' : null;

@@ -1,4 +1,5 @@
--- 0090 — Bills mailbox poll: a destination-guard refusal is stored as host_not_allowed
+-- 0091 (built as 0090; moved to 0091 before merge because T-0266 took 0090) — Bills mailbox poll:
+-- a destination-guard refusal is stored as host_not_allowed
 -- (T-0251, ADR-0111 rule 3 and addendum, ADR-0117, DL-0998, DL-1015, DL-1070).
 -- Owner: packages/modules/ap (inbox-mailbox.ts).
 --

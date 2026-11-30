@@ -1167,7 +1167,7 @@ export interface BillInboxMailboxTable {
   /** Migration 0086, reserved 0085 (T-0243, ADR-0108): a rotated refresh token could not be re-sealed. */
   secret_rotation_failed_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
   /**
-   * Migration 0090 (T-0251, ADR-0117): the last poll was refused by the destination guard (shown
+   * Migration 0091 (T-0251, ADR-0117): the last poll was refused by the destination guard (shown
    * as host_not_allowed); never set together with last_error.
    */
   host_refused_at: ColumnType<Date | null, Date | null | undefined, Date | null>;

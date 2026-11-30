@@ -57,3 +57,9 @@ export const REFUND_FAILED_FIXTURE = new URL(
   '../../fixtures/documented/stripe-refunds-failed-20261123.json',
   import.meta.url,
 );
+
+/** The documented fixture of approval sends on a worker without a Stripe key (T-0257). */
+export const REFUND_KEYLESS_SEND_FIXTURE = new URL(
+  '../../fixtures/documented/stripe-refunds-keyless-send-20261130.json',
+  import.meta.url,
+);
