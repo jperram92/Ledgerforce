@@ -5444,3 +5444,17 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the review is the condition DL-0691 sets for ADR-0116's addendum; none of the findings exposes money or data.
 - Alternatives: edit the merged migration's comment (rejected: merged migrations are not changed).
 - ADR: ADR-0116 · Status: accepted
+
+### DL-1110 — Pools from @ledgerforce/db close their connections before end() resolves (restore-drill 57P01 flake)
+- Date: 2026-11-30 · By: claude · Task: T-0247 · Category: tooling
+- Decision: New `createPool` in `packages/db/src/pool.ts`, used by `createDb` and the test harness's admin pool: `end()` (so `Kysely.destroy()`) resolves only after every client's `end` event, and while it closes them an error on one of its own connections (57P01 on fast shutdown or `DROP DATABASE ... WITH (FORCE)`) is ignored as expected. Idle-connection errors outside `end()` keep pg-pool's behaviour (pool `error` event; thrown if nobody listens).
+- Why: RQ-0203: pg-pool's `end()` resolves in the same tick as it asks each client to end, so the restore-drill test's `withSu()` pool was still connected when `afterAll` stopped the target cluster; under load the backend got SIGTERM before reading Terminate, answered 57P01, and pg-pool re-emitted it as an unhandled pool `error`. Reproduced deterministically (5/5 before, 0/5 after, `.agent/evidence/T-0247/race-reproduction.txt`). The drill code (`runRestoreDrill`: destroy, then drop) has the same window.
+- Alternatives: global uncaughtException handler or blanket pool error listener (rejected: hides real failures); a sleep before `target.stop()` (narrows the race only); test-only fix (rejected: production drill shares the window); changing pools in apps/api and the scheduler here (deferred to T-0275, scope).
+- ADR: none · Status: accepted
+
+### DL-1111 — Follow-up card T-0275: app and scheduler pools and idle-connection errors outside shutdown
+- Date: 2026-11-30 · By: claude · Task: T-0247 · Category: scope
+- Decision: Card T-0275 decides how the API (`apps/api/src/app.ts`) and the scheduler (`apps/worker/src/cli/scheduler.ts`) pools, which do not go through `createDb`, handle shutdown and an idle connection the server terminates while running (today: uncaught exception, process exits).
+- Why: found while fixing T-0247; it is a runtime-behaviour decision (log and reconnect vs crash and let the supervisor restart) that needs its own research and tests.
+- Alternatives: change them here (rejected: outside the card's scope, different failure mode).
+- ADR: none · Status: accepted

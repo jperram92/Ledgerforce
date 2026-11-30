@@ -11,7 +11,7 @@
  * one is. lint rule lf/no-session-tenant-context stops such code being written at all.
  */
 import { Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
-import pg from 'pg';
+import { createPool } from './pool.ts';
 import type { Database } from './schema.ts';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -73,9 +73,12 @@ export class TenantContextLeakError extends Error {
   }
 }
 
-/** Kysely instance over a pg Pool. Callers own `destroy()`. */
+/**
+ * Kysely instance over a pg Pool. Callers own `destroy()`, which resolves only after every
+ * connection has closed (createPool, T-0247).
+ */
 export function createDb(connectionString: string, poolSize = 10): Kysely<Database> {
   return new Kysely<Database>({
-    dialect: new PostgresDialect({ pool: new pg.Pool({ connectionString, max: poolSize }) }),
+    dialect: new PostgresDialect({ pool: createPool({ connectionString, max: poolSize }) }),
   });
 }
