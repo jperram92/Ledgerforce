@@ -1,0 +1,231 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0251",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-219",
+      "file": ".agent/evidence/T-0251/20261130-011531-SS-PLAT-219-mailbox-poll-host-not-allowed-1440.png",
+      "test": "web/settings-bills-mailbox.spec.ts › T-0251 poll status host_not_allowed › SS-PLAT-219: a mailbox whose saved address the poller refused explains what is allowed @ 1440 [T-0251]",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:15:31.011Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-219",
+      "file": ".agent/evidence/T-0251/20261130-011534-SS-PLAT-219-mailbox-poll-host-not-allowed-390.png",
+      "test": "web/settings-bills-mailbox.spec.ts › T-0251 poll status host_not_allowed › SS-PLAT-219: a mailbox whose saved address the poller refused explains what is allowed @ 390 [T-0251]",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:15:34.175Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-207",
+      "file": ".agent/evidence/T-0251/20261130-011553-tests-db.json",
+      "test": "2 test(s): packages/modules/ap/src/inbox-mailbox-guard.db.test.ts › SS-PLAT-207: the poller connects only through the destination guard › SS-PLAT-207 a stored 127.0.0.1 host is refused before connecting and recorded as host_not_allowed | packages/modules/ap/src/inbox-mailbox-guard.db.test.ts › SS-PLAT-207: the poller connects only through the destination guard › SS-PLAT-207 a stored localhost host is refused before connecting and recorded as host_not_allowed",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:15:53.315Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-218",
+      "file": ".agent/evidence/T-0251/20261130-011553-tests-db.json",
+      "test": "1 test(s): packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts › SS-PLAT-218: migration 0090 records a refused host in its own column › SS-PLAT-218 host_refused_at exists, lf_app may set it, it excludes a last_error class, last_error still refuses the text, and another tenant cannot touch it",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:15:53.315Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-219",
+      "file": ".agent/evidence/T-0251/20261130-011553-tests-db.json",
+      "test": "6 test(s): packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts › SS-PLAT-219: the poller stores a refused host as host_not_allowed › SS-PLAT-219 a stored 10.20.30.40:993 is refused before any lookup or connection and shown as host_not_allowed | packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts › SS-PLAT-219: the poller stores a refused host as host_not_allowed › SS-PLAT-219 a stored 127.0.0.1:993 is refused before any lookup or connection and shown as host_not_allowed | packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts › SS-PLAT-219: the poller stores a refused host as host_not_allowed › SS-PLAT-219 a stored localhost:993 is refused before any lookup or connection and shown as host_not_allowed | packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts › SS-PLAT-219: the poller stores a refused host as host_not_allowed › SS-PLAT-219 a stored 93.184.215.14:143 is refused before any lookup or connection and shown as host_not_allowed | packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts › SS-PLAT-219: the poller stores a refused host as host_not_allowed › SS-PLAT-219 the next poll that gets through (install switch on) clears host_not_allowed | packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts › SS-PLAT-219: the poller stores a refused host as host_not_allowed › SS-PLAT-219 a later different failure replaces host_not_allowed",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:15:53.315Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-220",
+      "file": ".agent/evidence/T-0251/20261130-011553-tests-db.json",
+      "test": "2 test(s): packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts › SS-PLAT-220: a name resolving to a non-public address answers like a missing name › SS-PLAT-220 internal and missing names are both recorded and shown as connect_failed; nothing connects | packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts › SS-PLAT-220: a name resolving to a non-public address answers like a missing name › SS-PLAT-220 a name with only public addresses polls as before, pinned to the checked address",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:15:53.315Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-206",
+      "file": ".agent/evidence/T-0251/20261130-011601-tests-api-db.json",
+      "test": "5 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 an empty company: no mailbox, no address, what is configured | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 saving needs settings.setup.manage, a fresh step-up, an Idempotency-Key and valid input | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 saves at port 993, never returns or audits the password, and a repeat replays | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 a changed password supersedes the active mailbox; the sealed secret opens to the new one | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 the settings list every mailbox newest first, without any secret",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:16:01.302Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-207",
+      "file": ".agent/evidence/T-0251/20261130-011601-tests-api-db.json",
+      "test": "8 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 needs settings.setup.manage and an Idempotency-Key, not a step-up | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 tests the active password mailbox read-only at the checked address on 993 | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 a wrong password and a missing folder are fixed classes without server text | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 a host that resolves into the private network answers like an unresolvable one and nothing connects; the install switch allows it | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 an OAuth mailbox refreshes, keeps a rotated refresh token and signs in at the provider host | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 without an active mailbox it is 404 NO_MAILBOX | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection cannot freeze the API (security review r13 F1, F6) › SS-PLAT-207 twice poolSize parallel Tests on a stalled server: at most 2 run (1 per company), the rest are 429, the API keeps answering | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection cannot freeze the API (security review r13 F1, F6) › SS-PLAT-207 per company: the 7th Test and the 7th save within a minute are 429 with Retry-After",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:16:01.302Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-219",
+      "file": ".agent/evidence/T-0251/20261130-011601-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-219/220: the settings show what the poller recorded (T-0251) › SS-PLAT-219 a private IP literal saved while the install switch was on is shown as host_not_allowed after the poll | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-219/220: the settings show what the poller recorded (T-0251) › SS-PLAT-220 a name resolving into the private network is shown as connect_failed, without its address",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:16:01.302Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-220",
+      "file": ".agent/evidence/T-0251/20261130-011601-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-219/220: the settings show what the poller recorded (T-0251) › SS-PLAT-220 a name resolving into the private network is shown as connect_failed, without its address",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:16:01.302Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-208",
+      "file": ".agent/evidence/T-0251/20261130-011601-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-208: show and rotate the inbound address › SS-PLAT-208 creating needs settings.setup.manage, a fresh step-up and an Idempotency-Key | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-208: show and rotate the inbound address › SS-PLAT-208 creates the first address; a repeat is a replay; the manager sees it in full, a reader masked | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-208: show and rotate the inbound address › SS-PLAT-208 rotating replaces it: the old address stops routing, the new one routes; audited without the token",
+      "commit": "27ae4d92242a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:16:01.302Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-219",
+      "file": ".agent/evidence/T-0251/20261130-014711-SS-PLAT-219-mailbox-poll-host-not-allowed-1440.png",
+      "test": "web/settings-bills-mailbox.spec.ts › T-0251 poll status host_not_allowed › SS-PLAT-219: a mailbox whose saved address the poller refused explains what is allowed @ 1440 [T-0251]",
+      "commit": "67c662ef90a9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:47:11.496Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-219",
+      "file": ".agent/evidence/T-0251/20261130-014713-SS-PLAT-219-mailbox-poll-host-not-allowed-390.png",
+      "test": "web/settings-bills-mailbox.spec.ts › T-0251 poll status host_not_allowed › SS-PLAT-219: a mailbox whose saved address the poller refused explains what is allowed @ 390 [T-0251]",
+      "commit": "67c662ef90a9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:47:13.086Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-207",
+      "file": ".agent/evidence/T-0251/20261130-014716-tests-db.json",
+      "test": "2 test(s): packages/modules/ap/src/inbox-mailbox-guard.db.test.ts › SS-PLAT-207: the poller connects only through the destination guard › SS-PLAT-207 a stored 127.0.0.1 host is refused before connecting and recorded as host_not_allowed | packages/modules/ap/src/inbox-mailbox-guard.db.test.ts › SS-PLAT-207: the poller connects only through the destination guard › SS-PLAT-207 a stored localhost host is refused before connecting and recorded as host_not_allowed",
+      "commit": "67c662ef90a9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:47:16.210Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-218",
+      "file": ".agent/evidence/T-0251/20261130-014716-tests-db.json",
+      "test": "1 test(s): packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts › SS-PLAT-218: migration 0091 records a refused host in its own column › SS-PLAT-218 host_refused_at exists, lf_app may set it, it excludes a last_error class, last_error still refuses the text, and another tenant cannot touch it",
+      "commit": "67c662ef90a9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:47:16.210Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-219",
+      "file": ".agent/evidence/T-0251/20261130-014716-tests-db.json",
+      "test": "6 test(s): packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts › SS-PLAT-219: the poller stores a refused host as host_not_allowed › SS-PLAT-219 a stored 10.20.30.40:993 is refused before any lookup or connection and shown as host_not_allowed | packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts › SS-PLAT-219: the poller stores a refused host as host_not_allowed › SS-PLAT-219 a stored 127.0.0.1:993 is refused before any lookup or connection and shown as host_not_allowed | packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts › SS-PLAT-219: the poller stores a refused host as host_not_allowed › SS-PLAT-219 a stored localhost:993 is refused before any lookup or connection and shown as host_not_allowed | packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts › SS-PLAT-219: the poller stores a refused host as host_not_allowed › SS-PLAT-219 a stored 93.184.215.14:143 is refused before any lookup or connection and shown as host_not_allowed | packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts › SS-PLAT-219: the poller stores a refused host as host_not_allowed › SS-PLAT-219 the next poll that gets through (install switch on) clears host_not_allowed | packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts › SS-PLAT-219: the poller stores a refused host as host_not_allowed › SS-PLAT-219 a later different failure replaces host_not_allowed",
+      "commit": "67c662ef90a9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:47:16.210Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-220",
+      "file": ".agent/evidence/T-0251/20261130-014716-tests-db.json",
+      "test": "2 test(s): packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts › SS-PLAT-220: a name resolving to a non-public address answers like a missing name › SS-PLAT-220 internal and missing names are both recorded and shown as connect_failed; nothing connects | packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts › SS-PLAT-220: a name resolving to a non-public address answers like a missing name › SS-PLAT-220 a name with only public addresses polls as before, pinned to the checked address",
+      "commit": "67c662ef90a9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:47:16.210Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-206",
+      "file": ".agent/evidence/T-0251/20261130-014721-tests-api-db.json",
+      "test": "5 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 an empty company: no mailbox, no address, what is configured | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 saving needs settings.setup.manage, a fresh step-up, an Idempotency-Key and valid input | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 saves at port 993, never returns or audits the password, and a repeat replays | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 a changed password supersedes the active mailbox; the sealed secret opens to the new one | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-206: read the settings and save a password mailbox › SS-PLAT-206 the settings list every mailbox newest first, without any secret",
+      "commit": "67c662ef90a9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:47:21.419Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-207",
+      "file": ".agent/evidence/T-0251/20261130-014721-tests-api-db.json",
+      "test": "8 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 needs settings.setup.manage and an Idempotency-Key, not a step-up | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 tests the active password mailbox read-only at the checked address on 993 | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 a wrong password and a missing folder are fixed classes without server text | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 a host that resolves into the private network answers like an unresolvable one and nothing connects; the install switch allows it | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 an OAuth mailbox refreshes, keeps a rotated refresh token and signs in at the provider host | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection › SS-PLAT-207 without an active mailbox it is 404 NO_MAILBOX | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection cannot freeze the API (security review r13 F1, F6) › SS-PLAT-207 SS-PLAT-223 twice poolSize parallel Tests on a stalled server from two tenants: at most 2 run (1 per tenant), the rest are 429, the API keeps answering | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection cannot freeze the API (security review r13 F1, F6) › SS-PLAT-207 per company: the 7th Test and the 7th save within a minute are 429 with Retry-After",
+      "commit": "67c662ef90a9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:47:21.419Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-223",
+      "file": ".agent/evidence/T-0251/20261130-014721-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-207: Test connection cannot freeze the API (security review r13 F1, F6) › SS-PLAT-207 SS-PLAT-223 twice poolSize parallel Tests on a stalled server from two tenants: at most 2 run (1 per tenant), the rest are 429, the API keeps answering | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-221 / SS-PLAT-223: Test limits belong to the tenant (T-0265 R1, R3) › SS-PLAT-221 another tenant naming this company cannot use up its Tests or saves: it gets 404 and the owner still gets 200/201 | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-221 / SS-PLAT-223: Test limits belong to the tenant (T-0265 R1, R3) › SS-PLAT-223 one tenant cannot run two Tests at once, even for two companies; another tenant still can",
+      "commit": "67c662ef90a9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:47:21.419Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-219",
+      "file": ".agent/evidence/T-0251/20261130-014721-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-219/220: the settings show what the poller recorded (T-0251) › SS-PLAT-219 a private IP literal saved while the install switch was on is shown as host_not_allowed after the poll | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-219/220: the settings show what the poller recorded (T-0251) › SS-PLAT-220 a name resolving into the private network is shown as connect_failed, without its address",
+      "commit": "67c662ef90a9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:47:21.419Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-220",
+      "file": ".agent/evidence/T-0251/20261130-014721-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-219/220: the settings show what the poller recorded (T-0251) › SS-PLAT-220 a name resolving into the private network is shown as connect_failed, without its address",
+      "commit": "67c662ef90a9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:47:21.419Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-221",
+      "file": ".agent/evidence/T-0251/20261130-014721-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-221 / SS-PLAT-223: Test limits belong to the tenant (T-0265 R1, R3) › SS-PLAT-221 another tenant naming this company cannot use up its Tests or saves: it gets 404 and the owner still gets 200/201 | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-221 / SS-PLAT-223: Test limits belong to the tenant (T-0265 R1, R3) › SS-PLAT-223 one tenant cannot run two Tests at once, even for two companies; another tenant still can",
+      "commit": "67c662ef90a9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:47:21.419Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-222",
+      "file": ".agent/evidence/T-0251/20261130-014721-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-222: a rotated refresh token is committed before the IMAP part (T-0265 R2) › SS-PLAT-222 the re-seal succeeds and the request then fails (its audit row cannot be written): the new token is kept and audited",
+      "commit": "67c662ef90a9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:47:21.419Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-208",
+      "file": ".agent/evidence/T-0251/20261130-014721-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-208: show and rotate the inbound address › SS-PLAT-208 creating needs settings.setup.manage, a fresh step-up and an Idempotency-Key | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-208: show and rotate the inbound address › SS-PLAT-208 creates the first address; a repeat is a replay; the manager sees it in full, a reader masked | apps/api/src/ap/bills-mailbox.db.test.ts › SS-PLAT-208: show and rotate the inbound address › SS-PLAT-208 rotating replaces it: the old address stops routing, the new one routes; audited without the token",
+      "commit": "67c662ef90a9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:47:21.419Z",
+      "result": "passed"
+    }
+  ]
+}

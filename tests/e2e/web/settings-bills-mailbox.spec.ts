@@ -448,3 +448,34 @@ for (const width of [1440, 390]) {
     expect(f.writes).toEqual([]);
   });
 }
+
+// T-0251 (ADR-0117): the poller stores a refused host as host_not_allowed; the screen explains it
+// as a poll status. A name that resolves into a private network is connect_failed (r13 F4).
+test.describe('T-0251 poll status host_not_allowed', () => {
+  test.use({ evidenceTaskId: 'T-0251' });
+  for (const width of [1440, 390]) {
+    test(`SS-PLAT-219: a mailbox whose saved address the poller refused explains what is allowed @ ${String(width)} [T-0251]`, async ({
+      page,
+      evidence,
+    }) => {
+      const f = await fakeApi(page, 'fa');
+      f.mailboxes.push(
+        mailbox(1, {
+          host: '10.0.0.6',
+          last_polled_at: '2026-11-23T03:15:00.000Z',
+          last_error: 'host_not_allowed',
+        }),
+      );
+      await open(page, '/settings/bills-mailbox', width);
+      const reading = region(page, 'Mailbox LedgerForce reads');
+      await expect(reading).toContainText('Not working since the check on');
+      await expect(reading).toContainText('public address on port 993');
+      await expect(reading).toContainText('Save the mail server’s public name');
+      await expect(page.locator('main')).not.toContainText('host_not_allowed');
+      await expect(page.locator('main')).not.toContainText('name points');
+      await assertPage(page, width, f);
+      await evidence('SS-PLAT-219', `mailbox-poll-host-not-allowed-${String(width)}`);
+      expect(f.writes).toEqual([]);
+    });
+  }
+});

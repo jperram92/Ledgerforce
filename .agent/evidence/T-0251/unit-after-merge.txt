@@ -1,0 +1,28 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-T0251
+
+ ❯ |unit| packages/db/src/migrate.test.ts (36 tests | 1 failed) 69ms
+     × the shipped migrations directory passes all checks 47ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/db/src/migrate.test.ts > loadMigrations > the shipped migrations directory passes all checks
+MigrationSequenceError: 0091_ap_mailbox_host_refused.sql: expected version 0090 (no gaps or duplicates)
+ ❯ packages/db/src/migrate.ts:176:13
+    174|   files.forEach((f, idx) => {
+    175|     if (f.version !== idx + 1) {
+    176|       throw new MigrationSequenceError(
+       |             ^
+    177|         `${f.filename}: expected version ${String(idx + 1).padStart(4,…
+    178|       );
+ ❯ loadMigrations packages/db/src/migrate.ts:174:9
+ ❯ packages/db/src/migrate.test.ts:112:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 78 passed (79)
+      Tests  1 failed | 994 passed (995)
+   Start at  01:38:01
+   Duration  30.99s (transform 2.17s, setup 0ms, import 9.29s, tests 8.68s, environment 7ms)
+

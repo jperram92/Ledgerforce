@@ -31,6 +31,11 @@
  * every 5 minutes (a direct poll or Test connection is not backed off); the flagging poll clears
  * last_error so the view shows the rotation failure; the verifier sweep skips rows another
  * transaction holds (it never waits, so concurrent starts cannot deadlock on it).
+ *
+ * T-0251 (ADR-0117, migration 0091): a poll the destination guard refuses (a stored non-public IP
+ * literal, localhost, or a port other than 993) is `host_not_allowed`, stored in host_refused_at
+ * because the last_error CHECK cannot carry it; a name resolving to a non-public address stays
+ * `connect_failed`, like a name that does not resolve (r13 F4).
  */
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { withTenant, type Database } from '@ledgerforce/db';
@@ -266,6 +271,7 @@ const VIEW = [
   'auth_method',
   'oauth_provider',
   'secret_rotation_failed_at',
+  'host_refused_at',
 ] as const;
 
 /** The company's mailboxes, newest first, without secrets. */
@@ -289,7 +295,8 @@ export async function listBillsMailboxes(trx: Trx, companyId: string): Promise<B
     lastUid: Number.parseInt(r.last_uid, 10),
     refusedCount: r.refused_count,
     lastPolledAt: r.last_polled_at,
-    lastError: r.last_error,
+    // A guard refusal has its own column (migration 0091; the last_error CHECK cannot carry it).
+    lastError: r.last_error ?? (r.host_refused_at ? 'host_not_allowed' : null),
     createdAt: r.created_at,
     authMethod: r.auth_method === 'oauth2' ? 'oauth2' : 'login',
     oauthProvider: r.oauth_provider,
@@ -319,7 +326,8 @@ export interface PollDeps {
 export interface PollResult {
   readonly mailboxId: string;
   readonly status: 'ok' | 'failed' | 'skipped';
-  readonly error?: ImapErrorKind | 'credentials_unreadable' | 'token_rotation_failed';
+  readonly error?:
+    ImapErrorKind | 'host_not_allowed' | 'credentials_unreadable' | 'token_rotation_failed';
   readonly ingested: number;
   /** Messages already in the inbox (same Message-ID), e.g. after a UIDVALIDITY reset. */
   readonly replayed: number;
@@ -441,6 +449,7 @@ async function rotateRefreshToken(
   }
 }
 
+/** One outcome per poll: a guard refusal goes to host_refused_at (migration 0091), any other class to last_error. */
 async function record(
   db: Kysely<Database>,
   tenantId: string,
@@ -448,10 +457,15 @@ async function record(
   now: Date,
   error: string | null,
 ): Promise<void> {
+  const refused = error === 'host_not_allowed';
   await withTenant(db, tenantId, (trx) =>
     trx
       .updateTable('app.bill_inbox_mailbox')
-      .set({ last_polled_at: now, last_error: error })
+      .set({
+        last_polled_at: now,
+        last_error: refused ? null : error,
+        host_refused_at: refused ? now : null,
+      })
       .where('id', '=', mailboxId)
       .execute(),
   );
@@ -714,7 +728,12 @@ export async function pollBillsMailbox(
         trx
           .updateTable('app.bill_inbox_mailbox')
           // This poll's outcome is the rotation failure, not an older error class (T-0256).
-          .set({ secret_rotation_failed_at: now(), last_polled_at: now(), last_error: null })
+          .set({
+            secret_rotation_failed_at: now(),
+            last_polled_at: now(),
+            last_error: null,
+            host_refused_at: null,
+          })
           .where('id', '=', row.id)
           .execute(),
       );
@@ -786,9 +805,11 @@ export async function pollBillsMailbox(
     await client.logout();
   } catch (e) {
     client?.close();
-    // A guard refusal is stored as connect_failed until T-0251 adds host_not_allowed (r13 F2).
+    // A guard refusal (stored non-public IP literal, localhost, port not 993) is host_not_allowed
+    // (T-0251, migration 0091). A name resolving to a non-public address already arrives as
+    // ImapError connect_failed, like a name that does not resolve (r13 F4, DL-1015).
     const kind =
-      e instanceof ImapError ? e.kind : e instanceof ImapConnectRefusal ? 'connect_failed' : null;
+      e instanceof ImapError ? e.kind : e instanceof ImapConnectRefusal ? 'host_not_allowed' : null;
     if (kind === null) throw e;
     await record(db, c.tenantId, row.id, now(), kind);
     return {

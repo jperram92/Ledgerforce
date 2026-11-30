@@ -31,6 +31,28 @@ const box = (over: Partial<BillsMailbox> = {}): BillsMailbox => ({
   ...over,
 });
 
+describe('SS-PLAT-219 a refused host as a poll status (T-0251)', () => {
+  it('SS-PLAT-219 host_not_allowed after a check says what is allowed and what to do, never the class or an address', () => {
+    const t = statusText(
+      box({
+        host: '10.0.0.6',
+        last_error: 'host_not_allowed',
+        last_polled_at: '2026-11-23T01:00:00.000Z',
+      }),
+    );
+    expect(t).toMatch(/^Not working since the check on /);
+    expect(t).toMatch(/public/);
+    expect(t).toMatch(/993/);
+    expect(t).toMatch(/localhost|private/);
+    expect(t).not.toContain('host_not_allowed');
+    expect(t).not.toContain('10.0.0.6');
+    // A name that resolves into a private network is reported as connect_failed (r13 F4), so
+    // the refusal text no longer speaks of where a name points.
+    expect(t).not.toMatch(/name points/);
+    expect(testResultText('host_not_allowed')).toMatch(/private|internal/);
+  });
+});
+
 describe('SS-PLAT-209 mailbox words', () => {
   it('SS-PLAT-209 names the mailbox by how it signs in', () => {
     expect(mailboxTitle(box())).toBe('bills@harbour.example on imap.harbour.example');

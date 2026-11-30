@@ -1,0 +1,13 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-T0251
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:41579
+[31m[Nest] 29661  - [39m11/30/2026, 1:33:53 AM [31m  ERROR[39m [38;5;3m[MailgunInbound] [39m[31minbound webhook failed: DatabaseError P0001[39m
+(node:30975) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+ Test Files  11 passed (11)
+      Tests  83 passed (83)
+   Start at  01:33:38
+   Duration  44.71s (transform 2.81s, setup 0ms, import 17.77s, tests 23.56s, environment 3ms)
+

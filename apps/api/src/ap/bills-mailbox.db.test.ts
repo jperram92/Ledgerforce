@@ -12,13 +12,22 @@
  *   F4) unless the install switch allows it; Tests cannot exhaust the pool (r13 F1: one
  *   connection per Test, at most 2 at once and 1 per company, 429 beyond) and are limited per
  *   company per minute, as are saves (r13 F6).
+ * - 219/220 (T-0251, ADR-0117): after a poll the settings show a stored private IP literal as
+ *   host_not_allowed, and a name resolving into the private network as connect_failed (no
+ *   internal-name oracle, r13 F4), never an address.
  * - 208: create / rotate the inbound address (manage + step-up + key, bound to the replaced
  *   address, audited without the token; the old address stops routing).
  */
 import 'reflect-metadata';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { duplexPair } from 'node:stream';
-import { saveBillsMailbox, saveOAuthBillsMailbox, type MailboxOAuthConfig } from '@ledgerforce/ap';
+import {
+  guardedImapConnector,
+  pollBillsMailbox,
+  saveBillsMailbox,
+  saveOAuthBillsMailbox,
+  type MailboxOAuthConfig,
+} from '@ledgerforce/ap';
 import { FakeImapServer } from '@ledgerforce/ap/testing/imap';
 import { mailgunForward } from '@ledgerforce/ap/testing/mailgun';
 import { recordedBody, recordedTokenFetch } from '@ledgerforce/ap/testing/oauth';
@@ -640,6 +649,65 @@ describe('SS-PLAT-207: Test connection cannot freeze the API (security review r1
     expect(seventh.json).toMatchObject({ error: 'rate_limited' });
     expect(seventh.text).not.toContain(PASSWORD);
   }, 60_000);
+});
+
+describe('SS-PLAT-219/220: the settings show what the poller recorded (T-0251)', () => {
+  const pollActive = async () => {
+    const active = (await mailboxRows()).find((m) => m.status === 'active');
+    if (!active) throw new Error('no active mailbox');
+    const b = billsMailbox(false);
+    transportCalls.length = 0;
+    // The production guard with the install switch off, as the worker runs it.
+    return pollBillsMailbox(
+      f.db,
+      {
+        kms,
+        connector: (m) =>
+          guardedImapConnector(m.host, m.port, {
+            allowPrivate: false,
+            lookup: b.lookup,
+            transport: b.transport,
+          }),
+      },
+      { tenantId: f.tenantId, mailboxId: active.id },
+    );
+  };
+  const shown = async () => {
+    const r = await view('accountant');
+    expect(r.status).toBe(200);
+    return {
+      r,
+      active: (
+        r.json as { mailboxes: { status: string; last_error: string | null }[] }
+      ).mailboxes.find((m) => m.status === 'active'),
+    };
+  };
+
+  it('SS-PLAT-219 a private IP literal saved while the install switch was on is shown as host_not_allowed after the poll', async () => {
+    const literal = await call(lenient, 'PUT', BASE, 'fa', {
+      company_id: f.companyId,
+      host: '10.0.0.6',
+      username: 'bills@harbour.example',
+      password: PASSWORD,
+    });
+    expect(literal.status).toBe(201);
+    expect(await pollActive()).toMatchObject({ status: 'failed', error: 'host_not_allowed' });
+    expect(transportCalls).toEqual([]);
+    const { active } = await shown();
+    expect(active).toMatchObject({ last_error: 'host_not_allowed' });
+  });
+
+  it('SS-PLAT-220 a name resolving into the private network is shown as connect_failed, without its address', async () => {
+    expect((await save({ host: 'intranet.harbour.example' })).status).toBe(201);
+    expect(await pollActive()).toMatchObject({ status: 'failed', error: 'connect_failed' });
+    expect(transportCalls).toEqual([]);
+    const { r, active } = await shown();
+    expect(active).toMatchObject({ last_error: 'connect_failed' });
+    // The resolved address never shows (the list may still hold an older typed literal).
+    expect(JSON.stringify(active)).not.toContain('10.0.0.5');
+    expect(r.text).not.toContain('host_refused');
+    expect((await save({ host: 'imap.harbour.example' })).status).toBe(201);
+  });
 });
 
 describe('SS-PLAT-221 / SS-PLAT-223: Test limits belong to the tenant (T-0265 R1, R3)', () => {

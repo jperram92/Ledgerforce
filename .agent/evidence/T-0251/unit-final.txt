@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-T0251
+
+
+ Test Files  79 passed (79)
+      Tests  995 passed (995)
+   Start at  01:42:52
+   Duration  28.69s (transform 1.82s, setup 0ms, import 8.23s, tests 7.82s, environment 6ms)
+
