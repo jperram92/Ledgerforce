@@ -1,0 +1,217 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40629
+[31m[Nest] 16161  - [39m11/30/2026, 1:49:33 AM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39merror: permission denied for table audit_log
+    at [90m/home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/pg@8.23.1/node_modules/[4mpg[24m/lib/client.js:694:17
+[90m    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)[39m
+    at async PostgresConnection.executeQuery [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/dialect/postgres/postgres-driver.js:118:28[90m)[39m
+    at async [90mfile:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/query-executor/query-executor-base.js:39:24
+    at async [90mfile:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/kysely.js:1057:20
+    at async #run [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/driver/single-connection-provider.js:24:16[90m)[39m
+    at async DefaultQueryExecutor.executeQuery [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/query-executor/query-executor-base.js:38:28[90m)[39m
+    at async InsertQueryBuilder.execute [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/query-builder/insert-query-builder.js:1101:24[90m)[39m
+    at TenantInterceptor.writeAudit [90m(/home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mapps/api/src/tenancy/tenant.interceptor.ts:272:5[90m)[39m
+    at tenantId [90m(/home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mapps/api/src/tenancy/tenant.interceptor.ts:154:54[90m)[39m
+    at PostgresConnection.executeQuery [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/dialect/postgres/postgres-driver.js:131:41[90m)[39m
+[90m    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)[39m
+    at async [90mfile:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/query-executor/query-executor-base.js:39:24
+    at async [90mfile:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/kysely.js:1057:20
+    at async #run [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/driver/single-connection-provider.js:24:16[90m)[39m
+    at async DefaultQueryExecutor.executeQuery [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/query-executor/query-executor-base.js:38:28[90m)[39m
+    at async InsertQueryBuilder.execute [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/query-builder/insert-query-builder.js:1101:24[90m)[39m
+    at TenantInterceptor.writeAudit [90m(/home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mapps/api/src/tenancy/tenant.interceptor.ts:272:5[90m)[39m
+    at tenantId [90m(/home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mapps/api/src/tenancy/tenant.interceptor.ts:154:54[90m)[39m
+    at async [90mfile:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/kysely.js:690:32 {
+  length: [33m97[39m,
+  severity: [32m'ERROR'[39m,
+  code: [32m'42501'[39m,
+  detail: [90mundefined[39m,
+  hint: [90mundefined[39m,
+  position: [90mundefined[39m,
+  internalPosition: [90mundefined[39m,
+  internalQuery: [90mundefined[39m,
+  where: [90mundefined[39m,
+  schema: [90mundefined[39m,
+  table: [90mundefined[39m,
+  column: [90mundefined[39m,
+  dataType: [90mundefined[39m,
+  constraint: [90mundefined[39m,
+  file: [32m'aclchk.c'[39m,
+  line: [32m'2812'[39m,
+  routine: [32m'aclcheck_error'[39m
+}
+ ❯ |api-db| apps/api/src/ap/bills-mailbox.db.test.ts (19 tests | 1 failed) 4351ms
+     × SS-PLAT-222 the re-seal succeeds and the request then fails (its audit row cannot be written): the new token is kept and audited 98ms
+[31m[Nest] 16229  - [39m11/30/2026, 1:49:37 AM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39mError: after the commit point
+    at CommitPointController.savepointClosed [90m(/home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mapps/api/src/tenancy/commit-point.db.test.ts:197:11[90m)[39m
+[90m    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)[39m
+[31m[Nest] 16229  - [39m11/30/2026, 1:49:37 AM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39mError: the handler fails after the commit point
+    at CommitPointController.thenThrow [90m(/home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mapps/api/src/tenancy/commit-point.db.test.ts:93:11[90m)[39m
+[90m    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)[39m
+[31m[Nest] 16229  - [39m11/30/2026, 1:49:37 AM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39merror: current transaction is aborted, commands ignored until end of transaction block
+    at [90m/home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/pg@8.23.1/node_modules/[4mpg[24m/lib/client.js:694:17
+[90m    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)[39m
+    at async PostgresConnection.executeQuery [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/dialect/postgres/postgres-driver.js:118:28[90m)[39m
+    at async [90mfile:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/query-executor/query-executor-base.js:39:24
+    at async [90mfile:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/kysely.js:1057:20
+    at async #run [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/driver/single-connection-provider.js:24:16[90m)[39m
+    at async DefaultQueryExecutor.executeQuery [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/query-executor/query-executor-base.js:38:28[90m)[39m
+    at async InsertQueryBuilder.execute [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/query-builder/insert-query-builder.js:1101:24[90m)[39m
+    at TenantInterceptor.writeAudit [90m(/home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mapps/api/src/tenancy/tenant.interceptor.ts:272:5[90m)[39m
+    at tenantId [90m(/home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mapps/api/src/tenancy/tenant.interceptor.ts:154:54[90m)[39m
+    at PostgresConnection.executeQuery [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/dialect/postgres/postgres-driver.js:131:41[90m)[39m
+[90m    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)[39m
+    at async [90mfile:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/query-executor/query-executor-base.js:39:24
+    at async [90mfile:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/kysely.js:1057:20
+    at async #run [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/driver/single-connection-provider.js:24:16[90m)[39m
+    at async DefaultQueryExecutor.executeQuery [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/query-executor/query-executor-base.js:38:28[90m)[39m
+    at async InsertQueryBuilder.execute [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/query-builder/insert-query-builder.js:1101:24[90m)[39m
+    at TenantInterceptor.writeAudit [90m(/home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mapps/api/src/tenancy/tenant.interceptor.ts:272:5[90m)[39m
+    at tenantId [90m(/home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mapps/api/src/tenancy/tenant.interceptor.ts:154:54[90m)[39m
+    at async [90mfile:///home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/kysely.js:690:32 {
+  length: [33m145[39m,
+  severity: [32m'ERROR'[39m,
+  code: [32m'25P02'[39m,
+  detail: [90mundefined[39m,
+  hint: [90mundefined[39m,
+  position: [90mundefined[39m,
+  internalPosition: [90mundefined[39m,
+  internalQuery: [90mundefined[39m,
+  where: [90mundefined[39m,
+  schema: [90mundefined[39m,
+  table: [90mundefined[39m,
+  column: [90mundefined[39m,
+  dataType: [90mundefined[39m,
+  constraint: [90mundefined[39m,
+  file: [32m'postgres.c'[39m,
+  line: [32m'1496'[39m,
+  routine: [32m'exec_parse_message'[39m
+}
+ ❯ |api-db| apps/api/src/tenancy/commit-point.db.test.ts (8 tests | 4 failed) 1632ms
+     × SS-PLAT-222 M1 an undeclared POST calling commit is refused and commits nothing 112ms
+     × SS-PLAT-222 L1 refused while a savepoint is open: nothing is committed 67ms
+     × SS-PLAT-222 the handler throws after the commit point: the work before it stays, with its own audit row; the work after it is rolled back 39ms
+     × SS-PLAT-222 a successful request goes on in the tenant context on the same backend and writes both audit rows 34ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-222: a rotated refresh token is committed before the IMAP part (T-0265 R2) > SS-PLAT-222 the re-seal succeeds and the request then fails (its audit row cannot be written): the new token is kept and audited
+AssertionError: expected { …(4) } to match object { …(2) }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "after": {
+-     "commit_point": true,
+      "refresh_token_rotated": true,
+    },
+    "entity_id": "98ed388d-f22e-4ffa-bbe1-74f99b8ad0f1",
+  }
+
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:792:25
+    790|       (a) => a.entity_type === 'bill_inbox_mailbox',
+    791|     );
+    792|     expect(rows.at(-1)).toMatchObject({
+       |                         ^
+    793|       entity_id: mailboxId,
+    794|       after: { refresh_token_rotated: true, commit_point: true },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |api-db| apps/api/src/tenancy/commit-point.db.test.ts > SS-PLAT-222 r15: the commit point only where declared, never across an open savepoint > SS-PLAT-222 M1 an undeclared POST calling commit is refused and commits nothing
+AssertionError: expected 201 to be 500 // Object.is equality
+
+- Expected
++ Received
+
+- 500
++ 201
+
+ ❯ apps/api/src/tenancy/commit-point.db.test.ts:297:24
+    295|     const cookie = await session(MEMBER);
+    296|     const res = await post('/t265/undeclared', cookie);
+    297|     expect(res.status).toBe(500);
+       |                        ^
+    298|     expect(await names('Undeclared %')).toEqual([]);
+    299|     expect(await auditRows('POST /t265/undeclared')).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |api-db| apps/api/src/tenancy/commit-point.db.test.ts > SS-PLAT-222 r15: the commit point only where declared, never across an open savepoint > SS-PLAT-222 L1 refused while a savepoint is open: nothing is committed
+AssertionError: expected 201 to be 500 // Object.is equality
+
+- Expected
++ Received
+
+- 500
++ 201
+
+ ❯ apps/api/src/tenancy/commit-point.db.test.ts:316:24
+    314|     const cookie = await session(MEMBER);
+    315|     const res = await post('/t265/savepoint-open', cookie);
+    316|     expect(res.status).toBe(500);
+       |                        ^
+    317|     expect(await names('Savepoint open %')).toEqual([]);
+    318|     expect(await auditRows('POST /t265/savepoint-open')).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |api-db| apps/api/src/tenancy/commit-point.db.test.ts > SS-PLAT-222: the request commit point keeps the work before it > SS-PLAT-222 the handler throws after the commit point: the work before it stays, with its own audit row; the work after it is rolled back
+AssertionError: expected { entity_type: 'company', …(2) } to match object { entity_type: 'company', …(1) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "after": {
+-     "commit_point": true,
+      "kept": true,
+    },
+    "entity_type": "company",
+  }
+
+ ❯ apps/api/src/tenancy/commit-point.db.test.ts:342:21
+    340|     const rows = await auditRows('POST /t265/then-throw');
+    341|     expect(rows).toHaveLength(1);
+    342|     expect(rows[0]).toMatchObject({
+       |                     ^
+    343|       entity_type: 'company',
+    344|       after: { kept: true, commit_point: true },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |api-db| apps/api/src/tenancy/commit-point.db.test.ts > SS-PLAT-222: the request commit point keeps the work before it > SS-PLAT-222 a successful request goes on in the tenant context on the same backend and writes both audit rows
+AssertionError: expected [ null, null ] to deeply equal [ { commit_point: true }, null ]
+
+- Expected
++ Received
+
+  [
+-   {
+-     "commit_point": true,
+-   },
++   null,
+    null,
+  ]
+
+ ❯ apps/api/src/tenancy/commit-point.db.test.ts:357:38
+    355|     expect(rows.map((r) => r.entity_id)).toEqual([res.json['first'], r…
+    356|     // r15 L2: the commit-point row is marked; the request's final row…
+    357|     expect(rows.map((r) => r.after)).toEqual([{ commit_point: true }, …
+       |                                      ^
+    358|   });
+    359|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  5 failed | 22 passed (27)
+   Start at  01:49:23
+   Duration  13.28s (transform 3.24s, setup 0ms, import 5.92s, tests 5.98s, environment 0ms)
+
+exit=1

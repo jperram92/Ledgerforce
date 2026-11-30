@@ -14,7 +14,13 @@ import { API_CONTROLLERS, createApi } from '../app.ts';
 import { AnyMember, RequirePermission } from '../authz/permission.decorator.ts';
 import { fromBody, SoD } from '../sod/sod.decorator.ts';
 import { OwnTransactions } from './own-transactions.decorator.ts';
-import { OwnTransactionsCheck, ownTransactionsMisuse } from './own-transactions.check.ts';
+import { CommitPoint } from './commit-point.decorator.ts';
+import {
+  commitPointMisuse,
+  commitPointRoutes,
+  OwnTransactionsCheck,
+  ownTransactionsMisuse,
+} from './own-transactions.check.ts';
 
 @Controller('t256-good')
 @AnyMember()
@@ -201,5 +207,102 @@ describe('SS-PLAT-211 security review r14 L5: inherited routes are checked, gett
     expect(ownTransactionsMisuse([ChildController256])).toEqual([
       'ChildController256.inherited (PUT)',
     ]);
+  });
+});
+
+/** T-0265 security review r15 M1: @CommitPoint (ADR-0119 addendum) is allow-listed and checked. */
+@Controller('t265-cp-good')
+@AnyMember()
+class CommitPointGood265 {
+  @Post('a')
+  @CommitPoint('ADR-0119 test')
+  a(): string {
+    return 'a';
+  }
+
+  @Put('b')
+  @CommitPoint('ADR-0119 test')
+  b(): string {
+    return 'b';
+  }
+}
+
+@Controller('t265-cp-bad')
+@AnyMember()
+class CommitPointBad265 {
+  @Get('read')
+  @CommitPoint('ADR-0119 test')
+  read(): string {
+    return 'read';
+  }
+
+  @Post('sod')
+  @RequirePermission('ap.bill.approve')
+  @SoD('bill.approve', fromBody('id'))
+  @CommitPoint('ADR-0119 test')
+  sod(): string {
+    return 'sod';
+  }
+
+  @Get('own')
+  @OwnTransactions()
+  @CommitPoint('ADR-0119 test')
+  own(): string {
+    return 'own';
+  }
+}
+
+class CommitPointBase265 {
+  @Head('inherited')
+  @CommitPoint('ADR-0119 test')
+  inherited(): string {
+    return 'inherited';
+  }
+}
+
+@Controller('t265-cp-child')
+@AnyMember()
+class CommitPointChild265 extends CommitPointBase265 {}
+
+describe('SS-PLAT-222 r15 M1: @CommitPoint is allow-listed and refused where it does not belong', () => {
+  it('SS-PLAT-222 M1 the only real route with a commit point is BillsMailboxController.test', () => {
+    expect(commitPointRoutes(API_CONTROLLERS)).toEqual(['BillsMailboxController.test']);
+    expect(commitPointMisuse(API_CONTROLLERS)).toEqual([]);
+  });
+
+  it('SS-PLAT-222 M1 mutating routes without @SoD may declare it', () => {
+    expect(commitPointMisuse([CommitPointGood265])).toEqual([]);
+    expect(commitPointRoutes([CommitPointGood265])).toEqual([
+      'CommitPointGood265.a',
+      'CommitPointGood265.b',
+    ]);
+  });
+
+  it('SS-PLAT-222 M1 a read route, an @SoD route, an @OwnTransactions route and an inherited read route are named', () => {
+    expect(commitPointMisuse([CommitPointBad265, CommitPointChild265])).toEqual([
+      'CommitPointBad265.read (GET)',
+      'CommitPointBad265.sod (POST, @SoD)',
+      'CommitPointBad265.own (GET, @OwnTransactions)',
+      'CommitPointChild265.inherited (HEAD)',
+    ]);
+  });
+
+  it('SS-PLAT-222 M1 bootstrap refuses to start with a misused @CommitPoint', async () => {
+    const bad = await Test.createTestingModule({
+      imports: [DiscoveryModule],
+      controllers: [CommitPointGood265, CommitPointBad265],
+      providers: [OwnTransactionsCheck],
+    }).compile();
+    const badApp = bad.createNestApplication({ logger: false });
+    await expect(badApp.init()).rejects.toThrow(
+      /@CommitPoint is only for mutating routes without @SoD or @OwnTransactions \(ADR-0119\): CommitPointBad265\.read \(GET\), CommitPointBad265\.sod \(POST, @SoD\), CommitPointBad265\.own \(GET, @OwnTransactions\)/,
+    );
+    await badApp.close();
+    await expect(
+      createApi({
+        databaseUrl: 'postgres://nobody@127.0.0.1:1/none',
+        testControllers: [CommitPointChild265],
+      }),
+    ).rejects.toThrow(/CommitPointChild265\.inherited \(HEAD\)/);
   });
 });

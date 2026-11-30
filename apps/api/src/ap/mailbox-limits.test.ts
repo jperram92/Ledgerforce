@@ -50,6 +50,7 @@ describe('SS-PLAT-207: per-company rate limits', () => {
       testsPerMinute: 6,
       savesPerMinute: 6,
       maxKeys: 3,
+      maxKeysPerTenant: 200,
     });
     for (const co of ['a', 'b', 'c', 'd', 'e']) l.hit('test', 't-a', co);
     expect(l.size).toBeLessThanOrEqual(3);
@@ -97,5 +98,35 @@ describe('SS-PLAT-223: at most one concurrent Test per tenant (T-0265 R3)', () =
     const intruder = l.startTest('t-intruder');
     expect(intruder).not.toBeNull();
     expect(l.startTest('t-owner')).not.toBeNull();
+  });
+});
+
+describe('SS-PLAT-221 r15 L4: spraying keys cannot reset a live window', () => {
+  it('SS-PLAT-221 L4 a live window is never evicted: expired ones are dropped, and a full table refuses new keys until one expires', () => {
+    let now = 0;
+    const l = new MailboxLimits({ testsPerMinute: 1, maxKeys: 3 }, () => now);
+    expect(l.hit('test', 't-a', 'old').allowed).toBe(true);
+    now = 30_000;
+    expect(l.hit('test', 't-owner', 'co').allowed).toBe(true); // live, now exhausted
+    expect(l.hit('test', 't-b', 'x').allowed).toBe(true);
+    now = 61_000; // 'old' expired; co and x live
+    expect(l.hit('test', 't-c', 'y').allowed).toBe(true); // takes the expired slot
+    // The table is full of live windows: a new key waits instead of evicting one.
+    expect(l.hit('test', 't-c', 'z')).toEqual({ allowed: false, retryAfterSeconds: 29 });
+    expect(l.size).toBe(3);
+    expect(l.hit('test', 't-owner', 'co').allowed).toBe(false); // not reset by the spray
+    now = 90_000; // co and x expired
+    expect(l.hit('test', 't-c', 'z').allowed).toBe(true);
+    expect(l.hit('test', 't-owner', 'co').allowed).toBe(true); // its new minute
+  });
+
+  it('SS-PLAT-221 L4 one tenant may hold at most maxKeysPerTenant live windows; beyond that it is limited, others are not', () => {
+    const l = new MailboxLimits({ maxKeysPerTenant: 3 }, () => 0);
+    for (const co of ['a', 'b', 'c']) expect(l.hit('test', 't-spray', co).allowed).toBe(true);
+    expect(l.hit('test', 't-spray', 'd')).toEqual({ allowed: false, retryAfterSeconds: 60 });
+    expect(l.hit('test', 't-spray', 'a').allowed).toBe(true); // its existing windows still count
+    expect(l.hit('test', 't-other', 'a').allowed).toBe(true);
+    expect(l.policy.maxKeysPerTenant).toBe(3);
+    expect(new MailboxLimits().policy.maxKeysPerTenant).toBe(200);
   });
 });

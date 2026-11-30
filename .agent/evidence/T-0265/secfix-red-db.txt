@@ -1,0 +1,35 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-t0265-secfix
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37837
+ ❯ |db| packages/db/src/tenant-context.db.test.ts (10 tests | 1 failed) 1264ms
+     × SS-PLAT-222 L1 COMMIT, BEGIN, the leak guard and the tenant go in one statement batch, so nothing can run between them 8ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/db/src/tenant-context.db.test.ts > SS-PLAT-222 r15 L1: commitAndContinue is one round trip > SS-PLAT-222 L1 COMMIT, BEGIN, the leak guard and the tenant go in one statement batch, so nothing can run between them
+AssertionError: expected [ 'RawNode', 'RawNode', …(3) ] to have a length of 1 but got 5
+
+- Expected
++ Received
+
+- 1
++ 5
+
+ ❯ packages/db/src/tenant-context.db.test.ts:187:20
+    185|       ).toBe(tenantA);
+    186|     });
+    187|     expect(c.sent).toHaveLength(1);
+       |                    ^
+    188|   });
+    189|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 9 passed (10)
+   Start at  01:49:11
+   Duration  2.64s (transform 91ms, setup 0ms, import 252ms, tests 1.26s, environment 0ms)
+
+exit=1
