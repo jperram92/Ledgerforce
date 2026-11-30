@@ -748,6 +748,78 @@
       "provider": "unknown",
       "timestamp": "2026-11-30T21:43:19.156Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-161",
+      "file": ".agent/evidence/T-0209/20261130-214851-SS-PLAT-161-failed-notices-owner-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-161 failed security notices › SS-PLAT-161: the Owner opens the failed notices from Settings @ 1440 [T-0209]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:51.105Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-161",
+      "file": ".agent/evidence/T-0209/20261130-214852-SS-PLAT-161-failed-notices-owner-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-161 failed security notices › SS-PLAT-161: the Owner opens the failed notices from Settings @ 390 [T-0209]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:52.754Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-161",
+      "file": ".agent/evidence/T-0209/20261130-214854-SS-PLAT-161-failed-notices-retried-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-161 failed security notices › SS-PLAT-161: a Finance Admin retries one notice now by keyboard [T-0209]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:54.146Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-161",
+      "file": ".agent/evidence/T-0209/20261130-214855-SS-PLAT-161-failed-notices-refused-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-161 failed security notices › SS-PLAT-161: a refused retry is explained next to the list [T-0209]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:55.470Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-161",
+      "file": ".agent/evidence/T-0209/20261130-214856-SS-PLAT-161-failed-notices-auditor-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-161 failed security notices › SS-PLAT-161: the Auditor sees the list without the retry action [T-0209]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:56.783Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-161",
+      "file": ".agent/evidence/T-0209/20261130-214858-SS-PLAT-161-failed-notices-forbidden-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-161 failed security notices › SS-PLAT-161: an Accountant is refused; empty and error states [T-0209]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:58.161Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-161",
+      "file": ".agent/evidence/T-0209/20261130-214859-SS-PLAT-161-failed-notices-empty-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-161 failed security notices › SS-PLAT-161: an Accountant is refused; empty and error states [T-0209]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:59.087Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-161",
+      "file": ".agent/evidence/T-0209/20261130-214900-SS-PLAT-161-failed-notices-error-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-161 failed security notices › SS-PLAT-161: an Accountant is refused; empty and error states [T-0209]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:49:00.057Z",
+      "result": "passed"
     }
   ]
 }

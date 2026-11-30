@@ -5786,3 +5786,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: RQ-0211 Q4/Q5 — no new request (ADR-0127); one screen holds both tables.
 - Alternatives: one combined number (rejected: the two need different actions).
 - ADR: ADR-0129 · Status: accepted
+
+### DL-1199 — T-0289 migration numbered 0094; existing SS-PLAT-242/244 assertions extended
+- Date: 2026-11-30 · By: claude · Task: T-0289 · Category: process
+- Decision: The acknowledgement migration is `0094_platform_security_notice_acknowledgement.sql` (the number reserved for T-0289; the lead renumbers at merge if needed). The T-0219/T-0220 API and module tests that compare whole bodies now also expect `acknowledgement: null` and, on `/auth/me`, `unacknowledged_no_recipient_security_notices: 2`; the cross-tenant prerequisite makes the generated acknowledger an Owner. On the screen the acknowledged state is the word "Confirmed" plus a separate line, because a long nowrap badge overflowed at 390 px (first-run screenshots kept as evidence).
+- Why: ADR-0129 changes those response bodies by addition; the assertions were extended, none weakened or removed.
+- Alternatives: leave the new field out of the list response (rejected: the screen needs it without a second request).
+- ADR: ADR-0129 · Status: accepted
