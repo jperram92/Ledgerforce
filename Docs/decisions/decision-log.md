@@ -5549,3 +5549,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: T-0275 AC-2; security review r15 F4. Tests: SS-PLAT-229 (API idle + checked-out termination, /health recovers, close() leaves no lf_app backend; scheduler heartbeat idle + mid-query termination).
 - Alternatives: keep `new pg.Pool` and add listeners in each app (rejected: duplicates the logic createPool now owns and misses the bounded drain).
 - ADR: none · Status: accepted
+
+### DL-1130 — The keyless refund send re-throws database read errors; only REFUND_NOT_FOUND is "no approved refund"
+- Date: 2026-11-30 · By: claude · Task: T-0277 · Category: security
+- Decision: In `stripeRefundSendHandler` the first `getCustomerRefund` read maps only `RefundError` `REFUND_NOT_FOUND` to "no refund" (then NOT_APPROVED as before); any other error (lock timeout, lost connection, serialization failure) is re-thrown unchanged. It carries no `retryable: false`, so the outbox retries it with backoff (`isPermanentFailure`) instead of dead-lettering a permanent, misleading NOT_APPROVED Sync issue.
+- Why: Security review r15 L-1 (DL-1063). Same mapping as the keyed path (`sendOrRecord`). Test SS-UC11-33 holds the refund table from another session so the read fails with 55P03 under `lock_timeout`, on both keyless and keyed workers; a missing refund is still NOT_APPROVED.
+- Alternatives: catch-all as before (rejected: hides outages as permanent refusals); classify specific SQLSTATEs as retryable (rejected: anything that is not a known permanent refusal is already retryable by the outbox's contract).
+- ADR: none · Status: accepted
+
+### DL-1131 — The keyless send runs the keyed send's document checks before STRIPE_NOT_CONFIGURED
+- Date: 2026-11-30 · By: claude · Task: T-0277 · Category: security
+- Decision: The document checks of the keyed send move into one function `sendPreconditions` (paid: a replay only when its Stripe refund is recorded, else NOT_PAYABLE; not a requested Stripe refund: NOT_PAYABLE; not approved: NOT_APPROVED) and the keyless branch calls it under the same party lock. A cancelled refund stays a no-op on both. STRIPE_NOT_CONFIGURED is raised only for an approved, requested Stripe refund, so its "was approved" wording is now always true; the message text is unchanged.
+- Why: Security review r15 L-2 (a paid refund with no backing Stripe refund returned silently on a keyless worker, hiding an anomaly the keyed worker reports) and I-2 (the keyless message said "was approved" for an unapproved refund). One function means the two paths cannot drift. Tests SS-UC11-34 (paid-unbacked NOT_PAYABLE and unapproved NOT_APPROVED, identical code and message keyed and keyless, Stripe not asked, nothing recorded).
+- Alternatives: only reword the STRIPE_NOT_CONFIGURED message for unapproved refunds (rejected: the refusal code would still differ between workers, and the cancel/retry flow is the same either way since every code is permanent); copy the paid check into the handler (rejected: duplicates logic).
+- ADR: none · Status: accepted
+
+### DL-1132 — Two-connection race test for the payment batch release guard; runbook rule for the Stripe key
+- Date: 2026-11-30 · By: claude · Task: T-0277 · Category: process
+- Decision: SS-UC06-18 proves ADR-0116 addendum A's wait-then-see claim across two real lf_app sessions: session 1 inserts the cancellation row and moves the batch to cancelled and holds the transaction; session 2's release-row insert is observed blocked on session 1 (`pg_blocking_pids`), then fails with "has a recorded cancellation and cannot be released" after the commit; no release row exists. It is a coverage test of existing behaviour (green on the base); a temporary local mutation removing the guard's `FOR SHARE` made it fail (the release committed), recorded in `.agent/evidence/T-0277/mutation-ac3-without-for-share-db.txt` and reverted. Docs/ops/install.md now says: give `LF_STRIPE_SECRET_KEY` to the api and every worker, or none.
+- Why: Security review r15 L-3 and I-1 (a mixed fleet turns an automatic send retry into a manual Sync issue retry; fail-closed but avoidable).
+- Alternatives: skip the mutation check (rejected: a race test that cannot fail proves nothing); enforce the key on every worker at start (rejected: a deployment without Stripe is valid, and the warning plus Sync issue already fail closed).
+- ADR: none · Status: accepted

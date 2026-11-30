@@ -1,0 +1,24 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aa16c532976582de2
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:33929
+[31m[Nest] 3292  - [39m11/30/2026, 4:20:08 PM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39mError: step-up condition failed
+    at stepUpWhen [90m(/home/user/Ledgerforce/.claude/worktrees/agent-aa16c532976582de2/[39mapps/api/src/ar/refunds-stripe.db.test.ts:608:29[90m)[39m
+    at TenantInterceptor.authorize [90m(/home/user/Ledgerforce/.claude/worktrees/agent-aa16c532976582de2/[39mapps/api/src/tenancy/tenant.interceptor.ts:237:38[90m)[39m
+[90m    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)[39m
+    at [90m/home/user/Ledgerforce/.claude/worktrees/agent-aa16c532976582de2/[39mapps/api/src/tenancy/tenant.interceptor.ts:148:68
+    at async [90mfile:///home/user/Ledgerforce/.claude/worktrees/agent-aa16c532976582de2/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/kysely.js:690:32
+    at async DefaultConnectionProvider.provideConnection [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-aa16c532976582de2/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/driver/default-connection-provider.js:10:20[90m)[39m
+[31m[Nest] 3292  - [39m11/30/2026, 4:20:08 PM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39mError: step-up condition failed
+    at stepUpWhen [90m(/home/user/Ledgerforce/.claude/worktrees/agent-aa16c532976582de2/[39mapps/api/src/ar/refunds-stripe.db.test.ts:608:29[90m)[39m
+    at TenantInterceptor.authorize [90m(/home/user/Ledgerforce/.claude/worktrees/agent-aa16c532976582de2/[39mapps/api/src/tenancy/tenant.interceptor.ts:237:38[90m)[39m
+[90m    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)[39m
+    at [90m/home/user/Ledgerforce/.claude/worktrees/agent-aa16c532976582de2/[39mapps/api/src/tenancy/tenant.interceptor.ts:148:68
+    at async [90mfile:///home/user/Ledgerforce/.claude/worktrees/agent-aa16c532976582de2/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/kysely.js:690:32
+    at async DefaultConnectionProvider.provideConnection [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-aa16c532976582de2/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/driver/default-connection-provider.js:10:20[90m)[39m
+
+ Test Files  8 passed (8)
+      Tests  57 passed (57)
+   Start at  16:19:59
+   Duration  34.79s (transform 2.17s, setup 0ms, import 12.08s, tests 20.47s, environment 1ms)
+
