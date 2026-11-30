@@ -5793,3 +5793,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: a poisoned instance_url would put an attacker's link in front of administrators checking a bank change (review m-4).
 - Alternatives: rely on the database CHECK alone (rejected: it checks shape, not owner).
 - ADR: ADR-0127 · Status: accepted
+
+### DL-1190 — Cash single-supply completing receipt takes its own GST when the remaining GST leaves no positive net
+- Date: 2026-11-30 · By: claude · Task: T-0291 · Category: accounting
+- Decision: In `recordSingleSupplyReceipt`, on the cash basis, the receipt that completes the contract takes the remaining GST (T-0203 AC-8) only when that leaves a net above zero; otherwise it takes the GST on its own amount (GP-020 as for any part-payment) and the final invoice (GP-022) brings the ledger GST to the GST on the final price. Accruals are unchanged.
+- Why: Root cause of the DL-1182 counterexample: the remaining GST (0.01) equalled the 0.01 receipt, so GP-020 line 2 was built as a 0.00 credit and the engine refused it `LINE_SIDE`. This option keeps the GP-020 shape, every Approved golden, the engine invariant and the unchanged property test (RQ-0210; delegation DL-0263 for accounting decisions).
+- Alternatives: omit the zero line (breaks the coded-line shape, hides G1 and 1A, still fails when the residue exceeds the receipt); refuse by name (the unchanged property would fail — weakening it is barred by DL-1182); allow a zero-amount coded line in the engine (weakens a ledger invariant).
+- ADR: none · Status: accepted
+
+### DL-1191 — Cash-basis BAS residue of a GST-only completing receipt recorded and carded as T-0294
+- Date: 2026-11-30 · By: claude · Task: T-0291 · Category: accounting
+- Decision: Accept for now that, in the DL-1190 case, the cash-basis BAS for the contract reports 1A one residue cent below the ledger GST (G1 is the whole consideration). SS-PLAT-246 asserts it exactly; T-0294 decides how the unreceipted GST of a prepaid contract reaches the BAS (or is flagged in BAS preparation).
+- Why: the final invoice is settled by the prepayment application, which is not a cash settlement, so `basLabels` gives it no share (RQ-0210 source 6); no receipt line can carry the cent without a zero-amount coded line. Fixing the BAS settlement model is outside T-0291's scope.
+- Alternatives: change `basLabels` in this card (scope creep into the tax module's cash model); leave it unrecorded (hides a known gap).
+- ADR: none · Status: accepted
+
+### DL-1192 — T-0291 evidence and IDs
+- Date: 2026-11-30 · By: claude · Task: T-0291 · Category: process
+- Decision: The deterministic replay is a new db test, `packages/modules/ar/src/single-supply-cash-residue.db.test.ts` (SS-PLAT-246); the seeded property run was done with a temporary, uncommitted `{ seed: -1579472913 }` and reverted, its output kept in `.agent/evidence/T-0291/`. SS-PLAT-247, ADR-0128 and DL-1193..1194 are not used; no migration.
+- Why: AC-1/AC-2 need a deterministic RED and a seeded property run, and the property test file stays unchanged (DL-1182).
+- Alternatives: add an `LF_FC_SEED` hook to the property test (changes a test the card says to leave as it is).
+- ADR: none · Status: accepted

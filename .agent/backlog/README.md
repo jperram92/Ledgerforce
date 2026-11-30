@@ -17,9 +17,9 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 3 |
 | in_progress | 2 |
 | review | 146 |
-| todo | 26 |
-| verifying | 36 |
-| **total** | **220** |
+| todo | 30 |
+| verifying | 40 |
+| **total** | **228** |
 
 | Phase | Cards |
 |---|---:|
@@ -316,10 +316,11 @@ graph LR
 | [T-0278](T-0278.md) | createPool end(): bounded wait, then destroy remaining sockets; narrow and log shutdown errors | MVP | verifying | T-0247 | — | 0 |
 | [T-0289](T-0289.md) | Platform: acknowledge a no-recipient security notice (who, when, how confirmed) so unacknowledged ones join the shell alert | MVP | todo | T-0219, T-0220 | UC-01, UC-06 | 0 |
 | [T-0290](T-0290.md) | Salesforce: prove the <instance_url>/<record id> link opens the Account in a scratch org (no-recipient notices) | MVP | todo | T-0219 | UC-06 | 0 |
-| [T-0291](T-0291.md) | AR: fix the zero-amount customer-prepayments line on a cash-basis single-supply receipt (LINE_SIDE property counterexample) | MVP | todo | T-0249 | UC-04 | 0 |
+| [T-0291](T-0291.md) | AR: fix the zero-amount customer-prepayments line on a cash-basis single-supply receipt (LINE_SIDE property counterexample) | MVP | verifying | T-0249 | UC-04 | 0 |
 | [T-0292](T-0292.md) | AR: single-supply variation follow-ups from the T-0232 accounting review — narrow the ordering refusals, measure change GST as a difference | MVP | todo | T-0232 | UC-04, UC-11 | 0 |
 | [T-0293](T-0293.md) | AR/tax: issue adjustment notes as numbered documents and flag decreases over $75 without a note in BAS preparation | MVP | todo | T-0232, T-0218 | UC-04, UC-11 | 0 |
 | [T-0300](T-0300.md) | Security follow-ups from the round-16 review: link-once receipt trigger, one inbound limits source, token test for the attention count, Salesforce link host allowlist | MVP | todo | T-0223, T-0219, T-0220 | UC-05, UC-06 | 0 |
+| [T-0294](T-0294.md) | Tax/AR: report on the cash-basis BAS the GST of a prepaid single-supply contract that no receipt carried (GST-only rounding residue) | MVP | todo | T-0291 | UC-04, UC-11 | 0 |
 | [T-0266](T-0266.md) | Payment batches: database requires a cancelled status once a cancellation row exists; inserts start as draft only | MVP | todo | T-0241 | UC-06 | 0 |
 | [T-0275](T-0275.md) | API and scheduler pg pools: drain on shutdown and decide what an idle connection terminated by the server does | MVP | verifying | T-0247 | — | 0 |
 | [T-0243](T-0243.md) | Bills mailbox OAuth2 hardening: code exchange outside the DB transaction, rotation failure handling, verifier cleanup, rotation-function tests | MVP | todo | T-0216 | UC-05 | 0 |

@@ -1,0 +1,34 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a34fe82b92953704a
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36573
+ ❯ |db| packages/modules/ar/src/single-supply-cash-residue.db.test.ts (1 test | 1 failed) 5381ms
+     × SS-PLAT-246 receipts 0.05 + 0.01 on a 0.05-net contract post without a zero-amount line; the final invoice reports the GST cent; liability ends at zero; BAS = ledger [T-0291] 54ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-cash-residue.db.test.ts > SS-PLAT-246: a cash-basis completing receipt that is all GST residue posts (DL-1182 counterexample) > SS-PLAT-246 receipts 0.05 + 0.01 on a 0.05-net contract post without a zero-amount line; the final invoice reports the GST cent; liability ends at zero; BAS = ledger [T-0291]
+PostingError: line 2: exactly one of debit (0.0000) and credit (0.0000) must be greater than zero
+ ❯ fail packages/ledger/src/posting-command.ts:158:9
+    156|
+    157| function fail(code: PostingErrorCode, message: string, line?: number):…
+    158|   throw new PostingError(code, line === undefined ? message : `line ${…
+       |         ^
+    159|     ...(line === undefined ? {} : { line }),
+    160|   });
+ ❯ checkLine packages/ledger/src/posting-command.ts:246:5
+ ❯ packages/ledger/src/posting-command.ts:364:37
+ ❯ checkCommand packages/ledger/src/posting-command.ts:364:23
+ ❯ post packages/ledger/src/posting-engine.ts:712:19
+ ❯ recordSingleSupplyReceipt packages/modules/ar/src/single-supply.ts:455:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  21:26:13
+   Duration  10.52s (transform 2.53s, setup 0ms, import 2.72s, tests 5.38s, environment 0ms)
+
