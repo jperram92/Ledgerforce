@@ -1,0 +1,255 @@
+/**
+ * Single-supply BAS preparation (T-0218: T-0204 AC-4, AC-7, AC-9 presentation; ADR-0089 addendum
+ * A R10; RQ-0206; DL-1140..DL-1143). Builds on the tax module's `prepareBas` (basis guard and the
+ * no-negative presentation) and adds what the BAS preparer reviews for prepayments and
+ * single-supply contracts. Reads only; writes nothing.
+ *
+ * - `prepayments`: every prepayment received in the period with its supply pattern —
+ *   `customer_prepayment` rows (pattern = supply_type, GP-020) and `single_supply_receipt` rows
+ *   (pattern `single_supply`, GP-040a/b or GP-020 on cash), with the contract, its basis and the
+ *   date of any later reversal.
+ * - `agedUnbilled`: each contract whose GST_ATTRIBUTED_UNBILLED ledger balance (lines carrying the
+ *   contract's dimension value, non-draft entries dated on or before the period end) is non-zero
+ *   and was attributed (first attribution or renewal, latest on or before the period end) more
+ *   than 90 days before the period end.
+ * - `errorCorrections`: receipt reversals dated in the period that T-0231 recorded as
+ *   `error_correction` (reversed after the receipt's BAS period).
+ * - `basisFlags`: contracts open at the period end whose recorded basis differs from the period's
+ *   (flagged, not refused: RQ-0171 refuses only the contract's own documents).
+ *
+ * Every query filters on the company and runs under RLS (tenant isolation).
+ */
+import type { Database } from '@ledgerforce/db';
+import { Money } from '@ledgerforce/shared/money';
+import { prepareBas, type GstBasis, type PrepareBas, type PreparedBas } from '@ledgerforce/tax';
+import { sql, type Transaction } from 'kysely';
+
+type Trx = Transaction<Database>;
+
+/** Days after the attribution date beyond which an unbilled balance is reported (T-0204 AC-4). */
+export const UNBILLED_AGE_DAYS = 90;
+
+export type SupplyPattern =
+  'single_supply' | 'progressive_periodic' | 'unknown_total' | 'gst_free' | 'security_deposit';
+
+export interface ContributingPrepayment {
+  readonly source: 'customer_prepayment' | 'single_supply_receipt';
+  readonly id: string;
+  readonly pattern: SupplyPattern;
+  readonly partyId: string;
+  readonly receiptDate: string;
+  readonly gross: string;
+  readonly net: string;
+  readonly tax: string;
+  readonly entryId: string;
+  readonly contractId: string | null;
+  readonly contractReference: string | null;
+  readonly contractBasis: GstBasis | null;
+  /** Date of the receipt's reversal (any date), or null. */
+  readonly reversalDate: string | null;
+}
+
+export interface AgedUnbilled {
+  readonly contractId: string;
+  readonly reference: string;
+  readonly partyId: string;
+  readonly attributionDate: string;
+  readonly ageDays: number;
+  /** GST_ATTRIBUTED_UNBILLED balance (debit − credit) at the period end. */
+  readonly balance: string;
+}
+
+export interface ErrorCorrection {
+  readonly reversalId: string;
+  readonly receiptId: string;
+  readonly contractId: string;
+  readonly reference: string;
+  readonly receiptDate: string;
+  readonly reversalDate: string;
+  /** End of the BAS period the receipt was reported in. */
+  readonly basPeriodEnd: string;
+  readonly reversedEntryId: string;
+  readonly entryId: string;
+}
+
+export interface BasisFlag {
+  readonly contractId: string;
+  readonly reference: string;
+  readonly contractBasis: GstBasis;
+  readonly periodBasis: GstBasis;
+}
+
+export interface SingleSupplyBasPreparation extends PreparedBas {
+  readonly prepayments: readonly ContributingPrepayment[];
+  readonly agedUnbilled: readonly AgedUnbilled[];
+  readonly errorCorrections: readonly ErrorCorrection[];
+  readonly basisFlags: readonly BasisFlag[];
+}
+
+const numeric = (v: string) => Money.of(v, 'AUD').toNumericString();
+
+export async function prepareSingleSupplyBas(
+  trx: Trx,
+  q: PrepareBas,
+): Promise<SingleSupplyBasPreparation> {
+  const bas = await prepareBas(trx, q);
+  const { companyId, from, to } = bas;
+
+  const prepayments = (
+    await sql<{
+      source: ContributingPrepayment['source'];
+      id: string;
+      pattern: SupplyPattern;
+      party_id: string;
+      receipt_date: string;
+      gross: string;
+      net: string;
+      tax: string;
+      entry_id: string;
+      contract_id: string | null;
+      reference: string | null;
+      gst_basis: GstBasis | null;
+      reversal_date: string | null;
+    }>`
+      SELECT 'customer_prepayment' AS source, p.id::text, p.supply_type AS pattern,
+             p.party_id::text, to_char(p.receipt_date, 'YYYY-MM-DD') AS receipt_date,
+             p.gross::text, p.net::text, p.tax::text, p.entry_id::text,
+             NULL::text AS contract_id, NULL::text AS reference, NULL::text AS gst_basis,
+             NULL::text AS reversal_date
+        FROM app.customer_prepayment p
+       WHERE p.company_id = ${companyId}::uuid
+         AND p.receipt_date BETWEEN ${from}::date AND ${to}::date
+      UNION ALL
+      SELECT 'single_supply_receipt', r.id::text, 'single_supply',
+             c.party_id::text, to_char(r.receipt_date, 'YYYY-MM-DD'),
+             r.gross::text, r.net::text, r.tax::text, r.entry_id::text,
+             c.id::text, c.reference, c.gst_basis,
+             to_char(v.reversal_date, 'YYYY-MM-DD')
+        FROM app.single_supply_receipt r
+        JOIN app.single_supply_contract c ON c.tenant_id = r.tenant_id AND c.id = r.contract_id
+        LEFT JOIN app.single_supply_receipt_reversal v
+          ON v.tenant_id = r.tenant_id AND v.receipt_id = r.id
+       WHERE r.company_id = ${companyId}::uuid
+         AND r.receipt_date BETWEEN ${from}::date AND ${to}::date
+       ORDER BY receipt_date, id`.execute(trx)
+  ).rows.map((r): ContributingPrepayment => ({
+    source: r.source,
+    id: r.id,
+    pattern: r.pattern,
+    partyId: r.party_id,
+    receiptDate: r.receipt_date,
+    gross: numeric(r.gross),
+    net: numeric(r.net),
+    tax: numeric(r.tax),
+    entryId: r.entry_id,
+    contractId: r.contract_id,
+    contractReference: r.reference,
+    contractBasis: r.gst_basis,
+    reversalDate: r.reversal_date,
+  }));
+
+  const agedUnbilled = (
+    await sql<{
+      contract_id: string;
+      reference: string;
+      party_id: string;
+      attribution_date: string;
+      age_days: number;
+      balance: string;
+    }>`
+      WITH unbilled AS (
+        SELECT account_id FROM app.account_role_binding
+         WHERE company_id = ${companyId}::uuid AND role = 'GST_ATTRIBUTED_UNBILLED'),
+      balances AS (
+        SELECT c.id AS contract_id, sum(l.debit - l.credit) AS balance
+          FROM app.single_supply_contract c
+          JOIN app.journal_line l
+            ON l.tenant_id = c.tenant_id AND l.company_id = c.company_id
+           AND l.account_id IN (SELECT account_id FROM unbilled)
+          JOIN app.dimension_set s
+            ON s.tenant_id = l.tenant_id AND s.id = l.dimension_set_id
+           AND c.dimension_value_id = ANY(s.value_ids)
+          JOIN app.journal_entry e ON e.tenant_id = l.tenant_id AND e.id = l.entry_id
+         WHERE c.company_id = ${companyId}::uuid
+           AND e.status <> 'draft' AND e.entry_date <= ${to}::date
+         GROUP BY c.id),
+      attributed AS (
+        SELECT y.contract_id, max(y.attribution_date) AS attribution_date
+          FROM (SELECT contract_id, attribution_date FROM app.single_supply_attribution
+                 WHERE company_id = ${companyId}::uuid
+                UNION ALL
+                SELECT contract_id, attribution_date FROM app.single_supply_attribution_renewal
+                 WHERE company_id = ${companyId}::uuid) y
+         WHERE y.attribution_date <= ${to}::date
+         GROUP BY y.contract_id)
+      SELECT c.id::text AS contract_id, c.reference, c.party_id::text,
+             to_char(a.attribution_date, 'YYYY-MM-DD') AS attribution_date,
+             (${to}::date - a.attribution_date)::int AS age_days, b.balance::text AS balance
+        FROM balances b
+        JOIN app.single_supply_contract c ON c.id = b.contract_id
+        JOIN attributed a ON a.contract_id = b.contract_id
+       WHERE b.balance <> 0 AND ${to}::date - a.attribution_date > ${UNBILLED_AGE_DAYS}
+       ORDER BY a.attribution_date, c.reference, c.id`.execute(trx)
+  ).rows.map((r): AgedUnbilled => ({
+    contractId: r.contract_id,
+    reference: r.reference,
+    partyId: r.party_id,
+    attributionDate: r.attribution_date,
+    ageDays: r.age_days,
+    balance: numeric(r.balance),
+  }));
+
+  const errorCorrections = (
+    await sql<{
+      id: string;
+      receipt_id: string;
+      contract_id: string;
+      reference: string;
+      receipt_date: string;
+      reversal_date: string;
+      bas_period_end: string;
+      reversed_entry_id: string;
+      entry_id: string;
+    }>`
+      SELECT v.id::text, v.receipt_id::text, v.contract_id::text, c.reference,
+             to_char(r.receipt_date, 'YYYY-MM-DD') AS receipt_date,
+             to_char(v.reversal_date, 'YYYY-MM-DD') AS reversal_date,
+             to_char(v.bas_period_end, 'YYYY-MM-DD') AS bas_period_end,
+             v.reversed_entry_id::text, v.entry_id::text
+        FROM app.single_supply_receipt_reversal v
+        JOIN app.single_supply_receipt r ON r.tenant_id = v.tenant_id AND r.id = v.receipt_id
+        JOIN app.single_supply_contract c ON c.tenant_id = v.tenant_id AND c.id = v.contract_id
+       WHERE v.company_id = ${companyId}::uuid AND v.bas_treatment = 'error_correction'
+         AND v.reversal_date BETWEEN ${from}::date AND ${to}::date
+       ORDER BY v.reversal_date, v.id`.execute(trx)
+  ).rows.map((r): ErrorCorrection => ({
+    reversalId: r.id,
+    receiptId: r.receipt_id,
+    contractId: r.contract_id,
+    reference: r.reference,
+    receiptDate: r.receipt_date,
+    reversalDate: r.reversal_date,
+    basPeriodEnd: r.bas_period_end,
+    reversedEntryId: r.reversed_entry_id,
+    entryId: r.entry_id,
+  }));
+
+  const basisFlags = (
+    await sql<{ id: string; reference: string; gst_basis: GstBasis }>`
+      SELECT c.id::text, c.reference, c.gst_basis
+        FROM app.single_supply_contract c
+       WHERE c.company_id = ${companyId}::uuid AND c.contract_date <= ${to}::date
+         AND c.gst_basis <> ${bas.basis}
+         AND NOT EXISTS (SELECT 1 FROM app.single_supply_contract_status s
+                          WHERE s.tenant_id = c.tenant_id AND s.contract_id = c.id
+                            AND s.status_date <= ${to}::date)
+       ORDER BY c.contract_date, c.reference, c.id`.execute(trx)
+  ).rows.map((r): BasisFlag => ({
+    contractId: r.id,
+    reference: r.reference,
+    contractBasis: r.gst_basis,
+    periodBasis: bas.basis,
+  }));
+
+  return { ...bas, prepayments, agedUnbilled, errorCorrections, basisFlags };
+}
