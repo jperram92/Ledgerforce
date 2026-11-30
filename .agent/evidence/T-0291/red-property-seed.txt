@@ -1,0 +1,41 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a34fe82b92953704a
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44439
+ ❯ |db| packages/modules/ar/src/single-supply-cash-final.prop.db.test.ts (2 tests | 2 failed) 16627ms
+     × SS-PLAT-217 total-invoice rounding (GP-023a): every entry balances; GST reported per contract = GST on the final price; CUSTOMER_PREPAYMENTS for the contract ends at zero; AR open = total − received (non-reversed receipts); one ar.invoice.posted; a final invoice below the cash received is refused [T-0249] 7793ms
+     × SS-PLAT-217 per-line rounding (GP-023b): the same invariants with GST on the final price as the sum of the rounded line GST [T-0249] 8232ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-cash-final.prop.db.test.ts > SS-PLAT-217: cash-basis single-supply invariants after the final invoice (GP-022) > SS-PLAT-217 total-invoice rounding (GP-023a): every entry balances; GST reported per contract = GST on the final price; CUSTOMER_PREPAYMENTS for the contract ends at zero; AR open = total − received (non-reversed receipts); one ar.invoice.posted; a final invoice below the cash received is refused [T-0249]
+ FAIL  |db| packages/modules/ar/src/single-supply-cash-final.prop.db.test.ts > SS-PLAT-217: cash-basis single-supply invariants after the final invoice (GP-022) > SS-PLAT-217 per-line rounding (GP-023b): the same invariants with GST on the final price as the sum of the rounded line GST [T-0249]
+Error: Property failed after 40 tests
+{ seed: -1579472913, path: "39:9:3:3:3:3:4:14:14:14", endOnFailure: true }
+Counterexample: [5n,[834,1],1000,0,0,0]
+Shrunk 9 time(s)
+
+Hint: Enable verbose mode in order to have the list of all failing values encountered during the run
+ ❯ buildError node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2469:16
+ ❯ asyncThrowIfFailed node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2481:8
+
+Caused by: PostingError: line 2: exactly one of debit (0.0000) and credit (0.0000) must be greater than zero
+ ❯ fail packages/ledger/src/posting-command.ts:158:9
+ ❯ checkLine packages/ledger/src/posting-command.ts:246:5
+ ❯ packages/ledger/src/posting-command.ts:364:37
+ ❯ checkCommand packages/ledger/src/posting-command.ts:364:23
+ ❯ post packages/ledger/src/posting-engine.ts:712:19
+ ❯ recordSingleSupplyReceipt packages/modules/ar/src/single-supply.ts:455:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 'LINE_SIDE', entryId: undefined, entryNo: undefined }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  21:26:35
+   Duration  17.78s (transform 320ms, setup 0ms, import 492ms, tests 16.63s, environment 0ms)
+
