@@ -1,0 +1,415 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a8a7c0804edd365d2
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:38723
+ ❯ |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts (19 tests | 18 failed) 7311ms
+     × SS-PLAT-238 the recorded supplier email lands in the addressed company with its PDF; the receipt is recorded 49ms
+     × SS-PLAT-238 the identical request again (a retry after a lost answer) answers duplicate and stores nothing 9ms
+     × SS-PLAT-238 the same message re-signed later answers duplicate and adds no item 5ms
+     × SS-PLAT-239 no signature headers answer 401 missing_signature 6ms
+     × SS-PLAT-239 a forged signature, a key that is not configured or a tampered body answers 401 bad_signature 8ms
+     × SS-PLAT-239 a correctly signed but stale or future timestamp (outside ±300 s) answers 401 stale_timestamp 6ms
+     × SS-PLAT-239 the signature is checked before the form: signed garbage is 400, unsigned garbage 401 5ms
+     × SS-PLAT-239 the unsigned Content-Type cannot pick another boundary than the signed body has 4ms
+     × SS-PLAT-239 a Parse setting without send_raw (no email field), or no envelope, answers 406 misconfigured_route 4ms
+     × SS-PLAT-239 a malformed envelope answers 400; a JSON or urlencoded body 415; over 26 MiB 413 11ms
+     × SS-PLAT-239 without a public key the route answers 503 and stores nothing 10ms
+     × SS-PLAT-239 a captured request replayed later parses and stores nothing (duplicate), and is stale once the window is over 7ms
+     × SS-PLAT-240 one message to two companies in two tenants and an outside address: one item in each, the outside ignored 9ms
+     × SS-PLAT-240 unknown, superseded, foreign-domain or malformed recipients all answer the same 406 6ms
+     × SS-PLAT-241 the route counts against the inbound_email rate class (429 once spent) 14ms
+     × SS-PLAT-241 a second upload while one is in flight answers 503 + Retry-After unread; the first still lands 210ms
+     × SS-PLAT-241 a body not sent within the timeout answers 408; refusals close the connection 9ms
+     × SS-PLAT-241 lf_app may insert receipts and link an item only; the receipt key is unique across tenants 16ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 18 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing > SS-PLAT-238 the recorded supplier email lands in the addressed company with its PDF; the receipt is recorded
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:209:24
+    207|     first = parse([addrA]);
+    208|     const res = await post(api, first);
+    209|     expect(res.status).toBe(200);
+       |                        ^
+    210|     expect(res.json).toEqual({ received: true, outcome: 'created' });
+    211|     const rows = await f.inTenant((trx) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/18]⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing > SS-PLAT-238 the identical request again (a retry after a lost answer) answers duplicate and stores nothing
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:242:24
+    240|   it('SS-PLAT-238 the identical request again (a retry after a lost an…
+    241|     const res = await post(api, first);
+    242|     expect(res.status).toBe(200);
+       |                        ^
+    243|     expect(res.json).toEqual({ received: true, outcome: 'duplicate' });
+    244|     expect(await stored(f.tenantId)).toEqual({ items: '1', atts: '1', …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/18]⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing > SS-PLAT-238 the same message re-signed later answers duplicate and adds no item
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:249:24
+    247|   it('SS-PLAT-238 the same message re-signed later answers duplicate a…
+    248|     const res = await post(api, parse([addrA], { timestamp: Math.floor…
+    249|     expect(res.status).toBe(200);
+       |                        ^
+    250|     expect(res.json).toEqual({ received: true, outcome: 'duplicate' });
+    251|     expect(await stored(f.tenantId)).toEqual({ items: '1', atts: '1', …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/18]⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage > SS-PLAT-239 no signature headers answer 401 missing_signature
+error: relation "app.inbound_delivery_receipt" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ stored apps/api/src/ap/sendgrid-inbound.db.test.ts:126:13
+    124| /** Stored rows per tenant, read as superuser (verification only). */
+    125| async function stored(tenant: string) {
+    126|   const r = await f.admin.query<{ items: string; atts: string; receipt…
+       |             ^
+    127|     `SELECT (SELECT count(*) FROM app.bill_inbox_item WHERE tenant_id …
+    128|             (SELECT count(*) FROM app.document_attachment WHERE tenant…
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:261:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/18]⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage > SS-PLAT-239 a forged signature, a key that is not configured or a tampered body answers 401 bad_signature
+AssertionError: expected { status: 404, json: { …(3) } } to deeply equal { status: 401, …(1) }
+
+- Expected
++ Received
+
+  {
+    "json": {
+-     "error": "bad_signature",
++     "error": "Not Found",
++     "message": "Cannot POST /webhooks/sendgrid/inbound",
++     "statusCode": 404,
+    },
+-   "status": 401,
++   "status": 404,
+  }
+
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:297:54
+    295|     for (const c of cases) {
+    296|       const res = await post(api, c);
+    297|       expect({ status: res.status, json: res.json }).toEqual({
+       |                                                      ^
+    298|         status: 401,
+    299|         json: { error: 'bad_signature' },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/18]⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage > SS-PLAT-239 a correctly signed but stale or future timestamp (outside ±300 s) answers 401 stale_timestamp
+AssertionError: expected { status: 404, json: { …(3) } } to deeply equal { status: 401, …(1) }
+
+- Expected
++ Received
+
+  {
+    "json": {
+-     "error": "stale_timestamp",
++     "error": "Not Found",
++     "message": "Cannot POST /webhooks/sendgrid/inbound",
++     "statusCode": 404,
+    },
+-   "status": 401,
++   "status": 404,
+  }
+
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:309:54
+    307|     for (const t of [now - 400, now + 400]) {
+    308|       const res = await post(api, parse([addrA], { timestamp: t, email…
+    309|       expect({ status: res.status, json: res.json }).toEqual({
+       |                                                      ^
+    310|         status: 401,
+    311|         json: { error: 'stale_timestamp' },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/18]⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage > SS-PLAT-239 the signature is checked before the form: signed garbage is 400, unsigned garbage 401
+AssertionError: expected { status: 404, json: { …(3) } } to deeply equal { status: 400, …(1) }
+
+- Expected
++ Received
+
+  {
+    "json": {
+-     "error": "malformed_form",
++     "error": "Not Found",
++     "message": "Cannot POST /webhooks/sendgrid/inbound",
++     "statusCode": 404,
+    },
+-   "status": 400,
++   "status": 404,
+  }
+
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:329:58
+    327|       },
+    328|     });
+    329|     expect({ status: signed.status, json: signed.json }).toEqual({
+       |                                                          ^
+    330|       status: 400,
+    331|       json: { error: 'malformed_form' },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/18]⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage > SS-PLAT-239 the unsigned Content-Type cannot pick another boundary than the signed body has
+AssertionError: expected { status: 404, json: { …(3) } } to deeply equal { status: 400, …(1) }
+
+- Expected
++ Received
+
+  {
+    "json": {
+-     "error": "malformed_form",
++     "error": "Not Found",
++     "message": "Cannot POST /webhooks/sendgrid/inbound",
++     "statusCode": 404,
+    },
+-   "status": 400,
++   "status": 404,
+  }
+
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:345:54
+    343|     ]) {
+    344|       const res = await post(api, { ...p, contentType });
+    345|       expect({ status: res.status, json: res.json }).toEqual({
+       |                                                      ^
+    346|         status: 400,
+    347|         json: { error: 'malformed_form' },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/18]⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage > SS-PLAT-239 a Parse setting without send_raw (no email field), or no envelope, answers 406 misconfigured_route
+AssertionError: expected { status: 404, json: { …(3) } } to deeply equal { status: 406, …(1) }
+
+- Expected
++ Received
+
+  {
+    "json": {
+-     "error": "misconfigured_route",
++     "error": "Not Found",
++     "message": "Cannot POST /webhooks/sendgrid/inbound",
++     "statusCode": 404,
+    },
+-   "status": 406,
++   "status": 404,
+  }
+
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:360:54
+    358|     ]) {
+    359|       const res = await post(api, parse([addrA], o));
+    360|       expect({ status: res.status, json: res.json }).toEqual({
+       |                                                      ^
+    361|         status: 406,
+    362|         json: { error: 'misconfigured_route' },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/18]⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage > SS-PLAT-239 a malformed envelope answers 400; a JSON or urlencoded body 415; over 26 MiB 413
+AssertionError: expected { status: 404, json: { …(3) } } to deeply equal { status: 400, …(1) }
+
+- Expected
++ Received
+
+  {
+    "json": {
+-     "error": "malformed_form",
++     "error": "Not Found",
++     "message": "Cannot POST /webhooks/sendgrid/inbound",
++     "statusCode": 404,
+    },
+-   "status": 400,
++   "status": 404,
+  }
+
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:370:52
+    368|   it('SS-PLAT-239 a malformed envelope answers 400; a JSON or urlencod…
+    369|     const env = await post(api, parse([addrA], { envelope: '{"to":"not…
+    370|     expect({ status: env.status, json: env.json }).toEqual({
+       |                                                    ^
+    371|       status: 400,
+    372|       json: { error: 'malformed_form' },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/18]⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage > SS-PLAT-239 without a public key the route answers 503 and stores nothing
+AssertionError: expected { status: 404, json: { …(3) } } to deeply equal { status: 503, …(1) }
+
+- Expected
++ Received
+
+  {
+    "json": {
+-     "error": "inbound_webhook_not_configured",
++     "error": "Not Found",
++     "message": "Cannot POST /webhooks/sendgrid/inbound",
++     "statusCode": 404,
+    },
+-   "status": 503,
++   "status": 404,
+  }
+
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:393:52
+    391|   it('SS-PLAT-239 without a public key the route answers 503 and store…
+    392|     const res = await post(unconfigured, parse([addrA], { email: varia…
+    393|     expect({ status: res.status, json: res.json }).toEqual({
+       |                                                    ^
+    394|       status: 503,
+    395|       json: { error: 'inbound_webhook_not_configured' },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/18]⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage > SS-PLAT-239 a captured request replayed later parses and stores nothing (duplicate), and is stale once the window is over
+AssertionError: expected { …(3) } to deeply equal { received: true, outcome: 'created' }
+
+- Expected
++ Received
+
+  {
+-   "outcome": "created",
+-   "received": true,
++   "error": "Not Found",
++   "message": "Cannot POST /webhooks/sendgrid/inbound",
++   "statusCode": 404,
+  }
+
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:402:46
+    400|   it('SS-PLAT-239 a captured request replayed later parses and stores …
+    401|     const captured = parse([addrA], { email: variant('239f') });
+    402|     expect((await post(api, captured)).json).toEqual({ received: true,…
+       |                                              ^
+    403|     const after = await stored(f.tenantId);
+    404|     const again = await post(api, captured);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/18]⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant > SS-PLAT-240 one message to two companies in two tenants and an outside address: one item in each, the outside ignored
+error: relation "app.inbound_delivery_receipt" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ stored apps/api/src/ap/sendgrid-inbound.db.test.ts:126:13
+    124| /** Stored rows per tenant, read as superuser (verification only). */
+    125| async function stored(tenant: string) {
+    126|   const r = await f.admin.query<{ items: string; atts: string; receipt…
+       |             ^
+    127|     `SELECT (SELECT count(*) FROM app.bill_inbox_item WHERE tenant_id …
+    128|             (SELECT count(*) FROM app.document_attachment WHERE tenant…
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:418:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/18]⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant > SS-PLAT-240 unknown, superseded, foreign-domain or malformed recipients all answer the same 406
+error: relation "app.inbound_delivery_receipt" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ stored apps/api/src/ap/sendgrid-inbound.db.test.ts:126:13
+    124| /** Stored rows per tenant, read as superuser (verification only). */
+    125| async function stored(tenant: string) {
+    126|   const r = await f.admin.query<{ items: string; atts: string; receipt…
+       |             ^
+    127|     `SELECT (SELECT count(*) FROM app.bill_inbox_item WHERE tenant_id …
+    128|             (SELECT count(*) FROM app.document_attachment WHERE tenant…
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:448:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/18]⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once > SS-PLAT-241 the route counts against the inbound_email rate class (429 once spent)
+AssertionError: expected [ 404, 404, 404 ] to deeply equal [ 401, 401, 429 ]
+
+- Expected
++ Received
+
+  [
+-   401,
+-   401,
+-   429,
++   404,
++   404,
++   404,
+  ]
+
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:493:22
+    491|       statuses.push((await post(limited, parse([addrA], { signature: '…
+    492|     }
+    493|     expect(statuses).toEqual([401, 401, 429]);
+       |                      ^
+    494|   });
+    495|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/18]⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once > SS-PLAT-241 a second upload while one is in flight answers 503 + Retry-After unread; the first still lands
+AssertionError: expected 404 to be 503 // Object.is equality
+
+- Expected
++ Received
+
+- 503
++ 404
+
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:501:27
+    499|     await new Promise((r) => setTimeout(r, 200));
+    500|     const second = await rawPost(tight, parse([addrA], { email: varian…
+    501|     expect(second.status).toBe(503);
+       |                           ^
+    502|     expect(JSON.parse(second.text)).toEqual({ error: 'inbound_busy' });
+    503|     expect(Number(second.headers['retry-after'])).toBeGreaterThan(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/18]⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once > SS-PLAT-241 a body not sent within the timeout answers 408; refusals close the connection
+error: relation "app.inbound_delivery_receipt" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ stored apps/api/src/ap/sendgrid-inbound.db.test.ts:126:13
+    124| /** Stored rows per tenant, read as superuser (verification only). */
+    125| async function stored(tenant: string) {
+    126|   const r = await f.admin.query<{ items: string; atts: string; receipt…
+       |             ^
+    127|     `SELECT (SELECT count(*) FROM app.bill_inbox_item WHERE tenant_id …
+    128|             (SELECT count(*) FROM app.document_attachment WHERE tenant…
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:514:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/18]⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once > SS-PLAT-241 lf_app may insert receipts and link an item only; the receipt key is unique across tenants
+error: relation "app.inbound_delivery_receipt" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:526:19
+    524|
+    525|   it('SS-PLAT-241 lf_app may insert receipts and link an item only; th…
+    526|     const privs = await f.admin.query<{ col: string; upd: boolean }>(
+       |                   ^
+    527|       `SELECT a.attname AS col, has_column_privilege('lf_app', 'app.in…
+    528|          FROM pg_attribute a
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/18]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  18 failed | 1 passed (19)
+   Start at  16:20:32
+   Duration  13.41s (transform 3.44s, setup 0ms, import 4.97s, tests 7.31s, environment 0ms)
+

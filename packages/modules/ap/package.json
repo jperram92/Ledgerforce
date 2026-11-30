@@ -9,6 +9,7 @@
     "./testing": "./src/testing/payables-fixture.ts",
     "./testing/imap": "./src/testing/fake-imap-server.ts",
     "./testing/mailgun": "./src/testing/mailgun-forward.ts",
+    "./testing/sendgrid": "./src/testing/sendgrid-parse.ts",
     "./testing/oauth": "./src/testing/oauth-token-fetch.ts"
   },
   "scripts": {
