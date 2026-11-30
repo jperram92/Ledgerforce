@@ -1,0 +1,24 @@
+# T-0247 AC-2 baseline — base commit 27ae4d9 (before fix), 20 consecutive runs, 2026-11-30
+# command per run: VITEST_MAX_WORKERS=1 pnpm -s vitest run --project db packages/ledger/src/ops/restore-drill.db.test.ts packages/db/src/ops/backup-role.db.test.ts packages/db/src/ops/backup-role-hardening.db.test.ts ; 'unhandled' = count of Vitest 'Unhandled Errors' blocks
+# Result: 0/20 failures (plus 0/5 in an earlier partial loop). The natural race is rare on an idle machine (T-0244 saw 1/5 under heavier load); race-reproduction.txt reproduces it deterministically (5/5).
+run 1 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 2 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 3 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 4 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 5 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 6 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 7 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 8 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 9 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 10 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 11 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 12 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 13 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 14 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 15 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 16 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 17 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 18 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 19 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+run 20 exit=0 unhandled=0  Test Files 3 passed (3); Tests 30 passed (30);
+DONE
