@@ -396,11 +396,16 @@ export async function recordSingleSupplyReceipt(
       `contract ${k.reference}: ${numeric(gross)} is above the ${numeric(remaining)} still to receive`,
     );
   }
-  const tax = gross.eq(remaining)
-    ? wholeTax.minus(k.receivedTax)
-    : new Decimal(
-        computeTax({ pricing: 'inclusive', rounding, lines: [{ amount: c.gross, rate }] }).tax,
-      );
+  const ownTax = new Decimal(
+    computeTax({ pricing: 'inclusive', rounding, lines: [{ amount: c.gross, rate }] }).tax,
+  );
+  const residueTax = wholeTax.minus(k.receivedTax);
+  // The completing receipt takes the remaining GST (AC-8). On the cash basis the GST rides on
+  // the coded CUSTOMER_PREPAYMENTS line (GP-020 line 2), which must be > 0: when the remaining GST
+  // would leave no positive net (a GST-only rounding residue, DL-1182), the receipt takes the GST
+  // on its own amount and the final invoice (GP-022) reports the residue (RQ-0210, DL-1190).
+  const tax =
+    gross.eq(remaining) && (accrual || gross.minus(residueTax).gt(0)) ? residueTax : ownTax;
   const net = gross.minus(tax);
   const attributes = accrual && k.attributedTax === null;
 
