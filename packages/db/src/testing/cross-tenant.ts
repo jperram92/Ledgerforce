@@ -329,6 +329,13 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     bas_treatment: () => 'same_period',
   },
   'app.single_supply_attribution_renewal': { attributed_tax: () => '1' },
+  // T-0232: contract variation (non-zero whole-cent change; no entry → change_tax 0; reason).
+  'app.single_supply_variation': {
+    varied_net: () => '1',
+    change_net: () => '1',
+    change_tax: () => '0',
+    reason: () => 'Varied',
+  },
   'app.sales_invoice_deposit': { net: () => '1', tax: () => '0' },
   // T-0046: customer receipts (method CHECK, amount > 0).
   'app.customer_receipt': { method: () => 'eft', amount: () => '1' },

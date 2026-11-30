@@ -143,5 +143,6 @@ Proposed ──(gate passed)──▶ Accepted ──(new ADR replaces it)──
 | [0113](0113-post-withdrawal-stripe-recheck-and-bank-hold.md) | After a Stripe refund document is withdrawn, ask Stripe again 10 minutes later and hold bank refunds of the customer until that check is clear | security | yes (delegated, DL-0691) | Accepted |
 | [0116](0116-cancel-unreleased-payment-batch.md) | Cancel an unreleased payment batch: maker or releaser with step-up, refused once a bank file exists or money is recorded as gone | security | yes (delegated, DL-0691) | Accepted |
 | [0117](0117-mailbox-poll-host-refused-column.md) | Bills mailbox poll: a destination-guard refusal is stored in host_refused_at and shown as host_not_allowed | data | no | Accepted |
+| [0125](0125-single-supply-contract-variation.md) | Single-supply contract variation dated at agreement: the change attributed through the GP-040 mechanism (GP-057), the contract total varied | accounting | yes (delegated, DL-0263) | Accepted |
 
 Next free number: **0055** (0055–0060 are reserved for the DL-0409 parallel round) (0048–0052 are used by Line A ADRs arriving through integration) (unused: 0028 — T-0027; 0031 — T-0026; 0033 — T-0076; 0041 — T-0072; none needed an ADR).

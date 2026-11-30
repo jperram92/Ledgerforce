@@ -1,0 +1,26 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a18d60651f9db3918
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44177
+ ❯ |db| packages/modules/ar/src/single-supply-variation.db.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation.db.test.ts [ packages/modules/ar/src/single-supply-variation.db.test.ts ]
+Error: Cannot find module './single-supply-variation.ts' imported from /home/user/Ledgerforce/.claude/worktrees/agent-a18d60651f9db3918/packages/modules/ar/src/single-supply-variation.db.test.ts
+ ❯ packages/modules/ar/src/single-supply-variation.db.test.ts:27:1
+     25| import { finaliseSingleSupply, type FinalInvoiceLineInput } from './si…
+     26| import { reverseSingleSupplyReceipt } from './single-supply-reversal.t…
+     27| import { recordSingleSupplyVariation } from './single-supply-variation…
+       | ^
+     28| import { seedBillableCustomers, seedBillingCompany } from './testing/b…
+     29|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  16:20:29
+   Duration  2.56s (transform 932ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

@@ -24,7 +24,8 @@
  * GST); a receipt already reversed (ALREADY_REVERSED); not the latest (NOT_LATEST_RECEIPT); a date
  * that is not a calendar date or is before the receipt, a reason not 1–500 characters
  * (INVALID_SINGLE_SUPPLY); a basis in force on the reversal date that differs from the contract's
- * (BASIS_CHANGED, ADR-0089 R8). The engine's own refusals (locked period) apply. The same
+ * (BASIS_CHANGED, ADR-0089 R8); the attributing receipt after a posted contract variation
+ * (VARIATION_AFTER_ATTRIBUTION, T-0232, ADR-0125). The engine's own refusals (locked period) apply. The same
  * idempotency key returns the same reversal.
  */
 import type { Database } from '@ledgerforce/db';
@@ -45,7 +46,8 @@ export type ReceiptReversalErrorCode =
   | 'REVERSAL_AFTER_FINALISATION'
   | 'REVERSAL_AFTER_CANCELLATION'
   | 'ALREADY_REVERSED'
-  | 'NOT_LATEST_RECEIPT';
+  | 'NOT_LATEST_RECEIPT'
+  | 'VARIATION_AFTER_ATTRIBUTION';
 
 const fail = (code: ReceiptReversalErrorCode, message: string): never => {
   throw new SingleSupplyError(code as SingleSupplyErrorCode, message);
@@ -221,6 +223,21 @@ export async function reverseSingleSupplyReceipt(
       trx,
     )
   ).rows[0]?.a;
+  if (unattributes === true) {
+    // A posted variation (GP-057) built on this attribution; undoing both has no golden (T-0232).
+    const varied = (
+      await sql<{ n: number }>`
+        SELECT count(*)::int AS n FROM app.single_supply_variation
+         WHERE company_id = ${companyId}::uuid AND contract_id = ${receipt.contract_id}::uuid
+           AND entry_id IS NOT NULL`.execute(trx)
+    ).rows[0]?.n;
+    if (varied) {
+      fail(
+        'VARIATION_AFTER_ATTRIBUTION',
+        `contract ${k.reference} has a variation posted on the GST attributed by this receipt; reversing the attribution is not supported (ADR-0125)`,
+      );
+    }
+  }
 
   const reversed = await reverse(
     trx,

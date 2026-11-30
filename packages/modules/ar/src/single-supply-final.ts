@@ -30,9 +30,12 @@
  * The contract becomes finalised (app.single_supply_contract_status) and the finalisation row
  * (0078) keeps the final price and the change with its date and reason.
  *
- * Refused with nothing written: a final price that differs from the contract unless the change
- * was agreed on the invoice date (VARIATION_NOT_ON_INVOICE_DATE — other dates need the variation
- * document, T-0217); a final invoice below the cash received (BELOW_CASH_RECEIVED, AC-8); a change
+ * The contract's known net and fixed GST include its recorded variations (T-0232, GP-057): after
+ * a variation the lines equal the varied total and the invoice is GP-045a with varied amounts.
+ *
+ * Refused with nothing written: a final price that differs from the (varied) contract unless the
+ * change was agreed on the invoice date (VARIATION_NOT_ON_INVOICE_DATE — a variation agreed earlier
+ * is recorded first by recordSingleSupplyVariation); a date before the last variation; a final invoice below the cash received (BELOW_CASH_RECEIVED, AC-8); a change
  * larger than the revenue of the account that carries it (CHANGE_EXCEEDS_LINE, GP-045 only); a
  * customer without an active Billing To e-mail (NO_BILLING_TO); a basis in force on the invoice
  * date that differs from the contract's (BASIS_CHANGED); a contract that is not open. The same
@@ -251,6 +254,12 @@ export async function finaliseSingleSupply(
       `the final invoice is dated on or after the contract (${k.contractDate}) and its last receipt (${String(last)})`,
     );
   }
+  if (k.lastVariationDate && c.invoiceDate < k.lastVariationDate) {
+    fail(
+      'INVALID_SINGLE_SUPPLY',
+      `the final invoice is dated on or after the last variation of ${k.reference} (${k.lastVariationDate})`,
+    );
+  }
   const recipients = await billingToRecipients(trx, companyId, k.partyId);
 
   const code = (
@@ -295,7 +304,7 @@ export async function finaliseSingleSupply(
     if (c.priceChange?.variationDate !== c.invoiceDate) {
       fail(
         'VARIATION_NOT_ON_INVOICE_DATE',
-        `the lines (${numeric(finalNet)}) differ from contract ${k.reference} (${numeric(knownNet)}): a price change is posted on the invoice only when agreed on the invoice date; a variation agreed on another date needs the contract-variation document (T-0217)`,
+        `the lines (${numeric(finalNet)}) differ from contract ${k.reference} (${numeric(knownNet)}): a price change is posted on the invoice only when agreed on the invoice date; record a variation agreed earlier on its own date first (recordSingleSupplyVariation, GP-057)`,
       );
     }
     if (reason.length < 1 || reason.length > 500) {

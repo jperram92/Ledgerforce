@@ -26,8 +26,9 @@
  * Refused with nothing written: no known total (use `unknown_total` prepayments); a tax code
  * that is not taxable; no GST basis in force; a second tax code; receipts above the contract
  * total; a basis in force on the receipt date that differs from the contract's (R8); a contract
- * that is not open. The deposit-invoice refusal (R9) and the s 29-70 tax invoice are T-0206.
- * The limit by a varied total is T-0205.
+ * that is not open; a receipt dated before the contract's last variation. The deposit-invoice
+ * refusal (R9) and the s 29-70 tax invoice are T-0206. Receipts are limited by the varied total
+ * (contract variations, T-0232, ADR-0125: knownNet and attributedTax include them).
  */
 import { randomUUID } from 'node:crypto';
 import type { Database } from '@ledgerforce/db';
@@ -64,11 +65,19 @@ export interface SingleSupplyContractView {
   readonly partyId: string;
   readonly reference: string;
   readonly contractDate: string;
+  /** The current GST-exclusive total: the original plus every variation's change (T-0232). */
   readonly knownNet: string;
   readonly taxCodeId: string;
   readonly gstBasis: 'cash' | 'accrual';
   readonly dimensionValueId: string;
-  /** The whole GST attributed at the first accruals receipt; null before it or on cash. */
+  /** The GST-exclusive total agreed when the contract was recorded. */
+  readonly originalNet: string;
+  /** Date of the latest contract variation (T-0232); null without one. */
+  readonly lastVariationDate: string | null;
+  /**
+   * The whole GST attributed at the first accruals receipt plus the GST posted by later
+   * variations (GP-057); null before it or on cash.
+   */
   readonly attributedTax: string | null;
   readonly attributionDate: string | null;
   readonly receivedGross: string;
@@ -130,12 +139,17 @@ export async function singleSupplyContract(
       net: string;
       tax: string;
       status: 'finalised' | 'cancelled' | null;
+      var_net: string;
+      var_tax: string;
+      var_date: string | null;
     }>`
       SELECT c.id::text, c.party_id::text, c.reference, to_char(c.contract_date, 'YYYY-MM-DD') AS contract_date,
              c.known_net::text, c.tax_code_id::text, c.gst_basis, c.dimension_value_id::text,
              a.attributed_tax::text, to_char(a.attribution_date, 'YYYY-MM-DD') AS attribution_date,
              coalesce(rc.gross, 0)::text AS gross, coalesce(rc.net, 0)::text AS net,
-             coalesce(rc.tax, 0)::text AS tax, s.status
+             coalesce(rc.tax, 0)::text AS tax, s.status,
+             coalesce(vr.net, 0)::text AS var_net, coalesce(vr.tax, 0)::text AS var_tax,
+             to_char(vr.d, 'YYYY-MM-DD') AS var_date
         FROM app.single_supply_contract c
         LEFT JOIN LATERAL (
           -- The attribution in force: the first one, or its renewal after the attributing receipt
@@ -160,22 +174,30 @@ export async function singleSupplyContract(
              AND NOT EXISTS (SELECT 1 FROM app.single_supply_receipt_reversal v
                               WHERE v.tenant_id = x.tenant_id AND v.receipt_id = x.id)
         ) rc ON true
+        LEFT JOIN LATERAL (
+          -- Contract variations (T-0232, 0093): the varied total and the GST they posted.
+          SELECT sum(w.change_net) AS net, sum(w.change_tax) AS tax, max(w.variation_date) AS d
+            FROM app.single_supply_variation w WHERE w.tenant_id = c.tenant_id AND w.contract_id = c.id
+        ) vr ON true
        WHERE c.company_id = ${companyId}::uuid AND c.id = ${contractId}::uuid`.execute(trx)
   ).rows[0];
   if (!r) return fail('UNKNOWN_CONTRACT', `contract ${contractId} is not in company ${companyId}`);
-  const unbilled =
-    r.attributed_tax === null ? new Decimal(0) : new Decimal(r.attributed_tax).minus(r.tax);
+  const attributed =
+    r.attributed_tax === null ? null : new Decimal(r.attributed_tax).plus(r.var_tax);
+  const unbilled = attributed === null ? new Decimal(0) : attributed.minus(r.tax);
   return {
     contractId: r.id,
     replayed,
     partyId: r.party_id,
     reference: r.reference,
     contractDate: r.contract_date,
-    knownNet: numeric(r.known_net),
+    originalNet: numeric(r.known_net),
+    knownNet: numeric(new Decimal(r.known_net).plus(r.var_net)),
+    lastVariationDate: r.var_date,
     taxCodeId: r.tax_code_id,
     gstBasis: r.gst_basis,
     dimensionValueId: r.dimension_value_id,
-    attributedTax: r.attributed_tax === null ? null : numeric(r.attributed_tax),
+    attributedTax: attributed === null ? null : numeric(attributed),
     attributionDate: r.attribution_date,
     receivedGross: numeric(r.gross),
     receivedNet: numeric(r.net),
@@ -331,6 +353,12 @@ export async function recordSingleSupplyReceipt(
     fail('INVALID_SINGLE_SUPPLY', 'the amount must be > 0 with ≤ 2 decimals');
   }
   if (!DATE_RE.test(c.receiptDate)) fail('INVALID_SINGLE_SUPPLY', 'receipt date is YYYY-MM-DD');
+  if (k.lastVariationDate && c.receiptDate < k.lastVariationDate) {
+    fail(
+      'INVALID_SINGLE_SUPPLY',
+      `the receipt is dated on or after the last variation of ${k.reference} (${k.lastVariationDate})`,
+    );
+  }
   const code = await taxCodeOn(trx, companyId, c.receiptDate, { id: k.taxCodeId });
   if (!code)
     fail('INVALID_SINGLE_SUPPLY', `the contract's tax code is not in force on ${c.receiptDate}`);
