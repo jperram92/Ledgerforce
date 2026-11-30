@@ -5409,3 +5409,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the generic seeder inserts a cancellation row for a draft batch, which the new deferred check refuses at commit.
 - Alternatives: a seed hook that also cancels the batch (rejected: the guard needs the row first, then the UPDATE, in one transaction, which the generic seeder does not do).
 - ADR: ADR-0116 addendum A · Status: accepted
+
+### DL-1090 — Test connection and save limits are keyed by the verified tenant and the company (T-0265 R1)
+- Date: 2026-11-30 · By: claude · Task: T-0265 · Category: security
+- Decision: `MailboxLimits.hit(kind, tenantId, companyId)` keys its window by the request's verified tenant (`TenantTx.tenantId()`, from the interceptor's claim) and the company, as a JSON tuple; the limit still runs before any work. Supersedes the key part of DL-0999.
+- Why: RQ-0201 Q1 — a manager of another tenant who knew the UUID could use up the company's 6/min; with the tenant in the key it fills only its own bucket and gets 404 at the RLS check.
+- Alternatives: count after the company check (rejected: 404 probes would run uncounted work).
+- ADR: ADR-0119 · Status: accepted
+
+### DL-1091 — One Test connection per tenant at a time (T-0265 R3)
+- Date: 2026-11-30 · By: claude · Task: T-0265 · Category: security
+- Decision: `MailboxLimits.startTest(tenantId)` allows one running Test per tenant (and so per company) and at most 2 per process as before; beyond that 429 `test_in_progress`. The SS-PLAT-207 parallel stalled-server test now sends Tests from two tenants and expects one per tenant.
+- Why: RQ-0201 Q3 — a tenant with two companies could hold the whole process cap; an operator action needs no parallelism within one tenant.
+- Alternatives: a per-tenant cap of 2 with a larger process cap (rejected: more idle connections for no use).
+- ADR: ADR-0119 · Status: accepted
+
+### DL-1092 — Request commit point `TenantTx.commit(audit)` on the request's own connection
+- Date: 2026-11-30 · By: claude · Task: T-0265 · Category: security
+- Decision: TenantInterceptor offers mutating routes without `@SoD` a commit point: audit row for the committed work, `commitAndContinue` (probe, COMMIT, BEGIN, tenant start on the same connection), then every access check again with the result published. Refused on read-method, `@SoD` and `@OwnTransactions` routes and on an aborted transaction. `@OwnTransactions` stays read-only (ADR-0108).
+- Why: RQ-0201 Q2 — PostgreSQL has no autonomous transaction on one connection; a second connection is the F1 deadlock; a savepoint is not durable; keeping the interceptor in charge keeps central access checks and auditing.
+- Alternatives: `@OwnTransactions` on a POST; an own transaction on a second pooled connection; savepoint only (all rejected, ADR-0119).
+- ADR: ADR-0119 · Status: accepted
+
+### DL-1093 — Test connection commits a re-sealed refresh token before the IMAP part (T-0265 R2)
+- Date: 2026-11-30 · By: claude · Task: T-0265 · Category: security
+- Decision: `testBillsMailbox` takes an optional `commit` hook and calls it once after a successful re-seal and before any IMAP connection; the API passes `TenantTx.commit` with audit `bill_inbox_mailbox` / `{refresh_token_rotated: true}` and re-sets its 90 s idle timeout. The failed re-seal path is unchanged. Scenarios SS-PLAT-221..223 (lead's round-15 range, row C). No migration (reserved none), no new dependency.
+- Why: RQ-0201 Q2; ADR-0105 rule 6 / T-0243 — a rotated token lost to a later failure is replayed at the next refresh.
+- Alternatives: retry the re-seal like the poller (not needed for durability; left as a possible card).
+- ADR: ADR-0119 · Status: accepted

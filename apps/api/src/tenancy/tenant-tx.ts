@@ -43,6 +43,14 @@ interface RequestScope {
   stepUpVerified: number | null;
   /** True inside a TenantTx.run callback: a nested run is refused (T-0256, review r13 I2). */
   inRun?: boolean;
+  /** The request's verified tenant (set by TenantInterceptor on a request transaction). */
+  tenantId?: string;
+  /**
+   * The commit point of a mutating request transaction without SoD (ADR-0119), else null: audits
+   * and commits the work so far on the same connection, goes on in a new tenant transaction and
+   * returns the result of the repeated access checks.
+   */
+  commit?: ((audit: AuditDescription) => Promise<RunAccess>) | null;
 }
 
 const storage = new AsyncLocalStorage<RequestScope>();
@@ -53,8 +61,9 @@ export function runInTenantTx<T>(
   access: RequestAccess,
   fn: (scope: RequestScope) => Promise<T>,
   stepUpVerified: number | null = null,
+  extra: Pick<RequestScope, 'tenantId' | 'commit'> = {},
 ): Promise<T> {
-  const scope: RequestScope = { trx, run: null, access, stepUpVerified };
+  const scope: RequestScope = { trx, run: null, access, stepUpVerified, ...extra };
   return storage.run(scope, () => fn(scope));
 }
 
@@ -119,6 +128,34 @@ export class TenantTx {
     const run = scope().run;
     if (!run) throw new Error('TenantTx.run is only for @OwnTransactions routes (ADR-0108)');
     return run(fn);
+  }
+
+  /**
+   * The commit point (ADR-0119, T-0265): makes the request's work so far durable — with an audit
+   * row described by `audit` — and goes on in a new transaction on the same connection (the
+   * `get()` transaction object stays valid; transaction-local settings other than the tenant
+   * end). The access checks are repeated first in the new transaction and published as for
+   * `run`; a refusal stops the rest of the request (which then rolls back to this point).
+   * Only on mutating routes without @SoD that have a request transaction; refused otherwise, and
+   * on an aborted transaction (nothing is committed then).
+   */
+  async commit(audit: AuditDescription): Promise<void> {
+    const s = scope();
+    if (!s.trx || !s.commit) {
+      throw new Error(
+        'TenantTx.commit: this route has no commit point (read method, @SoD or @OwnTransactions; ADR-0119)',
+      );
+    }
+    const now = await s.commit(audit);
+    s.access = now.access;
+    s.stepUpVerified = now.stepUpVerified;
+  }
+
+  /** The request's verified tenant id (never from the request body). */
+  tenantId(): string {
+    const t = scope().tenantId;
+    if (!t) throw new Error('no verified tenant on this request');
+    return t;
   }
 
   /**

@@ -1,0 +1,51 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-t0265
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35367
+ ❯ |db| packages/db/src/tenant-context.db.test.ts (8 tests | 2 failed) 1184ms
+     × SS-PLAT-222 keeps the work before it when the rest throws, on the same connection, in the same tenant context 9ms
+     × SS-PLAT-222 refuses on an aborted transaction and commits nothing 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/db/src/tenant-context.db.test.ts > SS-PLAT-222: commitAndContinue (T-0265, ADR-0119) > SS-PLAT-222 keeps the work before it when the rest throws, on the same connection, in the same tenant context
+AssertionError: expected [Function] to throw error including 'after the commit point' but got '(0 , __vite_ssr_import_2__.commitAndC…'
+
+Expected: "after the commit point"
+Received: "(0 , __vite_ssr_import_2__.commitAndContinue) is not a function"
+
+ ❯ packages/db/src/tenant-context.db.test.ts:127:6
+    125|         throw new Error('after the commit point');
+    126|       }),
+    127|     ).rejects.toThrow('after the commit point');
+       |      ^
+    128|     expect(seen).toEqual({ pid: 0, after: tenantA });
+    129|     const a = await names(tenantA);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/db/src/tenant-context.db.test.ts > SS-PLAT-222: commitAndContinue (T-0265, ADR-0119) > SS-PLAT-222 refuses on an aborted transaction and commits nothing
+AssertionError: expected [Function] to throw error matching /aborted/ but got '(0 , __vite_ssr_import_2__.commitAndC…'
+
+- Expected:
+/aborted/
+
++ Received:
+"(0 , __vite_ssr_import_2__.commitAndContinue) is not a function"
+
+ ❯ packages/db/src/tenant-context.db.test.ts:147:6
+    145|         await commitAndContinue(trx, tenantA);
+    146|       }),
+    147|     ).rejects.toThrow(/aborted/);
+       |      ^
+    148|     expect(await names(tenantA)).not.toContain('CP aborted');
+    149|     await expect(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 6 passed (8)
+   Start at  01:18:41
+   Duration  3.02s (transform 101ms, setup 0ms, import 244ms, tests 1.18s, environment 0ms)
+
