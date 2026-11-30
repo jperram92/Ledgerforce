@@ -5381,3 +5381,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: found while fixing review r14 M1 (same root cause, money-out path).
 - Alternatives: fix in this branch (rejected: scope, and it changes the send/cancel interplay reviewed in r10).
 - ADR: none · Status: accepted
+
+### DL-1100 — Payment batch cancellation: deferred commit check plus refusals while a cancellation row exists
+- Date: 2026-11-30 · By: claude · Task: T-0266 · Category: security
+- Decision: Migration 0090 (reserved 0091) adds a deferred constraint trigger requiring a cancellation row's batch to be `cancelled` at commit, and a guard (on the batch UPDATE, release, bank-file and confirmation inserts) refusing release, a bank file or a confirmation while a cancellation row exists. Both review r14 L1 fixes, not one: the deferred check stops the state arising; the guard stops it being used if a superuser or future bug creates it anyway.
+- Why: security review r14 of T-0241 L1 (DL-1061); PostgreSQL constraint triggers fire at commit when `INITIALLY DEFERRED` (same mechanism as the journal balance check, ADR-0004). `SET CONSTRAINTS ... IMMEDIATE` can only make the check earlier, never skip it.
+- Alternatives: only the deferred check (rejected: no second layer); a v4 `CREATE OR REPLACE` of `payment_batch_guard` and the confirmation/bank-file guards (rejected: new triggers are additive and leave reviewed bodies untouched; names sort before the existing guards so these messages come first).
+- ADR: ADR-0116 addendum A · Status: accepted
+
+### DL-1101 — A payment batch row is inserted as draft only
+- Date: 2026-11-30 · By: claude · Task: T-0266 · Category: security
+- Decision: BEFORE INSERT trigger `payment_batch_insert_guard` refuses any status but `draft`, for every role (no other-tenant early return: the status is wrong for any tenant, and RLS still refuses another tenant's row). Checked: `createPaymentBatch` is the only insert in the code (column default `draft`); the cross-tenant generator seeds `draft`; no test or fixture inserts a later status.
+- Why: review r14 I1: lf_app could insert `released` (skipping release SoD rows) or `cancelled` (skipping the cancellation record).
+- Alternatives: a CHECK constraint (rejected: cannot tell INSERT from UPDATE); revoking INSERT (rejected: the module needs it).
+- ADR: ADR-0116 addendum A · Status: accepted
+
+### DL-1102 — T-0266 ids and test-harness change: migration 0091 (local 0090), SS-UC06-16..17, cancellation committed with companions
+- Date: 2026-11-30 · By: claude · Task: T-0266 · Category: process
+- Decision: Migration reserved 0091, numbered 0090 locally (next free after the base's 0089). New scenarios SS-UC06-16 (cancellation commit check and refusals) and SS-UC06-17 (insert as draft). `app.payment_batch_cancellation` joins `COMMIT_WITH_COMPANIONS` in the cross-tenant suite: it is seeded as superuser in replica mode and its INSERT positive control rolls back before the deferred check, exactly as the journal tables. ADR-0116 gets addendum A (also the I4 text note: a paid refund line blocks a cancel). No new card; review L2 was already closed by DL-1061.
+- Why: the generic seeder inserts a cancellation row for a draft batch, which the new deferred check refuses at commit.
+- Alternatives: a seed hook that also cancels the batch (rejected: the guard needs the row first, then the UPDATE, in one transaction, which the generic seeder does not do).
+- ADR: ADR-0116 addendum A · Status: accepted

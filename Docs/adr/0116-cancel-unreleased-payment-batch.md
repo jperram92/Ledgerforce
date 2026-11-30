@@ -126,3 +126,28 @@ Rules:
 | 4 | `payment-batch-cancel.db.test.ts` (raw updates/inserts refused, SS-UC06-14), cross-tenant suite |
 | 5–6 | `apps/api/src/ap/payment-batch-cancel.db.test.ts` (SS-UC06-14), `rbac.matrix.test.ts`, `user-lifecycle.db.test.ts` |
 | 7 | `tests/e2e/web/payment-batch-cancel.spec.ts` (SS-UC06-15) |
+
+## Addendum A (2026-11-30, T-0266, DL-1100..DL-1102)
+
+Security review r14 of T-0241 (DL-1061) passed with follow-ups L1, I1 and I4. This addendum adds
+defence in depth; rules 1–7 are unchanged.
+
+- **I4 (text only).** Rule 4's cancellation guard also refuses a batch with a **paid refund line**
+  (`app.payment_batch_money_out`, the same check as the v3 guard's `→ cancelled`). The code has done
+  this since 0089; the rule text above did not say so. A paid refund line therefore blocks a cancel
+  in the module (rule 1), in the cancellation guard and in the guard.
+- **L1.** Migration 0090 (reserved 0091; the lead renumbers at merge) adds a deferred constraint
+  trigger `payment_batch_cancellation_committed` (`AFTER INSERT ... DEFERRABLE INITIALLY
+  DEFERRED`): at commit, the batch of a new cancellation row must be `cancelled`, so a cancellation
+  record can never sit on a live batch. Because `cancelled` is terminal (the guard allows only
+  same → same), this holds for every later transaction too. As a second layer,
+  `payment_batch_not_cancelled_guard` refuses, while a batch has a cancellation row, a move to
+  `partially_released` / `released`, a release row, a bank file and a confirmation (the batch is
+  read `FOR SHARE` first, so an insert racing a cancel waits and then sees the row).
+- **I1.** `payment_batch_insert_guard` (BEFORE INSERT): a payment batch row is inserted as `draft`
+  only. Every later status is reached through `payment_batch_guard`, so release SoD rows and the
+  cancellation record can no longer be skipped by inserting a later status. `createPaymentBatch` is
+  the only writer and has always inserted `draft` (the column default).
+- Verification: `packages/modules/ap/src/payment-batch-defence.db.test.ts` (SS-UC06-16,
+  SS-UC06-17); the cross-tenant suite seeds `payment_batch_cancellation` like the journal tables
+  (`COMMIT_WITH_COMPANIONS`), because the row commits only with its batch cancelled.
