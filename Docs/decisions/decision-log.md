@@ -5549,3 +5549,52 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: T-0275 AC-2; security review r15 F4. Tests: SS-PLAT-229 (API idle + checked-out termination, /health recovers, close() leaves no lf_app backend; scheduler heartbeat idle + mid-query termination).
 - Alternatives: keep `new pg.Pool` and add listeners in each app (rejected: duplicates the logic createPool now owns and misses the bounded drain).
 - ADR: none · Status: accepted
+
+### DL-1150 — A single-supply price change agreed before the final invoice is a contract-variation document dated at agreement (ADR-0125)
+- Date: 2026-11-30 · By: claude · Task: T-0232 · Category: accounting
+- Decision: `recordSingleSupplyVariation` records the varied total, the date of agreement and a reason. On an accruals contract with GST attributed it posts the change at agreement through the GP-040 mechanism (coded line on CUSTOMER_PREPAYMENTS with uncoded contra, GST through GST_ATTRIBUTED_UNBILLED; decrease = the 44c shape); with nothing attributed or on the cash basis it posts nothing and only varies the total. ADR-0125 accepted under DL-0263.
+- Why: review of T-0168 finding 7 (s 29-20(1) ATO extract: an adjustment belongs to the period of awareness); RQ-0207 Q1–Q3. Revenue stays with the final invoice (single performance obligation satisfied at completion).
+- Alternatives: the GP-045b/c revenue lines dated earlier (rejected: revenue before completion); keep refusing (rejected: wrong period).
+- ADR: ADR-0125 · Status: accepted
+
+### DL-1151 — Golden GP-057 (variation 57a/57b, final invoice after it 57c/57d) approved under the standing delegation
+- Date: 2026-11-30 · By: claude · Task: T-0232 · Category: accounting
+- Decision: GP-057 is added to `Docs/accounting/postings.md` and Approved by claude under DL-0263 with research RQ-0207 and ADR-0125. No Approved entry changed; GP-045 stays current for a change agreed on the invoice date. GP-058..GP-060 (reserved) are not needed. The golden-approvals record is re-pointed by the lead at merge (ADR-0047).
+- Why: T-0232 AC-1 needs an Approved golden before code; the amounts follow GP-040/044/045 and every table balances (runner + engine replay).
+- Alternatives: separate goldens for the final invoice after a variation (rejected: same event family, one entry reads better).
+- ADR: ADR-0125 · Status: accepted
+
+### DL-1152 — The contract's known net and attributed GST include its variations
+- Date: 2026-11-30 · By: claude · Task: T-0232 · Category: accounting
+- Decision: `singleSupplyContract` returns `knownNet` = original + Σ variation changes (new field `originalNet` keeps the agreed total) and `attributedTax` = attribution + Σ GST posted by variations; receipts (R5), the final invoice and the cancellation use these unchanged. `lastVariationDate` is returned too.
+- Why: review finding 7 "Allow R5 to use the varied total"; RQ-0207 Q4–Q6: GP-045 and GP-044 lines are stated in N and T, so they hold for the varied values.
+- Alternatives: a separate varied-total column on the contract (rejected: contract rows are immutable; the sum is derived from the immutable variation rows).
+- ADR: ADR-0125 · Status: accepted
+
+### DL-1153 — Variation refusals and event ordering
+- Date: 2026-11-30 · By: claude · Task: T-0232 · Category: accounting
+- Decision: refused with nothing written: a contract not open (CONTRACT_NOT_OPEN), a varied gross total below the cash received (BELOW_CASH_RECEIVED), no change, a varied net ≤ 0 or not whole cents, a reason not 1–500 characters, a date before the contract, its last receipt or its last variation (INVALID_SINGLE_SUPPLY), a basis change (BASIS_CHANGED). Receipts, the final invoice and the cancellation must be dated on or after the last variation (INVALID_SINGLE_SUPPLY). Reversing the attributing receipt after a posted variation is refused VARIATION_AFTER_ATTRIBUTION.
+- Why: card AC-3; RQ-0207 Q7: an earlier-dated receipt recorded later would attribute the varied total in the wrong period; undoing an attribution that a variation built on has no golden.
+- Alternatives: allow back-dated receipts and re-date the attribution (rejected: posted entries are immutable).
+- ADR: ADR-0125 · Status: accepted
+
+### DL-1154 — Variation source types: increase `ar_prepayment`, decrease `ar_credit_note`; record in app.single_supply_variation (migration 0093)
+- Date: 2026-11-30 · By: claude · Task: T-0232 · Category: architecture
+- Decision: the increase entry is source `ar_prepayment` with the contract as source id (an attribution like 40a, no AR line); the decrease entry is `ar_credit_note` (an adjustment-note document like 44a/c). One immutable row per variation in `app.single_supply_variation` (0093; tenant-owned, RLS ENABLE + FORCE, lf_app SELECT/INSERT, UPDATE/DELETE raise, CHECKs: whole cents, non-zero change, GST sign = change sign, entry present iff GST posted).
+- Why: RQ-0207 Q8; existing source types, no engine change.
+- Alternatives: a new source type `ar.contract_variation` (rejected: engine and period-matrix change for no reporting gain).
+- ADR: ADR-0125 · Status: accepted
+
+### DL-1155 — VARIATION_NOT_ON_INVOICE_DATE kept for an unrecorded variation; the message points to the variation document
+- Date: 2026-11-30 · By: claude · Task: T-0232 · Category: accounting
+- Decision: the final invoice still refuses lines that differ from the (varied) contract total unless agreed on the invoice date; the error now names `recordSingleSupplyVariation`. With a recorded variation the lines equal the varied total and the invoice posts GP-045a with varied amounts (GP-057c/d).
+- Why: card: "relax that only through the new document".
+- Alternatives: accept a `variationDate` before the invoice date on the final invoice and post two entries (rejected: two documents in one call, harder to audit).
+- ADR: ADR-0125 · Status: accepted
+
+### DL-1156 — Primary law still unread for T-0232
+- Date: 2026-11-30 · By: claude · Task: T-0232 · Category: accounting
+- Decision: RQ-0207 relies on the review's ATO extracts and the Approved goldens; s 29-20, s 19-10, s 29-80 and AASB 15 were not readable (`.agent/evidence/T-0232/primary-source-probe.txt`). Recorded, not claimed; the AC-11 reading remains with T-0218.
+- Why: directive 4 (sources) and the brief (never claim unread law).
+- Alternatives: none.
+- ADR: none · Status: accepted

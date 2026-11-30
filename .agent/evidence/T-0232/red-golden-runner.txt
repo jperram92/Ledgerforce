@@ -1,0 +1,79 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a18d60651f9db3918
+
+ ❯ |unit| packages/ledger/src/golden/golden-postings.golden.test.ts (7 tests | 3 failed) 35ms
+     × parses GP-001…GP-037 with their statuses; superseded entries point forward 10ms
+     × runs on Approved entries only and refuses a file that still has Draft entries 3ms
+     × every Approved journal table balances and equals its Total row 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/ledger/src/golden/golden-postings.golden.test.ts > SS-PLAT-12: Every Approved golden posting is reproduced exactly — parser and commands > parses GP-001…GP-037 with their statuses; superseded entries point forward
+AssertionError: expected [ 'GP-001', 'GP-002', 'GP-003', …(44) ] to deeply equal [ 'GP-001', 'GP-002', 'GP-003', …(43) ]
+
+- Expected
++ Received
+
+@@ -43,6 +43,7 @@
+    "GP-042",
+    "GP-043",
+    "GP-044",
+    "GP-045",
+    "GP-053",
++   "GP-057",
+  ]
+
+ ❯ packages/ledger/src/golden/golden-postings.golden.test.ts:65:38
+     63| describe('SS-PLAT-12: Every Approved golden posting is reproduced exac…
+     64|   it('parses GP-001…GP-037 with their statuses; superseded entries poi…
+     65|     expect(entries.map((e) => e.id)).toEqual(ALL);
+       |                                      ^
+     66|     for (const e of entries) {
+     67|       if (e.id in SUPERSEDED) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |unit| packages/ledger/src/golden/golden-postings.golden.test.ts > SS-PLAT-12: Every Approved golden posting is reproduced exactly — parser and commands > runs on Approved entries only and refuses a file that still has Draft entries
+AssertionError: expected 38 to be 37 // Object.is equality
+
+- Expected
++ Received
+
+- 37
++ 38
+
+ ❯ packages/ledger/src/golden/golden-postings.golden.test.ts:79:22
+     77|     const ids = new Set(approvedTables(entries).map((t) => t.entryId));
+     78|     for (const id of Object.keys(SUPERSEDED)) expect(ids.has(id), id).…
+     79|     expect(ids.size).toBe(37); // 30 base entries + GP-037 (T-0080) + …
+       |                      ^
+     80|     const draft = parsePostings(
+     81|       '## GP-900 — x\n\n- **Status: Draft** · Source type: `manual_jou…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |unit| packages/ledger/src/golden/golden-postings.golden.test.ts > SS-PLAT-12: Every Approved golden posting is reproduced exactly — parser and commands > every Approved journal table balances and equals its Total row
+AssertionError: expected 56 to be 52 // Object.is equality
+
+- Expected
++ Received
+
+- 52
++ 56
+
+ ❯ packages/ledger/src/golden/golden-postings.golden.test.ts:91:27
+     89|   it('every Approved journal table balances and equals its Total row',…
+     90|     const tables = approvedTables(entries);
+     91|     expect(tables.length).toBe(52); // 36 base tables, GP-037 adds one…
+       |                           ^
+     92|     for (const t of tables) {
+     93|       const d = t.lines.reduce((s, l) => s.add(Money.of(l.debit, 'AUD'…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  3 failed | 13 passed (16)
+   Start at  16:16:29
+   Duration  3.44s (transform 2.22s, setup 0ms, import 2.58s, tests 50ms, environment 0ms)
+
