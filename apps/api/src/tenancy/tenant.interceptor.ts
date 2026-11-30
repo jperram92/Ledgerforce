@@ -31,7 +31,9 @@ import {
   stepUpWhenOf,
 } from '../authz/permission.decorator.ts';
 import type { Clock } from '../auth/session.service.ts';
+import { commitPointOf } from './commit-point.decorator.ts';
 import { ownTransactionsOf } from './own-transactions.decorator.ts';
+import { SavepointTracker } from './savepoint-tracker.ts';
 import {
   runInTenantTx,
   runOutsideTenantTx,
@@ -84,6 +86,14 @@ const runAccessOf = (a: Authorized, stepUp: number | null): RunAccess => ({
   stepUpVerified: a.stepUpMet ? stepUp : null,
 });
 
+/** A commit-point audit row is marked, so a request that failed later is not read as done (r15 L2). */
+const commitPointAfter = (after: unknown): Record<string, unknown> =>
+  after !== null && typeof after === 'object' && !Array.isArray(after)
+    ? { ...(after as Record<string, unknown>), commit_point: true }
+    : after === undefined
+      ? { commit_point: true }
+      : { value: after, commit_point: true };
+
 const routeOf = (req: Request): string =>
   (req.route as { path?: string } | undefined)?.path ?? req.path;
 const ipOf = (req: Request): string | null => (req.ip ? req.ip.replace(/^::ffff:/, '') : null);
@@ -124,6 +134,7 @@ export class TenantInterceptor implements NestInterceptor {
     const stepUpWhen = stepUpWhenOf(ctx.getHandler(), ctx.getClass());
     const sod = sodOf(ctx.getHandler());
     const own = ownTransactionsOf(ctx.getHandler());
+    const declaresCommitPoint = commitPointOf(ctx.getHandler()) !== undefined;
     const req = ctx.switchToHttp().getRequest<Request>();
     return from(this.resolver.resolve(req)).pipe(
       mergeMap((answer) => {
@@ -135,18 +146,31 @@ export class TenantInterceptor implements NestInterceptor {
           ? this.runOwnTransactions(req, claim.tenantId, authorize, sod !== undefined, stepUp, next)
           : withTenant(this.db, claim.tenantId, async (trx) => {
               const { userId, permissions, stepUpMet, sodCheck } = await authorize(trx);
-              // The commit point (ADR-0119): only on mutating routes without SoD. It audits the
-              // work it makes durable, commits on this same connection, and repeats the checks.
-              const commit =
-                READ_METHODS.has(req.method) || sod !== undefined
-                  ? null
-                  : async (audit: AuditDescription): Promise<RunAccess> => {
-                      await this.writeAudit(trx, req, audit);
-                      await commitAndContinue(trx, claim.tenantId);
-                      return runAccessOf(await authorize(trx), stepUp);
-                    };
+              // The commit point (ADR-0119 and its r15 addendum): only on a route that declares
+              // @CommitPoint, is mutating and has no SoD (the bootstrap check refuses the rest).
+              // Its handler gets the transaction through a savepoint tracker, so a commit with an
+              // open savepoint is refused. It audits the work it makes durable (marked
+              // commit_point), commits on this same connection, and repeats the checks.
+              const offered =
+                declaresCommitPoint && !READ_METHODS.has(req.method) && sod === undefined;
+              const savepoints = offered ? new SavepointTracker() : null;
+              const commit = !savepoints
+                ? null
+                : async (audit: AuditDescription): Promise<RunAccess> => {
+                    if (savepoints.open.length > 0) {
+                      throw new Error(
+                        `TenantTx.commit: savepoint ${savepoints.open.join(', ')} is still open (ADR-0119)`,
+                      );
+                    }
+                    await this.writeAudit(trx, req, {
+                      ...audit,
+                      after: commitPointAfter(audit.after),
+                    });
+                    await commitAndContinue(trx, claim.tenantId);
+                    return runAccessOf(await authorize(trx), stepUp);
+                  };
               return runInTenantTx(
-                trx,
+                savepoints ? trx.withPlugin(savepoints) : trx,
                 { userId, permissions },
                 async (scope) => {
                   const result = await lastValueFrom(next.handle(), { defaultValue: undefined });

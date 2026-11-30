@@ -22,6 +22,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApi, type Api } from '../app.ts';
 import { AnyMember, RequirePermission, RequireStepUp } from '../authz/permission.decorator.ts';
 import { fromBody, SoD } from '../sod/sod.decorator.ts';
+import { CommitPoint } from './commit-point.decorator.ts';
+import { OwnTransactions } from './own-transactions.decorator.ts';
 import { AuditTrail, TenantTx } from './tenant-tx.ts';
 
 const A = '01900000-0000-7000-8000-000000026501';
@@ -83,6 +85,7 @@ class CommitPointController {
 
   @Post('then-throw')
   @AnyMember()
+  @CommitPoint('ADR-0119 test route')
   async thenThrow(): Promise<never> {
     const first = await this.company(`Kept ${randomUUID()}`);
     await this.tx.commit({ entityType: 'company', entityId: first, after: { kept: true } });
@@ -92,6 +95,7 @@ class CommitPointController {
 
   @Post('ok')
   @AnyMember()
+  @CommitPoint('ADR-0119 test route')
   async ok(): Promise<Record<string, unknown>> {
     const pid0 = await this.backend();
     const first = await this.company(`First ${randomUUID()}`);
@@ -111,6 +115,7 @@ class CommitPointController {
 
   @Post('step-up')
   @AnyMember()
+  @CommitPoint('ADR-0119 test route')
   @RequireStepUp(300)
   async stepUp(): Promise<{ ok: true }> {
     const first = await this.company(`Before stale ${randomUUID()}`);
@@ -143,6 +148,7 @@ class CommitPointController {
 
   @Post('aborted')
   @AnyMember()
+  @CommitPoint('ADR-0119 test route')
   async aborted(): Promise<{ refused: string }> {
     await this.company(`Before the failed statement ${randomUUID()}`);
     try {
@@ -150,6 +156,57 @@ class CommitPointController {
     } catch {
       // swallowed on purpose: the transaction is now aborted
     }
+    return this.tx.commit({ entityType: 'request' }).then(
+      () => ({ refused: '' }),
+      (e: unknown) => ({ refused: refusal(e) }),
+    );
+  }
+
+  /** Undeclared (r15 M1): a mutating route without @CommitPoint has no commit point. */
+  @Post('undeclared')
+  @AnyMember()
+  async undeclared(): Promise<{ ok: true }> {
+    await this.company(`Undeclared ${randomUUID()}`);
+    await this.tx.commit({ entityType: 'request' });
+    return { ok: true };
+  }
+
+  @Post('savepoint-open')
+  @AnyMember()
+  @CommitPoint('ADR-0119 test route')
+  async savepointOpen(): Promise<{ ok: true }> {
+    await this.company(`Savepoint open ${randomUUID()}`);
+    await sql`SAVEPOINT t265_open`.execute(this.tx.get());
+    await this.tx.commit({ entityType: 'request' });
+    return { ok: true };
+  }
+
+  @Post('savepoint-closed')
+  @AnyMember()
+  @CommitPoint('ADR-0119 test route')
+  async savepointClosed(): Promise<{ ok: true }> {
+    const trx = this.tx.get();
+    await sql`SAVEPOINT t265_a`.execute(trx);
+    await sql`SAVEPOINT t265_b`.execute(trx);
+    await sql`RELEASE SAVEPOINT t265_a`.execute(trx); // releases b too
+    await sql`SAVEPOINT t265_c`.execute(trx);
+    await sql`ROLLBACK TO SAVEPOINT t265_c`.execute(trx); // c stays open
+    await sql`RELEASE t265_c`.execute(trx);
+    const id = await this.company(`Savepoints closed ${randomUUID()}`);
+    await this.tx.commit({ entityType: 'company', entityId: id });
+    throw new Error('after the commit point');
+  }
+}
+
+/** r15 L3: an @OwnTransactions route has no request transaction and so no commit point. */
+@Controller('t265-own')
+class OwnCommitController {
+  constructor(private readonly tx: TenantTx) {}
+
+  @Get('commit')
+  @AnyMember()
+  @OwnTransactions()
+  async commit(): Promise<{ refused: string }> {
     return this.tx.commit({ entityType: 'request' }).then(
       () => ({ refused: '' }),
       (e: unknown) => ({ refused: refusal(e) }),
@@ -198,7 +255,7 @@ beforeAll(async () => {
     databaseUrl: tdb.url('lf_app'),
     poolSize: 1,
     sessions: { clock },
-    testControllers: [CommitPointController],
+    testControllers: [CommitPointController, OwnCommitController],
   });
 }, 180_000);
 
@@ -232,6 +289,45 @@ async function post(path: string, cookie: string, body: unknown = {}) {
   return { status: res.status, json: (text ? JSON.parse(text) : null) as Record<string, unknown> };
 }
 
+describe('SS-PLAT-222 r15: the commit point only where declared, never across an open savepoint', () => {
+  it('SS-PLAT-222 M1 an undeclared POST calling commit is refused and commits nothing', async () => {
+    now = Date.now();
+    const cookie = await session(MEMBER);
+    const res = await post('/t265/undeclared', cookie);
+    expect(res.status).toBe(500);
+    expect(await names('Undeclared %')).toEqual([]);
+    expect(await auditRows('POST /t265/undeclared')).toEqual([]);
+  });
+
+  it('SS-PLAT-222 L3 an @OwnTransactions route has no commit point', async () => {
+    now = Date.now();
+    const cookie = await session(MEMBER);
+    const res = await fetch(`${api.url}/t265-own/commit`, {
+      headers: { 'sec-fetch-site': 'same-origin', cookie: `lf_session=${cookie}` },
+    });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { refused: string }).refused).toMatch(/commit point/);
+  });
+
+  it('SS-PLAT-222 L1 refused while a savepoint is open: nothing is committed', async () => {
+    now = Date.now();
+    const cookie = await session(MEMBER);
+    const res = await post('/t265/savepoint-open', cookie);
+    expect(res.status).toBe(500);
+    expect(await names('Savepoint open %')).toEqual([]);
+    expect(await auditRows('POST /t265/savepoint-open')).toEqual([]);
+  });
+
+  it('SS-PLAT-222 L1 savepoints released (directly, through an outer one, or after ROLLBACK TO) allow the commit', async () => {
+    now = Date.now();
+    const cookie = await session(MEMBER);
+    const res = await post('/t265/savepoint-closed', cookie);
+    expect(res.status).toBe(500);
+    expect(await names('Savepoints closed %')).toHaveLength(1);
+    expect(await auditRows('POST /t265/savepoint-closed')).toHaveLength(1);
+  });
+});
+
 describe('SS-PLAT-222: the request commit point keeps the work before it', () => {
   it('SS-PLAT-222 the handler throws after the commit point: the work before it stays, with its own audit row; the work after it is rolled back', async () => {
     now = Date.now();
@@ -243,7 +339,10 @@ describe('SS-PLAT-222: the request commit point keeps the work before it', () =>
     expect(await names('Rolled back%')).toEqual([]);
     const rows = await auditRows('POST /t265/then-throw');
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ entity_type: 'company', after: { kept: true } });
+    expect(rows[0]).toMatchObject({
+      entity_type: 'company',
+      after: { kept: true, commit_point: true },
+    });
   });
 
   it('SS-PLAT-222 a successful request goes on in the tenant context on the same backend and writes both audit rows', async () => {
@@ -254,6 +353,8 @@ describe('SS-PLAT-222: the request commit point keeps the work before it', () =>
     expect(res.json).toMatchObject({ sameBackend: true, tenant: A });
     const rows = await auditRows('POST /t265/ok');
     expect(rows.map((r) => r.entity_id)).toEqual([res.json['first'], res.json['second']]);
+    // r15 L2: the commit-point row is marked; the request's final row is not.
+    expect(rows.map((r) => r.after)).toEqual([{ commit_point: true }, null]);
   });
 
   it('SS-PLAT-222 the access checks run again at the commit point: a step-up gone stale is 401 and the rest of the handler does not run', async () => {

@@ -111,3 +111,34 @@ The re-review of the T-0237 fixes (DL-1060) found:
 
 RQ-0201, RQ-0190, RQ-0193, ADR-0105, ADR-0108, ADR-0111, ADR-0023, DL-0997, DL-0999, DL-1060,
 DL-1090..DL-1093.
+
+## Addendum 2026-11-30 — security review r15 fixes (status unchanged)
+
+The independent security review r15 failed T-0265 on one Medium finding (M1) and listed Low
+findings. Decided under DL-0691 (DL-1094..DL-1098); this strengthens rule 1 above.
+
+1. **M1 — the commit point is allow-listed.** `TenantTx.commit` is offered only on a handler that
+   declares `@CommitPoint(reason)` (`apps/api/src/tenancy/commit-point.decorator.ts`), on a
+   mutating method, without `@SoD`. `OwnTransactionsCheck` refuses to start the API when a mounted
+   handler declares `@CommitPoint` on a GET/HEAD/OPTIONS route, with `@SoD` or with
+   `@OwnTransactions` (inherited routes included). A unit test pins the allow-list to exactly
+   `BillsMailboxController.test`; adding a route changes that test and so shows up in review.
+   An undeclared POST calling `commit` fails with 500 and commits nothing.
+2. **L1 — one batch, no open savepoint.** `commitAndContinue` sends the probe, COMMIT, BEGIN, the
+   leak guard (a `DO` block raising SQLSTATE `LF001`, mapped to `TenantContextLeakError`) and
+   `set_config('app.tenant_id', …, true)` as one simple-protocol batch, the tenant inlined only
+   after the UUID check: no statement can run in between. The handler of a commit-point route gets
+   the request transaction through a savepoint tracker (Kysely plugin following raw `SAVEPOINT`,
+   `RELEASE` and `ROLLBACK TO`); `commit` is refused while a savepoint is open.
+3. **L2 —** a commit-point audit row carries `after.commit_point = true`; the request's final row
+   does not, so a request that failed after its commit point is recognisable.
+4. **L3 —** the `@OwnTransactions` case is tested (no commit point) and refused at start-up.
+5. **L4 —** the limit table never evicts a live window: expired windows are dropped first, a tenant
+   holds at most 200 live windows (`maxKeysPerTenant`), and a full table makes new keys wait (429
+   `rate_limited` with Retry-After) instead of resetting someone's bucket.
+6. **I1 —** SS-PLAT-207 also asserts, as one list, that the four 429s are all `test_in_progress`.
+
+Validation added: `own-transactions.check.test.ts` (allow-list, misuse, bootstrap),
+`commit-point.db.test.ts` (undeclared route, @OwnTransactions, open savepoint, released
+savepoints, audit mark), `tenant-context.db.test.ts` (one round trip, leak guard after commit),
+`mailbox-limits.test.ts` (no live eviction, per-tenant cap), `bills-mailbox.db.test.ts`.

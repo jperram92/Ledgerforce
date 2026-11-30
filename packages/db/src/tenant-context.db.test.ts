@@ -3,7 +3,7 @@
  * The generated per-table suite lives in rls.db.test.ts; these tests prove the context itself
  * can never outlive its transaction on a reused pool connection, and fails closed if it does.
  */
-import { sql, type Kysely } from 'kysely';
+import { sql, type Kysely, type KyselyPlugin } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { commitAndContinue, createDb, withTenant } from './tenant.ts';
 import type { Database } from './schema.ts';
@@ -157,3 +157,54 @@ describe('SS-PLAT-222: commitAndContinue (T-0265, ADR-0119)', () => {
     ).rejects.toThrow(TypeError);
   });
 });
+
+describe('SS-PLAT-222 r15 L1: commitAndContinue is one round trip', () => {
+  /** Counts the statements sent through a transaction (Kysely plugin). */
+  const counting = () => {
+    const sent: string[] = [];
+    const plugin: KyselyPlugin = {
+      transformQuery: (a) => {
+        sent.push(a.node.kind);
+        return a.node;
+      },
+      transformResult: async (a) => a.result,
+    };
+    return { sent, plugin };
+  };
+
+  it('SS-PLAT-222 L1 COMMIT, BEGIN, the leak guard and the tenant go in one statement batch, so nothing can run between them', async () => {
+    const c = counting();
+    await withTenant(db, tenantA, async (trx) => {
+      await commitAndContinue(trx.withPlugin(c.plugin), tenantA);
+      expect(
+        (
+          await sql<{
+            t: string;
+          }>`SELECT current_setting('app.tenant_id', true) AS t`.execute(trx)
+        ).rows[0]?.t,
+      ).toBe(tenantA);
+    });
+    expect(c.sent).toHaveLength(1);
+  });
+
+  it('SS-PLAT-222 L1 a session-level tenant found after the commit fails closed and the new transaction rolls back', async () => {
+    await expect(
+      withTenant(db, tenantA, async (trx) => {
+        await sql`SELECT set_config('app.tenant_id', ${tenantB}, false)`.execute(trx);
+        await commitAndContinue(trx, tenantA);
+        await trx
+          .insertInto('app.company')
+          .values({ name: 'CP after leak', base_currency: 'AUD' })
+          .execute();
+      }),
+    ).rejects.toThrow(/session-level app\.tenant_id/);
+    await sql`RESET app.tenant_id`.execute(db);
+    expect(await currentTenant(db)).toBeNull();
+    expect(await names2(tenantA)).not.toContain('CP after leak');
+  });
+});
+
+const names2 = async (tenant: string) =>
+  withTenant(db, tenant, async (trx) =>
+    (await trx.selectFrom('app.company').select('name').execute()).map((r) => r.name),
+  );

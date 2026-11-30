@@ -607,6 +607,10 @@ describe('SS-PLAT-207: Test connection cannot freeze the API (security review r1
     for (const r of done.filter((x) => x.status === 200)) {
       expect(r.json).toMatchObject({ result: 'timeout' });
     }
+    // r15 I1: all four 429s are the concurrency cap, never a rate limit.
+    expect(
+      done.filter((x) => x.status === 429).map((x) => (x.json as { error: string }).error),
+    ).toEqual(['test_in_progress', 'test_in_progress', 'test_in_progress', 'test_in_progress']);
     for (const r of done.filter((x) => x.status === 429)) {
       expect(r.json).toEqual({ error: 'test_in_progress' });
     }
@@ -855,7 +859,7 @@ describe('SS-PLAT-222: a rotated refresh token is committed before the IMAP part
     );
     expect(rows.at(-1)).toMatchObject({
       entity_id: mailboxId,
-      after: { refresh_token_rotated: true },
+      after: { refresh_token_rotated: true, commit_point: true },
     });
     expect(JSON.stringify(rows)).not.toContain(MS_REFRESH_2);
   }, 30_000);
