@@ -9,13 +9,17 @@
  *   that 429 `rate_limited` with Retry-After. The tenant is the request's verified tenant, so a
  *   manager of another tenant who names the company's UUID fills only its own bucket (T-0265 R1,
  *   RQ-0201 Q1).
- * The window map is bounded (the oldest window is evicted).
+ * The window map is bounded: expired windows are dropped first, a live one is never evicted
+ * (that would reset its bucket); a tenant holds at most `maxKeysPerTenant` live windows and a
+ * full table makes new keys wait, 429 with Retry-After (security review r15 L4).
  */
 export interface MailboxLimitPolicy {
   maxConcurrentTests: number;
   testsPerMinute: number;
   savesPerMinute: number;
   maxKeys: number;
+  /** Live windows one tenant may hold (security review r15 L4). */
+  maxKeysPerTenant: number;
 }
 
 export const DEFAULT_MAILBOX_LIMITS: MailboxLimitPolicy = {
@@ -23,6 +27,7 @@ export const DEFAULT_MAILBOX_LIMITS: MailboxLimitPolicy = {
   testsPerMinute: 6,
   savesPerMinute: 6,
   maxKeys: 10_000,
+  maxKeysPerTenant: 200,
 };
 
 const WINDOW_MS = 60_000;
@@ -34,7 +39,9 @@ export class MailboxLimits {
   #running = 0;
   readonly #tenants = new Set<string>();
   // Insertion order = window start order, so the first key is the oldest.
-  readonly #windows = new Map<string, { start: number; count: number }>();
+  readonly #windows = new Map<string, { start: number; count: number; tenant: string }>();
+  /** Live windows per tenant (r15 L4). */
+  readonly #perTenant = new Map<string, number>();
 
   constructor(
     policy: Partial<MailboxLimitPolicy> = {},
@@ -75,21 +82,45 @@ export class MailboxLimits {
     // JSON keeps the parts apart: no tenant/company pair can spell another one's key.
     const key = JSON.stringify([kind, tenantId, companyId]);
     const t = this.now();
+    this.#dropExpired(t);
     const w = this.#windows.get(key);
-    if (!w || t - w.start >= WINDOW_MS) {
-      this.#windows.delete(key);
-      this.#windows.set(key, { start: t, count: 1 });
-      while (this.#windows.size > this.policy.maxKeys) {
-        const oldest = this.#windows.keys().next().value;
-        if (oldest === undefined) break;
-        this.#windows.delete(oldest);
+    if (w) {
+      if (w.count < limit) {
+        w.count += 1;
+        return { allowed: true };
       }
-      return { allowed: true };
+      return this.#wait(w.start, t);
     }
-    if (w.count < limit) {
-      w.count += 1;
-      return { allowed: true };
+    // Security review r15 L4: a live window is never evicted (that would reset its bucket);
+    // a tenant may hold only so many, and a full table makes new keys wait.
+    if ((this.#perTenant.get(tenantId) ?? 0) >= this.policy.maxKeysPerTenant) {
+      const own = [...this.#windows.values()].find((x) => x.tenant === tenantId);
+      return this.#wait(own?.start ?? t, t);
     }
-    return { allowed: false, retryAfterSeconds: Math.ceil((w.start + WINDOW_MS - t) / 1000) };
+    if (this.#windows.size >= this.policy.maxKeys) {
+      const oldest = this.#windows.values().next().value;
+      return this.#wait(oldest?.start ?? t, t);
+    }
+    this.#windows.set(key, { start: t, count: 1, tenant: tenantId });
+    this.#perTenant.set(tenantId, (this.#perTenant.get(tenantId) ?? 0) + 1);
+    return { allowed: true };
+  }
+
+  #wait(start: number, t: number): LimitHit {
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.max(1, Math.ceil((start + WINDOW_MS - t) / 1000)),
+    };
+  }
+
+  /** Windows are kept in start order, so the expired ones are at the front. */
+  #dropExpired(t: number): void {
+    for (const [key, w] of this.#windows) {
+      if (t - w.start < WINDOW_MS) break;
+      this.#windows.delete(key);
+      const n = (this.#perTenant.get(w.tenant) ?? 1) - 1;
+      if (n > 0) this.#perTenant.set(w.tenant, n);
+      else this.#perTenant.delete(w.tenant);
+    }
   }
 }

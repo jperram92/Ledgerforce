@@ -56,6 +56,7 @@ import { sql } from 'kysely';
 import { Authz } from '../authz/authz.ts';
 import { RequirePermission, RequireStepUp } from '../authz/permission.decorator.ts';
 import { bad, bodyOf, companyOf, requireKey, uuid } from '../settings/settings-common.ts';
+import { CommitPoint } from '../tenancy/commit-point.decorator.ts';
 import { AuditTrail, scope, TenantTx } from '../tenancy/tenant-tx.ts';
 import { BILLS_MAILBOX, KMS, MAILBOX_OAUTH, MAILGUN_INBOUND } from '../tokens.ts';
 import type { MailboxOAuthOptions } from './bills-mailbox-oauth.controller.ts';
@@ -254,6 +255,7 @@ export class BillsMailboxController {
   @Post('test')
   @HttpCode(200)
   @RequirePermission('settings.setup.manage')
+  @CommitPoint('ADR-0119: a rotated refresh token is kept even if the Test later fails')
   async test(
     @Res({ passthrough: true }) res: Response,
     @Headers('idempotency-key') key: string | undefined,

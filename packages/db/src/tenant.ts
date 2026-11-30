@@ -44,10 +44,16 @@ async function enterTenant<DB>(trx: Transaction<DB>, tenantId: string): Promise<
  * A commit point inside a `withTenant` transaction (T-0265, ADR-0119): makes everything so far
  * durable, then goes on in a new transaction **on the same connection**, started exactly like
  * `withTenant` (leak guard, local tenant). No second pooled connection is taken (review r13 F1).
- * Refuses (throws, nothing committed) when the transaction is already aborted, because COMMIT of
- * an aborted transaction silently rolls back. Every transaction-local setting ends at the
- * commit; the caller sets any it still needs. `withTenant`'s final COMMIT or ROLLBACK then acts
- * on the new transaction.
+ *
+ * Security review r15 L1: the probe, COMMIT, BEGIN, the leak guard and the tenant are sent as ONE
+ * simple-protocol batch, so no statement queued concurrently on the same connection can run
+ * between them (outside a transaction or without a tenant). PostgreSQL stops a batch at the first
+ * error: an aborted transaction fails the probe (25P02) and nothing is committed; a session-level
+ * tenant found after BEGIN raises in the new transaction, which the caller's rollback ends. The
+ * tenant id is inlined only after the UUID check (no parameters in a multi-statement batch).
+ * Every other transaction-local setting ends at the commit; the caller sets any it still needs.
+ * `withTenant`'s final COMMIT or ROLLBACK then acts on the new transaction. Open savepoints are
+ * not visible here: callers refuse those themselves (TenantTx.commit).
  */
 export async function commitAndContinue<DB>(trx: Transaction<DB>, tenantId: string): Promise<void> {
   if (!UUID_RE.test(tenantId)) {
@@ -55,12 +61,24 @@ export async function commitAndContinue<DB>(trx: Transaction<DB>, tenantId: stri
       `commitAndContinue: tenantId must be a UUID, got ${JSON.stringify(tenantId)}`,
     );
   }
-  // Fails with 25P02 when the transaction is aborted, before anything is ended.
-  await sql`SELECT 1`.execute(trx);
-  await sql`COMMIT`.execute(trx);
-  await sql`BEGIN`.execute(trx);
-  await enterTenant(trx, tenantId);
+  const id = tenantId.toLowerCase();
+  try {
+    await sql
+      .raw(
+        `SELECT 1; COMMIT; BEGIN; ` +
+          `DO $lf$ BEGIN IF nullif(current_setting('app.tenant_id', true), '') IS NOT NULL THEN ` +
+          `RAISE EXCEPTION USING ERRCODE = '${LEAK_SQLSTATE}', MESSAGE = 'tenant context leak'; END IF; END $lf$; ` +
+          `SELECT set_config('app.tenant_id', '${id}', true)`,
+      )
+      .execute(trx);
+  } catch (e) {
+    if ((e as { code?: unknown }).code === LEAK_SQLSTATE) throw new TenantContextLeakError();
+    throw e;
+  }
 }
+
+/** SQLSTATE the commit point's leak guard raises (user-defined class LF). */
+const LEAK_SQLSTATE = 'LF001';
 
 /** A session-level app.tenant_id was found on a pooled connection; tenant work was refused. */
 export class TenantContextLeakError extends Error {
