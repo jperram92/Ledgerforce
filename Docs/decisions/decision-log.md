@@ -5479,3 +5479,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: AC-4. Plain words that tell the administrator what to do.
 - Alternatives: a separate poll-only text (rejected: the two cases are the same refusal).
 - ADR: ADR-0117 · Status: accepted
+
+### DL-1064 — Security review r15: T-0251 passes; T-0247 passes with a bounded-end() fix (T-0278); T-0275 widened
+- Date: 2026-11-30 · By: claude · Task: T-0247 · Category: security
+- Decision: The independent review passed T-0251 (the internal-name oracle stays closed on every tenant-visible path; host_refused_at is column-granted, RLS unchanged, cleared on any next outcome) and T-0247 (suppressing errors only during end() cannot hide failures on in-use clients). Its medium finding (end() has no time limit) and low findings F2/F3 become card T-0278. T-0275 is widened to in-use connections and goes on the release / phase-gate checklist with T-0278. Residual F5 (DNS-latency timing on Test connection) is accepted as recorded in r13 F4.
+- Why: none exposes data; F1 can hang shutdown and the drill.
+- Alternatives: none.
+- ADR: ADR-0117 · Status: accepted

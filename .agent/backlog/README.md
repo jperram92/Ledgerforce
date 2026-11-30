@@ -17,9 +17,9 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 3 |
 | in_progress | 2 |
 | review | 146 |
-| todo | 28 |
+| todo | 29 |
 | verifying | 31 |
-| **total** | **217** |
+| **total** | **218** |
 
 | Phase | Cards |
 |---|---:|
@@ -311,6 +311,7 @@ graph LR
 | [T-0265](T-0265.md) | Mailbox Test connection follow-ups: tenant-scoped rate-limit key, commit a re-sealed token before IMAP, per-tenant concurrency cap | MVP | todo | T-0237 | UC-05 | 0 |
 | [T-0266](T-0266.md) | Payment batches: database requires a cancelled status once a cancellation row exists; inserts start as draft only | MVP | verifying | T-0241 | UC-06 | 0 |
 | [T-0277](T-0277.md) | Keyless send and batch guard follow-ups: re-throw transient read errors, NOT_PAYABLE parity, release-vs-cancel race test, runbook note | MVP | todo | T-0257, T-0266 | UC-11, UC-06 | 0 |
+| [T-0278](T-0278.md) | createPool end(): bounded wait, then destroy remaining sockets; narrow and log shutdown errors | MVP | todo | T-0247 | — | 0 |
 | [T-0266](T-0266.md) | Payment batches: database requires a cancelled status once a cancellation row exists; inserts start as draft only | MVP | todo | T-0241 | UC-06 | 0 |
 | [T-0275](T-0275.md) | API and scheduler pg pools: drain on shutdown and decide what an idle connection terminated by the server does | MVP | todo | T-0247 | — | 0 |
 | [T-0243](T-0243.md) | Bills mailbox OAuth2 hardening: code exchange outside the DB transaction, rotation failure handling, verifier cleanup, rotation-function tests | MVP | todo | T-0216 | UC-05 | 0 |
