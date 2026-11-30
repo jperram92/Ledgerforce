@@ -1,0 +1,34 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aa16c532976582de2
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:45919
+ ❯ |db| packages/modules/ap/src/payment-batch-defence.db.test.ts (5 tests | 1 failed | 4 skipped) 1245ms
+     × SS-UC06-18 the release insert blocks on the open cancel (observed in pg_blocking_pids), then fails with "has a recorded cancellation"; no release row exists and the batch stays cancelled 138ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ap/src/payment-batch-defence.db.test.ts > SS-UC06-18: a release waiting on an uncommitted cancel then sees the cancellation and is refused (two connections) > SS-UC06-18 the release insert blocks on the open cancel (observed in pg_blocking_pids), then fails with "has a recorded cancellation"; no release row exists and the batch stays cancelled
+AssertionError: expected 'ok' to match /has a recorded cancellation and canno…/
+
+- Expected:
+/has a recorded cancellation and cannot be released/
+
++ Received:
+"ok"
+
+ ❯ packages/modules/ap/src/payment-batch-defence.db.test.ts:238:29
+    236|     commit();
+    237|     await cancelling;
+    238|     expect(await releasing).toMatch(/has a recorded cancellation and c…
+       |                             ^
+    239|     expect(await count('app.payment_batch_release', b.batchId)).toBe(0…
+    240|     expect(await count('app.payment_batch_cancellation', b.batchId)).t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 skipped (5)
+   Start at  10:08:20
+   Duration  3.01s (transform 521ms, setup 0ms, import 761ms, tests 1.25s, environment 0ms)
+

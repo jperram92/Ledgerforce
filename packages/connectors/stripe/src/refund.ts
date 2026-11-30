@@ -566,25 +566,16 @@ export async function sendStripeCustomerRefund(
 }
 
 /**
- * The send (`recordOnly` false) or the check's recording (`recordOnly` true: adopt a live refund
- * Stripe holds, else return null; never create). See the header.
+ * What every send checks on the document it read under the party lock, with or without a Stripe
+ * key (T-0277, DL-1130): a paid refund is a replay only when its Stripe refund is recorded (else
+ * NOT_PAYABLE); anything but a requested Stripe refund is NOT_PAYABLE; an unapproved one is
+ * NOT_APPROVED. Database reads only; returns the replay of a paid refund, or null to go on.
  */
-async function sendOrRecord(
+async function sendPreconditions(
   trx: Trx,
-  client: StripeClient,
-  c: StripeSendInput,
-  opts: PostOptions,
-  recordOnly: boolean,
+  companyId: string,
+  r: CustomerRefundView,
 ): Promise<StripeCustomerRefundSent | null> {
-  const companyId = c.companyId.toLowerCase();
-  const before = await getCustomerRefund(trx, companyId, c.refundId).catch((e: unknown) => {
-    if (e instanceof RefundError && e.code === 'REFUND_NOT_FOUND') {
-      throw new StripeRefundError('NOT_APPROVED', `there is no approved refund ${c.refundId}`);
-    }
-    throw e;
-  });
-  await lockCustomerRefundParty(trx, companyId, before.partyId);
-  const r = await getCustomerRefund(trx, companyId, before.refundId);
   if (r.status === 'paid') {
     const done = await stripeRefundOf(trx, companyId, r.entryId);
     if (!done || !r.entryId) {
@@ -604,6 +595,31 @@ async function sendOrRecord(
       `refund ${r.refundNo} is not approved; a Stripe refund is sent only after approval (ADR-0074)`,
     );
   }
+  return null;
+}
+
+/**
+ * The send (`recordOnly` false) or the check's recording (`recordOnly` true: adopt a live refund
+ * Stripe holds, else return null; never create). See the header.
+ */
+async function sendOrRecord(
+  trx: Trx,
+  client: StripeClient,
+  c: StripeSendInput,
+  opts: PostOptions,
+  recordOnly: boolean,
+): Promise<StripeCustomerRefundSent | null> {
+  const companyId = c.companyId.toLowerCase();
+  const before = await getCustomerRefund(trx, companyId, c.refundId).catch((e: unknown) => {
+    if (e instanceof RefundError && e.code === 'REFUND_NOT_FOUND') {
+      throw new StripeRefundError('NOT_APPROVED', `there is no approved refund ${c.refundId}`);
+    }
+    throw e;
+  });
+  await lockCustomerRefundParty(trx, companyId, before.partyId);
+  const r = await getCustomerRefund(trx, companyId, before.refundId);
+  const paid = await sendPreconditions(trx, companyId, r);
+  if (paid) return paid;
   // The window runs from the approval, or from the latest confirmed resend (ADR-0091), on the
   // database's clock, the one that stamped them. Past it only an adoption may happen (T-0189).
   const resend = await confirmedResend(trx, companyId, r.refundId);
@@ -1258,9 +1274,11 @@ const sendNotConfigured = (r: CustomerRefundView) =>
 /**
  * Outbox handler (apps/worker): sends the refund named by an `ar.refund.stripe_approved` event.
  * Its effect and the inbox row commit together (ADR-0008); a paid refund is a no-op. The journal
- * is the approver's (F5). Registered on every worker (T-0257): without a client a paid or
- * cancelled refund is still a no-op, and any other fails permanently (STRIPE_NOT_CONFIGURED)
- * before Stripe is asked or anything is recorded.
+ * is the approver's (F5). Registered on every worker (T-0257): without a client a cancelled
+ * refund, or a paid one whose Stripe refund is recorded, is still a no-op; the keyed send's checks
+ * refuse the rest as it would (NOT_PAYABLE, NOT_APPROVED; T-0277), and an approved requested one
+ * fails permanently (STRIPE_NOT_CONFIGURED) before Stripe is asked or anything is recorded. A
+ * database error while reading is re-thrown, so the outbox retries it (T-0277).
  */
 export function stripeRefundSendHandler(deps: {
   client: StripeClient | null;
@@ -1277,13 +1295,22 @@ export function stripeRefundSendHandler(deps: {
     async handle(trx, event) {
       if (!event.companyId) throw new StripeRefundError('INVALID_REFUND', 'event has no company');
       // T-0190: a cancelled refund is done; nothing is sent (checked under the party lock).
-      const r = await getCustomerRefund(trx, event.companyId, event.aggregateId).catch(() => null);
+      // T-0277 (L-1): only a missing refund is "no approved refund"; a database error (lock
+      // timeout, lost connection, serialization failure) is re-thrown and retried by the outbox.
+      const r = await getCustomerRefund(trx, event.companyId, event.aggregateId).catch(
+        (e: unknown) => {
+          if (e instanceof RefundError && e.code === 'REFUND_NOT_FOUND') return null;
+          throw e;
+        },
+      );
       if (r) {
         await lockCustomerRefundParty(trx, event.companyId, r.partyId);
         const now = await getCustomerRefund(trx, event.companyId, r.refundId);
         if (now.status === 'cancelled') return;
         if (!deps.client) {
-          if (now.status === 'paid') return;
+          // T-0277 (L-2, I-2): the keyed send's checks first; only an approved, requested Stripe
+          // refund reaches STRIPE_NOT_CONFIGURED, and a paid one is a no-op only when backed.
+          if (await sendPreconditions(trx, event.companyId, now)) return;
           throw sendNotConfigured(now);
         }
       }

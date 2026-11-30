@@ -929,6 +929,7 @@ above has been changed.
 | 2026-11-16 | claude (T-0168) | GP-040, GP-041, GP-042 single-supply attribution added and approved under DL-0263 (RQ-0171, ADR-0089; DL-0751…DL-0753). No existing entry changed. |
 | 2026-11-16 | claude (T-0168 review fixes) | GP-044 supersedes GP-042 (whole decrease at cancellation when the refund is agreed; undecided-refund variant) and GP-045 supersedes GP-041 (whole tax invoice on AR, receipts allocated), by their bold successor declarations (DL-0322 mechanism); DL-0755, DL-0756. GP-042 and GP-041 bytes unchanged. GP-043 is reserved for T-0126. |
 | 2026-11-23 | claude (T-0229) | GP-053 reversal of a GP-006 Stripe-variant refund that failed at Stripe after it was recorded (allocation reversed, entry reversed, credit reopened) added and approved under the standing delegation (DL-0263); basis RQ-0194, ADR-0112; DL-1001. No existing entry changed. |
+| 2026-11-30 | claude (T-0232) | GP-057 contract variation of a GP-040 single supply agreed before the final invoice (57a increase, 57b decrease with adjustment note, 57c/57d final invoice at the varied price) added and approved under the standing delegation (DL-0263); basis RQ-0207, ADR-0125; DL-1151. No existing entry changed. |
 
 ## GP-038 — Gross expected-credit-loss allowance and subsequent release
 
@@ -1269,3 +1270,59 @@ Allowance zero; net impairment expense 1,250.00. No GST on remeasurement; no aut
 - **Tax/BAS:** none (GST stays with the credit note, GP-005).
 - **Salesforce:** none (GP-006 Stripe variant writes nothing back).
 - **Variant `canceled`:** identical journal; Stripe cancels only a `requires_action` refund, which moved no money.
+
+## GP-057 — Contract variation of a GP-040 single supply agreed before the final invoice: the change attributed at agreement
+
+- **Status: Approved (claude under the owner's standing accounting delegation, DL-0263, DL-1151, 2026-11-30; RQ-0207, ADR-0125, accounting review of T-0168 finding 7)** · Phase: MVP · Source type: `ar.prepayment`, `ar.credit_note`, `ar.invoice`, `ar.invoice` · Use cases: UC-04 · Design: §4.3
+- **Why a new entry:** GP-045b/c post a price change on the final invoice and are right only when the variation is agreed on the invoice date. On the accruals basis an adjustment is attributed to the period in which the supplier becomes aware of it (s 29-20(1), ATO extract in the review), so a variation agreed earlier belongs to the period of agreement. GP-057 is the contract-variation document dated at agreement. It does not supersede GP-045 (still used for a change agreed on the invoice date) and changes no Approved entry.
+- **Scenario:** after GP-040a/b (6,600.00 received, GST 1,000.00 attributed, 400.00 unbilled), Acme and Demo Co agree on 2026-11-30 to vary the price. **57a:** increase to 10,500.00 (change 500.00, GST 50.00). **57b (variant):** reduction to 9,500.00 (change 500.00, GST 50.00, adjustment note issued although 50.00 is within $75). The work is completed and INV-000171 is issued on 2026-12-15 at the varied price with no further GST: **57c** after 57a, **57d** after 57b. The change is not yet received when agreed (receipts never exceed the contract total), so it moves through the consideration-not-yet-received contra and GST_ATTRIBUTED_UNBILLED exactly as the whole supply did at 40a; revenue is recognised only by the final invoice (single performance obligation satisfied at completion).
+
+### 57a — Variation, price increased by 500.00 (2026-11-30)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:CUSTOMER_PREPAYMENTS (varied consideration not yet received) | 2400 | 500.00 | | — | Acme |
+| 2 | system:GST_ATTRIBUTED_UNBILLED | 1230 | 50.00 | | — | Acme |
+| 3 | system:CUSTOMER_PREPAYMENTS (price increase attributed) | 2400 | | 500.00 | GST (tax 50.00) | Acme |
+| 4 | tax:GST.collected | 2200 | | 50.00 | GST | — |
+| | **Total** | | **550.00** | **550.00** | | |
+
+### 57b — Variant: variation, price reduced by 500.00 (2026-11-30), adjustment note
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:CUSTOMER_PREPAYMENTS (price reduction) | 2400 | 500.00 | | GST (tax −50.00) | Acme |
+| 2 | tax:GST.collected | 2200 | 50.00 | | GST | — |
+| 3 | system:CUSTOMER_PREPAYMENTS (consideration never to be received) | 2400 | | 500.00 | — | Acme |
+| 4 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 50.00 | — | Acme |
+| | **Total** | | **550.00** | **550.00** | | |
+
+### 57c — Final tax invoice after 57a: varied price, no further GST (2026-12-15)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:AR_CONTROL (tax invoice) | 1200 | 11,550.00 | | — | Acme |
+| 2 | system:CUSTOMER_PREPAYMENTS | 2400 | 6,000.00 | | — | Acme |
+| 3 | product:PROFESSIONAL_SERVICES.revenue | 4000 | | 10,500.00 | — | Acme |
+| 4 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 450.00 | — | Acme |
+| 5 | system:AR_CONTROL (received before invoice) | 1200 | | 6,600.00 | — | Acme |
+| | **Total** | | **17,550.00** | **17,550.00** | | |
+
+### 57d — Final tax invoice after 57b: varied price, no further GST (2026-12-15)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:AR_CONTROL (tax invoice) | 1200 | 10,450.00 | | — | Acme |
+| 2 | system:CUSTOMER_PREPAYMENTS | 2400 | 6,000.00 | | — | Acme |
+| 3 | product:PROFESSIONAL_SERVICES.revenue | 4000 | | 9,500.00 | — | Acme |
+| 4 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 350.00 | — | Acme |
+| 5 | system:AR_CONTROL (received before invoice) | 1200 | | 6,600.00 | — | Acme |
+| | **Total** | | **16,450.00** | **16,450.00** | | |
+
+- **Check:** 57a 500.00 + 50.00 = 550.00 = 500.00 + 50.00 ✓ · 57b 500.00 + 50.00 = 550.00 = 500.00 + 50.00 ✓ · 57c 11,550.00 + 6,000.00 = 17,550.00 = 10,500.00 + 450.00 + 6,600.00 ✓ · 57d 10,450.00 + 6,000.00 = 16,450.00 = 9,500.00 + 350.00 + 6,600.00 ✓
+- **Balances:** after 40a/40b + 57a: CUSTOMER_PREPAYMENTS Cr 6,000.00 (= net received, unchanged), GST_ATTRIBUTED_UNBILLED Dr 450.00, GST collected Cr 1,050.00 (= 10% of the varied 10,500.00); after 57c all contract balances 0.00, revenue 10,500.00. After 40a/40b + 57b: CUSTOMER_PREPAYMENTS Cr 6,000.00, unbilled Dr 350.00, GST collected Cr 950.00; after 57d all 0.00, revenue 9,500.00.
+- **Subledger:** 57a/57b none (no AR line). 57c/57d as GP-045: invoice debit item 11,550.00 / 10,450.00 (= the tax invoice), credit item −6,600.00 allocated at once → open 4,950.00 / 3,850.00. The printed invoice shows the varied price, the fixed GST 1,050.00 / 950.00 (attributed + variation, GP-023a residual distribution), less 6,600.00 received, and no price change.
+- **Documents:** 57b carries adjustment-note particulars (title, reason, decrease net 500.00 / GST 50.00 / gross 550.00, the attribution it adjusts, within the $75 threshold), as 45c and 44a/c. 57a is the variation document (no note needed for an increase).
+- **Tax/BAS (accruals):** 57a (2026-11) G1 +550.00, 1A +50.00; 57b (2026-11) G1 −550.00, 1A −50.00 (default netted presentation, GP-029; `credit_note_bas = ato_adjustment` → line 2 of 57b and line 4 of 57a carry GST-ADJ, reported at 1B / 1A); 57c/57d (2026-12) none. A netted label below zero is presented by BAS preparation as a decreasing adjustment (G18/1B), never as a negative G1 (T-0204/T-0218).
+- **Generalisation:** with N the contract net, T the attributed GST, Δ the signed change and δ the GST on |Δ| by the company rounding rule, 57a/57b post Δ and δ on these lines; afterwards the contract's net is N + Δ and its attributed GST T ± δ for receipts (limited by the varied total), the final invoice (GP-045 with the varied amounts; a further change agreed on the invoice date still posts 45b/c) and the cancellation (GP-044 with N and T varied). **No journal** when nothing is attributed (accruals before any receipt, or after the attributing receipt was reversed) or on the cash basis: the variation only changes the contract price, and the first receipt (GP-040a) or the cash-basis final invoice (GP-022) uses it.
+- **Refused until researched:** a variation on a finalised or cancelled contract; a varied total (GST included) below the cash received (credit and refund of the difference); reversing the attributing receipt after a posted variation.

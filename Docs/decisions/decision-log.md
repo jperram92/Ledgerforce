@@ -5550,6 +5550,75 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: keep `new pg.Pool` and add listeners in each app (rejected: duplicates the logic createPool now owns and misses the bounded drain).
 - ADR: none · Status: accepted
 
+### DL-1130 — The keyless refund send re-throws database read errors; only REFUND_NOT_FOUND is "no approved refund"
+- Date: 2026-11-30 · By: claude · Task: T-0277 · Category: security
+- Decision: In `stripeRefundSendHandler` the first `getCustomerRefund` read maps only `RefundError` `REFUND_NOT_FOUND` to "no refund" (then NOT_APPROVED as before); any other error (lock timeout, lost connection, serialization failure) is re-thrown unchanged. It carries no `retryable: false`, so the outbox retries it with backoff (`isPermanentFailure`) instead of dead-lettering a permanent, misleading NOT_APPROVED Sync issue.
+- Why: Security review r15 L-1 (DL-1063). Same mapping as the keyed path (`sendOrRecord`). Test SS-UC11-33 holds the refund table from another session so the read fails with 55P03 under `lock_timeout`, on both keyless and keyed workers; a missing refund is still NOT_APPROVED.
+- Alternatives: catch-all as before (rejected: hides outages as permanent refusals); classify specific SQLSTATEs as retryable (rejected: anything that is not a known permanent refusal is already retryable by the outbox's contract).
+- ADR: none · Status: accepted
+
+### DL-1131 — The keyless send runs the keyed send's document checks before STRIPE_NOT_CONFIGURED
+- Date: 2026-11-30 · By: claude · Task: T-0277 · Category: security
+- Decision: The document checks of the keyed send move into one function `sendPreconditions` (paid: a replay only when its Stripe refund is recorded, else NOT_PAYABLE; not a requested Stripe refund: NOT_PAYABLE; not approved: NOT_APPROVED) and the keyless branch calls it under the same party lock. A cancelled refund stays a no-op on both. STRIPE_NOT_CONFIGURED is raised only for an approved, requested Stripe refund, so its "was approved" wording is now always true; the message text is unchanged.
+- Why: Security review r15 L-2 (a paid refund with no backing Stripe refund returned silently on a keyless worker, hiding an anomaly the keyed worker reports) and I-2 (the keyless message said "was approved" for an unapproved refund). One function means the two paths cannot drift. Tests SS-UC11-34 (paid-unbacked NOT_PAYABLE and unapproved NOT_APPROVED, identical code and message keyed and keyless, Stripe not asked, nothing recorded).
+- Alternatives: only reword the STRIPE_NOT_CONFIGURED message for unapproved refunds (rejected: the refusal code would still differ between workers, and the cancel/retry flow is the same either way since every code is permanent); copy the paid check into the handler (rejected: duplicates logic).
+- ADR: none · Status: accepted
+
+### DL-1132 — Two-connection race test for the payment batch release guard; runbook rule for the Stripe key
+- Date: 2026-11-30 · By: claude · Task: T-0277 · Category: process
+- Decision: SS-UC06-18 proves ADR-0116 addendum A's wait-then-see claim across two real lf_app sessions: session 1 inserts the cancellation row and moves the batch to cancelled and holds the transaction; session 2's release-row insert is observed blocked on session 1 (`pg_blocking_pids`), then fails with "has a recorded cancellation and cannot be released" after the commit; no release row exists. It is a coverage test of existing behaviour (green on the base); a temporary local mutation removing the guard's `FOR SHARE` made it fail (the release committed), recorded in `.agent/evidence/T-0277/mutation-ac3-without-for-share-db.txt` and reverted. Docs/ops/install.md now says: give `LF_STRIPE_SECRET_KEY` to the api and every worker, or none.
+- Why: Security review r15 L-3 and I-1 (a mixed fleet turns an automatic send retry into a manual Sync issue retry; fail-closed but avoidable).
+- Alternatives: skip the mutation check (rejected: a race test that cannot fail proves nothing); enforce the key on every worker at start (rejected: a deployment without Stripe is valid, and the warning plus Sync issue already fail closed).
+
+### DL-1150 — A single-supply price change agreed before the final invoice is a contract-variation document dated at agreement (ADR-0125)
+- Date: 2026-11-30 · By: claude · Task: T-0232 · Category: accounting
+- Decision: `recordSingleSupplyVariation` records the varied total, the date of agreement and a reason. On an accruals contract with GST attributed it posts the change at agreement through the GP-040 mechanism (coded line on CUSTOMER_PREPAYMENTS with uncoded contra, GST through GST_ATTRIBUTED_UNBILLED; decrease = the 44c shape); with nothing attributed or on the cash basis it posts nothing and only varies the total. ADR-0125 accepted under DL-0263.
+- Why: review of T-0168 finding 7 (s 29-20(1) ATO extract: an adjustment belongs to the period of awareness); RQ-0207 Q1–Q3. Revenue stays with the final invoice (single performance obligation satisfied at completion).
+- Alternatives: the GP-045b/c revenue lines dated earlier (rejected: revenue before completion); keep refusing (rejected: wrong period).
+- ADR: ADR-0125 · Status: accepted
+
+### DL-1151 — Golden GP-057 (variation 57a/57b, final invoice after it 57c/57d) approved under the standing delegation
+- Date: 2026-11-30 · By: claude · Task: T-0232 · Category: accounting
+- Decision: GP-057 is added to `Docs/accounting/postings.md` and Approved by claude under DL-0263 with research RQ-0207 and ADR-0125. No Approved entry changed; GP-045 stays current for a change agreed on the invoice date. GP-058..GP-060 (reserved) are not needed. The golden-approvals record is re-pointed by the lead at merge (ADR-0047).
+- Why: T-0232 AC-1 needs an Approved golden before code; the amounts follow GP-040/044/045 and every table balances (runner + engine replay).
+- Alternatives: separate goldens for the final invoice after a variation (rejected: same event family, one entry reads better).
+- ADR: ADR-0125 · Status: accepted
+
+### DL-1152 — The contract's known net and attributed GST include its variations
+- Date: 2026-11-30 · By: claude · Task: T-0232 · Category: accounting
+- Decision: `singleSupplyContract` returns `knownNet` = original + Σ variation changes (new field `originalNet` keeps the agreed total) and `attributedTax` = attribution + Σ GST posted by variations; receipts (R5), the final invoice and the cancellation use these unchanged. `lastVariationDate` is returned too.
+- Why: review finding 7 "Allow R5 to use the varied total"; RQ-0207 Q4–Q6: GP-045 and GP-044 lines are stated in N and T, so they hold for the varied values.
+- Alternatives: a separate varied-total column on the contract (rejected: contract rows are immutable; the sum is derived from the immutable variation rows).
+- ADR: ADR-0125 · Status: accepted
+
+### DL-1153 — Variation refusals and event ordering
+- Date: 2026-11-30 · By: claude · Task: T-0232 · Category: accounting
+- Decision: refused with nothing written: a contract not open (CONTRACT_NOT_OPEN), a varied gross total below the cash received (BELOW_CASH_RECEIVED), no change, a varied net ≤ 0 or not whole cents, a reason not 1–500 characters, a date before the contract, its last receipt or its last variation (INVALID_SINGLE_SUPPLY), a basis change (BASIS_CHANGED). Receipts, the final invoice and the cancellation must be dated on or after the last variation (INVALID_SINGLE_SUPPLY). Reversing the attributing receipt after a posted variation is refused VARIATION_AFTER_ATTRIBUTION.
+- Why: card AC-3; RQ-0207 Q7: an earlier-dated receipt recorded later would attribute the varied total in the wrong period; undoing an attribution that a variation built on has no golden.
+- Alternatives: allow back-dated receipts and re-date the attribution (rejected: posted entries are immutable).
+- ADR: ADR-0125 · Status: accepted
+
+### DL-1154 — Variation source types: increase `ar_prepayment`, decrease `ar_credit_note`; record in app.single_supply_variation (migration 0093)
+- Date: 2026-11-30 · By: claude · Task: T-0232 · Category: architecture
+- Decision: the increase entry is source `ar_prepayment` with the contract as source id (an attribution like 40a, no AR line); the decrease entry is `ar_credit_note` (an adjustment-note document like 44a/c). One immutable row per variation in `app.single_supply_variation` (0093; tenant-owned, RLS ENABLE + FORCE, lf_app SELECT/INSERT, UPDATE/DELETE raise, CHECKs: whole cents, non-zero change, GST sign = change sign, an entry whenever GST is posted — a change whose GST rounds to 0.00 on an attributed contract still posts its coded line and keeps its entry).
+- Why: RQ-0207 Q8; existing source types, no engine change.
+- Alternatives: a new source type `ar.contract_variation` (rejected: engine and period-matrix change for no reporting gain).
+- ADR: ADR-0125 · Status: accepted
+
+### DL-1155 — VARIATION_NOT_ON_INVOICE_DATE kept for an unrecorded variation; the message points to the variation document
+- Date: 2026-11-30 · By: claude · Task: T-0232 · Category: accounting
+- Decision: the final invoice still refuses lines that differ from the (varied) contract total unless agreed on the invoice date; the error now names `recordSingleSupplyVariation`. With a recorded variation the lines equal the varied total and the invoice posts GP-045a with varied amounts (GP-057c/d).
+- Why: card: "relax that only through the new document".
+- Alternatives: accept a `variationDate` before the invoice date on the final invoice and post two entries (rejected: two documents in one call, harder to audit).
+- ADR: ADR-0125 · Status: accepted
+
+### DL-1156 — Primary law still unread for T-0232
+- Date: 2026-11-30 · By: claude · Task: T-0232 · Category: accounting
+- Decision: RQ-0207 relies on the review's ATO extracts and the Approved goldens; s 29-20, s 19-10, s 29-80 and AASB 15 were not readable (`.agent/evidence/T-0232/primary-source-probe.txt`). Recorded, not claimed; the AC-11 reading remains with T-0218.
+- Why: directive 4 (sources) and the brief (never claim unread law).
+- Alternatives: none.
+- ADR: none · Status: accepted
+
 ### DL-1140 — BAS preparation presents a netted negative label as an adjustment (G18/1B, G7/1A); unpresentable negatives are refused
 - Date: 2026-11-30 · By: claude · Task: T-0218 · Category: accounting
 - Decision: BAS preparation (T-0204 AC-7) moves, from the raw labels of one period at once: a negative taxable-sales amount T = G1 − G2 − G3 − G4 to G18 (G1 := G2 + G3 + G4), a negative 1A to 1B, a negative G10 or G11 to G7, a negative 1B to 1A. Each move is returned as a note. Any label still negative (G2, G3, G4, G13, G14, W1, W2) refuses `NEGATIVE_LABEL_UNPRESENTABLE`. The raw `basLabels` query is unchanged.
