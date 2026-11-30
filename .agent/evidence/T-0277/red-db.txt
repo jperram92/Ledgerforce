@@ -1,0 +1,74 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aa16c532976582de2
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35481
+(node:2199) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/stripe-refund-keyless-send.db.test.ts (7 tests | 3 failed) 3703ms
+     × SS-UC11-33 a lock timeout while reading the refund surfaces as itself and is retryable on both workers; a refund that does not exist is still NOT_APPROVED 1077ms
+     × SS-UC11-34 a paid Stripe refund with no recorded Stripe refund is NOT_PAYABLE on both workers; nothing is asked or posted 154ms
+     × SS-UC11-34 an unapproved Stripe refund is NOT_APPROVED on both workers, never described as approved 133ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-keyless-send.db.test.ts > SS-UC11-33 a keyless worker re-throws a transient read error (retryable), not a permanent "no approved refund" > SS-UC11-33 a lock timeout while reading the refund surfaces as itself and is retryable on both workers; a refund that does not exist is still NOT_APPROVED
+AssertionError: expected 'NOT_APPROVED' to be '55P03' // Object.is equality
+
+Expected: "55P03"
+Received: "NOT_APPROVED"
+
+ ❯ apps/worker/src/stripe-refund-keyless-send.db.test.ts:540:26
+    538|       blocker.release();
+    539|     }
+    540|     expect(keyless.code).toBe('55P03');
+       |                          ^
+    541|     expect(keyless.message).not.toMatch(/no approved refund/);
+    542|     expect(keyed.code).toBe('55P03');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-keyless-send.db.test.ts > SS-UC11-34 a keyless worker refuses a paid refund with no Stripe refund (NOT_PAYABLE) and an unapproved one (NOT_APPROVED), as a worker with the key does > SS-UC11-34 a paid Stripe refund with no recorded Stripe refund is NOT_PAYABLE on both workers; nothing is asked or posted
+AssertionError: expected { code: 'resolved', message: '' } to deeply equal { code: 'NOT_PAYABLE', …(1) }
+
+- Expected
++ Received
+
+  {
+-   "code": "NOT_PAYABLE",
+-   "message": "refund RF-000005 was not paid through Stripe",
++   "code": "resolved",
++   "message": "",
+  }
+
+ ❯ apps/worker/src/stripe-refund-keyless-send.db.test.ts:593:21
+    591|     const keyless = await delivered(null, r.refundId);
+    592|     const keyed = await delivered(unreachable, r.refundId);
+    593|     expect(keyless).toEqual({
+       |                     ^
+    594|       code: 'NOT_PAYABLE',
+    595|       message: `refund ${r.refundNo} was not paid through Stripe`,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-keyless-send.db.test.ts > SS-UC11-34 a keyless worker refuses a paid refund with no Stripe refund (NOT_PAYABLE) and an unapproved one (NOT_APPROVED), as a worker with the key does > SS-UC11-34 an unapproved Stripe refund is NOT_APPROVED on both workers, never described as approved
+AssertionError: expected 'STRIPE_NOT_CONFIGURED' to be 'NOT_APPROVED' // Object.is equality
+
+Expected: "NOT_APPROVED"
+Received: "STRIPE_NOT_CONFIGURED"
+
+ ❯ apps/worker/src/stripe-refund-keyless-send.db.test.ts:610:26
+    608|     const keyless = await delivered(null, r.refundId);
+    609|     const keyed = await delivered(unreachable, r.refundId);
+    610|     expect(keyless.code).toBe('NOT_APPROVED');
+       |                          ^
+    611|     expect(keyless.message).toContain(`refund ${r.refundNo} is not app…
+    612|     expect(keyless.message).not.toMatch(/was approved/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 4 passed (7)
+   Start at  10:09:18
+   Duration  5.93s (transform 862ms, setup 0ms, import 1.29s, tests 3.70s, environment 0ms)
+

@@ -182,3 +182,62 @@ describe('SS-UC06-17: a payment batch is inserted as draft only', () => {
     expect(await status(id)).toBe('draft');
   });
 });
+
+describe('SS-UC06-18: a release waiting on an uncommitted cancel then sees the cancellation and is refused (two connections)', () => {
+  it('SS-UC06-18 the release insert blocks on the open cancel (observed in pg_blocking_pids), then fails with "has a recorded cancellation"; no release row exists and the batch stays cancelled', async () => {
+    const b = await build('DF-4', '150.00', '2026-11-19');
+    let held!: (pid: number) => void;
+    let commit!: () => void;
+    const cancelHeld = new Promise<number>((res) => (held = res));
+    const mayCommit = new Promise<void>((res) => (commit = res));
+    // Session 1 (lf_app): the raw cancel (cancellation row, then status), held open.
+    const cancelling = f.inTenant(async (trx) => {
+      const pid = (await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(trx)).rows[0]
+        ?.pid;
+      await cancellationRow(b.batchId).execute(trx);
+      await sql`UPDATE app.payment_batch SET status = 'cancelled' WHERE id = ${b.batchId}::uuid`.execute(
+        trx,
+      );
+      held(pid ?? 0);
+      await mayCommit;
+    });
+    const cancelPid = await cancelHeld;
+    // Session 2 (lf_app, a second connection): a release row for the same batch.
+    let releasePid = 0;
+    let settled = false;
+    const releasing = f
+      .inTenant(async (trx) => {
+        releasePid =
+          (await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(trx)).rows[0]?.pid ??
+          0;
+        await sql`INSERT INTO app.payment_batch_release (company_id, batch_id)
+                  VALUES (${f.companyId}::uuid, ${b.batchId}::uuid)`.execute(trx);
+      })
+      .then(
+        () => 'ok',
+        (e: unknown) => String(e),
+      )
+      .finally(() => {
+        settled = true;
+      });
+    // Observed in the server: the release guard's FOR SHARE on the batch waits for the cancel.
+    let blockedBy: number[] = [];
+    for (let i = 0; i < 200 && !settled; i++) {
+      if (releasePid) {
+        blockedBy =
+          (await f.admin.query<{ b: number[] }>(`SELECT pg_blocking_pids($1) AS b`, [releasePid]))
+            .rows[0]?.b ?? [];
+        if (blockedBy.length > 0) break;
+      }
+      await new Promise((res) => setTimeout(res, 25));
+    }
+    expect(settled).toBe(false);
+    expect(blockedBy).toEqual([cancelPid]);
+    commit();
+    await cancelling;
+    expect(await releasing).toMatch(/has a recorded cancellation and cannot be released/);
+    expect(await count('app.payment_batch_release', b.batchId)).toBe(0);
+    expect(await count('app.payment_batch_cancellation', b.batchId)).toBe(1);
+    expect(await status(b.batchId)).toBe('cancelled');
+  });
+});
