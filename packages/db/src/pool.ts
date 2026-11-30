@@ -1,6 +1,7 @@
 /**
  * createPool — a pg.Pool whose end() closes its connections before it resolves, within a bound
- * (T-0247, T-0278, RQ-0203).
+ * (T-0247, T-0278, RQ-0203), and that can keep a long-running process alive when the server drops a
+ * connection (T-0275, RQ-0204).
  *
  * Shutdown. pg-pool's own end() calls client.end() on each idle client and resolves in the same
  * tick, while every socket is still open (the client has only written Terminate). Code that stops
@@ -10,12 +11,18 @@
  * hung proxy) would otherwise hold it for the kernel's retransmission timeout (~15 min). After
  * the bound it destroys the remaining sockets (idle or still checked out) and logs how many at
  * warn. While end() runs, one pool 'error' listener (added once, removed when end() resolves)
- * logs errors on connections it is closing at debug, with SQLSTATE and severity only: those
+ * logs errors on connections it is closing at debug (SQLSTATE, severity, message only): those
  * sessions are being discarded either way. A second end() returns the first drain; the callback
  * form receives the drain's error, if any.
  *
- * Errors on idle connections *outside* end() are untouched: they reach the pool's 'error' event
- * exactly as pg-pool emits them (and throw if nobody listens).
+ * Connection errors outside end() — option `connectionErrors`:
+ * - 'throw' (default, pg-pool's behaviour, for short-lived tools and the test harness): an idle
+ *   connection's error reaches the pool 'error' event and throws if nobody listens; a checked-out
+ *   connection's error with no query running is emitted on the client and throws likewise.
+ * - 'log' (every long-running process: createDb, the API, the scheduler): both are logged at warn
+ *   and the process keeps running. pg has already marked the client unusable, so a query on it
+ *   rejects (the request or job fails), release() discards it, and the next checkout opens a new
+ *   connection. Health checks that run a query report the outage while the server is down.
  */
 import pg from 'pg';
 
@@ -36,7 +43,9 @@ export const consolePoolLogger: PoolLogger = {
 export interface CreatePoolOptions {
   /** How long end() waits for connections to close before destroying them. Default 5 s. */
   endTimeoutMs?: number;
-  /** Where shutdown events go. Default: consolePoolLogger. */
+  /** What an error on an idle or checked-out connection outside end() does. Default 'throw'. */
+  connectionErrors?: 'throw' | 'log';
+  /** Where pool events go. Default: consolePoolLogger. */
   logger?: PoolLogger;
 }
 
@@ -54,7 +63,7 @@ function streamOf(client: pg.PoolClient): { destroy(): void } {
   return (client as unknown as { connection: { stream: { destroy(): void } } }).connection.stream;
 }
 
-/** A pg.Pool; only end() differs (see the header). */
+/** A pg.Pool with a bounded draining end() and optional connection-error logging (see the header). */
 export class DrainingPool extends pg.Pool {
   readonly #open = new Set<pg.PoolClient>();
   readonly #endTimeoutMs: number;
@@ -66,6 +75,18 @@ export class DrainingPool extends pg.Pool {
     this.#logger.debug('pool connection error during end()', errorFields(error));
   };
 
+  /** 'log' mode: an idle connection the server or the network dropped (pg-pool removed it). */
+  readonly #onIdleError = (error: unknown): void => {
+    if (this.#draining !== undefined) return; // #onShutdownError reports it
+    this.#logger.warn('idle pool connection lost', errorFields(error));
+  };
+
+  /** 'log' mode: a checked-out connection dropped (a running query rejects on its own). */
+  readonly #onInUseError = (error: unknown): void => {
+    if (this.#draining !== undefined) return this.#onShutdownError(error);
+    this.#logger.warn('checked-out pool connection lost', errorFields(error));
+  };
+
   constructor(config: pg.PoolConfig, options: CreatePoolOptions) {
     super(config);
     this.#endTimeoutMs = options.endTimeoutMs ?? DEFAULT_END_TIMEOUT_MS;
@@ -74,6 +95,15 @@ export class DrainingPool extends pg.Pool {
       this.#open.add(client);
       client.once('end', () => this.#open.delete(client));
     });
+    if (options.connectionErrors === 'log') {
+      this.on('error', this.#onIdleError);
+      // pg-pool detaches its idle listener on checkout and re-attaches it on release; this one
+      // covers exactly the time in between.
+      this.on('acquire', (client) => client.on('error', this.#onInUseError));
+      this.on('release', (_err: unknown, client: pg.PoolClient) =>
+        client.removeListener('error', this.#onInUseError),
+      );
+    }
   }
 
   override end(): Promise<void>;

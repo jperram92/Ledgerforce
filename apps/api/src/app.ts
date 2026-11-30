@@ -32,9 +32,8 @@ import type { DocumentOutbox } from '@ledgerforce/ar';
 import 'reflect-metadata';
 import { type DynamicModule, Module, type INestApplication, type Type } from '@nestjs/common';
 import { APP_INTERCEPTOR, DiscoveryModule, NestFactory } from '@nestjs/core';
-import type { Database } from '@ledgerforce/db';
+import { createPool, type Database, type PoolLogger } from '@ledgerforce/db';
 import { Kysely, PostgresDialect } from 'kysely';
-import pg from 'pg';
 import type { AddressInfo } from 'node:net';
 import { AuthController, SESSION_SERVICE } from './auth/auth.controller.ts';
 import { LoginController, OIDC_SERVICE } from './auth/login.controller.ts';
@@ -96,6 +95,11 @@ export interface ApiOptions {
    * F1): a full pool answers an error instead of hanging the whole API. Default 10 000 ms.
    */
   poolConnectionTimeoutMs?: number;
+  /**
+   * Where the pool logs a connection the database dropped and shutdown events (T-0275).
+   * Default: console.
+   */
+  poolLogger?: PoolLogger;
   /** Server-side sessions (ADR-0016). When set, the session resolver is used unless `tenantResolver` is given. */
   sessions?: { clock?: Clock };
   /** OIDC login (ADR-0016, T-0011): GET /t/:slug/auth/login and GET /auth/callback. Needs `sessions`. */
@@ -308,11 +312,16 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
   const onQuery = opts.onQuery;
   const db = new Kysely<Database>({
     dialect: new PostgresDialect({
-      pool: new pg.Pool({
-        connectionString: opts.databaseUrl,
-        max: opts.poolSize ?? 10,
-        connectionTimeoutMillis: opts.poolConnectionTimeoutMs ?? 10_000,
-      }),
+      // A connection the server drops is logged and replaced, never an uncaught exception;
+      // close() drains within a bound (createPool: T-0247, T-0278, T-0275, DL-1122).
+      pool: createPool(
+        {
+          connectionString: opts.databaseUrl,
+          max: opts.poolSize ?? 10,
+          connectionTimeoutMillis: opts.poolConnectionTimeoutMs ?? 10_000,
+        },
+        { connectionErrors: 'log', ...(opts.poolLogger ? { logger: opts.poolLogger } : {}) },
+      ),
     }),
     ...(onQuery
       ? {

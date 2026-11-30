@@ -12,12 +12,12 @@
  * Tenant data is never read here; the worker does that per tenant, as lf_app.
  *
  * Health: every 10 s it runs `SELECT 1` and touches LF_SCHEDULER_HEARTBEAT_FILE
- * (default /tmp/lf-scheduler-heartbeat).
+ * (default /tmp/lf-scheduler-heartbeat). A connection the server drops is logged and replaced,
+ * never an uncaught exception (heartbeat.ts, T-0275).
  */
-import { writeFileSync } from 'node:fs';
 import { databaseUrlFromEnv } from '@ledgerforce/db';
-import pg from 'pg';
 import { installDailySchedules, startFanOutWorker } from '../daily-jobs.ts';
+import { beat, heartbeatPool } from '../heartbeat.ts';
 import { installInboxPollSchedule, startInboxFanOutWorker } from '../inbox-poll-jobs.ts';
 import { startMaintenance } from '../queue-admin.ts';
 import {
@@ -51,17 +51,9 @@ await startInboxFanOutWorker(owner, url);
 await installStripeRefundSweepSchedule(owner);
 await startStripeRefundSweepFanOutWorker(owner, url);
 
-const pool = new pg.Pool({ connectionString: url, max: 1 });
-async function beat(): Promise<void> {
-  try {
-    await pool.query('SELECT 1');
-    writeFileSync(heartbeat, new Date().toISOString());
-  } catch (error) {
-    console.error(`scheduler health check failed: ${(error as Error).message}`);
-  }
-}
-await beat();
-const timer = setInterval(() => void beat(), 10_000);
+const pool = heartbeatPool(url);
+await beat(pool, heartbeat);
+const timer = setInterval(() => void beat(pool, heartbeat), 10_000);
 console.log(
   'LedgerForce scheduler started (daily, security-notice and inbox fan-out, lf_migrator)',
 );
