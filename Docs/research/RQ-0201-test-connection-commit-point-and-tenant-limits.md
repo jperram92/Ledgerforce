@@ -76,8 +76,9 @@ were checked in the installed source code.
    - it is refused on read-method routes, on `@SoD` routes (the SoD record belongs to the one
      decision) and on `@OwnTransactions` routes (no request transaction).
    This differs from `@OwnTransactions` on a POST, which ADR-0108 keeps read-only: the interceptor
-   still owns the transaction, the request audit row and the access checks, and there is never a
-   moment without a transaction or with two connections. `testBillsMailbox` calls a `commit` hook
+   still owns the transaction, the request audit row and the access checks, and there are never
+   two connections. (Corrected 2026-11-30, see the correction below: between COMMIT and BEGIN the
+   connection is briefly outside a transaction; the batch makes that gap unreachable.) `testBillsMailbox` calls a `commit` hook
    right after a successful re-seal (savepoint released), before any IMAP connection. The Test
    route re-sets its local idle timeout after the commit (it ends with the old transaction, S2).
    A failed re-seal is still rolled back to the savepoint and flagged in the request transaction
@@ -96,6 +97,20 @@ re-seal. No migration, no new dependency. The commit point changes the "one tran
 request" rule of design §6.7 for routes that call it, so it is recorded in **ADR-0119**
 (category security, accepted by the building agent under DL-0691; independent security review in
 T-0265's review step). Decisions DL-1090..DL-1093.
+
+## Correction (2026-11-30, security review r15)
+
+The independent review r15 (L1) showed that the first build sent the probe, COMMIT, BEGIN and the
+tenant as four separate round trips: a statement issued concurrently on the same `trx` could run
+between COMMIT and BEGIN (autocommit, no tenant: RLS denies, but it would commit on its own) or
+between BEGIN and `set_config`. The earlier wording "never a moment without a transaction" was
+therefore not literally true. Fix (DL-1095): one simple-protocol batch
+`SELECT 1; COMMIT; BEGIN; DO … leak guard …; SELECT set_config(…, true)` — PostgreSQL runs a
+batch's statements back to back on that connection and stops at the first error (S2), and
+node-postgres sends one query at a time per connection, so nothing can be queued in between. COMMIT
+also silently ends any open savepoint; the commit point now refuses while one is open (DL-1095).
+Review M1: the commit point is offered only on routes that declare `@CommitPoint`, checked at
+start-up and pinned by an allow-list test (DL-1094).
 
 ## Follow-ups
 

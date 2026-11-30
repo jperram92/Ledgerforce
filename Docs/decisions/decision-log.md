@@ -5458,3 +5458,38 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: found while fixing T-0247; it is a runtime-behaviour decision (log and reconnect vs crash and let the supervisor restart) that needs its own research and tests.
 - Alternatives: change them here (rejected: outside the card's scope, different failure mode).
 - ADR: none · Status: accepted
+
+### DL-1094 — The request commit point is allow-listed with @CommitPoint and checked at start-up (review r15 M1)
+- Date: 2026-11-30 · By: claude · Task: T-0265 · Category: security
+- Decision: `TenantTx.commit` exists only on handlers declaring `@CommitPoint(reason)` with a mutating method and no `@SoD`; `OwnTransactionsCheck` refuses to boot on `@CommitPoint` with a read method, `@SoD` or `@OwnTransactions`; a unit test pins the allow-list to `BillsMailboxController.test`. Amends DL-1092.
+- Why: review r15 M1 — offered to every mutating non-SoD route, a future handler on a posting route could commit a journal and roll back its document change, and idempotent replay would hide it.
+- Alternatives: keep the prose rule (rejected by the review); a lint rule on `tx.commit(` (the decorator plus the pinned list gives the same signal with less machinery).
+- ADR: ADR-0119 (addendum) · Status: accepted
+
+### DL-1095 — commitAndContinue is one simple-protocol batch; no commit with an open savepoint (review r15 L1)
+- Date: 2026-11-30 · By: claude · Task: T-0265 · Category: security
+- Decision: probe, COMMIT, BEGIN, a `DO` leak guard (SQLSTATE LF001 → TenantContextLeakError) and `set_config(..., true)` go in one batch with the UUID inlined after validation; a Kysely plugin (`SavepointTracker`) on the commit-point handler's transaction follows raw SAVEPOINT / RELEASE / ROLLBACK TO and `commit` throws while one is open. RQ-0201's "never a moment without a transaction" wording is corrected.
+- Why: four round trips let a concurrent statement on the same connection run outside the transaction or without a tenant; COMMIT silently ends savepoints.
+- Alternatives: a per-request mutex around `TenantTx.get()` (rejected: every module receives the trx directly); detect savepoints in the database (PostgreSQL exposes no savepoint depth).
+- ADR: ADR-0119 (addendum) · Status: accepted
+
+### DL-1096 — Commit-point audit rows are marked commit_point: true (review r15 L2)
+- Date: 2026-11-30 · By: claude · Task: T-0265 · Category: security
+- Decision: the interceptor merges `commit_point: true` into the commit-point row's `after` (a non-object `after` is kept under `value`); the action stays `METHOD route` so rows still group by route.
+- Why: a request that failed after its commit point looked like a completed one in the trail.
+- Alternatives: a distinct action `METHOD route#commit` (rejected: breaks grouping by route).
+- ADR: ADR-0119 (addendum) · Status: accepted
+
+### DL-1097 — Mailbox limit table: no live eviction, 200 live windows per tenant, full table waits (review r15 L4)
+- Date: 2026-11-30 · By: claude · Task: T-0265 · Category: security
+- Decision: `MailboxLimits.hit` drops expired windows first, never evicts a live one, refuses a new key for a tenant holding `maxKeysPerTenant` (200) live windows, and refuses new keys while the table (10 000) is full of live windows, each with Retry-After until the relevant oldest window ends.
+- Why: spraying random company UUIDs could evict a live window and reset that company's limit; failing closed keeps the limit meaningful and the per-tenant cap means a full table needs ≥50 tenants.
+- Alternatives: evict the oldest live window (the reviewed weakness); a database-backed limiter (one API process in the compose MVP).
+- ADR: ADR-0119 (addendum) · Status: accepted
+
+### DL-1098 — r15 L3 and I1 covered by tests; no migration
+- Date: 2026-11-30 · By: claude · Task: T-0265 · Category: process
+- Decision: a commit-point db test calls `commit` from an `@OwnTransactions` route (refused) and the start-up check refuses `@CommitPoint` with `@OwnTransactions`; SS-PLAT-207 asserts the four 429 bodies as one list of `test_in_progress` (the merged test already asserted them per response). Scenarios stay SS-PLAT-221..223; no migration, no dependency.
+- Why: review r15 L3, I1.
+- Alternatives: none.
+- ADR: ADR-0119 (addendum) · Status: accepted
