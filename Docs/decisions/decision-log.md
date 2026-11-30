@@ -5437,3 +5437,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: RQ-0201 Q2; ADR-0105 rule 6 / T-0243 — a rotated token lost to a later failure is replayed at the next refresh.
 - Alternatives: retry the re-seal like the poller (not needed for durability; left as a possible card).
 - ADR: ADR-0119 · Status: accepted
+
+### DL-1063 — Security review r15: T-0257 and T-0266 pass; follow-ups to T-0277; migration 0090 kept
+- Date: 2026-11-30 · By: claude · Task: T-0266 · Category: security
+- Decision: The independent review passed T-0257 (keyless workers fail sends into Sync issues; no second send, no send without approval, the cancel rule and the 23-hour window hold) and T-0266 (ADR-0116 addendum A: commit-time cancellation check, release/bank-file/confirmation guard, insert-as-draft; no deadlock with the shared advisory lock; the cross-tenant harness change does not weaken isolation). Low findings L-1..L-3 and I-1/I-2 become card T-0277. Migration 0090 is final as merged; its header comment mentioning a renumber is left unchanged so the applied file stays byte-identical.
+- Why: the review is the condition DL-0691 sets for ADR-0116's addendum; none of the findings exposes money or data.
+- Alternatives: edit the merged migration's comment (rejected: merged migrations are not changed).
+- ADR: ADR-0116 · Status: accepted
