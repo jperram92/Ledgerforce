@@ -1,0 +1,51 @@
+# T-0247 deterministic reproduction of the restore-drill 57P01 (scratch script below)
+# The backend is SIGSTOPped after its query, db.destroy() is called, then the backend gets SIGTERM (what pg_ctl stop -m fast sends) + SIGCONT.
+
+## base 27ae4d9 (before fix): node race.ts <base-worktree> 5
+runs=5 destroy_resolved_while_session_open=5 uncaught=5
+  uncaught: 57P01 terminating connection due to administrator command
+  uncaught: 57P01 terminating connection due to administrator command
+  uncaught: 57P01 terminating connection due to administrator command
+  uncaught: 57P01 terminating connection due to administrator command
+  uncaught: 57P01 terminating connection due to administrator command
+
+## feat/T-0247 (createPool): node race.ts <branch-worktree> 5
+runs=5 destroy_resolved_while_session_open=0 uncaught=0
+
+## race.ts
+// T-0247 deterministic race: the server begins a fast shutdown of a session before its backend has
+// read the Terminate that db.destroy() wrote (what happens under CPU load when afterAll stops the
+// throw-away cluster right after withSu()). The backend is SIGSTOPped to hold it in that state,
+// then gets SIGTERM (what `pg_ctl stop -m fast` sends) and SIGCONT.
+// usage: node race.ts <worktree> <N>
+const [, , wt, nArg] = process.argv;
+const { createDb } = await import(`${wt}/packages/db/src/index.ts`);
+const { startTestDatabase } = await import(`${wt}/packages/db/src/testing/start-test-database.ts`);
+const { sql } = await import(`${wt}/packages/db/node_modules/kysely/dist/index.js`);
+const errors: string[] = [];
+process.on('uncaughtException', (e: Error & { code?: string }) => {
+  errors.push(`${e.code ?? ''} ${e.message}`);
+});
+const n = Number(nArg ?? '5');
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+let resolvedEarly = 0;
+const target = await startTestDatabase({ LF_TEST_DB_MODE: 'local' });
+for (let i = 1; i <= n; i += 1) {
+  const db = createDb(target.connectionString('postgres'), 1);
+  const r = await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(db);
+  const pid = Number(r.rows[0]?.pid);
+  process.kill(pid, 'SIGSTOP');
+  let done = false;
+  const destroyed = db.destroy().then(() => {
+    done = true;
+  });
+  await sleep(200);
+  if (done) resolvedEarly += 1;
+  process.kill(pid, 'SIGTERM');
+  process.kill(pid, 'SIGCONT');
+  await destroyed;
+  await sleep(200);
+}
+await target.stop();
+console.log(`runs=${n} destroy_resolved_while_session_open=${resolvedEarly} uncaught=${errors.length}`);
+for (const e of errors) console.log(`  uncaught: ${e}`);

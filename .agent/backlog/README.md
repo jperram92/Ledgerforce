@@ -310,6 +310,7 @@ graph LR
 | [T-0257](T-0257.md) | Stripe: a worker without a Stripe key turns approval send retries into Sync issues instead of completing them silently | MVP | todo | T-0255 | UC-11 | 0 |
 | [T-0265](T-0265.md) | Mailbox Test connection follow-ups: tenant-scoped rate-limit key, commit a re-sealed token before IMAP, per-tenant concurrency cap | MVP | todo | T-0237 | UC-05 | 0 |
 | [T-0266](T-0266.md) | Payment batches: database requires a cancelled status once a cancellation row exists; inserts start as draft only | MVP | todo | T-0241 | UC-06 | 0 |
+| [T-0275](T-0275.md) | API and scheduler pg pools: drain on shutdown and decide what an idle connection terminated by the server does | MVP | todo | T-0247 | — | 0 |
 | [T-0243](T-0243.md) | Bills mailbox OAuth2 hardening: code exchange outside the DB transaction, rotation failure handling, verifier cleanup, rotation-function tests | MVP | todo | T-0216 | UC-05 | 0 |
 | [T-0244](T-0244.md) | Backup role hardening: detect missing lf_backup on upgrade, large-object refusal, pg_hba script robustness, /32 rule | MVP | verifying | T-0227 | — | 3 |
 | [T-0247](T-0247.md) | Restore-drill db test: intermittent unhandled 57P01 (terminating connection due to administrator command) after the run | MVP | todo | T-0143 | — | 1 |

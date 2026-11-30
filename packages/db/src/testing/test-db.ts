@@ -13,6 +13,7 @@ import pg from 'pg';
 import { inject } from 'vitest';
 import { bootstrapDatabase } from '../bootstrap.ts';
 import { migrate } from '../migrate.ts';
+import { createPool } from '../pool.ts';
 import type { Database } from '../schema.ts';
 import { createDb } from '../tenant.ts';
 
@@ -50,7 +51,7 @@ export async function createTestDatabase(opts: {
     await root.end();
   }
 
-  const admin = new pg.Pool({ connectionString: connString(name, 'superuser'), max: 4 });
+  const admin = createPool({ connectionString: connString(name, 'superuser'), max: 4 });
   await bootstrapDatabase(admin);
 
   if (opts.migrate) {
