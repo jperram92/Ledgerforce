@@ -3,15 +3,16 @@
 ## Codex continuation prompt
 > Resume from the repository, not the chat. Read AGENTS.md (section 6 now delegates security ADRs and open decisions, DL-0691/DL-0896), run `bash scripts/agent/resume.sh`, then read this file. Branch `claude/loving-lovelace-nozqpk`.
 >
-> **State (2026-11-29)**
+> **State (2026-11-30)**
 > - In `review` (VERIFY OK except 2c/8 PENDING by design): rounds 3-10 cards, plus T-0176, T-0177, T-0180, T-0187, T-0188, T-0172, T-0185, T-0186, T-0191, T-0192, T-0197, T-0127, T-0183, T-0196, T-0193.
-> - At `verifying`, **blocked on the owner's merge to main** (ADR-0047 golden guard: postings.md differs from main, approval record in Docs/decisions/golden-approvals.json covers GP-040..GP-053): T-0168, T-0126, T-0203, T-0202, T-0204, T-0217, T-0231, T-0249, T-0229, and every card built on top of them: T-0195, T-0190, T-0189, T-0143, T-0209, T-0215, T-0230, T-0208, T-0216, T-0227, T-0207, T-0243, T-0244, T-0237, T-0241, T-0255, T-0253, T-0256. Each has had an independent security (and, for GST, accounting) review; follow-ups are carded.
-> - Migrations run to 0091. The next is 0092.
+> - At `verifying`, **blocked on the owner's merge to main** (ADR-0047 golden guard: postings.md differs from main, approval record in Docs/decisions/golden-approvals.json covers GP-040..GP-053): T-0168, T-0126, T-0203, T-0202, T-0204, T-0217, T-0231, T-0249, T-0229, and every card built on top of them: T-0195, T-0190, T-0189, T-0143, T-0209, T-0215, T-0230, T-0208, T-0216, T-0227, T-0207, T-0243, T-0244, T-0237, T-0241, T-0255, T-0253, T-0256, T-0232 (GP-057; accounting review pass with majors, DL-1181), T-0218. Each has had an independent security (and, for GST, accounting) review; follow-ups are carded.
+> - Round 16 merged: T-0277, T-0232 (0092), T-0218, T-0219/T-0220 (ADR-0127), T-0223 (0093, ADR-0126 Proposed). Security review of ADR-0126/0127 running; round 17 building T-0291 (LINE_SIDE counterexample), T-0289, T-0283.
+> - Migrations run to 0093. The next is 0094 (reserved to T-0289; 0095 to T-0283).
 >
 > **Next actions**
 > 1. Owner: Codex cross-review, then merge this branch to main; then re-run verify for the blocked cards and re-record the coverage baseline (2c).
-> 2. Ready follow-up cards: T-0257, T-0265, T-0266, T-0251, T-0247, T-0235, T-0218, T-0232, T-0205, T-0206, T-0219, T-0220, T-0223, T-0224, T-0228, T-0238, T-0201, T-0130, T-0182. T-0110/T-0111 need a scratch org; T-0119 needs docker; T-0162/T-0163 wait on T-0057.
-> 3. Release checklist: T-0251 (poller host_not_allowed), T-0278 (bounded pool end()) and T-0275 (dropped connections not fatal) are built, merged and reviewed or awaiting review; re-run verify on the full tree after the owner's main merge. Round 15 also merged T-0257, T-0265 (+ secfix, re-review passed), T-0266, T-0247. Migrations run to 0091.
+> 2. Ready follow-up cards: T-0257, T-0265, T-0266, T-0251, T-0247, T-0235, T-0292, T-0293, T-0284, T-0287, T-0290, T-0205, T-0206, T-0224, T-0228, T-0238, T-0201, T-0130, T-0182. T-0110/T-0111 need a scratch org; T-0119 needs docker; T-0162/T-0163 wait on T-0057.
+> 3. Release checklist: T-0251 (poller host_not_allowed), T-0278 (bounded pool end()) and T-0275 (dropped connections not fatal) are built, merged and reviewed or awaiting review; re-run verify on the full tree after the owner's main merge. Round 15 also merged T-0257, T-0265 (+ secfix, re-review passed), T-0266, T-0247. Migrations run to 0093.
 >
 > **Process reminders**
 > - Reserve migration/GP/SS/card ids per agent; renumber at merge so migrations stay gapless.
