@@ -9,7 +9,9 @@ import {
   PERMISSIONS,
   ROLE_IDS,
   ROLE_TEMPLATES,
+  STEP_UP_PERMISSIONS,
   isPermission,
+  isTokenScope,
   permissionToAssign,
   permissionsOf,
   rolesAllow,
@@ -67,6 +69,8 @@ const WRITE_HOLDERS: Record<string, readonly RoleId[]> = {
   'sync.issues.manage': ['owner', 'finance_admin', 'accountant'], // T-0071, DL-0215
   // T-0209, ADR-0097: retry-now of a failed security notice; not the Accountant.
   'security_notices.retry': ['owner', 'finance_admin'],
+  // T-0289, ADR-0129: record how a no-recipient notice was confirmed; not the Accountant.
+  'security_notices.acknowledge': ['owner', 'finance_admin'],
 };
 
 /** Design §6.4 "Can" and "Cannot (by default)" columns, as permissions. */
@@ -241,5 +245,19 @@ describe('SS-UC02-07: Permission required to run a batch', () => {
 
   it('a user with no role may not run a batch', () => {
     expect(rolesAllow([], 'ar.batch.run')).toBe(false);
+  });
+});
+
+describe('SS-PLAT-249: acknowledging a no-recipient security notice is a human act (ADR-0129)', () => {
+  it('SS-PLAT-249 security_notices.acknowledge is a write for Owner and Finance Admin, never a token scope, not step-up [T-0289]', () => {
+    expect(PERMISSIONS['security_notices.acknowledge']).toBe('write');
+    expect(
+      ROLE_IDS.filter((r) =>
+        ROLE_TEMPLATES[r].permissions.includes('security_notices.acknowledge'),
+      ),
+    ).toEqual(['owner', 'finance_admin']);
+    expect(isTokenScope('security_notices.acknowledge')).toBe(false);
+    expect(isTokenScope('security_notices.retry')).toBe(true);
+    expect(STEP_UP_PERMISSIONS).not.toContain('security_notices.acknowledge');
   });
 });

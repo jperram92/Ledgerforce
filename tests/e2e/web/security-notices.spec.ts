@@ -15,11 +15,18 @@
  *    emailed", link to the list), from the `attention` count on /auth/me; none at zero, none for
  *    others, none on the list itself.
  *
+ *  - SS-PLAT-250 (T-0289, ADR-0129, RQ-0211): the Owner or a Finance Admin records how a notice
+ *    that had nobody to go to was confirmed ("Record how you confirmed it", a note, Acknowledge;
+ *    Idempotency-Key per press); the row then says who, when and how; the Auditor sees it
+ *    read-only; refusals in words; the shell alert words the failed and the unacknowledged counts
+ *    in their own sentences (`attention.unacknowledged_no_recipient_security_notices`).
+ *
  * Every screen at 1440 and 390 with axe WCAG 2.2 AA (0 violations), the genericness probes, no
  * horizontal scroll and no console errors. The app is served in-process by Vite (as
  * sync-issues.spec.ts) and the API is faked per test with `page.route`; the contract faked is the
  * one apps/api/src/security-notices/security-notices.db.test.ts proves. Times in Australia/Sydney.
- * Screenshots go to .agent/evidence/T-0209/ (T-0219 for SS-PLAT-243, T-0220 for SS-PLAT-245).
+ * Screenshots go to .agent/evidence/T-0209/ (T-0219 for SS-PLAT-243, T-0220 for SS-PLAT-245,
+ * T-0289 for SS-PLAT-250).
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -133,6 +140,7 @@ interface NoRecipient {
   created_at: string;
   change_id: string;
   salesforce_account_url: string | null;
+  acknowledgement: { by: string; at: string; note: string } | null;
 }
 
 const noRecipientSeed = (): NoRecipient[] => [
@@ -144,6 +152,7 @@ const noRecipientSeed = (): NoRecipient[] => [
     created_at: '2026-11-24T23:30:00.000Z',
     change_id: id(0x20c1),
     salesforce_account_url: 'https://harbour.my.salesforce.com/001G000001SUbc4IAD',
+    acknowledgement: null,
   },
   {
     kind: 'remittance_account_changed',
@@ -153,6 +162,7 @@ const noRecipientSeed = (): NoRecipient[] => [
     created_at: '2026-11-02T01:00:00.000Z',
     change_id: id(0x20c2),
     salesforce_account_url: null,
+    acknowledgement: null,
   },
 ];
 
@@ -162,7 +172,9 @@ interface Fake {
   noRecipient: NoRecipient[];
   /** Failing notices the API counts for /auth/me `attention` (T-0220). */
   failing: number;
-  posts: { path: string; key: string | undefined }[];
+  /** Unacknowledged no-recipient notices the API counts for /auth/me `attention` (T-0289). */
+  unacked: number;
+  posts: { path: string; key: string | undefined; body?: unknown }[];
   errors: string[];
   override: Map<string, { status: number; body: unknown }>;
 }
@@ -173,6 +185,7 @@ async function fakeApi(page: Page, who: Who, notices = seed()): Promise<Fake> {
     notices,
     noRecipient: [],
     failing: 0,
+    unacked: 0,
     posts: [],
     errors: [],
     override: new Map(),
@@ -199,8 +212,15 @@ async function fakeApi(page: Page, who: Who, notices = seed()): Promise<Fake> {
           tenant_id: 't-harbour',
           user_id: me.user_id,
           display_name: me.display_name,
-          ...(f.failing > 0 && may('security_notices.read')
-            ? { attention: { failed_security_notices: f.failing } }
+          ...((f.failing > 0 || f.unacked > 0) && may('security_notices.read')
+            ? {
+                attention: {
+                  ...(f.failing > 0 ? { failed_security_notices: f.failing } : {}),
+                  ...(f.unacked > 0
+                    ? { unacknowledged_no_recipient_security_notices: f.unacked }
+                    : {}),
+                },
+              }
             : {}),
         });
       if (path === '/auth/me/access')
@@ -231,6 +251,28 @@ async function fakeApi(page: Page, who: Who, notices = seed()): Promise<Fake> {
         const created = !n.retry_requested;
         n.retry_requested = true;
         return send(route, created ? 201 : 200, n);
+      }
+      const a = /^\/security-notices\/([a-z_]+)\/([^/]+)\/acknowledge$/.exec(path);
+      if (a && method === 'POST') {
+        const key = req.headers()['idempotency-key'];
+        const body = req.postDataJSON() as { note?: unknown };
+        f.posts.push({ path, key, body });
+        if (!may('security_notices.acknowledge'))
+          return send(route, 403, {
+            error: 'forbidden',
+            permission: 'security_notices.acknowledge',
+          });
+        if (!key) return send(route, 400, { error: 'idempotency_key_required' });
+        const note = typeof body.note === 'string' ? body.note.trim() : '';
+        if (note.length < 10 || note.length > 1000)
+          return send(route, 400, { error: 'invalid_note' });
+        const n = f.noRecipient.find((x) => x.kind === a[1] && x.id === a[2]);
+        if (!n) return send(route, 404, { error: 'not_found' });
+        if (n.acknowledgement)
+          return send(route, 409, { error: 'security_notice_already_acknowledged' });
+        n.acknowledgement = { by: me.display_name, at: '2026-11-30T03:15:00.000Z', note };
+        f.unacked = Math.max(0, f.unacked - 1);
+        return send(route, 201, n);
       }
       return send(route, 404, { error: 'not_found' });
     },
@@ -548,6 +590,128 @@ test.describe('SS-PLAT-245 failing notices are noticed outside Settings', () => 
     await page.reload();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByRole('complementary', { name: ALERT })).toHaveCount(0);
+    expect(f.errors).toEqual([]);
+  });
+});
+
+test.describe('SS-PLAT-250 confirming notices not sent, and the alert for both counts', () => {
+  test.use({ evidenceTaskId: 'T-0289' });
+  const ALERT = 'Needs your attention';
+  const PHONED = 'Phoned Quiet Traders on the number on file; Jo confirmed the new account.';
+  const ROW = 'Bank details of Quiet Traders changed, new account ending in 654';
+
+  for (const width of [1440, 390] as const) {
+    test(`SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ ${String(width)} [T-0289]`, async ({
+      page,
+      evidence,
+    }) => {
+      const f = await fakeApi(page, 'owner');
+      f.noRecipient = noRecipientSeed();
+      f.failing = 2;
+      f.unacked = 2;
+      await open(page, '/', width);
+      const alert = page.getByRole('complementary', { name: ALERT });
+      await expect(alert).toContainText('2 security notices could not be emailed.');
+      await expect(alert).toContainText(
+        '2 security notices were not sent because nobody was on record to receive them. Confirm each change another way and record how.',
+      );
+      await assertPage(page, width);
+      await evidence('SS-PLAT-250', `alert-both-counts-owner-${String(width)}`);
+      await alert.getByRole('link', { name: 'Review failed security notices' }).click();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Failed security notices');
+
+      const table = page.getByRole('table', { name: 'Not sent: no address on record' });
+      await table.getByRole('button', { name: `Record how you confirmed it: ${ROW}` }).click();
+      const note = page.getByRole('textbox', { name: 'How did you confirm the change?' });
+      await expect(note).toBeFocused();
+      await note.fill(PHONED);
+      await assertPage(page, width);
+      await evidence('SS-PLAT-250', `acknowledge-form-${String(width)}`);
+      await page.getByRole('button', { name: 'Acknowledge' }).click();
+      await expect(page.getByRole('status').filter({ hasText: 'Recorded' })).toContainText(
+        'Recorded how the change to Quiet Traders was confirmed.',
+      );
+      const row = table.getByRole('row').nth(1);
+      await expect(row).toContainText('Confirmed by Sam Nguyen on 30 Nov 2026');
+      await expect(row).toContainText(PHONED);
+      await expect(row.getByRole('button')).toHaveCount(0);
+      await expect(
+        table.getByRole('button', { name: /^Record how you confirmed it: Remittance account/ }),
+      ).toHaveCount(1);
+      expect(f.posts).toHaveLength(1);
+      expect(f.posts[0]?.path).toBe(
+        `/security-notices/bank_details_changed/${id(0x20b1)}/acknowledge`,
+      );
+      expect(f.posts[0]?.key).toMatch(/^security-notice-acknowledge-[0-9a-f-]{36}$/);
+      expect(f.posts[0]?.body).toEqual({ note: PHONED });
+      await assertPage(page, width);
+      await evidence('SS-PLAT-250', `acknowledged-${String(width)}`);
+      expect(f.errors).toEqual([]);
+    });
+  }
+
+  test('SS-PLAT-250: only unacknowledged notices; the Auditor sees the record without the action [T-0289]', async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, 'auditor', []);
+    f.noRecipient = noRecipientSeed();
+    const first = f.noRecipient[0];
+    if (first)
+      first.acknowledgement = { by: 'Mei Tan', at: '2026-11-26T01:00:00.000Z', note: PHONED };
+    f.unacked = 1;
+    await open(page, '/settings', 390);
+    const alert = page.getByRole('complementary', { name: ALERT });
+    await expect(alert).toContainText(
+      '1 security notice was not sent because nobody was on record to receive it. Confirm the change another way and record how.',
+    );
+    await expect(alert).not.toContainText('could not be emailed');
+    await assertPage(page, 390);
+    await evidence('SS-PLAT-250', 'alert-unacknowledged-only-auditor-390');
+    await alert.getByRole('link', { name: 'Review failed security notices' }).click();
+    const table = page.getByRole('table', { name: 'Not sent: no address on record' });
+    await expect(table.getByRole('row').nth(1)).toContainText(
+      'Confirmed by Mei Tan on 26 Nov 2026',
+    );
+    await expect(table.getByRole('button')).toHaveCount(0);
+    await expect(
+      page.getByText('Only the Owner or a Finance Admin can record how a change was confirmed.'),
+    ).toBeVisible();
+    await assertPage(page, 390);
+    await evidence('SS-PLAT-250', 'acknowledged-auditor-390');
+    expect(f.errors).toEqual([]);
+  });
+
+  test('SS-PLAT-250: a short note and a refusal are explained in words [T-0289]', async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, 'fa', []);
+    f.noRecipient = noRecipientSeed();
+    await open(page, '/settings/security-notices', 1440);
+    const table = page.getByRole('table', { name: 'Not sent: no address on record' });
+    await table
+      .getByRole('button', { name: /^Record how you confirmed it: Remittance account/ })
+      .click();
+    await page.getByRole('textbox', { name: 'How did you confirm the change?' }).fill('ok');
+    await page.getByRole('button', { name: 'Acknowledge' }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'Say how you confirmed the change, in at least 10 characters.',
+    );
+    expect(f.posts).toHaveLength(0);
+    f.override.set(`POST /security-notices/remittance_account_changed/${id(0x20b2)}/acknowledge`, {
+      status: 403,
+      body: { error: 'security_notice_acknowledger_requested_change' },
+    });
+    await page
+      .getByRole('textbox', { name: 'How did you confirm the change?' })
+      .fill('Checked the new account with our bank in branch.');
+    await page.getByRole('button', { name: 'Acknowledge' }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'You asked for this change, so someone else must confirm it and record how.',
+    );
+    await assertPage(page, 1440);
+    await evidence('SS-PLAT-250', 'acknowledge-refused-requester-1440');
     expect(f.errors).toEqual([]);
   });
 });

@@ -12,6 +12,7 @@
  */
 import type { Database } from '@ledgerforce/db';
 import { sql, type Transaction } from 'kysely';
+import type { SecurityNoticeAcknowledgement } from './security-notice-acknowledgement.ts';
 import type { SecurityNoticeKind } from './security-notice-email.ts';
 
 type Trx = Transaction<Database>;
@@ -32,6 +33,8 @@ export interface NoRecipientSecurityNotice {
    * linked to Salesforce, or without an active connection.
    */
   readonly salesforceAccountUrl: string | null;
+  /** Who confirmed the change another way, when and how (T-0289, ADR-0129); null if nobody yet. */
+  readonly acknowledgement: SecurityNoticeAcknowledgement | null;
 }
 
 interface Row {
@@ -77,6 +80,7 @@ export async function listNoRecipientSecurityNotices(
     createdAt: r.created_at,
     changeId: r.change_id,
     salesforceAccountUrl: r.salesforce_account_url,
+    acknowledgement: null,
   }));
 }
 

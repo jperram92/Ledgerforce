@@ -211,6 +211,7 @@ describe('SS-PLAT-242: no-recipient security notices are listed for administrato
           created_at: expect.any(String) as unknown,
           change_id: supplierChangeId,
           salesforce_account_url: null,
+          acknowledgement: null,
         },
         {
           kind: 'remittance_account_changed',
@@ -220,6 +221,7 @@ describe('SS-PLAT-242: no-recipient security notices are listed for administrato
           created_at: expect.any(String) as unknown,
           change_id: remittanceChangeId,
           salesforce_account_url: null,
+          acknowledgement: null,
         },
       ]);
       expect(JSON.stringify(body)).not.toMatch(/555666777|666777/);
@@ -245,7 +247,8 @@ describe('SS-PLAT-244: /auth/me tells administrators how many security notices a
         tenant_id: TENANT,
         user_id: idOf(who),
         display_name: who,
-        attention: { failed_security_notices: 2 },
+        // T-0289 (ADR-0129): the two no-recipient notices are unacknowledged.
+        attention: { failed_security_notices: 2, unacknowledged_no_recipient_security_notices: 2 },
       });
     }
   });
