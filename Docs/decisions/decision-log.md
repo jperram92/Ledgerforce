@@ -5549,3 +5549,45 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: T-0275 AC-2; security review r15 F4. Tests: SS-PLAT-229 (API idle + checked-out termination, /health recovers, close() leaves no lf_app backend; scheduler heartbeat idle + mid-query termination).
 - Alternatives: keep `new pg.Pool` and add listeners in each app (rejected: duplicates the logic createPool now owns and misses the bounded drain).
 - ADR: none · Status: accepted
+
+### DL-1160 — SendGrid Inbound Parse facts taken from SendGrid's SDK, its recorded vector and open-source code; vendor pages unreachable
+- Date: 2026-11-30 · By: claude · Task: T-0223 · Category: security
+- Decision: RQ-0208 answers T-0223's open questions without the vendor pages (twilio.com, docs.sendgrid.com, documentation.mailgun.com unreachable: proxy refused / DNS). Headers `X-Twilio-Email-Event-Webhook-Signature`/`-Timestamp`, ECDSA P-256 SHA-256, base64 DER signature, base64 SPKI public key, signed bytes = timestamp ‖ raw body; SendGrid's own recorded test vector (sendgrid-nodejs eventwebhook.spec.js) verifies byte-exactly with `node:crypto` (X1) and becomes a unit test.
+- Why: AGENTS.md directive 4; the brief's fallback (recorded vector from open-source code). Confidence and gaps recorded in RQ-0208.
+- Alternatives: wait for the vendor pages (rejected: blocks; the fact that matters is reproduced by computation); add `starkbank-ecdsa` like the SDK (rejected: node:crypto suffices, no ADR-worthy dependency).
+- ADR: ADR-0126 · Status: accepted
+
+### DL-1161 — SendGrid replay key = SHA-256(timestamp ‖ body); duplicate answered 200 without parsing
+- Date: 2026-11-30 · By: claude · Task: T-0223 · Category: security
+- Decision: The replay key is SHA-256 of the signed message, recorded permanently per company before the MIME is parsed; a repeat is answered 200 `{outcome: duplicate}` and nothing is parsed or stored. No pre-routing consume step.
+- Why: RQ-0208 F3/F4: the whole body is signed, so only an identical request can repeat; ECDSA signatures are malleable, so the signature is not an id; SendGrid retries every non-2xx for 72 h, so an accepted delivery whose answer was lost must receive a 2xx. Card AC-2's "replayed … refused before anything is parsed or stored" is met: a replay parses and stores nothing.
+- Alternatives: signature as id (malleable); 406 `replayed` for repeats (rejected: 72 h of useless retries after a lost 2xx); Mailgun's consume-before-routing (rejected: exists only for an unsigned body).
+- ADR: ADR-0126 · Status: accepted
+
+### DL-1162 — New tenant-owned app.inbound_delivery_receipt (migration 0094) instead of provider 'sendgrid' in inbound_webhook_receipt
+- Date: 2026-11-30 · By: claude · Task: T-0223 · Category: architecture
+- Decision: Migration 0094 adds `app.inbound_delivery_receipt (tenant_id, company_id, provider, replay_sha256, inbox_item_id, received_at)` with a global unique index on (provider, replay_sha256, company_id); provider is checked by format (`^[a-z][a-z0-9_]{1,31}$`), not by a list. RLS ENABLE + FORCE, tenant_isolation, lf_app SELECT/INSERT + UPDATE (inbox_item_id); never deleted.
+- Why: the card named `app.inbound_webhook_receipt` provider `sendgrid`, but its CHECK `provider IN ('mailgun')` cannot be widened (the runner refuses DROP CONSTRAINT; precedents 0054, 0062, 0091). A format check lets T-0224 reuse the table.
+- Alternatives: a SendGrid-only table (rejected: same problem next transport); a global table (rejected: needs GLOBAL_TABLES and nothing requires it — the receipt is written after routing).
+- ADR: ADR-0126 · Status: accepted
+
+### DL-1163 — Several envelope recipients: every distinct resolvable inbound address receives the message once
+- Date: 2026-11-30 · By: claude · Task: T-0223 · Category: security
+- Decision: Envelope `to` addresses at the inbound domain with a well-formed token are resolved through `app.bill_inbox_route()`; each distinct company gets the message in its own tenant transaction with its own receipt; other addresses are ignored; none resolvable → 406 `unknown_recipient`. At most 50 envelope recipients (more: 400).
+- Why: card AC-3; the envelope is signed, so a recipient cannot be added by a third party; one email copied to two companies of the deployment is legitimate. Per-company receipts make a partial failure retry-safe.
+- Alternatives: exactly one recipient as on Mailgun (rejected: Mailgun's recipient is unsigned; here it would refuse legitimate mail).
+- ADR: ADR-0126 · Status: accepted
+
+### DL-1164 — One body reader and rate class for both inbound routes; shared LF_INBOUND_EMAIL_DOMAIN
+- Date: 2026-11-30 · By: claude · Task: T-0223 · Category: security
+- Decision: `inboundWebhookBody` serves `/webhooks/mailgun/messages.mime` and `/webhooks/sendgrid/inbound` with one set of slots, byte budget and per-client counts (each route only when configured); the `inbound_email` rate class covers both. `LF_INBOUND_EMAIL_DOMAIN` is shared and requires at least one provider key; `LF_SENDGRID_INBOUND_PUBLIC_KEY[_FILE]` takes P-256 keys only (startup error otherwise). The settings screen's inbound address uses whichever provider is configured.
+- Why: ADR-0099 addendum rule 1 bounds what anonymous clients can make the process hold; two separate budgets would double it.
+- Alternatives: a second reader with its own limits (rejected: doubles the memory bound).
+- ADR: ADR-0126 · Status: accepted
+
+### DL-1165 — SendGrid stale-retry and Mailgun open points carried to T-0287; ±300 s kept
+- Date: 2026-11-30 · By: claude · Task: T-0223 · Category: scope
+- Decision: Keep ±300 s for SendGrid. Card T-0287 confirms with a live SendGrid security policy whether retries are re-signed, the signed bytes in raw mode and the multi-recipient envelope, and re-reads Mailgun's retry timestamp reuse and multi-recipient `recipient`.
+- Why: RQ-0208 F4/F6: no source answers these; widening the window is safe later (the replay record is permanent) but should rest on evidence.
+- Alternatives: 72 h window now (rejected: no evidence it is needed; widens exposure of captured requests).
+- ADR: ADR-0126 · Status: accepted
