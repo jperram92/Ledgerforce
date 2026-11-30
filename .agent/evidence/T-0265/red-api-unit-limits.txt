@@ -1,0 +1,41 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-t0265
+
+ ❯ |api-unit| apps/api/src/ap/mailbox-limits.test.ts (7 tests | 1 failed) 13ms
+     × SS-PLAT-207 allows perMinute per company and kind, then answers how long to wait 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-unit| apps/api/src/ap/mailbox-limits.test.ts > SS-PLAT-207: per-company rate limits > SS-PLAT-207 allows perMinute per company and kind, then answers how long to wait
+AssertionError: expected { allowed: false, …(1) } to deeply equal { allowed: true }
+
+- Expected
++ Received
+
+  {
+-   "allowed": true,
++   "allowed": false,
++   "retryAfterSeconds": 60,
+  }
+
+ ❯ apps/api/src/ap/mailbox-limits.test.ts:35:42
+     33|     for (let i = 0; i < 3; i++) expect(l.hit('test', 't-a', 'co-a')).t…
+     34|     expect(l.hit('test', 't-a', 'co-a')).toEqual({ allowed: false, ret…
+     35|     expect(l.hit('test', 't-a', 'co-b')).toEqual({ allowed: true });
+       |                                          ^
+     36|     expect(l.hit('save', 't-a', 'co-a')).toEqual({ allowed: true });
+     37|     expect(l.hit('save', 't-a', 'co-a')).toEqual({ allowed: true });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  01:13:11
+   Duration  352ms (transform 85ms, setup 0ms, import 102ms, tests 13ms, environment 0ms)
+
+src/ap/mailbox-limits.test.ts(12,34): error TS2554: Expected 1 arguments, but got 2.
+src/ap/mailbox-limits.test.ts(14,31): error TS2554: Expected 1 arguments, but got 2.
+src/ap/mailbox-limits.test.ts(15,34): error TS2554: Expected 1 arguments, but got 2.
+src/ap/mailbox-limits.test.ts(17,31): error TS2554: Expected 1 arguments, but got 2.
+src/ap/mailbox-limits.test.ts(20,34): error TS2554: Expected 1 arguments, but got 2.
