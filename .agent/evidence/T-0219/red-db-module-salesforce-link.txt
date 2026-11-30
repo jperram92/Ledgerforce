@@ -1,0 +1,59 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9a338232254c2f27
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40575
+ ❯ |db| packages/modules/email/src/security-notice-visibility.db.test.ts (2 tests | 1 failed) 1128ms
+     × SS-PLAT-242 both kinds, newest first, with context, last 3 digits and change id; nothing else [T-0219] 12ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-visibility.db.test.ts > SS-PLAT-242: no-recipient security notices are listed in their tenant > SS-PLAT-242 both kinds, newest first, with context, last 3 digits and change id; nothing else [T-0219]
+AssertionError: expected [ { …(6) }, { …(6) }, { …(6) } ] to deeply equal [ { …(7) }, { …(7) }, { …(7) } ]
+
+- Expected
++ Received
+
+@@ -4,26 +4,23 @@
+      "changeId": "01a22d42-36e2-75b6-a32c-0a7755829b61",
+      "context": "Quiet Traders",
+      "createdAt": 2026-11-30T16:20:43.878Z,
+      "id": "01a22d42-36e6-70a6-8705-e32d3dfc268d",
+      "kind": "bank_details_changed",
+-     "salesforceAccountUrl": "https://harbour.my.salesforce.com/001G000001SUbc4IAD",
+    },
+    {
+      "accountLast3": "777",
+      "changeId": "01a22d42-36d7-7bbf-b53e-daa7b223294c",
+      "context": "No Contact Pty Ltd",
+      "createdAt": 2026-11-30T16:20:43.867Z,
+      "id": "01a22d42-36db-719f-83b1-b6480131c434",
+      "kind": "bank_details_changed",
+-     "salesforceAccountUrl": null,
+    },
+    {
+      "accountLast3": "678",
+      "changeId": "2be01a1a-cea1-4b29-b9f4-231a3c1fc82d",
+      "context": "Harbour & Co Pty Ltd",
+      "createdAt": 2026-11-30T16:20:43.744Z,
+      "id": "01a22d42-3660-7981-b0a5-7f5d51e99cc6",
+      "kind": "remittance_account_changed",
+-     "salesforceAccountUrl": null,
+    },
+  ]
+
+ ❯ packages/modules/email/src/security-notice-visibility.db.test.ts:239:18
+    237|   it('SS-PLAT-242 both kinds, newest first, with context, last 3 digit…
+    238|     const list = await f.inTenant((trx) => listNoRecipientSecurityNoti…
+    239|     expect(list).toEqual([
+       |                  ^
+    240|       {
+    241|         kind: 'bank_details_changed',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  16:20:40
+   Duration  3.17s (transform 752ms, setup 0ms, import 1.05s, tests 1.13s, environment 0ms)
+

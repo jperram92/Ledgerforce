@@ -1,12 +1,14 @@
 /**
- * Undeliverable security notices (T-0219, ADR-0127, RQ-0209) against a real PostgreSQL as lf_app. The notices are written by the real approving
- * transactions (0072 remittance account changes, 0025 supplier bank-detail changes) and fail
- * through the real dispatcher (T-0197) with a refusing sender. The superuser only seeds sessions
- * and inspects.
+ * Undeliverable security notices (T-0219, ADR-0127, RQ-0209) against a real PostgreSQL as
+ * lf_app. The notices are written by the real approving transactions (0072 remittance account
+ * changes, 0025 supplier bank-detail changes) and fail through the real dispatcher (T-0197) with
+ * a refusing sender. The superuser only seeds sessions and the Salesforce connection, and
+ * inspects.
  *
  * SS-PLAT-242 (db) — `listNoRecipientSecurityNotices` lists the tenant's no-recipient notices of
- *   both kinds, newest first, with what they are about, the account's last 3 digits and the change
- *   id; sent, pending and failed notices are not in it; another tenant lists none.
+ *   both kinds, newest first, with what they are about, the account's last 3 digits, the change
+ *   id and, for a supplier linked to Salesforce, the link to its Account (where contacts live);
+ *   sent, pending and failed notices are not in it; another tenant lists none.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { approveRemittanceAccountChange, requestRemittanceAccountChange } from '@ledgerforce/ar';
@@ -122,9 +124,17 @@ async function session(userId: string): Promise<string> {
   return rows[0]?.id ?? '';
 }
 
-async function supplier(legalName: string, remittanceEmail: string | null): Promise<string> {
+async function supplier(
+  legalName: string,
+  remittanceEmail: string | null,
+  salesforceAccountId?: string,
+): Promise<string> {
   return f.inTenant(async (trx) => {
-    const p = await createParty(trx, f.companyId, { legalName, roles: ['supplier'] });
+    const p = await createParty(trx, f.companyId, {
+      legalName,
+      roles: ['supplier'],
+      ...(salesforceAccountId ? { salesforceAccountId } : {}),
+    });
     if (remittanceEmail) {
       const c = await addContact(trx, f.companyId, p, { name: 'Accounts', email: remittanceEmail });
       await setContactRole(trx, c, 'remittance', true);
@@ -197,7 +207,18 @@ beforeAll(async () => {
   await bankDetailChange(office, '111222333');
   // No recipient: two suppliers without a remittance contact.
   lonelyChange = await bankDetailChange(await supplier('No Contact Pty Ltd', null), '555666777');
-  quietChange = await bankDetailChange(await supplier('Quiet Traders', null), '000111654');
+  // Quiet Traders is linked to a Salesforce Account and the company has an active connection.
+  quietChange = await bankDetailChange(
+    await supplier('Quiet Traders', null, '001G000001SUbc4IAD'),
+    '000111654',
+  );
+  await f.admin.query(
+    `INSERT INTO app.salesforce_connection (id, tenant_id, company_id, auth_flow, login_url, username,
+                                            consumer_key, instance_url)
+     VALUES ($1, $2, $3, 'authorization_code_pkce', 'https://login.salesforce.com',
+             'integration@harbour.example', 'consumer-key', 'https://harbour.my.salesforce.com')`,
+    [randomUUID(), TENANT, f.companyId],
+  );
 }, 180_000);
 
 afterAll(async () => {
@@ -223,6 +244,7 @@ describe('SS-PLAT-242: no-recipient security notices are listed in their tenant'
         accountLast3: '654',
         createdAt: expect.any(Date) as unknown,
         changeId: quietChange,
+        salesforceAccountUrl: 'https://harbour.my.salesforce.com/001G000001SUbc4IAD',
       },
       {
         kind: 'bank_details_changed',
@@ -231,6 +253,7 @@ describe('SS-PLAT-242: no-recipient security notices are listed in their tenant'
         accountLast3: '777',
         createdAt: expect.any(Date) as unknown,
         changeId: lonelyChange,
+        salesforceAccountUrl: null,
       },
       {
         kind: 'remittance_account_changed',
@@ -239,6 +262,7 @@ describe('SS-PLAT-242: no-recipient security notices are listed in their tenant'
         accountLast3: '678',
         createdAt: expect.any(Date) as unknown,
         changeId: expect.any(String) as unknown,
+        salesforceAccountUrl: null,
       },
     ]);
     expect(JSON.stringify(list)).not.toMatch(/555666777|000111654|666777|111654/);

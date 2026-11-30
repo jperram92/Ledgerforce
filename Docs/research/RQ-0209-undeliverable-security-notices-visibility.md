@@ -65,10 +65,14 @@ environment and are not needed here: the question is a product control choice, n
 3. `no_recipient` rows are immutable (S2, S3): no status change, no recipient. A later delivery
    would need a new notice row and a dispatcher path; nothing in the design asks for it.
 4. Showing an address-less message as a delivery failure is what comparable software does (S6).
-5. Contacts are mastered in Salesforce (S4); LedgerForce has no screen to add a party contact. The
-   in-app place for the change itself is Purchases → Bank details (`/purchases/bank-details?change=`).
-   For remittance notices, "nobody to tell" means no active Owner or Finance Admin: the fix is
-   People and roles (`/settings/users`).
+5. Contacts are mastered in Salesforce (S4); LedgerForce has no screen to add a party contact, and
+   Purchases → Bank details lists only changes still waiting for verification, so it cannot show a
+   verified change. A party synced from Salesforce has `salesforce_account_id`, and the company's
+   active `app.salesforce_connection` row has the org's `instance_url` (0017). A Salesforce record
+   opens at `<instance_url>/<record id>`, which Salesforce redirects to the record page (inference
+   from long-standing platform behaviour; not re-verified here, confidence medium). For remittance
+   notices, "nobody to tell" means no active Owner or Finance Admin: the fix is People and roles
+   (`/settings/users`).
 6. The shell already asks `GET /auth/me` on every page and on focus (S9). Adding a second shell
    request would double those calls and break every faked e2e spec; adding an optional field to
    `/auth/me` costs no request. The count of `failed` notices is a partial-index lookup (S10).
@@ -84,10 +88,12 @@ environment and are not needed here: the question is a product control choice, n
   Remittance contact in Salesforce so the next change is emailed. Recorded in DL-1171.
 - **Q2.** `GET /security-notices/no-recipient` (`security_notices.read`; Owner, Finance Admin,
   Auditor): every `no_recipient` notice of the tenant, newest first, with kind, id, context
-  (company or supplier name), new account last 3 digits from the masked payload, created time and
-  the change id. Shown on the same Settings screen in a second table, "Not sent: no address on
-  record", with "Open the change" (`/purchases/bank-details?change=…`) for supplier notices and
-  "People and roles" (`/settings/users`) for remittance notices. No acknowledgement in this card.
+  (company or supplier name), new account last 3 digits from the masked payload, created time, the
+  change id and `salesforce_account_url` (supplier notices whose party is linked to Salesforce and
+  whose company has an active connection, else null). Shown on the same Settings screen in a second
+  table, "Not sent: no address on record", with why, what to do, and "Open <supplier> in
+  Salesforce" (where contacts are added) or "People and roles" (`/settings/users`) for remittance
+  notices. No acknowledgement in this card.
 - **Q3.** An optional `attention.failed_security_notices` count on `GET /auth/me`, present only for
   holders of `security_notices.read` when the count is above zero. The shell shows a one-line alert
   under the top bar on every page (except the list itself): "N security notices could not be

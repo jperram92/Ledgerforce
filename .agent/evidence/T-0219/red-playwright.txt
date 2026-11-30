@@ -1,0 +1,126 @@
+
+Running 4 tests using 2 workers
+
+[1/4] [chromium] › tests/e2e/web/security-notices.spec.ts:384:5 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 1440 [T-0219]
+[2/4] [chromium] › tests/e2e/web/security-notices.spec.ts:430:3 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: with nothing failing, the Auditor still sees the notices not sent; the Accountant sees neither [T-0219]
+  1) [chromium] › tests/e2e/web/security-notices.spec.ts:384:5 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 1440 [T-0219] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('heading', { name: 'Not sent: no address on record', level: 2 })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('heading', { name: 'Not sent: no address on record', level: 2 }) with timeout 5000ms
+      - waiting for getByRole('heading', { name: 'Not sent: no address on record', level: 2 })
+
+
+      391 |       await expect(
+      392 |         page.getByRole('heading', { level: 2, name: 'Not sent: no address on record' }),
+    > 393 |       ).toBeVisible();
+          |         ^
+      394 |       await expect(page.getByText(/never sends them to a contact added later/)).toBeVisible();
+      395 |       const table = page.getByRole('table', { name: 'Not sent: no address on record' });
+      396 |       await expect(table.getByRole('row')).toHaveCount(3);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9a338232254c2f27/tests/e2e/web/security-notices.spec.ts:393:9
+
+    Error Context: test-results/web-security-notices-SS-PL-fb82f-h-where-to-act-1440-T-0219--chromium/error-context.md
+
+    Error Context: test-results/web-security-notices-SS-PL-fb82f-h-where-to-act-1440-T-0219--chromium/error-context.md
+
+
+  2) [chromium] › tests/e2e/web/security-notices.spec.ts:430:3 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: with nothing failing, the Auditor still sees the notices not sent; the Accountant sees neither [T-0219] 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByRole('table', { name: 'Not sent: no address on record' }).getByRole('row')
+    Expected: 3
+    Received: 0
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByRole('table', { name: 'Not sent: no address on record' }).getByRole('row') with timeout 5000ms
+      - waiting for getByRole('table', { name: 'Not sent: no address on record' }).getByRole('row')
+        14 × locator resolved to 0 elements
+           - unexpected value "0"
+
+
+      438 |     await expect(
+      439 |       page.getByRole('table', { name: 'Not sent: no address on record' }).getByRole('row'),
+    > 440 |     ).toHaveCount(3);
+          |       ^
+      441 |     await assertPage(page, 390);
+      442 |     await evidence('SS-PLAT-243', 'not-sent-auditor-nothing-failing-390');
+      443 |
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9a338232254c2f27/tests/e2e/web/security-notices.spec.ts:440:7
+
+    Error Context: test-results/web-security-notices-SS-PL-6ebd6-untant-sees-neither-T-0219--chromium/error-context.md
+
+    Error Context: test-results/web-security-notices-SS-PL-6ebd6-untant-sees-neither-T-0219--chromium/error-context.md
+
+
+[3/4] [chromium] › tests/e2e/web/security-notices.spec.ts:451:3 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the notices not sent fail to load on their own; the failed list stays [T-0219]
+[4/4] [chromium] › tests/e2e/web/security-notices.spec.ts:384:5 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 390 [T-0219]
+  3) [chromium] › tests/e2e/web/security-notices.spec.ts:384:5 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 390 [T-0219] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('heading', { name: 'Not sent: no address on record', level: 2 })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('heading', { name: 'Not sent: no address on record', level: 2 }) with timeout 5000ms
+      - waiting for getByRole('heading', { name: 'Not sent: no address on record', level: 2 })
+
+
+      391 |       await expect(
+      392 |         page.getByRole('heading', { level: 2, name: 'Not sent: no address on record' }),
+    > 393 |       ).toBeVisible();
+          |         ^
+      394 |       await expect(page.getByText(/never sends them to a contact added later/)).toBeVisible();
+      395 |       const table = page.getByRole('table', { name: 'Not sent: no address on record' });
+      396 |       await expect(table.getByRole('row')).toHaveCount(3);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9a338232254c2f27/tests/e2e/web/security-notices.spec.ts:393:9
+
+    Error Context: test-results/web-security-notices-SS-PL-0f3dd-th-where-to-act-390-T-0219--chromium/error-context.md
+
+    Error Context: test-results/web-security-notices-SS-PL-0f3dd-th-where-to-act-390-T-0219--chromium/error-context.md
+
+
+  4) [chromium] › tests/e2e/web/security-notices.spec.ts:451:3 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the notices not sent fail to load on their own; the failed list stays [T-0219] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('heading', { name: 'We could not load the notices not sent' })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('heading', { name: 'We could not load the notices not sent' }) with timeout 5000ms
+      - waiting for getByRole('heading', { name: 'We could not load the notices not sent' })
+
+
+      458 |     await expect(
+      459 |       page.getByRole('heading', { name: 'We could not load the notices not sent' }),
+    > 460 |     ).toBeVisible();
+          |       ^
+      461 |     await expect(
+      462 |       page.getByRole('table', { name: 'Failed security notices' }).getByRole('row'),
+      463 |     ).toHaveCount(3);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9a338232254c2f27/tests/e2e/web/security-notices.spec.ts:460:7
+
+    Error Context: test-results/web-security-notices-SS-PL-dad3d-e-failed-list-stays-T-0219--chromium/error-context.md
+
+    Error Context: test-results/web-security-notices-SS-PL-dad3d-e-failed-list-stays-T-0219--chromium/error-context.md
+
+
+  4 failed
+    [chromium] › tests/e2e/web/security-notices.spec.ts:384:5 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 1440 [T-0219] 
+    [chromium] › tests/e2e/web/security-notices.spec.ts:384:5 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 390 [T-0219] 
+    [chromium] › tests/e2e/web/security-notices.spec.ts:430:3 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: with nothing failing, the Auditor still sees the notices not sent; the Accountant sees neither [T-0219] 
+    [chromium] › tests/e2e/web/security-notices.spec.ts:451:3 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the notices not sent fail to load on their own; the failed list stays [T-0219] 

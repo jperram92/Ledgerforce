@@ -54,15 +54,17 @@ seen only by someone who opens Settings (T-0220).
   tells the administrator to confirm by phone on a number held before the change and to add a
   Remittance contact in Salesforce for next time.
 - **`GET /security-notices/no-recipient`** (`security_notices.read`): `{ notices: [{ kind, id,
-  context, account_last3, created_at, change_id }] }`, newest first, RLS-scoped to the tenant.
+  context, account_last3, created_at, change_id, salesforce_account_url }] }`, newest first,
+  RLS-scoped to the tenant. `salesforce_account_url` is `<instance_url>/<Account id>` from the
+  company's active Salesforce connection and the party's `salesforce_account_id`, else null.
   Account numbers only as the last 3 digits from the masked payload; there is no recipient to mask.
 - **`GET /auth/me`** gains `attention: { failed_security_notices: n }` only when the caller holds
   `security_notices.read` (effective permissions, so an API token without the scope gets nothing)
   and `n > 0`; otherwise the body is unchanged. `n` counts `status = 'failed'` rows of both notice
   tables in the tenant (partial index `*_notice_pending_idx`).
 - **Web.** Settings → Failed security notices gains a second table "Not sent: no address on record"
-  with "Open the change" (`/purchases/bank-details?change=…`) or "People and roles"
-  (`/settings/users`). The shell shows a one-line alert under the top bar on every page except
+  with why and what to do, and "Open <supplier> in Salesforce" (contacts live there) or "People
+  and roles" (`/settings/users`). The shell shows a one-line alert under the top bar on every page except
   that list: "N security notice(s) could not be emailed" and a link "Review failed security
   notices". Words only (no bell, no dot; G5, P13).
 

@@ -1,6 +1,7 @@
 /**
  * Client for the failed security notices routes (T-0209, ADR-0097): `GET /security-notices/failed`
- * and `POST /security-notices/:kind/:id/retry` with an Idempotency-Key. Same origin, session cookie
+ * and `POST /security-notices/:kind/:id/retry` with an Idempotency-Key; `GET
+ * /security-notices/no-recipient` (T-0219, ADR-0127). Same origin, session cookie
  * (RQ-0025). Refusals are `AdminApiError`s, so the admin screens' routing and messages apply.
  */
 import { AdminApiError } from '../admin/client.ts';
@@ -26,8 +27,21 @@ export interface FailedNotice {
   retry_requested: boolean;
 }
 
+/** A notice with nobody on record to receive it, never sent (T-0219, ADR-0127). */
+export interface NoRecipientNotice {
+  kind: NoticeKind;
+  id: string;
+  context: string;
+  account_last3: string | null;
+  created_at: string;
+  change_id: string;
+  /** The supplier's Account in Salesforce, where its contacts are kept; null if not linked. */
+  salesforce_account_url: string | null;
+}
+
 export interface NoticesClient {
   failed(): Promise<{ notices: FailedNotice[] }>;
+  noRecipient(): Promise<{ notices: NoRecipientNotice[] }>;
   retry(kind: NoticeKind, id: string, key: string): Promise<FailedNotice>;
 }
 
@@ -45,6 +59,7 @@ export function createNoticesClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Not
   const seg = encodeURIComponent;
   return {
     failed: () => send('GET', '/security-notices/failed'),
+    noRecipient: () => send('GET', '/security-notices/no-recipient'),
     retry: (kind, id, key) => send('POST', `/security-notices/${seg(kind)}/${seg(id)}/retry`, key),
   };
 }

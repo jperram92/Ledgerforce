@@ -185,6 +185,7 @@ describe('SS-PLAT-242: no-recipient security notices are listed for administrato
           account_last3: '777',
           created_at: expect.any(String) as unknown,
           change_id: supplierChangeId,
+          salesforce_account_url: null,
         },
         {
           kind: 'remittance_account_changed',
@@ -193,6 +194,7 @@ describe('SS-PLAT-242: no-recipient security notices are listed for administrato
           account_last3: '678',
           created_at: expect.any(String) as unknown,
           change_id: remittanceChangeId,
+          salesforce_account_url: null,
         },
       ]);
       expect(JSON.stringify(body)).not.toMatch(/555666777|666777/);

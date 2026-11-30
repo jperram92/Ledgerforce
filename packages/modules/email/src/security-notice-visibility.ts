@@ -25,6 +25,12 @@ export interface NoRecipientSecurityNotice {
   readonly createdAt: Date;
   /** The remittance account change or the supplier bank-detail change the notice reports. */
   readonly changeId: string;
+  /**
+   * The supplier's Account in Salesforce, where its contacts are kept (design D1): the active
+   * connection's instance URL and the Account id. Null for remittance notices, for suppliers not
+   * linked to Salesforce, or without an active connection.
+   */
+  readonly salesforceAccountUrl: string | null;
 }
 
 interface Row {
@@ -34,6 +40,7 @@ interface Row {
   account_number: string | null;
   created_at: Date;
   change_id: string;
+  salesforce_account_url: string | null;
 }
 
 /** The tenant's no-recipient notices, newest first. */
@@ -43,16 +50,21 @@ export async function listNoRecipientSecurityNotices(
   const { rows } = await sql<Row>`
     SELECT 'remittance_account_changed'::text AS kind, n.id, n.created_at, n.change_id,
            coalesce(n.payload->>'company_name', co.legal_name, co.name) AS context,
-           n.payload->'account'->>'account_number' AS account_number
+           n.payload->'account'->>'account_number' AS account_number,
+           NULL::text AS salesforce_account_url
       FROM app.remittance_account_notice n
       JOIN app.company co ON co.tenant_id = n.tenant_id AND co.id = n.company_id
      WHERE n.status = 'no_recipient'
     UNION ALL
     SELECT 'bank_details_changed'::text, n.id, n.created_at, n.change_id, p.legal_name,
-           n.payload->'new_account'->>'account_number'
+           n.payload->'new_account'->>'account_number',
+           sc.instance_url || '/' || p.salesforce_account_id
       FROM app.bank_detail_change_notice n
       JOIN app.bank_detail_change c ON c.tenant_id = n.tenant_id AND c.id = n.change_id
       JOIN app.party p ON p.tenant_id = c.tenant_id AND p.id = c.party_id
+      LEFT JOIN app.salesforce_connection sc
+             ON sc.tenant_id = p.tenant_id AND sc.company_id = p.company_id
+            AND sc.status = 'active'
      WHERE n.status = 'no_recipient'
      ORDER BY created_at DESC, id DESC`.execute(trx);
   return rows.map((r) => ({
@@ -63,5 +75,6 @@ export async function listNoRecipientSecurityNotices(
       r.account_number === null ? null : (/(\d{3})$/.exec(r.account_number)?.[1] ?? null),
     createdAt: r.created_at,
     changeId: r.change_id,
+    salesforceAccountUrl: r.salesforce_account_url,
   }));
 }

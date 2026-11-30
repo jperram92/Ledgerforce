@@ -64,6 +64,7 @@ interface NoRecipientView {
   account_last3: string | null;
   created_at: Date;
   change_id: string;
+  salesforce_account_url: string | null;
 }
 
 const noRecipientView = (n: NoRecipientSecurityNotice): NoRecipientView => ({
@@ -73,6 +74,7 @@ const noRecipientView = (n: NoRecipientSecurityNotice): NoRecipientView => ({
   account_last3: n.accountLast3,
   created_at: n.createdAt,
   change_id: n.changeId,
+  salesforce_account_url: n.salesforceAccountUrl,
 });
 
 const notFound = (): NotFoundException => new NotFoundException({ error: 'not_found' });
