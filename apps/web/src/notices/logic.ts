@@ -4,10 +4,13 @@
  */
 import { AdminApiError } from '../admin/client.ts';
 import { messageFor } from '../admin/messages.ts';
-import type { FailedNotice, NoRecipientNotice } from './client.ts';
+import { timeLabel } from '../admin/dates.ts';
+import type { Acknowledgement, FailedNotice, NoRecipientNotice } from './client.ts';
 
 export const NOTICE_READERS = 'Only the Owner, a Finance Admin or an Auditor';
 export const NOTICE_RETRIERS = 'Only the Owner or a Finance Admin';
+export const NOTE_MIN = 10;
+export const NOTE_MAX = 1000;
 
 /** One line saying which change the notice reports. Account numbers: last 3 digits only. */
 export function noticeLabel(n: Pick<FailedNotice, 'kind' | 'context' | 'account_last3'>): string {
@@ -61,4 +64,59 @@ export function notSentAdvice(n: Pick<NoRecipientNotice, 'kind' | 'context'>): s
   return n.kind === 'remittance_account_changed'
     ? 'Check the new account with the person who asked for it, and give someone the Owner or Finance Admin role so the next change is emailed.'
     : `Phone ${n.context || 'the supplier'} on a number you had before the change to confirm it. Add a contact with the Remittance role in Salesforce so the next change is emailed.`;
+}
+
+const count = (n: number) => (n === 1 ? '1 security notice' : `${String(n)} security notices`);
+const positive = (n: number) => Number.isInteger(n) && n > 0;
+
+/**
+ * The shell alert in words (T-0220, T-0289, ADR-0129): one sentence group for the notices that
+ * could not be emailed, one for those that had nobody to go to and nobody has confirmed yet.
+ */
+export function attentionSentences(failing: number, unacknowledged: number): string[] {
+  const out: string[] = [];
+  if (positive(failing)) {
+    const one = failing === 1;
+    out.push(
+      `${count(failing)} could not be emailed. ${one ? 'It tells' : 'They tell'} people that a bank account changed. LedgerForce keeps trying; you can see why and send ${one ? 'it' : 'them'} again now.`,
+    );
+  }
+  if (positive(unacknowledged)) {
+    const one = unacknowledged === 1;
+    out.push(
+      `${count(unacknowledged)} ${one ? 'was' : 'were'} not sent because nobody was on record to receive ${one ? 'it' : 'them'}. Confirm ${one ? 'the change' : 'each change'} another way and record how.`,
+    );
+  }
+  return out;
+}
+
+/** What is wrong with a note before it is sent (the API checks the same, ADR-0129). */
+export function notePreflight(note: string): string | null {
+  const n = note.trim().length;
+  if (n < NOTE_MIN)
+    return `Say how you confirmed the change, in at least ${String(NOTE_MIN)} characters.`;
+  if (n > NOTE_MAX) return `Keep it to ${String(NOTE_MAX)} characters.`;
+  return null;
+}
+
+/** A refused acknowledgement in plain words. */
+export function acknowledgeMessageFor(error: unknown): string {
+  if (error instanceof AdminApiError) {
+    switch (error.code) {
+      case 'security_notice_acknowledger_requested_change':
+        return 'You asked for this change, so someone else must confirm it and record how.';
+      case 'security_notice_already_acknowledged':
+        return 'Someone has already recorded how this change was confirmed. Reload the list to see it.';
+      case 'security_notice_not_no_recipient':
+        return 'This notice had someone to send it to, so there is nothing to confirm here. Reload the list.';
+      case 'invalid_note':
+        return `Say how you confirmed the change, in at least ${String(NOTE_MIN)} characters (at most ${String(NOTE_MAX)}).`;
+    }
+  }
+  return messageFor(error);
+}
+
+/** Who confirmed the change and when, in words. */
+export function acknowledgementLine(a: Acknowledgement): string {
+  return `Confirmed by ${a.by} on ${timeLabel(a.at)}`;
 }

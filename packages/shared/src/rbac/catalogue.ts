@@ -93,6 +93,9 @@ export const PERMISSIONS = P({
   // Failed security notices (T-0209, ADR-0097): an administrator list, not Sync issues.
   'security_notices.read': 'read', // Owner, Finance Admin; Auditor as every read (§6.4)
   'security_notices.retry': 'write', // retry now; Owner, Finance Admin
+  // T-0289, ADR-0129: record how a no-recipient notice was confirmed; Owner, Finance Admin; never
+  // a token scope (a bearer credential cannot attest a phone call).
+  'security_notices.acknowledge': 'write',
 });
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -192,6 +195,7 @@ export const ROLE_TEMPLATES: Readonly<Record<RoleId, RoleTemplate>> = Object.fre
       'ar.refund.approve',
       'security_notices.read', // T-0209, ADR-0097
       'security_notices.retry',
+      'security_notices.acknowledge', // T-0289, ADR-0129
     ],
     mfaRequired: true,
     interactiveLogin: true,
@@ -358,6 +362,7 @@ export const TOKEN_FORBIDDEN_SCOPES: readonly Permission[] = Object.freeze([
   'users.roles.assign_owner',
   'settings.sod.manage',
   'subscription.manage',
+  'security_notices.acknowledge', // T-0289, ADR-0129: an attestation by a person
 ]);
 
 /** A permission an API token may carry as a scope (ADR-0027). */

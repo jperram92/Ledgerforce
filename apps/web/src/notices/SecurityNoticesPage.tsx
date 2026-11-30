@@ -11,10 +11,16 @@
  * ("Not sent: no address on record"), with why and what to do instead. They are never sent to a
  * contact added later; the link goes to the supplier's Account in Salesforce (where contacts are
  * kept) or to People and roles.
+ *
+ * SS-PLAT-250 (T-0289, ADR-0129, RQ-0211): the Owner or a Finance Admin records how each of those
+ * changes was confirmed another way ("Record how you confirmed it", a note, Acknowledge; a fresh
+ * Idempotency-Key per press). The row then says who, when and how; it cannot be withdrawn. The
+ * person who asked for the change is refused (the API says so). Needs security_notices.acknowledge.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { ME_KEY } from '../Shell.tsx';
 import { useServices } from '../env.tsx';
 import {
   Empty,
@@ -27,11 +33,20 @@ import {
 } from '../admin/common.tsx';
 import { AdminApiError } from '../admin/client.ts';
 import { timeLabel } from '../admin/dates.ts';
-import { createNoticesClient, type FailedNotice, type NoticesClient } from './client.ts';
 import {
+  createNoticesClient,
+  type FailedNotice,
+  type NoRecipientNotice,
+  type NoticesClient,
+} from './client.ts';
+import {
+  acknowledgeMessageFor,
+  acknowledgementLine,
   audienceLabel,
   explainFailure,
   NOTICE_READERS,
+  NOTE_MAX,
+  notePreflight,
   NOTICE_RETRIERS,
   noticeLabel,
   notSentAdvice,
@@ -182,21 +197,50 @@ export function SecurityNoticesPage() {
     <>
       <PageHead title={TITLE} gloss={GLOSS} />
       {body}
-      {canRead && !access.isPending && !access.isError ? <NotSent client={client} /> : null}
+      {canRead && !access.isPending && !access.isError ? (
+        <NotSent client={client} canAcknowledge={access.can('security_notices.acknowledge')} />
+      ) : null}
     </>
   );
 }
 
 const NOT_SENT = 'Not sent: no address on record';
+const NOT_SENT_KEY = ['security-notices', 'no-recipient'] as const;
+const NOTE_LABEL = 'How did you confirm the change?';
 
-/** Notices with nobody on record to receive them (T-0219). Shown only when there are some. */
-function NotSent({ client }: { client: NoticesClient }) {
+const keyOf = (n: Pick<NoRecipientNotice, 'kind' | 'id'>) => `${n.kind}-${n.id}`;
+
+/**
+ * Notices with nobody on record to receive them (T-0219), and how each change was confirmed
+ * (T-0289). Shown only when there are some.
+ */
+function NotSent({ client, canAcknowledge }: { client: NoticesClient; canAcknowledge: boolean }) {
   const headingId = useId();
-  const list = useQuery({
-    queryKey: ['security-notices', 'no-recipient'],
-    queryFn: () => client.noRecipient(),
+  const queryClient = useQueryClient();
+  const list = useQuery({ queryKey: NOT_SENT_KEY, queryFn: () => client.noRecipient() });
+  const [open, setOpen] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const acknowledge = useMutation({
+    // A fresh Idempotency-Key per press (ADR-0129); the route is idempotent by state.
+    mutationFn: (v: { n: NoRecipientNotice; note: string }) =>
+      client.acknowledge(
+        v.n.kind,
+        v.n.id,
+        v.note,
+        `security-notice-acknowledge-${crypto.randomUUID()}`,
+      ),
+    onMutate: () => setDone(null),
+    onSuccess: (n) => {
+      setOpen(null);
+      setDone(`Recorded how the change to ${n.context || 'the supplier'} was confirmed.`);
+      queryClient.setQueryData<{ notices: NoRecipientNotice[] }>(NOT_SENT_KEY, (old) =>
+        old ? { notices: old.notices.map((x) => (keyOf(x) === keyOf(n) ? n : x)) } : old,
+      );
+      // The shell alert counts unacknowledged notices (/auth/me).
+      void queryClient.invalidateQueries({ queryKey: ME_KEY });
+    },
   });
-  useFailureRouting(list.error);
+  useFailureRouting(list.error ?? acknowledge.error);
   if (list.isPending) return <Loading what="the notices not sent" />;
   if (list.isError)
     return (
@@ -212,7 +256,14 @@ function NotSent({ client }: { client: NoticesClient }) {
       <h2 id={headingId}>{NOT_SENT}</h2>
       <p className="admin-note">
         Nobody was on record to receive these emails, so nobody was told. LedgerForce never sends
-        them to a contact added later: that person did not know the old bank details.
+        them to a contact added later: that person did not know the old bank details. Confirm each
+        change another way, then record how.
+      </p>
+      {canAcknowledge ? null : (
+        <p className="admin-note">{NOTICE_RETRIERS} can record how a change was confirmed.</p>
+      )}
+      <p role="status" className="admin-note">
+        {done ?? ''}
       </p>
       <table className="admin-table" aria-label={NOT_SENT}>
         <thead>
@@ -220,11 +271,12 @@ function NotSent({ client }: { client: NoticesClient }) {
             <th scope="col">Notice</th>
             <th scope="col">Why not sent</th>
             <th scope="col">What to do</th>
+            <th scope="col">Confirmed</th>
           </tr>
         </thead>
         <tbody>
           {list.data.notices.map((n) => (
-            <tr key={`${n.kind}-${n.id}`}>
+            <tr key={keyOf(n)}>
               <td data-label="Notice">
                 {noticeLabel(n)}
                 <div className="muted">{timeLabel(n.created_at)}</div>
@@ -246,10 +298,112 @@ function NotSent({ client }: { client: NoticesClient }) {
                   )}
                 </div>
               </td>
+              <td data-label="Confirmed">
+                {n.acknowledgement ? (
+                  <>
+                    <span className="word" data-status="confirmed">
+                      Confirmed
+                    </span>
+                    <div>{acknowledgementLine(n.acknowledgement)}</div>
+                    <div className="muted ack-note">{n.acknowledgement.note}</div>
+                  </>
+                ) : open === keyOf(n) ? (
+                  <AcknowledgeForm
+                    pending={acknowledge.isPending}
+                    error={acknowledge.error}
+                    onCancel={() => {
+                      acknowledge.reset();
+                      setOpen(null);
+                    }}
+                    onSubmit={(note) => acknowledge.mutate({ n, note })}
+                  />
+                ) : (
+                  <>
+                    <span className="muted">Not confirmed yet</span>
+                    {canAcknowledge ? (
+                      <div>
+                        <button
+                          type="button"
+                          aria-label={`Record how you confirmed it: ${noticeLabel(n)}`}
+                          onClick={() => {
+                            acknowledge.reset();
+                            setDone(null);
+                            setOpen(keyOf(n));
+                          }}
+                        >
+                          Record how you confirmed it
+                        </button>
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
     </section>
+  );
+}
+
+/** The note and the Acknowledge button; a short note is caught before anything is sent. */
+function AcknowledgeForm({
+  pending,
+  error,
+  onCancel,
+  onSubmit,
+}: {
+  pending: boolean;
+  error: unknown;
+  onCancel: () => void;
+  onSubmit: (note: string) => void;
+}) {
+  const id = useId();
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const [note, setNote] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => ref.current?.focus(), []);
+  const refusal =
+    error && !(error instanceof AdminApiError && error.status === 401)
+      ? acknowledgeMessageFor(error)
+      : null;
+  const message = problem ?? refusal;
+  return (
+    <form
+      className="admin-form inline"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const p = notePreflight(note);
+        setProblem(p);
+        if (p === null) onSubmit(note.trim());
+      }}
+    >
+      <label htmlFor={id}>{NOTE_LABEL}</label>
+      <textarea
+        id={id}
+        ref={ref}
+        rows={3}
+        maxLength={NOTE_MAX}
+        value={note}
+        placeholder="For example: phoned them on the number we had before the change"
+        onChange={(e) => {
+          setNote(e.target.value);
+          setProblem(null);
+        }}
+      />
+      {message ? (
+        <p className="refusal" role="alert">
+          {message}
+        </p>
+      ) : null}
+      <div>
+        <button type="submit" className="primary" disabled={pending}>
+          Acknowledge
+        </button>{' '}
+        <button type="button" className="secondary" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }

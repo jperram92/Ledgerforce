@@ -73,6 +73,42 @@
       "provider": "unknown",
       "timestamp": "2026-11-30T16:38:53.307Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261130-214308-SS-PLAT-245-alert-timeline-owner-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 1440 [T-0220]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:08.004Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261130-214309-SS-PLAT-245-alert-timeline-owner-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 390 [T-0220]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:09.946Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261130-214311-SS-PLAT-245-alert-settings-auditor-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: one failing notice, on another page, for the Auditor, by keyboard [T-0220]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:11.916Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261130-214313-SS-PLAT-245-no-alert-at-zero-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: no alert at zero, and none for the Accountant [T-0220]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:13.762Z",
+      "result": "passed"
     }
   ]
 }

@@ -5,12 +5,15 @@
  * SS-PLAT-245 (T-0220, ADR-0127): when security notices are failing, a one-line alert in words
  * under the top bar on every page but their list, from the `attention` count on /auth/me (no
  * extra request; the API sends it only to holders of security_notices.read).
+ * SS-PLAT-250 (T-0289, ADR-0129): the same alert also says how many notices had nobody to go to
+ * and are not yet confirmed, in its own sentence.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { ApiError } from './api.ts';
 import { useServices } from './env.tsx';
+import { attentionSentences } from './notices/logic.ts';
 import { SECTIONS } from './sections.ts';
 import { UserMenu } from './UserMenu.tsx';
 
@@ -87,7 +90,10 @@ export function Shell() {
           }}
         />
       </header>
-      <AttentionAlert failing={me.data.attention?.failed_security_notices ?? 0} />
+      <AttentionAlert
+        failing={me.data.attention?.failed_security_notices ?? 0}
+        unacknowledged={me.data.attention?.unacknowledged_no_recipient_security_notices ?? 0}
+      />
       {signOut.isError ? (
         <p className="banner" role="alert">
           Sign-out did not finish. You are still signed in; try again in a moment.
@@ -103,18 +109,18 @@ export function Shell() {
 
 const NOTICES_PATH = '/settings/security-notices';
 
-/** Failing security notices, said in words with who acts (P13) and where (no bell or dot, G5). */
-function AttentionAlert({ failing }: { failing: number }) {
+/**
+ * Security notices that need a person, said in words with who acts (P13) and where (no bell or
+ * dot, G5): failing ones, and no-recipient ones nobody has confirmed yet (T-0289).
+ */
+function AttentionAlert({ failing, unacknowledged }: { failing: number; unacknowledged: number }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  if (!Number.isInteger(failing) || failing <= 0 || path === NOTICES_PATH) return null;
-  const what = failing === 1 ? '1 security notice' : `${String(failing)} security notices`;
+  const sentences = attentionSentences(failing, unacknowledged);
+  if (sentences.length === 0 || path === NOTICES_PATH) return null;
   return (
     <aside className="attention" aria-label="Needs your attention">
       <p>
-        {what} could not be emailed. {failing === 1 ? 'It tells' : 'They tell'} people that a bank
-        account changed. LedgerForce keeps trying; you can see why and send{' '}
-        {failing === 1 ? 'it' : 'them'} again now.{' '}
-        <Link to={NOTICES_PATH}>Review failed security notices</Link>
+        {sentences.join(' ')} <Link to={NOTICES_PATH}>Review failed security notices</Link>
       </p>
     </aside>
   );

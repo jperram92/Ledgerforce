@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0289",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214316-SS-PLAT-250-alert-both-counts-owner-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:16.260Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214317-SS-PLAT-250-acknowledge-form-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:17.041Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214317-SS-PLAT-250-acknowledged-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:17.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214319-SS-PLAT-250-alert-both-counts-owner-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:19.538Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214320-SS-PLAT-250-acknowledge-form-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:20.273Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214324-SS-PLAT-250-alert-unacknowledged-only-auditor-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: only unacknowledged notices; the Auditor sees the record without the action [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:24.269Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214328-SS-PLAT-250-acknowledge-refused-requester-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: a short note and a refusal are explained in words [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:28.379Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214350-SS-PLAT-250-alert-unacknowledged-only-auditor-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: only unacknowledged notices; the Auditor sees the record without the action [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:50.606Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214351-SS-PLAT-250-acknowledged-auditor-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: only unacknowledged notices; the Auditor sees the record without the action [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:51.323Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214350-SS-PLAT-250-alert-both-counts-owner-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:50.642Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214351-SS-PLAT-250-acknowledge-form-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:51.395Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214352-SS-PLAT-250-acknowledged-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:52.176Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214352-SS-PLAT-250-acknowledge-refused-requester-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: a short note and a refusal are explained in words [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:52.974Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214353-SS-PLAT-250-alert-both-counts-owner-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:53.367Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214353-SS-PLAT-250-acknowledge-form-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:53.905Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261130-214354-SS-PLAT-250-acknowledged-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:54.466Z",
+      "result": "passed"
+    }
+  ]
+}

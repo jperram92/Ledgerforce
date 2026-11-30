@@ -842,6 +842,18 @@ export interface SecurityNoticeRetryTable {
   requested_at: Timestamp;
 }
 
+/** Migration 0094 (T-0289, ADR-0129): how a no-recipient security notice was confirmed. */
+export interface SecurityNoticeAcknowledgementTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  notice_kind: 'remittance_account_changed' | 'bank_details_changed';
+  remittance_notice_id: string | null;
+  bank_detail_notice_id: string | null;
+  note: string;
+  acknowledged_by: string;
+  acknowledged_at: Timestamp;
+}
+
 /** Migration 0049 (T-0073, RQ-0115): Stripe Payment Link per invoice and amount due. */
 export interface StripePaymentLinkTable {
   id: Generated<string>;
@@ -1777,6 +1789,7 @@ export interface Database {
   'app.email_delivery': EmailDeliveryTable;
   'app.security_notice_delivery': SecurityNoticeDeliveryTable;
   'app.security_notice_retry': SecurityNoticeRetryTable;
+  'app.security_notice_acknowledgement': SecurityNoticeAcknowledgementTable;
   'app.stripe_payment_link': StripePaymentLinkTable;
   'app.stripe_settings': StripeSettingsTable;
   'app.stripe_payout': StripePayoutTable;

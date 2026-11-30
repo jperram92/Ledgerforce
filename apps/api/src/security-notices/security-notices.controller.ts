@@ -1,6 +1,9 @@
 import {
+  BadRequestException,
+  Body,
   ConflictException,
   Controller,
+  ForbiddenException,
   Get,
   Headers,
   NotFoundException,
@@ -9,10 +12,12 @@ import {
   Res,
 } from '@nestjs/common';
 import {
+  acknowledgeSecurityNotice,
   isSecurityNoticeKind,
   listFailedSecurityNotices,
   listNoRecipientSecurityNotices,
   requestSecurityNoticeRetry,
+  SecurityNoticeAcknowledgeRefused,
   SecurityNoticeRetryRefused,
   type FailedSecurityNotice,
   type NoRecipientSecurityNotice,
@@ -65,6 +70,8 @@ interface NoRecipientView {
   created_at: Date;
   change_id: string;
   salesforce_account_url: string | null;
+  /** Who recorded how the change was confirmed, when and how (T-0289, ADR-0129). */
+  acknowledgement: { by: string; at: Date; note: string } | null;
 }
 
 const noRecipientView = (n: NoRecipientSecurityNotice): NoRecipientView => ({
@@ -75,9 +82,33 @@ const noRecipientView = (n: NoRecipientSecurityNotice): NoRecipientView => ({
   created_at: n.createdAt,
   change_id: n.changeId,
   salesforce_account_url: n.salesforceAccountUrl,
+  acknowledgement: n.acknowledgement
+    ? { by: n.acknowledgement.byName, at: n.acknowledgement.at, note: n.acknowledgement.note }
+    : null,
 });
 
 const notFound = (): NotFoundException => new NotFoundException({ error: 'not_found' });
+
+/** A refused acknowledgement as an HTTP answer (ADR-0129). */
+const ackRefusal = (e: unknown): never => {
+  if (e instanceof SecurityNoticeAcknowledgeRefused) {
+    switch (e.reason) {
+      case 'NOT_FOUND':
+        throw notFound();
+      case 'INVALID_NOTE':
+        throw new BadRequestException({ error: 'invalid_note' });
+      case 'NOT_NO_RECIPIENT':
+        throw new ConflictException({ error: 'security_notice_not_no_recipient' });
+      case 'ALREADY_ACKNOWLEDGED':
+        throw new ConflictException({ error: 'security_notice_already_acknowledged' });
+      case 'REQUESTER':
+        throw new ForbiddenException({ error: 'security_notice_acknowledger_requested_change' });
+      case 'NOT_ALLOWED':
+        throw new ForbiddenException({ error: 'forbidden' });
+    }
+  }
+  throw e;
+};
 
 /**
  * Failed security notices (T-0209, ADR-0097, RQ-0179): the remittance account and supplier
@@ -86,6 +117,10 @@ const notFound = (): NotFoundException => new NotFoundException({ error: 'not_fo
  * security_notices.retry (Owner, Finance Admin) and an Idempotency-Key (not stored: the route is
  * idempotent by state — one release per failed attempt, 201 new, 200 already released). Recipients
  * are masked; account numbers show the last 3 digits only. Retries are audited by the interceptor.
+ *
+ * Acknowledge (T-0289, ADR-0129, RQ-0211): security_notices.acknowledge (Owner, Finance Admin;
+ * never a token scope) records how a no-recipient notice was confirmed, with an Idempotency-Key
+ * (not stored: idempotent by state — 201 new, 200 the same person replaying the same note).
  */
 @Controller('security-notices')
 export class SecurityNoticesController {
@@ -146,5 +181,38 @@ export class SecurityNoticesController {
       },
     });
     return view(r.notice);
+  }
+
+  @Post(':kind/:id/acknowledge')
+  @RequirePermission('security_notices.acknowledge')
+  async acknowledge(
+    @Headers('idempotency-key') key: string | undefined,
+    @Param('kind') kind: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<NoRecipientView> {
+    requireKey(key);
+    if (!isSecurityNoticeKind(kind) || !UUID.test(id)) throw notFound();
+    const note = (body as { note?: unknown } | null | undefined)?.note;
+    if (typeof note !== 'string') throw new BadRequestException({ error: 'invalid_note' });
+    const trx = this.tx.get();
+    const r = await acknowledgeSecurityNotice(trx, {
+      kind,
+      noticeId: id,
+      acknowledgedBy: this.authz.userId(),
+      note,
+    }).catch(ackRefusal);
+    const notice = (await listNoRecipientSecurityNotices(trx)).find(
+      (n) => n.kind === kind && n.id === id,
+    );
+    if (!notice) throw notFound();
+    res.status(r.created ? 201 : 200);
+    this.audit.describe({
+      entityType: 'security_notice_acknowledgement',
+      entityId: id,
+      after: { kind, created: r.created, note: r.acknowledgement.note },
+    });
+    return noRecipientView(notice);
   }
 }
