@@ -90,8 +90,8 @@ if (process.env['LF_SMTP_URL'] && process.env['LF_SMTP_FROM']) {
 // (T-0208, T-0255), and the failure sweep (T-0253). Without the key the checks fail permanently
 // (STRIPE_NOT_CONFIGURED), so each report becomes a Sync issue a person retries once the key is set
 // or ignores with a note. Approved Stripe refunds whose send failed at approval are retried by the
-// send handler, which needs the key; without it those approval events are completed by the outbox
-// with no handler, so nothing is sent or retried (follow-up T-0257).
+// send handler, registered with or without the key too (T-0257): without it such an approval fails
+// permanently (STRIPE_NOT_CONFIGURED) into a Sync issue, retried once the key is set; nothing is sent.
 const stripeClient = process.env['LF_STRIPE_SECRET_KEY'] ? StripeClient.fromEnv(process.env) : null;
 for (const handler of stripeRefundHandlers({
   client: stripeClient,
@@ -102,7 +102,7 @@ for (const handler of stripeRefundHandlers({
 }
 if (!stripeClient) {
   console.warn(
-    'LF_STRIPE_SECRET_KEY not set: approved Stripe refunds are not retried, not swept nightly, and Stripe re-checks become Sync issues (STRIPE_NOT_CONFIGURED)',
+    'LF_STRIPE_SECRET_KEY not set: approved Stripe refunds are not sent or swept nightly; their send retries and Stripe re-checks become Sync issues (STRIPE_NOT_CONFIGURED)',
   );
 }
 await startOutboxWorker({ boss, db, registry });

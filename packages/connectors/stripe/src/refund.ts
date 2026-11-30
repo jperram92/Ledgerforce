@@ -118,7 +118,10 @@ export type StripeRefundErrorCode =
    * the event that says so (List Events keeps 30 days), so it cannot be reversed automatically.
    */
   | 'FAILURE_EVENT_GONE'
-  /** Security review r14 M1: a read-only Stripe check ran on a worker without a Stripe key. */
+  /**
+   * Security review r14 M1: a read-only Stripe check ran on a worker without a Stripe key. T-0257:
+   * also an approved refund's send retried there (nothing sent).
+   */
   | 'STRIPE_NOT_CONFIGURED';
 
 export class StripeRefundError extends Error {
@@ -1242,12 +1245,25 @@ export interface StripeRefundApprovedEvent {
 }
 
 /**
+ * T-0257 (DL-1080): the send on a worker without a Stripe key. Permanent, so the dead letter is a
+ * Sync issue at once (never a silent completion): a person retries it once the key is set, which
+ * sends with the document's own key while its 23-hour window lasts, or cancels the refund.
+ */
+const sendNotConfigured = (r: CustomerRefundView) =>
+  new StripeRefundError(
+    'STRIPE_NOT_CONFIGURED',
+    `refund ${r.refundNo} was approved but nothing was sent to Stripe: the worker has no Stripe key (LF_STRIPE_SECRET_KEY). Set the key and retry this issue to send it (within 23 hours of the approval), or cancel the refund once 15 minutes have passed.`,
+  );
+
+/**
  * Outbox handler (apps/worker): sends the refund named by an `ar.refund.stripe_approved` event.
  * Its effect and the inbox row commit together (ADR-0008); a paid refund is a no-op. The journal
- * is the approver's (F5).
+ * is the approver's (F5). Registered on every worker (T-0257): without a client a paid or
+ * cancelled refund is still a no-op, and any other fails permanently (STRIPE_NOT_CONFIGURED)
+ * before Stripe is asked or anything is recorded.
  */
 export function stripeRefundSendHandler(deps: {
-  client: StripeClient;
+  client: StripeClient | null;
   posting?: PostOptions;
   now?: () => Date;
 }): {
@@ -1266,6 +1282,16 @@ export function stripeRefundSendHandler(deps: {
         await lockCustomerRefundParty(trx, event.companyId, r.partyId);
         const now = await getCustomerRefund(trx, event.companyId, r.refundId);
         if (now.status === 'cancelled') return;
+        if (!deps.client) {
+          if (now.status === 'paid') return;
+          throw sendNotConfigured(now);
+        }
+      }
+      if (!deps.client) {
+        throw new StripeRefundError(
+          'NOT_APPROVED',
+          `there is no approved refund ${event.aggregateId}`,
+        );
       }
       await sendStripeCustomerRefund(
         trx,
