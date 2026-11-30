@@ -1,0 +1,50 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aef9e823dc5270412
+
+ ❯ |web| apps/web/src/notices/logic.test.ts (9 tests | 2 failed) 34ms
+     × SS-PLAT-255 a note with an account or phone number is caught before it is sent [T-0289] 6ms
+     × SS-PLAT-254 the SoD refusal names the rule and says when a small-team exception is needed [T-0289] 4ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/notices/logic.test.ts > SS-PLAT-254/255 security review fixes: plain words > SS-PLAT-255 a note with an account or phone number is caught before it is sent [T-0289]
+AssertionError: expected null to be 'Leave out account and phone numbers: …' // Object.is equality
+
+- Expected:
+"Leave out account and phone numbers: say how you checked, for example \"phoned the number on file\"."
+
++ Received:
+null
+
+ ❯ apps/web/src/notices/logic.test.ts:136:79
+    134|     const msg =
+    135|       'Leave out account and phone numbers: say how you checked, for e…
+    136|     expect(notePreflight('Called Jo, confirmed account 12345678 is the…
+       |                                                                               ^
+    137|     expect(notePreflight('Phoned 0412 345 678 and they confirmed it.')…
+    138|     expect(notePreflight('Phoned on 30/11/2026 at 2:15 pm; ext 204 con…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |web| apps/web/src/notices/logic.test.ts > SS-PLAT-254/255 security review fixes: plain words > SS-PLAT-254 the SoD refusal names the rule and says when a small-team exception is needed [T-0289]
+AssertionError: expected 'A separation-of-duties rule stops one…' to be 'You asked for this change, so someone…' // Object.is equality
+
+Expected: "You asked for this change, so someone else must confirm it and record how."
+Received: "A separation-of-duties rule stops one person doing both steps. Someone else has to do this one."
+
+ ❯ apps/web/src/notices/logic.test.ts:153:7
+    151|         }),
+    152|       ),
+    153|     ).toBe('You asked for this change, so someone else must confirm it…
+       |       ^
+    154|     expect(
+    155|       acknowledgeMessageFor(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 7 passed (9)
+   Start at  22:03:51
+   Duration  852ms (transform 83ms, setup 131ms, import 72ms, tests 34ms, environment 465ms)
+

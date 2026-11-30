@@ -174,6 +174,9 @@ interface Fake {
   failing: number;
   /** Unacknowledged no-recipient notices the API counts for /auth/me `attention` (T-0289). */
   unacked: number;
+  /** Notices about a change this user asked for, and whether small-team mode is on (T-0289). */
+  ownChange: Set<string>;
+  smallTeam: boolean;
   posts: { path: string; key: string | undefined; body?: unknown }[];
   errors: string[];
   override: Map<string, { status: number; body: unknown }>;
@@ -186,6 +189,8 @@ async function fakeApi(page: Page, who: Who, notices = seed()): Promise<Fake> {
     noRecipient: [],
     failing: 0,
     unacked: 0,
+    ownChange: new Set(),
+    smallTeam: false,
     posts: [],
     errors: [],
     override: new Map(),
@@ -255,7 +260,7 @@ async function fakeApi(page: Page, who: Who, notices = seed()): Promise<Fake> {
       const a = /^\/security-notices\/([a-z_]+)\/([^/]+)\/acknowledge$/.exec(path);
       if (a && method === 'POST') {
         const key = req.headers()['idempotency-key'];
-        const body = req.postDataJSON() as { note?: unknown };
+        const body = req.postDataJSON() as { note?: unknown; sod_exception?: { reason?: unknown } };
         f.posts.push({ path, key, body });
         if (!may('security_notices.acknowledge'))
           return send(route, 403, {
@@ -270,6 +275,17 @@ async function fakeApi(page: Page, who: Who, notices = seed()): Promise<Fake> {
         if (!n) return send(route, 404, { error: 'not_found' });
         if (n.acknowledgement)
           return send(route, 409, { error: 'security_notice_already_acknowledged' });
+        // The person asked for this change (SOD_SECURITY_NOTICE_SELF_ACK, T-0289 secfix): in small-
+        // team mode, with nobody else eligible, only a recorded exception with a reason lets it on.
+        if (f.ownChange.has(n.id)) {
+          const reason = body.sod_exception?.reason;
+          if (!f.smallTeam || typeof reason !== 'string' || reason.trim() === '')
+            return send(route, 403, {
+              error: 'sod_violation',
+              rule: 'SOD_SECURITY_NOTICE_SELF_ACK',
+              small_team_exception_required: f.smallTeam,
+            });
+        }
         n.acknowledgement = { by: me.display_name, at: '2026-11-30T03:15:00.000Z', note };
         f.unacked = Math.max(0, f.unacked - 1);
         return send(route, 201, n);
@@ -712,6 +728,56 @@ test.describe('SS-PLAT-250 confirming notices not sent, and the alert for both c
     );
     await assertPage(page, 1440);
     await evidence('SS-PLAT-250', 'acknowledge-refused-requester-1440');
+    expect(f.errors).toEqual([]);
+  });
+});
+
+test.describe('SS-PLAT-254 the requester of a change and small-team exceptions (security review 1)', () => {
+  test.use({ evidenceTaskId: 'T-0289' });
+
+  test('SS-PLAT-254: a numbered note is caught; the requester is refused, then records a small-team exception [T-0289]', async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, 'fa', []);
+    f.noRecipient = noRecipientSeed();
+    f.ownChange.add(id(0x20b2));
+    await open(page, '/settings/security-notices', 1440);
+    const table = page.getByRole('table', { name: 'Not sent: no address on record' });
+    await table
+      .getByRole('button', { name: /^Record how you confirmed it: Remittance account/ })
+      .click();
+    const note = page.getByRole('textbox', { name: 'How did you confirm the change?' });
+    await expect(page.getByText('Leave out account and phone numbers.')).toBeVisible();
+    await note.fill('Called the bank, account 12345678 is ours.');
+    await page.getByRole('button', { name: 'Acknowledge' }).click();
+    await expect(page.getByRole('alert')).toContainText('Leave out account and phone numbers');
+    expect(f.posts).toHaveLength(0);
+
+    await note.fill('Checked the new account with our bank in branch; it is ours.');
+    await page.getByRole('button', { name: 'Acknowledge' }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'You asked for this change, so someone else must confirm it and record how.',
+    );
+    await expect(page.getByRole('textbox', { name: /^Why are you confirming/ })).toHaveCount(0);
+    await assertPage(page, 1440);
+    await evidence('SS-PLAT-254', 'requester-refused-1440');
+
+    f.smallTeam = true;
+    await page.getByRole('button', { name: 'Acknowledge' }).click();
+    await expect(page.getByRole('alert')).toContainText('recorded exception');
+    const reason = page.getByRole('textbox', { name: /^Why are you confirming your own change/ });
+    await reason.fill('Only I am left; I checked it with the bank in person.');
+    await assertPage(page, 1440);
+    await evidence('SS-PLAT-254', 'small-team-exception-reason-1440');
+    await page.getByRole('button', { name: 'Acknowledge' }).click();
+    await expect(table.getByRole('row').nth(2)).toContainText('Confirmed by Mei Tan');
+    expect(f.posts.at(-1)?.body).toEqual({
+      note: 'Checked the new account with our bank in branch; it is ours.',
+      sod_exception: { reason: 'Only I am left; I checked it with the bank in person.' },
+    });
+    await assertPage(page, 1440);
+    await evidence('SS-PLAT-254', 'small-team-exception-recorded-1440');
     expect(f.errors).toEqual([]);
   });
 });

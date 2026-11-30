@@ -5,6 +5,7 @@ import {
   acknowledgementLine,
   attentionSentences,
   explainFailure,
+  needsSmallTeamException,
   notePreflight,
   noticeLabel,
   notSentAdvice,
@@ -125,5 +126,51 @@ describe('SS-PLAT-250 acknowledging notices not sent: plain words', () => {
         note: 'Phoned them.',
       }),
     ).toMatch(/^Confirmed by Sam Nguyen on 26 Nov 2026/);
+  });
+});
+
+describe('SS-PLAT-254/255 security review fixes: plain words', () => {
+  it('SS-PLAT-255 a note with an account or phone number is caught before it is sent [T-0289]', () => {
+    const msg =
+      'Leave out account and phone numbers: say how you checked, for example "phoned the number on file".';
+    expect(notePreflight('Called Jo, confirmed account 12345678 is theirs.')).toBe(msg);
+    expect(notePreflight('Phoned 0412 345 678 and they confirmed it.')).toBe(msg);
+    expect(notePreflight('Phoned on 30/11/2026 at 2:15 pm; ext 204 confirmed.')).toBeNull();
+    expect(acknowledgeMessageFor(new AdminApiError(400, { error: 'note_contains_number' }))).toBe(
+      msg,
+    );
+  });
+
+  it('SS-PLAT-254 the SoD refusal names the rule and says when a small-team exception is needed [T-0289]', () => {
+    expect(
+      acknowledgeMessageFor(
+        new AdminApiError(403, {
+          error: 'sod_violation',
+          rule: 'SOD_SECURITY_NOTICE_SELF_ACK',
+          small_team_exception_required: false,
+        }),
+      ),
+    ).toBe('You asked for this change, so someone else must confirm it and record how.');
+    expect(
+      acknowledgeMessageFor(
+        new AdminApiError(403, {
+          error: 'sod_violation',
+          rule: 'SOD_SECURITY_NOTICE_SELF_ACK',
+          small_team_exception_required: true,
+        }),
+      ),
+    ).toBe(
+      'You asked for this change and nobody else can confirm it. Small-team mode lets you go ahead as a recorded exception: say why below. It will be on the weekly review of control exceptions.',
+    );
+    expect(
+      needsSmallTeamException(
+        new AdminApiError(403, {
+          error: 'sod_violation',
+          rule: 'SOD_SECURITY_NOTICE_SELF_ACK',
+          small_team_exception_required: true,
+        }),
+      ),
+    ).toBe(true);
+    expect(needsSmallTeamException(new AdminApiError(409, { error: 'x' }))).toBe(false);
   });
 });

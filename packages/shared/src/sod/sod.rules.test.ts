@@ -164,6 +164,53 @@ const CASES: Case[] = [
     },
     expected: ALLOW,
   },
+  // T-0289 / ADR-0129 (security review 1, MAJOR-1): whoever asked for the change a no-recipient
+  // notice reports cannot acknowledge that notice; small-team mode allows it only as a recorded
+  // exception (on the weekly review). `security_notice.create` is the change's requester, reported
+  // by the route as the notice's creator (ADR-0073 mechanism).
+  {
+    name: 'SS-PLAT-254 T-0289: the requester acknowledges the notice about their own change → deny',
+    input: { step: 'security_notice.acknowledge', history: [h('security_notice.create', A)] },
+    expected: deny('SOD_SECURITY_NOTICE_SELF_ACK'),
+  },
+  {
+    name: 'SS-PLAT-254 T-0289: small team, nobody else eligible, no exception → deny, exception required',
+    input: {
+      step: 'security_notice.acknowledge',
+      history: [h('security_notice.create', A)],
+      settings: smallTeam,
+      otherEligible: 0,
+    },
+    expected: {
+      outcome: 'deny',
+      rule: 'SOD_SECURITY_NOTICE_SELF_ACK',
+      smallTeamExceptionRequired: true,
+    },
+  },
+  {
+    name: 'SS-PLAT-254 T-0289: small team, nobody else eligible, recorded exception → allow with exception',
+    input: {
+      step: 'security_notice.acknowledge',
+      history: [h('security_notice.create', A)],
+      settings: smallTeam,
+      otherEligible: 0,
+      exception: { reason: 'sole administrator' },
+    },
+    expected: {
+      outcome: 'allow_with_exception',
+      rules: ['SOD_SECURITY_NOTICE_SELF_ACK'],
+      kind: 'recorded_exception',
+    },
+  },
+  {
+    name: 'SS-PLAT-254 T-0289: someone else acknowledges → allow',
+    input: {
+      step: 'security_notice.acknowledge',
+      actorId: B,
+      history: [h('security_notice.create', A)],
+    },
+    expected: ALLOW,
+  },
   {
     name: '§6.4 Payroll Officer: creator releases own net-pay batch → deny',
     input: { step: 'net_pay_batch.release', history: [h('net_pay_batch.create', A)] },
@@ -444,6 +491,7 @@ describe('SS-PLAT-16: SoD rules 1–6 evaluated as configured', () => {
         'SOD_REFUND_SELF_APPROVAL',
         'SOD_REFUND_RESEND_SELF_CONFIRM',
         'SOD_REMITTANCE_SELF_APPROVAL',
+        'SOD_SECURITY_NOTICE_SELF_ACK',
         'SOD_NET_PAY_SELF_RELEASE',
         'SOD_PERIOD_REOPEN_SELF_APPROVAL',
         'SOD_RULE_SELF_ACTIVATION',
