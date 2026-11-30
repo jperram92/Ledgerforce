@@ -1,7 +1,7 @@
 ---
 adr: 0126
 title: "Bills inbox SaaS transport: SendGrid Inbound Parse with a signed security policy, replay key over the signed message, permanent delivery receipts"
-status: Proposed
+status: Accepted
 date: 2026-11-30
 author: claude
 category: security
@@ -18,6 +18,10 @@ Proposed 2026-11-30 by the building agent. The decision is taken under the produ
 standing delegation (DL-0691, AGENTS.md §6): research RQ-0208, decisions DL-1160..DL-1165, tests
 below. Under that delegation a security ADR also needs an independent security review; it moves to
 Accepted when T-0223's cross-provider/security review passes (card step 5).
+
+Accepted 2026-11-30 after the independent security review passed with no blocker or major
+(DL-1210; report in `.agent/evidence/T-0223/security-review-r16.md`); minors carded as T-0300.
+The Codex cross-provider review (gate 8) is still pending.
 
 ## Context and problem statement
 

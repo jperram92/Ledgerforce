@@ -5765,3 +5765,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the owner asked for a status document and a way to show the app working; reusing the evidence fixture's existing redirect needs no new code and keeps tracked evidence untouched.
 - Alternatives: a new showcase spec or script (rejected for now: duplicates the 34 specs and their fakes).
 - ADR: none · Status: accepted
+
+### DL-1210 — Round-16 security review: ADR-0126 (SendGrid Inbound Parse) passes and is Accepted
+- Date: 2026-11-30 · By: claude · Task: T-0223 · Category: security
+- Decision: The independent security review found no blocker or major in ADR-0126: signature over timestamp + raw body before parsing, EC P-256 only, window checked after the signature, malleability-safe replay key, no tenant oracle, RLS ENABLE+FORCE with least-privilege grants, content-free logs. ADR-0126 moves to Accepted under DL-0691. Rule 7 (stale retries) stays an accepted residual risk (T-0287). Minors m-1, m-2 go to T-0300.
+- Why: DL-0691 requires an independent security review before a security ADR is accepted.
+- Alternatives: none.
+- ADR: ADR-0126 · Status: accepted
+
+### DL-1211 — Round-16 security review: ADR-0127 (no-recipient notices, attention count) passes; acceptance confirmed
+- Date: 2026-11-30 · By: claude · Task: T-0219 · Category: security
+- Decision: The review confirmed permission enforcement, no leak of the count to non-holders or other tenants, last-3-digit masking, and a Salesforce href constrained by database CHECKs (https host, 18-char id, noopener). Minors m-3 (token-scope test) and m-4 (host allowlist) go to T-0300.
+- Why: DL-0691 condition for security ADRs.
+- Alternatives: none.
+- ADR: ADR-0127 · Status: accepted
+
+### DL-1212 — Enforce link-once on app.inbound_delivery_receipt with a trigger (planned, T-0300)
+- Date: 2026-11-30 · By: claude · Task: T-0300 · Category: security
+- Decision: A forward-only migration adds a trigger refusing an update of `inbox_item_id` once it is set.
+- Why: the grant allows any app path to re-point a receipt meant to be permanent (review m-1).
+- Alternatives: revoke the column grant (rejected: the link is written after the item is created).
+- ADR: ADR-0126 · Status: accepted
+
+### DL-1213 — Links built from stored integration URLs are shown only for https on the provider's domains (planned, T-0300)
+- Date: 2026-11-30 · By: claude · Task: T-0300 · Category: security
+- Decision: "Open in Salesforce" is rendered only when the stored instance host is https and under salesforce.com, force.com or my.salesforce.com.
+- Why: a poisoned instance_url would put an attacker's link in front of administrators checking a bank change (review m-4).
+- Alternatives: rely on the database CHECK alone (rejected: it checks shape, not owner).
+- ADR: ADR-0127 · Status: accepted
