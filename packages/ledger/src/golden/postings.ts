@@ -11,7 +11,7 @@
  * Amounts stay decimal strings end to end (no floating point on money, AGENTS.md §4).
  */
 import type { AccountRef, PostingCommand, PostingLineInput } from '../posting-command.ts';
-import { storedSourceType } from '../period-matrix.ts';
+import { sourceClassOf, storedSourceType } from '../period-matrix.ts';
 
 export type GoldenStatus = 'approved' | 'superseded' | 'draft';
 
@@ -53,7 +53,10 @@ export interface GoldenJournal extends GoldenTable {
   /** '' for a single-table entry, else 'a', 'b', 'c' in table order. */
   readonly label: string;
   readonly sourceType: string;
-  /** For a reversal: the entry whose journal it reverses (replayed through reverse()). */
+  /**
+   * For a reversal table: the entry whose (first non-reversal) journal it reverses, replayed
+   * through reverse(); null for every other table, even in an entry that also holds a reversal.
+   */
   readonly reversalOf: string | null;
 }
 
@@ -189,10 +192,44 @@ export function parsePostings(markdown: string): GoldenEntry[] {
   });
 }
 
+const isReversalType = (t: string | undefined) =>
+  sourceClassOf(storedSourceType(t ?? '')) === 'reversal';
+
+/** Per-table source types of an entry (as approvedTables assigns them). */
+const tableTypes = (e: GoldenEntry) => {
+  const types = TABLE_SOURCE_TYPES[e.id] ?? e.sourceTypes;
+  return e.tables.map((_, i) => (types.length === e.tables.length ? types[i] : types[0]));
+};
+
+/**
+ * T-0229 review r13 L6: a `reversal_of_id = GP-NNN` declaration is never silently ignored. The
+ * declaring entry must hold at least one reversal-class table, and the original it names must
+ * have exactly one non-reversal table (the journal replayReversal posts and reverses).
+ */
+export function checkReversalDeclarations(entries: readonly GoldenEntry[]): void {
+  for (const e of entries.filter((x) => x.reversalOf && x.status === 'approved')) {
+    if (!tableTypes(e).some(isReversalType)) {
+      throw new Error(
+        `${e.id} declares reversal_of_id = ${String(e.reversalOf)} but has no reversal table`,
+      );
+    }
+    const original = entries.find((x) => x.id === e.reversalOf);
+    const plainTables = original
+      ? tableTypes(original).filter((t) => !isReversalType(t)).length
+      : 0;
+    if (plainTables !== 1) {
+      throw new Error(
+        `${e.id} reverses ${String(e.reversalOf)}, which has ${String(plainTables)} non-reversal tables (exactly one is needed)`,
+      );
+    }
+  }
+}
+
 /** Approved journals, one per table. Refuses any Draft entry; skips superseded ones. */
 export function approvedTables(entries: readonly GoldenEntry[]): GoldenJournal[] {
   const drafts = entries.filter((e) => e.status === 'draft').map((e) => e.id);
   if (drafts.length > 0) throw new GoldenDraftError(drafts);
+  checkReversalDeclarations(entries);
   const out: GoldenJournal[] = [];
   for (const e of entries.filter((x) => x.status === 'approved')) {
     const types = TABLE_SOURCE_TYPES[e.id] ?? e.sourceTypes;
@@ -203,7 +240,11 @@ export function approvedTables(entries: readonly GoldenEntry[]): GoldenJournal[]
         entryId: e.id,
         label: e.tables.length > 1 ? String.fromCharCode(97 + i) : '',
         sourceType: sourceType ?? '',
-        reversalOf: e.reversalOf,
+        // Only a reversal table reverses (GP-053 holds its original 53a and its reversal 53b).
+        reversalOf:
+          e.reversalOf && sourceClassOf(storedSourceType(sourceType ?? '')) === 'reversal'
+            ? e.reversalOf
+            : null,
       });
     });
   }
@@ -247,6 +288,7 @@ export const AU_SERVICES_BINDINGS: Readonly<
   'system:AP_CONTROL': { role: 'AP_CONTROL' },
   'system:UNDEPOSITED_FUNDS': { role: 'UNDEPOSITED_FUNDS' },
   'system:CUSTOMER_PREPAYMENTS': { role: 'CUSTOMER_PREPAYMENTS' },
+  'system:GST_ATTRIBUTED_UNBILLED': { role: 'GST_ATTRIBUTED_UNBILLED' },
   'system:DEFERRED_REVENUE': { role: 'DEFERRED_REVENUE' },
   'system:ROUNDING': { role: 'ROUNDING' },
   'system:WAGES_PAYABLE': { role: 'WAGES_PAYABLE' },
@@ -264,14 +306,14 @@ export const AU_SERVICES_BINDINGS: Readonly<
   'product:SUBSCRIPTION.revenue': { code: '4120' },
   'asset: Computer equipment': { code: '1500' },
   'expense: Insurance': { code: '6800' },
-  // Accounts bound through template settings (suggestedSettings), not system roles yet (T-0117).
-  'system:PREPAYMENTS': { code: '1300' },
-  'system:ACCUM_DEPRECIATION': { code: '1510' },
-  'system:DEPRECIATION_EXPENSE': { code: '6600' },
-  'system:AR_ECL_ALLOWANCE': { code: '1220' },
-  'system:ACCRUED_EXPENSES': { code: '2360' },
-  'system:SGC_PAYABLE': { code: '2370' },
-  'system:PRIOR_PERIOD_ADJUSTMENTS': { code: '3400' },
+  // Period-end roles (design §3.2/§3.10), bound in app.account_system_role_ext (ADR-0061, T-0117).
+  'system:PREPAYMENTS': { role: 'PREPAYMENTS' },
+  'system:ACCUM_DEPRECIATION': { role: 'ACCUM_DEPRECIATION' },
+  'system:DEPRECIATION_EXPENSE': { role: 'DEPRECIATION_EXPENSE' },
+  'system:AR_ECL_ALLOWANCE': { role: 'AR_ECL_ALLOWANCE' },
+  'system:ACCRUED_EXPENSES': { role: 'ACCRUED_EXPENSES' },
+  'system:SGC_PAYABLE': { role: 'SGC_PAYABLE' },
+  'system:PRIOR_PERIOD_ADJUSTMENTS': { role: 'PRIOR_PERIOD_ADJUSTMENTS' },
   'system:RETAINED_EARNINGS': { role: 'RETAINED_EARNINGS' },
   'setting:payroll.sgc_expense': { code: '6420' },
   'expense: Office expenses': { code: '6230' },

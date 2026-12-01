@@ -1,0 +1,43 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a2b0976832b400274
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37933
+ ❯ |db| packages/modules/tax/src/credit-note-bas.db.test.ts (6 tests | 6 skipped) 830ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/tax/src/credit-note-bas.db.test.ts [ packages/modules/tax/src/credit-note-bas.db.test.ts ]
+error: column "credit_note_bas" does not exist
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ SelectQueryBuilderImpl.execute node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-builder/select-query-builder.js:318:24
+ ❯ SelectQueryBuilderImpl.executeTakeFirst node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-builder/select-query-builder.js:322:26
+ ❯ taxSettingsOf packages/modules/tax/src/tax-settings.ts:142:15
+    140|   if (!UUID.test(companyId)) throw invalid('companyId must be a UUID');
+    141|   if (!DATE.test(asOf)) throw invalid('asOf must be a date (YYYY-MM-DD…
+    142|   const row = await trx
+       |               ^
+    143|     .selectFrom('app.tax_settings')
+    144|     .select(columns)
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ SelectQueryBuilderImpl.execute node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-builder/select-query-builder.js:318:24
+ ❯ SelectQueryBuilderImpl.executeTakeFirst node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-builder/select-query-builder.js:322:26
+ ❯ taxSettingsOf packages/modules/tax/src/tax-settings.ts:142:15
+ ❯ setTaxSettings packages/modules/tax/src/tax-settings.ts:113:6
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 skipped (6)
+   Start at  21:33:41
+   Duration  2.02s (transform 250ms, setup 0ms, import 421ms, tests 830ms, environment 0ms)
+

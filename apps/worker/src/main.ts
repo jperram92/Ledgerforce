@@ -8,11 +8,21 @@
  * that the file is fresh.
  */
 import { writeFileSync } from 'node:fs';
+import { allowPrivateMailHostsFromEnv, mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
 import { createDb, databaseUrlFromEnv } from '@ledgerforce/db';
-import { HandlerRegistry, runtimeBossOptions } from '@ledgerforce/outbox';
+import { PdfRenderer } from '@ledgerforce/documents';
+import { invoiceEmailHandler, reminderEmailHandler, SmtpSender } from '@ledgerforce/email';
+import { StripeClient } from '@ledgerforce/connector-stripe';
+import { enqueue, HandlerRegistry, ledgerOutbox, runtimeBossOptions } from '@ledgerforce/outbox';
+import { kmsFromEnv } from '@ledgerforce/shared/crypto';
 import { sql } from 'kysely';
 import { PgBoss } from 'pg-boss';
+import { batchApprovedHandler, startBatchWorker } from './batch-jobs.ts';
+import { startReminderWorker } from './daily-jobs.ts';
+import { startInboxPollWorker } from './inbox-poll-jobs.ts';
 import { startOutboxWorker } from './outbox-worker.ts';
+import { startSecurityNoticeWorker } from './security-notices.ts';
+import { startStripeRefundSweepWorker, stripeRefundHandlers } from './stripe-refund-sweep.ts';
 import { startSyncIssueWorker } from './sync-issue-worker.ts';
 
 let url: string;
@@ -28,8 +38,100 @@ const db = createDb(url, 4);
 const boss = new PgBoss(runtimeBossOptions(url));
 boss.on('error', (error: Error) => console.error(`pg-boss: ${error.message}`));
 await boss.start();
-// No outbox handlers are registered yet: events are delivered to none and recorded as such.
-await startOutboxWorker({ boss, db, registry: new HandlerRegistry() });
+const documentOutbox = {
+  publish: async (
+    trx: Parameters<typeof enqueue>[0],
+    e: {
+      companyId: string;
+      topic: string;
+      aggregateType: string;
+      aggregateId: string;
+      payload: Record<string, unknown>;
+      deliverAfterSeconds?: number;
+    },
+  ) => {
+    await enqueue(trx, boss, {
+      companyId: e.companyId,
+      topic: e.topic,
+      aggregateType: e.aggregateType,
+      aggregateId: e.aggregateId,
+      payload: e.payload,
+      ...(e.deliverAfterSeconds === undefined
+        ? {}
+        : { deliverAfterSeconds: e.deliverAfterSeconds }),
+    });
+  },
+};
+const registry = new HandlerRegistry();
+// An approved batch becomes one ar.batch.run job (T-0120).
+registry.register(batchApprovedHandler({ boss }));
+// Emails (T-0042 invoices, T-0068 reminders) need SMTP. Without LF_SMTP_URL / LF_SMTP_FROM the events
+// are delivered to no email handler and recorded as such, and the gap is logged at start.
+// Invoice PDFs are rendered with Chromium (T-0119 adds it to the worker image).
+const renderer = new PdfRenderer();
+// The KMS (ADR-0018) lets invoices print the company's designated remittance account (ADR-0079).
+// Without LF_KMS_PROVIDER they say the bank details are available on request.
+const kms = await kmsFromEnv(process.env);
+if (!kms) console.warn('LF_KMS_PROVIDER not set: invoices print no remittance bank account');
+// Security notices (T-0197, ADR-0092) use the same sender; without it they stay pending.
+let sender: SmtpSender | null = null;
+if (process.env['LF_SMTP_URL'] && process.env['LF_SMTP_FROM']) {
+  sender = SmtpSender.fromEnv(process.env);
+  registry.register(invoiceEmailHandler({ sender, renderer, kms }));
+  registry.register(reminderEmailHandler({ sender }));
+} else {
+  console.warn(
+    'LF_SMTP_URL / LF_SMTP_FROM not set: invoice, reminder and security notice emails are not sent',
+  );
+}
+// Stripe refunds (security review r14 M1, ADR-0113). The read-only checks and notices are
+// registered with or without LF_STRIPE_SECRET_KEY: a recorded refund that failed (T-0229), a
+// refused reversal (review r13 M2), the nightly sweep's reports and the re-check after a withdrawal
+// (T-0208, T-0255), and the failure sweep (T-0253). Without the key the checks fail permanently
+// (STRIPE_NOT_CONFIGURED), so each report becomes a Sync issue a person retries once the key is set
+// or ignores with a note. Approved Stripe refunds whose send failed at approval are retried by the
+// send handler, registered with or without the key too (T-0257): without it such an approval fails
+// permanently (STRIPE_NOT_CONFIGURED) into a Sync issue, retried once the key is set; nothing is sent.
+const stripeClient = process.env['LF_STRIPE_SECRET_KEY'] ? StripeClient.fromEnv(process.env) : null;
+for (const handler of stripeRefundHandlers({
+  client: stripeClient,
+  outbox: documentOutbox,
+  posting: { outbox: ledgerOutbox(boss) },
+})) {
+  registry.register(handler);
+}
+if (!stripeClient) {
+  console.warn(
+    'LF_STRIPE_SECRET_KEY not set: approved Stripe refunds are not sent or swept nightly; their send retries and Stripe re-checks become Sync issues (STRIPE_NOT_CONFIGURED)',
+  );
+}
+await startOutboxWorker({ boss, db, registry });
+// Approved billing batches, one job per batch (T-0120).
+await startBatchWorker({ boss, db, outbox: documentOutbox });
+// The daily overdue-reminder run, one job per tenant fanned out by the scheduler (ADR-0062).
+await startReminderWorker({ boss, db, outbox: documentOutbox });
+// Security notices of bank-detail and remittance account changes, one job per tenant a minute.
+await startSecurityNoticeWorker({ boss, db, sender });
+// Bills inbox IMAP polling, one job per tenant every 5 minutes (T-0127, ADR-0095). Mailbox
+// passwords are sealed, so polling needs the KMS; without it no mailbox is read.
+// OAuth mailboxes (Microsoft 365, Google; ADR-0105) refresh with the install's client
+// configuration (LF_MAILBOX_OAUTH_*); without it they are recorded as connect_failed.
+// Every connection goes through the destination guard (port 993, public addresses only; ADR-0111,
+// security review r13 F2); LF_MAILBOX_ALLOW_PRIVATE_HOSTS=true (single-tenant installs) lifts it.
+const mailboxOAuth = mailboxOAuthConfigFromEnv(process.env);
+const allowPrivateHosts = allowPrivateMailHostsFromEnv(process.env);
+if (kms)
+  await startInboxPollWorker({
+    boss,
+    db,
+    deps: { kms, oauth: mailboxOAuth, allowPrivateHosts },
+  });
+else console.warn('LF_KMS_PROVIDER not set: bills mailboxes are not polled');
+// The nightly sweep for Stripe refunds no document records, one job per tenant (T-0208): it only
+// looks and reports; it records nothing and creates nothing at Stripe.
+if (stripeClient) {
+  await startStripeRefundSweepWorker({ boss, db, client: stripeClient, outbox: documentOutbox });
+}
 // Dead-lettered deliveries become Sync issues (design §5.6 rule 2, T-0071).
 await startSyncIssueWorker({ boss, db });
 
@@ -50,6 +152,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     clearInterval(timer);
     void boss
       .stop({ graceful: true, timeout: 10_000 })
+      .then(() => renderer.close())
       .then(() => db.destroy())
       .then(() => process.exit(0));
   });

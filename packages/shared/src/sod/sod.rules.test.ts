@@ -90,6 +90,127 @@ const CASES: Case[] = [
     input: { step: 'payment_batch.approve', history: [h('payment_batch.create', A)] },
     expected: deny('SOD_BATCH_SELF_APPROVAL'),
   },
+  // DL-0477 / ADR-0072: maker-checker for invoices and customer refunds (any amount).
+  {
+    name: 'DL-0477: the creator approves their own draft invoice → deny',
+    input: {
+      step: 'invoice.approve',
+      subject: { amount: '50.0000' },
+      history: [h('invoice.create', A)],
+    },
+    expected: deny('SOD_INVOICE_SELF_APPROVAL'),
+  },
+  {
+    name: 'DL-0477: a different approver approves the invoice → allow',
+    input: { step: 'invoice.approve', actorId: B, history: [h('invoice.create', A)] },
+    expected: ALLOW,
+  },
+  {
+    name: 'DL-0477: the creator approves their own refund → deny',
+    input: {
+      step: 'refund.approve',
+      subject: { amount: '10.0000' },
+      history: [h('refund.create', A)],
+    },
+    expected: deny('SOD_REFUND_SELF_APPROVAL'),
+  },
+  {
+    name: 'DL-0477: a different approver approves the refund → allow',
+    input: { step: 'refund.approve', actorId: B, history: [h('refund.create', A)] },
+    expected: ALLOW,
+  },
+  // T-0180 / ADR-0079: the invoice remittance account is maker-checker, always.
+  {
+    name: 'T-0180: the requester approves their own remittance account change → deny',
+    input: {
+      step: 'remittance_change.approve',
+      history: [h('remittance_change.request', A)],
+    },
+    expected: deny('SOD_REMITTANCE_SELF_APPROVAL'),
+  },
+  {
+    name: 'T-0180: a different person approves the remittance account change → allow',
+    input: {
+      step: 'remittance_change.approve',
+      actorId: B,
+      history: [h('remittance_change.request', A)],
+    },
+    expected: ALLOW,
+  },
+  // T-0189 / ADR-0091: a Stripe refund resend is asked by one person and confirmed by another,
+  // with no small-team exception (the riskiest money-out step).
+  {
+    name: 'T-0189: the person who asked for a Stripe refund resend confirms it → deny',
+    input: { step: 'refund_resend.confirm', history: [h('refund_resend.request', A)] },
+    expected: deny('SOD_REFUND_RESEND_SELF_CONFIRM'),
+  },
+  {
+    name: 'T-0189: small team on, nobody else eligible, recorded exception → still deny (no exception)',
+    input: {
+      step: 'refund_resend.confirm',
+      history: [h('refund_resend.request', A)],
+      settings: smallTeam,
+      otherEligible: 0,
+      exception: { reason: 'sole trader' },
+    },
+    expected: deny('SOD_REFUND_RESEND_SELF_CONFIRM'),
+  },
+  {
+    name: 'T-0189: a different person confirms the resend → allow',
+    input: {
+      step: 'refund_resend.confirm',
+      actorId: B,
+      history: [h('refund_resend.request', A)],
+    },
+    expected: ALLOW,
+  },
+  // T-0289 / ADR-0129 (security review 1, MAJOR-1): whoever asked for the change a no-recipient
+  // notice reports cannot acknowledge that notice; small-team mode allows it only as a recorded
+  // exception (on the weekly review). `security_notice.create` is the change's requester, reported
+  // by the route as the notice's creator (ADR-0073 mechanism).
+  {
+    name: 'SS-PLAT-254 T-0289: the requester acknowledges the notice about their own change → deny',
+    input: { step: 'security_notice.acknowledge', history: [h('security_notice.create', A)] },
+    expected: deny('SOD_SECURITY_NOTICE_SELF_ACK'),
+  },
+  {
+    name: 'SS-PLAT-254 T-0289: small team, nobody else eligible, no exception → deny, exception required',
+    input: {
+      step: 'security_notice.acknowledge',
+      history: [h('security_notice.create', A)],
+      settings: smallTeam,
+      otherEligible: 0,
+    },
+    expected: {
+      outcome: 'deny',
+      rule: 'SOD_SECURITY_NOTICE_SELF_ACK',
+      smallTeamExceptionRequired: true,
+    },
+  },
+  {
+    name: 'SS-PLAT-254 T-0289: small team, nobody else eligible, recorded exception → allow with exception',
+    input: {
+      step: 'security_notice.acknowledge',
+      history: [h('security_notice.create', A)],
+      settings: smallTeam,
+      otherEligible: 0,
+      exception: { reason: 'sole administrator' },
+    },
+    expected: {
+      outcome: 'allow_with_exception',
+      rules: ['SOD_SECURITY_NOTICE_SELF_ACK'],
+      kind: 'recorded_exception',
+    },
+  },
+  {
+    name: 'SS-PLAT-254 T-0289: someone else acknowledges → allow',
+    input: {
+      step: 'security_notice.acknowledge',
+      actorId: B,
+      history: [h('security_notice.create', A)],
+    },
+    expected: ALLOW,
+  },
   {
     name: '§6.4 Payroll Officer: creator releases own net-pay batch → deny',
     input: { step: 'net_pay_batch.release', history: [h('net_pay_batch.create', A)] },
@@ -365,7 +486,12 @@ describe('SS-PLAT-16: SoD rules 1–6 evaluated as configured', () => {
         'SOD_BATCH_SELF_RELEASE',
         'SOD_BILL_SELF_APPROVAL',
         'SOD_CREDIT_NOTE_SELF_APPROVAL',
+        'SOD_INVOICE_SELF_APPROVAL',
         'SOD_JOURNAL_SELF_APPROVAL',
+        'SOD_REFUND_SELF_APPROVAL',
+        'SOD_REFUND_RESEND_SELF_CONFIRM',
+        'SOD_REMITTANCE_SELF_APPROVAL',
+        'SOD_SECURITY_NOTICE_SELF_ACK',
         'SOD_NET_PAY_SELF_RELEASE',
         'SOD_PERIOD_REOPEN_SELF_APPROVAL',
         'SOD_RULE_SELF_ACTIVATION',

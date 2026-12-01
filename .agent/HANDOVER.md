@@ -1,12 +1,83 @@
-# Handover: Line A fully integrated; T-0061 verifying; coverage gate needs the owner (2026-11-12)
+# Handover: rounds 8-10 integrated; golden-dependent cards await main merge (2026-11-17 19:30 UTC)
 
 ## Codex continuation prompt
-> Resume from the repository. Read AGENTS.md, run `bash scripts/agent/resume.sh`, then read this file. Branch `claude/loving-lovelace-nozqpk`. All Line A branches, including feat/T-0041-pdf-format-repair (6d7531d), are merged here; mapping in `Docs/decisions/line-a-renumbering.md`. T-0061 (bank reconciliation) is in verifying: if `.agent/evidence/T-0061/verify-*.txt` is missing, run `VITEST_MAX_WORKERS=1 bash scripts/agent/verify.sh --task T-0061`, save it there, and release to review if only gates 2c/4/8 are non-green (they are branch-wide: coverage → T-0128/RQ-0105, golden → owner merge, review → Codex). Then continue with the next dependency-ready card via `node scripts/agent/conductor.ts next`. Codex: cross-review T-0121 (4489329, 6b2c4ce) and the Line A cards in review.
+> Resume from the repository, not the chat. Read AGENTS.md (section 6 now delegates security ADRs and open decisions, DL-0691/DL-0896), run `bash scripts/agent/resume.sh`, then read this file. Branch `claude/loving-lovelace-nozqpk`.
+>
+> **State (2026-12-01)**
+> - In `review` (VERIFY OK except 2c/8 PENDING by design): rounds 3-10 cards, plus T-0176, T-0177, T-0180, T-0187, T-0188, T-0172, T-0185, T-0186, T-0191, T-0192, T-0197, T-0127, T-0183, T-0196, T-0193.
+> - At `verifying`, **blocked on the owner's merge to main** (ADR-0047 golden guard: postings.md differs from main, approval record in Docs/decisions/golden-approvals.json covers GP-040..GP-053): T-0168, T-0126, T-0203, T-0202, T-0204, T-0217, T-0231, T-0249, T-0229, and every card built on top of them: T-0195, T-0190, T-0189, T-0143, T-0209, T-0215, T-0230, T-0208, T-0216, T-0227, T-0207, T-0243, T-0244, T-0237, T-0241, T-0255, T-0253, T-0256, T-0232 (GP-057; accounting review pass with majors, DL-1181), T-0218. Each has had an independent security (and, for GST, accounting) review; follow-ups are carded.
+> - Round 16 merged: T-0277, T-0232 (0092), T-0218, T-0219/T-0220 (ADR-0127), T-0223 (0093, ADR-0126 Proposed). Security review of ADR-0126/0127 running; round 17 building T-0291 (LINE_SIDE counterexample), T-0289, T-0283.
+> - Round 17 merged: T-0291 (LINE_SIDE fix), T-0289 + security fix (0094, 0096; ADR-0129 Accepted after re-review 2), T-0283 (0095, GP-058, ADR-0124; accounting review pass with majors → T-0301). Security review of ADR-0126/0127 passed (DL-1210/1211; minors T-0300).
+> - Migrations run to 0096. The next is 0097.
+> - T-0301 builder stopped by the usage limit before committing; its worktree `.claude/worktrees/agent-ab9b3be9fa944a19d` has nothing — start it fresh.
+>
+> **Next actions**
+> 1. Owner: Codex cross-review, then merge this branch to main; then re-run verify for the blocked cards and re-record the coverage baseline (2c).
+> 2. Ready follow-up cards: T-0257, T-0265, T-0266, T-0251, T-0247, T-0301, T-0304, T-0300, T-0294, T-0298, T-0299, T-0235, T-0292, T-0293, T-0284, T-0287, T-0290, T-0205, T-0206, T-0224, T-0228, T-0238, T-0201, T-0130, T-0182. T-0110/T-0111 need a scratch org; T-0119 needs docker; T-0162/T-0163 wait on T-0057.
+> 3. Release checklist: T-0251 (poller host_not_allowed), T-0278 (bounded pool end()) and T-0275 (dropped connections not fatal) are built, merged and reviewed or awaiting review; re-run verify on the full tree after the owner's main merge. Round 15 also merged T-0257, T-0265 (+ secfix, re-review passed), T-0266, T-0247. Migrations run to 0096.
+>
+> **Process reminders**
+> - Reserve migration/GP/SS/card ids per agent; renumber at merge so migrations stay gapless.
+> - Database-tested scenarios need manifest entries: `LF_TASK_ID=T-NNNN pnpm evidence:tests --project db|api-db --require SS-... <files>`.
+> - Clean stale `/tmp/lf-web-*` and `/tmp/lf-pg-*` (not in use) and merged worktrees when the disk fills.
+> - Check `pnpm typecheck` by its exit code. `.log` evidence is gitignored; use `.txt`/`.json`.
+
+---
+
+# Previous handover — Handover: round 2 fully merged; T-0129 built (2026-11-13 09:50 UTC)
+
+## Codex continuation prompt
+> Resume from the repository, not the chat. Read AGENTS.md, run `bash scripts/agent/resume.sh`, then read this file and DL-0477, DL-0560 to DL-0565. Branch `claude/loving-lovelace-nozqpk` (this commit is the session's final wrap-up).
+>
+> **State**
+> - Every card built this session is in `review`, each VERIFY OK except gates 2c and 8 (both PENDING by design):
+>   - T-0079, T-0117, T-0128, T-0129, T-0147, T-0148, T-0090, T-0120, T-0084, T-0086, T-0089
+>   - T-0151, T-0085, T-0149, T-0088, T-0145, T-0123, T-0136, T-0153, T-0087, T-0159, T-0150, T-0158, T-0154
+>   - T-0169, T-0157, T-0152, T-0132, T-0142, T-0144
+> - Migrations run to 0070. The next is 0071.
+> - CI (ci.yml) and security (security.yml) were green on the latest pushes checked (f50ab18).
+>
+> **Next actions, in order**
+> 1. **T-0146** (todo, lead). Re-bind a system role through the API; the permission is `settings.chart.manage`. The RED test draft is in `.agent/wip/T-0146/`; read the card notes for the exact next steps.
+> 2. **Round 7** (DL-0564) never got going, because the agents hit the usage limit with no commits. Start the cards again from the repository:
+>    - T-0091: setup wizard screens.
+>    - T-0160 and T-0161: bank accept-suggestion, and large statements with a 10 MB route-scoped limit (DL-0477 item 6).
+>    - T-0164 and T-0165: due date from payment terms, and invoice branding. T-0164 has a test draft in `.agent/wip/T-0164/`.
+> 3. **Other ready cards:**
+>    - T-0172: Stripe refunds; step-up is required (DL-0562).
+>    - T-0126, T-0127 (ADR), T-0130, T-0143 (network to postgresql.org is now allowed), T-0168.
+>    - T-0110 needs a Salesforce scratch org. T-0119 needs docker.
+>    - T-0162 and T-0163 wait on the blocked T-0057.
+> 4. **Gate 8:** a Codex cross-review is pending for every card in review (`cross-review` skill). Gate 2c stays PENDING until main's baseline is re-recorded as unit+db, which happens at the next merge to main (an owner gate).
+>
+> **Process reminders**
+> - Check `pnpm typecheck` by its exit code, not by filtered output.
+> - Session-cookie API tests must send `sec-fetch-site: same-origin` (CSRF guard, ADR-0076).
+> - `.log` evidence files are gitignored; use `.txt` or `.json`.
+> - Never commit format-patch output (DL-0464).
 
 ## Open questions for human
-- Coverage gate 2c (RQ-0105): unit-only coverage counts DB-tested modules as untested (58.8 % vs 72.22 %). Like for like (unit+db) it is 93.70 % vs main's 93.95 %. Should gate 2c measure unit+db, with main's baseline re-recorded under that measure? T-0128 then closes the remaining 0.25-point gap with real tests either way.
-- Merge to main: the golden gate (gate 4) can only pass once the owner merges Line A's additive golden entries (GP-037; later T-0166 supersessions) to main.
-- Security ADR-0049 (Stripe webhook endpoint and tenant routing) is Proposed and needs the owner's acceptance.
+- **(Resolved 2026-11-15, DL-0691/DL-0692/DL-0693, RQ-0165)** ADR-0083 (security) conditional step-up for Stripe refunds and the `lf_*` Stripe metadata: the owner instructed the building agent to make open decisions itself after research ("Stop asking me", DL-0691). Confirmed by research; T-0172 may go to review once RQ-0165's four step-up tests are green (DL-0690) and verify passes. From now on, record decisions with research instead of asking the owner.
+- **(Resolved 2026-11-15 by the owner's explicit instruction, DL-0568, RQ-0150)** ADR-0079 (security, Proposed): may invoices print the company's own bank account? T-0165 shows "details available on request" for bank transfer until this is decided. The proposal:
+  - a designated remittance account (a nullable `ar_settings.remittance_bank_account_id`, migration 0071);
+  - decrypting only that one account for customer documents, with each decryption audited;
+  - customer and supplier accounts never printed.
+
+  Printing a business's own receiving account is established practice, but this is a new security decision outside the DL-0477 delegation, so it waits for you. It blocks T-0180.
+- **(Resolved 2026-11-13, DL-0464/DL-0477; merged dbd19a5)** Security CI is red (Gitleaks, DL-0464, owner chose "Ignore + gzip").** The fix is in local stash `DL-0464 gitleaks WIP fix (awaiting owner permission)`. It is not pushed, because committing it was blocked as an oversight change: it edits the human-owned contract test `infra/test/security-workflow.contract.test.ts`, with an exception for commit 3a6bc91 only, .agent/wip T-0086/T-0089 only, and the rule sourcegraph-access-token only. The hits are 254 git object IDs in format-patch headers. To land it, run `git stash pop` and commit, or allow the commit.
+- **(Resolved 2026-11-13, DL-0466)** ADR-0062: the owner accepted option 1 (fan-out from the lf_migrator maintenance instance). T-0147 is unblocked.
+- **(Resolved by owner delegation, DL-0477)** **Refund permission (T-0152, blocked).** The catalogue has no permission for customer refunds, so the refund routes and screen, and the refund half of SS-UC11-08, cannot be built without a security ADR. Which permission (for example `ar.refund.create` / `ar.refund.pay`), which role templates get it, and does paying a refund go through the payment-batch SoD rules? (DL-0491)
+- **(Resolved by owner delegation, DL-0477)** **T-0157 permission.** Should the setup wizard routes reuse `settings.chart.manage`, or get a new permission? A new permission is a security change (DL-0523).
+- **(Resolved by owner delegation, DL-0477)** **Payment-file routes (DL-0541).** The ABA download and bank-confirmation routes check only `ap.payment_batch.release`: no SoD step and no step-up (DL-0292/DL-0304). Adding either changes the security model. The screen (T-0154) already handles both if they are added.
+- **(Resolved by owner delegation, DL-0477)** **Statement upload size (T-0161, RQ-0151).** Is a route-scoped 10 MB JSON body limit for statement import a security change under design §6.9? ADR-0054's rate limits still apply.
+- **(Resolved by owner delegation, DL-0477)** **Network: ato.gov.au** is blocked in this session. RQ-0153's ATO thresholds come from search results and should be re-checked against the pages.
+- **(Resolved by owner delegation, DL-0477)** **T-0132 needs a security ADR:** a new `ar.invoice.approve` permission and the role templates that get it (ADR-0023). It is the owner's decision; the card stays todo until then.
+- **(Resolved by owner delegation, DL-0477)** **CSRF policy (T-0144, security ADR to write).** Should cookie-authenticated writes that carry neither Fetch-Metadata nor Origin be rejected (OWASP recommends it)? That changes ~25 session-based DB test files. Owner decision or explicit delegation needed.
+- **Network:** research for T-0143 (backups) needs postgresql.org, which the session proxy blocks; allowing it in the environment would help.
+- [adr:security] T-0142 Accept ADR-0054 (API security headers, strict CORS, per-address rate limits auth 30 / writes 300 / webhooks 600 per minute, `LF_TRUST_PROXY_HOPS`)?
+  Options: A) accept as proposed B) different limits or HSTS policy C) helmet/@nestjs/throttler instead. Recommendation: A (OWASP baseline, no new runtime dependency). See: Docs/adr/0054-api-security-headers-and-rate-limits.md, RQ-0141. Built test-first on `feat/T-0097-pilot-hardening-r2`.
+- **(Resolved 2026-11-13, owner approved, DL-0408)** Golden approval registry refresh (it had been blocked by the session's permission classifier as an oversight-control change).** After the merge, `goldenGuard` fails because `Docs/decisions/golden-approvals.json` pins postings.md to the old snapshot 334a3f9 and main now holds GP-037…039. Per ADR-0047 the remedy is a refreshed record `{path: Docs/accounting/postings.md, commit: 983cc919f4911c5dd55e6e8bf9ff1e1f6a2ff404, decisions: [DL-0405, DL-0263, DL-0256, DL-0258]}`. Please approve the edit (or make it yourself); until then gate 4 stays FAIL on every branch.
+- **(Approved 2026-11-13, DL-0408; implementation in T-0128)** Coverage gate measure (T-0128, RQ-0105).** Changing verify.sh gate 2c to unit+db coverage and re-recording main's baseline under that measure is also a change to a check. Not done without your explicit OK; the alternative is adding unit tests to recover about 13.7 points of unit-only coverage.
 
 ## State
 - Done: security workflow remediation (RQ-0100, DL-0282–0284), owner-approved Gitleaks exception, full verify 14 PASS, Claude cross-review of Codex's commits (FAIL C6).
@@ -292,3 +363,67 @@ Do not: edit Approved golden files in Docs/accounting/; delete or rename tracked
 - 2026-11-13T01:11:12.356Z claude: release T-0075 → review (verify 14 PASS at df9e094; 2c/4 branch-wide; awaiting codex cross-review)
 - 2026-11-13T01:18:05.630Z claude: T-0078 → verifying
 - 2026-11-13T01:33:48.181Z claude: release T-0078 → review (verify at ae59dc2; 2c/4 branch-wide (DL-0405); awaiting codex cross-review)
+- 2026-11-13T03:16:14.443Z claude: release T-0083 → todo (split: T-0131 API first)
+- 2026-11-13T03:26:04.884Z claude: T-0131 → verifying
+- 2026-11-13T03:37:42.985Z claude: release T-0131 → review (verify 14 PASS at da9ede8; 2c/4 known; awaiting codex review)
+- 2026-11-13T03:46:59.109Z claude: T-0083 → verifying
+- 2026-11-13T04:00:10.167Z claude: release T-0083 → review (verify 15 PASS at 99d574f; 2c pending T-0128; awaiting codex review)
+- 2026-11-13T09:33:22.094Z claude: release T-0117 → review (full verify 13 PASS; gate 12 failed only on an unrelated card's missing blocked_reason (fixed in 3f28cd3); 2c PENDING by design (main baseline measure); 8 awaits Codex)
+- 2026-11-13T10:02:28.598Z claude: T-0129 → verifying
+- 2026-11-13T10:02:35.218Z claude: release T-0129 → review (verify b7c39f3: 13 PASS; gate 9 (manifest) and 12 (status) fixed in 20404a2 without code change; 2c PENDING by measure; 8 awaits Codex)
+- 2026-11-13T10:04:22.143Z claude: T-0147 → verifying
+- 2026-11-13T10:53:07.761Z claude: release T-0079 → review (full verify at 0c342c8: VERIFY OK (2c PENDING by measure, 8 awaits Codex))
+- 2026-11-13T10:53:07.892Z claude: release T-0147 → review (full verify at 0c342c8: VERIFY OK (2c PENDING by measure, 8 awaits Codex))
+- 2026-11-13T10:53:24.989Z claude: T-0148 → verifying
+- 2026-11-13T11:08:06.785Z claude: release T-0148 → review (full verify at e7e5b7b: VERIFY OK (2c PENDING by measure, 8 awaits Codex))
+- 2026-11-13T11:15:19.289Z claude: T-0090 → verifying
+- 2026-11-13T11:46:47.806Z claude: release T-0090 → review (full verify at 3c50abf: VERIFY OK (2c PENDING by measure, 8 awaits Codex))
+- 2026-11-13T13:43:25.785Z claude: T-0120 → verifying
+- 2026-11-13T14:01:15.099Z claude: release T-0120 → review (full verify at 38ccc90: VERIFY OK (2c PENDING by measure, 8 awaits Codex))
+- 2026-11-13T15:45:58.544Z claude: release T-0085 → review (verify at ab32d00: every gate PASS except 12 (card had been set to review before this step was ticked; fixed now); 2c PENDING by measure; 8 awaits Codex)
+- 2026-11-13T15:45:58.733Z claude: release T-0088 → review (verify at ab32d00: every gate PASS except 12 (card had been set to review before this step was ticked; fixed now); 2c PENDING by measure; 8 awaits Codex)
+- 2026-11-13T15:46:05.448Z claude: T-0149 → verifying
+- 2026-11-13T15:46:05.565Z claude: T-0151 → verifying
+- 2026-11-13T16:21:10.524Z claude: release T-0149 → review (verify at 6556ec7: VERIFY OK (2c PENDING by measure, 8 awaits Codex))
+- 2026-11-13T16:21:10.705Z claude: release T-0151 → review (verify at 6556ec7: every gate PASS except 12 (this verify step was unticked and lacked its phase marker; fixed now); 2c PENDING; 8 awaits Codex)
+- 2026-11-13T16:26:35.701Z claude: T-0145 → verifying
+- 2026-11-13T18:42:49.418Z claude: release T-0145 → review (full verify at a174907: VERIFY OK (2c PENDING by measure, 8 awaits Codex))
+- 2026-11-13T20:07:49.344Z claude: release T-0153 → review (verify at ba72e04: VERIFY OK (2c PENDING by measure, 8 Codex))
+- 2026-11-13T20:07:49.505Z claude: release T-0087 → review (verify at ba72e04: VERIFY OK (2c PENDING by measure, 8 Codex))
+- 2026-11-13T20:07:49.633Z claude: release T-0136 → review (verify at ba72e04: every gate PASS except 12 (combined verify/review/finish step had no phase marker; split now); 2c PENDING; 8 Codex)
+- 2026-11-13T20:07:49.768Z claude: release T-0123 → review (verify at ba72e04: every gate PASS except 12 (step 5 moved to T-0157 was unticked; marked superseded now); 2c PENDING; 8 Codex)
+- 2026-11-13T20:11:20.519Z claude: T-0159 → verifying
+- 2026-11-13T20:33:09.447Z claude: release T-0159 → review (verify at 05ab7ce: VERIFY OK (2c PENDING by measure, 8 Codex))
+- 2026-11-13T21:28:46.227Z claude: release T-0150 → review (verify at a5ff609: every gate PASS except 12 (verify step text after phase marker; ticked now); 2c PENDING; 8 Codex)
+- 2026-11-13T21:28:46.355Z claude: release T-0158 → review (verify at a5ff609: VERIFY OK (2c PENDING, 8 Codex))
+- 2026-11-13T21:28:46.483Z claude: release T-0154 → review (verify at a5ff609: VERIFY OK (2c PENDING, 8 Codex); depends on blocked T-0057 for done)
+- 2026-11-14T01:53:36.550Z claude: release T-0169 → review (verify at 0b1813e: VERIFY OK (2c PENDING by measure, 8 Codex))
+- 2026-11-14T02:48:07.603Z claude: release T-0157 → review (verify at 15962e3: VERIFY OK (2c PENDING, 8 Codex))
+- 2026-11-14T02:48:07.745Z claude: release T-0152 → review (verify at 15962e3: VERIFY OK (2c PENDING, 8 Codex))
+- 2026-11-14T03:04:13.282Z claude: release T-0132 → review (verify at f50ab18: VERIFY OK (2c PENDING, 8 Codex))
+- 2026-11-14T03:20:42.653Z claude: release T-0142 → review (full verify at 8f62a52: VERIFY OK (2c PENDING by measure, 8 Codex); ADR-0054 accepted under DL-0405/DL-0411a)
+- 2026-11-14T03:29:59.736Z claude: T-0144 → verifying
+- 2026-11-14T03:46:16.839Z claude: release T-0144 → review (verify at fd27adb: VERIFY OK (2c PENDING, 8 Codex))
+- 2026-11-14T08:59:56.564Z claude: release T-0146 → todo (stopped for wrap-up: RED test draft saved in .agent/wip/T-0146; permission decided (settings.chart.manage); see card notes)
+- 2026-11-15T03:26:20.269Z claude: T-0146 → verifying
+- 2026-11-15T03:45:08.955Z claude: release T-0146 → review (verify at 895e443: VERIFY OK (2c PENDING, 8 Codex))
+- 2026-11-15T08:21:34.017Z claude: release T-0091 → review (full verify at 2448dd5: VERIFY OK (2c PENDING by measure, 8 awaits Codex))
+- 2026-11-15T08:21:34.442Z claude: release T-0160 → review (full verify at 2448dd5: VERIFY OK (2c PENDING by measure, 8 awaits Codex))
+- 2026-11-15T08:21:34.601Z claude: release T-0161 → review (full verify at 2448dd5: VERIFY OK (2c PENDING by measure, 8 awaits Codex))
+- 2026-11-15T08:21:34.767Z claude: release T-0164 → review (full verify at 2448dd5: VERIFY OK (2c PENDING by measure, 8 awaits Codex))
+- 2026-11-15T08:21:34.916Z claude: release T-0165 → review (full verify at 2448dd5: VERIFY OK (2c PENDING by measure, 8 awaits Codex))
+- 2026-11-15T20:23:20.985Z claude: release T-0176 → review
+- 2026-11-15T20:23:21.104Z claude: release T-0177 → review
+- 2026-11-15T21:08:28.000Z claude: release T-0180 → review
+- 2026-11-15T21:08:28.123Z claude: release T-0187 → review
+- 2026-11-15T21:24:53.893Z claude: release T-0188 → review
+- 2026-11-16T07:44:34.142Z claude: release T-0172 → review
+- 2026-11-17T04:41:42.020Z claude: release T-0185 → review
+- 2026-11-17T04:41:42.137Z claude: release T-0186 → review
+- 2026-11-17T04:41:42.250Z claude: release T-0191 → review
+- 2026-11-17T19:07:26.991Z claude: release T-0197 → review
+- 2026-11-17T19:07:27.154Z claude: release T-0127 → review
+- 2026-11-22T03:04:04.353Z claude: release T-0192 → review
+- 2026-11-22T08:12:17.629Z claude: release T-0183 → review
+- 2026-11-22T08:12:17.788Z claude: release T-0196 → review
+- 2026-11-22T08:12:17.954Z claude: release T-0193 → review

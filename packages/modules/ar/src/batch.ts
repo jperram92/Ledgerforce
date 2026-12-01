@@ -21,6 +21,7 @@ import {
   creditHold,
   InvoiceError,
   priceInvoiceLines,
+  type DocumentOutbox,
   type InvoiceDeps,
   type LineRow,
 } from './invoices.ts';
@@ -57,9 +58,13 @@ export interface BatchItem {
   readonly warnings: readonly BatchWarning[];
 }
 
+export type BatchStatus = 'preview' | 'approved' | 'posted' | 'cancelled';
+
 export interface BatchPreview {
   readonly batchId: string;
   readonly replayed: boolean;
+  /** preview → approved → posted (T-0044); read by the batch screen (T-0084). */
+  readonly status: BatchStatus;
   readonly periodFrom: string;
   readonly periodTo: string;
   readonly issueDate: string;
@@ -284,6 +289,7 @@ export async function previewBatch(
   return {
     batchId: batch.id,
     replayed: false,
+    status: 'preview',
     periodFrom: q.periodFrom,
     periodTo: q.periodTo,
     issueDate,
@@ -302,6 +308,7 @@ export async function loadBatchPreview(
   const b = (
     await sql<{
       id: string;
+      status: BatchStatus;
       period_from: string;
       period_to: string;
       issue_date: string;
@@ -311,7 +318,7 @@ export async function loadBatchPreview(
       tax_total: string;
       gross_total: string;
     }>`
-      SELECT id::text, to_char(period_from, 'YYYY-MM-DD') AS period_from,
+      SELECT id::text, status, to_char(period_from, 'YYYY-MM-DD') AS period_from,
              to_char(period_to, 'YYYY-MM-DD') AS period_to, to_char(issue_date, 'YYYY-MM-DD') AS issue_date,
              invoice_count, ready_count, net_total::text, tax_total::text, gross_total::text
         FROM app.billing_batch WHERE company_id = ${companyId} AND id = ${batchId}::uuid`.execute(
@@ -339,6 +346,7 @@ export async function loadBatchPreview(
   return {
     batchId: b.id,
     replayed,
+    status: b.status,
     periodFrom: b.period_from,
     periodTo: b.period_to,
     issueDate: b.issue_date,
@@ -362,10 +370,17 @@ export async function loadBatchPreview(
   };
 }
 
-/** Approve a previewed batch (UC-02 step 3). The job (runBatch) then posts it. */
+/** Outbox topic written when a batch is approved; the worker then runs the batch (T-0120). */
+export const BATCH_APPROVED = 'ar.batch.approved';
+
+/**
+ * Approve a previewed batch (UC-02 step 3). With `deps.outbox`, the same transaction publishes
+ * `ar.batch.approved`, and the worker then runs the job (runBatch) that posts it (T-0120).
+ */
 export async function approveBatch(
   trx: Trx,
   c: { companyId: string; batchId: string; approvedBy: string },
+  deps: { outbox?: DocumentOutbox } = {},
 ): Promise<void> {
   const r = await trx
     .updateTable('app.billing_batch')
@@ -381,6 +396,13 @@ export async function approveBatch(
   if (r.numUpdatedRows !== 1n) {
     throw new BatchError('BATCH_STATE', `batch ${c.batchId} is not a preview awaiting approval`);
   }
+  await deps.outbox?.publish(trx, {
+    companyId: c.companyId.toLowerCase(),
+    topic: BATCH_APPROVED,
+    aggregateType: 'billing_batch',
+    aggregateId: c.batchId,
+    payload: { batchId: c.batchId, approvedBy: c.approvedBy },
+  });
 }
 
 export interface BatchRunResult {

@@ -14,7 +14,7 @@
  * preview stands in for the posting engine (it returns the stored lines and refuses control
  * accounts with the engine's code and line). Screenshots go to .agent/evidence/T-0082/.
  */
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -37,11 +37,14 @@ let origin = '';
 
 test.use({ evidenceTaskId: 'T-0082', timezoneId: 'Australia/Sydney', locale: 'en-AU' });
 
+// The worker's Vite cache is removed after its tests; left behind it fills the disk (DL-0820).
+let cacheDir = '';
+
 test.beforeAll(async () => {
   server = await createViteServer({
     root: WEB,
     configFile: false,
-    cacheDir: mkdtempSync(join(tmpdir(), 'lf-web-')),
+    cacheDir: (cacheDir = mkdtempSync(join(tmpdir(), 'lf-web-'))),
     logLevel: 'error',
     server: { host: '127.0.0.1', port: 0, strictPort: false, hmr: false },
   });
@@ -53,6 +56,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await server?.close();
+  if (cacheDir) rmSync(cacheDir, { recursive: true, force: true });
 });
 
 type Who = 'accountant' | 'approver' | 'auditor' | 'clerk';
@@ -539,6 +543,20 @@ test.describe('SS-PLAT-93 chart of accounts', () => {
 });
 
 test.describe('SS-PLAT-94 manual journals', () => {
+  test('T-0090 finding: the "New manual journal" link-button keeps its contrast on hover', async ({
+    page,
+  }) => {
+    await fakeApi(page, 'accountant');
+    await open(page, '/accounting/journals', 1440);
+    const link = page.getByRole('link', { name: 'New manual journal' });
+    await link.hover();
+    const axe = await new AxeBuilder({ page })
+      .withRules(['color-contrast'])
+      .include('main')
+      .analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
+  });
+
   for (const width of [1440, 390] as const) {
     test(`SS-PLAT-94: the journal list, newest first @ ${String(width)} [T-0082]`, async ({
       page,

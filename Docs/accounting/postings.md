@@ -101,6 +101,7 @@ W2 amounts withheld. Businesses on Simpler BAS report only G1, 1A and 1B; G10/G1
 | GP-035 | Prior-period adjustment (AASB 108) | Phase 1 | — | Superseded by GP-036 |
 | GP-036 | Prior-period error: late bill through AP (supersedes GP-035) | Phase 1 | — | Approved |
 | GP-037 | Opening balances at conversion: trial balance plus open AR/AP items (§4.1 step 9) | MVP | — | Approved |
+| GP-043 | Opening balances with foreign-currency open items (variant of GP-037; §4.1 step 9, §3.7) | MVP | — | Approved |
 
 ---
 
@@ -924,6 +925,12 @@ above has been changed.
 | 2026-11-01 | claude (T-0115) | Owner delegated approval (DL-0256): entries Approved, GP-004/007/012/013/018 superseded, Q1–Q15 resolved. |
 | 2026-11-01 | claude (T-0116) | GP-036 supersedes GP-035 (control-account rule); DL-0258. |
 | 2026-11-02 | claude (T-0080) | GP-037 opening balances at conversion added and approved under the standing delegation (DL-0263); basis RQ-0109; DL-0314. No existing entry changed. |
+| 2026-11-15 | claude (T-0126) | GP-043 opening balances with foreign-currency open items added and approved under the standing delegation (DL-0263); basis RQ-0170; DL-0740. No existing entry changed. |
+| 2026-11-16 | claude (T-0168) | GP-040, GP-041, GP-042 single-supply attribution added and approved under DL-0263 (RQ-0171, ADR-0089; DL-0751…DL-0753). No existing entry changed. |
+| 2026-11-16 | claude (T-0168 review fixes) | GP-044 supersedes GP-042 (whole decrease at cancellation when the refund is agreed; undecided-refund variant) and GP-045 supersedes GP-041 (whole tax invoice on AR, receipts allocated), by their bold successor declarations (DL-0322 mechanism); DL-0755, DL-0756. GP-042 and GP-041 bytes unchanged. GP-043 is reserved for T-0126. |
+| 2026-11-23 | claude (T-0229) | GP-053 reversal of a GP-006 Stripe-variant refund that failed at Stripe after it was recorded (allocation reversed, entry reversed, credit reopened) added and approved under the standing delegation (DL-0263); basis RQ-0194, ADR-0112; DL-1001. No existing entry changed. |
+| 2026-11-30 | claude (T-0232) | GP-057 contract variation of a GP-040 single supply agreed before the final invoice (57a increase, 57b decrease with adjustment note, 57c/57d final invoice at the varied price) added and approved under the standing delegation (DL-0263); basis RQ-0207, ADR-0125; DL-1151. No existing entry changed. |
+| 2026-11-30 | claude (T-0283) | GP-058 `credit_note_bas = ato_adjustment` coding (58a credit note, 58b cancellation, 58c final-invoice reduction, 58d variation increase; base and GST collected lines GST-ADJ when the adjusted GST was reported in an earlier BAS period) added and approved under the standing delegation (DL-0263); basis RQ-0212, ADR-0124; DL-1202. No existing entry changed. |
 
 ## GP-038 — Gross expected-credit-loss allowance and subsequent release
 
@@ -993,3 +1000,384 @@ Allowance remains 125.00 credit. BAS 1B increases 125.00 on accruals, zero on ca
 | | **Total** | | **125.00** | **125.00** | | |
 
 Allowance zero; net impairment expense 1,250.00. No GST on remeasurement; no automatic release of allowances for other customers.
+
+## GP-040 — Single supply on the accruals basis: part-payments before any invoice attribute the whole supply's GST
+
+- **Status: Approved (claude under the owner's standing accounting delegation, DL-0263, DL-0751, 2026-11-16; RQ-0171, ADR-0089)** · Phase: MVP · Source type: `ar.prepayment` · Use cases: UC-04 · Design: §3.8 row 10, §4.3
+- **Scenario:** Acme agrees a single (non-progressive) supply — one project, one completion, price $10,000.00 ex GST ($11,000.00 incl.), contract cancellable — and pays two part-payments of $3,300.00 by EFT on 2026-11-10 and 2026-11-25 before any invoice. The company is on the **accruals** basis. No whole-supply tax invoice is issued (GP-021 is the alternative for non-cancellable contracts). Whole-supply GST, fixed at the first receipt by the total invoice rule: 10,000.00 × 10% = 1,000.00. GST in the receipt: 3,300.00 / 11 = 300.00.
+- **Provenance:** canonical successor of source 872c4fa GP-012-B (not on this line). The source's `GST-UB` code and `tax_grossed` G1 are replaced by a whole-supply coded line with an uncoded contra on the same account (RQ-0171), so the unchanged code-driven BAS query reports it exactly.
+
+### 40a — First part-payment: whole GST attributed
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | bank:OPERATING | 1100 | 3,300.00 | | — | — |
+| 2 | system:GST_ATTRIBUTED_UNBILLED | 1230 | 700.00 | | — | Acme |
+| 3 | system:CUSTOMER_PREPAYMENTS (whole supply attributed) | 2400 | | 10,000.00 | GST (tax 1,000.00) | Acme |
+| 4 | system:CUSTOMER_PREPAYMENTS (consideration not yet received) | 2400 | 7,000.00 | | — | Acme |
+| 5 | tax:GST.collected | 2200 | | 1,000.00 | GST | — |
+| | **Total** | | **11,000.00** | **11,000.00** | | |
+
+### 40b — Second part-payment: no further GST
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | bank:OPERATING | 1100 | 3,300.00 | | — | — |
+| 2 | system:CUSTOMER_PREPAYMENTS | 2400 | | 3,000.00 | — | Acme |
+| 3 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 300.00 | — | Acme |
+| | **Total** | | **3,300.00** | **3,300.00** | | |
+
+- **Check:** 40a 3,300.00 + 700.00 + 7,000.00 = 11,000.00 = 10,000.00 + 1,000.00 ✓ · 40b 3,300.00 = 3,000.00 + 300.00 ✓
+- **Balances after 40a/40b:** CUSTOMER_PREPAYMENTS Cr 3,000.00 then Cr 6,000.00 (= GST-exclusive cash received); GST_ATTRIBUTED_UNBILLED Dr 700.00 then Dr 400.00 (= GST reported but not yet received from Acme); GST collected Cr 1,000.00.
+- **Subledger:** none on AR_CONTROL (no invoice); the contract record holds known total 10,000.00, attributed GST 1,000.00, received 6,600.00.
+- **Tax/BAS (accruals):** 2026-11: G1 +11,000.00, 1A +1,000.00 (40a); 40b none. **Cash basis:** this shape is not used — each receipt posts the GP-020 journal (GST on the amount received) and the final invoice applies it by GP-022 (s 29-5(2)).
+- **Refused until researched:** deposit invoice for a single supply on accruals (use GP-021), unknown or mixed totals, receipts above the contract total, a GST-basis change while the contract is open.
+
+## GP-041 — Final tax invoice for a GP-040 single supply (no GST repeated; price changes as adjustments)
+
+- **Status: Approved (claude under the owner's standing accounting delegation, DL-0263, DL-0752, 2026-11-16; RQ-0171, ADR-0089)** · Phase: MVP · Source type: `ar.invoice` · Use cases: UC-04 · Design: §4.3
+- **Scenario:** after GP-040a/b (6,600.00 received, GST 1,000.00 attributed, 400.00 unbilled), the work is completed and final tax invoice INV-000171 is issued. It shows the whole supply, the GST fixed at attribution, less 6,600.00 received. 41a: price unchanged (10,000.00 + GST 1,000.00 = 11,000.00; due 4,400.00). 41b: price increased by agreement to 10,500.00 (GST 1,050.00; total 11,550.00; due 4,950.00) — Div 19 increasing adjustment of 50.00. 41c: price reduced to 9,500.00 (GST 950.00; total 10,450.00; due 3,850.00) — decreasing adjustment of 50.00; the invoice carries adjustment-note particulars.
+
+### 41a — Price unchanged
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:AR_CONTROL | 1200 | 4,400.00 | | — | Acme |
+| 2 | system:CUSTOMER_PREPAYMENTS | 2400 | 6,000.00 | | — | Acme |
+| 3 | product:PROFESSIONAL_SERVICES.revenue | 4000 | | 10,000.00 | — | Acme |
+| 4 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 400.00 | — | Acme |
+| | **Total** | | **10,400.00** | **10,400.00** | | |
+
+### 41b — Price increased by 500.00
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:AR_CONTROL | 1200 | 4,950.00 | | — | Acme |
+| 2 | system:CUSTOMER_PREPAYMENTS | 2400 | 6,000.00 | | — | Acme |
+| 3 | product:PROFESSIONAL_SERVICES.revenue | 4000 | | 10,000.00 | — | Acme |
+| 4 | product:PROFESSIONAL_SERVICES.revenue (price increase) | 4000 | | 500.00 | GST (tax 50.00) | Acme |
+| 5 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 400.00 | — | Acme |
+| 6 | tax:GST.collected | 2200 | | 50.00 | GST | — |
+| | **Total** | | **10,950.00** | **10,950.00** | | |
+
+### 41c — Price reduced by 500.00
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:AR_CONTROL | 1200 | 3,850.00 | | — | Acme |
+| 2 | system:CUSTOMER_PREPAYMENTS | 2400 | 6,000.00 | | — | Acme |
+| 3 | product:PROFESSIONAL_SERVICES.revenue (price reduction) | 4000 | 500.00 | | GST (tax −50.00) | Acme |
+| 4 | tax:GST.collected | 2200 | 50.00 | | GST | — |
+| 5 | product:PROFESSIONAL_SERVICES.revenue | 4000 | | 10,000.00 | — | Acme |
+| 6 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 400.00 | — | Acme |
+| | **Total** | | **10,400.00** | **10,400.00** | | |
+
+- **Check:** 41a 4,400.00 + 6,000.00 = 10,400.00 = 10,000.00 + 400.00 ✓ · 41b 4,950.00 + 6,000.00 = 10,950.00 = 10,000.00 + 500.00 + 400.00 + 50.00 ✓ · 41c 3,850.00 + 6,000.00 + 500.00 + 50.00 = 10,400.00 = 10,000.00 + 400.00 ✓
+- **Balances after the final invoice:** CUSTOMER_PREPAYMENTS 0.00; GST_ATTRIBUTED_UNBILLED 0.00; revenue 10,000.00 / 10,500.00 / 9,500.00; GST collected for the contract 1,000.00 / 1,050.00 / 950.00 = GST on the final price ✓.
+- **Subledger:** INV-000171 open 4,400.00 / 4,950.00 / 3,850.00 (the 6,600.00 received is shown as paid on the invoice, not allocated through AR).
+- **Tax/BAS (accruals):** 41a none (no duplicate GST). 41b G1 +550.00, 1A +50.00. 41c G1 −550.00, 1A −50.00 — the company default `credit_note_bas` nets adjustments into G1/1A of their own period (GP-029); with `credit_note_bas = ato_adjustment` line 4 of 41c carries GST-ADJ instead and the 50.00 is reported at 1B (41b: line 6 at 1A), as GP-029.
+- **Rounding:** the invoice shows the GST fixed at attribution (distributed to lines by the GP-023a residual method), so no rounding-only residual arises; only a genuine price change produces 41b/41c lines, whose GST is computed by the company rule on the change.
+
+## GP-042 — Cancellation of a GP-040 single supply before the final invoice, and refund of the part paid
+
+- **Status: Approved (claude under the owner's standing accounting delegation, DL-0263, DL-0753, 2026-11-16; RQ-0171, ADR-0089)** · Phase: MVP · Source type: `ar.credit_note`, `ar.refund` · Use cases: UC-04, UC-11 · Design: §4.3
+- **Scenario:** after GP-040a only (3,300.00 received, GST 1,000.00 attributed, 700.00 unbilled), Acme and Demo Co cancel the contract on 2026-12-05 (adjustment event, Div 19) and agree to refund the 3,300.00, paid on 2026-12-12. 42a removes the attribution on the consideration that will never be received and carries adjustment-note particulars; 42b refunds the part paid, a further decreasing adjustment of 300.00. Forfeiture of a part payment is refused until researched.
+
+### 42a — Cancellation: unbilled attribution removed
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:CUSTOMER_PREPAYMENTS (attribution cancelled) | 2400 | 7,000.00 | | GST (tax −700.00) | Acme |
+| 2 | tax:GST.collected | 2200 | 700.00 | | GST | — |
+| 3 | system:CUSTOMER_PREPAYMENTS (consideration not to be received) | 2400 | | 7,000.00 | — | Acme |
+| 4 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 700.00 | — | Acme |
+| | **Total** | | **7,700.00** | **7,700.00** | | |
+
+### 42b — Refund of the part paid
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:CUSTOMER_PREPAYMENTS | 2400 | 3,000.00 | | GST (tax −300.00) | Acme |
+| 2 | tax:GST.collected | 2200 | 300.00 | | GST | — |
+| 3 | bank:OPERATING | 1100 | | 3,300.00 | — | — |
+| | **Total** | | **3,300.00** | **3,300.00** | | |
+
+- **Check:** 42a 7,000.00 + 700.00 = 7,700.00 = 7,000.00 + 700.00 ✓ · 42b 3,000.00 + 300.00 = 3,300.00 ✓
+- **Balances after 40a + 42a + 42b:** CUSTOMER_PREPAYMENTS 0.00, GST_ATTRIBUTED_UNBILLED 0.00, GST collected 0.00, bank 0.00.
+- **Tax/BAS (accruals):** 42a G1 −7,700.00, 1A −700.00; 42b G1 −3,300.00, 1A −300.00 (default netted presentation, GP-029); with `credit_note_bas = ato_adjustment` the GST collected lines carry GST-ADJ and the amounts are reported at 1B. The contract's net BAS effect is zero. **Cash basis:** 42a does not arise (no attribution beyond cash); a refund of a GP-020 receipt follows 42b.
+
+## GP-043 — Opening balances with foreign-currency open items (variant of GP-037)
+
+- **Status: Approved (claude under the product owner's standing delegation, DL-0263, 2026-11-15; basis RQ-0170; decision DL-0740)** · Phase: MVP · Source type: `ledger.opening_balance` · Use cases: — · Design: §4.1 step 9, §3.7, §3.2
+- **Relation to GP-037:** same event, same rules (one control line per open document, no plug, balance date = conversion
+  date − 1, one live opening entry). GP-037 stays Approved for base-currency items; this entry adds what a foreign-currency
+  item carries. It does not supersede GP-037.
+- **Scenario:** Demo Co (base AUD) goes live on **2026-11-01**. The old system's trial balance at **2026-10-31** shows AR
+  2,913.46 and AP 615.38. Behind AR: Acme INV-0991 (2026-09-15, due 2026-10-15, AUD 1,375.00 incl. GST 125.00) and Acme
+  INV-2001 (2026-09-20, due 2026-10-20, **USD 1,000.00**, GST-free), carried by the old system at 1,538.46 AUD. Behind AP:
+  Supplier bill B-88 (2026-10-05, due 2026-11-04, **USD 400.00**, no GST), carried at 615.38 AUD. Both USD items are
+  carried at 1.53846154 AUD per USD (the old system's rate at the balance date). 1,000.00 × 1.53846154 = 1,538.46154 →
+  1,538.46, and 400.00 × 1.53846154 = 615.384616 → 615.38, half-up to cents.
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | bank:OPERATING | 1100 | 10,000.00 | | — | — |
+| 2 | system:AR_CONTROL (INV-0991, AUD, due 2026-10-15) | 1200 | 1,375.00 | | — | Acme |
+| 3 | system:AR_CONTROL (INV-2001, USD 1,000.00 @ 1.53846154, due 2026-10-20) | 1200 | 1,538.46 | | — | Acme |
+| 4 | system:AP_CONTROL (B-88, USD 400.00 @ 1.53846154, due 2026-11-04) | 2100 | | 615.38 | — | Supplier |
+| 5 | tax:GST.collected | 2200 | | 125.00 | — | — |
+| 6 | system:RETAINED_EARNINGS | 3200 | | 8,000.00 | — | — |
+| 7 | product:PROFESSIONAL_SERVICES.revenue | 4000 | | 4,173.08 | — | — |
+| | **Total** | | **12,913.46** | **12,913.46** | | |
+
+- **Check:** 10,000.00 + 1,375.00 + 1,538.46 = 12,913.46 = 615.38 + 125.00 + 8,000.00 + 4,173.08 ✓
+- **Rules (beyond GP-037):** the Debit/Credit columns are base currency, and the base amount is the **old system's carrying
+  amount** at the balance date, which must sum to the control row. A foreign item's control line also carries its
+  transaction currency, transaction amount (absolute) and rate (base per one foreign unit). A given rate must reproduce
+  the base amount half-up to cents. Without a rate, the rate is base ÷ transaction amount, half-up to 8 decimals. **No
+  exchange-difference line** is posted: the opening entry reproduces the old trial balance. Re-translation to a closing
+  rate is the old system's period-end revaluation (AASB 121 para 23) or LedgerForce's Phase 1 revaluation job, never a
+  plug here (RQ-0170 findings 1–2).
+- **Subledger:** INV-0991 AUD +1,375.00 (base +1,375.00); INV-2001 **USD +1,000.00, base +1,538.46**, rate 1.53846154;
+  B-88 **USD −400.00, base −615.38**. Ageing is in base: at 2026-11-01, INV-0991 and INV-2001 are 1–30 days overdue
+  (2,913.46 = AR control), B-88 is current.
+- **Later settlement (not part of this journal):** a USD receipt from Acme of USD 1,000.00 at 1.5625 (base 1,562.50) on
+  2026-11-20 allocates to INV-2001 in USD. The allocation records `fx_difference` +24.04 (1,562.50 − 1,538.46), the
+  realised gain since conversion (AASB 121 para 28). The realised-FX journal is a separate golden (design §3.7, DL-0187).
+- **Tax/BAS:** none, as GP-037. The GST content of each item is recorded in AUD (0.00 for the two USD items).
+
+## GP-044 — Cancellation of a GP-040 single supply before the final invoice: whole decrease at cancellation when the refund is agreed
+
+- **Status: Approved (claude under the owner's standing accounting delegation, DL-0263, DL-0755, 2026-11-16; RQ-0171 addendum A, ADR-0089 addendum A, accounting review of T-0168 finding 9/10)** · Phase: MVP · Source type: `ar.credit_note`, `ar.refund`, `ar.credit_note`, `ar.refund` · Use cases: UC-04, UC-11 · Design: §4.3
+- **Supersedes GP-042 for current implementation:** same contract and amounts. GP-042 split the decrease into 700.00 at cancellation and 300.00 at refund even when the refund was agreed at cancellation. On the accruals basis an adjustment is attributed to the period in which the supplier becomes aware of it (s 29-20(1)); once the refund is agreed the corrected consideration is nil, so the whole 1,000.00 is a decreasing adjustment of the cancellation period, covered by one adjustment note (required before claiming it: above $75, s 29-20(3)/s 29-80). The 3,300.00 received is then a refund obligation (customer credit), not a contract liability. GP-042 remains unchanged as historical evidence.
+- **Scenario:** after GP-040a only (3,300.00 received, GST 1,000.00 attributed, 700.00 unbilled). **44a/44b:** Acme and Demo Co cancel on 2026-12-05 and agree to refund the 3,300.00, paid on 2026-12-12 and allocated to the credit. **44c/44d (variant):** cancelled on 2026-12-05 with the refund undecided or disputed (the received money may yet be retained); only the unbilled part is adjusted at cancellation, and the 300.00 decrease follows when the refund is agreed, here agreed and paid on 2027-01-20 with its own adjustment note. Forfeiture of a part payment stays refused until researched.
+
+### 44a — Cancellation, refund agreed: whole GST removed, customer credit
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:CUSTOMER_PREPAYMENTS (supply cancelled) | 2400 | 10,000.00 | | GST (tax −1,000.00) | Acme |
+| 2 | tax:GST.collected | 2200 | 1,000.00 | | GST | — |
+| 3 | system:CUSTOMER_PREPAYMENTS (consideration never to be received) | 2400 | | 7,000.00 | — | Acme |
+| 4 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 700.00 | — | Acme |
+| 5 | system:AR_CONTROL (refund owed) | 1200 | | 3,300.00 | — | Acme |
+| | **Total** | | **11,000.00** | **11,000.00** | | |
+
+### 44b — Refund paid, allocated to the 44a credit
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:AR_CONTROL | 1200 | 3,300.00 | | — | Acme |
+| 2 | bank:OPERATING | 1100 | | 3,300.00 | — | — |
+| | **Total** | | **3,300.00** | **3,300.00** | | |
+
+### 44c — Variant: cancellation, refund undecided: unbilled part removed
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:CUSTOMER_PREPAYMENTS (unbilled attribution cancelled) | 2400 | 7,000.00 | | GST (tax −700.00) | Acme |
+| 2 | tax:GST.collected | 2200 | 700.00 | | GST | — |
+| 3 | system:CUSTOMER_PREPAYMENTS (consideration never to be received) | 2400 | | 7,000.00 | — | Acme |
+| 4 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 700.00 | — | Acme |
+| | **Total** | | **7,700.00** | **7,700.00** | | |
+
+### 44d — Variant: refund agreed and paid later, with its own adjustment note
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:CUSTOMER_PREPAYMENTS | 2400 | 3,000.00 | | GST (tax −300.00) | Acme |
+| 2 | tax:GST.collected | 2200 | 300.00 | | GST | — |
+| 3 | bank:OPERATING | 1100 | | 3,300.00 | — | — |
+| | **Total** | | **3,300.00** | **3,300.00** | | |
+
+- **Check:** 44a 10,000.00 + 1,000.00 = 11,000.00 = 7,000.00 + 700.00 + 3,300.00 ✓ · 44b 3,300.00 = 3,300.00 ✓ · 44c 7,000.00 + 700.00 = 7,700.00 ✓ · 44d 3,000.00 + 300.00 = 3,300.00 ✓
+- **Balances:** after 40a + 44a: CUSTOMER_PREPAYMENTS 0.00, GST_ATTRIBUTED_UNBILLED 0.00, GST collected 0.00, AR credit −3,300.00 for Acme; after 44b everything 0.00. After 40a + 44c: CUSTOMER_PREPAYMENTS Cr 3,000.00 (money held, outcome undecided), unbilled 0.00, GST collected Cr 300.00; after 44d all 0.00.
+- **Subledger:** 44a creates an AR credit item −3,300.00 (refund owed); 44b's debit item is allocated to it (both open 0.00). The refund goes through the customer-refund approval path (ADR-0074).
+- **Tax/BAS (accruals):** 44a (2026-12) G1 −11,000.00, 1A −1,000.00, netted with 40a in its period when both fall in one month; 44b none. Variant: 44c G1 −7,700.00, 1A −700.00; 44d (2027-01) G1 −3,300.00, 1A −300.00. With `credit_note_bas = ato_adjustment` the GST collected lines carry GST-ADJ and the amounts are reported at 1B (GP-029). A netted label below zero is presented by BAS preparation as a decreasing adjustment (G18/1B), never as a negative G1 (T-0204). **Cash basis:** 44a/44c do not arise; a refund of a GP-020 receipt follows 44d.
+
+## GP-045 — Final tax invoice for a GP-040 single supply: whole invoice on AR, receipts allocated (no GST repeated)
+
+- **Status: Approved (claude under the owner's standing accounting delegation, DL-0263, DL-0756, 2026-11-16; RQ-0171 addendum A, ADR-0089 addendum A, accounting review of T-0168 finding 17/7)** · Phase: MVP · Source type: `ar.invoice` · Use cases: UC-04 · Design: §4.3
+- **Supersedes GP-041 for current implementation:** same contract, amounts and BAS. GP-041 put only the amount due (4,400.00) on AR against a tax invoice of 11,000.00, so the invoice register and the AR original amount differed and the receipts never appeared in the invoice's allocation history. Canonical GP-022 posts the whole invoice to AR and allocates the prepayment; GP-045 follows it in one entry: AR debit for the whole tax invoice, AR credit for the cash already received, allocated to the debit at once. GP-041 remains unchanged as historical evidence.
+- **Scenario:** after GP-040a/b (6,600.00 received, GST 1,000.00 attributed, 400.00 unbilled) the work is completed and INV-000171 is issued on 2026-12-15, showing the whole supply, the GST fixed at attribution and less 6,600.00 received. 45a price unchanged; 45b a price increase to 10,500.00 agreed on the invoice date; 45c a reduction to 9,500.00 agreed on the invoice date (adjustment note, 50.00 is under $75 so not mandatory, issued anyway). A variation agreed on an earlier date is posted by a contract-variation document on its own date (T-0204); until that is built, a final price that differs from the contract is refused unless the variation date is the invoice date. A final price below the cash received is refused.
+
+### 45a — Price unchanged
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:AR_CONTROL (tax invoice) | 1200 | 11,000.00 | | — | Acme |
+| 2 | system:CUSTOMER_PREPAYMENTS | 2400 | 6,000.00 | | — | Acme |
+| 3 | product:PROFESSIONAL_SERVICES.revenue | 4000 | | 10,000.00 | — | Acme |
+| 4 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 400.00 | — | Acme |
+| 5 | system:AR_CONTROL (received before invoice) | 1200 | | 6,600.00 | — | Acme |
+| | **Total** | | **17,000.00** | **17,000.00** | | |
+
+### 45b — Price increased by 500.00 (agreed on the invoice date)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:AR_CONTROL (tax invoice) | 1200 | 11,550.00 | | — | Acme |
+| 2 | system:CUSTOMER_PREPAYMENTS | 2400 | 6,000.00 | | — | Acme |
+| 3 | product:PROFESSIONAL_SERVICES.revenue | 4000 | | 10,000.00 | — | Acme |
+| 4 | product:PROFESSIONAL_SERVICES.revenue (price increase) | 4000 | | 500.00 | GST (tax 50.00) | Acme |
+| 5 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 400.00 | — | Acme |
+| 6 | tax:GST.collected | 2200 | | 50.00 | GST | — |
+| 7 | system:AR_CONTROL (received before invoice) | 1200 | | 6,600.00 | — | Acme |
+| | **Total** | | **17,550.00** | **17,550.00** | | |
+
+### 45c — Price reduced by 500.00 (agreed on the invoice date)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:AR_CONTROL (tax invoice) | 1200 | 10,450.00 | | — | Acme |
+| 2 | system:CUSTOMER_PREPAYMENTS | 2400 | 6,000.00 | | — | Acme |
+| 3 | product:PROFESSIONAL_SERVICES.revenue (price reduction) | 4000 | 500.00 | | GST (tax −50.00) | Acme |
+| 4 | tax:GST.collected | 2200 | 50.00 | | GST | — |
+| 5 | product:PROFESSIONAL_SERVICES.revenue | 4000 | | 10,000.00 | — | Acme |
+| 6 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 400.00 | — | Acme |
+| 7 | system:AR_CONTROL (received before invoice) | 1200 | | 6,600.00 | — | Acme |
+| | **Total** | | **17,000.00** | **17,000.00** | | |
+
+- **Check:** 45a 11,000.00 + 6,000.00 = 17,000.00 = 10,000.00 + 400.00 + 6,600.00 ✓ · 45b 11,550.00 + 6,000.00 = 17,550.00 = 10,000.00 + 500.00 + 400.00 + 50.00 + 6,600.00 ✓ · 45c 10,450.00 + 6,000.00 + 500.00 + 50.00 = 17,000.00 = 10,000.00 + 400.00 + 6,600.00 ✓
+- **Subledger:** INV-000171 debit item 11,000.00 / 11,550.00 / 10,450.00 (= the tax invoice total); credit item −6,600.00 allocated to it on the invoice date → open 4,400.00 / 4,950.00 / 3,850.00.
+- **Balances after the final invoice:** CUSTOMER_PREPAYMENTS 0.00, GST_ATTRIBUTED_UNBILLED 0.00 (it is cleared by its actual balance, debit or credit, so per-receipt rounding never leaves a residue); GST collected for the contract = 10% of the final price.
+- **Tax/BAS (accruals):** 45a none. 45b G1 +550.00, 1A +50.00. 45c G1 −550.00, 1A −50.00 (default netted presentation, GP-029; `credit_note_bas = ato_adjustment` → GST-ADJ, 1A/1B).
+
+## GP-053 — Stripe refund that failed after it was recorded: GP-006 Stripe variant reversed, credit reopened
+
+- **Status: Approved (claude under the owner's standing accounting delegation, DL-0263, DL-1001, 2026-11-23; RQ-0194, ADR-0112)** · Phase: MVP · Source type: `ar.refund` (53a, the GP-006 Stripe variant as recorded), `ledger.reversal` (53b, reversal_of_id = GP-053 entry 53a) · Use cases: UC-11 · Design: §3.3 (corrections by reversal), §3.8, §5.7
+- **Why a new entry:** GP-019 is the reversal of an *unallocated* sales invoice (Q11: void only when unallocated). A GP-006 Stripe refund is always allocated to its credit note, and a refund that failed at Stripe never discharged the customer's credit (AASB 9 para 3.3.1: the liability is not extinguished), while the money stayed in, or came back to, the Stripe balance (Stripe's `failure_balance_transaction`). So the refund is undone in full: its allocation is reversed, then its entry. GP-006 and GP-019 are unchanged.
+- **Scenario:** on 2026-11-24 the $220.00 credit on CN-000007 was refunded to Acme's card through Stripe and recorded (53a, GP-006 Stripe variant, refund open item allocated to CN-000007). On 2026-11-27 Stripe reports the refund `failed` (`failure_reason` `expired_or_canceled_card`) by the signed `refund.updated` webhook. The failure is an event of 2026-11-27 (not an error of 2026-11-24): the reversal is dated the failure date in the tenant's report time zone, never before the refund's own date, and the engine moves it to the first open period if that date is locked (as GP-019).
+
+### 53a — The refund as recorded (GP-006 Stripe variant, 2026-11-24)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:AR_CONTROL | 1200 | 220.00 | | — | Acme |
+| 2 | setting:stripe.clearing_account | 1120 | | 220.00 | — | — |
+| | **Total** | | **220.00** | **220.00** | | |
+
+### 53b — Reversal when Stripe reports the refund failed or canceled (2026-11-27)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:AR_CONTROL | 1200 | | 220.00 | — | Acme |
+| 2 | setting:stripe.clearing_account | 1120 | 220.00 | | — | — |
+| | **Total** | | **220.00** | **220.00** | | |
+
+- **Check:** 53a 220.00 = 220.00 ✓ · 53b 220.00 = 220.00 ✓ · 53a + 53b restore every account_balance (AR control, Stripe clearing) to its value before the refund.
+- **Subledger, in this order (one transaction):** (1) the 53a allocation (refund item +220.00 → CN-000007) is reversed by an allocation reversal dated the failure date: CN-000007 is open −220.00 again, the refund item +220.00; (2) the reversal posts 53b (source `ledger.reversal`, `reversal_of_id` = the 53a entry), its item −220.00 is allocated to the refund item → both 0.00; the 53a entry is marked `reversed`. Acme's AR balance is −220.00 (in credit) again.
+- **Documents:** the refund document moves `paid → cancelled` (entry and paid date cleared; the failure record keeps the Stripe refund, both entries, the status and the reason; audited), so it no longer counts as requested and the 220.00 is refundable again through a new refund document under the normal approval (ADR-0074). Nothing is sent to Stripe.
+- **Tax/BAS:** none (GST stays with the credit note, GP-005).
+- **Salesforce:** none (GP-006 Stripe variant writes nothing back).
+- **Variant `canceled`:** identical journal; Stripe cancels only a `requires_action` refund, which moved no money.
+
+## GP-057 — Contract variation of a GP-040 single supply agreed before the final invoice: the change attributed at agreement
+
+- **Status: Approved (claude under the owner's standing accounting delegation, DL-0263, DL-1151, 2026-11-30; RQ-0207, ADR-0125, accounting review of T-0168 finding 7)** · Phase: MVP · Source type: `ar.prepayment`, `ar.credit_note`, `ar.invoice`, `ar.invoice` · Use cases: UC-04 · Design: §4.3
+- **Why a new entry:** GP-045b/c post a price change on the final invoice and are right only when the variation is agreed on the invoice date. On the accruals basis an adjustment is attributed to the period in which the supplier becomes aware of it (s 29-20(1), ATO extract in the review), so a variation agreed earlier belongs to the period of agreement. GP-057 is the contract-variation document dated at agreement. It does not supersede GP-045 (still used for a change agreed on the invoice date) and changes no Approved entry.
+- **Scenario:** after GP-040a/b (6,600.00 received, GST 1,000.00 attributed, 400.00 unbilled), Acme and Demo Co agree on 2026-11-30 to vary the price. **57a:** increase to 10,500.00 (change 500.00, GST 50.00). **57b (variant):** reduction to 9,500.00 (change 500.00, GST 50.00, adjustment note issued although 50.00 is within $75). The work is completed and INV-000171 is issued on 2026-12-15 at the varied price with no further GST: **57c** after 57a, **57d** after 57b. The change is not yet received when agreed (receipts never exceed the contract total), so it moves through the consideration-not-yet-received contra and GST_ATTRIBUTED_UNBILLED exactly as the whole supply did at 40a; revenue is recognised only by the final invoice (single performance obligation satisfied at completion).
+
+### 57a — Variation, price increased by 500.00 (2026-11-30)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:CUSTOMER_PREPAYMENTS (varied consideration not yet received) | 2400 | 500.00 | | — | Acme |
+| 2 | system:GST_ATTRIBUTED_UNBILLED | 1230 | 50.00 | | — | Acme |
+| 3 | system:CUSTOMER_PREPAYMENTS (price increase attributed) | 2400 | | 500.00 | GST (tax 50.00) | Acme |
+| 4 | tax:GST.collected | 2200 | | 50.00 | GST | — |
+| | **Total** | | **550.00** | **550.00** | | |
+
+### 57b — Variant: variation, price reduced by 500.00 (2026-11-30), adjustment note
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:CUSTOMER_PREPAYMENTS (price reduction) | 2400 | 500.00 | | GST (tax −50.00) | Acme |
+| 2 | tax:GST.collected | 2200 | 50.00 | | GST | — |
+| 3 | system:CUSTOMER_PREPAYMENTS (consideration never to be received) | 2400 | | 500.00 | — | Acme |
+| 4 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 50.00 | — | Acme |
+| | **Total** | | **550.00** | **550.00** | | |
+
+### 57c — Final tax invoice after 57a: varied price, no further GST (2026-12-15)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:AR_CONTROL (tax invoice) | 1200 | 11,550.00 | | — | Acme |
+| 2 | system:CUSTOMER_PREPAYMENTS | 2400 | 6,000.00 | | — | Acme |
+| 3 | product:PROFESSIONAL_SERVICES.revenue | 4000 | | 10,500.00 | — | Acme |
+| 4 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 450.00 | — | Acme |
+| 5 | system:AR_CONTROL (received before invoice) | 1200 | | 6,600.00 | — | Acme |
+| | **Total** | | **17,550.00** | **17,550.00** | | |
+
+### 57d — Final tax invoice after 57b: varied price, no further GST (2026-12-15)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:AR_CONTROL (tax invoice) | 1200 | 10,450.00 | | — | Acme |
+| 2 | system:CUSTOMER_PREPAYMENTS | 2400 | 6,000.00 | | — | Acme |
+| 3 | product:PROFESSIONAL_SERVICES.revenue | 4000 | | 9,500.00 | — | Acme |
+| 4 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 350.00 | — | Acme |
+| 5 | system:AR_CONTROL (received before invoice) | 1200 | | 6,600.00 | — | Acme |
+| | **Total** | | **16,450.00** | **16,450.00** | | |
+
+- **Check:** 57a 500.00 + 50.00 = 550.00 = 500.00 + 50.00 ✓ · 57b 500.00 + 50.00 = 550.00 = 500.00 + 50.00 ✓ · 57c 11,550.00 + 6,000.00 = 17,550.00 = 10,500.00 + 450.00 + 6,600.00 ✓ · 57d 10,450.00 + 6,000.00 = 16,450.00 = 9,500.00 + 350.00 + 6,600.00 ✓
+- **Balances:** after 40a/40b + 57a: CUSTOMER_PREPAYMENTS Cr 6,000.00 (= net received, unchanged), GST_ATTRIBUTED_UNBILLED Dr 450.00, GST collected Cr 1,050.00 (= 10% of the varied 10,500.00); after 57c all contract balances 0.00, revenue 10,500.00. After 40a/40b + 57b: CUSTOMER_PREPAYMENTS Cr 6,000.00, unbilled Dr 350.00, GST collected Cr 950.00; after 57d all 0.00, revenue 9,500.00.
+- **Subledger:** 57a/57b none (no AR line). 57c/57d as GP-045: invoice debit item 11,550.00 / 10,450.00 (= the tax invoice), credit item −6,600.00 allocated at once → open 4,950.00 / 3,850.00. The printed invoice shows the varied price, the fixed GST 1,050.00 / 950.00 (attributed + variation, GP-023a residual distribution), less 6,600.00 received, and no price change.
+- **Documents:** 57b carries adjustment-note particulars (title, reason, decrease net 500.00 / GST 50.00 / gross 550.00, the attribution it adjusts, within the $75 threshold), as 45c and 44a/c. 57a is the variation document (no note needed for an increase).
+- **Tax/BAS (accruals):** 57a (2026-11) G1 +550.00, 1A +50.00; 57b (2026-11) G1 −550.00, 1A −50.00 (default netted presentation, GP-029; `credit_note_bas = ato_adjustment` → line 2 of 57b and line 4 of 57a carry GST-ADJ, reported at 1B / 1A); 57c/57d (2026-12) none. A netted label below zero is presented by BAS preparation as a decreasing adjustment (G18/1B), never as a negative G1 (T-0204/T-0218).
+- **Generalisation:** with N the contract net, T the attributed GST, Δ the signed change and δ the GST on |Δ| by the company rounding rule, 57a/57b post Δ and δ on these lines; afterwards the contract's net is N + Δ and its attributed GST T ± δ for receipts (limited by the varied total), the final invoice (GP-045 with the varied amounts; a further change agreed on the invoice date still posts 45b/c) and the cancellation (GP-044 with N and T varied). **No journal** when nothing is attributed (accruals before any receipt, or after the attributing receipt was reversed) or on the cash basis: the variation only changes the contract price, and the first receipt (GP-040a) or the cash-basis final invoice (GP-022) uses it.
+- **Refused until researched:** a variation on a finalised or cancelled contract; a varied total (GST included) below the cash received (credit and refund of the difference); reversing the attributing receipt after a posted variation.
+
+## GP-058 — `credit_note_bas = ato_adjustment`: adjustment lines coded GST-ADJ when the adjusted GST was reported in an earlier BAS period
+
+- **Status: Approved (claude under the owner's standing accounting delegation, DL-0263, DL-1202, 2026-11-30; RQ-0212, ADR-0124, T-0232 accounting review finding 4 / DL-1181)** · Phase: MVP · Source type: `ar.credit_note`, `ar.credit_note`, `ar.invoice`, `ar.prepayment` · Use cases: UC-04, UC-11 · Design: §3.6, §4.3
+- **Why a new entry:** GP-029 offers the setting `credit_note_bas = ato_adjustment` (1B +20.00, G1 unchanged) and GP-041, GP-042, GP-044, GP-045 and GP-057 say that with it "the GST collected line(s) carry GST-ADJ", without a table. The code-driven BAS query reports a taxable base line as a sale (G1 and 1A) and an adjustment-coded tax line at 1B/1A, so coding only the GST collected line would report the decrease twice (G1 −, 1A − and 1B +), contrary to GP-029's "G1 unchanged". GP-058 fixes the coding: the **coded base line of the adjustment and its GST collected line both carry GST-ADJ** (the base line keeps its tax amount), as GP-007 and GP-026 code both lines. Accounts, amounts and parties are exactly those of the Approved tables; GP-058 supersedes nothing and changes no Approved entry; it makes their `ato_adjustment` sentences precise.
+- **When it applies:** the company's `credit_note_bas` in force on the event date is `ato_adjustment`, the GST basis in force that day is **accruals**, and the adjusted GST was attributed **before the first day of the BAS period containing the event** (period from the BAS frequency in force that day: calendar month; quarter Jul–Sep, Oct–Dec, Jan–Mar, Apr–Jun; financial year 1 July – 30 June). The attributed date is the credit-noted invoice's entry date (GP-029) or the single-supply contract's attribution date (GP-040a). Otherwise — `net`, cash basis, or the same BAS period — the Approved tables apply unchanged (GP-029 "same BAS period: G1/1A net under both settings").
+- **Scenario:** Demo Co reports GST **monthly** on the accruals basis with `credit_note_bas = ato_adjustment`. **58a:** GP-029 — INV-000123 posted 2026-11-05, CN-000007 ($200.00 + GST 20.00) issued 2027-01-20. **58b:** GP-044a — GP-040a attributed on 2026-11-10, cancelled with the refund agreed on 2026-12-05. **58c:** GP-045c — after GP-040a/b (2026-11-10/25), final invoice INV-000171 on 2026-12-15 with the price reduced to 9,500.00. **58d:** GP-057a — after GP-040a/b, the price increased to 10,500.00 by a variation agreed on 2026-12-03 (a later month than the attribution).
+
+### 58a — Credit note in a later BAS period (GP-029, `ato_adjustment`)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | product:PROFESSIONAL_SERVICES.revenue | 4000 | 200.00 | | GST-ADJ (tax 20.00) | Acme |
+| 2 | tax:GST.collected | 2200 | 20.00 | | GST-ADJ | — |
+| 3 | system:AR_CONTROL | 1200 | | 220.00 | — | Acme |
+| | **Total** | | **220.00** | **220.00** | | |
+
+### 58b — Cancellation with the refund agreed (GP-044a, `ato_adjustment`)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:CUSTOMER_PREPAYMENTS (supply cancelled) | 2400 | 10,000.00 | | GST-ADJ (tax 1,000.00) | Acme |
+| 2 | tax:GST.collected | 2200 | 1,000.00 | | GST-ADJ | — |
+| 3 | system:CUSTOMER_PREPAYMENTS (consideration never to be received) | 2400 | | 7,000.00 | — | Acme |
+| 4 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 700.00 | — | Acme |
+| 5 | system:AR_CONTROL (refund owed) | 1200 | | 3,300.00 | — | Acme |
+| | **Total** | | **11,000.00** | **11,000.00** | | |
+
+### 58c — Final invoice with a price reduction (GP-045c, `ato_adjustment`)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:AR_CONTROL (tax invoice) | 1200 | 10,450.00 | | — | Acme |
+| 2 | system:CUSTOMER_PREPAYMENTS | 2400 | 6,000.00 | | — | Acme |
+| 3 | product:PROFESSIONAL_SERVICES.revenue (price reduction) | 4000 | 500.00 | | GST-ADJ (tax 50.00) | Acme |
+| 4 | tax:GST.collected | 2200 | 50.00 | | GST-ADJ | — |
+| 5 | product:PROFESSIONAL_SERVICES.revenue | 4000 | | 10,000.00 | — | Acme |
+| 6 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 400.00 | — | Acme |
+| 7 | system:AR_CONTROL (received before invoice) | 1200 | | 6,600.00 | — | Acme |
+| | **Total** | | **17,000.00** | **17,000.00** | | |
+
+### 58d — Variation increasing the price (GP-057a, `ato_adjustment`)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:CUSTOMER_PREPAYMENTS (varied consideration not yet received) | 2400 | 500.00 | | — | Acme |
+| 2 | system:GST_ATTRIBUTED_UNBILLED | 1230 | 50.00 | | — | Acme |
+| 3 | system:CUSTOMER_PREPAYMENTS (price increase attributed) | 2400 | | 500.00 | GST-ADJ (tax 50.00) | Acme |
+| 4 | tax:GST.collected | 2200 | | 50.00 | GST-ADJ | — |
+| | **Total** | | **550.00** | **550.00** | | |
+
+- **Check:** 58a 200.00 + 20.00 = 220.00 ✓ · 58b 10,000.00 + 1,000.00 = 11,000.00 = 7,000.00 + 700.00 + 3,300.00 ✓ · 58c 10,450.00 + 6,000.00 + 500.00 + 50.00 = 17,000.00 = 10,000.00 + 400.00 + 6,600.00 ✓ · 58d 500.00 + 50.00 = 550.00 ✓
+- **The same coding** applies to the other adjustment documents of the Approved entries: GP-044c (line 1 GST-ADJ, tax = the unbilled GST; line 2 GST-ADJ), GP-044d (lines 1 and 2), GP-045b (lines 4 and 6, an increase), GP-057b (lines 1 and 2). Lines without a taxable code (uncoded contras, GST-free credit note lines) are unchanged.
+- **Tax/BAS (accruals):** 58a (Jan 2027) 1B +20.00, G1 and 1A unchanged (GP-029). 58b (Dec 2026) 1B +1,000.00. 58c (Dec 2026) 1B +50.00. 58d (Dec 2026) 1A +50.00. G1 is unchanged by every GP-058 table; the worksheet carries the GST-inclusive amounts at G18 (decreases) / G7 (increases). 1A − 1B equals the `net` figures of the Approved entries in every case. BAS preparation (T-0218) moves nothing for these lines. **Same BAS period** (e.g. a quarterly lodger: 58b and 58c fall in Oct–Dec 2026 with GP-040a): the Approved tables (GST) apply. **Cash basis:** the Approved tables apply.

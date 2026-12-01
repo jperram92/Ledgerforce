@@ -1,0 +1,145 @@
+/* Setup wizard (T-0091) in the Timeline direction (DL-0070): a numbered list of steps drawn with
+   lines, the open step marked with the "your turn" teal edge, no shadows, radius 2px.
+   Requires tokens.css, timeline.css, shell.css and admin.css first. */
+
+.wizard-sum {
+  font-weight: 600;
+}
+.wizard-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+  max-width: 70ch;
+}
+.wizard-steps > li {
+  padding: var(--s3) 0 var(--s3) var(--s3);
+  border-left: 4px solid var(--line-2);
+  border-bottom: 1px solid var(--line);
+}
+.wizard-steps > li[data-state='done'] {
+  border-left-color: var(--ink);
+}
+.wizard-steps > li[data-state='open'] {
+  border-left-color: var(--now);
+  background: var(--now-soft);
+}
+.wizard-steps > li[data-state='locked'] {
+  border-left-style: dashed;
+}
+.wizard-steps h3 {
+  font-size: 17px;
+  font-weight: 800;
+  margin-bottom: var(--s1);
+}
+.wizard-steps .word {
+  white-space: normal;
+}
+.wizard-steps .word[data-status='locked'] {
+  border-style: dashed;
+}
+.wizard-steps .word[data-status='open'] {
+  border-style: solid;
+  border-color: var(--now);
+}
+.wizard-steps .admin-note {
+  margin: var(--s1) 0;
+}
+.wizard-missing {
+  margin: var(--s2) 0;
+}
+.wizard-missing p {
+  font-weight: 600;
+}
+.wizard-missing ul,
+.wizard-actions .refusal ul {
+  margin: var(--s1) 0 0;
+  padding-left: var(--s4);
+}
+.wizard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  align-items: center;
+  margin-top: var(--s3);
+}
+.wizard-actions .admin-form {
+  margin-top: 0;
+  flex-basis: 100%;
+}
+.wizard-actions .refusal {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+
+/* Posting-profile matrix (T-0188, mockup 08): party rows × product columns. Each cell says its
+   state in a word (Default, Override, Gap); the lines repeat it: an override has a solid ink
+   edge, a gap a dashed one (never colour alone, DL-0070). The table scrolls sideways inside its
+   own focusable region, so the page never does. */
+.mx-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.mx-wrap:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.mx {
+  border-collapse: collapse;
+  font-size: 14px;
+  min-width: 100%;
+}
+.mx th,
+.mx td {
+  border-bottom: 1px solid var(--line);
+  padding: var(--s2);
+  text-align: left;
+  vertical-align: top;
+  min-width: 9rem;
+}
+.mx thead th {
+  border-bottom: 2px solid var(--ink);
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.mx tbody th {
+  font-weight: 600;
+}
+.mx-sec {
+  display: block;
+  font-weight: 400;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.mx-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s1) var(--s2);
+  border-left: 2px solid var(--line);
+}
+.mx-cell[data-state='override'] {
+  border-left: 4px solid var(--ink);
+}
+.mx-cell[data-state='gap'] {
+  border: 1px dashed var(--ink);
+  border-left: 4px dashed var(--ink);
+}
+.mx-word {
+  font-weight: 600;
+  font-size: 13px;
+}
+.mx-tax,
+.mx-gap {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.mx-cell button {
+  align-self: start;
+  margin-top: var(--s1);
+}
+.mx-fill {
+  border-top: 2px solid var(--ink);
+  padding-top: var(--s3);
+}

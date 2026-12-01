@@ -14,3 +14,13 @@ export const POSTING_OUTBOX = Symbol('POSTING_OUTBOX');
 export const STRIPE_WEBHOOK = Symbol('STRIPE_WEBHOOK');
 /** Document event outbox (write-back snapshots); null makes routes that publish one answer 503. */
 export const DOCUMENT_OUTBOX = Symbol('DOCUMENT_OUTBOX');
+/** Stripe refunds (ADR-0083): the Stripe client; null makes `method: stripe` unavailable. */
+export const STRIPE_REFUNDS = Symbol('STRIPE_REFUNDS');
+/** Mailgun inbound webhook (ADR-0099); null makes POST /webhooks/mailgun/messages.mime answer 503. */
+export const MAILGUN_INBOUND = Symbol('MAILGUN_INBOUND');
+/** SendGrid Inbound Parse (ADR-0126); null makes POST /webhooks/sendgrid/inbound answer 503. */
+export const SENDGRID_INBOUND = Symbol('SENDGRID_INBOUND');
+/** Bills mailbox OAuth (ADR-0105): install client configuration; null makes the connect routes answer 503. */
+export const MAILBOX_OAUTH = Symbol('MAILBOX_OAUTH');
+/** Bills mailbox connection options (ADR-0111 rule 2): install switch and test hooks; may be null. */
+export const BILLS_MAILBOX = Symbol('BILLS_MAILBOX');

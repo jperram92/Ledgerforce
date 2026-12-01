@@ -108,15 +108,56 @@ After the Owner's first sign-in, setup refuses to reissue.
 
 - **TLS**: terminate TLS in your reverse proxy and forward to `127.0.0.1:${LF_HTTP_PORT}` with the
   `Host` and `X-Forwarded-Proto: https` headers. Use TLS 1.2+ (1.3 preferred).
+- **Client addresses and rate limits** (ADR-0054): the API limits sign-in routes and every
+  write per client address (auth 30, writes 300, webhooks 600 per minute; excess answers 429 with
+  `Retry-After`). It finds the address from `X-Forwarded-For`, trusting `LF_TRUST_PROXY_HOPS`
+  proxies (default `1` = the `web` nginx). If your TLS proxy appends `X-Forwarded-For`, set
+  `LF_TRUST_PROXY_HOPS=2`; otherwise leave `1`. Too low merges every user into the proxy's bucket;
+  too high lets a client choose its own bucket. The API also sends `Cache-Control: no-store`,
+  CSP, `nosniff`, `X-Frame-Options: DENY` and, for an https `LF_PUBLIC_URL`, HSTS (one year).
+- **Bills inbox webhook (Mailgun)** (T-0230, RQ-0186): `POST /webhooks/mailgun/messages.mime`
+  takes unauthenticated uploads up to 26 MiB, so it takes at most 4 uploads at once and **1 per
+  client address** (a second one answers 503 `inbound_busy` + `Retry-After`; Mailgun retries).
+  An upload must send its first byte within 3 s and average at least 64 KiB/s from 5 s on, or it
+  is cut off with 408 (`first_byte_timeout` / `upload_too_slow`). The per-address rule uses the
+  same address as the rate limits above, so `LF_TRUST_PROXY_HOPS` must be right: too low and every
+  delivery shares the proxy's address and waits its turn. These limits make an attack from one
+  address harmless but not one from many addresses. Two optional measures close that gap:
+  - **Allow only Mailgun** to reach that path in your TLS proxy (Mailgun publishes the addresses
+    it sends webhooks from; keep the list current). Other clients then never take a slot.
+  - **Alert on busy answers**: in the `web` (nginx) access log, alert when 503 or 408 answers on
+    `/webhooks/mailgun/messages.mime` persist for more than about 15 minutes. Mailgun keeps
+    retrying for about 8 hours and then drops the message, so a sustained alert means supplier
+    bills are at risk; check the client addresses in the log and block or allow-list.
+- **Bills mailbox (IMAP)** (T-0237, ADR-0111): the API's "Test connection" and the worker's
+  poller connect to a company's mail server only on port 993 and only at public addresses (a
+  name that resolves to a private, loopback or reserved address is refused like a name that does
+  not exist). `LF_MAILBOX_ALLOW_PRIVATE_HOSTS=true` (set it for both `api` and `worker`) lifts the
+  address check so an on-premises mail server works. **Use it only on a single-tenant or
+  self-hosted install**: on an install shared by several organisations it lets every one of them
+  reach your internal network on port 993. Test connection is limited to 2 at once per API
+  process, 1 per company, and 6 Tests and 6 mailbox saves per company per minute (429 beyond).
+- **Stripe key: every worker or none** (T-0277, security review r15 I-1): if you use Stripe
+  refunds, give the Stripe secret key (environment variable `LF_STRIPE_SECRET_KEY`; the bundled
+  compose file does not set it) to the `api` and to **every** `worker` you run, or to none of
+  them. Do not
+  run a mix. An approved refund whose send failed at approval is retried by whichever worker
+  picks it up; a worker without the key sends nothing and opens a Sync issue
+  (`STRIPE_NOT_CONFIGURED`) that a person must retry once a worker has the key, within 23 hours
+  of the approval, or cancel. This fails safe (nothing is sent twice or without approval) but
+  turns an automatic retry into manual work. A worker without the key logs a warning at start.
 - **Reachability**: the api container must reach `LF_PUBLIC_URL` (it fetches the OIDC discovery
   document from it). With public DNS this works through your reverse proxy; check with
   `docker compose … exec api node -e "fetch(process.env.LF_PUBLIC_URL+'/realms/ledgerforce').then(r=>console.log(r.status))"`.
 - **Not public**: the database, Keycloak and the API are reachable only inside the compose
   network. The web service returns 404 for Keycloak's `/admin/` and `/realms/master/`. To use the
   Keycloak admin console, publish it temporarily on loopback and use an SSH tunnel.
-- **Backups**: back up the `pgdata` volume (both databases) and `infra/compose/secrets/`; test
-  restores. Point-in-time recovery and encrypted off-site backups are your responsibility on a
-  single server (design §6.9 targets apply to hosted).
+- **Backups**: the `backup` service writes a nightly encrypted backup of the LedgerForce database
+  to the `backups` volume (T-0143). Copy that volume and `infra/compose/secrets/backup_keyring`
+  off the host, and run the restore drill quarterly: see [backup-restore.md](backup-restore.md).
+  The Keycloak database is not in it; back it up with the `pgdata` volume or `pg_dump keycloak`.
+  Point-in-time recovery is not part of the single-server install (design §6.9 targets apply to
+  hosted; T-0228).
 - **Updates**: pull the new version, then `up -d --build`. Setup applies new migrations before
   the new api and worker start. Migrations are forward-only.
 - **Hardening in the stack**: every service has `no-new-privileges`; app containers drop all Linux

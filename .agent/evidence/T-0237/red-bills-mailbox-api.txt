@@ -1,0 +1,302 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35551
+ ❯ |api-db| apps/api/src/ap/bills-mailbox.db.test.ts (14 tests | 14 failed) 1048ms
+     × SS-PLAT-206 an empty company: no mailbox, no address, what is configured 32ms
+     × SS-PLAT-206 saving needs settings.setup.manage, a fresh step-up, an Idempotency-Key and valid input 17ms
+     × SS-PLAT-206 saves at port 993, never returns or audits the password, and a repeat replays 4ms
+     × SS-PLAT-206 a changed password supersedes the active mailbox; the sealed secret opens to the new one 4ms
+     × SS-PLAT-206 the settings list every mailbox newest first, without any secret 3ms
+     × SS-PLAT-207 needs settings.setup.manage and an Idempotency-Key, not a step-up 4ms
+     × SS-PLAT-207 tests the active password mailbox read-only at the checked address on 993 5ms
+     × SS-PLAT-207 a wrong password and a missing folder are fixed classes without server text 9ms
+     × SS-PLAT-207 a host that resolves into the private network is host_not_allowed and nothing connects; the install switch allows it 6ms
+     × SS-PLAT-207 an OAuth mailbox refreshes, keeps a rotated refresh token and signs in at the provider host 12ms
+     × SS-PLAT-207 without an active mailbox it is 404 NO_MAILBOX 11ms
+     × SS-PLAT-208 creating needs settings.setup.manage, a fresh step-up and an Idempotency-Key 10ms
+     × SS-PLAT-208 creates the first address; a repeat is a replay; the manager sees it in full, a reader masked 3ms
+     × SS-PLAT-208 rotating replaces it: the old address stops routing, the new one routes; audited without the token 11ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 14 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-206: read the settings and save a password mailbox > SS-PLAT-206 an empty company: no mailbox, no address, what is configured
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:240:22
+    238|   it('SS-PLAT-206 an empty company: no mailbox, no address, what is co…
+    239|     const r = await view('accountant');
+    240|     expect(r.status).toBe(200);
+       |                      ^
+    241|     expect(r.json).toEqual({
+    242|       company_id: f.companyId,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/14]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-206: read the settings and save a password mailbox > SS-PLAT-206 saving needs settings.setup.manage, a fresh step-up, an Idempotency-Key and valid input
+AssertionError: expected 404 to be 401 // Object.is equality
+
+- Expected
++ Received
+
+- 401
++ 404
+
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:260:26
+    258|   it('SS-PLAT-206 saving needs settings.setup.manage, a fresh step-up,…
+    259|     const stale = await save();
+    260|     expect(stale.status).toBe(401);
+       |                          ^
+    261|     expect(stale.json).toEqual({ error: 'step_up_required', max_age: 3…
+    262|     const reader = await save({}, 'accountant');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/14]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-206: read the settings and save a password mailbox > SS-PLAT-206 saves at port 993, never returns or audits the password, and a repeat replays
+AssertionError: expected 404 to be 201 // Object.is equality
+
+- Expected
++ Received
+
+- 201
++ 404
+
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:294:22
+    292|   it('SS-PLAT-206 saves at port 993, never returns or audits the passw…
+    293|     const r = await save({ folder: 'Bills' });
+    294|     expect(r.status).toBe(201);
+       |                      ^
+    295|     expect(r.text).not.toContain(PASSWORD);
+    296|     const body = r.json as { mailbox: { id: string }; replayed: boolea…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/14]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-206: read the settings and save a password mailbox > SS-PLAT-206 a changed password supersedes the active mailbox; the sealed secret opens to the new one
+AssertionError: expected 404 to be 201 // Object.is equality
+
+- Expected
++ Received
+
+- 201
++ 404
+
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:334:22
+    332|   it('SS-PLAT-206 a changed password supersedes the active mailbox; th…
+    333|     const r = await save({ folder: 'INBOX', password: PASSWORD_2 });
+    334|     expect(r.status).toBe(201);
+       |                      ^
+    335|     const id = (r.json as { mailbox: { id: string } }).mailbox.id;
+    336|     const rows = await mailboxRows();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/14]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-206: read the settings and save a password mailbox > SS-PLAT-206 the settings list every mailbox newest first, without any secret
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:368:22
+    366|   it('SS-PLAT-206 the settings list every mailbox newest first, withou…
+    367|     const r = await view('accountant');
+    368|     expect(r.status).toBe(200);
+       |                      ^
+    369|     for (const secret of [PASSWORD, PASSWORD_2]) expect(r.text).not.to…
+    370|     expect(r.text).not.toMatch(/password_|ciphertext|wrapped/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/14]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-207: Test connection > SS-PLAT-207 needs settings.setup.manage and an Idempotency-Key, not a step-up
+AssertionError: expected 404 to be 403 // Object.is equality
+
+- Expected
++ Received
+
+- 403
++ 404
+
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:383:27
+    381|   it('SS-PLAT-207 needs settings.setup.manage and an Idempotency-Key, …
+    382|     const reader = await test(api, 'accountant');
+    383|     expect(reader.status).toBe(403);
+       |                           ^
+    384|     const noKey = await call(api, 'POST', `${BASE}/test`, 'fa', { comp…
+    385|     expect(noKey.status).toBe(400);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/14]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-207: Test connection > SS-PLAT-207 tests the active password mailbox read-only at the checked address on 993
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:394:22
+    392|     imap.commands.length = 0;
+    393|     const r = await test();
+    394|     expect(r.status).toBe(200);
+       |                      ^
+    395|     const active = before.find((m) => m.status === 'active');
+    396|     expect(r.json).toEqual({ mailbox_id: active?.id, result: 'ok' });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/14]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-207: Test connection > SS-PLAT-207 a wrong password and a missing folder are fixed classes without server text
+AssertionError: expected 404 to be 201 // Object.is equality
+
+- Expected
++ Received
+
+- 201
++ 404
+
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:411:65
+    409|   it('SS-PLAT-207 a wrong password and a missing folder are fixed clas…
+    410|     await stepUp('fa');
+    411|     expect((await save({ password: 'wrong-password' })).status).toBe(2…
+       |                                                                 ^
+    412|     const auth = await test();
+    413|     expect(auth.json).toMatchObject({ result: 'auth_failed' });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/14]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-207: Test connection > SS-PLAT-207 a host that resolves into the private network is host_not_allowed and nothing connects; the install switch allows it
+AssertionError: expected 404 to be 201 // Object.is equality
+
+- Expected
++ Received
+
+- 201
++ 404
+
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:422:71
+    420|
+    421|   it('SS-PLAT-207 a host that resolves into the private network is hos…
+    422|     expect((await save({ host: 'intranet.harbour.example' })).status).…
+       |                                                                       ^
+    423|     transportCalls.length = 0;
+    424|     const refused = await test();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/14]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-207: Test connection > SS-PLAT-207 an OAuth mailbox refreshes, keeps a rotated refresh token and signs in at the provider host
+AssertionError: expected { …(3) } to match object { result: 'ok' }
+(3 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "result": "ok",
++   "error": "Not Found",
++   "message": "Cannot POST /setup/bills-mailbox/test",
++   "statusCode": 404,
+  }
+
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:457:20
+    455|     outlook.commands.length = 0;
+    456|     const r = await test();
+    457|     expect(r.json).toMatchObject({ result: 'ok' });
+       |                    ^
+    458|     expect(r.text).not.toContain(MS_ACCESS);
+    459|     expect(transportCalls).toEqual([
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/14]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-207: Test connection > SS-PLAT-207 without an active mailbox it is 404 NO_MAILBOX
+AssertionError: expected { …(3) } to match object { error: 'NO_MAILBOX' }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "error": "NO_MAILBOX",
++   "error": "Not Found",
+  }
+
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:492:20
+    490|     const r = await test();
+    491|     expect(r.status).toBe(404);
+    492|     expect(r.json).toMatchObject({ error: 'NO_MAILBOX' });
+       |                    ^
+    493|   });
+    494| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/14]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-208: show and rotate the inbound address > SS-PLAT-208 creating needs settings.setup.manage, a fresh step-up and an Idempotency-Key
+AssertionError: expected 404 to be 401 // Object.is equality
+
+- Expected
++ Received
+
+- 401
++ 404
+
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:503:26
+    501|     await login('fa', 30);
+    502|     const stale = await rotate(null);
+    503|     expect(stale.status).toBe(401);
+       |                          ^
+    504|     expect(stale.json).toEqual({ error: 'step_up_required', max_age: 3…
+    505|     const reader = await rotate(null, 'accountant');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/14]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-208: show and rotate the inbound address > SS-PLAT-208 creates the first address; a repeat is a replay; the manager sees it in full, a reader masked
+AssertionError: expected 404 to be 201 // Object.is equality
+
+- Expected
++ Received
+
+- 201
++ 404
+
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:523:22
+    521|   it('SS-PLAT-208 creates the first address; a repeat is a replay; the…
+    522|     const r = await rotate(null);
+    523|     expect(r.status).toBe(201);
+       |                      ^
+    524|     const a = (r.json as { inbound_address: { id: string; address: str…
+    525|       .inbound_address;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/14]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-208: show and rotate the inbound address > SS-PLAT-208 rotating replaces it: the old address stops routing, the new one routes; audited without the token
+AssertionError: expected 406 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 406
+
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:548:43
+    546|
+    547|   it('SS-PLAT-208 rotating replaces it: the old address stops routing,…
+    548|     expect((await inbound(first)).status).toBe(200);
+       |                                           ^
+    549|     const r = await rotate(firstId);
+    550|     expect(r.status).toBe(201);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/14]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  14 failed (14)
+   Start at  19:08:52
+   Duration  5.56s (transform 2.22s, setup 0ms, import 3.53s, tests 1.05s, environment 0ms)
+

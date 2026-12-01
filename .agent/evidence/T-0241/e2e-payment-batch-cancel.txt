@@ -1,0 +1,10 @@
+
+Running 5 tests using 2 workers
+
+  ✓  2 [chromium] › tests/e2e/web/payment-batch-cancel.spec.ts:316:1 › SS-UC06-15 a released batch offers no Cancel; a Finance Admin sees no Cancel [T-0241] (3.2s)
+  ✓  3 [chromium] › tests/e2e/web/payment-batch-cancel.spec.ts:332:1 › SS-UC06-15 a refusal from the API is explained in place [T-0241] (1.5s)
+  ✓  1 [chromium] › tests/e2e/web/payment-batch-cancel.spec.ts:244:3 › SS-UC06-15 the payment batch screen offers Cancel for an unreleased batch @ 1440 [T-0241] (6.5s)
+  ✓  4 [chromium] › tests/e2e/web/payment-batch-cancel.spec.ts:244:3 › SS-UC06-15 the payment batch screen offers Cancel for an unreleased batch @ 390 [T-0241] (4.7s)
+  ✓  5 [chromium] › tests/e2e/web/payment-batch-cancel.spec.ts:303:1 › SS-UC06-15 the AP Clerk who built a draft batch cancels it [T-0241] (1.2s)
+
+  5 passed (14.3s)

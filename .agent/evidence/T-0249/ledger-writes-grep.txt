@@ -1,0 +1,3 @@
+T-0249 — no direct ledger writes outside packages/ledger (2026-11-29)
+Command: grep -nE "(insertInto|updateTable|deleteFrom)\('app\.(journal_entry|journal_line|account_balance|subledger_entry|allocation)'|INSERT INTO app\.(journal|account_balance|subledger|allocation)" packages/modules/ar/src/single-supply-final.ts
+Result: no match (grep exit 1). Both GP-022 entries go through post(); the 22b allocation through allocate() (packages/ledger).

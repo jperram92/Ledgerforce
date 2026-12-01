@@ -12,6 +12,10 @@ import {
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
+import {
+  countFailingSecurityNotices,
+  countUnacknowledgedNoRecipientSecurityNotices,
+} from '@ledgerforce/email';
 import type { Request, Response } from 'express';
 import { DEFAULT_STEP_UP_MAX_AGE_SECONDS, isValidMaxAge } from '../authz/mfa.ts';
 import { loadRoles } from '../authz/authz.ts';
@@ -37,12 +41,26 @@ export class AuthController {
     @Inject(OIDC_SERVICE) private readonly oidc: OidcService | null,
   ) {}
 
-  /** Who am I: read under RLS, so it can only ever return the session's own tenant and user. */
+  /**
+   * Who am I: read under RLS, so it can only ever return the session's own tenant and user.
+   * `attention` (T-0220, ADR-0127): what the shell should put in front of this user, only when
+   * there is something — the tenant's failing security notices for holders of
+   * security_notices.read (effective permissions, so a token without the scope gets nothing),
+   * and the no-recipient notices nobody has acknowledged yet (T-0289, ADR-0129), each only when
+   * above zero.
+   * The shell already asks this on every page, so the alert costs no extra request.
+   */
   @Get('me')
   @AnyMember()
-  async me(
-    @Req() req: Request,
-  ): Promise<{ tenant_id: string; user_id: string; display_name: string }> {
+  async me(@Req() req: Request): Promise<{
+    tenant_id: string;
+    user_id: string;
+    display_name: string;
+    attention?: {
+      failed_security_notices?: number;
+      unacknowledged_no_recipient_security_notices?: number;
+    };
+  }> {
     const p = principalOf(req);
     if (!p) throw new UnauthorizedException({ error: 'unauthenticated' });
     const user = await this.tx
@@ -51,7 +69,20 @@ export class AuthController {
       .select(['id', 'display_name'])
       .where('id', '=', p.userId)
       .executeTakeFirstOrThrow();
-    return { tenant_id: p.tenantId, user_id: user.id, display_name: user.display_name };
+    const me = { tenant_id: p.tenantId, user_id: user.id, display_name: user.display_name };
+    if (!scope().access.permissions.has('security_notices.read')) return me;
+    const failing = await countFailingSecurityNotices(this.tx.get());
+    const unacknowledged = await countUnacknowledgedNoRecipientSecurityNotices(this.tx.get());
+    if (failing <= 0 && unacknowledged <= 0) return me;
+    return {
+      ...me,
+      attention: {
+        ...(failing > 0 ? { failed_security_notices: failing } : {}),
+        ...(unacknowledged > 0
+          ? { unacknowledged_no_recipient_security_notices: unacknowledged }
+          : {}),
+      },
+    };
   }
 
   /**

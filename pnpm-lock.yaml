@@ -74,12 +74,21 @@ importers:
       '@ledgerforce/ar':
         specifier: workspace:*
         version: link:../../packages/modules/ar
+      '@ledgerforce/bank':
+        specifier: workspace:*
+        version: link:../../packages/modules/bank
       '@ledgerforce/connector-stripe':
         specifier: workspace:*
         version: link:../../packages/connectors/stripe
       '@ledgerforce/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@ledgerforce/documents':
+        specifier: workspace:*
+        version: link:../../packages/modules/documents
+      '@ledgerforce/email':
+        specifier: workspace:*
+        version: link:../../packages/modules/email
       '@ledgerforce/gl':
         specifier: workspace:*
         version: link:../../packages/modules/gl
@@ -95,6 +104,9 @@ importers:
       '@ledgerforce/parties':
         specifier: workspace:*
         version: link:../../packages/modules/parties
+      '@ledgerforce/products':
+        specifier: workspace:*
+        version: link:../../packages/modules/products
       '@ledgerforce/reporting':
         specifier: workspace:*
         version: link:../../packages/modules/reporting
@@ -104,6 +116,9 @@ importers:
       '@ledgerforce/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@ledgerforce/tax':
+        specifier: workspace:*
+        version: link:../../packages/modules/tax
       '@nestjs/common':
         specifier: 12.1.2
         version: 12.1.2(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -132,15 +147,6 @@ importers:
         specifier: 7.8.2
         version: 7.8.2
     devDependencies:
-      '@ledgerforce/bank':
-        specifier: workspace:*
-        version: link:../../packages/modules/bank
-      '@ledgerforce/products':
-        specifier: workspace:*
-        version: link:../../packages/modules/products
-      '@ledgerforce/tax':
-        specifier: workspace:*
-        version: link:../../packages/modules/tax
       '@nestjs/testing':
         specifier: 12.1.2
         version: 12.1.2(@nestjs/common@12.1.2(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.1.2)(@nestjs/platform-express@12.1.2)
@@ -220,12 +226,33 @@ importers:
 
   apps/worker:
     dependencies:
+      '@ledgerforce/ap':
+        specifier: workspace:*
+        version: link:../../packages/modules/ap
+      '@ledgerforce/ar':
+        specifier: workspace:*
+        version: link:../../packages/modules/ar
+      '@ledgerforce/connector-stripe':
+        specifier: workspace:*
+        version: link:../../packages/connectors/stripe
       '@ledgerforce/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@ledgerforce/documents':
+        specifier: workspace:*
+        version: link:../../packages/modules/documents
+      '@ledgerforce/email':
+        specifier: workspace:*
+        version: link:../../packages/modules/email
+      '@ledgerforce/ledger':
+        specifier: workspace:*
+        version: link:../../packages/ledger
       '@ledgerforce/outbox':
         specifier: workspace:*
         version: link:../../packages/outbox
+      '@ledgerforce/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       kysely:
         specifier: 0.29.7
         version: 0.29.7
@@ -239,15 +266,9 @@ importers:
       '@ledgerforce/connector-salesforce':
         specifier: workspace:*
         version: link:../../packages/connectors/salesforce
-      '@ledgerforce/ledger':
-        specifier: workspace:*
-        version: link:../../packages/ledger
       '@ledgerforce/parties':
         specifier: workspace:*
         version: link:../../packages/modules/parties
-      '@ledgerforce/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@types/node':
         specifier: 22.20.5
         version: 22.20.5
@@ -528,6 +549,9 @@ importers:
       '@types/node':
         specifier: 22.20.5
         version: 22.20.5
+      fast-check:
+        specifier: 4.10.2
+        version: 4.10.2
       vitest:
         specifier: 4.1.12
         version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@22.20.5)(@vitest/coverage-v8@4.1.12)(jsdom@30.1.2)(vite@8.3.5(@types/node@22.20.5)(yaml@2.9.1))
@@ -571,6 +595,12 @@ importers:
 
   packages/modules/documents:
     dependencies:
+      '@ledgerforce/ar':
+        specifier: workspace:*
+        version: link:../ar
+      '@ledgerforce/bank':
+        specifier: workspace:*
+        version: link:../bank
       '@ledgerforce/db':
         specifier: workspace:*
         version: link:../../db
@@ -584,9 +614,6 @@ importers:
         specifier: 1.63.0
         version: 1.63.0
     devDependencies:
-      '@ledgerforce/ar':
-        specifier: workspace:*
-        version: link:../ar
       '@ledgerforce/gl':
         specifier: workspace:*
         version: link:../gl
@@ -630,15 +657,24 @@ importers:
       '@ledgerforce/ar':
         specifier: workspace:*
         version: link:../ar
+      '@ledgerforce/bank':
+        specifier: workspace:*
+        version: link:../bank
       '@ledgerforce/gl':
         specifier: workspace:*
         version: link:../gl
       '@ledgerforce/ledger':
         specifier: workspace:*
         version: link:../../ledger
+      '@ledgerforce/parties':
+        specifier: workspace:*
+        version: link:../parties
       '@ledgerforce/products':
         specifier: workspace:*
         version: link:../products
+      '@ledgerforce/shared':
+        specifier: workspace:*
+        version: link:../../shared
       '@ledgerforce/tax':
         specifier: workspace:*
         version: link:../tax
@@ -770,18 +806,30 @@ importers:
 
   packages/modules/setup:
     dependencies:
+      '@ledgerforce/ar':
+        specifier: workspace:*
+        version: link:../ar
       '@ledgerforce/bank':
         specifier: workspace:*
         version: link:../bank
       '@ledgerforce/db':
         specifier: workspace:*
         version: link:../../db
+      '@ledgerforce/gl':
+        specifier: workspace:*
+        version: link:../gl
       '@ledgerforce/ledger':
         specifier: workspace:*
         version: link:../../ledger
+      '@ledgerforce/products':
+        specifier: workspace:*
+        version: link:../products
       '@ledgerforce/shared':
         specifier: workspace:*
         version: link:../../shared
+      '@ledgerforce/tax':
+        specifier: workspace:*
+        version: link:../tax
       decimal.js:
         specifier: 10.6.0
         version: 10.6.0
@@ -789,15 +837,21 @@ importers:
         specifier: 0.29.7
         version: 0.29.7
     devDependencies:
-      '@ledgerforce/ar':
+      '@ledgerforce/connector-salesforce':
         specifier: workspace:*
-        version: link:../ar
-      '@ledgerforce/gl':
+        version: link:../../connectors/salesforce
+      '@ledgerforce/documents':
         specifier: workspace:*
-        version: link:../gl
+        version: link:../documents
+      '@ledgerforce/parties':
+        specifier: workspace:*
+        version: link:../parties
       '@types/node':
         specifier: 22.20.5
         version: 22.20.5
+      fast-check:
+        specifier: 4.10.2
+        version: 4.10.2
       vitest:
         specifier: 4.1.12
         version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@22.20.5)(@vitest/coverage-v8@4.1.12)(jsdom@30.1.2)(vite@8.3.5(@types/node@22.20.5)(yaml@2.9.1))

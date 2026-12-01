@@ -1,0 +1,134 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-T0251
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42653
+ ❯ |db| packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts (9 tests | 9 failed) 1433ms
+     × SS-PLAT-218 host_refused_at exists, lf_app may set it, it excludes a last_error class, last_error still refuses the text, and another tenant cannot touch it 43ms
+     × SS-PLAT-219 a stored 10.20.30.40:993 is refused before any lookup or connection and shown as host_not_allowed 34ms
+     × SS-PLAT-219 a stored 127.0.0.1:993 is refused before any lookup or connection and shown as host_not_allowed 32ms
+     × SS-PLAT-219 a stored localhost:993 is refused before any lookup or connection and shown as host_not_allowed 36ms
+     × SS-PLAT-219 a stored 93.184.215.14:143 is refused before any lookup or connection and shown as host_not_allowed 28ms
+     × SS-PLAT-219 the next poll that gets through (install switch on) clears host_not_allowed 23ms
+     × SS-PLAT-219 a later different failure replaces host_not_allowed 20ms
+     × SS-PLAT-220 internal and missing names are both recorded and shown as connect_failed; nothing connects 50ms
+     × SS-PLAT-220 a name with only public addresses polls as before, pinned to the checked address 29ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts > SS-PLAT-218: migration 0090 records a refused host in its own column > SS-PLAT-218 host_refused_at exists, lf_app may set it, it excludes a last_error class, last_error still refuses the text, and another tenant cannot touch it
+AssertionError: expected [] to deeply equal [ { …(2) } ]
+
+- Expected
++ Received
+
+- [
+-   {
+-     "data_type": "timestamp with time zone",
+-     "is_nullable": "YES",
+-   },
+- ]
++ []
+
+ ❯ packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts:129:22
+    127|           AND column_name = 'host_refused_at'`,
+    128|     );
+    129|     expect(col.rows).toEqual([{ data_type: 'timestamp with time zone',…
+       |                      ^
+    130|     const grant = await f.admin.query<{ ok: boolean }>(
+    131|       `SELECT has_column_privilege('lf_app', 'app.bill_inbox_mailbox',…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  |db| packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts > SS-PLAT-219: the poller stores a refused host as host_not_allowed > SS-PLAT-219 a stored 10.20.30.40:993 is refused before any lookup or connection and shown as host_not_allowed
+ FAIL  |db| packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts > SS-PLAT-219: the poller stores a refused host as host_not_allowed > SS-PLAT-219 a stored 127.0.0.1:993 is refused before any lookup or connection and shown as host_not_allowed
+ FAIL  |db| packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts > SS-PLAT-219: the poller stores a refused host as host_not_allowed > SS-PLAT-219 a stored localhost:993 is refused before any lookup or connection and shown as host_not_allowed
+ FAIL  |db| packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts > SS-PLAT-219: the poller stores a refused host as host_not_allowed > SS-PLAT-219 a stored 93.184.215.14:143 is refused before any lookup or connection and shown as host_not_allowed
+AssertionError: expected { …(7) } to match object { status: 'failed', …(2) }
+(4 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "error": "host_not_allowed",
++   "error": "connect_failed",
+    "ingested": 0,
+    "status": "failed",
+  }
+
+ ❯ packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts:198:17
+    196|       const { deps, probe } = guarded({});
+    197|       const r = await poll(deps, id);
+    198|       expect(r).toMatchObject({ status: 'failed', error: 'host_not_all…
+       |                 ^
+    199|       expect(probe).toEqual({ lookups: [], connects: [] });
+    200|       const row = await stored(id);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  |db| packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts > SS-PLAT-219: the poller stores a refused host as host_not_allowed > SS-PLAT-219 the next poll that gets through (install switch on) clears host_not_allowed
+AssertionError: expected 'connect_failed' to be 'host_not_allowed' // Object.is equality
+
+Expected: "host_not_allowed"
+Received: "connect_failed"
+
+ ❯ packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts:209:55
+    207|   it('SS-PLAT-219 the next poll that gets through (install switch on) …
+    208|     const id = await mailbox('10.20.30.41');
+    209|     expect((await poll(guarded({}).deps, id))?.error).toBe('host_not_a…
+       |                                                       ^
+    210|     const s = server();
+    211|     const { deps, probe } = guarded({}, { allowPrivate: true, server: …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  |db| packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts > SS-PLAT-219: the poller stores a refused host as host_not_allowed > SS-PLAT-219 a later different failure replaces host_not_allowed
+AssertionError: expected 'connect_failed' to be 'host_not_allowed' // Object.is equality
+
+Expected: "host_not_allowed"
+Received: "connect_failed"
+
+ ❯ packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts:221:55
+    219|   it('SS-PLAT-219 a later different failure replaces host_not_allowed'…
+    220|     const id = await mailbox('10.20.30.42');
+    221|     expect((await poll(guarded({}).deps, id))?.error).toBe('host_not_a…
+       |                                                       ^
+    222|     // Install switch on, but nothing answers: connect_failed, and the…
+    223|     const r = await poll(guarded({}, { allowPrivate: true }).deps, id);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  |db| packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts > SS-PLAT-220: a name resolving to a non-public address answers like a missing name > SS-PLAT-220 internal and missing names are both recorded and shown as connect_failed; nothing connects
+error: column "host_refused_at" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ stored packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts:112:5
+    110| const stored = async (id: string) =>
+    111|   (
+    112|     await f.admin.query<{ last_error: string | null; host_refused_at: …
+       |     ^
+    113|       'SELECT last_error, host_refused_at, last_uid::text FROM app.bil…
+    114|       [id],
+ ❯ packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts:243:14
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  |db| packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts > SS-PLAT-220: a name resolving to a non-public address answers like a missing name > SS-PLAT-220 a name with only public addresses polls as before, pinned to the checked address
+error: column "host_refused_at" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ stored packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts:112:5
+    110| const stored = async (id: string) =>
+    111|   (
+    112|     await f.admin.query<{ last_error: string | null; host_refused_at: …
+       |     ^
+    113|       'SELECT last_error, host_refused_at, last_uid::text FROM app.bil…
+    114|       [id],
+ ❯ packages/modules/ap/src/inbox-mailbox-host-refused.db.test.ts:257:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  9 failed (9)
+   Start at  01:11:29
+   Duration  2.85s (transform 376ms, setup 0ms, import 587ms, tests 1.43s, environment 0ms)
+

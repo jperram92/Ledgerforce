@@ -1,0 +1,28 @@
+
+Running 24 tests using 2 workers
+
+[1/24] [chromium] › tests/e2e/web/bills-inbox.spec.ts:469:1 › T-0136: an Approver sees the inbox and the PDFs but cannot code a bill
+[2/24] [chromium] › tests/e2e/web/bills-inbox.spec.ts:356:3 › SS-UC05-09: Emailed bill coded into a draft from the inbox @ 1440 [T-0136]
+[3/24] [chromium] › tests/e2e/web/bills-inbox.spec.ts:484:1 › T-0136: a user without ap.read is told so, and nothing is listed
+[4/24] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:298:3 › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 1440 [T-0237]
+[5/24] [chromium] › tests/e2e/web/bills-inbox.spec.ts:356:3 › SS-UC05-09: Emailed bill coded into a draft from the inbox @ 390 [T-0136]
+[6/24] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:375:3 › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 1440 [T-0237]
+[7/24] [chromium] › tests/e2e/web/bills-inbox.spec.ts:441:1 › T-0136: a refused coding explains why and keeps the form
+[8/24] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:298:3 › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 390 [T-0237]
+[9/24] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:375:3 › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 390 [T-0237]
+[10/24] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:428:3 › SS-PLAT-209: an Accountant sees the bills mailbox read-only with the address masked @ 1440 [T-0237]
+[11/24] [chromium] › tests/e2e/web/shell.spec.ts:145:3 › SS-PLAT-52 sign-in and session handling › SS-PLAT-52: a visitor without a session signs in through the tenant login URL [T-0081]
+[12/24] [chromium] › tests/e2e/web/shell.spec.ts:179:5 › SS-PLAT-52 sign-in and session handling › SS-PLAT-52: sign-in page @ 390 light [T-0081]
+[13/24] [chromium] › tests/e2e/web/shell.spec.ts:179:5 › SS-PLAT-52 sign-in and session handling › SS-PLAT-52: sign-in page @ 390 dark [T-0081]
+[14/24] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:428:3 › SS-PLAT-209: an Accountant sees the bills mailbox read-only with the address masked @ 390 [T-0237]
+[15/24] [chromium] › tests/e2e/web/shell.spec.ts:191:3 › SS-PLAT-52 sign-in and session handling › SS-PLAT-52: sign-out from the user menu by keyboard ends the session [T-0081]
+[16/24] [chromium] › tests/e2e/web/shell.spec.ts:238:7 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: shell home @ 390 light [T-0081]
+[17/24] [chromium] › tests/e2e/web/shell.spec.ts:217:3 › SS-PLAT-52 sign-in and session handling › SS-PLAT-52: a failing session check shows an error with Retry, not a loop [T-0081]
+[18/24] [chromium] › tests/e2e/web/shell.spec.ts:238:7 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: shell home @ 390 dark [T-0081]
+[19/24] [chromium] › tests/e2e/web/shell.spec.ts:238:7 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: shell home @ 1440 light [T-0081]
+[20/24] [chromium] › tests/e2e/web/shell.spec.ts:263:3 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: every section renders its empty state and becomes current [T-0081]
+[21/24] [chromium] › tests/e2e/web/shell.spec.ts:238:7 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: shell home @ 1440 dark [T-0081]
+[22/24] [chromium] › tests/e2e/web/shell.spec.ts:298:3 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: keyboard path: skip link, navigation and focus on the new heading [T-0081]
+[23/24] [chromium] › tests/e2e/web/shell.spec.ts:327:3 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: an unknown path shows not-found inside the shell [T-0081]
+[24/24] [chromium] › tests/e2e/web/shell.spec.ts:342:3 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: user menu at 390 dark stays inside the screen [T-0081]
+  24 passed (39.1s)

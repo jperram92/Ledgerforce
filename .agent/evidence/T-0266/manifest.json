@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0266",
+  "entries": [
+    {
+      "scenario": "SS-UC06-16",
+      "file": ".agent/evidence/T-0266/20261130-013306-tests-db.json",
+      "test": "3 test(s): packages/modules/ap/src/payment-batch-defence.db.test.ts › SS-UC06-16: a cancellation row commits only with its batch cancelled, and blocks release, bank file and confirmation › SS-UC06-16 a cancellation row whose batch is still live at commit is refused; nothing is written | packages/modules/ap/src/payment-batch-defence.db.test.ts › SS-UC06-16: a cancellation row commits only with its batch cancelled, and blocks release, bank file and confirmation › SS-UC06-16 while a cancellation row exists the batch is not released (status or release row) | packages/modules/ap/src/payment-batch-defence.db.test.ts › SS-UC06-16: a cancellation row commits only with its batch cancelled, and blocks release, bank file and confirmation › SS-UC06-16 a released batch that (by a bug) has a cancellation row gets no bank file and no confirmation",
+      "commit": "24f1651df280",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:33:06.689Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-17",
+      "file": ".agent/evidence/T-0266/20261130-013306-tests-db.json",
+      "test": "1 test(s): packages/modules/ap/src/payment-batch-defence.db.test.ts › SS-UC06-17: a payment batch is inserted as draft only › SS-UC06-17 inserting a batch as partially released, released or cancelled is refused; draft is accepted",
+      "commit": "24f1651df280",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:33:06.689Z",
+      "result": "passed"
+    }
+  ]
+}

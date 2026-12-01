@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0275",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-229",
+      "file": ".agent/evidence/T-0275/20261130-084626-tests-db.json",
+      "test": "2 test(s): apps/worker/src/heartbeat.db.test.ts › SS-PLAT-229 the scheduler heartbeat pool survives a terminated connection › SS-PLAT-229 an idle heartbeat connection terminated by the server is logged; the next beat reconnects | apps/worker/src/heartbeat.db.test.ts › SS-PLAT-229 the scheduler heartbeat pool survives a terminated connection › SS-PLAT-229 a heartbeat terminated mid-query fails that query only; the next beat reconnects",
+      "commit": "d91b8a9aef27-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-30T08:46:26.163Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-228",
+      "file": ".agent/evidence/T-0275/20261130-084626-tests-db.json",
+      "test": "5 test(s): packages/db/src/pool-connection-errors.db.test.ts › SS-PLAT-228 a connection the server terminates is logged and replaced, not an uncaught exception › SS-PLAT-228 idle: the pool logs it at warn and the next query runs on a new connection | packages/db/src/pool-connection-errors.db.test.ts › SS-PLAT-228 a connection the server terminates is logged and replaced, not an uncaught exception › SS-PLAT-228 checked out with no query running: logged, the next query on it rejects, release() discards it | packages/db/src/pool-connection-errors.db.test.ts › SS-PLAT-228 a connection the server terminates is logged and replaced, not an uncaught exception › SS-PLAT-228 checked out with a query running: the query rejects with 57P01, the lost socket is logged, nothing is thrown | packages/db/src/pool-connection-errors.db.test.ts › SS-PLAT-228 a connection the server terminates is logged and replaced, not an uncaught exception › SS-PLAT-228 createDb (the worker, the restore drill) logs instead of throwing, idle and checked out | packages/db/src/pool-connection-errors.db.test.ts › SS-PLAT-228 a connection the server terminates is logged and replaced, not an uncaught exception › SS-PLAT-228 in 'log' mode the in-use listener is attached only while a connection is checked out",
+      "commit": "d91b8a9aef27-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-30T08:46:26.163Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-229",
+      "file": ".agent/evidence/T-0275/20261130-084630-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/health/pool-errors.db.test.ts › SS-PLAT-229 the API survives a terminated connection and drains its pool on close › SS-PLAT-229 an idle API connection terminated by the server is logged and /health recovers | apps/api/src/health/pool-errors.db.test.ts › SS-PLAT-229 the API survives a terminated connection and drains its pool on close › SS-PLAT-229 a checked-out API connection terminated with no query running fails its work only | apps/api/src/health/pool-errors.db.test.ts › SS-PLAT-229 the API survives a terminated connection and drains its pool on close › SS-PLAT-229 close() resolves only after the API pool connections are gone",
+      "commit": "d91b8a9aef27-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-30T08:46:30.057Z",
+      "result": "passed"
+    }
+  ]
+}

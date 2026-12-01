@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0247",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-224",
+      "file": ".agent/evidence/T-0247/20261130-012233-tests-db.json",
+      "test": "2 test(s): packages/db/src/pool.db.test.ts › SS-PLAT-224 a pool closed with end() has no open connection left when end() resolves › SS-PLAT-224 every pooled socket is closed by the time end() resolves | packages/db/src/pool.db.test.ts › SS-PLAT-224 a pool closed with end() has no open connection left when end() resolves › SS-PLAT-224 end() with a callback calls it once every socket is closed",
+      "commit": "db69def4ed2b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:22:33.759Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-225",
+      "file": ".agent/evidence/T-0247/20261130-012233-tests-db.json",
+      "test": "3 test(s): packages/db/src/pool.db.test.ts › SS-PLAT-225 a connection the server terminates while end() closes it is not an unhandled error › SS-PLAT-225 a 57P01 on a connection being closed by end() does not throw and end() still resolves | packages/db/src/pool.db.test.ts › SS-PLAT-225 a connection the server terminates while end() closes it is not an unhandled error › SS-PLAT-225 outside end(), an idle-connection error still reaches the pool error event (nothing is swallowed) | packages/db/src/pool.db.test.ts › SS-PLAT-225 a connection the server terminates while end() closes it is not an unhandled error › SS-PLAT-225 outside end(), with no pool error listener the idle-connection error is still thrown",
+      "commit": "db69def4ed2b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T01:22:33.759Z",
+      "result": "passed"
+    }
+  ]
+}

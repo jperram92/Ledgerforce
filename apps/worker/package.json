@@ -9,17 +9,22 @@
     "install-queue": "node src/cli/install-queue.ts"
   },
   "dependencies": {
+    "@ledgerforce/ap": "workspace:*",
+    "@ledgerforce/ar": "workspace:*",
+    "@ledgerforce/connector-stripe": "workspace:*",
     "@ledgerforce/db": "workspace:*",
+    "@ledgerforce/documents": "workspace:*",
+    "@ledgerforce/email": "workspace:*",
+    "@ledgerforce/ledger": "workspace:*",
     "@ledgerforce/outbox": "workspace:*",
+    "@ledgerforce/shared": "workspace:*",
     "kysely": "0.29.7",
     "pg": "8.23.1",
     "pg-boss": "12.37.1"
   },
   "devDependencies": {
     "@ledgerforce/connector-salesforce": "workspace:*",
-    "@ledgerforce/ledger": "workspace:*",
     "@ledgerforce/parties": "workspace:*",
-    "@ledgerforce/shared": "workspace:*",
     "@types/node": "22.20.5",
     "@types/pg": "8.23.1",
     "vitest": "4.1.12"

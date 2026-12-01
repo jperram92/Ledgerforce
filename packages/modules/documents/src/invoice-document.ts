@@ -1,9 +1,25 @@
 /**
  * Load a posted sales invoice as the document model the templates render (T-0041). Reads only.
+ * With the company's invoice settings (T-0158) it carries the branding, the logo bytes and the
+ * accepted payment methods (T-0165), read through @ledgerforce/ar.
+ *
+ * Remittance details (T-0180, ADR-0079): when the caller renders a customer document and passes the
+ * KMS, the company accepts bank transfer and it has a designated remittance account in the
+ * invoice's currency, `bankTransfer` carries that account's name, BSB and decrypted number. This is
+ * the render path; the returned document must not be stored, logged or published. Without a KMS
+ * nothing is decrypted and the block says the details are available on request.
  */
+import {
+  cleanInvoiceLogo,
+  invoiceLogoOf,
+  InvoiceSettingsError,
+  invoiceSettingsOf,
+} from '@ledgerforce/ar';
+import { remittanceDetailsOf } from '@ledgerforce/bank';
 import type { Database } from '@ledgerforce/db';
+import type { Kms } from '@ledgerforce/shared/crypto';
 import { sql, type Transaction } from 'kysely';
-import type { InvoiceDocument } from './invoice-html.ts';
+import type { InvoiceBranding, InvoiceDocument, InvoiceRemittanceView } from './invoice-html.ts';
 
 export class DocumentError extends Error {
   readonly code: 'NOT_FOUND' | 'NOT_POSTED';
@@ -14,10 +30,35 @@ export class DocumentError extends Error {
   }
 }
 
+/** How a document is loaded for rendering. */
+export interface InvoiceDocumentOptions {
+  /** Render path only: decrypt the designated remittance account (ADR-0079). */
+  readonly kms?: Kms | null;
+}
+
+/**
+ * The stored logo as it may go to a customer: cleaned again (structure, metadata) because logos
+ * saved before T-0195 only had their magic bytes checked; one that fails is left out rather than
+ * stopping the invoice (security review r11 F5, ADR-0100 addendum).
+ */
+function cleanLogo(
+  l: Awaited<ReturnType<typeof invoiceLogoOf>>,
+): Awaited<ReturnType<typeof invoiceLogoOf>> {
+  if (!l) return null;
+  try {
+    const c = cleanInvoiceLogo(l.contentType, l.content);
+    return { contentType: c.contentType, content: c.content };
+  } catch (e) {
+    if (e instanceof InvoiceSettingsError) return null;
+    throw e;
+  }
+}
+
 export async function loadInvoiceDocument(
   trx: Transaction<Database>,
   companyId: string,
   invoiceId: string,
+  opts: InvoiceDocumentOptions = {},
 ): Promise<InvoiceDocument> {
   const h = (
     await sql<{
@@ -59,6 +100,21 @@ export async function loadInvoiceDocument(
     .where('invoice_id', '=', invoiceId)
     .orderBy('line_no')
     .execute();
+  const settings = await invoiceSettingsOf(trx, companyId);
+  const branding: InvoiceBranding | null =
+    settings.brandColour || settings.brandAccentColour || settings.logo
+      ? {
+          colour: settings.brandColour,
+          accentColour: settings.brandAccentColour,
+          logo: settings.logo ? cleanLogo(await invoiceLogoOf(trx, companyId)) : null,
+        }
+      : null;
+  let bankTransfer: InvoiceRemittanceView | null = null;
+  if (opts.kms && settings.acceptedPaymentMethods?.includes('bank_transfer')) {
+    const r = await remittanceDetailsOf(trx, opts.kms, companyId, { currency: h.currency });
+    if (r)
+      bankTransfer = { accountName: r.accountName, bsb: r.bsb, accountNumber: r.accountNumber };
+  }
   return {
     supplier: { legalName: h.supplier, abn: h.supplier_abn },
     customer: { name: h.customer, abn: h.customer_abn },
@@ -79,5 +135,8 @@ export async function loadInvoiceDocument(
     net: h.net_total ?? '0',
     tax: h.tax_total ?? '0',
     gross: h.gross_total,
+    branding,
+    acceptedPaymentMethods: settings.acceptedPaymentMethods,
+    bankTransfer,
   };
 }

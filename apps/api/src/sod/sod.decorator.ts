@@ -12,6 +12,12 @@ export interface SodSubject {
   amount?: string | null;
   /** Manual journals: the journal touches a control, tax or equity account (§6.5 rule 4). */
   controlTaxOrEquity?: boolean;
+  /**
+   * Who created the subject, when the creation happened on a path that records no SoD step
+   * (ADR-0073: invoices). Read from the subject's own row in the request transaction, never from
+   * the request. The engine treats it as `<subject>.create` by that user, before the history.
+   */
+  createdBy?: string | null;
 }
 
 export type SubjectFrom = (
@@ -23,6 +29,12 @@ export type SubjectFrom = (
 export interface SodDeclaration {
   step: SodStep;
   subjectFrom: SubjectFrom;
+  /**
+   * Record the step and any small-team exception before the handler runs (same transaction, so a
+   * failing handler rolls them back), for a write whose database guard requires the exception to
+   * exist already (T-0289 secfix, migration 0096). Default: after the handler.
+   */
+  recordBeforeHandler?: boolean;
 }
 
 /**
@@ -33,9 +45,17 @@ export interface SodDeclaration {
  * `bill.enter`) are declared the same way so that later steps can be checked against them.
  * The route must also declare `@RequirePermission` (eligibility is counted by that permission).
  */
-export const SoD = (step: SodStep, subjectFrom: SubjectFrom): MethodDecorator => {
+export const SoD = (
+  step: SodStep,
+  subjectFrom: SubjectFrom,
+  opts: { recordBeforeHandler?: boolean } = {},
+): MethodDecorator => {
   if (!isSodStep(step)) throw new Error(`SoD: unknown step ${String(step)}`);
-  return SetMetadata(SOD_STEP, { step, subjectFrom } satisfies SodDeclaration);
+  return SetMetadata(SOD_STEP, {
+    step,
+    subjectFrom,
+    ...(opts.recordBeforeHandler ? { recordBeforeHandler: true } : {}),
+  } satisfies SodDeclaration);
 };
 
 export function sodOf(handler: object): SodDeclaration | undefined {

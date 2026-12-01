@@ -1,0 +1,144 @@
+---
+adr: 0129
+title: "No-recipient security notices are acknowledged in an append-only record (who, when, how confirmed); unacknowledged ones join the shell alert"
+status: Accepted
+date: 2026-11-30
+author: claude
+category: security
+human_gate: yes (delegated, DL-0691, with research RQ-0211; back to Proposed after security review 1 failed on MAJOR-1, DL-1214; accepted again 2026-12-01 after re-review 2 passed, DL-1235)
+supersedes: none
+superseded_by: none
+---
+
+# ADR-0129: Acknowledging no-recipient security notices
+
+## Status
+
+Accepted again on 2026-12-01 after independent security re-review 2 passed with no blocker or
+major (DL-1235; `.agent/evidence/T-0289/security-review-2.md`). Low and info findings are carded as
+T-0304. The Codex cross-provider review (gate 8) is still pending.
+
+Accepted on 2026-11-30 by claude under the product owner's standing instruction DL-0691, backed by
+RQ-0211. It adds a tenant-owned table, a permission, a route and a response field that concern a
+fraud control, so it is a security record. An independent security review follows (DL-0691);
+cross-provider review applies to the code. Decision log: DL-1195..DL-1199. Task: T-0289. Amends
+ADR-0127 by addition only (ADR-0127 is not edited): its "no-recipient notices stay listed for good
+until T-0289" and "only failed notices are counted" now read with this ADR.
+
+### Status history
+
+- 2026-11-30: accepted under DL-0691 with RQ-0211.
+- 2026-11-30: independent security review 1 FAILED (`.agent/evidence/T-0289/security-review-1.md`,
+  DL-1214): one major, four minors. Set back to **Proposed** until re-review 2 passes. The fixes are
+  in "Amendment after security review 1" below (migration 0096 locally, DL-1221..DL-1223).
+
+## Context and problem statement
+
+A security notice with nobody to receive it (`no_recipient`, migrations 0025/0072) never resolves.
+ADR-0127 lists them but leaves them out of the shell alert, because nothing could clear it. The
+control's fallback is a person confirming the change another way (phone on a number held before the
+change). That confirmation must be recorded, and an unconfirmed notice must be in front of the
+administrators from every page.
+
+## Decision drivers
+
+- The acknowledgement silences the alert, so the person behind a fraudulent change must not be
+  able to make it alone (RQ-0211 F4).
+- Project precedent: `app.sod_exception_ack` (0021) — insert-only, who/when from the database, the
+  right re-checked in the database (RQ-0211 S2).
+- Comparable systems keep who, when and a comment, and keep the item listed (GitHub alert
+  dismissal, Odoo activity feedback; RQ-0211 S5, S6).
+- No new shell request (ADR-0127).
+
+## Considered options
+
+1. Reuse `security_notices.retry`. Rejected: a retry token scope would also silence the alert;
+   different act (RQ-0211 F1).
+2. **New permission `security_notices.acknowledge`, Owner and Finance Admin, not a token scope, not
+   step-up** (chosen).
+3. Make it step-up. Rejected: moves no money and changes no bank details; the change itself was
+   stepped-up (RQ-0211 F5).
+4. Allow withdrawal ("un-acknowledge"). Rejected: append-only evidence; a wrong note stays visible.
+5. No SoD rule. Rejected: one person could change the account and silence the alert.
+
+## Decision outcome
+
+- **Table `app.security_notice_acknowledgement`** (migration 0094 locally): `notice_kind`, exactly
+  one of `remittance_notice_id` / `bank_detail_notice_id` (composite tenant foreign keys), `note`
+  (10..1000 characters after trimming), `acknowledged_by`, `acknowledged_at` (database clock,
+  forced). UNIQUE per notice. Tenant-owned: RLS ENABLE + FORCE, `tenant_isolation`, `lf_app`
+  SELECT, INSERT; UPDATE/DELETE refused by `app.sod_never_changed`.
+- **Guard (BEFORE INSERT, 23514):** the notice is `no_recipient`; the acknowledger is an active
+  user with an unrevoked `owner` or `finance_admin` role; the acknowledger is not the change's
+  requester (`bank_detail_change.requested_by` / `remittance_account_change.requested_by`) unless
+  the tenant's latest `app.sod_settings.small_team_mode` is true (as 0071). Another tenant's row is
+  left to RLS (as 0080).
+- **Permission** `security_notices.acknowledge` (write): Owner, Finance Admin. In
+  `TOKEN_FORBIDDEN_SCOPES` and `app.token_scope_allowed`; mirrored in `app.permission_known`.
+- **`POST /security-notices/:kind/:id/acknowledge`** (`Idempotency-Key`, body `{note}`): 201 new;
+  200 same user + same note (replay); 409 `security_notice_already_acknowledged`; 409
+  `security_notice_not_no_recipient`; 403 `security_notice_acknowledger_requested_change`; 404
+  unknown; 400 `invalid_note`. Audited by the interceptor with `security_notice_acknowledgement`.
+- **`GET /security-notices/no-recipient`** adds `acknowledgement: { by, at, note } | null`
+  (`by` = display name). Acknowledged notices stay listed.
+- **`GET /auth/me`** `attention` gains `unacknowledged_no_recipient_security_notices`, present only
+  when above zero, for holders of `security_notices.read` only (effective permissions). Partial
+  indexes on `status = 'no_recipient'` keep the count cheap.
+- **Web.** Each unacknowledged row of "Not sent: no address on record" has "Record how you
+  confirmed it" (holders of the permission), opening a note field and "Acknowledge"; acknowledged
+  rows say who, when and the note. The shell alert words both counts and keeps one link.
+
+### Amendment after security review 1 (2026-12-01, DL-1221..DL-1223)
+
+- **MAJOR-1 fixed (option a).** A self-acknowledgement in small-team mode left no SoD exception, so
+  it was not on the weekly review (design §6.5 "weakened visibly, never silently"). Now:
+  - SoD rule `SOD_SECURITY_NOTICE_SELF_ACK` (`smallTeamException: true`) on step
+    `security_notice.acknowledge`, conflicting with `security_notice.create`: the requester of the
+    change the notice reports, which the route reports as the notice's creator (ADR-0073).
+  - The route declares `@SoD('security_notice.acknowledge', …, { recordBeforeHandler: true })`. The
+    requester gets 403 `sod_violation` (audited), unless small-team mode is on, nobody else holds
+    `security_notices.acknowledge`, and the body carries `sod_exception: {reason}`. The interceptor
+    then writes the `app.sod_exception` row (and the `sod_action`) **before** the insert, in the
+    same transaction.
+  - Migration 0096 (local number) replaces the guard (CREATE OR REPLACE; every 0094 check kept).
+    The requester is refused unless small-team mode is on **and** a matching exception row
+    (rule, step, subject = notice, actor) already exists, as in 0025 and 0071. The superseded test
+    expectation (small-team mode alone was enough) is recorded in DL-1221.
+  - The old 403 `security_notice_acknowledger_requested_change` still answers if the database guard
+    refuses on a path the engine did not catch.
+- **MINOR-1 (chosen: refuse numbers, keep the note in the audit).** Notes holding 6 or more digits,
+  alone or split by single spaces or hyphens, are refused by the database, the module (400
+  `note_contains_number`) and the screen, which also shows a hint. Precedent: free-text reasons go
+  into the audit `after` (remittance `reason`, `sod_exception.reason`). The exposure is on the list
+  that every reader sees, which dropping the note from the audit would not fix (DL-1222).
+- **MINOR-2.** Tests for a revoked Finance Admin role and a disabled user (SS-PLAT-255).
+- **MINOR-3.** The guard reads the role grant `FOR SHARE OF r`, so a concurrent revoke and an
+  acknowledgement serialise: the revoke waits for the commit, or the acknowledgement waits and then
+  fails.
+- **MINOR-4 (no code change).** An Owner can get around this rule, as any SoD rule, with a second
+  user they control: they invite an address they own and give it Finance Admin. Invites and role
+  grants are audited and are not token scopes. Putting recent invites and grants on the weekly
+  review is a separate product decision, not part of T-0289.
+- **Info item.** The visibility join now has the tenant predicate (defence in depth; FORCE RLS
+  already scoped both sides).
+- **Step-up.** Still not required (the review agrees, DL-1223).
+
+### Consequences
+
+- Good: the fallback check is recorded with who/when/how; the alert clears when every notice is
+  acknowledged and delivered; the requester cannot silence it alone.
+- Bad: a tenant whose only administrator requested the change must turn on small-team mode first.
+- Neutral: one more table and two index-backed counts on `/auth/me` for administrators.
+
+## Compliance and verification
+
+| Check | Where |
+|---|---|
+| Append-only, one per notice, guard (status, role, requester, small team + exception, revoked/disabled, numbers), RLS | `packages/modules/email/src/security-notice-acknowledgement.db.test.ts`, cross-tenant suite |
+| SoD rule `SOD_SECURITY_NOTICE_SELF_ACK` and its mirrors | `packages/shared/src/sod/sod.rules.test.ts`, `packages/db/src/sod.db.test.ts` |
+| Route statuses, permission, token scope, audit, `/auth/me` counts | `apps/api/src/security-notices/security-notices-acknowledge.db.test.ts`, `packages/shared/src/rbac/rbac.matrix.test.ts` |
+| Screen and alert at 1440/390 with axe | `tests/e2e/web/security-notices.spec.ts` |
+
+## Links
+
+RQ-0211, RQ-0209, ADR-0127, ADR-0097, ADR-0092, ADR-0027, ADR-0026, DL-0691, T-0219, T-0220, T-0289.

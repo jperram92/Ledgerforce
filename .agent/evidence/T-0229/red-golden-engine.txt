@@ -1,0 +1,30 @@
+[db] test PostgreSQL ready (local) on 127.0.0.1:41477
+ ❯ |db| packages/ledger/src/golden/golden-engine.db.test.ts (2 tests | 1 failed) 1256ms
+     × preview() reproduces every other Approved table line for line 416ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/ledger/src/golden/golden-engine.db.test.ts > SS-PLAT-12: Every Approved golden posting is reproduced exactly — engine replay > preview() reproduces every other Approved table line for line
+AssertionError: GP-053a line 1 (system:AR_CONTROL): expected '0.0000' to be '220.0000' // Object.is equality
+
+Expected: "220.0000"
+Received: "0.0000"
+
+ ❯ packages/ledger/src/golden/golden-engine.db.test.ts:163:46
+    161|     const at = `${label} line ${String(i + 1)} (${g.binding})`;
+    162|     expect(nameOfCode.get(stored[i]?.code ?? ''), at).toBe(MEANS[g.bin…
+    163|     expect(amt(stored[i]?.debit ?? '0'), at).toBe(amt(g.debit));
+       |                                              ^
+    164|     expect(amt(stored[i]?.credit ?? '0'), at).toBe(amt(g.credit));
+    165|     expect(stored[i]?.party_id ?? null, at).toBe(g.party ? (parties.ge…
+ ❯ replayReversal packages/ledger/src/golden/golden-engine.db.test.ts:160:11
+ ❯ packages/ledger/src/golden/golden-engine.db.test.ts:187:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  19:04:53
+   Duration  2.60s (transform 293ms, setup 0ms, import 478ms, tests 1.26s, environment 0ms)
+

@@ -1,0 +1,62 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aef9e823dc5270412
+
+ ❯ |unit| packages/shared/src/sod/sod.rules.test.ts (50 tests | 5 failed) 49ms
+     × SS-PLAT-254 T-0289: the requester acknowledges the notice about their own change → deny 4ms
+     × SS-PLAT-254 T-0289: small team, nobody else eligible, no exception → deny, exception required 0ms
+     × SS-PLAT-254 T-0289: small team, nobody else eligible, recorded exception → allow with exception 0ms
+     × SS-PLAT-254 T-0289: someone else acknowledges → allow 0ms
+     × every rule of §6.5 (1–6) and the §6.4 SoD cells is in the table, each with a design reference 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/shared/src/sod/sod.rules.test.ts > SS-PLAT-16: SoD rules 1–6 evaluated as configured > SS-PLAT-254 T-0289: the requester acknowledges the notice about their own change → deny
+ FAIL  |unit| packages/shared/src/sod/sod.rules.test.ts > SS-PLAT-16: SoD rules 1–6 evaluated as configured > SS-PLAT-254 T-0289: small team, nobody else eligible, no exception → deny, exception required
+ FAIL  |unit| packages/shared/src/sod/sod.rules.test.ts > SS-PLAT-16: SoD rules 1–6 evaluated as configured > SS-PLAT-254 T-0289: small team, nobody else eligible, recorded exception → allow with exception
+ FAIL  |unit| packages/shared/src/sod/sod.rules.test.ts > SS-PLAT-16: SoD rules 1–6 evaluated as configured > SS-PLAT-254 T-0289: someone else acknowledges → allow
+Error: unknown SoD step security_notice.acknowledge
+ ❯ rulesForStep packages/shared/src/sod/rules.ts:271:31
+    269| /** The rules guarding `step` (empty for steps that are only recorded,…
+    270| export function rulesForStep(step: SodStep): readonly SodRule[] {
+    271|   if (!isSodStep(step)) throw new Error(`unknown SoD step ${String(ste…
+       |                               ^
+    272|   return SOD_RULES.filter((r) => r.step === step);
+    273| }
+ ❯ evaluateSod packages/shared/src/sod/evaluate.ts:90:20
+ ❯ run packages/shared/src/sod/sod.rules.test.ts:465:3
+ ❯ packages/shared/src/sod/sod.rules.test.ts:477:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |unit| packages/shared/src/sod/sod.rules.test.ts > SS-PLAT-16: SoD rules 1–6 evaluated as configured > every rule of §6.5 (1–6) and the §6.4 SoD cells is in the table, each with a design reference
+AssertionError: expected [ Array(15) ] to deeply equal [ Array(16) ]
+
+- Expected
++ Received
+
+@@ -11,8 +11,7 @@
+    "SOD_PERIOD_REOPEN_SELF_APPROVAL",
+    "SOD_REFUND_RESEND_SELF_CONFIRM",
+    "SOD_REFUND_SELF_APPROVAL",
+    "SOD_REMITTANCE_SELF_APPROVAL",
+    "SOD_RULE_SELF_ACTIVATION",
+-   "SOD_SECURITY_NOTICE_SELF_ACK",
+    "SOD_TAX_CODE_SELF_ACTIVATION",
+  ]
+
+ ❯ packages/shared/src/sod/sod.rules.test.ts:481:47
+    479|
+    480|   it('every rule of §6.5 (1–6) and the §6.4 SoD cells is in the table,…
+    481|     expect(SOD_RULES.map((r) => r.id).sort()).toEqual(
+       |                                               ^
+    482|       [
+    483|         'SOD_BANK_DETAIL_SELF_VERIFY',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 45 passed (50)
+   Start at  22:03:50
+   Duration  295ms (transform 82ms, setup 0ms, import 113ms, tests 49ms, environment 0ms)
+

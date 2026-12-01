@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0220",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261130-163643-SS-PLAT-245-alert-timeline-owner-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 1440 [T-0220]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:36:43.658Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261130-163647-SS-PLAT-245-alert-timeline-owner-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 390 [T-0220]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:36:47.064Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261130-163649-SS-PLAT-245-alert-settings-auditor-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: one failing notice, on another page, for the Auditor, by keyboard [T-0220]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:36:49.737Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261130-163652-SS-PLAT-245-no-alert-at-zero-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: no alert at zero, and none for the Accountant [T-0220]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:36:52.633Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-242",
+      "file": ".agent/evidence/T-0220/20261130-163848-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-visibility.db.test.ts › SS-PLAT-242: no-recipient security notices are listed in their tenant › SS-PLAT-242 both kinds, newest first, with context, last 3 digits and change id; nothing else [T-0219] | packages/modules/email/src/security-notice-visibility.db.test.ts › SS-PLAT-242: no-recipient security notices are listed in their tenant › SS-PLAT-242 another tenant lists none [T-0219]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:48.744Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-244",
+      "file": ".agent/evidence/T-0220/20261130-163848-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-visibility.db.test.ts › SS-PLAT-244: failing security notices are counted cheaply, per tenant › SS-PLAT-244 counts failed notices of both kinds only [T-0220] | packages/modules/email/src/security-notice-visibility.db.test.ts › SS-PLAT-244: failing security notices are counted cheaply, per tenant › SS-PLAT-244 another tenant counts zero [T-0220]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:48.744Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-242",
+      "file": ".agent/evidence/T-0220/20261130-163853-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/security-notices/security-notices-undeliverable.db.test.ts › SS-PLAT-242: no-recipient security notices are listed for administrators of their tenant › SS-PLAT-242 Owner, Finance Admin and Auditor see both kinds, newest first, masked [T-0219] | apps/api/src/security-notices/security-notices-undeliverable.db.test.ts › SS-PLAT-242: no-recipient security notices are listed for administrators of their tenant › SS-PLAT-242 the Accountant and a clerk are refused; another tenant sees none [T-0219]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:53.307Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-244",
+      "file": ".agent/evidence/T-0220/20261130-163853-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/security-notices/security-notices-undeliverable.db.test.ts › SS-PLAT-244: /auth/me tells administrators how many security notices are failing › SS-PLAT-244 Owner, Finance Admin and Auditor get the count of failed notices [T-0220] | apps/api/src/security-notices/security-notices-undeliverable.db.test.ts › SS-PLAT-244: /auth/me tells administrators how many security notices are failing › SS-PLAT-244 without security_notices.read, or at zero, the body is unchanged [T-0220]",
+      "commit": "2f0fafd21e8b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T16:38:53.307Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261130-214308-SS-PLAT-245-alert-timeline-owner-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 1440 [T-0220]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:08.004Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261130-214309-SS-PLAT-245-alert-timeline-owner-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 390 [T-0220]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:09.946Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261130-214311-SS-PLAT-245-alert-settings-auditor-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: one failing notice, on another page, for the Auditor, by keyboard [T-0220]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:11.916Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261130-214313-SS-PLAT-245-no-alert-at-zero-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: no alert at zero, and none for the Accountant [T-0220]",
+      "commit": "7c1821e439ce-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:43:13.762Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261130-214852-SS-PLAT-245-alert-timeline-owner-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 1440 [T-0220]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:52.412Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261130-214853-SS-PLAT-245-alert-timeline-owner-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 390 [T-0220]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:53.777Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261130-214855-SS-PLAT-245-alert-settings-auditor-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: one failing notice, on another page, for the Auditor, by keyboard [T-0220]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:55.098Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261130-214856-SS-PLAT-245-no-alert-at-zero-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: no alert at zero, and none for the Accountant [T-0220]",
+      "commit": "92dbbad7dfea-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-11-30T21:48:56.348Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261201-080718-SS-PLAT-245-alert-timeline-owner-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 1440 [T-0220]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:18.474Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261201-080720-SS-PLAT-245-alert-timeline-owner-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 390 [T-0220]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:20.796Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261201-080722-SS-PLAT-245-alert-settings-auditor-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: one failing notice, on another page, for the Auditor, by keyboard [T-0220]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:22.619Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261201-080724-SS-PLAT-245-no-alert-at-zero-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: no alert at zero, and none for the Accountant [T-0220]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:24.467Z",
+      "result": "passed"
+    }
+  ]
+}

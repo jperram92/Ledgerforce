@@ -4,7 +4,7 @@
  *  - findRlsViolations(): every table with a tenant_id column, and every table in the app/audit
  *    schemas, must have RLS ENABLED + FORCED, at least one policy, a tenant_id column (unless it
  *    is in GLOBAL_TABLES), and lf_app must not own it or hold TRUNCATE/TRIGGER on it
- *    (TRUNCATE is not subject to RLS).
+ *    (TRUNCATE is not subject to RLS). Every view there must be security_invoker (ADR-0061).
  *  - defineCrossTenantSuite(): discovers every tenant_id table from information_schema at
  *    collection time and generates, per table, tests proving tenant A (as lf_app) cannot
  *    SELECT/aggregate, UPDATE, DELETE, TRUNCATE or INSERT-as-B tenant B's rows, plus positive
@@ -27,17 +27,28 @@ export interface TableRef {
 }
 
 /** Tables in RLS_SCHEMAS that legitimately have no tenant_id column (protected by own policy). */
-export const GLOBAL_TABLES: readonly string[] = ['app.tenant'];
+export const GLOBAL_TABLES: readonly string[] = [
+  'app.tenant',
+  // Provider webhook tokens consumed before tenant routing (ADR-0099 addendum, r11 F2): no lf_app
+  // grant, lf_migrator-only policies, reached only through app.consume_inbound_webhook_token().
+  'app.inbound_webhook_token',
+];
 export const RLS_SCHEMAS: readonly string[] = ['app', 'audit'];
 
 /**
  * Tables whose rows can only commit together with companion rows, because a deferred constraint
- * trigger checks them at commit (journal: at least two balanced lines, ADR-0004). The generator
+ * trigger checks them at commit (journal: at least two balanced lines, ADR-0004; a payment batch
+ * cancellation: its batch cancelled, ADR-0116). The generator
  * seeds these as superuser with `session_replication_role = replica` in one transaction (a test
  * harness step only; lf_app cannot do this). Their INSERT positive control checks the row inside
  * the transaction and rolls back, so RLS WITH CHECK is still exercised at the statement.
  */
-export const COMMIT_WITH_COMPANIONS: readonly string[] = ['app.journal_entry', 'app.journal_line'];
+export const COMMIT_WITH_COMPANIONS: readonly string[] = [
+  'app.journal_entry',
+  'app.journal_line',
+  // A cancellation row commits only with its batch cancelled (migration 0090, T-0266).
+  'app.payment_batch_cancellation',
+];
 
 const isPool = (q: Queryable): q is pg.Pool => 'totalCount' in q;
 
@@ -71,6 +82,8 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
   },
   // Its generated parent account is an active, postable, non-control asset (overrides above).
   'app.account_system_role': { role: () => 'UNDEPOSITED_FUNDS' },
+  // Period-end roles (migration 0062): PREPAYMENTS takes the same active, postable asset account.
+  'app.account_system_role_ext': { role: () => 'PREPAYMENTS' },
   'app.dimension': { code: () => `dim_${randomBytes(4).toString('hex')}` },
   'app.dimension_value': { code: () => `v${randomBytes(4).toString('hex')}` },
   // Trigger-computed; the generator only needs to satisfy NOT NULL (the value is replaced).
@@ -173,6 +186,18 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
   },
   // T-0057: bank confirmation of a batch (bank reference length CHECK).
   'app.payment_batch_confirmation': { bank_reference: () => 'BANK-REF-1' },
+  // T-0241 (migration 0089): a recorded ABA file and a cancellation (format, length, status CHECKs).
+  'app.payment_batch_bank_file': {
+    format: () => 'aba',
+    file_name: () => 'PB-000001-20261129.aba',
+    payment_count: () => '1',
+    total: () => '1',
+  },
+  'app.payment_batch_cancellation': {
+    reason: () => 'Cross-tenant seed',
+    status_before: () => 'draft',
+    release_count: () => '0',
+  },
   // T-0060: bank matching (migration 0050) — a rule's JSON definition; a manual match (no rule);
   // a rule suggestion (its rule and account are set by the PREREQUISITES hook below).
   'app.bank_match_rule': {
@@ -199,6 +224,50 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     message_id: () => `<${randomBytes(6).toString('hex')}@test>`,
     raw_sha256: () => randomBytes(32).toString('hex'),
     status: () => 'new',
+  },
+  // T-0127: bills inbox IMAP mailbox (migration 0073): a complete sealed password.
+  'app.bill_inbox_mailbox': {
+    id: () => randomUUID(),
+    host: () => `imap-${randomBytes(4).toString('hex')}.example.test`,
+    username: () => 'bills@example.test',
+    folder: () => 'INBOX',
+    password_ct: () => '\\x01',
+    password_iv: () => `\\x${'00'.repeat(12)}`,
+    password_tag: () => `\\x${'00'.repeat(16)}`,
+    password_dek_wrapped: () => `\\x${'00'.repeat(60)}`,
+    password_kek_id: () => 'k1',
+    password_enc_version: () => '1',
+    status: () => 'superseded',
+    last_error: () => 'timeout',
+    // T-0216 (migration 0082, reserved 0084): oauth_provider is set exactly on oauth2 rows.
+    auth_method: () => 'password',
+  },
+  // T-0216 (migration 0082, reserved 0084): mailbox OAuth pre-authorization (hash, PKCE verifier, 10-minute TTL).
+  'app.bill_inbox_oauth_request': {
+    id: () => randomUUID(),
+    state_sha256: () => randomBytes(32).toString('hex'),
+    code_verifier: () => randomBytes(32).toString('base64url'),
+    provider: () => 'google',
+    username: () => 'bills@example.test',
+    folder: () => 'INBOX',
+    created_at: () => '2026-01-01T00:00:00Z',
+    expires_at: () => '2026-01-01T00:10:00Z',
+  },
+  // T-0215: inbound address (26-char base32 token, globally unique) and webhook receipts.
+  'app.bill_inbox_address': {
+    id: () => randomUUID(),
+    token: () =>
+      [...randomBytes(26)].map((b) => 'abcdefghijklmnopqrstuvwxyz234567'[b % 32]).join(''),
+    status: () => 'superseded',
+  },
+  'app.inbound_webhook_receipt': {
+    provider: () => 'mailgun',
+    provider_token: () => randomBytes(25).toString('hex'),
+  },
+  // T-0223 (migration 0093): signed-body delivery receipts (SHA-256 replay key).
+  'app.inbound_delivery_receipt': {
+    provider: () => 'sendgrid',
+    replay_sha256: () => `\\x${randomBytes(32).toString('hex')}`,
   },
   'app.document_attachment': {
     owner_type: () => 'bill_inbox_item',
@@ -230,6 +299,48 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     tax: () => '0',
   },
   'app.prepayment_application': { net: () => '1', tax: () => '0' },
+  // T-0203: single-supply contracts (basis CHECK, whole cents, gross = net + tax, status CHECK).
+  'app.single_supply_contract': {
+    gst_basis: () => 'accrual',
+    known_net: () => '1',
+    reference: () => 'C-1',
+  },
+  'app.single_supply_attribution': { attributed_tax: () => '1' },
+  'app.single_supply_receipt': { gross: () => '1', net: () => '1', tax: () => '0' },
+  'app.single_supply_contract_status': { status: () => 'finalised' },
+  // T-0204: single-supply finalisation (final_net > 0; no change → change columns zero, NULLs empty).
+  'app.single_supply_finalisation': {
+    final_net: () => '1',
+    price_change_net: () => '0',
+    price_change_tax: () => '0',
+  },
+  // T-0217: single-supply cancellation (decision CHECK; no entry → zero decrease) and refund.
+  'app.single_supply_cancellation': {
+    refund_decision: () => 'agreed',
+    reason: () => 'Cancelled',
+    decrease_net: () => '0',
+    decrease_tax: () => '0',
+  },
+  'app.single_supply_refund': {
+    gross: () => '1',
+    net: () => '1',
+    tax: () => '0',
+    reason: () => 'Refund',
+  },
+  // T-0231: receipt reversal (reason; treatment matches its period: equal dates → same_period)
+  // and the attribution renewal (whole cents).
+  'app.single_supply_receipt_reversal': {
+    reason: () => 'Reversed',
+    bas_treatment: () => 'same_period',
+  },
+  'app.single_supply_attribution_renewal': { attributed_tax: () => '1' },
+  // T-0232: contract variation (non-zero whole-cent change; no entry → change_tax 0; reason).
+  'app.single_supply_variation': {
+    varied_net: () => '1',
+    change_net: () => '1',
+    change_tax: () => '0',
+    reason: () => 'Varied',
+  },
   'app.sales_invoice_deposit': { net: () => '1', tax: () => '0' },
   // T-0046: customer receipts (method CHECK, amount > 0).
   'app.customer_receipt': { method: () => 'eft', amount: () => '1' },
@@ -281,8 +392,17 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     stripe_status: () => 'succeeded',
     idempotency_key: () => `lf-refund-v1-${randomBytes(6).toString('hex')}`,
   },
+  // T-0229 (migration 0087, ADR-0112): a recorded Stripe refund that Stripe failed.
+  'app.stripe_refund_failure': {
+    event_id: () => `evt_${randomBytes(6).toString('hex')}`,
+    event_type: () => 'refund.updated',
+    stripe_status: () => 'failed',
+    failure_reason: () => 'declined',
+  },
   // T-0078: a completed close checklist step (step and period status are CHECK-constrained, 0061).
   'app.close_checklist_step': { step: () => 'ar_lock', period_status: () => 'ar_locked' },
+  // T-0123: a setup wizard completion record (step 1–10 and outcome are CHECK-constrained, 0065).
+  'app.setup_wizard_step': { step: () => '1', outcome: () => 'validated' },
   // T-0075: a Stripe payout record (gross − fee − fee GST = amount, CHECK in migration 0060).
   'app.stripe_payout': {
     stripe_payout_id: () => `po_${randomBytes(6).toString('hex')}`,
@@ -340,6 +460,14 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     effective_from: () => '2000-07-01',
     effective_to: () => '2099-12-31',
   },
+  // T-0158 (migration 0067): a known basis and frequency; a random 1st of a month, so two rows of
+  // one company never share effective_from.
+  'app.tax_settings': {
+    effective_from: () =>
+      `${String(2000 + (randomBytes(1)[0] ?? 0))}-${String(1 + ((randomBytes(1)[0] ?? 0) % 12)).padStart(2, '0')}-01`,
+    gst_basis: () => 'accrual',
+    bas_frequency: () => 'quarterly',
+  },
   'app.sync_issue': {
     handler: () => 'test.handler',
     connector: () => 'test',
@@ -352,6 +480,28 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
   // Bank-detail changes (migration 0025): a generated notice has no recipient email, which
   // the table allows only as 'no_recipient'. Settings need an Owner (prerequisite below).
   'app.bank_detail_change_notice': { status: () => 'no_recipient' },
+  // Remittance account notices (migration 0072, T-0191): same shape; a generated notice has no
+  // recipient, which the table allows only as 'no_recipient'.
+  'app.remittance_account_notice': { status: () => 'no_recipient' },
+  // Security notice deliveries (T-0197, ADR-0092): a sent attempt to a valid address; the notice
+  // it belongs to is seeded by the prerequisite below.
+  'app.security_notice_delivery': {
+    notice_kind: () => 'bank_details_changed',
+    outcome: () => 'sent',
+    to_addr: () => 'to@example.test',
+  },
+  // Retry-now of a failed security notice (T-0209, ADR-0097): the released attempt (attempt 1,
+  // failed) is seeded by the prerequisite below.
+  'app.security_notice_retry': {
+    notice_kind: () => 'bank_details_changed',
+    after_attempt: () => '1',
+  },
+  // Acknowledgement of a no-recipient notice (T-0289, ADR-0129): the notice is seeded by the
+  // prerequisite below; the note meets the 10-character minimum.
+  'app.security_notice_acknowledgement': {
+    notice_kind: () => 'bank_details_changed',
+    note: () => 'Phoned the supplier on the number on file.',
+  },
   // Salesforce Pub/Sub subscriber state (migration 0026): a CDC channel name, a cdc:/event: key,
   // an opaque replay id; a resync request for a rejected replay id has no entity or records.
   'app.salesforce_replay_cursor': { channel: () => '/data/AccountChangeEvent' },
@@ -568,6 +718,14 @@ export const PREREQUISITES: Readonly<
       ),
     );
   },
+  // A bank file is recorded only for a released batch (migration 0089 insert guard): release the
+  // generated batch (draft → released is allowed). A cancellation needs a draft batch (generated).
+  'app.payment_batch_bank_file': async (admin, row) => {
+    await admin.query(
+      `UPDATE app.payment_batch SET status = 'released' WHERE tenant_id = $1 AND id = $2`,
+      [row.get('tenant_id'), row.get('batch_id')],
+    );
+  },
   // A match needs a line of its bank account and a posted entry that moves the bank's GL account
   // by the line amount (migration 0050 insert guard): seed a statement and a 1.0000 line on the
   // generated bank account, then, as a seed step with triggers off, post the generated entry with
@@ -658,6 +816,102 @@ export const PREREQUISITES: Readonly<
     );
   },
   // A company bank account needs its GL account to be an asset of subtype bank (migration 0013).
+  // Migration 0071 (T-0180): a change names a bank account other than the previous one (NULL),
+  // so seed an account of the row's company and name it.
+  'app.remittance_account_change': async (admin, row) => {
+    const account = await seedRow(
+      admin,
+      { schema: 'app', table: 'bank_account', qualified: 'app.bank_account' },
+      row.get('tenant_id') ?? '',
+      DEFAULT_ROW_OVERRIDES,
+      1,
+      new Map([['company_id', row.get('company_id') ?? '']]),
+    );
+    row.set('bank_account_id', String(account['id']));
+  },
+  // A delivery names exactly one notice (T-0197, migration 0075): seed a bank-detail notice of
+  // the same tenant and point the row at it.
+  'app.security_notice_delivery': async (admin, row) => {
+    const notice = await seedRow(
+      admin,
+      {
+        schema: 'app',
+        table: 'bank_detail_change_notice',
+        qualified: 'app.bank_detail_change_notice',
+      },
+      row.get('tenant_id') ?? '',
+      DEFAULT_ROW_OVERRIDES,
+      1,
+    );
+    row.set('bank_detail_notice_id', String(notice['id']));
+  },
+  // A retry releases the latest failed attempt of an unsent notice (T-0209, insert guard): seed a
+  // bank-detail notice of the same tenant and its failed attempt 1, and point the row at them.
+  'app.security_notice_retry': async (admin, row) => {
+    const tenant = row.get('tenant_id') ?? '';
+    const notice = await seedRow(
+      admin,
+      {
+        schema: 'app',
+        table: 'bank_detail_change_notice',
+        qualified: 'app.bank_detail_change_notice',
+      },
+      tenant,
+      DEFAULT_ROW_OVERRIDES,
+      1,
+    );
+    await admin.query(
+      `INSERT INTO app.security_notice_delivery
+         (tenant_id, notice_kind, bank_detail_notice_id, attempt, outcome, to_addr, subject,
+          error_name, next_attempt_at)
+       VALUES ($1, 'bank_details_changed', $2, 1, 'failed', 'to@example.test', 'Security notice',
+               'Error', clock_timestamp() + interval '1 minute')`,
+      [tenant, notice['id']],
+    );
+    row.set('bank_detail_notice_id', String(notice['id']));
+    row.delete('remittance_notice_id');
+  },
+  // An acknowledgement names one no-recipient notice of its tenant (T-0289): seed a bank-detail
+  // notice (generated as no_recipient) and point the row at it.
+  'app.security_notice_acknowledgement': async (admin, row) => {
+    const notice = await seedRow(
+      admin,
+      {
+        schema: 'app',
+        table: 'bank_detail_change_notice',
+        qualified: 'app.bank_detail_change_notice',
+      },
+      row.get('tenant_id') ?? '',
+      DEFAULT_ROW_OVERRIDES,
+      1,
+    );
+    row.set('bank_detail_notice_id', String(notice['id']));
+    row.delete('remittance_notice_id');
+    // The acknowledger must be an active Owner or Finance Admin (insert guard).
+    await grantRole(admin, row.get('tenant_id'), row.get('acknowledged_by'), 'owner');
+  },
+  // Migration 0077 (T-0189, ADR-0091): a resend's key is fixed by its id; seeded unconfirmed. Its
+  // refund must be an approved, requested Stripe refund (insert guard): make the generated parent
+  // one (method is immutable for lf_app, so as a seed step with triggers off) and approve it.
+  'app.customer_refund_stripe_resend': async (admin, row) => {
+    row.set('idempotency_key', `lf-refund-v3-${row.get('id') ?? ''}`);
+    row.delete('confirmed_by');
+    row.delete('confirmed_at');
+    const tenant = row.get('tenant_id') ?? '';
+    const refund = row.get('refund_id') ?? '';
+    await asReplica(admin, (q) =>
+      q.query(
+        `UPDATE app.customer_refund SET method = 'stripe', status = 'requested'
+          WHERE tenant_id = $1 AND id = $2`,
+        [tenant, refund],
+      ),
+    );
+    await admin.query(
+      `INSERT INTO app.customer_refund_approval (tenant_id, company_id, refund_id, approved_by)
+       VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
+      [tenant, row.get('company_id'), refund, row.get('requested_by')],
+    );
+  },
   'app.bank_account': async (admin, row) => {
     await admin.query(`UPDATE app.account SET subtype = 'bank' WHERE tenant_id = $1 AND id = $2`, [
       row.get('tenant_id'),
@@ -776,6 +1030,27 @@ export async function findRlsViolations(db: Queryable): Promise<RlsViolation[]> 
     if (r.app_trigger) problems.push('lf_app has TRIGGER');
     if (r.app_owner) problems.push('owned by lf_app');
     if (problems.length > 0) out.push({ table: r.qualified, problems });
+  }
+  // Views (ADR-0061): a view runs with its owner's rights unless security_invoker is set, so a
+  // view in app/audit, or one exposing tenant_id, must be security_invoker to keep caller RLS.
+  const views = await db.query<{ qualified: string }>(
+    `SELECT n.nspname || '.' || c.relname AS qualified
+       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE c.relkind = 'v'
+        AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%'
+        AND (n.nspname = ANY($1::text[])
+             OR EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid
+                          AND a.attname = 'tenant_id' AND NOT a.attisdropped))
+        AND NOT coalesce('security_invoker=true' = ANY(c.reloptions)
+                         OR 'security_invoker=on' = ANY(c.reloptions), false)
+      ORDER BY 1`,
+    [RLS_SCHEMAS],
+  );
+  for (const v of views.rows) {
+    out.push({
+      table: v.qualified,
+      problems: ["view is not security_invoker (would bypass the caller's RLS)"],
+    });
   }
   return out;
 }

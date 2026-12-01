@@ -1,0 +1,26 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-af2cc8fff0a007518
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:43199
+ ❯ |db| packages/modules/ar/src/single-supply-bas.db.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-bas.db.test.ts [ packages/modules/ar/src/single-supply-bas.db.test.ts ]
+Error: Cannot find module './single-supply-bas.ts' imported from /home/user/Ledgerforce/.claude/worktrees/agent-af2cc8fff0a007518/packages/modules/ar/src/single-supply-bas.db.test.ts
+ ❯ packages/modules/ar/src/single-supply-bas.db.test.ts:23:1
+     21| import { recordPrepayment } from './prepayments.ts';
+     22| import { createSingleSupplyContract, recordSingleSupplyReceipt } from …
+     23| import { prepareSingleSupplyBas } from './single-supply-bas.ts';
+       | ^
+     24| import { cancelSingleSupply } from './single-supply-cancel.ts';
+     25| import { reverseSingleSupplyReceipt } from './single-supply-reversal.t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  16:25:23
+   Duration  6.50s (transform 829ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

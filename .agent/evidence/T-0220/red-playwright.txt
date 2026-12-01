@@ -1,0 +1,96 @@
+
+Running 4 tests using 2 workers
+
+[1/4] [chromium] › tests/e2e/web/security-notices.spec.ts:493:5 › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 1440 [T-0220]
+[2/4] [chromium] › tests/e2e/web/security-notices.spec.ts:513:3 › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: one failing notice, on another page, for the Auditor, by keyboard [T-0220]
+  1) [chromium] › tests/e2e/web/security-notices.spec.ts:493:5 › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 1440 [T-0220] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('complementary', { name: 'Needs your attention' })
+    Expected substring: "2 security notices could not be emailed."
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('complementary', { name: 'Needs your attention' }) with timeout 5000ms
+      - waiting for getByRole('complementary', { name: 'Needs your attention' })
+
+
+      499 |       await open(page, '/', width);
+      500 |       const alert = page.getByRole('complementary', { name: ALERT });
+    > 501 |       await expect(alert).toContainText('2 security notices could not be emailed.');
+          |                           ^
+      502 |       await expect(alert).toContainText('LedgerForce keeps trying');
+      503 |       await assertPage(page, width);
+      504 |       await evidence('SS-PLAT-245', `alert-timeline-owner-${String(width)}`);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9a338232254c2f27/tests/e2e/web/security-notices.spec.ts:501:27
+
+    Error Context: test-results/web-security-notices-SS-PL-870b5-it-to-the-list-1440-T-0220--chromium/error-context.md
+
+    Error Context: test-results/web-security-notices-SS-PL-870b5-it-to-the-list-1440-T-0220--chromium/error-context.md
+
+
+  2) [chromium] › tests/e2e/web/security-notices.spec.ts:513:3 › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: one failing notice, on another page, for the Auditor, by keyboard [T-0220] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('complementary', { name: 'Needs your attention' })
+    Expected substring: "1 security notice could not be emailed."
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('complementary', { name: 'Needs your attention' }) with timeout 5000ms
+      - waiting for getByRole('complementary', { name: 'Needs your attention' })
+
+
+      519 |     await open(page, '/settings', 1440);
+      520 |     const alert = page.getByRole('complementary', { name: ALERT });
+    > 521 |     await expect(alert).toContainText('1 security notice could not be emailed.');
+          |                         ^
+      522 |     const link = alert.getByRole('link', { name: 'Review failed security notices' });
+      523 |     await link.focus();
+      524 |     const ring = await page.evaluate(() =>
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9a338232254c2f27/tests/e2e/web/security-notices.spec.ts:521:25
+
+    Error Context: test-results/web-security-notices-SS-PL-1831a-Auditor-by-keyboard-T-0220--chromium/error-context.md
+
+    Error Context: test-results/web-security-notices-SS-PL-1831a-Auditor-by-keyboard-T-0220--chromium/error-context.md
+
+
+[3/4] [chromium] › tests/e2e/web/security-notices.spec.ts:493:5 › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 390 [T-0220]
+[4/4] [chromium] › tests/e2e/web/security-notices.spec.ts:535:3 › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: no alert at zero, and none for the Accountant [T-0220]
+  3) [chromium] › tests/e2e/web/security-notices.spec.ts:493:5 › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 390 [T-0220] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('complementary', { name: 'Needs your attention' })
+    Expected substring: "2 security notices could not be emailed."
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('complementary', { name: 'Needs your attention' }) with timeout 5000ms
+      - waiting for getByRole('complementary', { name: 'Needs your attention' })
+
+
+      499 |       await open(page, '/', width);
+      500 |       const alert = page.getByRole('complementary', { name: ALERT });
+    > 501 |       await expect(alert).toContainText('2 security notices could not be emailed.');
+          |                           ^
+      502 |       await expect(alert).toContainText('LedgerForce keeps trying');
+      503 |       await assertPage(page, width);
+      504 |       await evidence('SS-PLAT-245', `alert-timeline-owner-${String(width)}`);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9a338232254c2f27/tests/e2e/web/security-notices.spec.ts:501:27
+
+    Error Context: test-results/web-security-notices-SS-PL-a9142--it-to-the-list-390-T-0220--chromium/error-context.md
+
+    Error Context: test-results/web-security-notices-SS-PL-a9142--it-to-the-list-390-T-0220--chromium/error-context.md
+
+
+  3 failed
+    [chromium] › tests/e2e/web/security-notices.spec.ts:493:5 › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 1440 [T-0220] 
+    [chromium] › tests/e2e/web/security-notices.spec.ts:493:5 › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 390 [T-0220] 
+    [chromium] › tests/e2e/web/security-notices.spec.ts:513:3 › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: one failing notice, on another page, for the Auditor, by keyboard [T-0220] 
+  1 passed (20.4s)

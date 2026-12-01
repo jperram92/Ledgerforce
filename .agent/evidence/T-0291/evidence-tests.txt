@@ -1,0 +1,17 @@
+
+> ledgerforce@0.0.0 evidence:tests /home/user/Ledgerforce/.claude/worktrees/agent-a34fe82b92953704a
+> node packages/testing/src/evidence/record-tests.ts --project db --require SS-PLAT-246 packages/modules/ar/src/single-supply-cash-residue.db.test.ts
+
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a34fe82b92953704a
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40627
+ ✓ |db| packages/modules/ar/src/single-supply-cash-residue.db.test.ts (1 test) 915ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  21:32:03
+   Duration  2.18s (transform 321ms, setup 0ms, import 486ms, tests 915ms, environment 0ms)
+
+JSON report written to /home/user/Ledgerforce/.claude/worktrees/agent-a34fe82b92953704a/.agent/evidence/T-0291/20261130-213202-tests-db.json
+record-tests: 1 scenario(s) → .agent/evidence/T-0291/20261130-213202-tests-db.json: SS-PLAT-246=passed

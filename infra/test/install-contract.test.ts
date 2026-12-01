@@ -106,6 +106,7 @@ describe('SS-PLAT-86 images', () => {
 type Service = {
   image?: string;
   build?: { context: string; dockerfile: string; target?: string };
+  command?: string[];
   environment?: Record<string, string>;
   secrets?: string[];
   ports?: string[];
@@ -130,10 +131,39 @@ const svc = (n: string): Service => {
 };
 
 describe('SS-PLAT-86 compose stack', () => {
-  it('SS-PLAT-86 has exactly the design §7.2 services plus the one-shot setup', () => {
+  it('SS-PLAT-86 has exactly the design §7.2 services plus the one-shot setup, the scheduler (ADR-0062) and the nightly backup (ADR-0101)', () => {
     expect(Object.keys(compose.services).sort()).toEqual(
-      ['api', 'keycloak', 'postgres', 'setup', 'web', 'worker'].sort(),
+      ['api', 'backup', 'keycloak', 'postgres', 'scheduler', 'setup', 'web', 'worker'].sort(),
     );
+  });
+
+  it('every service compose would build has an image the smoke script makes (up --no-build)', () => {
+    // CI's DAST and install smoke run infra/compose/smoke.sh, which builds images itself and then
+    // starts compose with --no-build. A service whose <project>-<service> image smoke.sh never makes
+    // fails with "No such image" (the T-0147 scheduler, found by DAST on dbd19a5).
+    const smoke = read('infra/compose/smoke.sh');
+    const loop = /for target in ([a-z ]+); do/.exec(smoke)?.[1]?.split(' ') ?? [];
+    const tagged = [
+      ...smoke.matchAll(/docker tag "\$\{project\}-[a-z]+" "\$\{project\}-([a-z]+)"/g),
+    ].map((m) => m[1]);
+    const made = new Set([...loop, 'keycloak', ...tagged]);
+    for (const [name, s] of Object.entries(compose.services)) {
+      if (s.build) expect(made.has(name), `smoke.sh makes the ${name} image`).toBe(true);
+    }
+  });
+
+  it('T-0147 the scheduler is the worker image running the owner-only scheduler CLI (ADR-0062 option 1)', () => {
+    expect(svc('scheduler').build).toEqual({
+      context: '../..',
+      dockerfile: 'infra/docker/Dockerfile',
+      target: 'worker',
+    });
+    expect(svc('scheduler').command).toEqual(['node', 'apps/worker/src/cli/scheduler.ts']);
+    const env = svc('scheduler').environment ?? {};
+    expect(env['LF_MIGRATOR_DB_PASSWORD_FILE']).toBe('/run/secrets/lf_migrator_password');
+    expect(env['LF_APP_DB_PASSWORD_FILE']).toBeUndefined();
+    expect(svc('scheduler').secrets).toEqual(['lf_migrator_password']);
+    expect(svc('scheduler').ports).toBeUndefined();
   });
 
   it('SS-PLAT-86 images are pinned; app services build the shared Dockerfile targets', () => {
@@ -177,16 +207,22 @@ describe('SS-PLAT-86 compose stack', () => {
         .sort();
     expect(Object.keys(compose.secrets).sort()).toEqual(
       [
+        'backup_keyring',
         'keycloak_admin_client_secret',
         'keycloak_db_password',
         'lf_app_password',
+        'lf_backup_password',
         'lf_migrator_password',
         'oidc_client_secret',
         'postgres_password',
       ].sort(),
     );
+    // The superuser password stays in the database container; the backup reads as lf_backup
+    // (BYPASSRLS + pg_read_all_data, read-only; T-0227, ADR-0106).
     expect(holders('postgres_password')).toEqual(['postgres']);
-    expect(holders('lf_migrator_password')).toEqual(['postgres', 'setup']);
+    expect(holders('lf_backup_password')).toEqual(['backup', 'postgres']);
+    expect(holders('backup_keyring')).toEqual(['backup']);
+    expect(holders('lf_migrator_password')).toEqual(['postgres', 'scheduler', 'setup']);
     expect(holders('lf_app_password')).toEqual(['api', 'postgres', 'setup', 'worker']);
     expect(holders('keycloak_db_password')).toEqual(['keycloak', 'postgres']);
     expect(holders('oidc_client_secret')).toEqual(['api', 'keycloak']);
@@ -194,7 +230,14 @@ describe('SS-PLAT-86 compose stack', () => {
     expect(svc('web').secrets ?? []).toEqual([]);
   });
 
-  it('SS-PLAT-86 the runtime connects as lf_app; only setup holds the migrator password', () => {
+  it('T-0142 AC-5 the api trusts exactly the nginx hop for the client address, overridable by the operator (ADR-0054)', () => {
+    expect(svc('api').environment?.['LF_TRUST_PROXY_HOPS']).toBe('${LF_TRUST_PROXY_HOPS:-1}');
+    for (const n of ['worker', 'setup', 'web']) {
+      expect(svc(n).environment?.['LF_TRUST_PROXY_HOPS']).toBeUndefined();
+    }
+  });
+
+  it('SS-PLAT-86 the runtime connects as lf_app; only setup and the scheduler hold the migrator password', () => {
     for (const n of ['api', 'worker']) {
       const env = svc(n).environment ?? {};
       expect(env['LF_APP_DB_PASSWORD_FILE']).toBe('/run/secrets/lf_app_password');
@@ -221,7 +264,7 @@ describe('SS-PLAT-86 compose stack', () => {
       postgres: { condition: 'service_healthy' },
       keycloak: { condition: 'service_healthy' },
     });
-    for (const n of ['api', 'worker']) {
+    for (const n of ['api', 'worker', 'scheduler']) {
       expect(svc(n).depends_on?.['setup']).toEqual({
         condition: 'service_completed_successfully',
       });
@@ -230,7 +273,7 @@ describe('SS-PLAT-86 compose stack', () => {
       api: { condition: 'service_healthy' },
       keycloak: { condition: 'service_healthy' },
     });
-    for (const n of ['postgres', 'keycloak', 'api', 'worker', 'web']) {
+    for (const n of ['postgres', 'keycloak', 'api', 'worker', 'scheduler', 'web']) {
       expect(svc(n).healthcheck?.test, `${n} healthcheck`).toBeDefined();
     }
   });
@@ -239,7 +282,7 @@ describe('SS-PLAT-86 compose stack', () => {
     for (const [n, s] of Object.entries(compose.services)) {
       expect(s.security_opt, n).toContain('no-new-privileges:true');
     }
-    for (const n of ['api', 'worker', 'setup', 'web']) {
+    for (const n of ['api', 'worker', 'scheduler', 'setup', 'web', 'backup']) {
       expect(svc(n).cap_drop, n).toEqual(['ALL']);
       expect(svc(n).read_only, n).toBe(true);
     }
@@ -314,7 +357,7 @@ describe('SS-PLAT-86 generated secrets stay out of git', () => {
     }
   });
 
-  it('SS-PLAT-86 init-secrets.sh writes six distinct random secrets once and never overwrites', () => {
+  it('SS-PLAT-86 init-secrets.sh writes distinct random secrets (and the backup keyring) once and never overwrites', () => {
     // The install targets Linux. Use its native filesystem even from Windows: NTFS's
     // synthetic stat mode cannot prove chmod 0700. Pipe the exact script bytes to WSL,
     // avoiding Windows path conversion; all original permission/idempotency checks remain.
@@ -345,11 +388,210 @@ for file in "$dir"/*; do printf '%s:%s\\n' "$(basename "$file")" "$(cat "$file")
     const records = first.trim().split('\n');
     const names = records.map((r) => r.split(':')[0]).sort();
     expect(names).toEqual(Object.keys(compose.secrets).sort());
-    const values = records.map((r) => r.split(':')[1] ?? '');
+    // backup_keyring is a LocalKeyringKms JSON keyring (one 32-byte key), checked on its own.
+    const keyring = records.find((r) => r.startsWith('backup_keyring:'));
+    const ring = JSON.parse(keyring?.slice('backup_keyring:'.length) ?? '') as {
+      active: string;
+      keys: Record<string, string>;
+    };
+    expect(ring.active).toMatch(/^backup-\d{8}$/);
+    expect(Object.keys(ring.keys)).toEqual([ring.active]);
+    expect(Buffer.from(ring.keys[ring.active] ?? '', 'base64')).toHaveLength(32);
+    const values = records.filter((r) => r !== keyring).map((r) => r.split(':')[1] ?? '');
     for (const v of values) expect(v).toMatch(/^[A-Za-z0-9]{40,}$/);
     expect(new Set(values).size).toBe(values.length);
     expect(output.split('\n')[0]).toBe('MODE:700');
     expect(output).not.toContain(values[0] ?? '-');
     expect(second.trim().split('\n')).toEqual(records);
+  });
+});
+
+describe('SS-PLAT-174 nightly encrypted backup service and runbook (T-0143 AC-4, ADR-0101)', () => {
+  it('SS-PLAT-174 the backup image is the node runtime plus the PostgreSQL 17 client, non-root, with a /backups folder it owns', () => {
+    const app = stages(read('infra/docker/Dockerfile'));
+    const s = app.find((x) => x.name === 'backup');
+    expect(s?.from).toBe('node-runtime');
+    const body = s?.lines.join('\n') ?? '';
+    // pg_dump must be at least the server's major version (postgres:17 in compose; RQ-0183 F8).
+    expect(body).toMatch(/apk add --no-cache postgresql17-client/);
+    expect(body).toMatch(/chown node:node \/backups/);
+    expect(s ? effectiveUser(app, s) : undefined).toBe('node');
+    expect(body).toMatch(
+      /CMD \["node", "packages\/db\/src\/cli\/backup\.ts", "--daily", "--dir", "\/backups"\]/,
+    );
+    expect(read('infra/compose/smoke.sh')).toMatch(/for target in [a-z ]*\bbackup\b/);
+  });
+
+  it('SS-PLAT-174 compose runs the backup nightly with a retention setting, a dedicated keyring and its own volume', () => {
+    const b = svc('backup');
+    expect(b.build).toEqual({
+      context: '../..',
+      dockerfile: 'infra/docker/Dockerfile',
+      target: 'backup',
+    });
+    const env = b.environment ?? {};
+    expect(env['LF_BACKUP_RETENTION_DAYS']).toBe('${LF_BACKUP_RETENTION_DAYS:-14}');
+    expect(env['LF_BACKUP_AT']).toBe('${LF_BACKUP_AT:-02:30}');
+    expect(env['LF_KMS_PROVIDER']).toBe('local');
+    expect(env['LF_KMS_KEYRING_FILE']).toBe('/run/secrets/backup_keyring');
+    expect(env['LF_BACKUP_DB_USER']).toBe('lf_backup');
+    expect(env['LF_BACKUP_DB_PASSWORD_FILE']).toBe('/run/secrets/lf_backup_password');
+    expect(env['LF_DB_HOST']).toBe('postgres');
+    expect(b.secrets?.sort()).toEqual(['backup_keyring', 'lf_backup_password']);
+    expect(b.ports).toBeUndefined();
+    expect(b.read_only).toBe(true);
+    expect((b as { volumes?: string[] }).volumes).toEqual(['backups:/backups']);
+    expect(compose.volumes).toHaveProperty('backups');
+    expect(b.depends_on?.['setup']).toEqual({ condition: 'service_completed_successfully' });
+    expect(compose.secrets['backup_keyring']).toEqual({ file: './secrets/backup_keyring' });
+    const example = read('infra/compose/ledgerforce.env.example');
+    expect(example).toMatch(/^#? ?LF_BACKUP_RETENTION_DAYS=14$/m);
+    expect(example).toMatch(/^#? ?LF_BACKUP_AT=02:30$/m);
+  });
+
+  it('SS-PLAT-174 the runbook covers backup, off-host key custody, the restore drill and its failure codes', () => {
+    const doc = read('Docs/ops/backup-restore.md');
+    for (const needle of [
+      'LF_BACKUP_RETENTION_DAYS',
+      'LF_BACKUP_AT',
+      'backup_keyring',
+      'packages/ledger/src/cli/restore-drill.ts',
+      'packages/db/src/cli/backup.ts',
+      'BACKUP_DECRYPT_FAILED',
+      'CHAIN_BROKEN',
+      'ROW_COUNT_MISMATCH',
+      'off the host',
+      'quarterly',
+      'ADR-0101',
+    ]) {
+      expect(doc, needle).toContain(needle);
+    }
+    expect(read('Docs/ops/install.md')).toContain('backup-restore.md');
+  });
+});
+
+describe('SS-PLAT-195 the backup connects as lf_backup, only from its own network (T-0227, ADR-0106)', () => {
+  type Net = { internal?: boolean; ipam?: { config?: { subnet?: string }[] } };
+  const raw = compose as unknown as {
+    services: Record<string, { networks?: string[] | Record<string, unknown>; volumes?: string[] }>;
+    networks?: Record<string, Net>;
+  };
+  const netsOf = (n: string): string[] => {
+    const v = raw.services[n]?.networks;
+    if (v === undefined) return ['default'];
+    return (Array.isArray(v) ? v : Object.keys(v)).sort();
+  };
+
+  it('SS-PLAT-195 the backup service holds lf_backup_password and never the superuser password', () => {
+    const b = svc('backup');
+    expect(b.environment?.['LF_BACKUP_DB_USER']).toBe('lf_backup');
+    expect(b.secrets).not.toContain('postgres_password');
+    expect(JSON.stringify(b)).not.toMatch(/postgres_password/);
+    expect(compose.secrets['lf_backup_password']).toEqual({ file: './secrets/lf_backup_password' });
+    const pg = svc('postgres');
+    expect(pg.environment?.['LF_BACKUP_PASSWORD_FILE']).toBe('/run/secrets/lf_backup_password');
+    expect(pg.secrets).toContain('lf_backup_password');
+  });
+
+  it('SS-PLAT-195 an internal backup network joined only by postgres and backup; postgres allows lf_backup from its subnet only', () => {
+    const subnet = '${LF_BACKUP_SUBNET:-172.30.227.0/29}';
+    expect(raw.networks?.['backup']).toEqual({ internal: true, ipam: { config: [{ subnet }] } });
+    const members = Object.keys(raw.services)
+      .filter((n) => netsOf(n).includes('backup'))
+      .sort();
+    expect(members).toEqual(['backup', 'postgres']);
+    expect(netsOf('backup')).toEqual(['backup']);
+    expect(netsOf('postgres')).toEqual(['backup', 'default']);
+    // Since T-0244 (ADR-0109) the rule is the backup container's own address inside this subnet,
+    // not the whole subnet: SS-PLAT-201 below checks the /32.
+    expect(svc('postgres').environment?.['LF_BACKUP_ALLOWED_CIDR']).toBe(
+      '${LF_BACKUP_ADDRESS:-172.30.227.6}/32',
+    );
+    expect(read('infra/compose/ledgerforce.env.example')).toMatch(
+      /^#? ?LF_BACKUP_SUBNET=172\.30\.227\.0\/29$/m,
+    );
+  });
+
+  it('SS-PLAT-195 the init script that creates lf_backup and its pg_hba block is mounted, and the runbook gives the upgrade step', () => {
+    expect(raw.services['postgres']?.volumes).toEqual(
+      expect.arrayContaining([
+        '../../packages/db/bootstrap:/lf-bootstrap:ro',
+        './initdb/10-ledgerforce-roles.sh:/docker-entrypoint-initdb.d/10-ledgerforce-roles.sh:ro',
+      ]),
+    );
+    const script = read('infra/compose/initdb/10-ledgerforce-roles.sh');
+    expect(script).toContain('LF_BACKUP_PASSWORD');
+    expect(script).toContain('LF_BACKUP_ALLOWED_CIDR');
+    expect(read('packages/db/bootstrap/01_cluster_roles.sql')).toMatch(
+      /ALTER ROLE lf_backup\s+NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS/,
+    );
+    const doc = read('Docs/ops/backup-restore.md');
+    for (const needle of [
+      'lf_backup',
+      'ADR-0106',
+      'lf_backup_password',
+      'LF_BACKUP_SUBNET',
+      'exec -u postgres postgres bash /docker-entrypoint-initdb.d/10-ledgerforce-roles.sh',
+    ]) {
+      expect(doc, needle).toContain(needle);
+    }
+    expect(doc).not.toMatch(/connects as the `postgres` superuser/);
+  });
+});
+
+describe('SS-PLAT-201 lf_backup may log in only from the backup container address (T-0244, ADR-0109)', () => {
+  const raw = compose as unknown as {
+    services: Record<string, { networks?: string[] | Record<string, unknown> }>;
+    networks?: Record<string, { ipam?: { config?: { subnet?: string }[] } }>;
+  };
+  const address = '${LF_BACKUP_ADDRESS:-172.30.227.6}';
+  const defaultOf = (v: string): string => /:-([^}]+)\}/.exec(v)?.[1] ?? '';
+  const toInt = (ip: string): number =>
+    ip.split('.').reduce((n, o) => n * 256 + Number.parseInt(o, 10), 0);
+
+  it('SS-PLAT-201 the backup container has a static address and postgres allows lf_backup from that /32 only', () => {
+    expect(raw.services['backup']?.networks).toEqual({ backup: { ipv4_address: address } });
+    expect(svc('postgres').environment?.['LF_BACKUP_ALLOWED_CIDR']).toBe(`${address}/32`);
+  });
+
+  it('SS-PLAT-201 the default address is a host address inside the default subnet, not the gateway', () => {
+    const subnet = defaultOf(raw.networks?.['backup']?.ipam?.config?.[0]?.subnet ?? '');
+    const [net = '', bits = '32'] = subnet.split('/');
+    const size = 2 ** (32 - Number.parseInt(bits, 10));
+    const base = toInt(net);
+    const ip = toInt(defaultOf(address));
+    expect(ip).toBeGreaterThan(base + 1); // not the network address, not the gateway (host side)
+    expect(ip).toBeLessThan(base + size - 1); // not the broadcast address
+  });
+
+  it('SS-PLAT-201 the env example and the runbook document LF_BACKUP_ADDRESS and the /32 rule', () => {
+    expect(read('infra/compose/ledgerforce.env.example')).toMatch(
+      /^#? ?LF_BACKUP_ADDRESS=172\.30\.227\.6$/m,
+    );
+    const doc = read('Docs/ops/backup-restore.md');
+    for (const needle of [
+      'LF_BACKUP_ADDRESS',
+      '/32',
+      'ADR-0109',
+      'gateway',
+      'already has errors',
+    ]) {
+      expect(doc, needle).toContain(needle);
+    }
+  });
+});
+
+describe('SS-PLAT-200 the runbook names the backup start-up errors (T-0244, ADR-0109)', () => {
+  it('SS-PLAT-200 every named start-up error is explained in the runbook', () => {
+    const doc = read('Docs/ops/backup-restore.md');
+    for (const code of [
+      'LF_BACKUP_ROLE_MISSING',
+      'LF_BACKUP_LOGIN_FAILED',
+      'LF_BACKUP_LOGIN_REJECTED',
+      'LF_BACKUP_ROLE_MISCONFIGURED',
+      'LF_BACKUP_ROLE_CANNOT_BYPASS_RLS',
+    ]) {
+      expect(doc, code).toContain(code);
+    }
   });
 });

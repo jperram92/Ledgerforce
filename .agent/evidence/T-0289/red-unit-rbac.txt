@@ -1,0 +1,86 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aef9e823dc5270412
+
+ ❯ |unit| packages/shared/src/rbac/rbac.matrix.test.ts (76 tests | 3 failed) 19ms
+     × lists the holders of every write permission (no write permission is unlisted) 6ms
+     × security_notices.acknowledge is held by exactly ["owner","finance_admin"] 1ms
+     × SS-PLAT-249 security_notices.acknowledge is a write for Owner and Finance Admin, never a token scope, not step-up [T-0289] 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/shared/src/rbac/rbac.matrix.test.ts > SS-PLAT-48: Role templates grant exactly the design §6.4 matrix > lists the holders of every write permission (no write permission is unlisted)
+AssertionError: expected [ 'ap.bill.approve', …(44) ] to deeply equal [ 'ap.bill.approve', …(43) ]
+
+- Expected
++ Received
+
+@@ -28,10 +28,11 @@
+    "payroll.pay_run.import",
+    "period.close",
+    "period.lock",
+    "period.lock.override",
+    "period.reopen",
++   "security_notices.acknowledge",
+    "security_notices.retry",
+    "settings.chart.manage",
+    "settings.posting_rules.activate",
+    "settings.posting_rules.author",
+    "settings.setup.manage",
+
+ ❯ packages/shared/src/rbac/rbac.matrix.test.ts:174:47
+    172|
+    173|   it('lists the holders of every write permission (no write permission…
+    174|     expect(Object.keys(WRITE_HOLDERS).sort()).toEqual([...writes].sort…
+       |                                               ^
+    175|   });
+    176|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |unit| packages/shared/src/rbac/rbac.matrix.test.ts > SS-PLAT-48: Role templates grant exactly the design §6.4 matrix > security_notices.acknowledge is held by exactly ["owner","finance_admin"]
+AssertionError: expected [] to deeply equal [ 'finance_admin', 'owner' ]
+
+- Expected
++ Received
+
+- [
+-   "finance_admin",
+-   "owner",
+- ]
++ []
+
+ ❯ packages/shared/src/rbac/rbac.matrix.test.ts:181:32
+    179|       ROLE_TEMPLATES[r].permissions.includes(perm as Permission),
+    180|     );
+    181|     expect([...actual].sort()).toEqual([...holders].sort());
+       |                                ^
+    182|   });
+    183|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |unit| packages/shared/src/rbac/rbac.matrix.test.ts > SS-PLAT-249: acknowledging a no-recipient security notice is a human act (ADR-0129) > SS-PLAT-249 security_notices.acknowledge is a write for Owner and Finance Admin, never a token scope, not step-up [T-0289]
+AssertionError: expected undefined to be 'write' // Object.is equality
+
+- Expected:
+"write"
+
++ Received:
+undefined
+
+ ❯ packages/shared/src/rbac/rbac.matrix.test.ts:253:57
+    251| describe('SS-PLAT-249: acknowledging a no-recipient security notice is…
+    252|   it('SS-PLAT-249 security_notices.acknowledge is a write for Owner an…
+    253|     expect(PERMISSIONS['security_notices.acknowledge']).toBe('write');
+       |                                                         ^
+    254|     expect(
+    255|       ROLE_IDS.filter((r) => ROLE_TEMPLATES[r].permissions.includes('s…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 73 passed (76)
+   Start at  21:34:26
+   Duration  219ms (transform 44ms, setup 0ms, import 59ms, tests 19ms, environment 0ms)
+

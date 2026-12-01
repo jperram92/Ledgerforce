@@ -12,6 +12,7 @@
  * own tables.
  */
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
 import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
 import { createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -37,7 +38,12 @@ const PEOPLE = {
 } as const;
 type Who = keyof typeof PEOPLE;
 
-const done = { bills: [] as string[], releases: [] as string[], creditNotes: [] as string[] };
+const done = {
+  bills: [] as string[],
+  releases: [] as string[],
+  creditNotes: [] as string[],
+  invoices: [] as string[],
+};
 
 interface Amounted {
   id?: string;
@@ -105,6 +111,41 @@ class TestCreditNoteController {
   }
 }
 
+/**
+ * Invoices (T-0132, ADR-0073): created on paths without @SoD, so the subject reports its creator.
+ * The real route reads `created_by` from app.sales_invoice; this stand-in takes it from the body.
+ */
+@Controller('test/ar/invoices')
+class TestInvoiceController {
+  @Post(':invoiceId/approve')
+  @HttpCode(200)
+  @RequirePermission('ar.invoice.approve')
+  @SoD('invoice.approve', (req) => {
+    const body = (req.body ?? {}) as { created_by?: string };
+    return { id: String(req.params['invoiceId']), createdBy: body.created_by ?? null };
+  })
+  approve(@Param('invoiceId') id: string): { invoice_id: string; status: string } {
+    done.invoices.push(id);
+    return { invoice_id: id, status: 'posted' };
+  }
+}
+
+/** Misdeclared: bills have no `create` step, so a reported creator cannot be placed (fail closed). */
+@Controller('test/ap/bills-with-creator')
+class TestBillWithCreatorController {
+  @Post(':billId/approve')
+  @HttpCode(200)
+  @RequirePermission('ap.bill.approve')
+  @SoD('bill.approve', (req) => ({
+    id: String(req.params['billId']),
+    amount: '5000.0000',
+    createdBy: (req.body as { created_by?: string }).created_by ?? null,
+  }))
+  approve(): { ok: true } {
+    return { ok: true };
+  }
+}
+
 /** Misdeclared: SoD needs a permission route (eligibility is counted by that permission). */
 @Controller('misdeclared')
 class TestMisdeclaredController {
@@ -120,11 +161,25 @@ let tdb: TestDatabase;
 let api: Api;
 const cookies = new Map<Who, string>();
 
-async function call(method: string, path: string, who?: Who, body?: unknown): Promise<Response> {
+async function call(
+  method: string,
+  path: string,
+  who?: Who,
+  body?: unknown,
+  /**
+   * POST /sod/settings (ADR-0085) and POST /sod/exceptions/weekly/acknowledge (ADR-0093) need an
+   * Idempotency-Key: a fresh one unless null.
+   */
+  key?: string | null,
+): Promise<Response> {
   const headers: Record<string, string> = {};
   const c = who ? cookies.get(who) : undefined;
   if (c) headers.cookie = `lf_session=${c}`;
+  headers['sec-fetch-site'] = 'same-origin';
   if (body !== undefined) headers['content-type'] = 'application/json';
+  const k = key === undefined ? `sod-${randomUUID()}` : key;
+  const keyed = path === '/sod/settings' || path === '/sod/exceptions/weekly/acknowledge';
+  if (method === 'POST' && keyed && k !== null) headers['idempotency-key'] = k;
   return fetch(`${api.url}${path}`, {
     method,
     headers,
@@ -196,6 +251,8 @@ beforeAll(async () => {
       TestBillController,
       TestPaymentBatchController,
       TestCreditNoteController,
+      TestInvoiceController,
+      TestBillWithCreatorController,
       TestMisdeclaredController,
     ],
   });
@@ -450,6 +507,50 @@ describe('SS-UC05-06: Small-team mode records a visible exception', () => {
     expect(other.exceptions).toEqual([]);
   });
 
+  it('SS-PLAT-150 acknowledging a week needs an Idempotency-Key; without one nothing is written; with one 201 new, 200 already acknowledged [T-0196]', async () => {
+    const acks = async () =>
+      (
+        await tdb.admin.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM app.sod_exception_ack WHERE tenant_id = $1',
+          [S],
+        )
+      ).rows[0]?.n ?? 0;
+    const audits = async () =>
+      (
+        await tdb.admin.query<{ n: number }>(
+          "SELECT count(*)::int AS n FROM audit.audit_log WHERE entity_type = 'sod_exception_week'",
+        )
+      ).rows[0]?.n ?? 0;
+    const week = '2026-10-19';
+    const before = { acks: await acks(), audits: await audits() };
+    const path = '/sod/exceptions/weekly/acknowledge';
+    const none = await call('POST', path, 'solo', { week_start: week, note: 'no key' }, null);
+    expect(none.status).toBe(400);
+    expect(await none.json()).toEqual({ error: 'idempotency_key_required' });
+    // A body that is also invalid answers the key error first: nothing is read.
+    const both = await call('POST', path, 'solo', { week_start: 42 }, null);
+    expect(await both.json()).toEqual({ error: 'idempotency_key_required' });
+    const empty = await call('POST', path, 'solo', { week_start: week }, '');
+    expect(empty.status).toBe(400);
+    expect(await acks()).toBe(before.acks);
+    expect(await audits()).toBe(before.audits);
+
+    // With a key the behaviour is unchanged: 201 for a new acknowledgement ...
+    const first = await call('POST', path, 'solo', { week_start: week });
+    expect(first.status).toBe(201);
+    expect(await first.json()).toEqual({ week_start: week, exceptions: 0 });
+    expect(await acks()).toBe(before.acks + 1);
+    // Audited as before (the request audit and the route's description of the week).
+    const audited = await audits();
+    expect(audited).toBeGreaterThan(before.audits);
+    // ... and 200, writing nothing, when the week is already acknowledged (any key).
+    const again = await call('POST', path, 'solo', { week_start: week });
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual({ week_start: week, exceptions: 0 });
+    expect(await acks()).toBe(before.acks + 1);
+    expect(await audits()).toBe(audited);
+  });
+
   it('small-team mode does not except a conflict another eligible person could resolve', async () => {
     expect(
       (
@@ -497,7 +598,7 @@ describe('SS-PLAT-63: SoD runs after MFA, permission and step-up, fails closed a
     });
     const res = await fetch(`${api.url}/test/ap/payment-batches/PB-2026-11-01/release`, {
       method: 'POST',
-      headers: { cookie: `lf_session=${stale}` },
+      headers: { cookie: `lf_session=${stale}`, 'sec-fetch-site': 'same-origin' },
     });
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: 'step_up_required', max_age: 300 });
@@ -553,6 +654,26 @@ describe('SS-PLAT-63: SoD runs after MFA, permission and step-up, fails closed a
     expect(same.status).toBe(200);
   });
 
+  it('SS-PLAT-131 settings: a change needs an Idempotency-Key; without one nothing is written [T-0186]', async () => {
+    const rows = async () =>
+      (await tdb.admin.query<{ n: number }>('SELECT count(*)::int AS n FROM app.sod_settings'))
+        .rows[0]?.n ?? 0;
+    const before = await rows();
+    const res = await call(
+      'POST',
+      '/sod/settings',
+      'ownerA',
+      { thresholds: { journal_approval: '7500' }, reason: 'raise the journal limit' },
+      null,
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'idempotency_key_required' });
+    expect(await rows()).toBe(before);
+    // A body that is also invalid still answers the key error first: nothing is read.
+    const both = await call('POST', '/sod/settings', 'ownerA', { reason: '' }, null);
+    expect(await both.json()).toEqual({ error: 'idempotency_key_required' });
+  });
+
   it('the weekly report needs audit_log.read and a Monday; acknowledging needs settings.sod.manage', async () => {
     expect((await call('GET', '/sod/exceptions/weekly', 'approver')).status).toBe(403);
     expect(
@@ -562,5 +683,82 @@ describe('SS-PLAT-63: SoD runs after MFA, permission and step-up, fails closed a
       week_start: '2026-10-19',
     });
     expect(ack.status).toBe(403);
+  });
+});
+
+describe('T-0132 (ADR-0073): a subject reports its creator; SOD_INVOICE_SELF_APPROVAL', () => {
+  it('the creator reported by the subject may not approve the invoice, with no sod_action history; refusal audited', async () => {
+    const mark = await auditMark();
+    const res = await call('POST', '/test/ar/invoices/INV-D1/approve', 'arClerk', {
+      created_by: PEOPLE.arClerk.id,
+    });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: 'sod_violation',
+      rule: 'SOD_INVOICE_SELF_APPROVAL',
+      small_team_exception_required: false,
+    });
+    expect(done.invoices).not.toContain('INV-D1');
+    expect(await steps('INV-D1')).toEqual([]);
+    expect(await auditSince(mark)).toMatchObject([
+      {
+        actor_user_id: PEOPLE.arClerk.id,
+        action: 'sod_violation',
+        entity_type: 'invoice',
+        entity_id: 'INV-D1',
+        after: { step: 'invoice.approve', rule: 'SOD_INVOICE_SELF_APPROVAL' },
+      },
+    ]);
+  });
+
+  it('another approver may approve it (no threshold); the approval step is recorded', async () => {
+    const res = await call('POST', '/test/ar/invoices/INV-D1/approve', 'approver', {
+      created_by: PEOPLE.arClerk.id,
+    });
+    expect(res.status).toBe(200);
+    expect(done.invoices).toContain('INV-D1');
+    expect(await steps('INV-D1')).toEqual([
+      { step: 'invoice.approve', actor_user_id: PEOPLE.approver.id },
+    ]);
+  });
+
+  it('a draft with no recorded creator (system-created) may be approved by any holder', async () => {
+    const res = await call('POST', '/test/ar/invoices/INV-D2/approve', 'arClerk', {});
+    expect(res.status).toBe(200);
+  });
+
+  it('small-team mode with nobody else eligible: the creator needs a recorded exception, which is written', async () => {
+    const own = await call('POST', '/test/ar/invoices/INV-S1/approve', 'solo', {
+      created_by: PEOPLE.solo.id,
+    });
+    expect(own.status).toBe(403);
+    expect(await own.json()).toEqual({
+      error: 'sod_violation',
+      rule: 'SOD_INVOICE_SELF_APPROVAL',
+      small_team_exception_required: true,
+    });
+    const ok = await call('POST', '/test/ar/invoices/INV-S1/approve', 'solo', {
+      created_by: PEOPLE.solo.id,
+      sod_exception: { reason: 'sole trader; accountant reviews monthly' },
+    });
+    expect(ok.status).toBe(200);
+    expect(await exceptionsFor('INV-S1')).toEqual([
+      {
+        rule: 'SOD_INVOICE_SELF_APPROVAL',
+        step: 'invoice.approve',
+        actor_user_id: PEOPLE.solo.id,
+        kind: 'recorded_exception',
+        reviewer_user_id: null,
+        reason: 'sole trader; accountant reviews monthly',
+      },
+    ]);
+  });
+
+  it('a creator reported for a subject without a create step fails closed: refused, nothing recorded', async () => {
+    const res = await call('POST', '/test/ap/bills-with-creator/BILL-C1/approve', 'approver', {
+      created_by: PEOPLE.userA.id,
+    });
+    expect(res.status).toBe(500);
+    expect(await steps('BILL-C1')).toEqual([]);
   });
 });

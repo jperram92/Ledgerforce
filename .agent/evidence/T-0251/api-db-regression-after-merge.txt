@@ -1,0 +1,211 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-T0251
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:43631
+ ❯ |api-db| apps/api/src/ap/bills-inbound-webhook.db.test.ts (22 tests | 22 skipped) 176ms
+ ❯ |api-db| apps/api/src/ap/bills-mailbox.db.test.ts (18 tests | 18 skipped) 149ms
+ ❯ |api-db| apps/api/src/ap/payment-batch-cancel.db.test.ts (3 tests | 3 skipped) 133ms
+ ❯ |api-db| apps/api/src/ap/payment-confirmation.db.test.ts (7 tests | 7 skipped) 150ms
+ ❯ |api-db| apps/api/src/ap/payment-batches.db.test.ts (6 tests | 6 skipped) 138ms
+ ❯ |api-db| apps/api/src/ap/bills-read.db.test.ts (4 tests | 4 skipped) 131ms
+ ❯ |api-db| apps/api/src/ap/bills.db.test.ts (3 tests | 3 skipped) 147ms
+ ❯ |api-db| apps/api/src/ap/bills-mailbox-oauth.db.test.ts (11 tests | 11 skipped) 113ms
+ ❯ |api-db| apps/api/src/ap/inbox.db.test.ts (5 tests | 5 skipped) 130ms
+ ❯ |api-db| apps/api/src/ap/payment-batch-aba.db.test.ts (1 test | 1 skipped) 136ms
+ ❯ |api-db| apps/api/src/ap/payment-batch-read.db.test.ts (3 tests | 3 skipped) 126ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 11 ⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-inbound-webhook.db.test.ts [ apps/api/src/ap/bills-inbound-webhook.db.test.ts ]
+MigrationSequenceError: 0091_ap_mailbox_host_refused.sql: expected version 0090 (no gaps or duplicates)
+ ❯ forEach packages/db/src/migrate.ts:176:13
+    174|   files.forEach((f, idx) => {
+    175|     if (f.version !== idx + 1) {
+    176|       throw new MigrationSequenceError(
+       |             ^
+    177|         `${f.filename}: expected version ${String(idx + 1).padStart(4,…
+    178|       );
+ ❯ loadMigrations packages/db/src/migrate.ts:174:9
+ ❯ migrate packages/db/src/migrate.ts:193:17
+ ❯ createTestDatabase packages/db/src/testing/test-db.ts:60:7
+ ❯ createLedgerFixture packages/ledger/src/testing/journal-fixture.ts:77:28
+ ❯ apps/api/src/ap/bills-inbound-webhook.db.test.ts:139:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/11]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox-oauth.db.test.ts [ apps/api/src/ap/bills-mailbox-oauth.db.test.ts ]
+MigrationSequenceError: 0091_ap_mailbox_host_refused.sql: expected version 0090 (no gaps or duplicates)
+ ❯ forEach packages/db/src/migrate.ts:176:13
+    174|   files.forEach((f, idx) => {
+    175|     if (f.version !== idx + 1) {
+    176|       throw new MigrationSequenceError(
+       |             ^
+    177|         `${f.filename}: expected version ${String(idx + 1).padStart(4,…
+    178|       );
+ ❯ loadMigrations packages/db/src/migrate.ts:174:9
+ ❯ migrate packages/db/src/migrate.ts:193:17
+ ❯ createTestDatabase packages/db/src/testing/test-db.ts:60:7
+ ❯ createLedgerFixture packages/ledger/src/testing/journal-fixture.ts:77:28
+ ❯ apps/api/src/ap/bills-mailbox-oauth.db.test.ts:141:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/11]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts [ apps/api/src/ap/bills-mailbox.db.test.ts ]
+MigrationSequenceError: 0091_ap_mailbox_host_refused.sql: expected version 0090 (no gaps or duplicates)
+ ❯ forEach packages/db/src/migrate.ts:176:13
+    174|   files.forEach((f, idx) => {
+    175|     if (f.version !== idx + 1) {
+    176|       throw new MigrationSequenceError(
+       |             ^
+    177|         `${f.filename}: expected version ${String(idx + 1).padStart(4,…
+    178|       );
+ ❯ loadMigrations packages/db/src/migrate.ts:174:9
+ ❯ migrate packages/db/src/migrate.ts:193:17
+ ❯ createTestDatabase packages/db/src/testing/test-db.ts:60:7
+ ❯ createLedgerFixture packages/ledger/src/testing/journal-fixture.ts:77:28
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:218:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/11]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-read.db.test.ts [ apps/api/src/ap/bills-read.db.test.ts ]
+MigrationSequenceError: 0091_ap_mailbox_host_refused.sql: expected version 0090 (no gaps or duplicates)
+ ❯ forEach packages/db/src/migrate.ts:176:13
+    174|   files.forEach((f, idx) => {
+    175|     if (f.version !== idx + 1) {
+    176|       throw new MigrationSequenceError(
+       |             ^
+    177|         `${f.filename}: expected version ${String(idx + 1).padStart(4,…
+    178|       );
+ ❯ loadMigrations packages/db/src/migrate.ts:174:9
+ ❯ migrate packages/db/src/migrate.ts:193:17
+ ❯ createTestDatabase packages/db/src/testing/test-db.ts:60:7
+ ❯ createLedgerFixture packages/ledger/src/testing/journal-fixture.ts:77:28
+ ❯ apps/api/src/ap/bills-read.db.test.ts:50:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/11]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills.db.test.ts [ apps/api/src/ap/bills.db.test.ts ]
+MigrationSequenceError: 0091_ap_mailbox_host_refused.sql: expected version 0090 (no gaps or duplicates)
+ ❯ forEach packages/db/src/migrate.ts:176:13
+    174|   files.forEach((f, idx) => {
+    175|     if (f.version !== idx + 1) {
+    176|       throw new MigrationSequenceError(
+       |             ^
+    177|         `${f.filename}: expected version ${String(idx + 1).padStart(4,…
+    178|       );
+ ❯ loadMigrations packages/db/src/migrate.ts:174:9
+ ❯ migrate packages/db/src/migrate.ts:193:17
+ ❯ createTestDatabase packages/db/src/testing/test-db.ts:60:7
+ ❯ createLedgerFixture packages/ledger/src/testing/journal-fixture.ts:77:28
+ ❯ apps/api/src/ap/bills.db.test.ts:66:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/11]⎯
+
+ FAIL  |api-db| apps/api/src/ap/inbox.db.test.ts [ apps/api/src/ap/inbox.db.test.ts ]
+MigrationSequenceError: 0091_ap_mailbox_host_refused.sql: expected version 0090 (no gaps or duplicates)
+ ❯ forEach packages/db/src/migrate.ts:176:13
+    174|   files.forEach((f, idx) => {
+    175|     if (f.version !== idx + 1) {
+    176|       throw new MigrationSequenceError(
+       |             ^
+    177|         `${f.filename}: expected version ${String(idx + 1).padStart(4,…
+    178|       );
+ ❯ loadMigrations packages/db/src/migrate.ts:174:9
+ ❯ migrate packages/db/src/migrate.ts:193:17
+ ❯ createTestDatabase packages/db/src/testing/test-db.ts:60:7
+ ❯ createLedgerFixture packages/ledger/src/testing/journal-fixture.ts:77:28
+ ❯ apps/api/src/ap/inbox.db.test.ts:91:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/11]⎯
+
+ FAIL  |api-db| apps/api/src/ap/payment-batch-aba.db.test.ts [ apps/api/src/ap/payment-batch-aba.db.test.ts ]
+MigrationSequenceError: 0091_ap_mailbox_host_refused.sql: expected version 0090 (no gaps or duplicates)
+ ❯ forEach packages/db/src/migrate.ts:176:13
+    174|   files.forEach((f, idx) => {
+    175|     if (f.version !== idx + 1) {
+    176|       throw new MigrationSequenceError(
+       |             ^
+    177|         `${f.filename}: expected version ${String(idx + 1).padStart(4,…
+    178|       );
+ ❯ loadMigrations packages/db/src/migrate.ts:174:9
+ ❯ migrate packages/db/src/migrate.ts:193:17
+ ❯ createTestDatabase packages/db/src/testing/test-db.ts:60:7
+ ❯ createLedgerFixture packages/ledger/src/testing/journal-fixture.ts:77:28
+ ❯ apps/api/src/ap/payment-batch-aba.db.test.ts:39:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/11]⎯
+
+ FAIL  |api-db| apps/api/src/ap/payment-batch-cancel.db.test.ts [ apps/api/src/ap/payment-batch-cancel.db.test.ts ]
+MigrationSequenceError: 0091_ap_mailbox_host_refused.sql: expected version 0090 (no gaps or duplicates)
+ ❯ forEach packages/db/src/migrate.ts:176:13
+    174|   files.forEach((f, idx) => {
+    175|     if (f.version !== idx + 1) {
+    176|       throw new MigrationSequenceError(
+       |             ^
+    177|         `${f.filename}: expected version ${String(idx + 1).padStart(4,…
+    178|       );
+ ❯ loadMigrations packages/db/src/migrate.ts:174:9
+ ❯ migrate packages/db/src/migrate.ts:193:17
+ ❯ createTestDatabase packages/db/src/testing/test-db.ts:60:7
+ ❯ createLedgerFixture packages/ledger/src/testing/journal-fixture.ts:77:28
+ ❯ apps/api/src/ap/payment-batch-cancel.db.test.ts:67:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/11]⎯
+
+ FAIL  |api-db| apps/api/src/ap/payment-batch-read.db.test.ts [ apps/api/src/ap/payment-batch-read.db.test.ts ]
+MigrationSequenceError: 0091_ap_mailbox_host_refused.sql: expected version 0090 (no gaps or duplicates)
+ ❯ forEach packages/db/src/migrate.ts:176:13
+    174|   files.forEach((f, idx) => {
+    175|     if (f.version !== idx + 1) {
+    176|       throw new MigrationSequenceError(
+       |             ^
+    177|         `${f.filename}: expected version ${String(idx + 1).padStart(4,…
+    178|       );
+ ❯ loadMigrations packages/db/src/migrate.ts:174:9
+ ❯ migrate packages/db/src/migrate.ts:193:17
+ ❯ createTestDatabase packages/db/src/testing/test-db.ts:60:7
+ ❯ createLedgerFixture packages/ledger/src/testing/journal-fixture.ts:77:28
+ ❯ apps/api/src/ap/payment-batch-read.db.test.ts:38:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/11]⎯
+
+ FAIL  |api-db| apps/api/src/ap/payment-batches.db.test.ts [ apps/api/src/ap/payment-batches.db.test.ts ]
+MigrationSequenceError: 0091_ap_mailbox_host_refused.sql: expected version 0090 (no gaps or duplicates)
+ ❯ forEach packages/db/src/migrate.ts:176:13
+    174|   files.forEach((f, idx) => {
+    175|     if (f.version !== idx + 1) {
+    176|       throw new MigrationSequenceError(
+       |             ^
+    177|         `${f.filename}: expected version ${String(idx + 1).padStart(4,…
+    178|       );
+ ❯ loadMigrations packages/db/src/migrate.ts:174:9
+ ❯ migrate packages/db/src/migrate.ts:193:17
+ ❯ createTestDatabase packages/db/src/testing/test-db.ts:60:7
+ ❯ createLedgerFixture packages/ledger/src/testing/journal-fixture.ts:77:28
+ ❯ apps/api/src/ap/payment-batches.db.test.ts:69:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/11]⎯
+
+ FAIL  |api-db| apps/api/src/ap/payment-confirmation.db.test.ts [ apps/api/src/ap/payment-confirmation.db.test.ts ]
+MigrationSequenceError: 0091_ap_mailbox_host_refused.sql: expected version 0090 (no gaps or duplicates)
+ ❯ forEach packages/db/src/migrate.ts:176:13
+    174|   files.forEach((f, idx) => {
+    175|     if (f.version !== idx + 1) {
+    176|       throw new MigrationSequenceError(
+       |             ^
+    177|         `${f.filename}: expected version ${String(idx + 1).padStart(4,…
+    178|       );
+ ❯ loadMigrations packages/db/src/migrate.ts:174:9
+ ❯ migrate packages/db/src/migrate.ts:193:17
+ ❯ createTestDatabase packages/db/src/testing/test-db.ts:60:7
+ ❯ createLedgerFixture packages/ledger/src/testing/journal-fixture.ts:77:28
+ ❯ apps/api/src/ap/payment-confirmation.db.test.ts:46:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/11]⎯
+
+
+ Test Files  11 failed (11)
+      Tests  83 skipped (83)
+   Start at  01:40:04
+   Duration  21.11s (transform 2.64s, setup 0ms, import 16.98s, tests 1.53s, environment 1ms)
+

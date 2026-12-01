@@ -1,0 +1,159 @@
+{
+  "source": "Built for T-0257 (DL-1080..) in the shape of the T-0172 approved-refunds fixture (RQ-0163, RQ-0164): its create interaction (RefundCreateParams and the Refund object of the official stripe@23.1.0 type definitions, idempotency key lf-refund-v2-<refund id>) and List Refunds (RefundListParams). Not recorded from a live account: no Stripe key or network was available. Every interaction answers once (`times: 1`), so a second create for a document would be answered 400 and listed as a mismatch (never send twice). 'keylessPaid': the send at approval finds nothing and creates the refund; the keyless worker then has nothing to send. 'keyless': the approval's send failed before Stripe; the keyless worker reports STRIPE_NOT_CONFIGURED and asks nothing; the retry on a worker with the key looks once, finds nothing and creates once with the same key. 'keylessCancel': the cancel after the send finished and went quiet looks once and finds nothing; there is deliberately no create.",
+  "apiVersion": "2026-10-28.endive",
+  "accessed": "2026-11-30",
+  "placeholders": "{{name}} is replaced by the test before matching (ids generated at run time). `times` limits how often an interaction answers (the list is empty until the refund exists).",
+  "interactions": [
+    {
+      "name": "list-refunds-none-keylessPaid",
+      "request": {
+        "method": "GET",
+        "path": "/v1/refunds",
+        "form": {
+          "payment_intent": "{{keylessPaidPaymentIntentId}}",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [],
+          "has_more": false,
+          "url": "/v1/refunds"
+        }
+      },
+      "times": 1
+    },
+    {
+      "name": "refund-document-keylessPaid",
+      "request": {
+        "method": "POST",
+        "path": "/v1/refunds",
+        "idempotencyKey": "lf-refund-v2-{{keylessPaidRefundId}}",
+        "form": {
+          "payment_intent": "{{keylessPaidPaymentIntentId}}",
+          "amount": "20000",
+          "reason": "requested_by_customer",
+          "metadata[lf_tenant_id]": "{{tenantId}}",
+          "metadata[lf_company_id]": "{{companyId}}",
+          "metadata[lf_refund_id]": "{{keylessPaidRefundId}}",
+          "metadata[lf_refund_no]": "{{keylessPaidRefundNo}}",
+          "metadata[lf_credit_note_id]": "{{keylessPaidCreditNoteId}}",
+          "metadata[lf_credit_note_no]": "{{keylessPaidCreditNoteNo}}"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "{{keylessPaidStripeRefundId}}",
+          "object": "refund",
+          "amount": 20000,
+          "balance_transaction": "txn_1SQbT0257keylessPaid",
+          "charge": "ch_1SQbT0257keylessPaid",
+          "created": 1795564800,
+          "currency": "aud",
+          "metadata": {
+            "lf_tenant_id": "{{tenantId}}",
+            "lf_company_id": "{{companyId}}",
+            "lf_refund_id": "{{keylessPaidRefundId}}",
+            "lf_refund_no": "{{keylessPaidRefundNo}}",
+            "lf_credit_note_id": "{{keylessPaidCreditNoteId}}",
+            "lf_credit_note_no": "{{keylessPaidCreditNoteNo}}"
+          },
+          "payment_intent": "{{keylessPaidPaymentIntentId}}",
+          "reason": "requested_by_customer",
+          "receipt_number": null,
+          "status": "succeeded"
+        }
+      },
+      "times": 1
+    },
+    {
+      "name": "list-refunds-none-keyless",
+      "request": {
+        "method": "GET",
+        "path": "/v1/refunds",
+        "form": {
+          "payment_intent": "{{keylessPaymentIntentId}}",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [],
+          "has_more": false,
+          "url": "/v1/refunds"
+        }
+      },
+      "times": 1
+    },
+    {
+      "name": "refund-document-keyless",
+      "request": {
+        "method": "POST",
+        "path": "/v1/refunds",
+        "idempotencyKey": "lf-refund-v2-{{keylessRefundId}}",
+        "form": {
+          "payment_intent": "{{keylessPaymentIntentId}}",
+          "amount": "20000",
+          "reason": "requested_by_customer",
+          "metadata[lf_tenant_id]": "{{tenantId}}",
+          "metadata[lf_company_id]": "{{companyId}}",
+          "metadata[lf_refund_id]": "{{keylessRefundId}}",
+          "metadata[lf_refund_no]": "{{keylessRefundNo}}",
+          "metadata[lf_credit_note_id]": "{{keylessCreditNoteId}}",
+          "metadata[lf_credit_note_no]": "{{keylessCreditNoteNo}}"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "{{keylessStripeRefundId}}",
+          "object": "refund",
+          "amount": 20000,
+          "balance_transaction": "txn_1SQbT0257keyless",
+          "charge": "ch_1SQbT0257keyless",
+          "created": 1795564800,
+          "currency": "aud",
+          "metadata": {
+            "lf_tenant_id": "{{tenantId}}",
+            "lf_company_id": "{{companyId}}",
+            "lf_refund_id": "{{keylessRefundId}}",
+            "lf_refund_no": "{{keylessRefundNo}}",
+            "lf_credit_note_id": "{{keylessCreditNoteId}}",
+            "lf_credit_note_no": "{{keylessCreditNoteNo}}"
+          },
+          "payment_intent": "{{keylessPaymentIntentId}}",
+          "reason": "requested_by_customer",
+          "receipt_number": null,
+          "status": "succeeded"
+        }
+      },
+      "times": 1
+    },
+    {
+      "name": "list-refunds-none-keylessCancel",
+      "request": {
+        "method": "GET",
+        "path": "/v1/refunds",
+        "form": {
+          "payment_intent": "{{keylessCancelPaymentIntentId}}",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [],
+          "has_more": false,
+          "url": "/v1/refunds"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

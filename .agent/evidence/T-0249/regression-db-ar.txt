@@ -1,0 +1,4 @@
+T-0249 regression — every AR module DB test (single-supply receipts, final, cancel, reversal and their properties; invoices; prepayments; ...) — 2026-11-29
+Command: VITEST_MAX_WORKERS=1 pnpm exec vitest run --project db packages/modules/ar/src/ (exit 0)
+ Test Files  26 passed (26)
+      Tests  128 passed (128)

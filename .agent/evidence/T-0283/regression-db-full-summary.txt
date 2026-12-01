@@ -1,0 +1,12 @@
+T-0283 full db project — VITEST_MAX_WORKERS=1 pnpm -s vitest run --project db — exit 0, 2026-11-30
+ Test Files  159 passed (159)
+      Tests  2056 passed (2056)
+   Start at  21:51:07
+   Duration  453.31s
+skipped: 0
+Note: after the run vitest printed "[vitest-pool]: Timeout terminating forks worker for test files
+packages/db/src/testing/start-test-database.db.test.ts" (pool shutdown notice; all files passed).
+
+api-db (apps/api/src/settings, ar, tax, setup): 17 files, 120 tests passed, exit 0
+(regression-api-db.txt). unit + api-unit: 91 files, 1280 tests passed, exit 0
+(regression-unit-api-unit.txt).

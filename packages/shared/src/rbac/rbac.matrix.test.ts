@@ -9,7 +9,9 @@ import {
   PERMISSIONS,
   ROLE_IDS,
   ROLE_TEMPLATES,
+  STEP_UP_PERMISSIONS,
   isPermission,
+  isTokenScope,
   permissionToAssign,
   permissionsOf,
   rolesAllow,
@@ -25,6 +27,8 @@ const WRITE_HOLDERS: Record<string, readonly RoleId[]> = {
   'subscription.manage': ['owner'],
   'settings.sod.manage': ['owner'], // T-0015, ADR-0026
   'settings.chart.manage': ['owner', 'finance_admin'],
+  // DL-0477 item 4: the setup wizard has its own permission (T-0157, T-0169).
+  'settings.setup.manage': ['owner', 'finance_admin'],
   'settings.tax.manage': ['owner', 'finance_admin'],
   'settings.posting_rules.author': ['owner', 'finance_admin'],
   'settings.posting_rules.activate': ['owner', 'finance_admin'],
@@ -48,15 +52,25 @@ const WRITE_HOLDERS: Record<string, readonly RoleId[]> = {
   'ar.dunning.run': ['owner', 'ar_clerk'],
   'ar.batch.run': ['owner', 'ar_clerk'],
   'ar.batch.approve': ['owner', 'finance_admin', 'approver'],
+  // DL-0477 items 2-3 (T-0169): maker-checker for single invoices and customer refunds.
+  'ar.invoice.approve': ['owner', 'finance_admin', 'approver'],
+  'ar.refund.create': ['owner', 'finance_admin', 'ar_clerk'],
+  'ar.refund.approve': ['owner', 'finance_admin', 'approver'],
   'ap.bill.enter': ['owner', 'ap_clerk'],
   'ap.bill.approve': ['owner', 'approver'],
   'ap.payment_batch.create': ['owner', 'ap_clerk'],
   'ap.payment_batch.approve': ['owner', 'approver'],
   'ap.payment_batch.release': ['owner', 'approver'],
+  // T-0241, ADR-0116: the maker withdraws, a checker rejects; not the Finance Admin.
+  'ap.payment_batch.cancel': ['owner', 'ap_clerk', 'approver'],
   'payroll.pay_run.import': ['owner', 'payroll_officer'],
   'payroll.net_pay_batch.create': ['owner', 'payroll_officer'],
   'payroll.net_pay_batch.release': ['owner'],
   'sync.issues.manage': ['owner', 'finance_admin', 'accountant'], // T-0071, DL-0215
+  // T-0209, ADR-0097: retry-now of a failed security notice; not the Accountant.
+  'security_notices.retry': ['owner', 'finance_admin'],
+  // T-0289, ADR-0129: record how a no-recipient notice was confirmed; not the Accountant.
+  'security_notices.acknowledge': ['owner', 'finance_admin'],
 };
 
 /** Design §6.4 "Can" and "Cannot (by default)" columns, as permissions. */
@@ -71,7 +85,12 @@ const DESIGN: Record<RoleId, { can: Permission[]; cannot: Permission[] }> = {
       'period.lock',
       'period.lock.override',
     ],
-    cannot: ['users.manage', 'users.roles.assign_owner', 'subscription.manage'],
+    cannot: [
+      'users.manage',
+      'users.roles.assign_owner',
+      'subscription.manage',
+      'ap.payment_batch.cancel',
+    ],
   },
   accountant: {
     can: ['gl.journal.post', 'bank.reconcile', 'reports.run', 'tax.bas.prepare'],
@@ -94,7 +113,12 @@ const DESIGN: Record<RoleId, { can: Permission[]; cannot: Permission[] }> = {
     cannot: ['gl.journal.post', 'ar.credit_note.approve'],
   },
   ap_clerk: {
-    can: ['ap.bill.enter', 'ap.payment_batch.create', 'parties.bank_account.change_request'],
+    can: [
+      'ap.bill.enter',
+      'ap.payment_batch.create',
+      'ap.payment_batch.cancel',
+      'parties.bank_account.change_request',
+    ],
     cannot: ['ap.bill.approve', 'ap.payment_batch.release', 'parties.bank_account.verify'],
   },
   approver: {
@@ -103,6 +127,7 @@ const DESIGN: Record<RoleId, { can: Permission[]; cannot: Permission[] }> = {
       'ar.credit_note.approve',
       'gl.journal.approve',
       'ap.payment_batch.approve',
+      'ap.payment_batch.cancel',
     ],
     cannot: [
       'ap.bill.enter',
@@ -203,6 +228,16 @@ describe('SS-PLAT-48: Role templates grant exactly the design §6.4 matrix', () 
   });
 });
 
+describe('SS-PLAT-161: failed security notices are an administrator list (ADR-0097)', () => {
+  it('SS-PLAT-161 security_notices.read is held by Owner, Finance Admin and (read-only) Auditor only [T-0209]', () => {
+    expect(PERMISSIONS['security_notices.read']).toBe('read');
+    expect(
+      ROLE_IDS.filter((r) => ROLE_TEMPLATES[r].permissions.includes('security_notices.read')),
+    ).toEqual(['owner', 'finance_admin', 'auditor']);
+    expect(rolesAllow(['accountant'], 'security_notices.read')).toBe(false);
+  });
+});
+
 describe('SS-UC02-07: Permission required to run a batch', () => {
   it.each(ROLE_IDS)('%s may run a batch only if the template grants ar.batch.run', (role) => {
     expect(rolesAllow([role], 'ar.batch.run')).toBe(role === 'owner' || role === 'ar_clerk');
@@ -210,5 +245,19 @@ describe('SS-UC02-07: Permission required to run a batch', () => {
 
   it('a user with no role may not run a batch', () => {
     expect(rolesAllow([], 'ar.batch.run')).toBe(false);
+  });
+});
+
+describe('SS-PLAT-249: acknowledging a no-recipient security notice is a human act (ADR-0129)', () => {
+  it('SS-PLAT-249 security_notices.acknowledge is a write for Owner and Finance Admin, never a token scope, not step-up [T-0289]', () => {
+    expect(PERMISSIONS['security_notices.acknowledge']).toBe('write');
+    expect(
+      ROLE_IDS.filter((r) =>
+        ROLE_TEMPLATES[r].permissions.includes('security_notices.acknowledge'),
+      ),
+    ).toEqual(['owner', 'finance_admin']);
+    expect(isTokenScope('security_notices.acknowledge')).toBe(false);
+    expect(isTokenScope('security_notices.retry')).toBe(true);
+    expect(STEP_UP_PERMISSIONS).not.toContain('security_notices.acknowledge');
   });
 });

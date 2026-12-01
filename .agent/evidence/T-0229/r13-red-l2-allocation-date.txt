@@ -1,0 +1,18 @@
+     × SS-UC11-24 M2 an AR-locked period with policy reject: NOT_POSTABLE (nothing reversed), one committed not-postable event per Stripe refund, a structured log line; SS-UC11-21 L2 then the redirect policy dates allocation reversal, entry reversal and failure record 2026-12-01 247ms
+- Expected
++ Received
+AssertionError: expected [ { d: '2026-11-27' } ] to deeply equal [ { d: '2026-12-01' } ]
+
+- Expected
++ Received
+
+  [
+    {
+-     "d": "2026-12-01",
++     "d": "2026-11-27",
+    },
+  ]
+
+ ❯ packages/connectors/stripe/src/stripe-refund-failed-review.contract.db.test.ts:468:35
+    466|         [credit.creditNoteEntryId],
+    467|       );

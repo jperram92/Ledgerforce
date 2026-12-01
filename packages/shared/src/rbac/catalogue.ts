@@ -31,6 +31,7 @@ export const PERMISSIONS = P({
   'settings.sod.manage': 'write', // SoD thresholds and small-team mode; Owner only (T-0015, ADR-0026)
   // Configuration (Finance Admin)
   'settings.chart.manage': 'write',
+  'settings.setup.manage': 'write', // DL-0477 item 4 (T-0157, T-0169)
   'settings.tax.manage': 'write',
   'settings.posting_rules.author': 'write',
   'settings.posting_rules.activate': 'write',
@@ -67,6 +68,10 @@ export const PERMISSIONS = P({
   'ar.dunning.run': 'write',
   'ar.batch.run': 'write', // UC-02, SS-UC02-07
   'ar.batch.approve': 'write',
+  // DL-0477 (T-0169): maker-checker for single invoices and customer refunds.
+  'ar.invoice.approve': 'write',
+  'ar.refund.create': 'write',
+  'ar.refund.approve': 'write',
   // Accounts payable
   'ap.read': 'read',
   'ap.bill.enter': 'write',
@@ -74,6 +79,8 @@ export const PERMISSIONS = P({
   'ap.payment_batch.create': 'write',
   'ap.payment_batch.approve': 'write',
   'ap.payment_batch.release': 'write',
+  // T-0241, ADR-0116: cancel an unreleased batch (maker or checker); step-up, never a token scope.
+  'ap.payment_batch.cancel': 'write',
   // Payroll (by integration, ADR-0010)
   'payroll.read': 'read',
   'payroll.employee_bank.read': 'read',
@@ -83,6 +90,12 @@ export const PERMISSIONS = P({
   // Integrations: the Sync issues inbox (design §5.6 rule 2, T-0071)
   'sync.issues.read': 'read',
   'sync.issues.manage': 'write', // one-click retry, ignore
+  // Failed security notices (T-0209, ADR-0097): an administrator list, not Sync issues.
+  'security_notices.read': 'read', // Owner, Finance Admin; Auditor as every read (§6.4)
+  'security_notices.retry': 'write', // retry now; Owner, Finance Admin
+  // T-0289, ADR-0129: record how a no-recipient notice was confirmed; Owner, Finance Admin; never
+  // a token scope (a bearer credential cannot attest a phone call).
+  'security_notices.acknowledge': 'write',
 });
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -168,6 +181,7 @@ export const ROLE_TEMPLATES: Readonly<Record<RoleId, RoleTemplate>> = Object.fre
       'users.roles.assign',
       'audit_log.read',
       'settings.chart.manage',
+      'settings.setup.manage',
       'settings.tax.manage',
       'settings.posting_rules.author',
       'settings.posting_rules.activate', // SoD: not one they authored (T-0015)
@@ -176,6 +190,12 @@ export const ROLE_TEMPLATES: Readonly<Record<RoleId, RoleTemplate>> = Object.fre
       'period.lock.override',
       'period.reopen', // SoD: two approvers and a reason (T-0015)
       'ar.batch.approve', // UC-02 actors: Approver/Finance Admin approves
+      'ar.invoice.approve', // DL-0477
+      'ar.refund.create',
+      'ar.refund.approve',
+      'security_notices.read', // T-0209, ADR-0097
+      'security_notices.retry',
+      'security_notices.acknowledge', // T-0289, ADR-0129
     ],
     mfaRequired: true,
     interactiveLogin: true,
@@ -199,6 +219,7 @@ export const ROLE_TEMPLATES: Readonly<Record<RoleId, RoleTemplate>> = Object.fre
       'ar.invoice.send',
       'ar.credit_note.create',
       'ar.receipt.record',
+      'ar.refund.create', // DL-0477: creates, never approves
       'ar.dunning.run',
       'ar.batch.run',
     ],
@@ -217,6 +238,7 @@ export const ROLE_TEMPLATES: Readonly<Record<RoleId, RoleTemplate>> = Object.fre
       'ap.read',
       'ap.bill.enter',
       'ap.payment_batch.create',
+      'ap.payment_batch.cancel', // ADR-0116: withdraws an unreleased batch
     ],
     mfaRequired: true,
     interactiveLogin: true,
@@ -235,10 +257,13 @@ export const ROLE_TEMPLATES: Readonly<Record<RoleId, RoleTemplate>> = Object.fre
       'ar.read',
       'ar.credit_note.approve',
       'ar.batch.approve',
+      'ar.invoice.approve', // DL-0477
+      'ar.refund.approve',
       'ap.read',
       'ap.bill.approve',
       'ap.payment_batch.approve',
       'ap.payment_batch.release',
+      'ap.payment_batch.cancel', // ADR-0116: rejects an unreleased batch
     ],
     mfaRequired: false,
     interactiveLogin: true,
@@ -310,11 +335,13 @@ export function rolesRequireMfa(roles: Iterable<string>): boolean {
 
 /**
  * Design §6.2 / ADR-0025: actions that need a fresh step-up re-authentication — releasing payment
- * batches, changing bank details, reopening a locked period. A route whose permission is listed
- * here needs step-up even if it forgot `@RequireStepUp` (fail closed, T-0013).
+ * batches (and cancelling an unreleased one, ADR-0116), changing bank details, reopening a locked
+ * period. A route whose permission is listed here needs step-up even if it forgot
+ * `@RequireStepUp` (fail closed, T-0013).
  */
 export const STEP_UP_PERMISSIONS: readonly Permission[] = Object.freeze([
   'ap.payment_batch.release',
+  'ap.payment_batch.cancel', // T-0241, ADR-0116: discards releases, stalls payments
   'payroll.net_pay_batch.release',
   'parties.bank_account.change_request',
   'parties.bank_account.verify',
@@ -335,6 +362,7 @@ export const TOKEN_FORBIDDEN_SCOPES: readonly Permission[] = Object.freeze([
   'users.roles.assign_owner',
   'settings.sod.manage',
   'subscription.manage',
+  'security_notices.acknowledge', // T-0289, ADR-0129: an attestation by a person
 ]);
 
 /** A permission an API token may carry as a scope (ADR-0027). */

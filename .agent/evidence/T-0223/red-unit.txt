@@ -1,0 +1,25 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a8a7c0804edd365d2
+
+ ❯ |unit| packages/modules/ap/src/sendgrid-inbound.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/ap/src/sendgrid-inbound.test.ts [ packages/modules/ap/src/sendgrid-inbound.test.ts ]
+Error: Cannot find module './sendgrid-inbound.ts' imported from /home/user/Ledgerforce/.claude/worktrees/agent-a8a7c0804edd365d2/packages/modules/ap/src/sendgrid-inbound.test.ts
+ ❯ packages/modules/ap/src/sendgrid-inbound.test.ts:9:1
+      7| import { describe, expect, it } from 'vitest';
+      8| import { InboundWebhookError } from './inbound-webhook.ts';
+      9| import {
+       | ^
+     10|   envelopeRecipients,
+     11|   sendgridPublicKey,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  16:19:00
+   Duration  671ms (transform 329ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

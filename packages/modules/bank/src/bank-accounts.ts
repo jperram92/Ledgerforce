@@ -3,7 +3,8 @@
  * account of type asset and subtype bank (the database checks it). The account number is sealed
  * with envelope encryption before it reaches the database, with AAD bound to tenant, company,
  * row and field; reads are masked; revealCompanyBankAccountNumber() is the one decrypting call,
- * reserved for ABA payment files (T-0054: trace account).
+ * reserved for ABA payment files (T-0054: trace account) and the remittance account on customer
+ * documents (remittance.ts, ADR-0079).
  */
 import type { Database } from '@ledgerforce/db';
 import { openField, sealField, type Kms } from '@ledgerforce/shared/crypto';
@@ -68,12 +69,15 @@ function normaliseBsb(bsb: string): string {
   return `${digits.slice(0, 3)}-${digits.slice(3)}`;
 }
 
-export async function createCompanyBankAccount(
-  trx: Transaction<Database>,
-  kms: Kms,
-  companyId: string,
-  input: CompanyBankAccountInput,
-): Promise<string> {
+interface NormalisedInput {
+  bsb: string;
+  accountNumber: string;
+  name: string;
+  accountName: string;
+  mapping: CsvMapping | undefined;
+}
+
+function normaliseInput(input: CompanyBankAccountInput): NormalisedInput {
   const bsb = normaliseBsb(input.bsb);
   const accountNumber = input.accountNumber.replace(/\s+/g, '');
   check(
@@ -105,6 +109,25 @@ export async function createCompanyBankAccount(
       throw error;
     }
   }
+  return { bsb, accountNumber, name, accountName: input.accountName.trim(), mapping };
+}
+
+/**
+ * The checks createCompanyBankAccount applies, without writing: throws
+ * BankAccountValidationError with a message that never contains the account number (T-0185:
+ * a malformed request is refused before the replay test, RQ-0166).
+ */
+export function validateCompanyBankAccountInput(input: CompanyBankAccountInput): void {
+  normaliseInput(input);
+}
+
+export async function createCompanyBankAccount(
+  trx: Transaction<Database>,
+  kms: Kms,
+  companyId: string,
+  input: CompanyBankAccountInput,
+): Promise<string> {
+  const { bsb, accountNumber, name, accountName, mapping } = normaliseInput(input);
   const ids = await sql<{ id: string; tenant_id: string }>`
     SELECT app.uuid_generate_v7() AS id, current_setting('app.tenant_id', true) AS tenant_id`.execute(
     trx,
@@ -122,7 +145,7 @@ export async function createCompanyBankAccount(
       name,
       currency: input.currency,
       bsb,
-      account_name: input.accountName.trim(),
+      account_name: accountName,
       account_number_last3: accountNumber.slice(-3),
       account_number_ct: sealed.ciphertext,
       account_number_iv: sealed.iv,
@@ -138,6 +161,186 @@ export async function createCompanyBankAccount(
     })
     .execute();
   return row.id;
+}
+
+/**
+ * Whether a stored (masked) bank account is what a create request would have written: the replay
+ * test of `POST /setup/bank-accounts` (T-0185, RQ-0166, DL-0700). Compares, after this module's
+ * normalisation, the GL account, name, BSB, last 3 characters of the number, account name,
+ * currency and ABA details. Never decrypts: the full number is not compared (RQ-0166 finding 2).
+ * An archived account is never a replay. An input this module would refuse is never equal.
+ */
+export function sameCompanyBankAccount(
+  existing: MaskedCompanyBankAccount,
+  input: Omit<CompanyBankAccountInput, 'csvMapping' | 'createdBy'>,
+): boolean {
+  let n: NormalisedInput;
+  try {
+    n = normaliseInput(input);
+  } catch {
+    return false;
+  }
+  return (
+    existing.status === 'active' &&
+    existing.glAccountId === input.glAccountId &&
+    existing.name === n.name &&
+    existing.bsb === n.bsb &&
+    existing.accountNumber === `***${n.accountNumber.slice(-3)}` &&
+    existing.accountName === n.accountName &&
+    existing.currency === input.currency &&
+    existing.apcaUserId === (input.apcaUserId ?? null) &&
+    existing.abaUserName === (input.abaUserName ?? null) &&
+    existing.abaFiMnemonic === (input.abaFiMnemonic ?? null)
+  );
+}
+
+/** The ABA header of a company bank account (ABA type 0 record, RQ-0006); all three together. */
+export interface CompanyBankAccountAba {
+  apcaUserId: string;
+  abaUserName: string;
+  abaFiMnemonic: string;
+}
+
+/** The account is archived: its ABA details no longer change (ADR-0094, migration 0076). */
+export class BankAccountArchivedError extends Error {
+  constructor(message = 'the bank account is archived; its ABA details cannot change') {
+    super(message);
+    this.name = 'BankAccountArchivedError';
+  }
+}
+
+/** Throws BankAccountValidationError unless all three ABA fields pass the create rules. */
+export function validateCompanyBankAccountAba(input: CompanyBankAccountAba): void {
+  check(/^[0-9]{6}$/.test(input.apcaUserId), 'APCA user id must be 6 digits');
+  check(BECS.test(input.abaUserName), 'ABA user name: up to 26 BECS characters');
+  check(/^[A-Z]{3}$/.test(input.abaFiMnemonic), 'FI mnemonic must be 3 capital letters, e.g. CBA');
+}
+
+export interface CompanyBankAccountChange {
+  before: MaskedCompanyBankAccount;
+  after: MaskedCompanyBankAccount;
+  /** false when the account was already in the requested state (nothing written). */
+  changed: boolean;
+}
+
+const MASKED_COLUMNS = [
+  'id',
+  'name',
+  'gl_account_id',
+  'currency',
+  'bsb',
+  'account_name',
+  'account_number_last3',
+  'apca_user_id',
+  'aba_user_name',
+  'aba_fi_mnemonic',
+  'status',
+] as const;
+
+interface MaskedRow {
+  id: string;
+  name: string;
+  gl_account_id: string;
+  currency: string;
+  bsb: string;
+  account_name: string;
+  account_number_last3: string;
+  apca_user_id: string | null;
+  aba_user_name: string | null;
+  aba_fi_mnemonic: string | null;
+  status: string;
+}
+
+const masked = (r: MaskedRow): MaskedCompanyBankAccount => ({
+  id: r.id,
+  name: r.name,
+  glAccountId: r.gl_account_id,
+  currency: r.currency,
+  bsb: r.bsb,
+  accountName: r.account_name,
+  accountNumber: `***${r.account_number_last3}`,
+  apcaUserId: r.apca_user_id,
+  abaUserName: r.aba_user_name,
+  abaFiMnemonic: r.aba_fi_mnemonic,
+  status: r.status,
+});
+
+/** One account of the company, locked for this transaction; undefined when not visible. */
+async function lockedAccount(
+  trx: Transaction<Database>,
+  companyId: string,
+  bankAccountId: string,
+): Promise<MaskedCompanyBankAccount | undefined> {
+  const r = await trx
+    .selectFrom('app.bank_account')
+    .select(MASKED_COLUMNS)
+    .where('company_id', '=', companyId)
+    .where('id', '=', bankAccountId)
+    .forUpdate()
+    .executeTakeFirst();
+  return r ? masked(r) : undefined;
+}
+
+/**
+ * Set the APCA user id, ABA user name and FI mnemonic of an active company bank account
+ * (T-0193, ADR-0094). The BSB and number never change in place. Returns undefined when the
+ * company has no such account; `changed: false` when the values are already stored. Throws
+ * BankAccountValidationError for a malformed value and BankAccountArchivedError for an archived
+ * account (the database refuses it too, migration 0076).
+ */
+export async function setCompanyBankAccountAba(
+  trx: Transaction<Database>,
+  companyId: string,
+  bankAccountId: string,
+  input: CompanyBankAccountAba,
+): Promise<CompanyBankAccountChange | undefined> {
+  validateCompanyBankAccountAba(input);
+  const before = await lockedAccount(trx, companyId, bankAccountId);
+  if (!before) return undefined;
+  if (
+    before.apcaUserId === input.apcaUserId &&
+    before.abaUserName === input.abaUserName &&
+    before.abaFiMnemonic === input.abaFiMnemonic
+  )
+    return { before, after: before, changed: false };
+  if (before.status !== 'active') throw new BankAccountArchivedError();
+  const r = await trx
+    .updateTable('app.bank_account')
+    .set({
+      apca_user_id: input.apcaUserId,
+      aba_user_name: input.abaUserName,
+      aba_fi_mnemonic: input.abaFiMnemonic,
+    })
+    .where('company_id', '=', companyId)
+    .where('id', '=', bankAccountId)
+    .returning(MASKED_COLUMNS)
+    .executeTakeFirstOrThrow();
+  return { before, after: masked(r), changed: true };
+}
+
+/**
+ * Archive a company bank account (T-0193, ADR-0094). Its history stays; statements can no longer
+ * be imported to it and payment files no longer use it; its GL account can take a new account.
+ * If it is the designated remittance account, the database releases that designation in the
+ * same statement (migration 0072, ADR-0086). Returns undefined when the company has no such
+ * account; `changed: false` when it is already archived.
+ */
+export async function archiveCompanyBankAccount(
+  trx: Transaction<Database>,
+  companyId: string,
+  bankAccountId: string,
+): Promise<CompanyBankAccountChange | undefined> {
+  const before = await lockedAccount(trx, companyId, bankAccountId);
+  if (!before) return undefined;
+  if (before.status === 'archived') return { before, after: before, changed: false };
+  const r = await trx
+    .updateTable('app.bank_account')
+    .set({ status: 'archived' })
+    .where('company_id', '=', companyId)
+    .where('id', '=', bankAccountId)
+    .returning(MASKED_COLUMNS)
+    .executeTakeFirstOrThrow();
+  return { before, after: masked(r), changed: true };
 }
 
 /** Masked bank accounts of a company (never decrypts). */
@@ -193,7 +396,11 @@ export async function setCsvMapping(
   if (r.numUpdatedRows !== 1n) throw new BankAccountValidationError('bank account not found');
 }
 
-/** Decrypt one account number. Only for payment files (ABA, T-0054); never for display. */
+/**
+ * Decrypt one account number. Permitted uses (ADR-0018 as widened by ADR-0079): payment files
+ * (ABA, T-0054), and the company's designated remittance account on its customer documents via
+ * remittanceDetailsOf (T-0180). Never for display in the app or read APIs.
+ */
 export async function revealCompanyBankAccountNumber(
   trx: Transaction<Database>,
   kms: Kms,

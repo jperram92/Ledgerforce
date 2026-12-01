@@ -7,6 +7,8 @@ import type { ColumnType, Generated, Insertable, Selectable } from 'kysely';
 type Timestamp = ColumnType<Date, Date | string | undefined, Date | string>;
 /** tenant_id defaults to current_setting('app.tenant_id') — optional on insert, never updated. */
 type TenantId = ColumnType<string, string | undefined, never>;
+/** A column of a view: selectable, never inserted or updated. */
+type ReadOnly<T> = ColumnType<T, never, never>;
 
 export interface TenantTable {
   id: Generated<string>;
@@ -168,6 +170,24 @@ export interface AccountSystemRoleTable {
   role: string;
   account_id: string;
   bound_at: Timestamp;
+}
+
+/**
+ * Period-end system role → account per company (migration 0062, ADR-0061): same shape and
+ * guards as app.account_system_role, for the roles app.system_role_is_extended() accepts.
+ */
+export type AccountSystemRoleExtTable = AccountSystemRoleTable;
+
+/**
+ * Every system role binding, core (0005) and period-end (0062): security_invoker view, read-only.
+ * Readers that resolve any role use this instead of either table (ADR-0061).
+ */
+export interface AccountRoleBindingView {
+  tenant_id: ReadOnly<string>;
+  company_id: ReadOnly<string>;
+  role: ReadOnly<string>;
+  account_id: ReadOnly<string>;
+  bound_at: ReadOnly<Date>;
 }
 
 /** Analysis dimension (migration 0006). code, company and primary_slot are immutable. */
@@ -431,6 +451,20 @@ export interface CloseChecklistStepTable {
   detail: ColumnType<unknown, string | undefined, never>;
 }
 
+/**
+ * Migration 0065 (T-0123, ADR-0067): setup wizard completion record per company and step (1–10).
+ * Written once (ON CONFLICT DO NOTHING); 'no_history' only for step 9, with a reason.
+ */
+export interface SetupWizardStepTable {
+  tenant_id: TenantId;
+  company_id: string;
+  step: number;
+  outcome: 'validated' | 'no_history';
+  reason: string | null;
+  completed_by: string | null;
+  completed_at: Timestamp;
+}
+
 /** Migration 0059 (T-0068): overdue reminder steps per company (UC-04). Steps are disabled, never deleted. */
 export interface ArReminderScheduleTable {
   tenant_id: TenantId;
@@ -451,6 +485,19 @@ export interface ArReminderTable {
   days_overdue: number;
   amount_due: string;
   created_at: Timestamp;
+}
+
+/** Migration 0063 (T-0129): per-party reminder pause, insert-only history; latest row wins. */
+export interface ArReminderPauseTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  party_id: string;
+  paused: boolean;
+  reason: string;
+  set_by: string;
+  set_at: Timestamp;
+  idempotency_key: string;
 }
 
 export interface SalesInvoiceTable {
@@ -515,6 +562,161 @@ export interface PrepaymentApplicationTable {
   net: string;
   tax: string;
   entry_id: string;
+  created_at: Timestamp;
+}
+
+/** Migration 0076 (T-0203, ADR-0089): a single supply with a known total. Immutable. */
+export interface SingleSupplyContractTable {
+  id: ColumnType<string, string | undefined, never>;
+  tenant_id: TenantId;
+  company_id: string;
+  party_id: string;
+  reference: string;
+  contract_date: ColumnType<Date, string, never>;
+  /** NUMERIC(19,4) text, whole cents, > 0. */
+  known_net: string;
+  tax_code_id: string;
+  gst_basis: 'cash' | 'accrual';
+  dimension_value_id: string;
+  confirmed_by: string;
+  confirmed_at: Timestamp;
+  idempotency_key: string;
+}
+
+/** Migration 0076: the one accruals attribution of a contract's whole GST (GP-040a). */
+export interface SingleSupplyAttributionTable {
+  tenant_id: TenantId;
+  company_id: string;
+  contract_id: string;
+  attribution_date: ColumnType<Date, string, never>;
+  attributed_tax: string;
+  entry_id: string;
+  created_at: Timestamp;
+}
+
+/** Migration 0076: a receipt on a single-supply contract (GP-040a/b, GP-020 on cash). */
+export interface SingleSupplyReceiptTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  contract_id: string;
+  receipt_date: ColumnType<Date, string, never>;
+  gross: string;
+  net: string;
+  tax: string;
+  account_id: string;
+  entry_id: string;
+  idempotency_key: string;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+
+/** Migration 0076: finalised / cancelled successor row of a contract; none = open. */
+export interface SingleSupplyContractStatusTable {
+  tenant_id: TenantId;
+  company_id: string;
+  contract_id: string;
+  status: 'finalised' | 'cancelled';
+  status_date: ColumnType<Date, string, never>;
+  entry_id: string | null;
+  set_by: string | null;
+  set_at: Timestamp;
+}
+
+/** Migration 0078 (T-0204): the final tax invoice of a single-supply contract (GP-045). */
+export interface SingleSupplyFinalisationTable {
+  tenant_id: TenantId;
+  company_id: string;
+  contract_id: string;
+  invoice_id: string;
+  entry_id: string;
+  invoice_date: ColumnType<Date, string, never>;
+  final_net: Numeric;
+  price_change_net: Numeric;
+  price_change_tax: Numeric;
+  variation_date: ColumnType<Date | null, string | null | undefined, never>;
+  variation_reason: string | null;
+  idempotency_key: string;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+
+export interface SingleSupplyCancellationTable {
+  tenant_id: TenantId;
+  company_id: string;
+  contract_id: string;
+  cancel_date: ColumnType<Date, string, never>;
+  refund_decision: 'agreed' | 'undecided';
+  reason: string;
+  entry_id: string | null;
+  decrease_net: Numeric;
+  decrease_tax: Numeric;
+  idempotency_key: string;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+
+export interface SingleSupplyRefundTable {
+  tenant_id: TenantId;
+  company_id: string;
+  contract_id: string;
+  refund_date: ColumnType<Date, string, never>;
+  gross: Numeric;
+  net: Numeric;
+  tax: Numeric;
+  account_id: string;
+  entry_id: string;
+  reason: string;
+  created_by: string;
+  approved_by: string;
+  idempotency_key: string;
+  created_at: Timestamp;
+}
+
+export interface SingleSupplyReceiptReversalTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  contract_id: string;
+  receipt_id: string;
+  reversal_date: ColumnType<Date, string, never>;
+  reason: string;
+  reversed_entry_id: string;
+  entry_id: string;
+  unattributes: boolean;
+  bas_treatment: 'same_period' | 'error_correction';
+  bas_period_start: ColumnType<Date, string, never>;
+  bas_period_end: ColumnType<Date, string, never>;
+  idempotency_key: string;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+
+export interface SingleSupplyAttributionRenewalTable {
+  tenant_id: TenantId;
+  company_id: string;
+  contract_id: string;
+  after_reversal_id: string;
+  attribution_date: ColumnType<Date, string, never>;
+  attributed_tax: Numeric;
+  entry_id: string;
+  created_at: Timestamp;
+}
+
+/** T-0232 (0093, ADR-0125): a contract variation dated at agreement (GP-057). Immutable. */
+export interface SingleSupplyVariationTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  contract_id: string;
+  variation_date: ColumnType<Date, string, never>;
+  varied_net: Numeric;
+  change_net: Numeric;
+  change_tax: Numeric;
+  entry_id: string | null;
+  reason: string;
+  idempotency_key: string;
+  created_by: string | null;
   created_at: Timestamp;
 }
 
@@ -602,6 +804,56 @@ export interface EmailDeliveryTable {
   sent_at: Timestamp;
 }
 
+/**
+ * Migration 0075 (T-0197, ADR-0092): one row per attempt to email a security notice. Append-only;
+ * exactly one notice id is set, matching notice_kind; at most one 'sent' row per notice.
+ */
+export interface SecurityNoticeDeliveryTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  notice_kind: 'remittance_account_changed' | 'bank_details_changed';
+  remittance_notice_id: string | null;
+  bank_detail_notice_id: string | null;
+  attempt: number;
+  outcome: 'sent' | 'failed';
+  to_addr: string;
+  subject: string;
+  message_id: string | null;
+  error_name: string | null;
+  error_code: string | null;
+  smtp_code: number | null;
+  error_message: string | null;
+  next_attempt_at: Date | null;
+  attempted_at: Timestamp;
+}
+
+/**
+ * Migration 0080 (T-0209, ADR-0097): an administrator released the latest failed attempt of a
+ * security notice for an immediate retry. Append-only; one row per released attempt.
+ */
+export interface SecurityNoticeRetryTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  notice_kind: 'remittance_account_changed' | 'bank_details_changed';
+  remittance_notice_id: string | null;
+  bank_detail_notice_id: string | null;
+  after_attempt: number;
+  requested_by: string;
+  requested_at: Timestamp;
+}
+
+/** Migration 0094 (T-0289, ADR-0129): how a no-recipient security notice was confirmed. */
+export interface SecurityNoticeAcknowledgementTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  notice_kind: 'remittance_account_changed' | 'bank_details_changed';
+  remittance_notice_id: string | null;
+  bank_detail_notice_id: string | null;
+  note: string;
+  acknowledged_by: string;
+  acknowledged_at: Timestamp;
+}
+
 /** Migration 0049 (T-0073, RQ-0115): Stripe Payment Link per invoice and amount due. */
 export interface StripePaymentLinkTable {
   id: Generated<string>;
@@ -683,6 +935,28 @@ export interface StripeRefundTable {
   entry_id: string;
   created_by: string | null;
   created_at: Generated<Date>;
+}
+
+/**
+ * Migration 0087 (reserved 0089; T-0229, ADR-0112): a recorded Stripe refund that Stripe later
+ * failed or canceled, and its GP-053 reversal. Append-only.
+ */
+export interface StripeRefundFailureTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  stripe_refund_id: string;
+  refund_id: string;
+  event_id: string;
+  event_type: 'refund.updated' | 'refund.failed' | 'charge.refund.updated';
+  livemode: boolean;
+  event_created_at: Date;
+  stripe_status: 'failed' | 'canceled';
+  failure_reason: string | null;
+  entry_id: string;
+  reversal_entry_id: string;
+  failed_on: ColumnType<Date, string, never>;
+  received_at: Generated<Date>;
 }
 
 /** Migration 0036 (T-0041, design §4.3): billing format template record. */
@@ -788,6 +1062,95 @@ export interface ArSettingsTable {
   /** Migration 0043 (T-0048). */
   ecl_allowance_account_id: Generated<string | null>;
   bad_debt_account_id: Generated<string | null>;
+  /** Migration 0067 (T-0158, ADR-0071): invoice branding, default terms, accepted methods. */
+  brand_colour: Generated<string | null>;
+  brand_accent_colour: Generated<string | null>;
+  logo: Generated<Buffer | null>;
+  logo_content_type: Generated<'image/png' | 'image/jpeg' | null>;
+  default_payment_terms_days: Generated<number | null>;
+  accepted_payment_methods: Generated<('bank_transfer' | 'stripe')[] | null>;
+  /**
+   * Migration 0071 (T-0180, ADR-0079): the invoice remittance bank account. Written only by an
+   * approved app.remittance_account_change in the same transaction (database guard).
+   */
+  remittance_bank_account_id: Generated<string | null>;
+}
+
+/**
+ * Migration 0077 (T-0189, ADR-0091): a resend of a Stripe refund document with its
+ * own recorded Idempotency-Key `lf-refund-v3-<id>`, asked by one person, confirmed by another.
+ */
+export interface CustomerRefundStripeResendTable {
+  tenant_id: TenantId;
+  company_id: string;
+  id: string;
+  refund_id: string;
+  requested_by: string;
+  requested_at: Generated<Date>;
+  reason: string;
+  idempotency_key: string;
+  /** The only update: set once, by someone other than requested_by (guard and CHECK). */
+  confirmed_by: Generated<string | null>;
+  /** Stamped by the guard trigger on confirmation; never written by the application. */
+  confirmed_at: ColumnType<Date | null, never, never>;
+}
+
+/** Migration 0071 (T-0180, ADR-0079): maker-checker changes of the remittance bank account. */
+export interface RemittanceAccountChangeTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  /** NULL asks to remove the remittance account. */
+  bank_account_id: string | null;
+  previous_bank_account_id: string | null;
+  status: Generated<'requested' | 'approved' | 'rejected'>;
+  requested_by: string;
+  requested_at: Generated<Date>;
+  decided_by: Generated<string | null>;
+  decided_at: Generated<Date | null>;
+  /** Set by the guard trigger on approval (xid8); never written by the application. */
+  decided_xact: ColumnType<string | null, never, never>;
+  reason: Generated<string | null>;
+}
+
+/**
+ * Migration 0072 (T-0191, ADR-0086): notice of an approved remittance account change to each
+ * active Owner and Finance Admin, written by the database. lf_app reads it and records delivery
+ * only (status, sent_at); it never inserts.
+ */
+export interface RemittanceAccountNoticeTable {
+  id: ColumnType<string, never, never>;
+  tenant_id: ColumnType<string, never, never>;
+  company_id: ColumnType<string, never, never>;
+  change_id: ColumnType<string, never, never>;
+  kind: ColumnType<'remittance_account_changed', never, never>;
+  recipient_user_id: ColumnType<string | null, never, never>;
+  recipient_name: ColumnType<string | null, never, never>;
+  recipient_email: ColumnType<string | null, never, never>;
+  status: ColumnType<'pending' | 'sent' | 'failed' | 'no_recipient', never, 'sent' | 'failed'>;
+  /** Masked to the last 3 digits (ADR-0018). */
+  payload: ColumnType<Record<string, unknown>, never, never>;
+  created_at: ColumnType<Date, never, never>;
+  sent_at: ColumnType<Date | null, never, Date | null>;
+}
+
+/** Migration 0067 (T-0158, ADR-0071): GST basis and BAS frequency per company, effective-dated. */
+export interface TaxSettingsTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  /** The 1st of a month; pg returns a Date, so readers select to_char(…, 'YYYY-MM-DD'). */
+  effective_from: ColumnType<Date, string, string>;
+  gst_basis: 'cash' | 'accrual';
+  bas_frequency: 'monthly' | 'quarterly' | 'annual';
+  /** Migration 0095 (T-0283, ADR-0124): BAS presentation of sales adjustments; default net. */
+  credit_note_bas: ColumnType<
+    'net' | 'ato_adjustment',
+    'net' | 'ato_adjustment' | undefined,
+    'net' | 'ato_adjustment'
+  >;
+  set_by: string | null;
+  set_at: Timestamp;
 }
 
 /** Migration 0045 (T-0051): inbound bill email — the draft bill awaiting coding. */
@@ -803,6 +1166,99 @@ export interface BillInboxItemTable {
   status: Generated<'new' | 'no_attachment' | 'coded' | 'rejected'>;
   bill_id: string | null;
   received_at: Timestamp;
+  /** r11 F6 (migration 0081): this message reused that item's Message-ID with different bytes. */
+  message_id_conflict_of: string | null;
+}
+
+/** Migration 0073 (T-0127, ADR-0095): bills inbox IMAP mailbox — sealed password, poll cursor. */
+export interface BillInboxMailboxTable {
+  id: string;
+  tenant_id: TenantId;
+  company_id: string;
+  host: string;
+  port: Generated<number>;
+  username: string;
+  folder: Generated<string>;
+  password_ct: Buffer;
+  password_iv: Buffer;
+  password_tag: Buffer;
+  password_dek_wrapped: Buffer;
+  password_kek_id: string;
+  password_enc_version: number;
+  status: Generated<'active' | 'superseded' | 'disabled'>;
+  /** bigint as a decimal string. */
+  uidvalidity: string | null;
+  /** bigint as a decimal string. */
+  last_uid: Generated<string>;
+  refused_count: Generated<number>;
+  last_polled_at: Timestamp | null;
+  last_error: string | null;
+  created_by: string | null;
+  created_at: ColumnType<Date, Date | string | undefined, never>;
+  /** Migration 0083 (reserved 0084; T-0216, ADR-0105): oauth2 rows seal the refresh token in password_*. */
+  auth_method: Generated<'password' | 'oauth2'>;
+  oauth_provider: 'microsoft' | 'google' | null;
+  secret_rotated_at: Timestamp | null;
+  /** Migration 0086, reserved 0085 (T-0243, ADR-0108): a rotated refresh token could not be re-sealed. */
+  secret_rotation_failed_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
+  /**
+   * Migration 0091 (T-0251, ADR-0117): the last poll was refused by the destination guard (shown
+   * as host_not_allowed); never set together with last_error.
+   */
+  host_refused_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
+}
+
+/** Bills mailbox OAuth pre-authorization (migration 0083, reserved 0084, T-0216, ADR-0105 rule 3). */
+export interface BillInboxOauthRequestTable {
+  id: string;
+  tenant_id: TenantId;
+  company_id: string;
+  state_sha256: string;
+  /** NULL once consumed, cancelled or expired (migration 0086, reserved 0085, T-0243, ADR-0108). */
+  code_verifier: ColumnType<string | null, string, null>;
+  verifier_cleared_at: ColumnType<Date | null, never, Date>;
+  provider: 'microsoft' | 'google';
+  username: string;
+  folder: Generated<string>;
+  user_id: string;
+  session_id: string;
+  created_at: ColumnType<Date, Date | string | undefined, never>;
+  expires_at: ColumnType<Date, Date | string, never>;
+  consumed_at: Timestamp | null;
+}
+
+/** Bills inbox inbound address (migration 0080, ADR-0099). */
+export interface BillInboxAddressTable {
+  id: string;
+  tenant_id: TenantId;
+  company_id: string;
+  /** 26 characters base32 (a–z, 2–7); write-once. */
+  token: string;
+  status: Generated<'active' | 'superseded'>;
+  created_by: string | null;
+  created_at: ColumnType<Date, Date | string | undefined, never>;
+}
+
+/** Accepted provider inbound deliveries: single-use provider tokens (ADR-0099). */
+export interface InboundWebhookReceiptTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  provider: 'mailgun';
+  provider_token: string;
+  inbox_item_id: string | null;
+  received_at: ColumnType<Date, Date | string | undefined, never>;
+}
+
+/** Signed-body provider deliveries (T-0223, ADR-0126, migration 0093). */
+export interface InboundDeliveryReceiptTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  provider: string;
+  replay_sha256: Buffer;
+  inbox_item_id: string | null;
+  received_at: ColumnType<Date, Date | string | undefined, never>;
 }
 
 export interface DocumentAttachmentTable {
@@ -885,6 +1341,33 @@ export interface PaymentBatchReleaseTable {
   released_at: Timestamp;
 }
 
+/** T-0241 / ADR-0116 (migration 0089, reserved 0092): one row per bank file produced. */
+export interface PaymentBatchBankFileTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  batch_id: string;
+  format: 'aba';
+  file_name: string;
+  payment_count: number;
+  total: Numeric;
+  exported_by: string | null;
+  exported_at: Timestamp;
+}
+
+/** T-0241 / ADR-0116: why and by whom an unreleased batch was cancelled (one per batch). */
+export interface PaymentBatchCancellationTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  batch_id: string;
+  reason: string;
+  status_before: 'draft' | 'partially_released';
+  release_count: number;
+  cancelled_by: string | null;
+  cancelled_at: Timestamp;
+}
+
 export interface PaymentBatchConfirmationTable {
   tenant_id: TenantId;
   company_id: string;
@@ -944,6 +1427,15 @@ export interface CustomerRefundTable {
   created_by: string | null;
   created_at: Timestamp;
   updated_at: Timestamp;
+}
+
+/** Migration 0070 (T-0152, ADR-0074): the approval of a requested customer refund. Append-only. */
+export interface CustomerRefundApprovalTable {
+  tenant_id: TenantId;
+  company_id: string;
+  refund_id: string;
+  approved_by: string;
+  approved_at: Timestamp;
 }
 
 /** Migration 0055 (T-0055): a customer refund paid (or excluded) in a payment batch. */
@@ -1112,9 +1604,10 @@ export interface BankAccountTable {
   dek_wrapped: ColumnType<Buffer, Buffer, never>;
   kek_id: ColumnType<string, string, never>;
   enc_version: ColumnType<number, number, never>;
-  apca_user_id: ColumnType<string | null, string | null | undefined, never>;
-  aba_user_name: ColumnType<string | null, string | null | undefined, never>;
-  aba_fi_mnemonic: ColumnType<string | null, string | null | undefined, never>;
+  /** ABA header: updatable by lf_app while active (migration 0076, ADR-0094). */
+  apca_user_id: ColumnType<string | null, string | null | undefined, string>;
+  aba_user_name: ColumnType<string | null, string | null | undefined, string>;
+  aba_fi_mnemonic: ColumnType<string | null, string | null | undefined, string>;
   /** The bank's CSV layout; validate with @ledgerforce/bank validateCsvMapping. */
   csv_mapping: ColumnType<unknown, string | null | undefined, string | null>;
   status: Generated<'active' | 'archived'>;
@@ -1224,6 +1717,7 @@ export interface Database {
   'app.tenant': TenantTable;
   'app.company': CompanyTable;
   'app.tax_code': TaxCodeTable;
+  'app.tax_settings': TaxSettingsTable;
   'app.app_user': AppUserTable;
   'app.session': SessionTable;
   'app.auth_request': AuthRequestTable;
@@ -1231,6 +1725,8 @@ export interface Database {
   'app.api_token': ApiTokenTable;
   'app.account': AccountTable;
   'app.account_system_role': AccountSystemRoleTable;
+  'app.account_system_role_ext': AccountSystemRoleExtTable;
+  'app.account_role_binding': AccountRoleBindingView;
   'app.dimension': DimensionTable;
   'app.dimension_value': DimensionValueTable;
   'app.dimension_set': DimensionSetTable;
@@ -1250,7 +1746,9 @@ export interface Database {
   'app.sales_invoice': SalesInvoiceTable;
   'app.ar_reminder_schedule': ArReminderScheduleTable;
   'app.ar_reminder': ArReminderTable;
+  'app.ar_reminder_pause': ArReminderPauseTable;
   'app.close_checklist_step': CloseChecklistStepTable;
+  'app.setup_wizard_step': SetupWizardStepTable;
   'app.sales_invoice_line': SalesInvoiceLineTable;
   'app.ar_settings': ArSettingsTable;
   'app.credit_note': CreditNoteTable;
@@ -1260,25 +1758,50 @@ export interface Database {
   'app.payment_batch': PaymentBatchTable;
   'app.payment_batch_item': PaymentBatchItemTable;
   'app.payment_batch_release': PaymentBatchReleaseTable;
+  'app.payment_batch_bank_file': PaymentBatchBankFileTable;
+  'app.payment_batch_cancellation': PaymentBatchCancellationTable;
   'app.payment_batch_confirmation': PaymentBatchConfirmationTable;
   'app.customer_refund': CustomerRefundTable;
+  'app.customer_refund_approval': CustomerRefundApprovalTable;
+  'app.remittance_account_change': RemittanceAccountChangeTable;
+  'app.customer_refund_stripe_resend': CustomerRefundStripeResendTable;
+  'app.remittance_account_notice': RemittanceAccountNoticeTable;
   'app.opening_balance': OpeningBalanceTable;
   'app.opening_balance_item': OpeningBalanceItemTable;
   'app.payment_batch_refund': PaymentBatchRefundTable;
   'app.supplier_bill_line': SupplierBillLineTable;
   'app.bill_inbox_item': BillInboxItemTable;
+  'app.bill_inbox_mailbox': BillInboxMailboxTable;
+  'app.bill_inbox_oauth_request': BillInboxOauthRequestTable;
+  'app.bill_inbox_address': BillInboxAddressTable;
+  'app.inbound_webhook_receipt': InboundWebhookReceiptTable;
+  'app.inbound_delivery_receipt': InboundDeliveryReceiptTable;
   'app.document_attachment': DocumentAttachmentTable;
   'app.customer_prepayment': CustomerPrepaymentTable;
   'app.prepayment_application': PrepaymentApplicationTable;
   'app.sales_invoice_deposit': SalesInvoiceDepositTable;
+  'app.single_supply_contract': SingleSupplyContractTable;
+  'app.single_supply_attribution': SingleSupplyAttributionTable;
+  'app.single_supply_receipt': SingleSupplyReceiptTable;
+  'app.single_supply_contract_status': SingleSupplyContractStatusTable;
+  'app.single_supply_finalisation': SingleSupplyFinalisationTable;
+  'app.single_supply_cancellation': SingleSupplyCancellationTable;
+  'app.single_supply_refund': SingleSupplyRefundTable;
+  'app.single_supply_receipt_reversal': SingleSupplyReceiptReversalTable;
+  'app.single_supply_attribution_renewal': SingleSupplyAttributionRenewalTable;
+  'app.single_supply_variation': SingleSupplyVariationTable;
   'app.credit_note_line': CreditNoteLineTable;
   'app.billing_format': BillingFormatTable;
   'app.email_delivery': EmailDeliveryTable;
+  'app.security_notice_delivery': SecurityNoticeDeliveryTable;
+  'app.security_notice_retry': SecurityNoticeRetryTable;
+  'app.security_notice_acknowledgement': SecurityNoticeAcknowledgementTable;
   'app.stripe_payment_link': StripePaymentLinkTable;
   'app.stripe_settings': StripeSettingsTable;
   'app.stripe_payout': StripePayoutTable;
   'app.stripe_webhook_event': StripeWebhookEventTable;
   'app.stripe_refund': StripeRefundTable;
+  'app.stripe_refund_failure': StripeRefundFailureTable;
   'app.billing_line': BillingLineTable;
   'app.billing_batch': BillingBatchTable;
   'app.billing_batch_item': BillingBatchItemTable;

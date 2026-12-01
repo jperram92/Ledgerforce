@@ -1,0 +1,94 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-t0266
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:33655
+ ❯ |db| packages/modules/ap/src/payment-batch-defence.db.test.ts (4 tests | 4 failed) 1231ms
+     × SS-UC06-16 a cancellation row whose batch is still live at commit is refused; nothing is written 87ms
+     × SS-UC06-16 while a cancellation row exists the batch is not released (status or release row) 44ms
+     × SS-UC06-16 a released batch that (by a bug) has a cancellation row gets no bank file and no confirmation 44ms
+     × SS-UC06-17 inserting a batch as partially released, released or cancelled is refused; draft is accepted 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ap/src/payment-batch-defence.db.test.ts > SS-UC06-16: a cancellation row commits only with its batch cancelled, and blocks release, bank file and confirmation > SS-UC06-16 a cancellation row whose batch is still live at commit is refused; nothing is written
+AssertionError: expected 'ok' to match /must be cancelled in the same transac…/
+
+- Expected:
+/must be cancelled in the same transaction as its cancellation/
+
++ Received:
+"ok"
+
+ ❯ packages/modules/ap/src/payment-batch-defence.db.test.ts:99:51
+     97|   it('SS-UC06-16 a cancellation row whose batch is still live at commi…
+     98|     const b = await build('DF-1', '120.00', '2026-11-16');
+     99|     expect(await raw(cancellationRow(b.batchId))).toMatch(
+       |                                                   ^
+    100|       /must be cancelled in the same transaction as its cancellation/,
+    101|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |db| packages/modules/ap/src/payment-batch-defence.db.test.ts > SS-UC06-16: a cancellation row commits only with its batch cancelled, and blocks release, bank file and confirmation > SS-UC06-16 while a cancellation row exists the batch is not released (status or release row)
+AssertionError: expected 'ok' to match /has a recorded cancellation and canno…/
+
+- Expected:
+/has a recorded cancellation and cannot be released/
+
++ Received:
+"ok"
+
+ ❯ packages/modules/ap/src/payment-batch-defence.db.test.ts:125:7
+    123|         sql`UPDATE app.payment_batch SET status = 'released' WHERE id …
+    124|       ),
+    125|     ).toMatch(/has a recorded cancellation and cannot be released/);
+       |       ^
+    126|     expect(
+    127|       await raw(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |db| packages/modules/ap/src/payment-batch-defence.db.test.ts > SS-UC06-16: a cancellation row commits only with its batch cancelled, and blocks release, bank file and confirmation > SS-UC06-16 a released batch that (by a bug) has a cancellation row gets no bank file and no confirmation
+AssertionError: expected 'ok' to match /has a recorded cancellation and gets …/
+
+- Expected:
+/has a recorded cancellation and gets no bank file/
+
++ Received:
+"ok"
+
+ ❯ packages/modules/ap/src/payment-batch-defence.db.test.ts:150:7
+    148|                       (company_id, batch_id, format, file_name, paymen…
+    149|                     VALUES (${f.companyId}::uuid, ${b.batchId}::uuid, …
+    150|     ).toMatch(/has a recorded cancellation and gets no bank file/);
+       |       ^
+    151|     expect(
+    152|       await raw(sql`INSERT INTO app.payment_batch_confirmation
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |db| packages/modules/ap/src/payment-batch-defence.db.test.ts > SS-UC06-17: a payment batch is inserted as draft only > SS-UC06-17 inserting a batch as partially released, released or cancelled is refused; draft is accepted
+AssertionError: expected 'ok' to match /a payment batch starts as draft, not /
+
+- Expected:
+/a payment batch starts as draft, not /
+
++ Received:
+"ok"
+
+ ❯ packages/modules/ap/src/payment-batch-defence.db.test.ts:170:41
+    168|     for (const st of ['partially_released', 'released', 'cancelled']) {
+    169|       const id = randomUUID();
+    170|       expect(await raw(insert(id, st))).toMatch(/a payment batch start…
+       |                                         ^
+    171|       expect(
+    172|         (
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  01:11:13
+   Duration  2.90s (transform 435ms, setup 0ms, import 620ms, tests 1.23s, environment 0ms)
+

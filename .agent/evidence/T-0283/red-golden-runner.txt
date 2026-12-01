@@ -1,0 +1,69 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a2b0976832b400274
+
+ ❯ |unit| packages/ledger/src/golden/golden-postings.golden.test.ts (7 tests | 3 failed) 27ms
+     × parses GP-001…GP-037 with their statuses; superseded entries point forward 9ms
+     × runs on Approved entries only and refuses a file that still has Draft entries 2ms
+     × every Approved journal table balances and equals its Total row 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/ledger/src/golden/golden-postings.golden.test.ts > SS-PLAT-12: Every Approved golden posting is reproduced exactly — parser and commands > parses GP-001…GP-037 with their statuses; superseded entries point forward
+AssertionError: expected [ 'GP-001', 'GP-002', 'GP-003', …(45) ] to deeply equal [ 'GP-001', 'GP-002', 'GP-003', …(44) ]
+
+- Expected
++ Received
+
+@@ -44,6 +44,7 @@
+    "GP-043",
+    "GP-044",
+    "GP-045",
+    "GP-053",
+    "GP-057",
++   "GP-058",
+  ]
+
+ ❯ packages/ledger/src/golden/golden-postings.golden.test.ts:66:38
+     64| describe('SS-PLAT-12: Every Approved golden posting is reproduced exac…
+     65|   it('parses GP-001…GP-037 with their statuses; superseded entries poi…
+     66|     expect(entries.map((e) => e.id)).toEqual(ALL);
+       |                                      ^
+     67|     for (const e of entries) {
+     68|       if (e.id in SUPERSEDED) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |unit| packages/ledger/src/golden/golden-postings.golden.test.ts > SS-PLAT-12: Every Approved golden posting is reproduced exactly — parser and commands > runs on Approved entries only and refuses a file that still has Draft entries
+AssertionError: expected 39 to be 38 // Object.is equality
+
+- Expected
++ Received
+
+- 38
++ 39
+
+ ❯ packages/ledger/src/golden/golden-postings.golden.test.ts:80:22
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |unit| packages/ledger/src/golden/golden-postings.golden.test.ts > SS-PLAT-12: Every Approved golden posting is reproduced exactly — parser and commands > every Approved journal table balances and equals its Total row
+AssertionError: expected 60 to be 56 // Object.is equality
+
+- Expected
++ Received
+
+- 56
++ 60
+
+ ❯ packages/ledger/src/golden/golden-postings.golden.test.ts:92:27
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  3 failed | 13 passed (16)
+   Start at  21:30:56
+   Duration  307ms (transform 148ms, setup 0ms, import 202ms, tests 41ms, environment 0ms)
+

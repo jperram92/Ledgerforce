@@ -1,6 +1,7 @@
 /**
  * Minimal Stripe API client over fetch (RQ-0115, ADR-0048): form-encoded POSTs with a bearer
- * secret key, a pinned Stripe-Version and an Idempotency-Key on every write. No SDK (no new
+ * secret key, a pinned Stripe-Version and an Idempotency-Key on every write, and read-only GETs
+ * with the parameters in the query string (List Refunds, RQ-0164). No SDK (no new
  * runtime dependency). Test mode unless the deployment is explicitly configured live: the key
  * prefix must match the mode, and every returned object's `livemode` must match too.
  * The key comes from the runtime environment (LF_STRIPE_SECRET_KEY) and never appears in errors.
@@ -8,10 +9,30 @@
 
 export const STRIPE_API_VERSION = '2026-10-28.endive';
 export const STRIPE_API_BASE = 'https://api.stripe.com';
+/**
+ * Every Stripe request is abandoned after this long (security review r10 M1(a)). It is well below
+ * STRIPE_SEND_IDLE_TIMEOUT_MS, the idle timeout a refund send sets on its own transaction, so the
+ * database never ends a sending transaction (and releases the party lock) while a request may
+ * still be in flight on our side.
+ */
+export const STRIPE_REQUEST_TIMEOUT_MS = 30_000;
+/**
+ * The `idle_in_transaction_session_timeout` a Stripe refund send sets for its transaction
+ * (refund.ts): a process that hangs while holding the party lock is cut off after this long,
+ * aligned with the outbox job expiry (5 min, packages/outbox queue.ts).
+ */
+export const STRIPE_SEND_IDLE_TIMEOUT_MS = 5 * 60 * 1000;
 
+/** The transport (named for its first use): a POST with a form body, or a GET without a body. */
 export type HttpPost = (
   url: string,
-  init: { method: 'POST'; headers: Record<string, string>; body: string },
+  init: {
+    method: 'POST' | 'GET';
+    headers: Record<string, string>;
+    body?: string;
+    /** Aborted at the client's deadline (STRIPE_REQUEST_TIMEOUT_MS). */
+    signal?: AbortSignal;
+  },
 ) => Promise<{ status: number; text(): Promise<string> }>;
 
 /** Production transport: global fetch, no redirects. */
@@ -96,6 +117,17 @@ export interface Refund {
   readonly status: string;
 }
 
+/** A refund as List Refunds returns it (RQ-0164): with the metadata it was created with. */
+export interface ListedRefund extends Refund {
+  readonly paymentIntentId: string;
+  readonly metadata: Readonly<Record<string, string>>;
+  /** When Stripe created it, seconds since the Unix epoch (RQ-0173 S4): the date money left. */
+  readonly created: number;
+}
+
+/** List Refunds pages read before giving up (100 refunds a page): a PaymentIntent has far fewer. */
+const MAX_LIST_PAGES = 20;
+
 export interface PaymentLink {
   readonly id: string;
   readonly url: string;
@@ -105,17 +137,90 @@ export interface PaymentLink {
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
+/** A List Refunds item of `paymentIntentId`, or null when it is not one. */
+function listedRefundOf(raw: unknown, paymentIntentId: string): ListedRefund | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const o = raw as Record<string, unknown>;
+  const { id, amount, currency, status, created } = o;
+  const md = o['metadata'];
+  if (
+    typeof created !== 'number' ||
+    !Number.isSafeInteger(created) ||
+    created <= 0 ||
+    typeof id !== 'string' ||
+    !/^re_[A-Za-z0-9]+$/.test(id) ||
+    o['object'] !== 'refund' ||
+    typeof amount !== 'number' ||
+    !Number.isSafeInteger(amount) ||
+    typeof currency !== 'string' ||
+    typeof status !== 'string' ||
+    o['payment_intent'] !== paymentIntentId ||
+    (md !== null && (typeof md !== 'object' || Array.isArray(md)))
+  ) {
+    return null;
+  }
+  const metadata: Record<string, string> = {};
+  for (const [k, v] of Object.entries((md ?? {}) as Record<string, unknown>)) {
+    if (typeof v === 'string') metadata[k] = v;
+  }
+  return {
+    id,
+    amountCents: String(amount),
+    currency: currency.toUpperCase(),
+    status,
+    paymentIntentId,
+    metadata,
+    created,
+  };
+}
+
+/** An Event as List Events returns it (T-0253): the fields the refund webhook reads. */
+export interface StripeListedEvent {
+  readonly id: string;
+  readonly type: string;
+  readonly created: number;
+  readonly livemode: boolean;
+  readonly data: { readonly object: Record<string, unknown> };
+}
+
+/** A List Events item, or null when it is not an Event with a refund object. */
+function listedEventOf(raw: unknown): StripeListedEvent | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const o = raw as Record<string, unknown>;
+  const { id, type, created, livemode, data } = o;
+  if (
+    o['object'] !== 'event' ||
+    typeof id !== 'string' ||
+    !/^evt_[A-Za-z0-9]{1,250}$/.test(id) ||
+    typeof type !== 'string' ||
+    typeof created !== 'number' ||
+    !Number.isSafeInteger(created) ||
+    created <= 0 ||
+    typeof livemode !== 'boolean' ||
+    typeof data !== 'object' ||
+    data === null
+  ) {
+    return null;
+  }
+  const obj = (data as Record<string, unknown>)['object'];
+  if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) return null;
+  return { id, type, created, livemode, data: { object: obj as Record<string, unknown> } };
+}
+
 export class StripeClient {
   readonly mode: 'test' | 'live';
   readonly #key: string;
   readonly #base: string;
   readonly #http: HttpPost;
+  readonly #timeoutMs: number;
 
   constructor(cfg: {
     secretKey: string;
     mode?: 'test' | 'live';
     baseUrl?: string;
     http?: HttpPost;
+    /** Request deadline in ms (default STRIPE_REQUEST_TIMEOUT_MS); below the send idle timeout. */
+    timeoutMs?: number;
   }) {
     this.mode = cfg.mode ?? 'test';
     const prefix = this.mode === 'live' ? /^(sk|rk)_live_\S+$/ : /^(sk|rk)_test_\S+$/;
@@ -131,6 +236,16 @@ export class StripeClient {
     this.#key = cfg.secretKey;
     this.#base = base.origin;
     this.#http = cfg.http ?? fetchHttpPost;
+    const timeout = cfg.timeoutMs ?? STRIPE_REQUEST_TIMEOUT_MS;
+    if (!Number.isInteger(timeout) || timeout < 1) {
+      throw new StripeConfigError('the Stripe request timeout is a positive whole number of ms');
+    }
+    if (timeout >= STRIPE_SEND_IDLE_TIMEOUT_MS) {
+      throw new StripeConfigError(
+        `the Stripe request timeout must stay below the send idle timeout (${String(STRIPE_SEND_IDLE_TIMEOUT_MS)} ms)`,
+      );
+    }
+    this.#timeoutMs = timeout;
   }
 
   /** LF_STRIPE_SECRET_KEY (required) and LF_STRIPE_MODE (`test` by default, or `live`). */
@@ -222,6 +337,128 @@ export class StripeClient {
     return { id, amountCents: String(amount), currency: currency.toUpperCase(), status: st };
   }
 
+  /**
+   * The first refund of a PaymentIntent that `match` accepts, or null (RQ-0164): `GET /v1/refunds`
+   * with `payment_intent` and `limit=100`, following `starting_after` while `has_more`. Read-only;
+   * a list longer than MAX_LIST_PAGES pages is refused (the caller must not assume "none").
+   */
+  async findRefund(
+    paymentIntentId: string,
+    match: (r: ListedRefund) => boolean,
+  ): Promise<ListedRefund | null> {
+    return (await this.#listRefunds(paymentIntentId, match, true))[0] ?? null;
+  }
+
+  /**
+   * Every refund of a PaymentIntent that `match` accepts, in Stripe's order (newest first), reading
+   * every page (RQ-0173: a failed refund and a live one may both carry the same document id).
+   */
+  async findRefunds(
+    paymentIntentId: string,
+    match: (r: ListedRefund) => boolean,
+  ): Promise<ListedRefund[]> {
+    return this.#listRefunds(paymentIntentId, match, false);
+  }
+
+  async #listRefunds(
+    paymentIntentId: string,
+    match: (r: ListedRefund) => boolean,
+    firstOnly: boolean,
+  ): Promise<ListedRefund[]> {
+    const found: ListedRefund[] = [];
+    if (!/^pi_[A-Za-z0-9]+$/.test(paymentIntentId)) {
+      throw new StripeConfigError('not a PaymentIntent id');
+    }
+    let after: string | undefined;
+    for (let page = 0; page < MAX_LIST_PAGES; page++) {
+      const { status, body } = await this.#get('/v1/refunds', {
+        payment_intent: paymentIntentId,
+        limit: '100',
+        ...(after ? { starting_after: after } : {}),
+      });
+      const data = body['data'];
+      const more = body['has_more'];
+      if (body['object'] !== 'list' || !Array.isArray(data) || typeof more !== 'boolean') {
+        throw new StripeApiError(status, 'malformed_response', 'not a list of refunds');
+      }
+      let last: string | undefined;
+      for (const raw of data as unknown[]) {
+        const r = listedRefundOf(raw, paymentIntentId);
+        if (!r) {
+          throw new StripeApiError(status, 'malformed_response', 'not a Refund of this payment');
+        }
+        if (match(r)) {
+          found.push(r);
+          if (firstOnly) return found;
+        }
+        last = r.id;
+      }
+      if (!more) return found;
+      if (!last) throw new StripeApiError(status, 'malformed_response', 'an empty page with more');
+      after = last;
+    }
+    throw new StripeApiError(
+      null,
+      'too_many_refunds',
+      `more than ${String(MAX_LIST_PAGES * 100)} refunds on ${paymentIntentId}; check Stripe by hand`,
+    );
+  }
+
+  /**
+   * T-0253 (RQ-0195): the refund events Stripe still lists (List Events keeps 30 days) for one
+   * refund, created at or after `sinceEpoch` (seconds), newest first: `refund.failed`,
+   * `refund.updated` and `charge.refund.updated` whose `data.object` is that refund. Read-only.
+   */
+  async listRefundEvents(stripeRefundId: string, sinceEpoch: number): Promise<StripeListedEvent[]> {
+    if (!/^re_[A-Za-z0-9]+$/.test(stripeRefundId)) throw new StripeConfigError('not a Refund id');
+    if (!Number.isSafeInteger(sinceEpoch) || sinceEpoch < 0) {
+      throw new StripeConfigError('the events start is whole seconds since the epoch');
+    }
+    const found: StripeListedEvent[] = [];
+    let after: string | undefined;
+    for (let page = 0; page < MAX_LIST_PAGES; page++) {
+      const { status, body } = await this.#get('/v1/events', {
+        types: ['refund.failed', 'refund.updated', 'charge.refund.updated'],
+        created: { gte: String(sinceEpoch) },
+        limit: '100',
+        ...(after ? { starting_after: after } : {}),
+      });
+      const data = body['data'];
+      const more = body['has_more'];
+      if (body['object'] !== 'list' || !Array.isArray(data) || typeof more !== 'boolean') {
+        throw new StripeApiError(status, 'malformed_response', 'not a list of events');
+      }
+      let last: string | undefined;
+      for (const raw of data as unknown[]) {
+        const e = listedEventOf(raw);
+        if (!e) throw new StripeApiError(status, 'malformed_response', 'not an Event');
+        if (e.data.object['id'] === stripeRefundId) found.push(e);
+        last = e.id;
+      }
+      if (!more) return found;
+      if (!last) throw new StripeApiError(status, 'malformed_response', 'an empty page with more');
+      after = last;
+    }
+    throw new StripeApiError(
+      null,
+      'too_many_events',
+      `more than ${String(MAX_LIST_PAGES * 100)} refund events since ${String(sinceEpoch)}; check Stripe by hand`,
+    );
+  }
+
+  async #get(
+    path: string,
+    params: FormObject,
+  ): Promise<{ status: number; body: Record<string, unknown> }> {
+    return this.#send(`${path}?${formEncode(params)}`, {
+      method: 'GET',
+      headers: {
+        authorization: `Bearer ${this.#key}`,
+        'stripe-version': STRIPE_API_VERSION,
+      },
+    });
+  }
+
   async #post(
     path: string,
     params: FormObject,
@@ -230,22 +467,58 @@ export class StripeClient {
     if (idempotencyKey.length < 1 || idempotencyKey.length > 255) {
       throw new StripeConfigError('an idempotency key is 1–255 characters');
     }
+    return this.#send(path, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${this.#key}`,
+        'content-type': 'application/x-www-form-urlencoded',
+        'stripe-version': STRIPE_API_VERSION,
+        'idempotency-key': idempotencyKey,
+      },
+      body: formEncode(params),
+    });
+  }
+
+  async #send(
+    path: string,
+    init: Parameters<HttpPost>[1],
+  ): Promise<{ status: number; body: Record<string, unknown> }> {
+    // A deadline on the whole exchange (security review r10 M1(a)): the transport is asked to
+    // abort, and the client stops waiting even if a transport ignores the signal.
+    const abort = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        abort.abort();
+        reject(
+          new StripeApiError(
+            null,
+            'timeout',
+            `the Stripe API did not answer within ${String(this.#timeoutMs)} ms`,
+          ),
+        );
+      }, this.#timeoutMs);
+    });
     let res: { status: number; text(): Promise<string> };
+    let text: string;
     try {
-      res = await this.#http(`${this.#base}${path}`, {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${this.#key}`,
-          'content-type': 'application/x-www-form-urlencoded',
-          'stripe-version': STRIPE_API_VERSION,
-          'idempotency-key': idempotencyKey,
-        },
-        body: formEncode(params),
-      });
-    } catch {
-      throw new StripeApiError(null, 'unreachable', 'the Stripe API could not be reached');
+      const exchange = (async () => {
+        let r: { status: number; text(): Promise<string> };
+        try {
+          r = await this.#http(`${this.#base}${path}`, { ...init, signal: abort.signal });
+        } catch {
+          throw new StripeApiError(null, 'unreachable', 'the Stripe API could not be reached');
+        }
+        return { r, t: await r.text() };
+      })();
+      // A late failure after the deadline won is not an unhandled rejection.
+      exchange.catch(() => undefined);
+      const got = await Promise.race([exchange, deadline]);
+      res = got.r;
+      text = got.t;
+    } finally {
+      clearTimeout(timer);
     }
-    const text = await res.text();
     let body: Record<string, unknown> | null = null;
     try {
       const v: unknown = JSON.parse(text);

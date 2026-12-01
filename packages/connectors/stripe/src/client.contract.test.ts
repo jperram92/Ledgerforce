@@ -7,6 +7,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   formEncode,
   STRIPE_API_VERSION,
+  STRIPE_REQUEST_TIMEOUT_MS,
+  STRIPE_SEND_IDLE_TIMEOUT_MS,
   StripeApiError,
   StripeClient,
   StripeConfigError,
@@ -151,5 +153,95 @@ describe('Stripe client (fetch, form-encoded, test mode)', () => {
     expect(() => StripeClient.fromEnv({})).toThrow(/LF_STRIPE_SECRET_KEY/);
     expect(StripeClient.fromEnv({ LF_STRIPE_SECRET_KEY: TEST_KEY }).mode).toBe('test');
     expect(stub.received.length).toBe(n);
+  });
+});
+
+describe('Security review r10 M1(a): every Stripe request has a deadline shorter than the database idle timeout', () => {
+  it('SS-UC11-11 a request that never answers fails after the timeout as a retryable "timeout", and the transport is told to abort', async () => {
+    let signal: AbortSignal | undefined;
+    const hung = new StripeClient({
+      secretKey: TEST_KEY,
+      mode: 'test',
+      baseUrl: stub.url,
+      timeoutMs: 50,
+      http: (_url, init) => {
+        signal = init.signal;
+        return new Promise(() => {});
+      },
+    });
+    const started = Date.now();
+    const e = await failure(
+      hung.findRefund('pi_1SQbTHung', () => true),
+      StripeApiError,
+    );
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(e).toMatchObject({ status: null, stripeCode: 'timeout', retryable: true });
+    expect(e.message).toMatch(/did not answer within 50 ms/);
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it('SS-UC11-11 the default deadline is 30 s, below the send transaction idle timeout (STRIPE_SEND_IDLE_TIMEOUT_MS), and out-of-range values are refused', () => {
+    expect(STRIPE_REQUEST_TIMEOUT_MS).toBe(30_000);
+    expect(STRIPE_REQUEST_TIMEOUT_MS).toBeLessThan(STRIPE_SEND_IDLE_TIMEOUT_MS);
+    expect(() => new StripeClient({ secretKey: TEST_KEY, mode: 'test', timeoutMs: 0 })).toThrow(
+      StripeConfigError,
+    );
+    expect(
+      () =>
+        new StripeClient({
+          secretKey: TEST_KEY,
+          mode: 'test',
+          timeoutMs: STRIPE_SEND_IDLE_TIMEOUT_MS,
+        }),
+    ).toThrow(/below/);
+  });
+});
+
+describe('SS-UC11-29 security review r14 L4: List Events paging is bounded', () => {
+  it('SS-UC11-29 L4 an account with more refund events than 20 pages is too_many_events (retryable: the outbox retries, then a Sync issue); every page is a GET', async () => {
+    const urls: string[] = [];
+    let n = 0;
+    const http = async (url: string, init: { method: string }) => {
+      urls.push(`${init.method} ${url}`);
+      n += 1;
+      const id = `evt_${String(n).padStart(8, '0')}`;
+      return {
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            object: 'list',
+            has_more: true,
+            data: [
+              {
+                id,
+                object: 'event',
+                type: 'refund.updated',
+                created: 1795478400 + n,
+                livemode: false,
+                data: { object: { id: 're_other', object: 'refund', status: 'succeeded' } },
+              },
+            ],
+          }),
+      };
+    };
+    const busy = new StripeClient({ secretKey: TEST_KEY, mode: 'test', http });
+    const e = await failure(busy.listRefundEvents('re_mine', 1795478400), StripeApiError);
+    expect(e).toMatchObject({ stripeCode: 'too_many_events', retryable: true });
+    expect(urls).toHaveLength(20);
+    expect(urls.every((u) => u.startsWith('GET https://api.stripe.com/v1/events?'))).toBe(true);
+    expect(urls[1]).toContain('starting_after=evt_00000001');
+    expect(decodeURIComponent(urls[0] ?? '')).toContain('types[0]=refund.failed');
+    expect(decodeURIComponent(urls[0] ?? '')).toContain('created[gte]=1795478400');
+  });
+
+  it('SS-UC11-29 L4 a page item that is not an Event is a malformed response (never trusted)', async () => {
+    const http = async () => ({
+      status: 200,
+      text: async () =>
+        JSON.stringify({ object: 'list', has_more: false, data: [{ id: 'evt_1', object: 'x' }] }),
+    });
+    const odd = new StripeClient({ secretKey: TEST_KEY, mode: 'test', http });
+    const e = await failure(odd.listRefundEvents('re_mine', 1), StripeApiError);
+    expect(e).toMatchObject({ stripeCode: 'malformed_response' });
   });
 });

@@ -1,0 +1,30 @@
+
+> ledgerforce@0.0.0 evidence:tests /home/user/Ledgerforce/.claude/worktrees/t0257
+> node packages/testing/src/evidence/record-tests.ts --project db --require SS-UC11-30 --require SS-UC11-31 --require SS-UC11-32 apps/worker/src/stripe-refund-keyless-send.db.test.ts apps/worker/src/stripe-refund-recheck.db.test.ts
+
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/t0257
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40865
+(node:25605) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ |db| apps/worker/src/stripe-refund-recheck.db.test.ts (5 tests) 4007ms
+     ✓ SS-UC11-25 the withdrawal queues one delayed read-only re-check; a refund Stripe completed after all becomes one open Sync issue; nothing recorded or created  596ms
+     ✓ SS-UC11-26 a new bank request and the approval of an earlier one are refused until the re-check found nothing at Stripe; then both go ahead  562ms
+     ✓ SS-UC11-26 M1 a worker without a Stripe key still registers the re-check: it dead-letters STRIPE_NOT_CONFIGURED into a Sync issue, and ignoring it with a note releases the hold  558ms
+     ✓ SS-UC11-26 L1 a dead letter without handler output (worker died holding the job) holds, and ignoring that generic issue with a note releases it  358ms
+     ✓ SS-UC11-26 L2 a released hold is shown (who, when, note) and its releaser may not approve a bank refund of that customer; another approver may  596ms
+(node:25751) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ |db| apps/worker/src/stripe-refund-keyless-send.db.test.ts (4 tests) 3185ms
+     ✓ SS-UC11-30 the send handler is registered without a key; a send that failed at approval dead-letters STRIPE_NOT_CONFIGURED into one open Sync issue; nothing asked, created or posted  336ms
+     ✓ SS-UC11-30 an approval already sent at approval completes on the keyless worker with nothing reported or asked  393ms
+     ✓ SS-UC11-32 SEND_NOT_FINISHED while waiting, within 15 minutes of the failure and while retried; once stopped and quiet the cancel asks Stripe and cancels; a retry then sends nothing  490ms
+
+ Test Files  2 passed (2)
+      Tests  9 passed (9)
+   Start at  01:21:11
+   Duration  10.45s (transform 659ms, setup 0ms, import 1.51s, tests 7.19s, environment 0ms)
+
+JSON report written to /home/user/Ledgerforce/.claude/worktrees/t0257/.agent/evidence/T-0257/20261130-012111-tests-db.json
+record-tests: 5 scenario(s) → .agent/evidence/T-0257/20261130-012111-tests-db.json: SS-UC11-30=passed, SS-UC11-31=passed, SS-UC11-32=passed, SS-UC11-25=passed, SS-UC11-26=passed

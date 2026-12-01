@@ -1,0 +1,10 @@
+
+Running 6 tests using 2 workers
+
+[1/6] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:298:3 › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 390 [T-0237]
+[2/6] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:298:3 › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 1440 [T-0237]
+[3/6] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:375:3 › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 390 [T-0237]
+[4/6] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:375:3 › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 1440 [T-0237]
+[5/6] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:428:3 › SS-PLAT-209: an Accountant sees the bills mailbox read-only with the address masked @ 390 [T-0237]
+[6/6] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:428:3 › SS-PLAT-209: an Accountant sees the bills mailbox read-only with the address masked @ 1440 [T-0237]
+  6 passed (13.2s)

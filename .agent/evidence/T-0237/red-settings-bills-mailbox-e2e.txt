@@ -1,0 +1,164 @@
+
+Running 6 tests using 2 workers
+
+[1/6] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:298:3 › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 390 [T-0237]
+[2/6] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:298:3 › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 1440 [T-0237]
+  1) [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:298:3 › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 1440 [T-0237] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('link', { name: 'Bills mailbox' })
+
+
+      303 |     f.stepUp.push('rotate', 'bills-mailbox');
+      304 |     await open(page, '/settings', width);
+    > 305 |     await page.getByRole('link', { name: 'Bills mailbox' }).click();
+          |                                                             ^
+      306 |     await expect(page).toHaveURL(/\/settings\/bills-mailbox$/);
+      307 |     await expect(page.getByRole('heading', { level: 1, name: 'Bills mailbox' })).toBeVisible();
+      308 |     const address = region(page, 'Address for forwarded bills');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf/tests/e2e/web/settings-bills-mailbox.spec.ts:305:61
+
+    Error Context: test-results/web-settings-bills-mailbox-c3560-x-and-tests-it-1440-T-0237--chromium/error-context.md
+
+    Error Context: test-results/web-settings-bills-mailbox-c3560-x-and-tests-it-1440-T-0237--chromium/error-context.md
+
+
+  2) [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:298:3 › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 390 [T-0237] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('link', { name: 'Bills mailbox' })
+
+
+      303 |     f.stepUp.push('rotate', 'bills-mailbox');
+      304 |     await open(page, '/settings', width);
+    > 305 |     await page.getByRole('link', { name: 'Bills mailbox' }).click();
+          |                                                             ^
+      306 |     await expect(page).toHaveURL(/\/settings\/bills-mailbox$/);
+      307 |     await expect(page.getByRole('heading', { level: 1, name: 'Bills mailbox' })).toBeVisible();
+      308 |     const address = region(page, 'Address for forwarded bills');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf/tests/e2e/web/settings-bills-mailbox.spec.ts:305:61
+
+    Error Context: test-results/web-settings-bills-mailbox-e48af-ox-and-tests-it-390-T-0237--chromium/error-context.md
+
+    Error Context: test-results/web-settings-bills-mailbox-e48af-ox-and-tests-it-390-T-0237--chromium/error-context.md
+
+
+[3/6] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:373:3 › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 390 [T-0237]
+[4/6] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:373:3 › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 1440 [T-0237]
+  3) [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:373:3 › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 390 [T-0237] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.fill: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('region', { name: 'Connect a mailbox' }).getByLabel('Mailbox email address')
+
+
+      382 |     // Google is not configured on this install: no button for it.
+      383 |     await expect(connect.getByRole('button', { name: 'Sign in with Google' })).toHaveCount(0);
+    > 384 |     await connect.getByLabel('Mailbox email address').fill('bills@harbour.example');
+          |                                                       ^
+      385 |     await connect.getByRole('button', { name: 'Sign in with Microsoft 365' }).click();
+      386 |     await expect(page.getByRole('heading', { level: 2, name: 'Confirm it’s you' })).toBeFocused();
+      387 |     await page.getByRole('button', { name: 'Not now' }).click();
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf/tests/e2e/web/settings-bills-mailbox.spec.ts:384:55
+
+    Error Context: test-results/web-settings-bills-mailbox-88e02-nt-is-explained-390-T-0237--chromium/error-context.md
+
+    Error Context: test-results/web-settings-bills-mailbox-88e02-nt-is-explained-390-T-0237--chromium/error-context.md
+
+
+  4) [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:373:3 › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 1440 [T-0237] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.fill: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('region', { name: 'Connect a mailbox' }).getByLabel('Mailbox email address')
+
+
+      382 |     // Google is not configured on this install: no button for it.
+      383 |     await expect(connect.getByRole('button', { name: 'Sign in with Google' })).toHaveCount(0);
+    > 384 |     await connect.getByLabel('Mailbox email address').fill('bills@harbour.example');
+          |                                                       ^
+      385 |     await connect.getByRole('button', { name: 'Sign in with Microsoft 365' }).click();
+      386 |     await expect(page.getByRole('heading', { level: 2, name: 'Confirm it’s you' })).toBeFocused();
+      387 |     await page.getByRole('button', { name: 'Not now' }).click();
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf/tests/e2e/web/settings-bills-mailbox.spec.ts:384:55
+
+    Error Context: test-results/web-settings-bills-mailbox-2c7c0-t-is-explained-1440-T-0237--chromium/error-context.md
+
+    Error Context: test-results/web-settings-bills-mailbox-2c7c0-t-is-explained-1440-T-0237--chromium/error-context.md
+
+
+[5/6] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:426:3 › SS-PLAT-209: an Accountant sees the bills mailbox read-only with the address masked @ 390 [T-0237]
+[6/6] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:426:3 › SS-PLAT-209: an Accountant sees the bills mailbox read-only with the address masked @ 1440 [T-0237]
+  5) [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:426:3 › SS-PLAT-209: an Accountant sees the bills mailbox read-only with the address masked @ 1440 [T-0237] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Address for forwarded bills' })
+    Expected substring: "bills-k7m2…@in.ledgerforce.example"
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Address for forwarded bills' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Address for forwarded bills' })
+
+
+      435 |     await open(page, '/settings/bills-mailbox', width);
+      436 |     const address = region(page, 'Address for forwarded bills');
+    > 437 |     await expect(address).toContainText(`bills-${TOKEN_1.slice(0, 4)}…@${DOMAIN}`);
+          |                           ^
+      438 |     await expect(page.locator('main')).not.toContainText(TOKEN_1);
+      439 |     await expect(address).toContainText('Only the Owner or a Finance Admin');
+      440 |     const reading = region(page, 'Mailbox LedgerForce reads');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf/tests/e2e/web/settings-bills-mailbox.spec.ts:437:27
+
+    Error Context: test-results/web-settings-bills-mailbox-5c164-address-masked-1440-T-0237--chromium/error-context.md
+
+    Error Context: test-results/web-settings-bills-mailbox-5c164-address-masked-1440-T-0237--chromium/error-context.md
+
+
+  6) [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:426:3 › SS-PLAT-209: an Accountant sees the bills mailbox read-only with the address masked @ 390 [T-0237] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Address for forwarded bills' })
+    Expected substring: "bills-k7m2…@in.ledgerforce.example"
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Address for forwarded bills' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Address for forwarded bills' })
+
+
+      435 |     await open(page, '/settings/bills-mailbox', width);
+      436 |     const address = region(page, 'Address for forwarded bills');
+    > 437 |     await expect(address).toContainText(`bills-${TOKEN_1.slice(0, 4)}…@${DOMAIN}`);
+          |                           ^
+      438 |     await expect(page.locator('main')).not.toContainText(TOKEN_1);
+      439 |     await expect(address).toContainText('Only the Owner or a Finance Admin');
+      440 |     const reading = region(page, 'Mailbox LedgerForce reads');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf/tests/e2e/web/settings-bills-mailbox.spec.ts:437:27
+
+    Error Context: test-results/web-settings-bills-mailbox-ddd8c--address-masked-390-T-0237--chromium/error-context.md
+
+    Error Context: test-results/web-settings-bills-mailbox-ddd8c--address-masked-390-T-0237--chromium/error-context.md
+
+
+  6 failed
+    [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:298:3 › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 1440 [T-0237] 
+    [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:373:3 › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 1440 [T-0237] 
+    [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:426:3 › SS-PLAT-209: an Accountant sees the bills mailbox read-only with the address masked @ 1440 [T-0237] 
+    [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:298:3 › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 390 [T-0237] 
+    [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:373:3 › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 390 [T-0237] 
+    [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:426:3 › SS-PLAT-209: an Accountant sees the bills mailbox read-only with the address masked @ 390 [T-0237] 

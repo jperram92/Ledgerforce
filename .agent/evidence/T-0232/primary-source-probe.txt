@@ -1,0 +1,8 @@
+Primary-source and comparable-system probe, 2026-11-30T10:09Z (T-0232, RQ-0207), curl -m 15 through the agent proxy:
+https://www.ato.gov.au/ -> HTTP 403 (curl exit 0)
+https://www.legislation.gov.au/ -> HTTP 000 (curl exit 56)
+https://www.aasb.gov.au/ -> HTTP 000 (curl exit 56)
+https://www.austlii.edu.au/ -> HTTP 000 (curl exit 56)
+https://central.xero.com/ -> HTTP 000 (curl exit 56)
+https://www.odoo.com/documentation/17.0/ -> HTTP 000 (curl exit 56)
+000 = no response (proxy refused CONNECT or timed out). Nothing was read from these hosts.

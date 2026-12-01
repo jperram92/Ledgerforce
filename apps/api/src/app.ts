@@ -1,8 +1,32 @@
-import { ApBillsController } from './ap/bills.controller.ts';
+import { ApBillCodingController, ApBillsController } from './ap/bills.controller.ts';
+import { BillsMailboxController, type BillsMailboxOptions } from './ap/bills-mailbox.controller.ts';
+import {
+  BillsMailboxOAuthController,
+  type MailboxOAuthOptions,
+} from './ap/bills-mailbox-oauth.controller.ts';
+import { ApInboxController } from './ap/inbox.controller.ts';
+import {
+  MailgunInboundController,
+  type MailgunInboundConfig,
+} from './ap/mailgun-inbound.controller.ts';
+import {
+  SendgridInboundController,
+  type SendgridInboundConfig,
+} from './ap/sendgrid-inbound.controller.ts';
 import { ApPaymentBatchesController } from './ap/payment-batches.controller.ts';
 import { ArReceiptsController } from './ar/receipts.controller.ts';
+import { ArRefundsController, type StripeRefundsOptions } from './ar/refunds.controller.ts';
 import { OpeningBalancesController } from './setup/opening-balances.controller.ts';
+import { SetupWizardController } from './setup/wizard.controller.ts';
+import { CompanySettingsController } from './settings/company-settings.controller.ts';
+import { TaxSettingsController } from './settings/tax-settings.controller.ts';
+import { BillingSettingsController } from './settings/billing-settings.controller.ts';
+import { PostingProfilesController } from './setup/posting-profiles.controller.ts';
+import { RemittanceAccountController } from './setup/remittance-account.controller.ts';
+import { BankAccountsSettingsController } from './setup/bank-accounts-settings.controller.ts';
 import { ArCreditNotesController } from './ar/credit-notes.controller.ts';
+import { ArInvoicesController } from './ar/invoices.controller.ts';
+import { ArReminderPauseController } from './ar/reminder-pause.controller.ts';
 import { ArBatchesController } from './ar/batches.controller.ts';
 import {
   StripeWebhookController,
@@ -11,10 +35,9 @@ import {
 import type { DocumentOutbox } from '@ledgerforce/ar';
 import 'reflect-metadata';
 import { type DynamicModule, Module, type INestApplication, type Type } from '@nestjs/common';
-import { APP_INTERCEPTOR, NestFactory } from '@nestjs/core';
-import type { Database } from '@ledgerforce/db';
+import { APP_INTERCEPTOR, DiscoveryModule, NestFactory } from '@nestjs/core';
+import { createPool, type Database, type PoolLogger } from '@ledgerforce/db';
 import { Kysely, PostgresDialect } from 'kysely';
-import pg from 'pg';
 import type { AddressInfo } from 'node:net';
 import { AuthController, SESSION_SERVICE } from './auth/auth.controller.ts';
 import { LoginController, OIDC_SERVICE } from './auth/login.controller.ts';
@@ -30,6 +53,9 @@ import { ApiTokensController, UserApiTokensController } from './tokens/api-token
 import { UsersController } from './users/users.controller.ts';
 import { AccountsController } from './gl/accounts.controller.ts';
 import { ReportsController } from './reports/reports.controller.ts';
+import { CloseChecklistController } from './periods/close-checklist.controller.ts';
+import { BankRecController } from './bank/bank-rec.controller.ts';
+import { PeriodReopenController } from './periods/period-reopen.controller.ts';
 import { CompaniesController } from './companies/companies.controller.ts';
 import { HealthController } from './health/health.controller.ts';
 import { PartyBankAccountsController } from './parties/bank-accounts.controller.ts';
@@ -37,6 +63,7 @@ import { BankDetailChangesController } from './parties/bank-detail-changes.contr
 import { ManualJournalsController } from './journals/manual-journals.controller.ts';
 import type { Kms } from '@ledgerforce/shared/crypto';
 import { TenantInterceptor } from './tenancy/tenant.interceptor.ts';
+import { OwnTransactionsCheck } from './tenancy/own-transactions.check.ts';
 import {
   refuseAllResolver,
   TENANT_RESOLVER,
@@ -45,16 +72,39 @@ import {
 import { AuditTrail, TenantTx } from './tenancy/tenant-tx.ts';
 import { AuditLogController } from './audit/audit-log.controller.ts';
 import { requestIdMiddleware } from './audit/request-id.ts';
+import { applySecurity, type SecurityOptions } from './security/security.ts';
+import { inboundWebhookBody } from './security/inbound-body.ts';
+import { logoUploadBody, statementImportBody } from './security/statement-body.ts';
+import { SecurityNoticesController } from './security-notices/security-notices.controller.ts';
 import { SyncIssuesController } from './sync/sync-issues.controller.ts';
 import { CLOCK, DB, KMS, MFA_POLICY, SYNC_REQUEUE } from './tokens.ts';
 import type { DeliveryRequeue } from '@ledgerforce/outbox';
 import type { PostingOutbox } from '@ledgerforce/ledger';
-import { DOCUMENT_OUTBOX, POSTING_OUTBOX, STRIPE_WEBHOOK } from './tokens.ts';
+import {
+  BILLS_MAILBOX,
+  DOCUMENT_OUTBOX,
+  MAILBOX_OAUTH,
+  MAILGUN_INBOUND,
+  SENDGRID_INBOUND,
+  POSTING_OUTBOX,
+  STRIPE_REFUNDS,
+  STRIPE_WEBHOOK,
+} from './tokens.ts';
 
 export interface ApiOptions {
   /** Connection string for lf_app (never a superuser or the migrator). */
   databaseUrl: string;
   poolSize?: number;
+  /**
+   * How long a request waits for a free pool connection before it fails (security review r13
+   * F1): a full pool answers an error instead of hanging the whole API. Default 10 000 ms.
+   */
+  poolConnectionTimeoutMs?: number;
+  /**
+   * Where the pool logs a connection the database dropped and shutdown events (T-0275).
+   * Default: console.
+   */
+  poolLogger?: PoolLogger;
   /** Server-side sessions (ADR-0016). When set, the session resolver is used unless `tenantResolver` is given. */
   sessions?: { clock?: Clock };
   /** OIDC login (ADR-0016, T-0011): GET /t/:slug/auth/login and GET /auth/callback. Needs `sessions`. */
@@ -81,6 +131,33 @@ export interface ApiOptions {
   stripeWebhook?: StripeWebhookOptions;
   /** Document events (write-back snapshots), written in the request's transaction. */
   documentOutbox?: DocumentOutbox;
+  /**
+   * Stripe refunds (ADR-0083, T-0172): the Stripe client the approve step sends refunds with.
+   * Without it (or without `documentOutbox` and `postingOutbox`) `method: stripe` is refused.
+   */
+  stripeRefunds?: StripeRefundsOptions;
+  /**
+   * Mailgun inbound webhook for the bills inbox (ADR-0099): signing keys and the inbound domain.
+   * Without it POST /webhooks/mailgun/messages.mime answers 503 and reads no body.
+   */
+  mailgunInbound?: MailgunInboundConfig;
+  /**
+   * SendGrid Inbound Parse for the bills inbox (ADR-0126): security-policy public keys and the
+   * inbound domain. Without it POST /webhooks/sendgrid/inbound answers 503 and reads no body.
+   */
+  sendgridInbound?: SendgridInboundConfig;
+  /**
+   * Bills mailbox OAuth (ADR-0105): Microsoft / Google client configuration and redirect URI.
+   * Without it the connect routes answer 503 `oauth_not_configured`.
+   */
+  mailboxOAuth?: MailboxOAuthOptions;
+  /**
+   * Bills mailbox settings (ADR-0111): `allowPrivateHosts` is the install switch
+   * LF_MAILBOX_ALLOW_PRIVATE_HOSTS; `lookup` / `transport` are test hooks behind the guard.
+   */
+  billsMailbox?: BillsMailboxOptions;
+  /** Security headers, trusted proxy hops and rate limits (ADR-0054, T-0142). */
+  security?: SecurityOptions;
   /** Explicit resolver (tests); otherwise sessions, otherwise refuse-all. */
   tenantResolver?: TenantResolver;
   /** Test hook: extra controllers (stand-ins for routes of later tasks, e.g. SS-UC02-07). */
@@ -115,14 +192,34 @@ export const API_CONTROLLERS: readonly Type[] = [
   UserApiTokensController,
   AuditLogController,
   SyncIssuesController,
+  SecurityNoticesController,
   ArBatchesController,
   ArCreditNotesController,
+  ArInvoicesController,
+  ArReminderPauseController,
   ArReceiptsController,
+  ArRefundsController,
   ApBillsController,
+  ApBillCodingController,
+  ApInboxController,
   ApPaymentBatchesController,
   StripeWebhookController,
+  MailgunInboundController,
+  SendgridInboundController,
+  BillsMailboxOAuthController,
+  BillsMailboxController,
   ReportsController,
+  PeriodReopenController,
+  CloseChecklistController,
+  BankRecController,
   OpeningBalancesController,
+  PostingProfilesController,
+  SetupWizardController,
+  CompanySettingsController,
+  TaxSettingsController,
+  BillingSettingsController,
+  RemittanceAccountController,
+  BankAccountsSettingsController,
   AuthController,
   LoginController,
 ];
@@ -142,9 +239,16 @@ class AppModule {
     postingOutbox: PostingOutbox | null,
     stripeWebhook: StripeWebhookOptions | null,
     documentOutbox: DocumentOutbox | null,
+    stripeRefunds: StripeRefundsOptions | null,
+    mailgunInbound: MailgunInboundConfig | null,
+    sendgridInbound: SendgridInboundConfig | null,
+    mailboxOAuth: MailboxOAuthOptions | null,
+    billsMailbox: BillsMailboxOptions | null,
   ): DynamicModule {
     return {
       module: AppModule,
+      // DiscoveryService for the bootstrap check of @OwnTransactions routes (T-0256).
+      imports: [DiscoveryModule],
       controllers: [
         HealthController,
         CompaniesController,
@@ -159,14 +263,34 @@ class AppModule {
         UserApiTokensController,
         AuditLogController,
         SyncIssuesController,
+        SecurityNoticesController,
         ArBatchesController,
         ArCreditNotesController,
+        ArInvoicesController,
+        ArReminderPauseController,
         ArReceiptsController,
+        ArRefundsController,
         ApBillsController,
+        ApBillCodingController,
+        ApInboxController,
         ApPaymentBatchesController,
         StripeWebhookController,
+        MailgunInboundController,
+        SendgridInboundController,
+        BillsMailboxOAuthController,
+        BillsMailboxController,
         ReportsController,
+        PeriodReopenController,
+        CloseChecklistController,
+        BankRecController,
         OpeningBalancesController,
+        PostingProfilesController,
+        SetupWizardController,
+        CompanySettingsController,
+        TaxSettingsController,
+        BillingSettingsController,
+        RemittanceAccountController,
+        BankAccountsSettingsController,
         ...(sessions ? [AuthController] : []),
         ...(oidc ? [LoginController] : []),
         ...testControllers,
@@ -183,9 +307,15 @@ class AppModule {
         { provide: POSTING_OUTBOX, useValue: postingOutbox },
         { provide: STRIPE_WEBHOOK, useValue: stripeWebhook },
         { provide: DOCUMENT_OUTBOX, useValue: documentOutbox },
+        { provide: STRIPE_REFUNDS, useValue: stripeRefunds },
+        { provide: MAILGUN_INBOUND, useValue: mailgunInbound },
+        { provide: SENDGRID_INBOUND, useValue: sendgridInbound },
+        { provide: MAILBOX_OAUTH, useValue: mailboxOAuth },
+        { provide: BILLS_MAILBOX, useValue: billsMailbox },
         TenantTx,
         AuditTrail,
         Authz,
+        OwnTransactionsCheck,
         { provide: APP_INTERCEPTOR, useClass: TenantInterceptor },
       ],
     };
@@ -196,7 +326,16 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
   const onQuery = opts.onQuery;
   const db = new Kysely<Database>({
     dialect: new PostgresDialect({
-      pool: new pg.Pool({ connectionString: opts.databaseUrl, max: opts.poolSize ?? 10 }),
+      // A connection the server drops is logged and replaced, never an uncaught exception;
+      // close() drains within a bound (createPool: T-0247, T-0278, T-0275, DL-1122).
+      pool: createPool(
+        {
+          connectionString: opts.databaseUrl,
+          max: opts.poolSize ?? 10,
+          connectionTimeoutMillis: opts.poolConnectionTimeoutMs ?? 10_000,
+        },
+        { connectionErrors: 'log', ...(opts.poolLogger ? { logger: opts.poolLogger } : {}) },
+      ),
     }),
     ...(onQuery
       ? {
@@ -242,12 +381,32 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
       opts.postingOutbox ?? null,
       opts.stripeWebhook ?? null,
       opts.documentOutbox ?? null,
+      opts.stripeRefunds ?? null,
+      opts.mailgunInbound ?? null,
+      opts.sendgridInbound ?? null,
+      opts.mailboxOAuth ?? null,
+      opts.billsMailbox ?? null,
     ),
     {
       logger: ['error', 'warn'],
       // Webhook signatures are over the exact bytes received (RQ-0104); JSON parsing is unchanged.
       rawBody: true,
     },
+  );
+  // First: headers on every answer (429s included), limits before routing and request ids (ADR-0054).
+  applySecurity(app, opts.security);
+  // Then: statement import alone reads JSON up to 10 MB; every other route keeps Nest's 100 kB
+  // parser, which skips a body already read (ADR-0078, RQ-0151). The invoice logo upload reads
+  // up to 1 MiB the same way (ADR-0100).
+  app.use(statementImportBody());
+  app.use(logoUploadBody());
+  // The Mailgun and SendGrid inbound routes read multipart up to 26 MiB themselves, each only when
+  // configured, with one shared set of slots and byte budget (ADR-0099 addendum, ADR-0126 rule 2).
+  app.use(
+    inboundWebhookBody(
+      { mailgun: opts.mailgunInbound !== undefined, sendgrid: opts.sendgridInbound !== undefined },
+      opts.mailgunInbound?.limits ?? opts.sendgridInbound?.limits,
+    ),
   );
   app.use(requestIdMiddleware);
   await app.listen(opts.port ?? 0, opts.host ?? '127.0.0.1');

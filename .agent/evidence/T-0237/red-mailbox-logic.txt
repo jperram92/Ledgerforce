@@ -1,0 +1,33 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf
+
+ ❯ |web| apps/web/src/settings/mailbox-logic.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/settings/mailbox-logic.test.ts [ apps/web/src/settings/mailbox-logic.test.ts ]
+Error: Failed to resolve import "./mailbox-logic.ts" from "apps/web/src/settings/mailbox-logic.test.ts". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf/apps/web/src/settings/mailbox-logic.test.ts:16:7
+  5  |  */
+  6  |  import { describe, expect, it } from "vitest";
+  7  |  ...Reconnect, providerName, statusText, testResultText } from "./mailbox-logic.ts";
+     |                                                                 ^
+  8  |  const box = (over = {}) => ({
+  9  |  	id: "m1",
+ ❯ TransformPluginContext._formatLog node_modules/.pnpm/vite@8.3.5_@types+node@22.20.5_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:8803:39
+ ❯ TransformPluginContext.error node_modules/.pnpm/vite@8.3.5_@types+node@22.20.5_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:8800:14
+ ❯ resolveId node_modules/.pnpm/vite@8.3.5_@types+node@22.20.5_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:26594:18
+ ❯ node_modules/.pnpm/vite@8.3.5_@types+node@22.20.5_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:26693:23
+ ❯ TransformPluginContext.transform node_modules/.pnpm/vite@8.3.5_@types+node@22.20.5_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:26666:4
+ ❯ EnvironmentPluginContainer.transform node_modules/.pnpm/vite@8.3.5_@types+node@22.20.5_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:8582:14
+ ❯ loadAndTransform node_modules/.pnpm/vite@8.3.5_@types+node@22.20.5_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:20155:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  03:22:15
+   Duration  1.87s (transform 23ms, setup 251ms, import 0ms, tests 0ms, environment 900ms)
+

@@ -1,0 +1,33 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-T0251
+
+ ❯ |web| apps/web/src/settings/mailbox-logic.test.ts (8 tests | 1 failed) 32ms
+     × SS-PLAT-219 host_not_allowed after a check says what is allowed and what to do, never the class or an address 22ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/settings/mailbox-logic.test.ts > SS-PLAT-219 a refused host as a poll status (T-0251) > SS-PLAT-219 host_not_allowed after a check says what is allowed and what to do, never the class or an address
+AssertionError: expected 'Not working since the check on 23 Nov…' to match /993/
+
+- Expected:
+/993/
+
++ Received:
+"Not working since the check on 23 Nov 2026, 1:00 am. This server name points into a private or internal network, which LedgerForce does not connect to. Use the mail server’s public name."
+
+ ❯ apps/web/src/settings/mailbox-logic.test.ts:45:15
+     43|     expect(t).toMatch(/^Not working since the check on /);
+     44|     expect(t).toMatch(/public/);
+     45|     expect(t).toMatch(/993/);
+       |               ^
+     46|     expect(t).toMatch(/localhost|private/);
+     47|     expect(t).not.toContain('host_not_allowed');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+   Start at  01:14:20
+   Duration  2.49s (transform 72ms, setup 392ms, import 67ms, tests 32ms, environment 1.61s)
+

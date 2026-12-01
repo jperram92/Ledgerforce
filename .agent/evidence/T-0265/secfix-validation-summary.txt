@@ -1,0 +1,12 @@
+T-0265 security review r15 fixes (2026-11-30, claude, branch feat/T-0265-secfix)
+pnpm typecheck                     exit 0
+pnpm -s lint                       exit 0
+pnpm -s format:check               exit 0
+conductor.ts lint-backlog          exit 0
+vitest unit                        exit 0, 995 tests, 0 skipped
+vitest api-unit                    exit 0, 250 tests, 0 skipped
+vitest db (packages/db + packages/modules/ap)   exit 0, 1242 tests
+vitest api-db (full, VITEST_MAX_WORKERS=1)      exit 0, 59 files / 475 tests, 0 skipped
+evidence:tests api-unit / db / api-db --require SS-PLAT-221..223   exit 0
+RED: secfix-red-api-unit.txt, secfix-red-db.txt, secfix-red-api-db.txt
+Not run: verify.sh (lead), full db project, web, Playwright (no UI change).

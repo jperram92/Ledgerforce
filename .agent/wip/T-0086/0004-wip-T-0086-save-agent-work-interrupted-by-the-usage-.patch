@@ -1,0 +1,4 @@
+This patch is stored byte for byte, gzip-compressed, in 0004-wip-T-0086-save-agent-work-interrupted-by-the-usage-.patch.gz (DL-0464).
+Its git object-id header lines match a Gitleaks rule, and the working-tree scan reads no ignore file.
+Restore it with: gunzip -k 0004-wip-T-0086-save-agent-work-interrupted-by-the-usage-.patch.gz
+sha256 of the original: c214d3b94774610eba97bcaaafbca059a3e09397ef536d4ab519bcfe662160d6

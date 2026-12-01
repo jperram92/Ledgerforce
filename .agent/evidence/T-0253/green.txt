@@ -1,0 +1,21 @@
+# T-0253 GREEN (2026-11-29); exit codes checked, 0 skipped
+
+## db: sweep contract + worker sweep (pnpm evidence:tests, exit 0)
+> node packages/testing/src/evidence/record-tests.ts --project db --require SS-UC11-28 --require SS-UC11-29 packages/connectors/stripe/src/stripe-refund-sweep.contract.db.test.ts apps/worker/src/stripe-refund-sweep.db.test.ts
+ Test Files  2 passed (2)
+      Tests  10 passed (10)
+record-tests: 3 scenario(s) → .agent/evidence/T-0253/20261129-193932-tests-db.json: SS-UC11-17=passed, SS-UC11-28=passed, SS-UC11-29=passed
+
+## db regression: packages/connectors/stripe, apps/worker, ar refunds, ap cancel, packages/outbox (exit 0)
+ Test Files  24 passed (24)
+      Tests  125 passed (125)
+
+## api-db regression: apps/api/src/ar, apps/api/src/payments (exit 0)
+ Test Files  9 passed (9)
+      Tests  60 passed (60)
+
+## unit: outbox, connector-stripe, ar (exit 0)
+ Test Files  10 passed (10)
+      Tests  58 passed (58)
+
+pnpm typecheck, lint, format:check and lint-backlog: see the commit body.

@@ -1,0 +1,78 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aef9e823dc5270412
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:43741
+ ❯ |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts (11 tests | 3 failed) 1168ms
+     × SS-PLAT-254 the requester is refused, also in small-team mode without a recorded exception [T-0289] 18ms
+     × SS-PLAT-254 in small-team mode, with the exception recorded first, it is accepted and on the weekly review [T-0289] 3ms
+     × SS-PLAT-255 a note with an account or phone number (6 or more digits) is refused [T-0289] 4ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts > SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record > SS-PLAT-254 the requester is refused, also in small-team mode without a recorded exception [T-0289]
+AssertionError: expected 'accepted' to be 'REQUESTER' // Object.is equality
+
+Expected: "REQUESTER"
+Received: "accepted"
+
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:326:7
+    324|         ),
+    325|       ),
+    326|     ).toBe('REQUESTER');
+       |       ^
+    327|     // An exception for another rule, subject or person does not count…
+    328|     expect(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts > SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record > SS-PLAT-254 in small-team mode, with the exception recorded first, it is accepted and on the weekly review [T-0289]
+error: new row for relation "sod_exception" violates check constraint "sod_exception_rule_check"
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:350:7
+    348|   it('SS-PLAT-254 in small-team mode, with the exception recorded firs…
+    349|     const r = await f.inTenant(async (trx) => {
+    350|       await sql`INSERT INTO app.sod_exception (rule, subject_type, sub…
+       |       ^
+    351|                                                kind, reason)
+    352|                 VALUES ('SOD_SECURITY_NOTICE_SELF_ACK', 'security_noti…
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:350:7
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:349:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts > SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record > SS-PLAT-255 a note with an account or phone number (6 or more digits) is refused [T-0289]
+AssertionError: Called Jo, confirmed account 12345678 is theirs.: expected 'accepted' to be 'NOTE_HAS_NUMBER' // Object.is equality
+
+Expected: "NOTE_HAS_NUMBER"
+Received: "accepted"
+
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:414:68
+    412|       'BSB 062-000 confirmed by phone with Jo.',
+    413|     ]) {
+    414|       expect(await refusal(ack(lonelyNotice2, owner, note)), note).toB…
+       |                                                                    ^
+    415|       await expect(
+    416|         f.inTenant((trx) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 8 passed (11)
+   Start at  22:03:42
+   Duration  2.73s (transform 540ms, setup 0ms, import 765ms, tests 1.17s, environment 0ms)
+

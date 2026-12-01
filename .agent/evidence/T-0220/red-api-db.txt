@@ -1,0 +1,40 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9a338232254c2f27
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44917
+ ❯ |api-db| apps/api/src/security-notices/security-notices-undeliverable.db.test.ts (4 tests | 1 failed) 1340ms
+     × SS-PLAT-244 Owner, Finance Admin and Auditor get the count of failed notices [T-0220] 18ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/security-notices/security-notices-undeliverable.db.test.ts > SS-PLAT-244: /auth/me tells administrators how many security notices are failing > SS-PLAT-244 Owner, Finance Admin and Auditor get the count of failed notices [T-0220]
+AssertionError: owner: expected { …(3) } to deeply equal { …(4) }
+
+- Expected
++ Received
+
+  {
+-   "attention": {
+-     "failed_security_notices": 2,
+-   },
+    "display_name": "owner",
+    "tenant_id": "01900000-0000-7000-8000-000000021911",
+    "user_id": "bd433f6e-b0dc-46a0-939a-8617b924e834",
+  }
+
+ ❯ apps/api/src/security-notices/security-notices-undeliverable.db.test.ts:244:37
+    242|       const res = await call('/auth/me', who);
+    243|       expect(res.status, who).toBe(200);
+    244|       expect(await res.json(), who).toEqual({
+       |                                     ^
+    245|         tenant_id: TENANT,
+    246|         user_id: idOf(who),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Start at  16:33:28
+   Duration  5.96s (transform 2.32s, setup 0ms, import 3.70s, tests 1.34s, environment 0ms)
+

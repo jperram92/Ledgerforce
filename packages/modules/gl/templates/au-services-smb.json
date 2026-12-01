@@ -3,7 +3,7 @@
   "id": "au-services-smb",
   "name": "Australia — services small business",
   "country": "AU",
-  "version": 1,
+  "version": 2,
   "accounts": [
     {
       "code": "1010",
@@ -59,7 +59,19 @@
       "subtype": "receivable_allowance",
       "normalBalance": "credit",
       "postable": true,
-      "control": false
+      "control": false,
+      "systemRole": "AR_ECL_ALLOWANCE"
+    },
+    {
+      "code": "1230",
+      "name": "GST attributed on unbilled supplies",
+      "type": "asset",
+      "subtype": "current_asset",
+      "normalBalance": "debit",
+      "postable": true,
+      "control": false,
+      "systemRole": "GST_ATTRIBUTED_UNBILLED",
+      "description": "GST already reported to the ATO on a single supply (whole supply attributed at the first part-payment, GST Act s 29-5(1)) but not yet received or billed to the customer (ADR-0089). Disclosure policy: an other current asset, assessed for recoverability like a prepayment (written down when the contract is cancelled or the GST will not be recovered); not a trade receivable, so it is outside trade receivables and outside the expected credit loss (ECL) base (AASB 9); never offset against GST payable (AASB 101 para 32). Kept per contract by the supply_contract dimension."
     },
     {
       "code": "1300",
@@ -68,7 +80,8 @@
       "subtype": "current_asset",
       "normalBalance": "debit",
       "postable": true,
-      "control": false
+      "control": false,
+      "systemRole": "PREPAYMENTS"
     },
     {
       "code": "1500",
@@ -87,7 +100,8 @@
       "subtype": "fixed_asset",
       "normalBalance": "credit",
       "postable": true,
-      "control": false
+      "control": false,
+      "systemRole": "ACCUM_DEPRECIATION"
     },
     {
       "code": "1820",
@@ -166,7 +180,8 @@
       "subtype": "current_liability",
       "normalBalance": "credit",
       "postable": true,
-      "control": false
+      "control": false,
+      "systemRole": "ACCRUED_EXPENSES"
     },
     {
       "code": "2370",
@@ -175,7 +190,8 @@
       "subtype": "current_liability",
       "normalBalance": "credit",
       "postable": true,
-      "control": false
+      "control": false,
+      "systemRole": "SGC_PAYABLE"
     },
     {
       "code": "2400",
@@ -261,7 +277,8 @@
       "subtype": "equity",
       "normalBalance": "debit",
       "postable": true,
-      "control": false
+      "control": false,
+      "systemRole": "PRIOR_PERIOD_ADJUSTMENTS"
     },
     {
       "code": "4110",
@@ -457,7 +474,8 @@
       "normalBalance": "debit",
       "postable": true,
       "control": false,
-      "defaultTaxCode": "N-T"
+      "defaultTaxCode": "N-T",
+      "systemRole": "DEPRECIATION_EXPENSE"
     },
     {
       "code": "6700",
@@ -514,14 +532,7 @@
     "stripe_clearing_account": "1210",
     "merchant_fees_account": "6120",
     "bad_debts_account": "6500",
-    "ecl_allowance_account": "1220",
-    "prepayments_account": "1300",
-    "accumulated_depreciation_account": "1510",
-    "depreciation_expense_account": "6600",
-    "accrued_expenses_account": "2360",
-    "sgc_payable_account": "2370",
-    "sgc_expense_account": "6420",
-    "prior_period_adjustments_account": "3400"
+    "sgc_expense_account": "6420"
   },
   "partyProfiles": [
     {

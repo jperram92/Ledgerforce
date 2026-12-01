@@ -1,0 +1,5 @@
+full db project (VITEST_MAX_WORKERS=1): Test Files  150 passed (150)
+full db project (VITEST_MAX_WORKERS=1):      Tests  1989 passed (1989)
+full api-db project (VITEST_MAX_WORKERS=1): Test Files  60 passed (60)
+full api-db project (VITEST_MAX_WORKERS=1):      Tests  476 passed (476)
+unit+api-unit:       Tests  1239 passed (1239)

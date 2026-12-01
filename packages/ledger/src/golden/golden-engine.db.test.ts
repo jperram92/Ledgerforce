@@ -26,7 +26,9 @@ const tables = approvedTables(parsePostings(readFileSync(FILE, 'utf8')));
 
 /**
  * Golden tables the engine cannot replay yet, with the reason and owning task. Shrinks to empty;
- * never grows silently. Empty since T-0032 (reversals replay through reverse()).
+ * never grows silently. Empty from T-0032 (reversals replay through reverse()); T-0168 pinned
+ * GP-040, GP-044a/c and GP-045 on the unbound GST_ATTRIBUTED_UNBILLED role until T-0203 bound it
+ * (migration 0076, template account 1230), so it is empty again.
  */
 const PENDING: Record<string, string> = {};
 
@@ -39,6 +41,7 @@ const MEANS: Record<string, string> = {
   'system:AP_CONTROL': 'Trade creditors',
   'system:UNDEPOSITED_FUNDS': 'Undeposited funds',
   'system:CUSTOMER_PREPAYMENTS': 'Customer prepayments',
+  'system:GST_ATTRIBUTED_UNBILLED': 'GST attributed on unbilled supplies',
   'system:DEFERRED_REVENUE': 'Deferred revenue',
   'system:ROUNDING': 'Rounding',
   'system:WAGES_PAYABLE': 'Wages payable',
@@ -122,7 +125,7 @@ const resolveAccount = (label: string) => (binding: string) => {
 /** A reversal golden: post its original, reverse() it, compare the stored reversal lines. */
 async function replayReversal(t: (typeof tables)[number]): Promise<number> {
   const label = `${t.entryId}${t.label}`;
-  const original = tables.find((x) => x.entryId === t.reversalOf);
+  const original = tables.find((x) => x.entryId === t.reversalOf && !x.reversalOf);
   if (!original) throw new Error(`${label}: original ${String(t.reversalOf)} not Approved`);
   const posted = await f.inTenant((trx) =>
     post(

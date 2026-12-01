@@ -21,6 +21,17 @@ export const SOD_SUBJECT_STEPS = {
   posting_rule: ['author', 'activate'],
   tax_code: ['author', 'activate'],
   period_reopen_request: ['request', 'approve'],
+  // DL-0477 / ADR-0072 (T-0132, T-0152; migration 0069): maker-checker for invoices and refunds.
+  invoice: ['create', 'approve'],
+  refund: ['create', 'approve'],
+  // T-0180 / ADR-0079 (migration 0071): maker-checker for the invoice remittance bank account.
+  remittance_change: ['request', 'approve'],
+  // T-0189 / ADR-0091 (migration 0077): resend of a Stripe refund, two people.
+  refund_resend: ['request', 'confirm'],
+  // T-0289 / ADR-0129 (security review 1; migration 0096): acknowledging a no-recipient security
+  // notice. `create` is the requester of the change the notice reports, which the route reports
+  // as the notice's creator (ADR-0073 mechanism); it is never recorded as an action.
+  security_notice: ['create', 'acknowledge'],
 } as const;
 
 export type SodSubjectType = keyof typeof SOD_SUBJECT_STEPS;
@@ -93,7 +104,12 @@ export type SodRuleId =
   | 'SOD_RULE_SELF_ACTIVATION'
   | 'SOD_TAX_CODE_SELF_ACTIVATION'
   | 'SOD_PERIOD_REOPEN_SELF_APPROVAL'
-  | 'SOD_CREDIT_NOTE_SELF_APPROVAL';
+  | 'SOD_CREDIT_NOTE_SELF_APPROVAL'
+  | 'SOD_INVOICE_SELF_APPROVAL'
+  | 'SOD_REFUND_SELF_APPROVAL'
+  | 'SOD_REMITTANCE_SELF_APPROVAL'
+  | 'SOD_REFUND_RESEND_SELF_CONFIRM'
+  | 'SOD_SECURITY_NOTICE_SELF_ACK';
 
 export interface SodRule {
   /** Also the error code returned to the client and written to the audit log. */
@@ -213,6 +229,54 @@ export const SOD_RULES: readonly SodRule[] = Object.freeze([
     step: 'credit_note.approve',
     conflictsWith: ['credit_note.create'],
     condition: { kind: 'above_threshold', threshold: 'credit_note_self_approval' },
+    smallTeamException: true,
+  }),
+  rule({
+    id: 'SOD_INVOICE_SELF_APPROVAL',
+    designRef: '§6.5; DL-0477 item 2, ADR-0072',
+    description: 'An invoice is not approved by the person who created the draft.',
+    step: 'invoice.approve',
+    conflictsWith: ['invoice.create'],
+    condition: { kind: 'always' },
+    smallTeamException: true,
+  }),
+  rule({
+    id: 'SOD_REFUND_SELF_APPROVAL',
+    designRef: '§6.5; DL-0477 item 3, ADR-0072',
+    description: 'A customer refund is not approved by the person who created it.',
+    step: 'refund.approve',
+    conflictsWith: ['refund.create'],
+    condition: { kind: 'always' },
+    smallTeamException: true,
+  }),
+  rule({
+    id: 'SOD_REMITTANCE_SELF_APPROVAL',
+    designRef: '§6.5 rule 2 by analogy; ADR-0079, RQ-0150',
+    description:
+      'The bank account printed on customer invoices: whoever asks for a change cannot approve it.',
+    step: 'remittance_change.approve',
+    conflictsWith: ['remittance_change.request'],
+    condition: { kind: 'always' },
+    smallTeamException: true,
+  }),
+  rule({
+    id: 'SOD_REFUND_RESEND_SELF_CONFIRM',
+    designRef: '§6.5; ADR-0091, RQ-0173',
+    description:
+      'A Stripe refund sent again with a new key: whoever asks for the resend cannot confirm it, never (no small-team exception).',
+    step: 'refund_resend.confirm',
+    conflictsWith: ['refund_resend.request'],
+    condition: { kind: 'always' },
+    smallTeamException: false,
+  }),
+  rule({
+    id: 'SOD_SECURITY_NOTICE_SELF_ACK',
+    designRef: '§6.5 rule 2 (fallback check); ADR-0129, RQ-0211, security review 1 of T-0289',
+    description:
+      'A security notice nobody could receive: whoever asked for the bank-detail or remittance change cannot record that it was confirmed. Small-team mode allows it only as a recorded exception.',
+    step: 'security_notice.acknowledge',
+    conflictsWith: ['security_notice.create'],
+    condition: { kind: 'always' },
     smallTeamException: true,
   }),
 ]);

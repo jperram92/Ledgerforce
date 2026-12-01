@@ -7,20 +7,27 @@
  * the two-releaser threshold, nobody releases twice (SOD_BATCH_SAME_RELEASER).
  * POST /ap/payment-batches/:id/aba returns the ABA (Cemtex) file of a released batch as an
  * attachment (T-0056, DL-0292): it unseals account numbers, so it is a POST — audited like a
- * mutation — and needs ap.payment_batch.release; it changes nothing and can be repeated.
+ * mutation — and needs ap.payment_batch.release; it can be repeated, and each file produced is
+ * recorded (app.payment_batch_bank_file, T-0241), after which the batch can never be cancelled.
  * POST /ap/payment-batches/:id/confirm records the bank's confirmation of a released batch
  * (T-0057, DL-0304): GP-009 posts (one entry per batch) with its `ledger.entry.posted` outbox
  * event in the same transaction — the event sends the remittance advices — so the route answers
  * 503 queue_not_configured without the posting queue. It needs ap.payment_batch.release (only
  * releasers record that the money left the bank); design §6.5 has no SoD rule for it. A repeat
  * returns the first confirmation (replayed).
+ * POST /ap/payment-batches/:id/cancel cancels a draft or partially released batch with a reason
+ * (T-0241, ADR-0116): ap.payment_batch.cancel (Owner, AP Clerk, Approver), a fresh step-up, no SoD
+ * step (a cancel lets no money out; the rebuilt batch is a new SoD subject), Idempotency-Key
+ * required (not stored: idempotent by state), audited once. Released or with a bank file: 422.
  */
 import {
   BadRequestException,
   Inject,
   Body,
+  NotFoundException,
   Controller,
   Get,
+  Headers,
   HttpCode,
   Param,
   Post,
@@ -33,11 +40,15 @@ import {
 } from '@nestjs/common';
 import {
   AbaExportError,
+  cancelPaymentBatch,
   confirmPaymentBatch,
   createPaymentBatch,
   exportPaymentBatchAba,
   getPaymentBatch,
+  listPaymentBatches,
   PaymentBatchError,
+  paymentBatchNames,
+  type PaymentBatchNames,
   releasePaymentBatch,
   type PaymentBatchView,
   type PaymentConfirmationView,
@@ -47,6 +58,7 @@ import type { Kms } from '@ledgerforce/shared/crypto';
 import type { Request, Response } from 'express';
 import { principalOf, tokenPrincipalOf } from '../auth/session-tenant-resolver.ts';
 import { RequirePermission, RequireStepUp } from '../authz/permission.decorator.ts';
+import { requireKey } from '../settings/settings-common.ts';
 import { InvalidSodSubject, SoD, type SubjectFrom } from '../sod/sod.decorator.ts';
 import { AuditTrail, TenantTx } from '../tenancy/tenant-tx.ts';
 import { KMS, POSTING_OUTBOX } from '../tokens.ts';
@@ -84,6 +96,17 @@ const idWithTotal: SubjectFrom = async (req, trx) => {
   return { id, amount: b?.total ?? null };
 };
 
+const cancellationOf = (b: PaymentBatchView) =>
+  b.cancellation
+    ? {
+        reason: b.cancellation.reason,
+        status_before: b.cancellation.statusBefore,
+        release_count: b.cancellation.releaseCount,
+        cancelled_by: b.cancellation.cancelledBy,
+        cancelled_at: b.cancellation.cancelledAt.toISOString(),
+      }
+    : null;
+
 const viewOf = (b: PaymentBatchView) => ({
   id: b.batchId,
   batch_no: b.batchNo,
@@ -119,7 +142,46 @@ const viewOf = (b: PaymentBatchView) => ({
         confirmed_at: b.confirmation.confirmedAt.toISOString(),
       }
     : null,
+  cancellation: cancellationOf(b),
+  bank_file_count: b.bankFileCount,
 });
+
+/** The view with names instead of bare ids, payee accounts masked (T-0153, for T-0087). */
+const namedViewOf = (b: PaymentBatchView, n: PaymentBatchNames) => {
+  const v = viewOf(b);
+  return {
+    ...v,
+    created_by: b.createdBy,
+    created_by_name: b.createdBy === null ? null : (n.users.get(b.createdBy) ?? null),
+    cancellation: v.cancellation
+      ? {
+          ...v.cancellation,
+          cancelled_by_name:
+            v.cancellation.cancelled_by === null
+              ? null
+              : (n.users.get(v.cancellation.cancelled_by) ?? null),
+        }
+      : null,
+    releases: b.releases.map((r, i) => ({
+      ...v.releases[i],
+      released_by_name: r.releasedBy === null ? null : (n.users.get(r.releasedBy) ?? null),
+    })),
+    payments: b.payments.map((p, i) => {
+      const a = n.accounts.get(p.bankAccountId);
+      return {
+        ...v.payments[i],
+        bill_no: n.bills.get(p.billId) ?? null,
+        party_name: n.parties.get(p.partyId) ?? null,
+        bank_account: a ? { bsb: a.bsb, account_number: a.accountNumber } : null,
+      };
+    }),
+    excluded: b.excluded.map((x, i) => ({
+      ...v.excluded[i],
+      bill_no: n.bills.get(x.billId) ?? null,
+      party_name: n.parties.get(x.partyId) ?? null,
+    })),
+  };
+};
 
 const confirmationOf = (c: PaymentConfirmationView) => ({
   batch_id: c.batchId,
@@ -178,14 +240,42 @@ export class ApPaymentBatchesController {
     return viewOf(batch);
   }
 
+  /** The company's batches, newest first (T-0153): what the release screen lists. */
+  @Get()
+  @RequirePermission('ap.read')
+  async list(@Query('company_id') companyId: string | undefined) {
+    const rows = await listPaymentBatches(this.tx.get(), uuid(companyId, 'company_id'));
+    return {
+      batches: rows.map((b) => ({
+        id: b.batchId,
+        batch_no: b.batchNo,
+        status: b.status,
+        payment_date: b.paymentDate,
+        total: b.total,
+        payment_count: b.paymentCount,
+        excluded_count: b.excludedCount,
+        releases_required: b.releasesRequired,
+        release_count: b.releaseCount,
+        created_by_name: b.createdByName,
+        created_at: b.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  /** One batch with names (T-0153); a batch not in the caller's company is 404. */
   @Get(':id')
   @RequirePermission('ap.read')
   async get(@Param('id') id: string, @Query('company_id') companyId: string | undefined) {
-    return viewOf(
-      await getPaymentBatch(this.tx.get(), uuid(companyId, 'company_id'), uuid(id, 'id')).catch(
-        refusal,
-      ),
+    const trx = this.tx.get();
+    const b = await getPaymentBatch(trx, uuid(companyId, 'company_id'), uuid(id, 'id')).catch(
+      (e: unknown) => {
+        if (e instanceof PaymentBatchError && e.code === 'INVALID_BATCH') {
+          throw new NotFoundException({ error: 'not_found' });
+        }
+        return refusal(e);
+      },
     );
+    return namedViewOf(b, await paymentBatchNames(trx, b));
   }
 
   @Post(':id/release')
@@ -216,18 +306,63 @@ export class ApPaymentBatchesController {
     return viewOf(b);
   }
 
+  /** Cancel an unreleased batch (T-0241, ADR-0116); see the file comment. */
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @RequirePermission('ap.payment_batch.cancel')
+  @RequireStepUp(300)
+  async cancel(
+    @Req() req: Request,
+    @Headers('idempotency-key') key: string | undefined,
+    @Param('id') id: string,
+    @Query('company_id') companyId: string | undefined,
+    @Body() body: unknown,
+  ) {
+    requireKey(key);
+    const cid = uuid(companyId, 'company_id');
+    const batchId = uuid(id, 'id');
+    const reason = obj(body)['reason'];
+    if (typeof reason !== 'string') bad('reason is required');
+    const trx = this.tx.get();
+    const before = await getPaymentBatch(trx, cid, batchId).catch((e: unknown) => {
+      if (e instanceof PaymentBatchError && e.code === 'INVALID_BATCH') {
+        throw new NotFoundException({ error: 'not_found' });
+      }
+      return refusal(e);
+    });
+    const by = actorOf(req);
+    const b = await cancelPaymentBatch(trx, {
+      companyId: cid,
+      batchId,
+      reason: reason as string,
+      ...(by ? { cancelledBy: by } : {}),
+    }).catch(refusal);
+    if (!b.replayed) {
+      this.audit.describe({
+        entityType: 'payment_batch',
+        entityId: b.batchId,
+        before: { status: before.status, releases: before.releases.length },
+        after: { status: b.status, cancellation: cancellationOf(b) },
+      });
+    }
+    return { ...viewOf(b), replayed: b.replayed };
+  }
+
   @Post(':id/aba')
   @HttpCode(200)
   @RequirePermission('ap.payment_batch.release')
   async aba(
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
     @Param('id') id: string,
     @Query('company_id') companyId: string | undefined,
   ): Promise<string> {
     if (!this.kms) throw new ServiceUnavailableException({ error: 'kms_not_configured' });
+    const by = actorOf(req);
     const file = await exportPaymentBatchAba(this.tx.get(), this.kms, {
       companyId: uuid(companyId, 'company_id'),
       batchId: uuid(id, 'id'),
+      ...(by ? { exportedBy: by } : {}),
     }).catch(refusal);
     this.audit.describe({
       entityType: 'payment_batch',

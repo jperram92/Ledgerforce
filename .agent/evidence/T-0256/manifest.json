@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0256",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-211",
+      "file": ".agent/evidence/T-0256/20261129-112008-tests-api-unit.json",
+      "test": "5 test(s): apps/api/src/tenancy/own-transactions.check.test.ts › SS-PLAT-211: the API refuses to start on a misused @OwnTransactions route › SS-PLAT-211 GET, HEAD and OPTIONS handlers without @SoD pass, as does every real controller | apps/api/src/tenancy/own-transactions.check.test.ts › SS-PLAT-211: the API refuses to start on a misused @OwnTransactions route › SS-PLAT-211 each mutating method (POST, PUT, PATCH, DELETE, ALL) is named | apps/api/src/tenancy/own-transactions.check.test.ts › SS-PLAT-211: the API refuses to start on a misused @OwnTransactions route › SS-PLAT-211 a read route with @SoD is named, whichever decorator comes first | apps/api/src/tenancy/own-transactions.check.test.ts › SS-PLAT-211: the API refuses to start on a misused @OwnTransactions route › SS-PLAT-211 bootstrap walks the mounted controllers and throws, naming the routes | apps/api/src/tenancy/own-transactions.check.test.ts › SS-PLAT-211: the API refuses to start on a misused @OwnTransactions route › SS-PLAT-211 createApi does not listen when a mounted controller misuses it",
+      "commit": "2ac9ea72d99a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T11:20:08.905Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-212",
+      "file": ".agent/evidence/T-0256/20261129-112008-tests-api-unit.json",
+      "test": "5 test(s): apps/api/src/tenancy/tenant-tx.test.ts › SS-PLAT-212: TenantTx.run refreshes the access view and refuses nesting › SS-PLAT-212 a run replaces the permissions and step-up seen by the handler with its own check | apps/api/src/tenancy/tenant-tx.test.ts › SS-PLAT-212: TenantTx.run refreshes the access view and refuses nesting › SS-PLAT-212 a fresher check is published too (step-up met only in the later run) | apps/api/src/tenancy/tenant-tx.test.ts › SS-PLAT-212: TenantTx.run refreshes the access view and refuses nesting › SS-PLAT-212 a run inside a run is refused before it opens a transaction or checks access | apps/api/src/tenancy/tenant-tx.test.ts › SS-PLAT-212: TenantTx.run refreshes the access view and refuses nesting › SS-PLAT-212 parallel runs from the handler are each checked and allowed | apps/api/src/tenancy/tenant-tx.test.ts › SS-PLAT-212: TenantTx.run refreshes the access view and refuses nesting › SS-PLAT-212 TenantTx.get still throws inside a run (handlers use the run’s trx argument)",
+      "commit": "2ac9ea72d99a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T11:20:08.905Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-192",
+      "file": ".agent/evidence/T-0256/20261129-192625-tests-api-db.json",
+      "test": "7 test(s): apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-192: starting a mailbox connection › SS-PLAT-192 needs a fresh step-up and settings.setup.manage; an Idempotency-Key; a valid body | apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-192: starting a mailbox connection › SS-PLAT-192 an unconfigured provider or server is 503 oauth_not_configured | apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-192: starting a mailbox connection › SS-PLAT-192 answers the provider authorization URL with PKCE S256 and state; stores only the state hash; audited without state or verifier | apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-192: the callback connects the mailbox once, for the same person › SS-PLAT-192 another user’s or another session’s callback is refused and leaves the request usable; the owner connects: 303 to Settings, mailbox sealed, old one superseded, audited without secret | apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-192: the callback connects the mailbox once, for the same person › SS-PLAT-192 an expired request (over 10 minutes) is refused without calling the provider | apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-192: the callback connects the mailbox once, for the same person › SS-PLAT-192 a refused consent, a refused code (invalid_grant) or a provider outage redirects with a fixed code; no mailbox changes; the request is used up | apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-192: the callback connects the mailbox once, for the same person › SS-PLAT-192 the callback needs settings.setup.manage and a malformed one is invalid_request",
+      "commit": "2ac9ea72d99a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T19:26:25.771Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-196",
+      "file": ".agent/evidence/T-0256/20261129-192625-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-196: the callback holds no database connection while the provider answers (T-0243, ADR-0108) › SS-PLAT-196 while the code exchange waits, the request is consumed (committed), its verifier cleared and no lf_app transaction is open; then the mailbox is saved and audited | apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-196: the callback holds no database connection while the provider answers (T-0243, ADR-0108) › SS-PLAT-196 a session revoked during the exchange stops the save: 401, no new mailbox | apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-196: the callback holds no database connection while the provider answers (T-0243, ADR-0108) › SS-PLAT-212 the role removed during the exchange stops the save: revoke-all makes it 401, no new mailbox, the request stays consumed [T-0256] | apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-196: the callback holds no database connection while the provider answers (T-0243, ADR-0108) › SS-PLAT-213 the mailbox view reports token_rotation_failed while the flag is set and no later check failed otherwise [T-0256]",
+      "commit": "2ac9ea72d99a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T19:26:25.771Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-212",
+      "file": ".agent/evidence/T-0256/20261129-192625-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-196: the callback holds no database connection while the provider answers (T-0243, ADR-0108) › SS-PLAT-212 the role removed during the exchange stops the save: revoke-all makes it 401, no new mailbox, the request stays consumed [T-0256] | apps/api/src/tenancy/own-transactions.db.test.ts › SS-PLAT-212: each TenantTx.run checks access again and shows the handler the result › SS-PLAT-212 a role removed while the handler waits: the run and the rest of the handler see the new permissions | apps/api/src/tenancy/own-transactions.db.test.ts › SS-PLAT-212: each TenantTx.run checks access again and shows the handler the result › SS-PLAT-212 a step-up that goes stale while the handler waits is no longer reported as verified | apps/api/src/tenancy/own-transactions.db.test.ts › SS-PLAT-212: each TenantTx.run checks access again and shows the handler the result › SS-PLAT-212 an API token whose owner loses the role meanwhile: 403, a permission_denied audit row, the run’s work not done",
+      "commit": "2ac9ea72d99a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T19:26:25.771Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-213",
+      "file": ".agent/evidence/T-0256/20261129-192625-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ap/bills-mailbox-oauth.db.test.ts › SS-PLAT-196: the callback holds no database connection while the provider answers (T-0243, ADR-0108) › SS-PLAT-213 the mailbox view reports token_rotation_failed while the flag is set and no later check failed otherwise [T-0256]",
+      "commit": "2ac9ea72d99a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T19:26:25.771Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-210",
+      "file": ".agent/evidence/T-0256/20261129-192625-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tenancy/own-transactions.db.test.ts › SS-PLAT-210: the interceptor refuses a misused @OwnTransactions route before any work › SS-PLAT-210 POST + @OwnTransactions: 500, the handler never runs, no SQL, no write, no audit row | apps/api/src/tenancy/own-transactions.db.test.ts › SS-PLAT-210: the interceptor refuses a misused @OwnTransactions route before any work › SS-PLAT-210 GET + @OwnTransactions + @SoD: 500, the handler never runs, no SQL, no audit row | apps/api/src/tenancy/own-transactions.db.test.ts › SS-PLAT-210: the interceptor refuses a misused @OwnTransactions route before any work › SS-PLAT-210 a controller-level @OwnTransactions is ignored: one request transaction, the POST is audited",
+      "commit": "2ac9ea72d99a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T19:26:25.771Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-196",
+      "file": ".agent/evidence/T-0256/20261129-192705-tests-db.json",
+      "test": "2 test(s): packages/modules/ap/src/mailbox-oauth-hardening.db.test.ts › SS-PLAT-196: the code exchange runs outside any database transaction › SS-PLAT-196 while the provider answers slowly the request is already consumed (committed), its verifier cleared, and no lf_app transaction is open; the save and audit follow in a second transaction | packages/modules/ap/src/mailbox-oauth-hardening.db.test.ts › SS-PLAT-196: the code exchange runs outside any database transaction › SS-PLAT-196 a refused exchange leaves the request consumed (verifier cleared) and saves nothing",
+      "commit": "2ac9ea72d99a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T19:27:05.402Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-197",
+      "file": ".agent/evidence/T-0256/20261129-192705-tests-db.json",
+      "test": "2 test(s): packages/modules/ap/src/mailbox-oauth-hardening.db.test.ts › SS-PLAT-197: a failed re-seal of a rotated refresh token is retried or surfaced › SS-PLAT-197 a transient key-service failure is retried and the rotated token is sealed | packages/modules/ap/src/mailbox-oauth-hardening.db.test.ts › SS-PLAT-197: a failed re-seal of a rotated refresh token is retried or surfaced › SS-PLAT-197 a lasting failure stops the poll before IMAP, keeps the old token and marks the mailbox token_rotation_failed; the next good rotation clears it",
+      "commit": "2ac9ea72d99a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T19:27:05.402Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-198",
+      "file": ".agent/evidence/T-0256/20261129-192705-tests-db.json",
+      "test": "4 test(s): packages/modules/ap/src/mailbox-oauth-hardening.db.test.ts › SS-PLAT-198: the PKCE verifier is cleared once it cannot be used any more › SS-PLAT-198 a cancelled request loses its verifier; an expired one is cleared by the tenant poll sweep; an unexpired unused one keeps it | packages/modules/ap/src/mailbox-oauth-hardening.db.test.ts › SS-PLAT-198: the PKCE verifier is cleared once it cannot be used any more › SS-PLAT-198 the verifier is write-once-to-NULL for every role: no new value, no clearing of a live request, no insert without one | packages/modules/ap/src/mailbox-oauth-hardening.db.test.ts › SS-PLAT-198: the rotation function is a narrow, pinned SECURITY DEFINER › SS-PLAT-198 owner lf_migrator, SECURITY DEFINER, search_path pinned to pg_catalog, pg_temp; EXECUTE for lf_app only (not PUBLIC) | packages/modules/ap/src/mailbox-oauth-hardening.db.test.ts › SS-PLAT-198: the rotation function is a narrow, pinned SECURITY DEFINER › SS-PLAT-198 the secret and verifier guard triggers are plain (not SECURITY DEFINER) and pin their search_path",
+      "commit": "2ac9ea72d99a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T19:27:05.402Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-213",
+      "file": ".agent/evidence/T-0256/20261129-192705-tests-db.json",
+      "test": "4 test(s): packages/modules/ap/src/mailbox-oauth-hardening.db.test.ts › SS-PLAT-213: a flagged mailbox is backed off; the verifier sweep never waits [T-0256] › SS-PLAT-213 the tenant poll skips a flagged mailbox for an hour after the failure, reporting token_rotation_failed; then tries again | packages/modules/ap/src/mailbox-oauth-hardening.db.test.ts › SS-PLAT-213: a flagged mailbox is backed off; the verifier sweep never waits [T-0256] › SS-PLAT-213 a direct poll of one mailbox (operator path) is not backed off | packages/modules/ap/src/mailbox-oauth-hardening.db.test.ts › SS-PLAT-213: a flagged mailbox is backed off; the verifier sweep never waits [T-0256] › SS-PLAT-213 the poll that sets the flag clears an older last_error, so the view shows the rotation failure | packages/modules/ap/src/mailbox-oauth-hardening.db.test.ts › SS-PLAT-213: a flagged mailbox is backed off; the verifier sweep never waits [T-0256] › SS-PLAT-213 the sweep skips a request row another transaction has locked instead of waiting for it",
+      "commit": "2ac9ea72d99a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-11-29T19:27:05.402Z",
+      "result": "passed"
+    }
+  ]
+}

@@ -2,12 +2,18 @@
  * The authenticated shell (SS-PLAT-53): who is signed in (`GET /auth/me`), the section navigation
  * in the Timeline direction's top bar (no icon sidebar, no search/bell/avatar: genericness G5),
  * the user menu with sign-out, and the loading / error / signed-out paths (SS-PLAT-52, DL-0110).
+ * SS-PLAT-245 (T-0220, ADR-0127): when security notices are failing, a one-line alert in words
+ * under the top bar on every page but their list, from the `attention` count on /auth/me (no
+ * extra request; the API sends it only to holders of security_notices.read).
+ * SS-PLAT-250 (T-0289, ADR-0129): the same alert also says how many notices had nobody to go to
+ * and are not yet confirmed, in its own sentence.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { ApiError } from './api.ts';
 import { useServices } from './env.tsx';
+import { attentionSentences } from './notices/logic.ts';
 import { SECTIONS } from './sections.ts';
 import { UserMenu } from './UserMenu.tsx';
 
@@ -84,6 +90,10 @@ export function Shell() {
           }}
         />
       </header>
+      <AttentionAlert
+        failing={me.data.attention?.failed_security_notices ?? 0}
+        unacknowledged={me.data.attention?.unacknowledged_no_recipient_security_notices ?? 0}
+      />
       {signOut.isError ? (
         <p className="banner" role="alert">
           Sign-out did not finish. You are still signed in; try again in a moment.
@@ -94,6 +104,25 @@ export function Shell() {
         <Outlet />
       </main>
     </>
+  );
+}
+
+const NOTICES_PATH = '/settings/security-notices';
+
+/**
+ * Security notices that need a person, said in words with who acts (P13) and where (no bell or
+ * dot, G5): failing ones, and no-recipient ones nobody has confirmed yet (T-0289).
+ */
+function AttentionAlert({ failing, unacknowledged }: { failing: number; unacknowledged: number }) {
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const sentences = attentionSentences(failing, unacknowledged);
+  if (sentences.length === 0 || path === NOTICES_PATH) return null;
+  return (
+    <aside className="attention" aria-label="Needs your attention">
+      <p>
+        {sentences.join(' ')} <Link to={NOTICES_PATH}>Review failed security notices</Link>
+      </p>
+    </aside>
   );
 }
 

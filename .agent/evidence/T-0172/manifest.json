@@ -1,0 +1,249 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0172",
+  "entries": [
+    {
+      "scenario": "SS-UC11-09",
+      "file": ".agent/evidence/T-0172/red-stripe-db.txt",
+      "test": "RED: stripe-refund-approval.contract.db.test.ts before implementation (5 failed)",
+      "commit": "e569dca",
+      "provider": "claude",
+      "timestamp": "2026-11-15T08:27:00Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-UC11-09",
+      "file": ".agent/evidence/T-0172/red-api-db.txt",
+      "test": "RED: refunds-stripe.db.test.ts before implementation (beforeAll refused METHOD_NOT_AVAILABLE, 5 not run)",
+      "commit": "e569dca",
+      "provider": "claude",
+      "timestamp": "2026-11-15T08:28:00Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-UC11-09",
+      "file": ".agent/evidence/T-0172/red-playwright.txt",
+      "test": "RED: stripe-refunds.spec.ts before the UI change (3 failed)",
+      "commit": "e84f9a3",
+      "provider": "claude",
+      "timestamp": "2026-11-15T08:39:00Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-UC11-09",
+      "file": ".agent/evidence/T-0172/db-ar-stripe.txt",
+      "test": "vitest db packages/modules/ar packages/connectors/stripe (19 files, 93 passed, 0 skipped)",
+      "commit": "e84f9a3",
+      "provider": "claude",
+      "timestamp": "2026-11-15T08:47:19Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-10",
+      "file": ".agent/evidence/T-0172/db-ar-stripe.txt",
+      "test": "stripe-refund-approval.contract.db.test.ts › SS-UC11-10 (in the db run above)",
+      "commit": "e84f9a3",
+      "provider": "claude",
+      "timestamp": "2026-11-15T08:47:19Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-09",
+      "file": ".agent/evidence/T-0172/api-db-ar.txt",
+      "test": "vitest api-db apps/api/src/ar (8 files, 42 passed, 0 skipped)",
+      "commit": "e84f9a3",
+      "provider": "claude",
+      "timestamp": "2026-11-15T08:48:30Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-10",
+      "file": ".agent/evidence/T-0172/api-db-ar.txt",
+      "test": "refunds-stripe.db.test.ts › SS-UC11-10 (in the api-db run above)",
+      "commit": "e84f9a3",
+      "provider": "claude",
+      "timestamp": "2026-11-15T08:48:30Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-09",
+      "file": ".agent/evidence/T-0172/api-db-stepup-regression.txt",
+      "test": "vitest api-db apps/api/src/{ap,parties,periods,authz,tenancy} (15 files, 111 passed): step-up regression",
+      "commit": "e84f9a3",
+      "provider": "claude",
+      "timestamp": "2026-11-15T08:49:17Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-09",
+      "file": ".agent/evidence/T-0172/api-unit.txt",
+      "test": "vitest api-unit (6 files, 165 passed)",
+      "commit": "e84f9a3",
+      "provider": "claude",
+      "timestamp": "2026-11-15T08:49:12Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-09",
+      "file": ".agent/evidence/T-0172/web.txt",
+      "test": "vitest --project web (19 files, 186 passed)",
+      "commit": "e84f9a3",
+      "provider": "claude",
+      "timestamp": "2026-11-15T08:50:19Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-09",
+      "file": ".agent/evidence/T-0172/playwright-stripe-refunds.txt",
+      "test": "playwright tests/e2e/web/stripe-refunds.spec.ts --trace off (3 passed)",
+      "commit": "e84f9a3",
+      "provider": "claude",
+      "timestamp": "2026-11-15T08:50:40Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-10",
+      "file": ".agent/evidence/T-0172/playwright-stripe-refunds.txt",
+      "test": "stripe-refunds.spec.ts › SS-UC11-10 (in the run above)",
+      "commit": "e84f9a3",
+      "provider": "claude",
+      "timestamp": "2026-11-15T08:50:40Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-09",
+      "file": ".agent/evidence/T-0172/typecheck.txt",
+      "test": "pnpm typecheck (exit 0); pnpm -s lint, format:check, lint-backlog, install --frozen-lockfile all exit 0 (lint.txt, format-check.txt, lint-backlog.txt, install.txt)",
+      "commit": "e84f9a3",
+      "provider": "claude",
+      "timestamp": "2026-11-15T08:46:00Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-10",
+      "file": ".agent/evidence/T-0172/security-review-r8.txt",
+      "test": "Security review r8 (findings F1-F6 that the secfix addresses)",
+      "commit": "a21ac5a",
+      "provider": "claude",
+      "timestamp": "2026-11-15T12:00:00Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-UC11-10",
+      "file": ".agent/evidence/T-0172/secfix-red-stripe-db.txt",
+      "test": "RED: r8 F1 contract tests before the fix (7 failed: POST sent for an unpostable refund, no lookup)",
+      "commit": "72df2e7",
+      "provider": "claude",
+      "timestamp": "2026-11-15T12:30:00Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-UC11-09",
+      "file": ".agent/evidence/T-0172/secfix-red-api-unit.txt",
+      "test": "RED: r8 F2 unit test before the fix (condition inherited)",
+      "commit": "72df2e7",
+      "provider": "claude",
+      "timestamp": "2026-11-15T12:31:00Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-UC11-10",
+      "file": ".agent/evidence/T-0172/secfix-red-api-db.txt",
+      "test": "RED: r8 F1/F3 api-db tests before the fix (3 failed)",
+      "commit": "72df2e7",
+      "provider": "claude",
+      "timestamp": "2026-11-15T12:32:00Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-UC11-10",
+      "file": ".agent/evidence/T-0172/secfix-red-playwright.txt",
+      "test": "RED: SENT_NOT_POSTED wording before the UI change (1 failed)",
+      "commit": "72df2e7",
+      "provider": "claude",
+      "timestamp": "2026-11-15T12:33:00Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-UC11-10",
+      "file": ".agent/evidence/T-0172/secfix-db-stripe-ar.txt",
+      "test": "vitest db packages/connectors/stripe packages/modules/ar (20 files, 105 passed, 0 skipped)",
+      "commit": "72df2e7",
+      "provider": "claude",
+      "timestamp": "2026-11-15T13:00:00Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-09",
+      "file": ".agent/evidence/T-0172/secfix-api-db-ar-authz-tenancy.txt",
+      "test": "vitest api-db apps/api/src/ar, authz, tenancy (11 files, 99 passed, 0 skipped)",
+      "commit": "72df2e7",
+      "provider": "claude",
+      "timestamp": "2026-11-15T13:00:00Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-09",
+      "file": ".agent/evidence/T-0172/secfix-api-unit.txt",
+      "test": "vitest api-unit (6 files, 178 passed, 0 skipped)",
+      "commit": "72df2e7",
+      "provider": "claude",
+      "timestamp": "2026-11-15T13:00:00Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-10",
+      "file": ".agent/evidence/T-0172/secfix-web.txt",
+      "test": "vitest web (22 files, 201 passed, 0 skipped)",
+      "commit": "72df2e7",
+      "provider": "claude",
+      "timestamp": "2026-11-15T13:00:00Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-10",
+      "file": ".agent/evidence/T-0172/secfix-playwright-stripe-refunds.txt",
+      "test": "playwright stripe-refunds.spec.ts --trace off (4 passed, 0 skipped)",
+      "commit": "72df2e7",
+      "provider": "claude",
+      "timestamp": "2026-11-15T13:00:00Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-10",
+      "file": ".agent/evidence/T-0172/secfix-r1-red-stripe-db.txt",
+      "test": "RED: re-review R1 contract test before the fix (a second create via another credit note after the first was voided)",
+      "commit": "41cc1c3",
+      "provider": "claude",
+      "timestamp": "2026-11-15T14:00:00Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-UC11-10",
+      "file": ".agent/evidence/T-0172/secfix-r1-db-stripe-ar.txt",
+      "test": "vitest db packages/connectors/stripe packages/modules/ar after R1 (20 files, 106 passed, 0 skipped)",
+      "commit": "41cc1c3",
+      "provider": "claude",
+      "timestamp": "2026-11-15T14:20:00Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-09",
+      "file": ".agent/evidence/T-0172/secfix-r1-api-db-ar-authz-tenancy.txt",
+      "test": "vitest api-db apps/api/src/ar, authz, tenancy after R1 (11 files, 99 passed, 0 skipped)",
+      "commit": "41cc1c3",
+      "provider": "claude",
+      "timestamp": "2026-11-15T14:25:00Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-09",
+      "file": ".agent/evidence/T-0172/secfix-r1-api-unit.txt",
+      "test": "vitest api-unit after R1 (6 files, 178 passed, 0 skipped)",
+      "commit": "41cc1c3",
+      "provider": "claude",
+      "timestamp": "2026-11-15T14:26:00Z",
+      "result": "passed"
+    }
+  ]
+}

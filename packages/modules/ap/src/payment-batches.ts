@@ -31,7 +31,12 @@ type Trx = Transaction<Database>;
 export const PAYMENT_BATCH_NUMBER_SERIES = 'ap_payment_batch_document';
 
 export type PaymentBatchErrorCode =
-  'INVALID_BATCH' | 'NOTHING_DUE' | 'NOT_RELEASABLE' | 'NOT_CONFIRMABLE' | 'NOT_CONFIRMED';
+  | 'INVALID_BATCH'
+  | 'NOTHING_DUE'
+  | 'NOT_RELEASABLE'
+  | 'NOT_CONFIRMABLE'
+  | 'NOT_CONFIRMED'
+  | 'NOT_CANCELLABLE';
 
 export class PaymentBatchError extends Error {
   readonly code: PaymentBatchErrorCode;
@@ -94,15 +99,31 @@ export interface PaymentBatchView {
     readonly confirmedBy: string | null;
     readonly confirmedAt: Date;
   } | null;
+  /** Why and by whom the batch was cancelled (T-0241, ADR-0116); null unless cancelled. */
+  readonly cancellation: PaymentBatchCancellation | null;
+  /** Bank files (ABA) produced for the batch (migration 0089); once > 0 it is never cancelled. */
+  readonly bankFileCount: number;
   readonly replayed: boolean;
 }
+
+export interface PaymentBatchCancellation {
+  readonly reason: string;
+  readonly statusBefore: 'draft' | 'partially_released';
+  /** Releases recorded before the cancel; kept as history, never carried over. */
+  readonly releaseCount: number;
+  readonly cancelledBy: string | null;
+  readonly cancelledAt: Date;
+}
+
+/** A cancellation reason: 1–500 characters after trimming (migration 0089 CHECK). */
+export const CANCEL_REASON_MAX = 500;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const numeric = (d: Decimal | string) => Money.of(d, 'XXX').toNumericString();
 
 /** The tenant's two-releaser threshold (latest SoD settings row, else the placeholder default). */
-async function twoReleaserThreshold(trx: Trx): Promise<string> {
+export async function twoReleaserThreshold(trx: Trx): Promise<string> {
   const r = await sql<{ t: string }>`
     SELECT batch_two_releasers_threshold::text AS t FROM app.sod_settings
      ORDER BY set_at DESC, id DESC LIMIT 1`.execute(trx);
@@ -178,6 +199,16 @@ export async function getPaymentBatch(
     ])
     .where('batch_id', '=', b.id)
     .executeTakeFirst();
+  const cancellation = await trx
+    .selectFrom('app.payment_batch_cancellation')
+    .select(['reason', 'status_before', 'release_count', 'cancelled_by', 'cancelled_at'])
+    .where('batch_id', '=', b.id)
+    .executeTakeFirst();
+  const files = await trx
+    .selectFrom('app.payment_batch_bank_file')
+    .select(sql<number>`count(*)::int`.as('n'))
+    .where('batch_id', '=', b.id)
+    .executeTakeFirstOrThrow();
   const threshold = await twoReleaserThreshold(trx);
   return {
     batchId: b.id,
@@ -252,6 +283,16 @@ export async function getPaymentBatch(
           confirmedAt: confirmation.confirmed_at,
         }
       : null,
+    cancellation: cancellation
+      ? {
+          reason: cancellation.reason,
+          statusBefore: cancellation.status_before,
+          releaseCount: cancellation.release_count,
+          cancelledBy: cancellation.cancelled_by,
+          cancelledAt: cancellation.cancelled_at,
+        }
+      : null,
+    bankFileCount: files.n,
     replayed,
   };
 }
@@ -317,13 +358,17 @@ export async function createPaymentBatch(
               AND i.excluded_reason IS NULL AND pb.status <> 'cancelled')
        ORDER BY b.due_date, b.bill_no`.execute(trx)
   ).rows;
-  // Requested bank refunds (T-0055) payable by the due-by date that no live batch pays.
+  // Requested and approved (ADR-0074) bank refunds (T-0055) payable by the due-by date that no
+  // live batch pays.
   const refundsDue = (
     await sql<{ refund_id: string; party_id: string; amount: string }>`
       SELECT r.id::text AS refund_id, r.party_id::text AS party_id, r.amount::text AS amount
         FROM app.customer_refund r
        WHERE r.company_id = ${companyId} AND r.status = 'requested' AND r.method = 'bank_batch'
          AND r.refund_date <= ${c.dueBy}::date
+         AND EXISTS (
+           SELECT 1 FROM app.customer_refund_approval a
+            WHERE a.tenant_id = r.tenant_id AND a.refund_id = r.id)
          AND NOT EXISTS (
            SELECT 1 FROM app.payment_batch_refund i
              JOIN app.payment_batch pb ON pb.tenant_id = i.tenant_id AND pb.id = i.batch_id
@@ -460,5 +505,84 @@ export async function releasePaymentBatch(
       .where('id', '=', batchId)
       .execute();
   }
+  return getPaymentBatch(trx, companyId, batchId);
+}
+
+/**
+ * Cancel a draft or partially released batch (T-0241, ADR-0116, RQ-0198). Its bills and refunds
+ * are then taken by the next batch (no live batch pays them) and a requested bank refund it held
+ * can be cancelled (T-0207). Releases already recorded stay as history. Refused NOT_CANCELLABLE,
+ * with nothing written, once the batch is released or confirmed, or when a bank file, a posted
+ * payment or a paid refund is recorded for it (review r13 I4; migration 0089 guards the same in
+ * the database). A cancelled batch replays the stored cancellation. Same lock as the release, and
+ * the batch row FOR UPDATE, so a release and a cancel of one batch never interleave.
+ */
+export async function cancelPaymentBatch(
+  trx: Trx,
+  c: { companyId: string; batchId: string; reason: string; cancelledBy?: string },
+): Promise<PaymentBatchView> {
+  const companyId = c.companyId.toLowerCase();
+  if (!UUID_RE.test(c.batchId))
+    throw new PaymentBatchError('INVALID_BATCH', 'the batch id is a uuid');
+  const batchId = c.batchId.toLowerCase();
+  await sql`SELECT pg_advisory_xact_lock(hashtext(${`ap-payment-batch-release:${batchId}`}))`.execute(
+    trx,
+  );
+  const row = await trx
+    .selectFrom('app.payment_batch')
+    .select(['id', 'status'])
+    .where('company_id', '=', companyId)
+    .where('id', '=', batchId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!row) {
+    throw new PaymentBatchError(
+      'INVALID_BATCH',
+      `payment batch ${batchId} is not in company ${companyId}`,
+    );
+  }
+  const before = await getPaymentBatch(trx, companyId, batchId);
+  if (before.status === 'cancelled') return { ...before, replayed: true };
+  const reason = typeof c.reason === 'string' ? c.reason.trim() : '';
+  if (reason.length === 0 || reason.length > CANCEL_REASON_MAX) {
+    throw new PaymentBatchError(
+      'INVALID_BATCH',
+      `a cancellation needs a reason of 1 to ${String(CANCEL_REASON_MAX)} characters`,
+    );
+  }
+  if (before.status !== 'draft' && before.status !== 'partially_released') {
+    throw new PaymentBatchError(
+      'NOT_CANCELLABLE',
+      `payment batch ${before.batchNo} is ${before.confirmation ? 'confirmed by the bank' : 'released to the bank'}; only a draft or partially released batch can be cancelled`,
+    );
+  }
+  const out = (
+    await sql<{ why: string | null }>`
+      SELECT app.payment_batch_money_out(tenant_id, company_id, id) AS why
+        FROM app.payment_batch WHERE id = ${batchId}::uuid`.execute(trx)
+  ).rows[0]?.why;
+  if (out) {
+    throw new PaymentBatchError(
+      'NOT_CANCELLABLE',
+      `payment batch ${before.batchNo} ${out} and cannot be cancelled`,
+    );
+  }
+  await trx
+    .insertInto('app.payment_batch_cancellation')
+    .values({
+      company_id: companyId,
+      batch_id: batchId,
+      reason,
+      status_before: before.status,
+      release_count: before.releases.length,
+      cancelled_by: c.cancelledBy ?? null,
+    })
+    .execute();
+  await trx
+    .updateTable('app.payment_batch')
+    .set({ status: 'cancelled', updated_at: sql`clock_timestamp()` })
+    .where('company_id', '=', companyId)
+    .where('id', '=', batchId)
+    .execute();
   return getPaymentBatch(trx, companyId, batchId);
 }

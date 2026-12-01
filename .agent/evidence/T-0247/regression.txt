@@ -1,0 +1,23 @@
+# T-0247 regression summaries on feat/T-0247-restore-drill-flake (db69def + docs), 2026-11-30
+## VITEST_MAX_WORKERS=1 pnpm -s vitest run --project db
+
+ Test Files  144 passed (144)
+      Tests  1955 passed (1955)
+   Start at  01:25:30
+   Duration  606.41s (transform 5.53s, setup 0ms, import 62.56s, tests 511.74s, environment 13ms)
+
+rc=0
+## VITEST_MAX_WORKERS=1 pnpm -s vitest run --project api-db
+ Test Files  58 passed (58)
+      Tests  464 passed (464)
+   Start at  01:37:47
+   Duration  187.22s (transform 3.78s, setup 0ms, import 76.38s, tests 99.69s, environment 5ms)
+
+[vitest-pool]: Timeout terminating forks worker for test files /home/user/Ledgerforce/.claude/worktrees/agent-aa741133315694d7e/apps/api/src/health/health.db.test.ts.
+rc=0
+## pnpm -s vitest run --project unit (exit 0)
+ Test Files  79 passed (79)
+      Tests  995 passed (995)
+   Start at  01:37:26
+   Duration  15.15s (transform 4.41s, setup 0ms, import 15.18s, tests 12.14s, environment 17ms)
+

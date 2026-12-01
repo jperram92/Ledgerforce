@@ -1,0 +1,190 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aef9e823dc5270412
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:45159
+ ❯ |api-db| apps/api/src/security-notices/security-notices-acknowledge.db.test.ts (5 tests | 5 failed) 1337ms
+     × SS-PLAT-249 /auth/me counts failed and unacknowledged notices separately for readers only [T-0289] 31ms
+     × SS-PLAT-249 the permission is known and never a token scope [T-0289] 2ms
+     × SS-PLAT-249 refusals: key, note, role, requester, unknown, other tenant, had a recipient [T-0289] 15ms
+     × SS-PLAT-249 201 records it, a replay answers 200, a different second one 409; audited; listed [T-0289] 3ms
+     × SS-PLAT-249 once every notice is acknowledged the count leaves /auth/me [T-0289] 2ms
+ ❯ |api-db| apps/api/src/security-notices/security-notices-undeliverable.db.test.ts (4 tests | 2 failed) 917ms
+     × SS-PLAT-242 Owner, Finance Admin and Auditor see both kinds, newest first, masked [T-0219] 33ms
+     × SS-PLAT-244 Owner, Finance Admin and Auditor get the count of failed notices [T-0220] 8ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/security-notices/security-notices-acknowledge.db.test.ts > SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP > SS-PLAT-249 /auth/me counts failed and unacknowledged notices separately for readers only [T-0289]
+AssertionError: owner: expected { …(4) } to deeply equal { …(4) }
+
+- Expected
++ Received
+
+  {
+    "attention": {
+      "failed_security_notices": 3,
+-     "unacknowledged_no_recipient_security_notices": 2,
+    },
+    "display_name": "owner",
+    "tenant_id": "01900000-0000-7000-8000-000000028911",
+    "user_id": "7196a660-161d-4e2c-8d7a-43948545d508",
+  }
+
+ ❯ apps/api/src/security-notices/security-notices-acknowledge.db.test.ts:250:34
+    248|   it('SS-PLAT-249 /auth/me counts failed and unacknowledged notices se…
+    249|     for (const who of ['owner', 'fa', 'auditor']) {
+    250|       expect(await me(who), who).toEqual({
+       |                                  ^
+    251|         tenant_id: TENANT,
+    252|         user_id: idOf(who),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |api-db| apps/api/src/security-notices/security-notices-acknowledge.db.test.ts > SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP > SS-PLAT-249 the permission is known and never a token scope [T-0289]
+AssertionError: expected { known: false, scope: false } to deeply equal { known: true, scope: false }
+
+- Expected
++ Received
+
+  {
+-   "known": true,
++   "known": false,
+    "scope": false,
+  }
+
+ ❯ apps/api/src/security-notices/security-notices-acknowledge.db.test.ts:271:21
+    269|               app.token_scope_allowed('security_notices.acknowledge') …
+    270|     );
+    271|     expect(rows[0]).toEqual({ known: true, scope: false });
+       |                     ^
+    272|   });
+    273|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |api-db| apps/api/src/security-notices/security-notices-acknowledge.db.test.ts > SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP > SS-PLAT-249 refusals: key, note, role, requester, unknown, other tenant, had a recipient [T-0289]
+AssertionError: expected 404 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 404
+
+ ❯ apps/api/src/security-notices/security-notices-acknowledge.db.test.ts:277:76
+    275|     const S = 'bank_details_changed';
+    276|     const R = 'remittance_account_changed';
+    277|     expect((await acknowledge(S, supplierNotice, 'owner', PHONED)).sta…
+       |                                                                            ^
+    278|     const short = await acknowledge(S, supplierNotice, 'owner', ' ok '…
+    279|     expect(short.status).toBe(400);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |api-db| apps/api/src/security-notices/security-notices-acknowledge.db.test.ts > SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP > SS-PLAT-249 201 records it, a replay answers 200, a different second one 409; audited; listed [T-0289]
+AssertionError: expected 404 to be 201 // Object.is equality
+
+- Expected
++ Received
+
+- 201
++ 404
+
+ ❯ apps/api/src/security-notices/security-notices-acknowledge.db.test.ts:308:26
+    306|     const S = 'bank_details_changed';
+    307|     const first = await acknowledge(S, supplierNotice, 'owner', PHONED…
+    308|     expect(first.status).toBe(201);
+       |                          ^
+    309|     const body = (await first.json()) as Record<string, unknown>;
+    310|     expect(body).toMatchObject({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |api-db| apps/api/src/security-notices/security-notices-acknowledge.db.test.ts > SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP > SS-PLAT-249 once every notice is acknowledged the count leaves /auth/me [T-0289]
+AssertionError: expected 404 to be 201 // Object.is equality
+
+- Expected
++ Received
+
+- 201
++ 404
+
+ ❯ apps/api/src/security-notices/security-notices-acknowledge.db.test.ts:354:22
+    352|       'k-fa',
+    353|     );
+    354|     expect(r.status).toBe(201);
+       |                      ^
+    355|     expect(await me('fa')).toEqual({
+    356|       tenant_id: TENANT,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |api-db| apps/api/src/security-notices/security-notices-undeliverable.db.test.ts > SS-PLAT-242: no-recipient security notices are listed for administrators of their tenant > SS-PLAT-242 Owner, Finance Admin and Auditor see both kinds, newest first, masked [T-0219]
+AssertionError: expected [ { …(7) }, { …(7) } ] to deeply equal [ { …(8) }, { …(8) } ]
+
+- Expected
++ Received
+
+@@ -1,19 +1,17 @@
+  [
+    {
+      "account_last3": "777",
+-     "acknowledgement": null,
+      "change_id": "01a22e61-6a1c-7226-8c1f-b440b20bdf13",
+      "context": "No Contact Pty Ltd",
+      "created_at": "2026-11-30T21:34:25.828Z",
+      "id": "01a22e61-6a24-79e4-9310-b35af0820455",
+      "kind": "bank_details_changed",
+      "salesforce_account_url": null,
+    },
+    {
+      "account_last3": "678",
+-     "acknowledgement": null,
+      "change_id": "e389f41d-9213-4c1c-9a42-70a290a79be0",
+      "context": "Harbour & Co Pty Ltd",
+      "created_at": "2026-11-30T21:34:25.782Z",
+      "id": "01a22e61-69f6-709a-b7f0-6291aaa376c3",
+      "kind": "remittance_account_changed",
+
+ ❯ apps/api/src/security-notices/security-notices-undeliverable.db.test.ts:205:28
+    203|       expect(res.status, who).toBe(200);
+    204|       const body = (await res.json()) as { notices: Record<string, unk…
+    205|       expect(body.notices).toEqual([
+       |                            ^
+    206|         {
+    207|           kind: 'bank_details_changed',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |api-db| apps/api/src/security-notices/security-notices-undeliverable.db.test.ts > SS-PLAT-244: /auth/me tells administrators how many security notices are failing > SS-PLAT-244 Owner, Finance Admin and Auditor get the count of failed notices [T-0220]
+AssertionError: owner: expected { …(4) } to deeply equal { …(4) }
+
+- Expected
++ Received
+
+  {
+    "attention": {
+      "failed_security_notices": 2,
+-     "unacknowledged_no_recipient_security_notices": 2,
+    },
+    "display_name": "owner",
+    "tenant_id": "01900000-0000-7000-8000-000000021911",
+    "user_id": "7df6aeaf-8dc5-4b55-9ebd-75f185c03dcf",
+  }
+
+ ❯ apps/api/src/security-notices/security-notices-undeliverable.db.test.ts:246:37
+    244|       const res = await call('/auth/me', who);
+    245|       expect(res.status, who).toBe(200);
+    246|       expect(await res.json(), who).toEqual({
+       |                                     ^
+    247|         tenant_id: TENANT,
+    248|         user_id: idOf(who),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  7 failed | 2 passed (9)
+   Start at  21:34:18
+   Duration  7.37s (transform 1.71s, setup 0ms, import 4.18s, tests 2.25s, environment 0ms)
+

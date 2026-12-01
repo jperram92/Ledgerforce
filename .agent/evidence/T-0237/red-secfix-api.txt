@@ -1,0 +1,64 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ad3b3acb9441d59cf
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37771
+ ❯ |api-db| apps/api/src/ap/bills-mailbox.db.test.ts (16 tests | 2 failed) 181637ms
+     × SS-PLAT-207 twice poolSize parallel Tests on a stalled server: at most 2 run (1 per company), the rest are 429, the API keeps answering 60010ms
+     × SS-PLAT-207 per company: the 7th Test and the 7th save within a minute are 429 with Retry-After 107ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts [ apps/api/src/ap/bills-mailbox.db.test.ts ]
+Error: Hook timed out in 120000ms.
+If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:257:1
+    255| }, 180_000);
+    256|
+    257| afterAll(async () => {
+       | ^
+    258|   await (api as Api | undefined)?.close();
+    259|   await (lenient as Api | undefined)?.close();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-207: Test connection cannot freeze the API (security review r13 F1, F6) > SS-PLAT-207 twice poolSize parallel Tests on a stalled server: at most 2 run (1 per company), the rest are 429, the API keeps answering
+Error: Test timed out in 60000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:526:3
+    524|
+    525| describe('SS-PLAT-207: Test connection cannot freeze the API (security…
+    526|   it('SS-PLAT-207 twice poolSize parallel Tests on a stalled server: a…
+       |   ^
+    527|     // Both companies get an active password mailbox on the (stalled) …
+    528|     await f.inTenant((trx) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox.db.test.ts > SS-PLAT-207: Test connection cannot freeze the API (security review r13 F1, F6) > SS-PLAT-207 per company: the 7th Test and the 7th save within a minute are 429 with Retry-After
+AssertionError: expected 200 to be 429 // Object.is equality
+
+- Expected
++ Received
+
+- 429
++ 200
+
+ ❯ apps/api/src/ap/bills-mailbox.db.test.ts:579:24
+    577|       body: JSON.stringify({ company_id: f.companyId }),
+    578|     });
+    579|     expect(res.status).toBe(429);
+       |                        ^
+    580|     expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
+    581|     expect(await res.json()).toMatchObject({ error: 'rate_limited' });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 14 passed (16)
+   Start at  03:27:21
+   Duration  185.03s (transform 1.61s, setup 0ms, import 2.64s, tests 181.64s, environment 0ms)
+

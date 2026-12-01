@@ -1,0 +1,106 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a132d53a51316b1ae
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:45293
+ ❯ |api-db| apps/api/src/ap/bills-mailbox-oauth.db.test.ts (11 tests | 1 failed) 903ms
+     × SS-PLAT-213 the mailbox view reports token_rotation_failed while the flag is set and no later check failed otherwise [T-0256] 9ms
+ ❯ |api-db| apps/api/src/tenancy/own-transactions.db.test.ts (6 tests | 3 failed) 687ms
+     × SS-PLAT-210 a controller-level @OwnTransactions is ignored: one request transaction, the POST is audited 24ms
+     × SS-PLAT-212 a role removed while the handler waits: the run and the rest of the handler see the new permissions 44ms
+     × SS-PLAT-212 a step-up that goes stale while the handler waits is no longer reported as verified 10ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ap/bills-mailbox-oauth.db.test.ts > SS-PLAT-196: the callback holds no database connection while the provider answers (T-0243, ADR-0108) > SS-PLAT-213 the mailbox view reports token_rotation_failed while the flag is set and no later check failed otherwise [T-0256]
+AssertionError: expected 401 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 401
+
+ ❯ view apps/api/src/ap/bills-mailbox-oauth.db.test.ts:517:26
+    515|     const view = async () => {
+    516|       const res = await call(api, 'GET', `/setup/bills-mailbox?company…
+    517|       expect(res.status).toBe(200);
+       |                          ^
+    518|       const body = (await res.json()) as {
+    519|         mailboxes: { id: string; last_error: string | null; secret_rot…
+ ❯ apps/api/src/ap/bills-mailbox-oauth.db.test.ts:523:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |api-db| apps/api/src/tenancy/own-transactions.db.test.ts > SS-PLAT-210: the interceptor refuses a misused @OwnTransactions route before any work > SS-PLAT-210 a controller-level @OwnTransactions is ignored: one request transaction, the POST is audited
+AssertionError: expected 500 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 500
+
+ ❯ apps/api/src/tenancy/own-transactions.db.test.ts:294:25
+    292|
+    293|     const read = await bareCall('GET', '/t256-class/read');
+    294|     expect(read.status).toBe(200);
+       |                         ^
+    295|     expect(await read.json()).toEqual({ inTx: true, runRefused: true }…
+    296|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |api-db| apps/api/src/tenancy/own-transactions.db.test.ts > SS-PLAT-212: each TenantTx.run checks access again and shows the handler the result > SS-PLAT-212 a role removed while the handler waits: the run and the rest of the handler see the new permissions
+AssertionError: expected { before: true, inside: true, …(1) } to deeply equal { before: true, inside: false, …(1) }
+
+- Expected
++ Received
+
+  {
+-   "after": false,
++   "after": true,
+    "before": true,
+-   "inside": false,
++   "inside": true,
+  }
+
+ ❯ apps/api/src/tenancy/own-transactions.db.test.ts:359:30
+    357|     const res = await pending;
+    358|     expect(res.status).toBe(200);
+    359|     expect(await res.json()).toEqual({ before: true, inside: false, af…
+       |                              ^
+    360|   });
+    361|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |api-db| apps/api/src/tenancy/own-transactions.db.test.ts > SS-PLAT-212: each TenantTx.run checks access again and shows the handler the result > SS-PLAT-212 a step-up that goes stale while the handler waits is no longer reported as verified
+AssertionError: expected { before: true, inside: true, …(1) } to deeply equal { before: true, inside: false, …(1) }
+
+- Expected
++ Received
+
+  {
+-   "after": false,
++   "after": true,
+    "before": true,
+-   "inside": false,
++   "inside": true,
+  }
+
+ ❯ apps/api/src/tenancy/own-transactions.db.test.ts:372:30
+    370|     const res = await pending;
+    371|     expect(res.status).toBe(200);
+    372|     expect(await res.json()).toEqual({ before: true, inside: false, af…
+       |                              ^
+    373|   });
+    374|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  4 failed | 13 passed (17)
+   Start at  11:13:15
+   Duration  5.76s (transform 1.48s, setup 0ms, import 3.23s, tests 1.59s, environment 0ms)
+

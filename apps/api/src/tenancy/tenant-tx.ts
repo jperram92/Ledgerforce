@@ -18,10 +18,39 @@ export interface RequestAccess {
   permissions: ReadonlySet<Permission>;
 }
 
+/** Opens a fresh tenant transaction that repeats the access checks first (ADR-0108). */
+export type TenantRunner = <T>(fn: (trx: Transaction<Database>) => Promise<T>) => Promise<T>;
+
+/** What one access check found: who acts, what they may do, and the step-up it verified. */
+export interface RunAccess {
+  access: RequestAccess;
+  /** The step-up max age (seconds) the check verified the session against, or null. */
+  stepUpVerified: number | null;
+}
+
 interface RequestScope {
-  trx: Transaction<Database>;
+  /** The request's tenant transaction; null on an @OwnTransactions route (use `run`). */
+  trx: Transaction<Database> | null;
+  /** Only on an @OwnTransactions route. */
+  run: TenantRunner | null;
   access: RequestAccess;
   audit?: AuditDescription;
+  /**
+   * The step-up max age (seconds) TenantInterceptor verified this request's session against, or
+   * null when it verified none (security review r8 F3). On an @OwnTransactions route, the result
+   * of the latest check (each TenantTx.run replaces it, T-0256).
+   */
+  stepUpVerified: number | null;
+  /** True inside a TenantTx.run callback: a nested run is refused (T-0256, review r13 I2). */
+  inRun?: boolean;
+  /** The request's verified tenant (set by TenantInterceptor on a request transaction). */
+  tenantId?: string;
+  /**
+   * The commit point of a mutating request transaction without SoD (ADR-0119), else null: audits
+   * and commits the work so far on the same connection, goes on in a new tenant transaction and
+   * returns the result of the repeated access checks.
+   */
+  commit?: ((audit: AuditDescription) => Promise<RunAccess>) | null;
 }
 
 const storage = new AsyncLocalStorage<RequestScope>();
@@ -31,9 +60,47 @@ export function runInTenantTx<T>(
   trx: Transaction<Database>,
   access: RequestAccess,
   fn: (scope: RequestScope) => Promise<T>,
+  stepUpVerified: number | null = null,
+  extra: Pick<RequestScope, 'tenantId' | 'commit'> = {},
 ): Promise<T> {
-  const scope: RequestScope = { trx, access };
+  const scope: RequestScope = { trx, run: null, access, stepUpVerified, ...extra };
   return storage.run(scope, () => fn(scope));
+}
+
+/**
+ * Runs `fn` for an @OwnTransactions route (ADR-0108): no transaction is open; handlers open
+ * short ones with TenantTx.run. Each run opens a tenant transaction with `open`, repeats the
+ * access checks in it with `authorize` and then publishes their result (permissions, step-up) to
+ * the handler before its callback runs (T-0256, review r13 L1). A run started from inside a run's
+ * callback is refused: it would wait for a second pooled connection while holding the first
+ * (review r13 I2). Runs the handler starts side by side are allowed.
+ */
+export function runOutsideTenantTx<T>(
+  open: TenantRunner,
+  authorize: (trx: Transaction<Database>) => Promise<RunAccess>,
+  first: RunAccess,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const request: RequestScope = {
+    trx: null,
+    run: null,
+    access: first.access,
+    stepUpVerified: first.stepUpVerified,
+  };
+  request.run = async <R>(work: (trx: Transaction<Database>) => Promise<R>): Promise<R> => {
+    if (storage.getStore()?.inRun) {
+      throw new Error(
+        'TenantTx.run cannot be nested: use the trx of the run you are in (ADR-0108)',
+      );
+    }
+    return open(async (trx) => {
+      const now = await authorize(trx);
+      request.access = now.access;
+      request.stepUpVerified = now.stepUpVerified;
+      return storage.run({ ...request, inRun: true }, () => work(trx));
+    });
+  };
+  return storage.run(request, fn);
 }
 
 export function scope(): RequestScope {
@@ -46,7 +113,59 @@ export function scope(): RequestScope {
 @Injectable()
 export class TenantTx {
   get(): Transaction<Database> {
-    return scope().trx;
+    const trx = scope().trx;
+    if (!trx) throw new Error('this route runs its own transactions (@OwnTransactions): use run()');
+    return trx;
+  }
+
+  /**
+   * On an @OwnTransactions route only (ADR-0108): run `fn` in a new tenant transaction, committed
+   * when `fn` returns, after the session, permission and step-up checks have been repeated in it.
+   * From then on `stepUpVerified` and the request's permissions are those of this check. Not
+   * from inside another run's `fn` (refused).
+   */
+  async run<T>(fn: (trx: Transaction<Database>) => Promise<T>): Promise<T> {
+    const run = scope().run;
+    if (!run) throw new Error('TenantTx.run is only for @OwnTransactions routes (ADR-0108)');
+    return run(fn);
+  }
+
+  /**
+   * The commit point (ADR-0119, T-0265): makes the request's work so far durable — with an audit
+   * row described by `audit` — and goes on in a new transaction on the same connection (the
+   * `get()` transaction object stays valid; transaction-local settings other than the tenant
+   * end). The access checks are repeated first in the new transaction and published as for
+   * `run`; a refusal stops the rest of the request (which then rolls back to this point).
+   * Only on mutating routes without @SoD that have a request transaction; refused otherwise, and
+   * on an aborted transaction (nothing is committed then).
+   */
+  async commit(audit: AuditDescription): Promise<void> {
+    const s = scope();
+    if (!s.trx || !s.commit) {
+      throw new Error(
+        'TenantTx.commit: this route has no commit point (read method, @SoD or @OwnTransactions; ADR-0119)',
+      );
+    }
+    const now = await s.commit(audit);
+    s.access = now.access;
+    s.stepUpVerified = now.stepUpVerified;
+  }
+
+  /** The request's verified tenant id (never from the request body). */
+  tenantId(): string {
+    const t = scope().tenantId;
+    if (!t) throw new Error('no verified tenant on this request');
+    return t;
+  }
+
+  /**
+   * True when the interceptor verified, for this request, a step-up at least as fresh as
+   * `maxAgeSeconds` (security review r8 F3): a handler that finds it needs step-up only after
+   * reading its data re-checks here instead of trusting the route's condition.
+   */
+  stepUpVerified(maxAgeSeconds: number): boolean {
+    const v = scope().stepUpVerified;
+    return v !== null && v <= maxAgeSeconds;
   }
 }
 

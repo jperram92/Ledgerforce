@@ -3,8 +3,10 @@
  * lf_app only, sessions on, OIDC from the environment with the client secret from a file, and a
  * plain-http issuer or public URL only on a loopback host (a local install), never elsewhere.
  */
+import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { apiOptionsFromEnv } from './config.ts';
+import { DEFAULT_RATE_LIMITS } from './security/rate-limit.ts';
 
 const files: Record<string, string> = {
   '/run/secrets/lf_app_password': 'app-pw\n',
@@ -159,5 +161,213 @@ describe('T-0074 Stripe webhook signing secret from the environment (ADR-0049)',
         read,
       ),
     ).toThrow(/LF_STRIPE_MODE/);
+  });
+});
+
+describe('T-0215 Mailgun inbound webhook signing key and inbound domain from the environment (ADR-0099)', () => {
+  const secretFiles: Record<string, string> = {
+    ...files,
+    '/run/secrets/mailgun_signing_key': 'key-new,key-old\n',
+  };
+  const read = (p: string): string => {
+    const v = secretFiles[p];
+    if (v === undefined) throw new Error(`ENOENT ${p}`);
+    return v;
+  };
+
+  it('SS-PLAT-168 nothing configured: the inbound route stays off (503), never unverified', () => {
+    expect(apiOptionsFromEnv(base, read).mailgunInbound).toBeUndefined();
+  });
+
+  it('SS-PLAT-168 keys from a file (comma-separated during a roll) with the inbound domain, lower-cased', () => {
+    const o = apiOptionsFromEnv(
+      {
+        ...base,
+        LF_MAILGUN_SIGNING_KEY_FILE: '/run/secrets/mailgun_signing_key',
+        LF_INBOUND_EMAIL_DOMAIN: 'Inbound.LedgerForce.example',
+      },
+      read,
+    );
+    expect(o.mailgunInbound).toEqual({
+      signingKeys: ['key-new', 'key-old'],
+      inboundDomain: 'inbound.ledgerforce.example',
+    });
+  });
+
+  it('SS-PLAT-168 a key without a domain, a domain without a key, an empty key or a bad domain is refused at start-up', () => {
+    expect(() => apiOptionsFromEnv({ ...base, LF_MAILGUN_SIGNING_KEY: 'k' }, read)).toThrow(
+      /LF_INBOUND_EMAIL_DOMAIN/,
+    );
+    expect(() =>
+      apiOptionsFromEnv({ ...base, LF_INBOUND_EMAIL_DOMAIN: 'inbound.example' }, read),
+    ).toThrow(/LF_MAILGUN_SIGNING_KEY/);
+    expect(() =>
+      apiOptionsFromEnv(
+        { ...base, LF_MAILGUN_SIGNING_KEY: 'k,', LF_INBOUND_EMAIL_DOMAIN: 'inbound.example' },
+        read,
+      ),
+    ).toThrow(/LF_MAILGUN_SIGNING_KEY/);
+    expect(() =>
+      apiOptionsFromEnv(
+        { ...base, LF_MAILGUN_SIGNING_KEY: 'k', LF_INBOUND_EMAIL_DOMAIN: 'not a domain' },
+        read,
+      ),
+    ).toThrow(/LF_INBOUND_EMAIL_DOMAIN/);
+  });
+});
+
+describe('SS-PLAT-241 SendGrid Inbound Parse public key and inbound domain from the environment (ADR-0126)', () => {
+  const pub = (curve: string) =>
+    generateKeyPairSync('ec', { namedCurve: curve })
+      .publicKey.export({ type: 'spki', format: 'der' })
+      .toString('base64');
+  const k1 = pub('P-256');
+  const k2 = pub('P-256');
+  const read = (p: string): string => {
+    if (p === '/run/secrets/sendgrid_key') return `${k1},${k2}\n`;
+    const v = files[p];
+    if (v === undefined) throw new Error(`ENOENT ${p}`);
+    return v;
+  };
+
+  it('SS-PLAT-241 nothing configured: the route stays off (503)', () => {
+    expect(apiOptionsFromEnv(base, read).sendgridInbound).toBeUndefined();
+  });
+
+  it('SS-PLAT-241 keys from a file (comma-separated during a roll) with the shared inbound domain; Mailgun stays off', () => {
+    const o = apiOptionsFromEnv(
+      {
+        ...base,
+        LF_SENDGRID_INBOUND_PUBLIC_KEY_FILE: '/run/secrets/sendgrid_key',
+        LF_INBOUND_EMAIL_DOMAIN: 'Inbound.LedgerForce.example',
+      },
+      read,
+    );
+    expect(o.sendgridInbound).toEqual({
+      publicKeys: [k1, k2],
+      inboundDomain: 'inbound.ledgerforce.example',
+    });
+    expect(o.mailgunInbound).toBeUndefined();
+  });
+
+  it('SS-PLAT-241 both providers may share the domain', () => {
+    const o = apiOptionsFromEnv(
+      {
+        ...base,
+        LF_MAILGUN_SIGNING_KEY: 'k',
+        LF_SENDGRID_INBOUND_PUBLIC_KEY: k1,
+        LF_INBOUND_EMAIL_DOMAIN: 'inbound.example',
+      },
+      read,
+    );
+    expect(o.mailgunInbound?.inboundDomain).toBe('inbound.example');
+    expect(o.sendgridInbound?.inboundDomain).toBe('inbound.example');
+  });
+
+  it('SS-PLAT-241 a key without a domain, a non-P-256 key or garbage is refused at start-up', () => {
+    expect(() => apiOptionsFromEnv({ ...base, LF_SENDGRID_INBOUND_PUBLIC_KEY: k1 }, read)).toThrow(
+      /LF_INBOUND_EMAIL_DOMAIN/,
+    );
+    for (const bad of [pub('P-384'), 'not-a-key', `${k1},`]) {
+      expect(() =>
+        apiOptionsFromEnv(
+          {
+            ...base,
+            LF_SENDGRID_INBOUND_PUBLIC_KEY: bad,
+            LF_INBOUND_EMAIL_DOMAIN: 'inbound.example',
+          },
+          read,
+        ),
+      ).toThrow(/LF_SENDGRID_INBOUND_PUBLIC_KEY/);
+    }
+    expect(() =>
+      apiOptionsFromEnv({ ...base, LF_INBOUND_EMAIL_DOMAIN: 'inbound.example' }, read),
+    ).toThrow(/LF_SENDGRID_INBOUND_PUBLIC_KEY/);
+  });
+});
+
+describe('T-0142 AC-5 security headers and rate limits from the environment (ADR-0054)', () => {
+  it('AC-5 production always enables the default limits; no trusted proxy unless configured [T-0142]', () => {
+    const o = apiOptionsFromEnv(base, readFile);
+    // ADR-0076: the CSRF guard accepts the public origin as Origin when Fetch Metadata is absent.
+    expect(o.security).toEqual({
+      hsts: false,
+      trustProxyHops: 0,
+      rateLimits: DEFAULT_RATE_LIMITS,
+      publicOrigin: LOCAL,
+    });
+  });
+
+  it('AC-5 an https public URL turns HSTS on [T-0142]', () => {
+    const o = apiOptionsFromEnv(
+      { ...base, LF_PUBLIC_URL: 'https://ledger.example.com', LF_OIDC_ISSUER: '' },
+      readFile,
+    );
+    expect(o.security?.hsts).toBe(true);
+  });
+
+  it('AC-5 LF_TRUST_PROXY_HOPS is an integer 0–5; anything else is refused at start-up [T-0142]', () => {
+    const hops = (v: string): number | undefined =>
+      apiOptionsFromEnv({ ...base, LF_TRUST_PROXY_HOPS: v }, readFile).security?.trustProxyHops;
+    expect([hops('0'), hops('1'), hops('5')]).toEqual([0, 1, 5]);
+    for (const bad of ['6', '-1', 'true', '1.5', ' 1', '']) {
+      expect(() => apiOptionsFromEnv({ ...base, LF_TRUST_PROXY_HOPS: bad }, readFile)).toThrow(
+        /LF_TRUST_PROXY_HOPS/,
+      );
+    }
+  });
+});
+
+describe('T-0216 bills mailbox OAuth client configuration from the environment (ADR-0105)', () => {
+  const oauthEnv = {
+    ...base,
+    LF_MAILBOX_OAUTH_REDIRECT_URI: 'https://books.example/api/setup/bills-mailbox/oauth/callback',
+    LF_MAILBOX_OAUTH_GOOGLE_CLIENT_ID: 'g-id',
+    LF_MAILBOX_OAUTH_GOOGLE_CLIENT_SECRET: 'g-secret',
+  };
+
+  it('SS-PLAT-189 nothing configured: the connect routes stay off (503)', () => {
+    expect(apiOptionsFromEnv(base, readFile).mailboxOAuth).toBeUndefined();
+  });
+
+  it('SS-PLAT-189 a configured provider and an optional Settings return path', () => {
+    const o = apiOptionsFromEnv(
+      { ...oauthEnv, LF_MAILBOX_OAUTH_SETTINGS_URL: '/app/settings/bills-mailbox' },
+      readFile,
+    );
+    expect(o.mailboxOAuth).toEqual({
+      redirectUri: 'https://books.example/api/setup/bills-mailbox/oauth/callback',
+      google: { clientId: 'g-id', clientSecret: 'g-secret' },
+      settingsUrl: '/app/settings/bills-mailbox',
+    });
+  });
+
+  it('SS-PLAT-189 a return path that could leave the site, or a provider without a secret, is refused at start-up', () => {
+    for (const bad of ['//evil.example/x', 'http://evil.example/x', 'javascript:alert(1)', 'x']) {
+      expect(() =>
+        apiOptionsFromEnv({ ...oauthEnv, LF_MAILBOX_OAUTH_SETTINGS_URL: bad }, readFile),
+      ).toThrow(/LF_MAILBOX_OAUTH_SETTINGS_URL/);
+    }
+    expect(() =>
+      apiOptionsFromEnv({ ...oauthEnv, LF_MAILBOX_OAUTH_GOOGLE_CLIENT_SECRET: '' }, readFile),
+    ).toThrow(/LF_MAILBOX_OAUTH_GOOGLE_CLIENT_SECRET/);
+  });
+});
+
+describe('T-0237 bills mailbox install switch for private mail servers (ADR-0111 rule 2)', () => {
+  it('SS-PLAT-207 off unless LF_MAILBOX_ALLOW_PRIVATE_HOSTS is true; anything else is refused', () => {
+    expect(apiOptionsFromEnv(base, readFile).billsMailbox).toEqual({ allowPrivateHosts: false });
+    expect(
+      apiOptionsFromEnv({ ...base, LF_MAILBOX_ALLOW_PRIVATE_HOSTS: 'false' }, readFile)
+        .billsMailbox,
+    ).toEqual({ allowPrivateHosts: false });
+    expect(
+      apiOptionsFromEnv({ ...base, LF_MAILBOX_ALLOW_PRIVATE_HOSTS: 'true' }, readFile).billsMailbox,
+    ).toEqual({ allowPrivateHosts: true });
+    for (const bad of ['1', 'yes', 'TRUE ', 'on']) {
+      expect(() =>
+        apiOptionsFromEnv({ ...base, LF_MAILBOX_ALLOW_PRIVATE_HOSTS: bad }, readFile),
+      ).toThrow(/LF_MAILBOX_ALLOW_PRIVATE_HOSTS/);
+    }
   });
 });

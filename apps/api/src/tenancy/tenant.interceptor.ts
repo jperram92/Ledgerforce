@@ -6,14 +6,14 @@ import {
   type ExecutionContext,
   type NestInterceptor,
 } from '@nestjs/common';
-import { withTenant, type Database } from '@ledgerforce/db';
-import { permissionsOf, rolesRequireMfa } from '@ledgerforce/shared/rbac';
+import { commitAndContinue, withTenant, type Database } from '@ledgerforce/db';
+import { permissionsOf, rolesRequireMfa, type Permission } from '@ledgerforce/shared/rbac';
 import { subjectTypeOf } from '@ledgerforce/shared/sod';
 import type { Request } from 'express';
-import type { Kysely } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import { catchError, from, lastValueFrom, mergeMap, type Observable } from 'rxjs';
 import { CLOCK, DB, MFA_POLICY } from '../tokens.ts';
-import { TENANT_RESOLVER, type TenantResolver } from './tenant-resolver.ts';
+import { TENANT_RESOLVER, type TenantClaim, type TenantResolver } from './tenant-resolver.ts';
 import { principalOf, tokenPrincipalOf } from '../auth/session-tenant-resolver.ts';
 import { requestIdOf } from '../audit/request-id.ts';
 import { effectivePermissions, loadRoles, SelfGrantRefused } from '../authz/authz.ts';
@@ -24,13 +24,42 @@ import {
   StepUpRequired,
   type MfaPolicy,
 } from '../authz/mfa.ts';
-import { PermissionDenied, routeAccess, stepUpOf } from '../authz/permission.decorator.ts';
+import {
+  PermissionDenied,
+  routeAccess,
+  stepUpOf,
+  stepUpWhenOf,
+} from '../authz/permission.decorator.ts';
 import type { Clock } from '../auth/session.service.ts';
-import { runInTenantTx } from './tenant-tx.ts';
+import { commitPointOf } from './commit-point.decorator.ts';
+import { ownTransactionsOf } from './own-transactions.decorator.ts';
+import { SavepointTracker } from './savepoint-tracker.ts';
+import {
+  runInTenantTx,
+  runOutsideTenantTx,
+  type AuditDescription,
+  type RunAccess,
+} from './tenant-tx.ts';
 import { sodOf } from '../sod/sod.decorator.ts';
 import { checkSod, recordSod, SodViolation, type SodCheck } from '../sod/sod.service.ts';
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** What a route declares for the access checks (TenantInterceptor.authorize). */
+interface RouteChecks {
+  readonly access: ReturnType<typeof routeAccess>;
+  readonly stepUp: number | null;
+  readonly stepUpWhen: ReturnType<typeof stepUpWhenOf>;
+  readonly sod: ReturnType<typeof sodOf>;
+}
+
+/** The outcome of the access checks for one request (or one @OwnTransactions step). */
+interface Authorized {
+  readonly userId: string | null;
+  readonly permissions: ReadonlySet<Permission>;
+  readonly stepUpMet: boolean;
+  readonly sodCheck: SodCheck | null;
+}
 
 /** Refusals of the access checks: each rolls back the request and is audited on its own. */
 type AccessRefusal =
@@ -51,6 +80,20 @@ function actorOf(req: Request): { userId: string | null; tokenId: string | null 
   };
 }
 
+/** What a check publishes to the handler (TenantTx.run, TenantTx.commit). */
+const runAccessOf = (a: Authorized, stepUp: number | null): RunAccess => ({
+  access: { userId: a.userId, permissions: a.permissions },
+  stepUpVerified: a.stepUpMet ? stepUp : null,
+});
+
+/** A commit-point audit row is marked, so a request that failed later is not read as done (r15 L2). */
+const commitPointAfter = (after: unknown): Record<string, unknown> =>
+  after !== null && typeof after === 'object' && !Array.isArray(after)
+    ? { ...(after as Record<string, unknown>), commit_point: true }
+    : after === undefined
+      ? { commit_point: true }
+      : { value: after, commit_point: true };
+
 const routeOf = (req: Request): string =>
   (req.route as { path?: string } | undefined)?.path ?? req.path;
 const ipOf = (req: Request): string | null => (req.ip ? req.ip.replace(/^::ffff:/, '') : null);
@@ -63,7 +106,8 @@ const ipOf = (req: Request): string | null => (req.ip ? req.ip.replace(/^::ffff:
  * user's active role grants; undeclared routes refused) → step-up (ADR-0025: 401
  * step_up_required when the route needs a fresher MFA authentication) → segregation of duties
  * on routes declaring `@SoD` (ADR-0026: 403 sod_violation, or a small-team exception) → handler
- * runs with the transaction in async-local storage → the SoD step (and any exception) is
+ * runs with the transaction in async-local storage (a mutating route without SoD may call the
+ * commit point TenantTx.commit, ADR-0119) → the SoD step (and any exception) is
  * recorded → for a successful mutation, one audit row in the same transaction (design §6.8,
  * SS-PLAT-30) → commit or roll back.
  * Refused or failed requests write no audit row in the request transaction (it never commits);
@@ -87,79 +131,64 @@ export class TenantInterceptor implements NestInterceptor {
     const access = routeAccess(ctx.getHandler(), ctx.getClass());
     if (access.kind === 'public') return next.handle();
     const stepUp = stepUpOf(ctx.getHandler(), ctx.getClass(), access);
+    const stepUpWhen = stepUpWhenOf(ctx.getHandler(), ctx.getClass());
     const sod = sodOf(ctx.getHandler());
+    const own = ownTransactionsOf(ctx.getHandler());
+    const declaresCommitPoint = commitPointOf(ctx.getHandler()) !== undefined;
     const req = ctx.switchToHttp().getRequest<Request>();
     return from(this.resolver.resolve(req)).pipe(
       mergeMap((answer) => {
         const claim = typeof answer === 'string' ? { tenantId: answer } : answer;
         if (!claim) throw new UnauthorizedException({ error: 'unauthenticated' });
-        return from(
-          withTenant(this.db, claim.tenantId, async (trx) => {
-            if (claim.verify) await claim.verify(trx, req);
-            if (access.kind === 'undeclared') throw new PermissionDenied(null);
-            // A session (principal) or an API token (ADR-0027), never both (resolver).
-            const principal = principalOf(req);
-            const token = tokenPrincipalOf(req);
-            const userId = principal?.userId ?? token?.userId ?? null;
-            const roles = userId ? await loadRoles(trx, userId) : [];
-            const permissions = effectivePermissions(permissionsOf(roles), token?.scopes ?? null);
-            if (access.kind === 'permission') {
-              // A token was issued under a fresh MFA step-up, so it satisfies the MFA-role rule;
-              // it never satisfies a step-up (below: no session principal → step_up_required).
-              if (principal && rolesRequireMfa(roles) && !isMfa(principal, this.mfa)) {
-                throw new MfaRequired();
-              }
-              if (!permissions.has(access.permission)) {
-                throw new PermissionDenied(access.permission);
-              }
-            }
-            if (
-              stepUp !== null &&
-              !(principal && stepUpSatisfied(principal, stepUp, this.clock.now(), this.mfa))
-            ) {
-              throw new StepUpRequired(stepUp);
-            }
-            let sodCheck: SodCheck | null = null;
-            if (sod) {
-              // SoD needs a permission route and an acting user (ADR-0026); otherwise fail closed.
-              if (access.kind !== 'permission') throw new PermissionDenied(null);
-              if (!userId) throw new PermissionDenied(access.permission);
-              sodCheck = await checkSod(trx, {
-                step: sod.step,
-                actorId: userId,
-                permission: access.permission,
-                subject: await sod.subjectFrom(req, trx, sod.step),
-                body: req.body as unknown,
-              });
-            }
-            return runInTenantTx(trx, { userId, permissions }, async (scope) => {
-              const result = await lastValueFrom(next.handle(), { defaultValue: undefined });
-              if (sodCheck) await recordSod(trx, sodCheck, requestIdOf(req) ?? null);
-              if (!READ_METHODS.has(req.method)) {
-                const actor = actorOf(req);
-                await trx
-                  .insertInto('audit.audit_log')
-                  .values({
-                    actor_type: actor.userId ? 'user' : 'system',
-                    actor_user_id: actor.userId,
-                    api_token_id: actor.tokenId,
-                    action: `${req.method} ${routeOf(req)}`,
-                    entity_type: scope.audit?.entityType ?? 'request',
-                    entity_id: scope.audit?.entityId ?? null,
-                    before:
-                      scope.audit?.before === undefined ? null : JSON.stringify(scope.audit.before),
-                    after:
-                      scope.audit?.after === undefined ? null : JSON.stringify(scope.audit.after),
-                    ip: ipOf(req),
-                    user_agent: req.headers['user-agent'] ?? null,
-                    request_id: requestIdOf(req) ?? null,
-                  })
-                  .execute();
-              }
-              return result;
+        const authorize = (trx: Transaction<Database>) =>
+          this.authorize(trx, req, claim, { access, stepUp, stepUpWhen, sod });
+        const handled: Promise<unknown> = own
+          ? this.runOwnTransactions(req, claim.tenantId, authorize, sod !== undefined, stepUp, next)
+          : withTenant(this.db, claim.tenantId, async (trx) => {
+              const { userId, permissions, stepUpMet, sodCheck } = await authorize(trx);
+              // The commit point (ADR-0119 and its r15 addendum): only on a route that declares
+              // @CommitPoint, is mutating and has no SoD (the bootstrap check refuses the rest).
+              // Its handler gets the transaction through a savepoint tracker, so a commit with an
+              // open savepoint is refused. It audits the work it makes durable (marked
+              // commit_point), commits on this same connection, and repeats the checks.
+              const offered =
+                declaresCommitPoint && !READ_METHODS.has(req.method) && sod === undefined;
+              const savepoints = offered ? new SavepointTracker() : null;
+              const commit = !savepoints
+                ? null
+                : async (audit: AuditDescription): Promise<RunAccess> => {
+                    if (savepoints.open.length > 0) {
+                      throw new Error(
+                        `TenantTx.commit: savepoint ${savepoints.open.join(', ')} is still open (ADR-0119)`,
+                      );
+                    }
+                    await this.writeAudit(trx, req, {
+                      ...audit,
+                      after: commitPointAfter(audit.after),
+                    });
+                    await commitAndContinue(trx, claim.tenantId);
+                    return runAccessOf(await authorize(trx), stepUp);
+                  };
+              return runInTenantTx(
+                savepoints ? trx.withPlugin(savepoints) : trx,
+                { userId, permissions },
+                async (scope) => {
+                  // A route whose database guard needs the SoD exception first records it here
+                  // (T-0289 secfix); the transaction rolls it back if the handler fails.
+                  const recordFirst = sod?.recordBeforeHandler === true;
+                  if (sodCheck && recordFirst)
+                    await recordSod(trx, sodCheck, requestIdOf(req) ?? null);
+                  const result = await lastValueFrom(next.handle(), { defaultValue: undefined });
+                  if (sodCheck && !recordFirst)
+                    await recordSod(trx, sodCheck, requestIdOf(req) ?? null);
+                  if (!READ_METHODS.has(req.method)) await this.writeAudit(trx, req, scope.audit);
+                  return result;
+                },
+                stepUpMet ? stepUp : null,
+                { tenantId: claim.tenantId, commit },
+              );
             });
-          }),
-        ).pipe(
+        return from(handled).pipe(
           catchError((e: unknown) => {
             if (!isAccessRefusal(e)) throw e;
             return from(this.auditDenial(claim.tenantId, req, e)).pipe(
@@ -171,6 +200,121 @@ export class TenantInterceptor implements NestInterceptor {
         );
       }),
     );
+  }
+
+  /**
+   * The access checks, inside a tenant transaction: verify the session or token, then (permission
+   * routes) MFA for finance roles, the permission, the step-up, and SoD. Throws a refusal.
+   */
+  private async authorize(
+    trx: Transaction<Database>,
+    req: Request,
+    claim: TenantClaim,
+    route: RouteChecks,
+  ): Promise<Authorized> {
+    const { access, stepUp, stepUpWhen, sod } = route;
+    if (claim.verify) await claim.verify(trx, req);
+    if (access.kind === 'undeclared') throw new PermissionDenied(null);
+    // A session (principal) or an API token (ADR-0027), never both (resolver).
+    const principal = principalOf(req);
+    const token = tokenPrincipalOf(req);
+    const userId = principal?.userId ?? token?.userId ?? null;
+    const roles = userId ? await loadRoles(trx, userId) : [];
+    const permissions = effectivePermissions(permissionsOf(roles), token?.scopes ?? null);
+    if (access.kind === 'permission') {
+      // A token was issued under a fresh MFA step-up, so it satisfies the MFA-role rule;
+      // it never satisfies a step-up (below: no session principal → step_up_required).
+      if (principal && rolesRequireMfa(roles) && !isMfa(principal, this.mfa)) {
+        throw new MfaRequired();
+      }
+      if (!permissions.has(access.permission)) {
+        throw new PermissionDenied(access.permission);
+      }
+    }
+    // Whether this session meets the route's step-up, recorded for the handler (r8 F3).
+    const stepUpMet =
+      stepUp !== null &&
+      principal !== undefined &&
+      stepUpSatisfied(principal, stepUp, this.clock.now(), this.mfa);
+    if (
+      stepUp !== null &&
+      !stepUpMet &&
+      // A conditional step-up (ADR-0083) asks the route, under RLS, whether it applies.
+      (stepUpWhen === null || (await stepUpWhen(req, trx)))
+    ) {
+      throw new StepUpRequired(stepUp);
+    }
+    let sodCheck: SodCheck | null = null;
+    if (sod) {
+      // SoD needs a permission route and an acting user (ADR-0026); otherwise fail closed.
+      if (access.kind !== 'permission') throw new PermissionDenied(null);
+      if (!userId) throw new PermissionDenied(access.permission);
+      sodCheck = await checkSod(trx, {
+        step: sod.step,
+        actorId: userId,
+        permission: access.permission,
+        subject: await sod.subjectFrom(req, trx, sod.step),
+        body: req.body as unknown,
+      });
+    }
+    return { userId, permissions, stepUpMet, sodCheck };
+  }
+
+  /**
+   * A route marked @OwnTransactions (ADR-0108): the access checks run and commit in their own
+   * tenant transaction, then the handler runs with NO transaction open, so it can call a slow
+   * provider without holding a pooled connection or a lock. Each TenantTx.run opens a fresh tenant
+   * transaction that repeats every access check first (a session revoked or a role removed
+   * meanwhile stops the work) and publishes its result to the handler (TenantTx.stepUpVerified,
+   * the request's permissions; T-0256). Only read-method routes without SoD may opt in; the
+   * handler audits its own changes (there is no request-level audit row for read methods).
+   * Anything else fails closed here and is refused at bootstrap (OwnTransactionsCheck).
+   */
+  private async runOwnTransactions(
+    req: Request,
+    tenantId: string,
+    authorize: (trx: Transaction<Database>) => Promise<Authorized>,
+    hasSod: boolean,
+    stepUp: number | null,
+    next: CallHandler,
+  ): Promise<unknown> {
+    // Defence in depth: OwnTransactionsCheck already refuses to boot with such a route (T-0256).
+    if (!READ_METHODS.has(req.method) || hasSod) {
+      throw new Error('@OwnTransactions is only for read-method routes without @SoD (ADR-0108)');
+    }
+    const found = (a: Authorized): RunAccess => runAccessOf(a, stepUp);
+    const first = await withTenant(this.db, tenantId, authorize);
+    return runOutsideTenantTx(
+      (fn) => withTenant(this.db, tenantId, fn),
+      async (trx) => found(await authorize(trx)),
+      found(first),
+      () => lastValueFrom(next.handle(), { defaultValue: undefined }),
+    );
+  }
+
+  /** The request audit row (design §6.8): one per successful mutation, and one per commit point. */
+  private async writeAudit(
+    trx: Transaction<Database>,
+    req: Request,
+    audit: AuditDescription | undefined,
+  ): Promise<void> {
+    const actor = actorOf(req);
+    await trx
+      .insertInto('audit.audit_log')
+      .values({
+        actor_type: actor.userId ? 'user' : 'system',
+        actor_user_id: actor.userId,
+        api_token_id: actor.tokenId,
+        action: `${req.method} ${routeOf(req)}`,
+        entity_type: audit?.entityType ?? 'request',
+        entity_id: audit?.entityId ?? null,
+        before: audit?.before === undefined ? null : JSON.stringify(audit.before),
+        after: audit?.after === undefined ? null : JSON.stringify(audit.after),
+        ip: ipOf(req),
+        user_agent: req.headers['user-agent'] ?? null,
+        request_id: requestIdOf(req) ?? null,
+      })
+      .execute();
   }
 
   /** The request transaction rolled back; the refusal is recorded in its own transaction. */

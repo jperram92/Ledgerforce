@@ -1,0 +1,3 @@
+FAIL: Docs/accounting/postings.md: changes a file with Approved golden postings (human-owned)
+exit 1
+Note: postings.md is unchanged on this branch versus claude/loving-lovelace-nozqpk (git diff --stat empty); the guard compares against main, where GP-040..GP-057 are not yet merged (pre-existing, ADR-0047, HANDOVER: blocked on the owner's merge).
