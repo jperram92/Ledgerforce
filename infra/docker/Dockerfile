@@ -58,12 +58,27 @@ ENV NODE_ENV=production
 RUN apk upgrade --no-cache
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
       /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-v*
+# Node links its own OpenSSL statically (ldd: musl, libstdc++, libgcc only); the OS OpenSSL is
+# used only by apk and busybox's ssl_client. All of them are removed: the api, worker and setup
+# images ship no package manager and no OS OpenSSL (DL-1240; Alpine OpenSSL CVEs with no fix).
+# The build fails if either is still present or Node's crypto/TLS stops working.
+# The CA bundle is kept (marked wanted so it is not removed as an orphan): no CVE, and the backup
+# stage's apk needs it to verify the Alpine mirror.
+RUN apk add --no-cache ca-certificates-bundle \
+ && apk del --no-cache --purge $(for p in ssl_client apk-tools libapk libssl3 libcrypto3; do apk info -e "$p"; done) \
+ && test -s /etc/ssl/certs/ca-certificates.crt \
+ && ! ls /lib/libssl.so* /lib/libcrypto.so* /usr/lib/libssl.so* /usr/lib/libcrypto.so* /sbin/apk 2>/dev/null \
+ && node -e "require('node:crypto').createHash('sha256').update('x').digest(); require('node:tls')"
 WORKDIR /app
 COPY --from=prod /app /app
 COPY --from=build /app/apps/api/dist /app/apps/api/dist
 # Files belong to root and are read-only for the runtime user.
 USER node
 ENV HOME=/tmp
+
+# A statically linked apk for the backup image only (node-runtime ships none, DL-1240).
+FROM node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS apk-static
+RUN apk add --no-cache apk-tools-static
 
 FROM node-runtime AS api
 ENV HOST=0.0.0.0 PORT=3000
@@ -76,17 +91,21 @@ CMD ["node", "apps/worker/src/main.ts"]
 FROM node-runtime AS setup
 CMD ["node", "apps/worker/src/cli/setup.ts"]
 
-# Nightly encrypted backup (T-0143, ADR-0101): pg_dump/pg_restore 17 to match the postgres:17
+# Nightly encrypted backup (T-0143, ADR-0101): the static apk installs the PostgreSQL client (libpq
+# brings the OS OpenSSL back in this image only). pg_dump/pg_restore 17 to match the postgres:17
 # service (pg_dump refuses newer servers, RQ-0183 Finding 8). /backups is the named volume's
 # mount point, owned by the runtime user so a fresh volume is writable.
 FROM node-runtime AS backup
 USER root
+COPY --from=apk-static /sbin/apk.static /sbin/apk
 RUN apk add --no-cache postgresql17-client \
  && mkdir -p /backups && chown node:node /backups
 USER node
 CMD ["node", "packages/db/src/cli/backup.ts", "--daily", "--dir", "/backups"]
 
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 AS web
+# nginx 1.30.7 (critical CVEs fixed over 1.30.6, DL-1240), from NGINX's public ECR repository (the
+# same image as Docker Hub's nginxinc/nginx-unprivileged; no Docker Hub pull limits).
+FROM public.ecr.aws/nginx/nginx-unprivileged:1.30.7-alpine@sha256:0c53a1f2890c3526bfd201440f0fd3970e5b78f80630f58284aad0d34b5ec7bd AS web
 COPY infra/docker/nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 # curl (and libcurl) are not used at runtime: the healthcheck uses busybox wget. Packages with

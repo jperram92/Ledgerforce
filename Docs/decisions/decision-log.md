@@ -5991,3 +5991,12 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: merge with the history scan red (rejected by the owner's choice); rewrite history (forbidden).
 - Validation: gitleaks 8.30.1 history scan with the ignore file: no leaks; security-workflow contract test 6/6.
 - ADR: ADR-0043 · Status: accepted
+
+### DL-1240 — Runtime images without OS OpenSSL; nginx 1.30.7; connection names for the install smoke test
+- Date: 2026-12-01 · By: claude · Task: — · Category: security
+- Decision: (1) `node-runtime` removes apk-tools, libapk, ssl_client, libssl3 and libcrypto3 after `apk upgrade`. Node links its own OpenSSL statically (`ldd`: musl, libstdc++, libgcc), so the api, worker and setup images carry no OS OpenSSL and no package manager; the build fails if either remains or Node's crypto/TLS breaks. The backup image (libpq needs OpenSSL) installs its client with a statically linked apk copied from an `apk-static` stage. (2) web moves to nginx-unprivileged 1.30.7 (Critical/High nginx CVEs fixed over 1.30.6), pinned by digest from NGINX's public ECR repository. (3) Every compose service sets PGAPPNAME, and the SS-PLAT-23 smoke test checks each service's role by name (api and worker lf_app, scheduler lf_migrator, backup lf_backup, nothing unnamed) instead of "only lf_app", which has been wrong since the T-0147 scheduler (it never ran past the image start failure fixed in DL-1238).
+- Why: CI on the merge to main failed the image scans (Alpine OpenSSL Highs with no fix; nginx Criticals) and the install smoke test.
+- Alternatives: a gate exception for "no fix" (rejected: the gate is human-owned); keep the "only lf_app" assertion (rejected: wrong by design since ADR-0062).
+- Validation: local worker image built from the new stages (12 OS packages, no libssl/libcrypto/apk; worker and scheduler reach config checks); infra contract tests 39/39; `docker compose config` valid. Not verifiable here: grype (database host blocked), the web image and the backup stage's apk (registry and Alpine mirror blocked) — CI decides.
+- Open: web still links Alpine OpenSSL (T-0306); one CI run found PGDMP in an encrypted backup (T-0305).
+- ADR: ADR-0043 · Status: accepted
