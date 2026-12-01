@@ -5983,3 +5983,11 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: inline gitleaks:allow (rejected: ADR-0043 rule 5); weaken the scan (forbidden).
 - Validation: production-install simulation resolves the imports, and the worker, setup, backup and API entry points reach configuration checks (no ERR_MODULE_NOT_FOUND); gitleaks 8.30.1 (checksum-verified) tree scan: no leaks; changed tests green (unit 12, db 22, Playwright 8).
 - ADR: ADR-0043 · Status: accepted
+
+### DL-1239 — Fifteen past-commit secret-scan false positives added to .gitleaksignore (owner OK)
+- Date: 2026-12-01 · By: claude · Task: — · Category: security
+- Decision: Add 15 commit-scoped fingerprints (`<commit>:<path>:generic-api-key:<line>`) to `.gitleaksignore` for test values in past commits: Mailgun's published test vector (0b6879a), single-supply idempotency keys (2541ac2, cb88f84, c7c06ad), mailbox-address placeholders (79f3a24) and a refund idempotency key in T-0172's captured RED output (72df2e7). The product owner approved this in the session on 2026-12-01 (same mechanism as DL-0244).
+- Why: history cannot be rewritten (AGENTS.md §0.6); the working tree was fixed in ce74a73 and tree scans still honour no ignore file, so any new secret still fails.
+- Alternatives: merge with the history scan red (rejected by the owner's choice); rewrite history (forbidden).
+- Validation: gitleaks 8.30.1 history scan with the ignore file: no leaks; security-workflow contract test 6/6.
+- ADR: ADR-0043 · Status: accepted

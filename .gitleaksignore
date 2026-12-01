@@ -286,3 +286,21 @@ db482717d614d5db1536a9c55a34a527f35d37fb:packages/connectors/stripe/src/stripe-w
 3a6bc914e363d3cfe84d4fdf25580218182da7fe:.agent/wip/T-0089/0002-wip-T-0089-save-agent-work-interrupted-by-the-usage-.patch:sourcegraph-access-token:182736
 3a6bc914e363d3cfe84d4fdf25580218182da7fe:.agent/wip/T-0089/0002-wip-T-0089-save-agent-work-interrupted-by-the-usage-.patch:sourcegraph-access-token:183581
 3a6bc914e363d3cfe84d4fdf25580218182da7fe:.agent/wip/T-0089/0002-wip-T-0089-save-agent-work-interrupted-by-the-usage-.patch:sourcegraph-access-token:184483
+# 2026-12-01 (DL-1239, owner OK in this session): past-commit test values — Mailgun's published test
+# vector, single-supply idempotency keys, mailbox-address placeholders, a refund idempotency key in
+# captured RED output. The working tree was fixed in ce74a73.
+2541ac2f927ab1d277494d56297ea3b4ec4a2df7:packages/modules/ar/src/single-supply-final.db.test.ts:generic-api-key:680
+2541ac2f927ab1d277494d56297ea3b4ec4a2df7:packages/modules/ar/src/single-supply-final.db.test.ts:generic-api-key:691
+2541ac2f927ab1d277494d56297ea3b4ec4a2df7:packages/modules/ar/src/single-supply-final.db.test.ts:generic-api-key:728
+2541ac2f927ab1d277494d56297ea3b4ec4a2df7:packages/modules/ar/src/single-supply-final.db.test.ts:generic-api-key:861
+2541ac2f927ab1d277494d56297ea3b4ec4a2df7:packages/modules/ar/src/single-supply-final.db.test.ts:generic-api-key:871
+79f3a24064a031b33ee37e4f842fe3cc0878311f:tests/e2e/web/settings-bills-mailbox.spec.ts:generic-api-key:26
+79f3a24064a031b33ee37e4f842fe3cc0878311f:tests/e2e/web/settings-bills-mailbox.spec.ts:generic-api-key:27
+cb88f84fc57fc38c2f1908304fbf73dc3ebd596f:packages/modules/ar/src/single-supply-cancel.db.test.ts:generic-api-key:299
+0b6879a5a55d070951cc3ebe9e4403bcc13d98e4:packages/modules/ap/src/inbound-webhook.test.ts:generic-api-key:19
+0b6879a5a55d070951cc3ebe9e4403bcc13d98e4:packages/modules/ap/src/inbound-webhook.test.ts:generic-api-key:21
+c7c06ad42a877c948dea2395e63d913fd713c96f:packages/modules/ar/src/single-supply-final.db.test.ts:generic-api-key:315
+c7c06ad42a877c948dea2395e63d913fd713c96f:packages/modules/ar/src/single-supply-final.db.test.ts:generic-api-key:327
+72df2e7197e964ec5da56fe9c9336d340a70dd16:.agent/evidence/T-0172/secfix-red-stripe-db.txt:generic-api-key:77
+72df2e7197e964ec5da56fe9c9336d340a70dd16:.agent/evidence/T-0172/secfix-red-stripe-db.txt:generic-api-key:98
+72df2e7197e964ec5da56fe9c9336d340a70dd16:.agent/evidence/T-0172/secfix-red-stripe-db.txt:generic-api-key:119
