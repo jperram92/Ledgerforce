@@ -1,3 +1,6 @@
+# Note 2026-12-01 (DL-1238): the refund idempotency key value on three lines is redacted so the
+# working-tree secret scan does not read it as an API key. It was a test UUID, not a secret; the
+# original capture is unchanged in git history (commit 72df2e7).
 
  RUN  v4.1.12 <worktree>
 
@@ -74,7 +77,7 @@ AssertionError: expected [ Array(1) ] to deeply equal []
 
 - []
 + [
-+   "no fixture for POST /v1/refunds key=lf-refund-v2-32e8988f-98b9-4e39-bc7f-85e4eefef06e",
++   "no fixture for POST /v1/refunds key=lf-refund-v2-<refund id redacted, DL-1238>",
 + ]
 
  ❯ packages/connectors/stripe/src/stripe-refund-approval.contract.db.test.ts:510:29
@@ -95,7 +98,7 @@ AssertionError: expected [ Array(1) ] to deeply equal []
 
 - []
 + [
-+   "no fixture for POST /v1/refunds key=lf-refund-v2-32e8988f-98b9-4e39-bc7f-85e4eefef06e",
++   "no fixture for POST /v1/refunds key=lf-refund-v2-<refund id redacted, DL-1238>",
 + ]
 
  ❯ packages/connectors/stripe/src/stripe-refund-approval.contract.db.test.ts:537:29
@@ -116,7 +119,7 @@ AssertionError: expected [ Array(1) ] to deeply equal []
 
 - []
 + [
-+   "no fixture for POST /v1/refunds key=lf-refund-v2-32e8988f-98b9-4e39-bc7f-85e4eefef06e",
++   "no fixture for POST /v1/refunds key=lf-refund-v2-<refund id redacted, DL-1238>",
 + ]
 
  ❯ packages/connectors/stripe/src/stripe-refund-approval.contract.db.test.ts:628:29

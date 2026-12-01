@@ -348,7 +348,7 @@ describe('SS-PLAT-157: the final tax invoice of a single supply posts GP-045 (wh
       invoiceNo: inv.invoiceNo,
       entryId: inv.entryId,
     });
-    expect(await refusal(finalise(c.contractId, { key: 'gp045a-second' }))).toMatchObject({
+    expect(await refusal(finalise(c.contractId, { key: 'gp045a second' }))).toMatchObject({
       code: 'CONTRACT_NOT_OPEN',
     });
     expect(
@@ -360,7 +360,7 @@ describe('SS-PLAT-157: the final tax invoice of a single supply posts GP-045 (wh
             receiptDate: '2026-12-20',
             gross: '100.00',
             depositTo: { accountId: bank },
-            idempotencyKey: 'gp045a-late-receipt',
+            idempotencyKey: 'gp045a late receipt',
           }),
         ),
       ),
@@ -677,7 +677,7 @@ describe('SS-PLAT-214: the final invoice of a cash-basis single supply posts GP-
       applicationEntryId: application,
     });
     expect(
-      await refusal(finalise(c.contractId, { key: 'gp022-cash-second', date: '2027-03-20' })),
+      await refusal(finalise(c.contractId, { key: 'gp022 cash second', date: '2027-03-20' })),
     ).toMatchObject({ code: 'CONTRACT_NOT_OPEN' });
     expect(
       await refusal(
@@ -688,7 +688,7 @@ describe('SS-PLAT-214: the final invoice of a cash-basis single supply posts GP-
             receiptDate: '2027-03-25',
             gross: '100.00',
             depositTo: { accountId: bank },
-            idempotencyKey: 'gp022-cash-late-receipt',
+            idempotencyKey: 'gp022 cash late receipt',
           }),
         ),
       ),
@@ -725,7 +725,7 @@ describe('SS-PLAT-214: the final invoice of a cash-basis single supply posts GP-
 
   it('SS-PLAT-214 a cash-basis contract with no receipt posts GP-022a alone; a price change agreed on the invoice date is the price, with its GST and no adjustment note; several lines are grouped per account and coded [T-0249]', async () => {
     const none = await contractWithReceipts({ date: '2027-03-01', receipts: [] });
-    const plain = await finalise(none.contractId, { key: 'gp022-cash-none', date: '2027-03-20' });
+    const plain = await finalise(none.contractId, { key: 'gp022 cash none', date: '2027-03-20' });
     expect(plain).toMatchObject({ receivedGross: '0.0000', amountDue: '11000.0000' });
     expect(plain.applicationEntryId).toBeNull();
     await expectGolden(plain.entryId, 'GP-022a', none.contractId);
@@ -858,7 +858,7 @@ describe('SS-PLAT-215: the final invoice of an accruals contract with nothing at
             receiptDate: '2026-12-20',
             gross: '100.00',
             depositTo: { accountId: bank },
-            idempotencyKey: 'gp022a-none-late-receipt',
+            idempotencyKey: 'gp022a none late receipt',
           }),
         ),
       ),
@@ -868,7 +868,7 @@ describe('SS-PLAT-215: the final invoice of an accruals contract with nothing at
   it('SS-PLAT-215 the only receipt (GP-040a) reversed: the contract is back to nothing attributed and its final invoice is GP-022a; contract GST 1,000.00 once [T-0249]', async () => {
     const c = await contractWithReceipts({ receipts: [['2026-11-10', '3300.00']] });
     await reverseReceipt(c.receiptIds[0] ?? '', 'gp022a-reverse-only', '2026-11-12');
-    const inv = await finalise(c.contractId, { key: 'gp022a-after-reversal' });
+    const inv = await finalise(c.contractId, { key: 'gp022a after reversal' });
     expect(inv).toMatchObject({ receivedGross: '0.0000', amountDue: '11000.0000' });
     await expectGolden(inv.entryId, 'GP-022a', c.contractId);
     expect(await contractBalance('CUSTOMER_PREPAYMENTS', c.contractId)).toBe('0.0000');

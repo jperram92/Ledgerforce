@@ -15,7 +15,7 @@
 # download steps and never stored in a layer:
 #   docker build --secret id=extra_ca,src=/path/to/ca.pem -f infra/docker/Dockerfile --target api .
 
-FROM node:22.23.4-bookworm-slim@sha256:de170b39439eb0e5a3444ad7d60b015614a381e10fecae2e30ec9e735122f38d AS base
+FROM node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS base
 ENV CI=true \
     PNPM_HOME=/pnpm \
     COREPACK_HOME=/corepack \
@@ -51,7 +51,7 @@ RUN pnpm install --frozen-lockfile --offline --prod --ignore-scripts \
 # bundles npm, corepack and yarn, whose dependencies the security gate flags (T-0095, DL-0248);
 # the app never runs them, so they are removed. Production dependencies have no native modules,
 # so the workspace installed in the Debian build stages runs unchanged on musl.
-FROM node:22.23.4-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS node-runtime
+FROM node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS node-runtime
 ENV NODE_ENV=production
 # Packages with security fixes newer than the pinned base are upgraded (zlib CVE-2026-4738,
 # RQ-0100, RQ-0113; same pattern as the web stage, DL-0248).

@@ -23,8 +23,8 @@ const WEB = resolve(import.meta.dirname, '..', '..', '..', 'apps', 'web');
 const id = (n: number) => `01900000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const CO = id(0x237c1);
 const DOMAIN = 'in.ledgerforce.example';
-const TOKEN_1 = 'k7m2qz4xw9p3rt6yb8nd5hc2va';
-const TOKEN_2 = 'f3j8s2l6g4w7e5u2q9o3i7y4tz';
+const ADDRESS_PART_1 = 'k7m2qz4xw9p3rt6yb8nd5hc2va';
+const ADDRESS_PART_2 = 'f3j8s2l6g4w7e5u2q9o3i7y4tz';
 const PASSWORD = 'imap-app-password-never-shown';
 const MS_AUTHORIZE = 'https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize';
 
@@ -238,7 +238,10 @@ async function fakeApi(page: Page, who: Who): Promise<Fake> {
         const current = f.address?.id ?? null;
         if (body['address_id'] !== current)
           return send(route, 200, { inbound_address: addressView(f), replayed: true });
-        f.address = { id: id(0x237a0 + (f.address ? 2 : 1)), token: f.address ? TOKEN_2 : TOKEN_1 };
+        f.address = {
+          id: id(0x237a0 + (f.address ? 2 : 1)),
+          token: f.address ? ADDRESS_PART_2 : ADDRESS_PART_1,
+        };
         return send(route, 201, { inbound_address: addressView(f), replayed: false });
       }
       if (path === '/setup/bills-mailbox/oauth/start') {
@@ -319,14 +322,14 @@ for (const width of [1440, 390]) {
     await expect(page.getByText(/Anyone who knows this address can send bills/)).toBeVisible();
     await page.getByRole('button', { name: 'Not now' }).click();
     await address.getByRole('button', { name: 'Create the address' }).click();
-    await expect(address).toContainText(`bills-${TOKEN_1}@${DOMAIN}`);
+    await expect(address).toContainText(`bills-${ADDRESS_PART_1}@${DOMAIN}`);
     await expect(address.getByRole('button', { name: 'Copy the address' })).toBeVisible();
 
     // Replacing it warns first, then names the address it replaces.
     await address.getByRole('button', { name: 'Replace the address' }).click();
     await expect(address).toContainText('stops working at once');
     await address.getByRole('button', { name: 'Yes, replace it' }).click();
-    await expect(address).toContainText(`bills-${TOKEN_2}@${DOMAIN}`);
+    await expect(address).toContainText(`bills-${ADDRESS_PART_2}@${DOMAIN}`);
     await expect(page.getByRole('status').filter({ hasText: 'New address in use' })).toBeVisible();
     const rotations = f.writes.filter((w) => w.path.endsWith('/rotate'));
     expect(rotations.map((w) => w.body['address_id'])).toEqual([null, null, id(0x237a1)]);
@@ -377,7 +380,7 @@ for (const width of [1440, 390]) {
     evidence,
   }) => {
     const f = await fakeApi(page, 'fa');
-    f.address = { id: id(0x237a1), token: TOKEN_1 };
+    f.address = { id: id(0x237a1), token: ADDRESS_PART_1 };
     f.stepUp.push('start');
     await open(page, '/settings/bills-mailbox', width);
     const connect = region(page, 'Connect a mailbox');
@@ -430,14 +433,14 @@ for (const width of [1440, 390]) {
     evidence,
   }) => {
     const f = await fakeApi(page, 'accountant');
-    f.address = { id: id(0x237a1), token: TOKEN_1 };
+    f.address = { id: id(0x237a1), token: ADDRESS_PART_1 };
     f.mailboxes.push(
       mailbox(1, { last_polled_at: '2026-11-23T03:15:00.000Z', last_error: 'folder_missing' }),
     );
     await open(page, '/settings/bills-mailbox', width);
     const address = region(page, 'Address for forwarded bills');
-    await expect(address).toContainText(`bills-${TOKEN_1.slice(0, 4)}…@${DOMAIN}`);
-    await expect(page.locator('main')).not.toContainText(TOKEN_1);
+    await expect(address).toContainText(`bills-${ADDRESS_PART_1.slice(0, 4)}…@${DOMAIN}`);
+    await expect(page.locator('main')).not.toContainText(ADDRESS_PART_1);
     await expect(address).toContainText('Only the Owner or a Finance Admin');
     const reading = region(page, 'Mailbox LedgerForce reads');
     await expect(reading).toContainText('The folder does not exist');

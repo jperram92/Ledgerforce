@@ -5975,3 +5975,11 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: none weakens the control; LOW-1 over-reports.
 - Alternatives: fix before merge (rejected: non-blocking; the review passed).
 - ADR: ADR-0129 · Status: accepted
+
+### DL-1238 — CI fixes before the owner-requested merge to main: runtime workspace dependencies, Node 22.23.5, key-like test literals
+- Date: 2026-12-01 · By: claude · Task: — · Category: security
+- Decision: (1) `apps/api` declares `@ledgerforce/tax` and `apps/worker` declares `@ledgerforce/ledger` and `@ledgerforce/shared` as dependencies (they were devDependencies, so the images' `--prod` install left them out and the API and worker failed to start: DAST smoke `ERR_MODULE_NOT_FOUND`). (2) Node base images bumped to 22.23.5 (bookworm-slim and alpine, pinned by digest from mirror.gcr.io; Docker Hub rate-limited) for the High node CVEs fixed in 22.23.5. (3) Working-tree secret-scan findings fixed at the source as in 2391410: the published Mailgun test vector's key and token are split literals, the mailbox spec's address constants renamed, eight single-supply idempotency keys use spaces instead of hyphens, and a refund idempotency key in T-0172's captured RED output is redacted with a note (original in git history). No scanner rule, threshold or workflow was changed.
+- Why: CI on the integration PR failed DAST, image vulnerabilities and secrets; the owner asked to merge to main.
+- Alternatives: inline gitleaks:allow (rejected: ADR-0043 rule 5); weaken the scan (forbidden).
+- Validation: production-install simulation resolves the imports, and the worker, setup, backup and API entry points reach configuration checks (no ERR_MODULE_NOT_FOUND); gitleaks 8.30.1 (checksum-verified) tree scan: no leaks; changed tests green (unit 12, db 22, Playwright 8).
+- ADR: ADR-0043 · Status: accepted

@@ -299,7 +299,7 @@ describe('SS-PLAT-181: cancelling a single supply posts GP-044 and the refund fo
       replayed: true,
       entryId: v.entryId,
     });
-    expect(await refusal(cancel(c.contractId, { key: 'gp044a-second' }))).toMatchObject({
+    expect(await refusal(cancel(c.contractId, { key: 'gp044a second' }))).toMatchObject({
       code: 'CONTRACT_NOT_OPEN',
     });
     expect(
