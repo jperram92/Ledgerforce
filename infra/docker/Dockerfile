@@ -62,7 +62,11 @@ RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
 # used only by apk and busybox's ssl_client. All of them are removed: the api, worker and setup
 # images ship no package manager and no OS OpenSSL (DL-1240; Alpine OpenSSL CVEs with no fix).
 # The build fails if either is still present or Node's crypto/TLS stops working.
-RUN apk del --no-cache --purge $(for p in ssl_client apk-tools libapk libssl3 libcrypto3; do apk info -e "$p"; done) \
+# The CA bundle is kept (marked wanted so it is not removed as an orphan): no CVE, and the backup
+# stage's apk needs it to verify the Alpine mirror.
+RUN apk add --no-cache ca-certificates-bundle \
+ && apk del --no-cache --purge $(for p in ssl_client apk-tools libapk libssl3 libcrypto3; do apk info -e "$p"; done) \
+ && test -s /etc/ssl/certs/ca-certificates.crt \
  && ! ls /lib/libssl.so* /lib/libcrypto.so* /usr/lib/libssl.so* /usr/lib/libcrypto.so* /sbin/apk 2>/dev/null \
  && node -e "require('node:crypto').createHash('sha256').update('x').digest(); require('node:tls')"
 WORKDIR /app
