@@ -27,7 +27,7 @@ import {
   type PostOptions,
 } from '@ledgerforce/ledger';
 import { Money } from '@ledgerforce/shared/money';
-import { computeTax } from '@ledgerforce/tax';
+import { adjustmentCoding, computeTax } from '@ledgerforce/tax';
 import { Decimal } from 'decimal.js';
 import { sql, type Transaction } from 'kysely';
 import type { DocumentOutbox } from './invoices.ts';
@@ -303,6 +303,7 @@ interface ApprovalHeader {
   gross_total: string;
   created_by: string | null;
   invoice_entry: string;
+  invoice_entry_date: string;
   invoice_gross: string;
 }
 
@@ -321,9 +322,11 @@ async function creditNoteJournal(
     await sql<ApprovalHeader>`
       SELECT n.id::text, n.status, n.party_id::text, n.invoice_id::text,
              to_char(n.issue_date, 'YYYY-MM-DD') AS issue_date, n.tax_total::text, n.gross_total::text,
-             n.created_by::text, i.entry_id::text AS invoice_entry, i.gross_total::text AS invoice_gross
+             n.created_by::text, i.entry_id::text AS invoice_entry, i.gross_total::text AS invoice_gross,
+             to_char(e.entry_date, 'YYYY-MM-DD') AS invoice_entry_date
         FROM app.credit_note n
         JOIN app.sales_invoice i ON i.tenant_id = n.tenant_id AND i.id = n.invoice_id
+        JOIN app.journal_entry e ON e.tenant_id = i.tenant_id AND e.id = i.entry_id
        WHERE n.company_id = ${companyId} AND n.id = ${creditNoteId}::uuid
        ${lock ? sql`FOR UPDATE OF n` : sql``}`.execute(trx)
   ).rows[0];
@@ -361,18 +364,38 @@ async function creditNoteJournal(
     cur.tax = cur.tax.plus(l.tax);
     revenue.set(key, cur);
   }
+  // credit_note_bas (ADR-0124, GP-058a): a credit on an invoice of an earlier BAS period codes its
+  // taxable lines and the GST collected line GST-ADJ under ato_adjustment; otherwise GP-005.
+  const adj = new Decimal(h.tax_total).isZero()
+    ? null
+    : await adjustmentCoding(trx, {
+        companyId,
+        eventDate: h.issue_date,
+        attributedOn: h.invoice_entry_date <= h.issue_date ? h.invoice_entry_date : h.issue_date,
+      });
   const journal: PostingLineInput[] = [
     ...[...revenue.values()]
       .filter((r) => !r.net.isZero())
       .map((r) => ({
         account: { id: r.accountId },
         debit: numeric(r.net),
-        ...(r.taxCodeId ? { taxCodeId: r.taxCodeId, taxAmount: numeric(r.tax) } : {}),
+        ...(r.taxCodeId
+          ? {
+              taxCodeId: adj && !r.tax.isZero() ? adj : r.taxCodeId,
+              taxAmount: numeric(r.tax),
+            }
+          : {}),
         partyId: h.party_id,
       })),
     ...(new Decimal(h.tax_total).isZero()
       ? []
-      : [{ account: { role: 'GST_COLLECTED' }, debit: h.tax_total }]),
+      : [
+          {
+            account: { role: 'GST_COLLECTED' },
+            debit: h.tax_total,
+            ...(adj ? { taxCodeId: adj } : {}),
+          },
+        ]),
     { account: { role: 'AR_CONTROL' }, credit: h.gross_total, partyId: h.party_id },
   ];
   return { h, journal };

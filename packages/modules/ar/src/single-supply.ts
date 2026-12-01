@@ -35,7 +35,7 @@ import type { Database } from '@ledgerforce/db';
 import { post, type PostingLineInput, type PostOptions } from '@ledgerforce/ledger';
 import { DomainError } from '@ledgerforce/shared';
 import { Money } from '@ledgerforce/shared/money';
-import { computeTax, taxSettingsOf } from '@ledgerforce/tax';
+import { adjustmentCoding, computeTax, taxSettingsOf } from '@ledgerforce/tax';
 import { Decimal } from 'decimal.js';
 import { sql, type Transaction } from 'kysely';
 
@@ -116,6 +116,26 @@ async function lockContract(trx: Trx, contractId: string): Promise<void> {
 }
 
 /** The contract and its running totals, or UNKNOWN_CONTRACT. */
+/**
+ * `credit_note_bas` for an adjustment of this contract's attributed GST (ADR-0124 R2/R4, GP-058):
+ * the GST-ADJ tax code when the company reports later-period adjustments at 1B/1A and the
+ * contract's GST was attributed (GP-040a) before the BAS period of `eventDate`; null otherwise
+ * (cash basis, nothing attributed, same period, or `net`): the Approved GST coding applies.
+ */
+export async function contractAdjustmentCoding(
+  trx: Trx,
+  companyId: string,
+  k: Pick<SingleSupplyContractView, 'gstBasis' | 'attributionDate'>,
+  eventDate: string,
+): Promise<string | null> {
+  if (k.gstBasis !== 'accrual' || !k.attributionDate) return null;
+  return adjustmentCoding(trx, {
+    companyId,
+    eventDate,
+    attributedOn: k.attributionDate <= eventDate ? k.attributionDate : eventDate,
+  });
+}
+
 export async function singleSupplyContract(
   trx: Trx,
   companyId: string,

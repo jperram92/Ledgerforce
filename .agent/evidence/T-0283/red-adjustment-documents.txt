@@ -1,0 +1,148 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a2b0976832b400274
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:45361
+ ❯ |db| packages/modules/ar/src/credit-note-bas.db.test.ts (6 tests | 6 failed) 1621ms
+     × SS-PLAT-252 a credit note in a later month than its invoice posts GP-058a (revenue and GST collected GST-ADJ); in the same month it posts the GP-005 coding [T-0283] 138ms
+     × SS-PLAT-252 a quarterly lodger crediting inside the quarter, a net company and a cash-basis company keep the GP-005 coding [T-0283] 153ms
+     × SS-PLAT-252 a cancellation with the refund agreed in a later month than the attribution posts GP-058b; in the attribution month it posts GP-044a [T-0283] 125ms
+     × SS-PLAT-252 an undecided cancellation and the later refund (GP-044c/d) code their coded and GST collected lines GST-ADJ [T-0283] 88ms
+     × SS-PLAT-252 a final invoice reducing the price in a later month posts GP-058c; an increase codes its change and GST lines GST-ADJ (GP-045b lines 4 and 6) [T-0283] 113ms
+     × SS-PLAT-252 a variation increasing the price in a later month posts GP-058d; a decrease codes GST-ADJ too; in the attribution month GP-057a keeps GST [T-0283] 125ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/credit-note-bas.db.test.ts > SS-PLAT-252: later-period adjustments post GP-058 under credit_note_bas = ato_adjustment > SS-PLAT-252 a credit note in a later month than its invoice posts GP-058a (revenue and GST collected GST-ADJ); in the same month it posts the GP-005 coding [T-0283]
+AssertionError: GP-058a line 1 (product:PROFESSIONAL_SERVICES.revenue): expected 'GST' to be 'GST-ADJ' // Object.is equality
+
+Expected: "GST-ADJ"
+Received: "GST"
+
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:94:42
+     92|     const taxLine = g.binding.startsWith('tax:');
+     93|     if (taxLine) expect(r?.tax_code ?? null, at).toBe(gp058 ? g.taxCod…
+     94|     else expect(r?.tax_code ?? null, at).toBe(g.taxAmount ? g.taxCode …
+       |                                          ^
+     95|     if (g.taxAmount && !taxLine) {
+     96|       expect(r?.tax_amount, at).toBe(money(g.taxAmount.replace(/^[-−]/…
+ ❯ expectGolden packages/modules/ar/src/credit-note-bas.db.test.ts:85:11
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:226:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |db| packages/modules/ar/src/credit-note-bas.db.test.ts > SS-PLAT-252: later-period adjustments post GP-058 under credit_note_bas = ato_adjustment > SS-PLAT-252 a quarterly lodger crediting inside the quarter, a net company and a cash-basis company keep the GP-005 coding [T-0283]
+PeriodLockedError: NO_PERIOD: no fiscal period of company 01a22e64-e2eb-7055-b814-7e7b75e151c6 covers 2027-07-05
+ ❯ resolvePostingDate packages/ledger/src/period.ts:237:11
+    235|   const period = await findPeriod(trx, input.companyId, input.entryDat…
+    236|   if (!period) {
+    237|     throw new PeriodLockedError(
+       |           ^
+    238|       'NO_PERIOD',
+    239|       `NO_PERIOD: no fiscal period of company ${input.companyId} cover…
+ ❯ validateAndBuild packages/ledger/src/posting-engine.ts:424:16
+ ❯ post packages/ledger/src/posting-engine.ts:719:28
+ ❯ approveInvoice packages/modules/ar/src/invoices.ts:675:18
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ creditNote packages/modules/ar/src/credit-note-bas.db.test.ts:131:15
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:233:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |db| packages/modules/ar/src/credit-note-bas.db.test.ts > SS-PLAT-252: later-period adjustments post GP-058 under credit_note_bas = ato_adjustment > SS-PLAT-252 a cancellation with the refund agreed in a later month than the attribution posts GP-058b; in the attribution month it posts GP-044a [T-0283]
+AssertionError: GP-058b line 1 (system:CUSTOMER_PREPAYMENTS): expected 'GST' to be 'GST-ADJ' // Object.is equality
+
+Expected: "GST-ADJ"
+Received: "GST"
+
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:94:42
+     92|     const taxLine = g.binding.startsWith('tax:');
+     93|     if (taxLine) expect(r?.tax_code ?? null, at).toBe(gp058 ? g.taxCod…
+     94|     else expect(r?.tax_code ?? null, at).toBe(g.taxAmount ? g.taxCode …
+       |                                          ^
+     95|     if (g.taxAmount && !taxLine) {
+     96|       expect(r?.tax_amount, at).toBe(money(g.taxAmount.replace(/^[-−]/…
+ ❯ expectGolden packages/modules/ar/src/credit-note-bas.db.test.ts:85:11
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:250:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |db| packages/modules/ar/src/credit-note-bas.db.test.ts > SS-PLAT-252: later-period adjustments post GP-058 under credit_note_bas = ato_adjustment > SS-PLAT-252 an undecided cancellation and the later refund (GP-044c/d) code their coded and GST collected lines GST-ADJ [T-0283]
+AssertionError: expected [ [ '2400', '7000.0000', …(2) ], …(3) ] to deeply equal [ [ '2400', '7000.0000', …(2) ], …(3) ]
+
+- Expected
++ Received
+
+@@ -1,17 +1,17 @@
+  [
+    [
+      "2400",
+      "7000.0000",
+      "0.0000",
+-     "GST-ADJ",
++     "GST",
+    ],
+    [
+      "2310",
+      "700.0000",
+      "0.0000",
+-     "GST-ADJ",
++     null,
+    ],
+    [
+      "2400",
+      "0.0000",
+      "7000.0000",
+
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:295:44
+    293|     const prepay = codeOf['system:CUSTOMER_PREPAYMENTS'];
+    294|     const gst = codeOf['system:GST_COLLECTED'];
+    295|     expect(await codes(cancelled.entryId)).toEqual([
+       |                                            ^
+    296|       [prepay, '7000.0000', '0.0000', 'GST-ADJ'],
+    297|       [gst, '700.0000', '0.0000', 'GST-ADJ'],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |db| packages/modules/ar/src/credit-note-bas.db.test.ts > SS-PLAT-252: later-period adjustments post GP-058 under credit_note_bas = ato_adjustment > SS-PLAT-252 a final invoice reducing the price in a later month posts GP-058c; an increase codes its change and GST lines GST-ADJ (GP-045b lines 4 and 6) [T-0283]
+AssertionError: GP-058c line 3 (product:PROFESSIONAL_SERVICES.revenue): expected 'GST' to be 'GST-ADJ' // Object.is equality
+
+Expected: "GST-ADJ"
+Received: "GST"
+
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:94:42
+     92|     const taxLine = g.binding.startsWith('tax:');
+     93|     if (taxLine) expect(r?.tax_code ?? null, at).toBe(gp058 ? g.taxCod…
+     94|     else expect(r?.tax_code ?? null, at).toBe(g.taxAmount ? g.taxCode …
+       |                                          ^
+     95|     if (g.taxAmount && !taxLine) {
+     96|       expect(r?.tax_amount, at).toBe(money(g.taxAmount.replace(/^[-−]/…
+ ❯ expectGolden packages/modules/ar/src/credit-note-bas.db.test.ts:85:11
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:327:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |db| packages/modules/ar/src/credit-note-bas.db.test.ts > SS-PLAT-252: later-period adjustments post GP-058 under credit_note_bas = ato_adjustment > SS-PLAT-252 a variation increasing the price in a later month posts GP-058d; a decrease codes GST-ADJ too; in the attribution month GP-057a keeps GST [T-0283]
+AssertionError: GP-058d line 3 (system:CUSTOMER_PREPAYMENTS): expected 'GST' to be 'GST-ADJ' // Object.is equality
+
+Expected: "GST-ADJ"
+Received: "GST"
+
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:94:42
+     92|     const taxLine = g.binding.startsWith('tax:');
+     93|     if (taxLine) expect(r?.tax_code ?? null, at).toBe(gp058 ? g.taxCod…
+     94|     else expect(r?.tax_code ?? null, at).toBe(g.taxAmount ? g.taxCode …
+       |                                          ^
+     95|     if (g.taxAmount && !taxLine) {
+     96|       expect(r?.tax_amount, at).toBe(money(g.taxAmount.replace(/^[-−]/…
+ ❯ expectGolden packages/modules/ar/src/credit-note-bas.db.test.ts:85:11
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:375:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed (6)
+   Start at  21:38:11
+   Duration  3.16s (transform 409ms, setup 0ms, import 634ms, tests 1.62s, environment 0ms)
+
