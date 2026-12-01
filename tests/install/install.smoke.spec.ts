@@ -116,21 +116,25 @@ test.describe('SS-PLAT-23 self-hosted compose install', () => {
     ).toEqual(['keycloak:false:false', 'lf_app:false:false', 'lf_migrator:false:false']);
     // Every client names itself (PGAPPNAME in compose.yaml, DL-1240). The api and worker connect as
     // lf_app; the owner-role scheduler (ADR-0062, T-0147) as lf_migrator; the nightly backup as
-    // lf_backup. Any other pairing, or an unnamed client, fails.
-    const allowed = new Set([
-      'lf-api:lf_app',
-      'lf-worker:lf_app',
-      'lf-scheduler:lf_migrator',
-      'lf-backup:lf_backup',
-      'pg_dump:lf_backup',
-    ]);
+    // lf_backup. pg-boss names its own pools 'pgboss' or 'pgboss:<instance>' (kept: pg-boss uses the
+    // name for its diagnostics and instance registry); only setup and the scheduler hold the
+    // lf_migrator secret, so a pg-boss pool as lf_migrator is the scheduler's. Any other pairing, or
+    // an unnamed client, fails.
+    const allowed = [
+      /^lf-api:lf_app$/,
+      /^lf-worker:lf_app$/,
+      /^lf-scheduler:lf_migrator$/,
+      /^lf-backup:lf_backup$/,
+      /^pg_dump:lf_backup$/,
+      /^pgboss(:[0-9a-f]{8})?:(lf_app|lf_migrator)$/,
+    ];
     const sessions = psql(
       `SELECT DISTINCT application_name || ':' || usename FROM pg_stat_activity
         WHERE datname = 'ledgerforce' AND backend_type = 'client backend' AND pid <> pg_backend_pid()`,
     );
-    expect(sessions.filter((s) => !allowed.has(s))).toEqual([]);
-    expect(sessions).toContain('lf-worker:lf_app');
-    expect(sessions).toContain('lf-scheduler:lf_migrator');
+    expect(sessions.filter((s) => !allowed.some((re) => re.test(s)))).toEqual([]);
+    expect(sessions.some((s) => s.endsWith(':lf_app'))).toBe(true);
+    expect(sessions.some((s) => s.endsWith(':lf_migrator'))).toBe(true);
     expect(
       psql(
         `SELECT DISTINCT usename FROM pg_stat_activity
