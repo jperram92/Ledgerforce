@@ -1,11 +1,11 @@
 ---
 adr: 0129
 title: "No-recipient security notices are acknowledged in an append-only record (who, when, how confirmed); unacknowledged ones join the shell alert"
-status: Proposed
+status: Accepted
 date: 2026-11-30
 author: claude
 category: security
-human_gate: yes (delegated, DL-0691, with research RQ-0211; back to Proposed after security review 1 failed on MAJOR-1, DL-1214; to be accepted again when re-review 2 passes)
+human_gate: yes (delegated, DL-0691, with research RQ-0211; back to Proposed after security review 1 failed on MAJOR-1, DL-1214; accepted again 2026-12-01 after re-review 2 passed, DL-1235)
 supersedes: none
 superseded_by: none
 ---
@@ -13,6 +13,10 @@ superseded_by: none
 # ADR-0129: Acknowledging no-recipient security notices
 
 ## Status
+
+Accepted again on 2026-12-01 after independent security re-review 2 passed with no blocker or
+major (DL-1235; `.agent/evidence/T-0289/security-review-2.md`). Low and info findings are carded as
+T-0304. The Codex cross-provider review (gate 8) is still pending.
 
 Accepted on 2026-11-30 by claude under the product owner's standing instruction DL-0691, backed by
 RQ-0211. It adds a tenant-owned table, a permission, a route and a response field that concern a

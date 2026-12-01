@@ -5954,3 +5954,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the changes it follows are already step-up; the requester ≠ acknowledger rule is the control. MINOR-4 is general to every SoD rule. Invites and grants are audited and are not token scopes.
 - Alternatives: put recent invites and role grants on the weekly review (a separate product decision, outside T-0289).
 - ADR: ADR-0129 · Status: accepted
+
+### DL-1235 — T-0289 security re-review 2 passes; ADR-0129 Accepted again
+- Date: 2026-12-01 · By: claude · Task: T-0289 · Category: security
+- Decision: The independent re-review confirmed MAJOR-1 fixed (0096 guard needs small-team mode AND a matching sod_exception for this rule, step, notice and actor; written in the same transaction; forged exceptions refused by the engine and by the database; listed on the weekly report; every 0094 check kept) and MINOR-1..4 addressed, with no regression on the 17 other SoD routes (174 api-db tests). ADR-0129 moves back to Accepted under DL-0691.
+- Why: DL-0691 requires an independent security review for delegated security ADRs.
+- Alternatives: none.
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1236 — recordBeforeHandler is opt-in, only for routes whose database guard needs the exception row first
+- Date: 2026-12-01 · By: claude · Task: T-0289 · Category: security
+- Decision: The SoD decorator's `recordBeforeHandler` stays opt-in; today only the acknowledge route uses it. Other SoD routes keep recording after the handler.
+- Why: the acknowledgement's BEFORE INSERT guard reads the exception row, so it must exist first; changing the order for every route would be an unreviewed behaviour change.
+- Alternatives: record before the handler on every route (rejected: wider change without need).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1237 — Re-review 2 low and info items carded as T-0304
+- Date: 2026-12-01 · By: claude · Task: T-0289 · Category: security
+- Decision: LOW-1 (a replay records a second exception and a replay without one gets 403), LOW-2 (note-filter separators, Unicode digits, ISO dates) and INFO-1 (uppercase notice id) go to T-0304. INFO-2 (a user disable is not locked, same window as 0021) and INFO-3 (small-team toggling, now visible) need no change.
+- Why: none weakens the control; LOW-1 over-reports.
+- Alternatives: fix before merge (rejected: non-blocking; the review passed).
+- ADR: ADR-0129 · Status: accepted
