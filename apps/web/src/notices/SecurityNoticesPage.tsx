@@ -46,6 +46,7 @@ import {
   explainFailure,
   NOTICE_READERS,
   NOTE_MAX,
+  needsSmallTeamException,
   notePreflight,
   NOTICE_RETRIERS,
   noticeLabel,
@@ -222,12 +223,13 @@ function NotSent({ client, canAcknowledge }: { client: NoticesClient; canAcknowl
   const [done, setDone] = useState<string | null>(null);
   const acknowledge = useMutation({
     // A fresh Idempotency-Key per press (ADR-0129); the route is idempotent by state.
-    mutationFn: (v: { n: NoRecipientNotice; note: string }) =>
+    mutationFn: (v: { n: NoRecipientNotice; note: string; exceptionReason?: string }) =>
       client.acknowledge(
         v.n.kind,
         v.n.id,
         v.note,
         `security-notice-acknowledge-${crypto.randomUUID()}`,
+        v.exceptionReason ? { reason: v.exceptionReason } : undefined,
       ),
     onMutate: () => setDone(null),
     onSuccess: (n) => {
@@ -315,7 +317,13 @@ function NotSent({ client, canAcknowledge }: { client: NoticesClient; canAcknowl
                       acknowledge.reset();
                       setOpen(null);
                     }}
-                    onSubmit={(note) => acknowledge.mutate({ n, note })}
+                    onSubmit={(note, exceptionReason) =>
+                      acknowledge.mutate({
+                        n,
+                        note,
+                        ...(exceptionReason ? { exceptionReason } : {}),
+                      })
+                    }
                   />
                 ) : (
                   <>
@@ -356,9 +364,14 @@ function AcknowledgeForm({
   pending: boolean;
   error: unknown;
   onCancel: () => void;
-  onSubmit: (note: string) => void;
+  onSubmit: (note: string, exceptionReason?: string) => void;
 }) {
   const id = useId();
+  const hintId = useId();
+  const reasonId = useId();
+  const [reason, setReason] = useState('');
+  // Small-team mode: the API asks the requester for a recorded exception (T-0289 secfix).
+  const exceptionAsked = needsSmallTeamException(error);
   const ref = useRef<HTMLTextAreaElement>(null);
   const [note, setNote] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -373,15 +386,23 @@ function AcknowledgeForm({
       className="admin-form inline"
       onSubmit={(e) => {
         e.preventDefault();
-        const p = notePreflight(note);
+        const p =
+          notePreflight(note) ??
+          (exceptionAsked && reason.trim() === ''
+            ? 'Say why you are confirming your own change; it is kept as a recorded exception.'
+            : null);
         setProblem(p);
-        if (p === null) onSubmit(note.trim());
+        if (p === null) onSubmit(note.trim(), exceptionAsked ? reason.trim() : undefined);
       }}
     >
       <label htmlFor={id}>{NOTE_LABEL}</label>
+      <p id={hintId} className="muted">
+        Leave out account and phone numbers. Everyone who can see this list reads the note.
+      </p>
       <textarea
         id={id}
         ref={ref}
+        aria-describedby={hintId}
         rows={3}
         maxLength={NOTE_MAX}
         value={note}
@@ -395,6 +416,21 @@ function AcknowledgeForm({
         <p className="refusal" role="alert">
           {message}
         </p>
+      ) : null}
+      {exceptionAsked ? (
+        <>
+          <label htmlFor={reasonId}>Why are you confirming your own change?</label>
+          <textarea
+            id={reasonId}
+            rows={2}
+            maxLength={2000}
+            value={reason}
+            onChange={(e) => {
+              setReason(e.target.value);
+              setProblem(null);
+            }}
+          />
+        </>
       ) : null}
       <div>
         <button type="submit" className="primary" disabled={pending}>

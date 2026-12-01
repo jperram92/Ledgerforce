@@ -173,8 +173,14 @@ export class TenantInterceptor implements NestInterceptor {
                 savepoints ? trx.withPlugin(savepoints) : trx,
                 { userId, permissions },
                 async (scope) => {
+                  // A route whose database guard needs the SoD exception first records it here
+                  // (T-0289 secfix); the transaction rolls it back if the handler fails.
+                  const recordFirst = sod?.recordBeforeHandler === true;
+                  if (sodCheck && recordFirst)
+                    await recordSod(trx, sodCheck, requestIdOf(req) ?? null);
                   const result = await lastValueFrom(next.handle(), { defaultValue: undefined });
-                  if (sodCheck) await recordSod(trx, sodCheck, requestIdOf(req) ?? null);
+                  if (sodCheck && !recordFirst)
+                    await recordSod(trx, sodCheck, requestIdOf(req) ?? null);
                   if (!READ_METHODS.has(req.method)) await this.writeAudit(trx, req, scope.audit);
                   return result;
                 },

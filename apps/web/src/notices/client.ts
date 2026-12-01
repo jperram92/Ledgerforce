@@ -53,7 +53,13 @@ export interface NoticesClient {
   failed(): Promise<{ notices: FailedNotice[] }>;
   noRecipient(): Promise<{ notices: NoRecipientNotice[] }>;
   retry(kind: NoticeKind, id: string, key: string): Promise<FailedNotice>;
-  acknowledge(kind: NoticeKind, id: string, note: string, key: string): Promise<NoRecipientNotice>;
+  acknowledge(
+    kind: NoticeKind,
+    id: string,
+    note: string,
+    key: string,
+    sodException?: { reason: string },
+  ): Promise<NoRecipientNotice>;
 }
 
 export function createNoticesClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): NoticesClient {
@@ -82,7 +88,12 @@ export function createNoticesClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Not
     failed: () => send('GET', '/security-notices/failed'),
     noRecipient: () => send('GET', '/security-notices/no-recipient'),
     retry: (kind, id, key) => send('POST', `/security-notices/${seg(kind)}/${seg(id)}/retry`, key),
-    acknowledge: (kind, id, note, key) =>
-      send('POST', `/security-notices/${seg(kind)}/${seg(id)}/acknowledge`, key, { note }),
+    acknowledge: (kind, id, note, key, sodException) =>
+      send(
+        'POST',
+        `/security-notices/${seg(kind)}/${seg(id)}/acknowledge`,
+        key,
+        sodException ? { note, sod_exception: sodException } : { note },
+      ),
   };
 }

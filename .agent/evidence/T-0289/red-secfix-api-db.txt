@@ -1,0 +1,58 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aef9e823dc5270412
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36591
+ ❯ |api-db| apps/api/src/security-notices/security-notices-acknowledge.db.test.ts (5 tests | 2 failed) 1248ms
+     × SS-PLAT-249 refusals: key, note, role, requester, unknown, other tenant, had a recipient [T-0289] 71ms
+     × SS-PLAT-254 small-team mode: the requester, alone eligible, needs a recorded exception; then the count leaves /auth/me [T-0289] 24ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/security-notices/security-notices-acknowledge.db.test.ts > SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP > SS-PLAT-249 refusals: key, note, role, requester, unknown, other tenant, had a recipient [T-0289]
+AssertionError: expected { Object (error) } to deeply equal { error: 'sod_violation', …(2) }
+
+- Expected
++ Received
+
+  {
+-   "error": "sod_violation",
+-   "rule": "SOD_SECURITY_NOTICE_SELF_ACK",
+-   "small_team_exception_required": false,
++   "error": "security_notice_acknowledger_requested_change",
+  }
+
+ ❯ apps/api/src/security-notices/security-notices-acknowledge.db.test.ts:303:36
+    301|     // Superseded expectation (DL-1221): the refusal now comes from th…
+    302|     // other maker-checker step, with the rule and whether a small-tea…
+    303|     expect(await requester.json()).toEqual({
+       |                                    ^
+    304|       error: 'sod_violation',
+    305|       rule: 'SOD_SECURITY_NOTICE_SELF_ACK',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |api-db| apps/api/src/security-notices/security-notices-acknowledge.db.test.ts > SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP > SS-PLAT-254 small-team mode: the requester, alone eligible, needs a recorded exception; then the count leaves /auth/me [T-0289]
+AssertionError: expected 201 to be 403 // Object.is equality
+
+- Expected
++ Received
+
+- 403
++ 201
+
+ ❯ apps/api/src/security-notices/security-notices-acknowledge.db.test.ts:405:28
+    403|     const note = 'Checked the new account with our bank in branch; it …
+    404|     const without = await acknowledge(R, remittanceNotice, 'fay', note…
+    405|     expect(without.status).toBe(403);
+       |                            ^
+    406|     expect(await without.json()).toEqual({
+    407|       error: 'sod_violation',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 passed (5)
+   Start at  22:03:45
+   Duration  4.36s (transform 1.48s, setup 0ms, import 2.38s, tests 1.25s, environment 0ms)
+

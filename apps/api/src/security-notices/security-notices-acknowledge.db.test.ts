@@ -7,7 +7,9 @@
  * SS-PLAT-249 (API) — `POST /security-notices/:kind/:id/acknowledge` needs
  *   security_notices.acknowledge (Owner, Finance Admin; never a token scope) and an
  *   Idempotency-Key: 201 new, 200 replay (same person, same note), 409 a second one or a notice
- *   that had a recipient, 403 the change's requester, 400 a missing key or short note, 404 an
+ *   that had a recipient, 403 the change's requester (sod_violation SOD_SECURITY_NOTICE_SELF_ACK,
+ *   security review 1 MAJOR-1), 400 a missing key, a short note or a note holding an account or
+ *   phone number, 404 an
  *   unknown notice or another tenant's; audited; the list carries the acknowledgement; and
  *   `GET /auth/me` gives `attention.unacknowledged_no_recipient_security_notices` beside the
  *   failed count, each only when above zero.
@@ -75,13 +77,20 @@ function call(
   });
 }
 
-const acknowledge = (kind: string, id: string, who: string, note: unknown, key?: string) =>
+const acknowledge = (
+  kind: string,
+  id: string,
+  who: string,
+  note: unknown,
+  key?: string,
+  extra: Record<string, unknown> = {},
+) =>
   call(
     'POST',
     `/security-notices/${kind}/${id}/acknowledge`,
     who,
     key === undefined ? {} : { 'idempotency-key': key },
-    { note },
+    { note, ...extra },
   );
 
 async function addPerson(who: string): Promise<void> {
@@ -289,9 +298,28 @@ describe('SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP
     }
     const requester = await acknowledge(R, remittanceNotice, 'fay', PHONED, 'k-fay');
     expect(requester.status).toBe(403);
-    expect(await requester.json()).toMatchObject({
-      error: 'security_notice_acknowledger_requested_change',
+    // Superseded expectation (DL-1221): the refusal now comes from the SoD engine, as for every
+    // other maker-checker step, with the rule and whether a small-team exception could allow it.
+    expect(await requester.json()).toEqual({
+      error: 'sod_violation',
+      rule: 'SOD_SECURITY_NOTICE_SELF_ACK',
+      small_team_exception_required: false,
     });
+    const denials = await f.admin.query<{ after: Record<string, unknown> }>(
+      `SELECT after FROM audit.audit_log
+        WHERE action = 'sod_violation' AND entity_type = 'security_notice' AND entity_id = $1`,
+      [remittanceNotice],
+    );
+    expect(denials.rows.map((r) => r.after['rule'])).toEqual(['SOD_SECURITY_NOTICE_SELF_ACK']);
+    const digits = await acknowledge(
+      S,
+      supplierNotice,
+      'owner',
+      'Called Jo, confirmed account 12345678 is theirs.',
+      'k-digits',
+    );
+    expect(digits.status).toBe(400);
+    expect(await digits.json()).toMatchObject({ error: 'note_contains_number' });
     expect((await acknowledge(S, randomUUID(), 'owner', PHONED, 'k-unknown')).status).toBe(404);
     expect((await acknowledge('nonsense', supplierNotice, 'owner', PHONED, 'k-kind')).status).toBe(
       404,
@@ -358,19 +386,49 @@ describe('SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP
     });
   });
 
-  it('SS-PLAT-249 once every notice is acknowledged the count leaves /auth/me [T-0289]', async () => {
-    const r = await acknowledge(
-      'remittance_account_changed',
-      remittanceNotice,
-      'fa',
-      'Checked the new account with our bank in branch; it is ours.',
-      'k-fa',
+  it('SS-PLAT-254 small-team mode: the requester, alone eligible, needs a recorded exception; then the count leaves /auth/me [T-0289]', async () => {
+    const R = 'remittance_account_changed';
+    await f.admin.query(
+      `INSERT INTO app.sod_settings (tenant_id, small_team_mode, set_by, reason)
+       VALUES ($1, true, $2, 'Only Fay looks after the books now')`,
+      [TENANT, idOf('owner')],
     );
+    // Fay is now the only one who may acknowledge (the Owner and the other Finance Admin left).
+    await f.admin.query(
+      `UPDATE app.user_role SET revoked_at = clock_timestamp(), revoked_by = $2,
+              revoke_reason = 'Left the business'
+        WHERE tenant_id = $1 AND user_id = ANY($3::uuid[])`,
+      [TENANT, idOf('owner'), [idOf('owner'), idOf('fa')]],
+    );
+    const note = 'Checked the new account with our bank in branch; it is ours.';
+    const without = await acknowledge(R, remittanceNotice, 'fay', note, 'k-st-1');
+    expect(without.status).toBe(403);
+    expect(await without.json()).toEqual({
+      error: 'sod_violation',
+      rule: 'SOD_SECURITY_NOTICE_SELF_ACK',
+      small_team_exception_required: true,
+    });
+    const r = await acknowledge(R, remittanceNotice, 'fay', note, 'k-st-2', {
+      sod_exception: { reason: 'Only I am left; I checked it with the bank in person.' },
+    });
     expect(r.status).toBe(201);
-    expect(await me('fa')).toEqual({
+    expect(await r.json()).toMatchObject({ acknowledgement: { by: 'fay', note } });
+    const ex = await f.admin.query<{ rule: string; step: string; actor_user_id: string }>(
+      `SELECT rule, step, actor_user_id FROM app.sod_exception
+        WHERE tenant_id = $1 AND subject_type = 'security_notice' AND subject_id = $2`,
+      [TENANT, remittanceNotice],
+    );
+    expect(ex.rows).toEqual([
+      {
+        rule: 'SOD_SECURITY_NOTICE_SELF_ACK',
+        step: 'security_notice.acknowledge',
+        actor_user_id: idOf('fay'),
+      },
+    ]);
+    expect(await me('fay')).toEqual({
       tenant_id: TENANT,
-      user_id: idOf('fa'),
-      display_name: 'fa',
+      user_id: idOf('fay'),
+      display_name: 'fay',
       attention: { failed_security_notices: 3 },
     });
   });

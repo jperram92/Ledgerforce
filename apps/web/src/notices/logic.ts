@@ -11,6 +11,10 @@ export const NOTICE_READERS = 'Only the Owner, a Finance Admin or an Auditor';
 export const NOTICE_RETRIERS = 'Only the Owner or a Finance Admin';
 export const NOTE_MIN = 10;
 export const NOTE_MAX = 1000;
+/** 6 or more digits, alone or split by single spaces or hyphens (the API refuses them too). */
+const NOTE_NUMBER = /[0-9](?:[ -]?[0-9]){5,}/;
+const NOTE_NUMBER_TEXT =
+  'Leave out account and phone numbers: say how you checked, for example "phoned the number on file".';
 
 /** One line saying which change the notice reports. Account numbers: last 3 digits only. */
 export function noticeLabel(n: Pick<FailedNotice, 'kind' | 'context' | 'account_last3'>): string {
@@ -96,6 +100,7 @@ export function notePreflight(note: string): string | null {
   if (n < NOTE_MIN)
     return `Say how you confirmed the change, in at least ${String(NOTE_MIN)} characters.`;
   if (n > NOTE_MAX) return `Keep it to ${String(NOTE_MAX)} characters.`;
+  if (NOTE_NUMBER.test(note)) return NOTE_NUMBER_TEXT;
   return null;
 }
 
@@ -103,6 +108,13 @@ export function notePreflight(note: string): string | null {
 export function acknowledgeMessageFor(error: unknown): string {
   if (error instanceof AdminApiError) {
     switch (error.code) {
+      case 'sod_violation':
+        if (error.body['rule'] !== 'SOD_SECURITY_NOTICE_SELF_ACK') break;
+        return needsSmallTeamException(error)
+          ? 'You asked for this change and nobody else can confirm it. Small-team mode lets you go ahead as a recorded exception: say why below. It will be on the weekly review of control exceptions.'
+          : 'You asked for this change, so someone else must confirm it and record how.';
+      case 'note_contains_number':
+        return NOTE_NUMBER_TEXT;
       case 'security_notice_acknowledger_requested_change':
         return 'You asked for this change, so someone else must confirm it and record how.';
       case 'security_notice_already_acknowledged':
@@ -119,4 +131,13 @@ export function acknowledgeMessageFor(error: unknown): string {
 /** Who confirmed the change and when, in words. */
 export function acknowledgementLine(a: Acknowledgement): string {
   return `Confirmed by ${a.by} on ${timeLabel(a.at)}`;
+}
+
+/** The API refused the requester but small-team mode allows a recorded exception (T-0289). */
+export function needsSmallTeamException(error: unknown): boolean {
+  return (
+    error instanceof AdminApiError &&
+    error.code === 'sod_violation' &&
+    error.body['small_team_exception_required'] === true
+  );
 }

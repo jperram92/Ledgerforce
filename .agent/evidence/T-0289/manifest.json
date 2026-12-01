@@ -280,6 +280,159 @@
       "provider": "unknown",
       "timestamp": "2026-11-30T21:49:05.720Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261201-080726-SS-PLAT-250-alert-both-counts-owner-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:26.726Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261201-080727-SS-PLAT-250-acknowledge-form-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:27.770Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261201-080728-SS-PLAT-250-acknowledged-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:28.652Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261201-080730-SS-PLAT-250-alert-both-counts-owner-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:30.759Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261201-080731-SS-PLAT-250-acknowledge-form-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:31.658Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261201-080732-SS-PLAT-250-acknowledged-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:32.528Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261201-080734-SS-PLAT-250-alert-unacknowledged-only-auditor-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: only unacknowledged notices; the Auditor sees the record without the action [T-0289]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:34.361Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261201-080735-SS-PLAT-250-acknowledged-auditor-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: only unacknowledged notices; the Auditor sees the record without the action [T-0289]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:35.105Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261201-080737-SS-PLAT-250-acknowledge-refused-requester-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: a short note and a refusal are explained in words [T-0289]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:37.330Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-254",
+      "file": ".agent/evidence/T-0289/20261201-080739-SS-PLAT-254-requester-refused-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-254 the requester of a change and small-team exceptions (security review 1) › SS-PLAT-254: a numbered note is caught; the requester is refused, then records a small-team exception [T-0289]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:39.620Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-254",
+      "file": ".agent/evidence/T-0289/20261201-080740-SS-PLAT-254-small-team-exception-reason-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-254 the requester of a change and small-team exceptions (security review 1) › SS-PLAT-254: a numbered note is caught; the requester is refused, then records a small-team exception [T-0289]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:40.337Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-254",
+      "file": ".agent/evidence/T-0289/20261201-080741-SS-PLAT-254-small-team-exception-recorded-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-254 the requester of a change and small-team exceptions (security review 1) › SS-PLAT-254: a numbered note is caught; the requester is refused, then records a small-team exception [T-0289]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:41.038Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-248",
+      "file": ".agent/evidence/T-0289/20261201-080752-tests-db.json",
+      "test": "11 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 before any acknowledgement: three unacknowledged, two failed, nothing on the list [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 the Owner acknowledges with who, when and how; the list carries it; the count drops [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 a replay adds nothing; a different second acknowledgement is refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 a short note, a failed notice, an unknown notice and an Accountant are refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 the database refuses a direct insert by someone without the role, and forces the time [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-254 the requester is refused, also in small-team mode without a recorded exception [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-254 in small-team mode, with the exception recorded first, it is accepted and on the weekly review [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-255 a revoked Finance Admin role and a disabled user are refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-255 a note with an account or phone number (6 or more digits) is refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 acknowledgements are never updated or deleted [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 another tenant sees, counts and acknowledges nothing of this tenant [T-0289]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:52.873Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-254",
+      "file": ".agent/evidence/T-0289/20261201-080752-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-254 the requester is refused, also in small-team mode without a recorded exception [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-254 in small-team mode, with the exception recorded first, it is accepted and on the weekly review [T-0289]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:52.873Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-255",
+      "file": ".agent/evidence/T-0289/20261201-080752-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-255 a revoked Finance Admin role and a disabled user are refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-255 a note with an account or phone number (6 or more digits) is refused [T-0289]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:52.873Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-249",
+      "file": ".agent/evidence/T-0289/20261201-080758-tests-api-db.json",
+      "test": "5 test(s): apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP › SS-PLAT-249 /auth/me counts failed and unacknowledged notices separately for readers only [T-0289] | apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP › SS-PLAT-249 the permission is known and never a token scope [T-0289] | apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP › SS-PLAT-249 refusals: key, note, role, requester, unknown, other tenant, had a recipient [T-0289] | apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP › SS-PLAT-249 201 records it, a replay answers 200, a different second one 409; audited; listed [T-0289] | apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP › SS-PLAT-254 small-team mode: the requester, alone eligible, needs a recorded exception; then the count leaves /auth/me [T-0289]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:58.388Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-254",
+      "file": ".agent/evidence/T-0289/20261201-080758-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP › SS-PLAT-254 small-team mode: the requester, alone eligible, needs a recorded exception; then the count leaves /auth/me [T-0289]",
+      "commit": "11a180cdaa4d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-01T08:07:58.388Z",
+      "result": "passed"
     }
   ]
 }

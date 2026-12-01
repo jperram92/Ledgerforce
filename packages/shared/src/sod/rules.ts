@@ -28,6 +28,10 @@ export const SOD_SUBJECT_STEPS = {
   remittance_change: ['request', 'approve'],
   // T-0189 / ADR-0091 (migration 0077): resend of a Stripe refund, two people.
   refund_resend: ['request', 'confirm'],
+  // T-0289 / ADR-0129 (security review 1; migration 0096): acknowledging a no-recipient security
+  // notice. `create` is the requester of the change the notice reports, which the route reports
+  // as the notice's creator (ADR-0073 mechanism); it is never recorded as an action.
+  security_notice: ['create', 'acknowledge'],
 } as const;
 
 export type SodSubjectType = keyof typeof SOD_SUBJECT_STEPS;
@@ -104,7 +108,8 @@ export type SodRuleId =
   | 'SOD_INVOICE_SELF_APPROVAL'
   | 'SOD_REFUND_SELF_APPROVAL'
   | 'SOD_REMITTANCE_SELF_APPROVAL'
-  | 'SOD_REFUND_RESEND_SELF_CONFIRM';
+  | 'SOD_REFUND_RESEND_SELF_CONFIRM'
+  | 'SOD_SECURITY_NOTICE_SELF_ACK';
 
 export interface SodRule {
   /** Also the error code returned to the client and written to the audit log. */
@@ -263,6 +268,16 @@ export const SOD_RULES: readonly SodRule[] = Object.freeze([
     conflictsWith: ['refund_resend.request'],
     condition: { kind: 'always' },
     smallTeamException: false,
+  }),
+  rule({
+    id: 'SOD_SECURITY_NOTICE_SELF_ACK',
+    designRef: '§6.5 rule 2 (fallback check); ADR-0129, RQ-0211, security review 1 of T-0289',
+    description:
+      'A security notice nobody could receive: whoever asked for the bank-detail or remittance change cannot record that it was confirmed. Small-team mode allows it only as a recorded exception.',
+    step: 'security_notice.acknowledge',
+    conflictsWith: ['security_notice.create'],
+    condition: { kind: 'always' },
+    smallTeamException: true,
   }),
 ]);
 

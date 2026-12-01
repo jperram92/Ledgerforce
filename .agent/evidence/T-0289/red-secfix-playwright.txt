@@ -1,0 +1,35 @@
+
+Running 1 test using 1 worker
+
+  ✘  1 [chromium] › tests/e2e/web/security-notices.spec.ts:738:3 › SS-PLAT-254 the requester of a change and small-team exceptions (security review 1) › SS-PLAT-254: a numbered note is caught; the requester is refused, then records a small-team exception [T-0289] (6.1s)
+
+
+  1) [chromium] › tests/e2e/web/security-notices.spec.ts:738:3 › SS-PLAT-254 the requester of a change and small-team exceptions (security review 1) › SS-PLAT-254: a numbered note is caught; the requester is refused, then records a small-team exception [T-0289] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('Leave out account and phone numbers.')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('Leave out account and phone numbers.') with timeout 5000ms
+      - waiting for getByText('Leave out account and phone numbers.')
+
+
+      749 |       .click();
+      750 |     const note = page.getByRole('textbox', { name: 'How did you confirm the change?' });
+    > 751 |     await expect(page.getByText('Leave out account and phone numbers.')).toBeVisible();
+          |                                                                          ^
+      752 |     await note.fill('Called the bank, account 12345678 is ours.');
+      753 |     await page.getByRole('button', { name: 'Acknowledge' }).click();
+      754 |     await expect(page.getByRole('alert')).toContainText('Leave out account and phone numbers');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-aef9e823dc5270412/tests/e2e/web/security-notices.spec.ts:751:74
+
+    Error Context: test-results/web-security-notices-SS-PL-2ab46-mall-team-exception-T-0289--chromium/error-context.md
+
+    Error Context: test-results/web-security-notices-SS-PL-2ab46-mall-team-exception-T-0289--chromium/error-context.md
+
+  1 failed
+    [chromium] › tests/e2e/web/security-notices.spec.ts:738:3 › SS-PLAT-254 the requester of a change and small-team exceptions (security review 1) › SS-PLAT-254: a numbered note is caught; the requester is refused, then records a small-team exception [T-0289] 

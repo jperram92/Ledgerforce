@@ -5926,3 +5926,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: on cash it is silently ignored; a mid-quarter change mixes presentations in one BAS.
 - Alternatives: allow and warn (rejected: silent mixing is hard to audit).
 - ADR: ADR-0124 · Status: accepted
+
+### DL-1214 — Security review 1 of ADR-0129 (acknowledging no-recipient notices) fails on one major finding
+- Date: 2026-11-30 · By: claude (security-reviewer) · Task: T-0289 · Category: security
+- Decision: The independent security review required by DL-0691 found no blocker, one major finding (MAJOR-1: a requester's self-acknowledgement in small-team mode left no SoD exception) and four minor ones (`.agent/evidence/T-0289/security-review-1.md`). ADR-0129 goes back to Proposed until re-review 2 passes, and T-0289 is not done before then.
+- Why: design §6.5 requires small-team exceptions to be visible on the weekly review report. RQ-0211 S3 cites 0071's rule, which needs the exception row, and the 0094 guard did not require it.
+- Alternatives: accept with a condition (rejected by the lead: fix first).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1221 — The requester's own acknowledgement needs SoD rule SOD_SECURITY_NOTICE_SELF_ACK and a recorded exception; the test expectation is superseded
+- Date: 2026-12-01 · By: claude · Task: T-0289 · Category: security
+- Decision: Option (a) of the review. New SoD subject `security_notice` (steps `create` and `acknowledge`; `create` is the change's requester, reported by the route as the notice's creator, ADR-0073) and rule `SOD_SECURITY_NOTICE_SELF_ACK` (always; small-team exception allowed). The acknowledge route declares `@SoD(..., { recordBeforeHandler: true })`: the interceptor writes the exception and the step before the handler, in the same transaction. Migration 0096 (local number) replaces the guard so the requester also needs `small_team_mode` AND the matching `app.sod_exception`. Superseded test expectations: `security-notice-acknowledgement.db.test.ts` ("refused, unless small-team mode is on", which accepted small-team mode alone) is now SS-PLAT-254, which refuses without the exception and accepts with it, and checks that it is on `app.sod_exception_report`. The API requester refusal is now 403 `sod_violation` with the rule (was `security_notice_acknowledger_requested_change`). The last API test now has the requester acknowledge in small-team mode with an exception, keeping its "count leaves /auth/me" assertion. Nothing is weakened.
+- Why: design §6.5 "weakened visibly, never silently"; parity with 0025/0071. The engine needs the exception to exist before the insert because the guard is BEFORE INSERT (no deferred trigger needed).
+- Alternatives: no small-team exception (option b, as SOD_REFUND_RESEND_SELF_CONFIRM). Rejected: a sole administrator's own change would then alert for ever. The controller writing the exception itself was rejected because SoD stays in the interceptor (apps/api AGENTS.md).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1222 — Acknowledgement notes may not hold account or phone numbers; the note stays in the audit log
+- Date: 2026-12-01 · By: claude · Task: T-0289 · Category: security
+- Decision: MINOR-1. Notes with 6 or more digits (alone or split by single spaces or hyphens) are refused by the database guard (0096), the module (`NOTE_HAS_NUMBER`, 400 `note_contains_number`) and the screen, which says "Leave out account and phone numbers". The note stays in the audit `after`. MINOR-2: tests for a revoked Finance Admin role and a disabled user (SS-PLAT-255). MINOR-3: the role grant is read `FOR SHARE OF r`. Info item: tenant predicate on the visibility join.
+- Why: the note is shown to every list reader (Auditor, tokens with security_notices.read), while account numbers elsewhere are masked to 3 digits. Precedent keeps free-text reasons in the audit (remittance `reason`, `sod_exception.reason`), and dropping the note from the audit would not protect the list.
+- Alternatives: mask digits server-side (rejected: silently changes what a person wrote); drop the note from the audit only (rejected: does not fix the list).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1223 — Acknowledging stays without step-up; owner-controlled second users are noted, not fixed here
+- Date: 2026-12-01 · By: claude · Task: T-0289 · Category: security
+- Decision: Confirm ADR-0129 option 3 (no step-up), as the review agrees. MINOR-4 (an Owner can get around any SoD rule with a second user they control) is recorded in ADR-0129 with no code change.
+- Why: the changes it follows are already step-up; the requester ≠ acknowledger rule is the control. MINOR-4 is general to every SoD rule. Invites and grants are audited and are not token scopes.
+- Alternatives: put recent invites and role grants on the weekly review (a separate product decision, outside T-0289).
+- ADR: ADR-0129 · Status: accepted

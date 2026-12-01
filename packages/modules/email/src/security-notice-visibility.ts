@@ -57,7 +57,7 @@ export async function listNoRecipientSecurityNotices(
 ): Promise<NoRecipientSecurityNotice[]> {
   const { rows } = await sql<Row>`
     WITH n AS (
-    SELECT 'remittance_account_changed'::text AS kind, n.id, n.created_at, n.change_id,
+    SELECT 'remittance_account_changed'::text AS kind, n.tenant_id, n.id, n.created_at, n.change_id,
            coalesce(n.payload->>'company_name', co.legal_name, co.name) AS context,
            n.payload->'account'->>'account_number' AS account_number,
            NULL::text AS salesforce_account_url
@@ -65,7 +65,7 @@ export async function listNoRecipientSecurityNotices(
       JOIN app.company co ON co.tenant_id = n.tenant_id AND co.id = n.company_id
      WHERE n.status = 'no_recipient'
     UNION ALL
-    SELECT 'bank_details_changed'::text, n.id, n.created_at, n.change_id, p.legal_name,
+    SELECT 'bank_details_changed'::text, n.tenant_id, n.id, n.created_at, n.change_id, p.legal_name,
            n.payload->'new_account'->>'account_number',
            sc.instance_url || '/' || p.salesforce_account_id
       FROM app.bank_detail_change_notice n
@@ -80,8 +80,9 @@ export async function listNoRecipientSecurityNotices(
            a.acknowledged_at AS ack_at, a.note AS ack_note
       FROM n
       LEFT JOIN app.security_notice_acknowledgement a
-             ON (n.kind = 'remittance_account_changed' AND a.remittance_notice_id = n.id)
-             OR (n.kind = 'bank_details_changed' AND a.bank_detail_notice_id = n.id)
+             ON a.tenant_id = n.tenant_id
+            AND ((n.kind = 'remittance_account_changed' AND a.remittance_notice_id = n.id)
+              OR (n.kind = 'bank_details_changed' AND a.bank_detail_notice_id = n.id))
       LEFT JOIN app.app_user u ON u.tenant_id = a.tenant_id AND u.id = a.acknowledged_by
      ORDER BY n.created_at DESC, n.id DESC`.execute(trx);
   return rows.map((r) => ({

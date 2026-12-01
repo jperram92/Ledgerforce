@@ -11,6 +11,11 @@
  *   refused (the requester is allowed in small-team mode); UPDATE and DELETE are refused;
  *   `listNoRecipientSecurityNotices` carries the acknowledgement; and
  *   `countUnacknowledgedNoRecipientSecurityNotices` counts what is left, per tenant.
+ * SS-PLAT-254 (db, security review 1 MAJOR-1) — the requester needs small-team mode AND a recorded
+ *   SoD exception (SOD_SECURITY_NOTICE_SELF_ACK) for that notice; it then shows on the weekly
+ *   SoD exception report.
+ * SS-PLAT-255 (db, MINOR-1/2) — a revoked role or a disabled user is refused; a note holding 6 or
+ *   more digits (an account or phone number) is refused.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { approveRemittanceAccountChange, requestRemittanceAccountChange } from '@ledgerforce/ar';
@@ -297,7 +302,10 @@ describe('SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-
     ).rejects.toMatchObject({ code: '23514' });
   });
 
-  it('SS-PLAT-248 the requester of the change is refused, unless small-team mode is on [T-0289]', async () => {
+  // Superseded expectation (security review 1, MAJOR-1; DL-1221): small-team mode alone used to be
+  // enough. Now the requester needs small-team mode AND a recorded SoD exception for this notice,
+  // so the act appears on the weekly SoD exception report (design §6.5, as 0025/0071).
+  it('SS-PLAT-254 the requester is refused, also in small-team mode without a recorded exception [T-0289]', async () => {
     expect(await refusal(ack(remittanceNotice, fay, PHONED, 'remittance_account_changed'))).toBe(
       'REQUESTER',
     );
@@ -306,15 +314,120 @@ describe('SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-
        VALUES ($1, true, $2, 'Two people run the business')`,
       [TENANT, owner],
     );
-    const r = await ack(
-      remittanceNotice,
-      fay,
-      'Checked the new account with the bank in branch; it is ours.',
-      'remittance_account_changed',
-    );
+    expect(
+      await refusal(
+        ack(
+          remittanceNotice,
+          fay,
+          'Checked the new account with the bank in branch; it is ours.',
+          'remittance_account_changed',
+        ),
+      ),
+    ).toBe('REQUESTER');
+    // An exception for another rule, subject or person does not count either.
+    expect(
+      await refusal(
+        f.inTenant(async (trx) => {
+          await sql`INSERT INTO app.sod_exception (rule, subject_type, subject_id, step,
+                                                   actor_user_id, kind, reason)
+                    VALUES ('SOD_SECURITY_NOTICE_SELF_ACK', 'security_notice', ${lonelyNotice2},
+                            'security_notice.acknowledge', ${fay}, 'recorded_exception',
+                            'Only two of us; I phoned the bank myself.')`.execute(trx);
+          return acknowledgeSecurityNotice(trx, {
+            kind: 'remittance_account_changed',
+            noticeId: remittanceNotice,
+            acknowledgedBy: fay,
+            note: 'Checked the new account with the bank in branch; it is ours.',
+          });
+        }),
+      ),
+    ).toBe('REQUESTER');
+    expect(await f.inTenant((trx) => countUnacknowledgedNoRecipientSecurityNotices(trx))).toBe(2);
+  });
+
+  it('SS-PLAT-254 in small-team mode, with the exception recorded first, it is accepted and on the weekly review [T-0289]', async () => {
+    const r = await f.inTenant(async (trx) => {
+      await sql`INSERT INTO app.sod_exception (rule, subject_type, subject_id, step, actor_user_id,
+                                               kind, reason)
+                VALUES ('SOD_SECURITY_NOTICE_SELF_ACK', 'security_notice', ${remittanceNotice},
+                        'security_notice.acknowledge', ${fay}, 'recorded_exception',
+                        'Only two of us; I phoned the bank myself.')`.execute(trx);
+      return acknowledgeSecurityNotice(trx, {
+        kind: 'remittance_account_changed',
+        noticeId: remittanceNotice,
+        acknowledgedBy: fay,
+        note: 'Checked the new account with the bank in branch; it is ours.',
+      });
+    });
     expect(r.created).toBe(true);
     expect(r.acknowledgement.byName).toBe('Fay Finance');
     expect(await f.inTenant((trx) => countUnacknowledgedNoRecipientSecurityNotices(trx))).toBe(1);
+    const report = await f.inTenant((trx) =>
+      sql<{ rule: string; subject_id: string; actor_user_id: string; acknowledged: boolean }>`
+        SELECT rule, subject_id, actor_user_id, acknowledged
+          FROM app.sod_exception_report(
+                 (date_trunc('week', (clock_timestamp() AT TIME ZONE app.sod_report_timezone())))::date)`
+        .execute(trx)
+        .then((x) => x.rows),
+    );
+    expect(report).toContainEqual({
+      rule: 'SOD_SECURITY_NOTICE_SELF_ACK',
+      subject_id: remittanceNotice,
+      actor_user_id: fay,
+      acknowledged: false,
+    });
+    const { rows } = await f.admin.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM audit.audit_log
+        WHERE tenant_id = $1 AND action = 'sod.exception_recorded' AND entity_id = $2`,
+      [TENANT, remittanceNotice],
+    );
+    expect(rows[0]?.n).toBe(1);
+  });
+
+  it('SS-PLAT-255 a revoked Finance Admin role and a disabled user are refused [T-0289]', async () => {
+    let revoked = '';
+    let disabled = '';
+    await f.inTenant(async (trx) => {
+      revoked = await person(trx, 'Rex Revoked', 'finance_admin');
+      disabled = await person(trx, 'Dee Disabled', 'finance_admin');
+    });
+    await f.admin.query(
+      `UPDATE app.user_role SET revoked_at = clock_timestamp(), revoked_by = $3,
+              revoke_reason = 'Left the business'
+        WHERE tenant_id = $1 AND user_id = $2`,
+      [TENANT, revoked, owner],
+    );
+    await f.admin.query(
+      `UPDATE app.app_user SET status = 'disabled' WHERE tenant_id = $1 AND id = $2`,
+      [TENANT, disabled],
+    );
+    expect(await refusal(ack(lonelyNotice2, revoked, PHONED))).toBe('NOT_ALLOWED');
+    expect(await refusal(ack(lonelyNotice2, disabled, PHONED))).toBe('NOT_ALLOWED');
+  });
+
+  it('SS-PLAT-255 a note with an account or phone number (6 or more digits) is refused [T-0289]', async () => {
+    for (const note of [
+      'Called Jo, confirmed account 12345678 is theirs.',
+      'Phoned 0412 345 678 and they confirmed it.',
+      'BSB 062-000 confirmed by phone with Jo.',
+    ]) {
+      expect(await refusal(ack(lonelyNotice2, owner, note)), note).toBe('NOTE_HAS_NUMBER');
+      await expect(
+        f.inTenant((trx) =>
+          sql`INSERT INTO app.security_notice_acknowledgement
+                (notice_kind, bank_detail_notice_id, note, acknowledged_by)
+              VALUES ('bank_details_changed', ${lonelyNotice2}, ${note}, ${owner})`.execute(trx),
+        ),
+        note,
+      ).rejects.toMatchObject({ code: '23514' });
+    }
+    // Dates and short numbers are fine.
+    const ok = await ack(
+      lonelyNotice2,
+      owner,
+      'Phoned on 30/11/2026 at 2:15 pm; ext 204 confirmed.',
+    );
+    expect(ok.created).toBe(true);
   });
 
   it('SS-PLAT-248 acknowledgements are never updated or deleted [T-0289]', async () => {
@@ -330,7 +443,7 @@ describe('SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-
       `SELECT count(*)::int AS n FROM app.security_notice_acknowledgement WHERE tenant_id = $1`,
       [TENANT],
     );
-    expect(rows[0]?.n).toBe(2);
+    expect(rows[0]?.n).toBe(3);
   });
 
   it('SS-PLAT-248 another tenant sees, counts and acknowledges nothing of this tenant [T-0289]', async () => {

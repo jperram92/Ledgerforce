@@ -23,8 +23,10 @@ import {
   type NoRecipientSecurityNotice,
 } from '@ledgerforce/email';
 import type { Response } from 'express';
+import { sql } from 'kysely';
 import { Authz } from '../authz/authz.ts';
 import { RequirePermission } from '../authz/permission.decorator.ts';
+import { SoD, type SubjectFrom } from '../sod/sod.decorator.ts';
 import { requireKey } from '../settings/settings-common.ts';
 import { AuditTrail, TenantTx } from '../tenancy/tenant-tx.ts';
 
@@ -89,6 +91,34 @@ const noRecipientView = (n: NoRecipientSecurityNotice): NoRecipientView => ({
 
 const notFound = (): NotFoundException => new NotFoundException({ error: 'not_found' });
 
+/**
+ * The SoD subject of an acknowledgement (security review 1 of T-0289, SOD_SECURITY_NOTICE_SELF_ACK):
+ * the notice, with the requester of the change it reports as its creator (ADR-0073 mechanism),
+ * read under RLS in the request transaction. An unknown notice has no creator; the handler then
+ * answers 404.
+ */
+const noticeSubject: SubjectFrom = async (req, trx) => {
+  const param = (k: string): string => {
+    const v: unknown = req.params[k];
+    return typeof v === 'string' ? v : '';
+  };
+  const kind = param('kind');
+  const id = param('id');
+  // Not a notice address: no creator, nothing to conflict with; the handler answers 404.
+  if (!isSecurityNoticeKind(kind) || !UUID.test(id)) return { id: 'not-a-notice', createdBy: null };
+  const { rows } =
+    kind === 'remittance_account_changed'
+      ? await sql<{ requested_by: string }>`
+          SELECT c.requested_by FROM app.remittance_account_notice n
+            JOIN app.remittance_account_change c ON c.tenant_id = n.tenant_id AND c.id = n.change_id
+           WHERE n.id = ${id}`.execute(trx)
+      : await sql<{ requested_by: string }>`
+          SELECT c.requested_by FROM app.bank_detail_change_notice n
+            JOIN app.bank_detail_change c ON c.tenant_id = n.tenant_id AND c.id = n.change_id
+           WHERE n.id = ${id}`.execute(trx);
+  return { id: id.toLowerCase(), createdBy: rows[0]?.requested_by ?? null };
+};
+
 /** A refused acknowledgement as an HTTP answer (ADR-0129). */
 const ackRefusal = (e: unknown): never => {
   if (e instanceof SecurityNoticeAcknowledgeRefused) {
@@ -97,6 +127,8 @@ const ackRefusal = (e: unknown): never => {
         throw notFound();
       case 'INVALID_NOTE':
         throw new BadRequestException({ error: 'invalid_note' });
+      case 'NOTE_HAS_NUMBER':
+        throw new BadRequestException({ error: 'note_contains_number' });
       case 'NOT_NO_RECIPIENT':
         throw new ConflictException({ error: 'security_notice_not_no_recipient' });
       case 'ALREADY_ACKNOWLEDGED':
@@ -185,6 +217,10 @@ export class SecurityNoticesController {
 
   @Post(':kind/:id/acknowledge')
   @RequirePermission('security_notices.acknowledge')
+  // The requester of the change is refused (403 sod_violation), except as a small-team exception
+  // with `sod_exception: {reason}`; the exception is recorded before the insert, whose database
+  // guard requires it (migration 0096), so it appears on the weekly SoD exception report.
+  @SoD('security_notice.acknowledge', noticeSubject, { recordBeforeHandler: true })
   async acknowledge(
     @Headers('idempotency-key') key: string | undefined,
     @Param('kind') kind: string,
