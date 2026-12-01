@@ -106,6 +106,8 @@ services:
     environment:
       LF_DB_HOST: postgres
       LF_DB_NAME: ledgerforce
+      # Names every connection so the install smoke test can check each service's role (DL-1240).
+      PGAPPNAME: lf-setup
       LF_MIGRATOR_DB_PASSWORD_FILE: /run/secrets/lf_migrator_password
       LF_APP_DB_PASSWORD_FILE: /run/secrets/lf_app_password
       LF_PUBLIC_URL: ${LF_PUBLIC_URL}
@@ -133,6 +135,8 @@ services:
       PORT: '3000'
       LF_DB_HOST: postgres
       LF_DB_NAME: ledgerforce
+      # Names every connection so the install smoke test can check each service's role (DL-1240).
+      PGAPPNAME: lf-api
       LF_APP_DB_PASSWORD_FILE: /run/secrets/lf_app_password
       LF_PUBLIC_URL: ${LF_PUBLIC_URL}
       LF_OIDC_ISSUER: ${LF_PUBLIC_URL}/realms/ledgerforce
@@ -163,6 +167,8 @@ services:
     environment:
       LF_DB_HOST: postgres
       LF_DB_NAME: ledgerforce
+      # Names every connection so the install smoke test can check each service's role (DL-1240).
+      PGAPPNAME: lf-worker
       LF_APP_DB_PASSWORD_FILE: /run/secrets/lf_app_password
     secrets: [lf_app_password]
     depends_on:
@@ -190,6 +196,8 @@ services:
     environment:
       LF_DB_HOST: postgres
       LF_DB_NAME: ledgerforce
+      # Names every connection so the install smoke test can check each service's role (DL-1240).
+      PGAPPNAME: lf-scheduler
       LF_MIGRATOR_DB_PASSWORD_FILE: /run/secrets/lf_migrator_password
     secrets: [lf_migrator_password]
     depends_on:
@@ -221,6 +229,8 @@ services:
     environment:
       LF_DB_HOST: postgres
       LF_DB_NAME: ledgerforce
+      # Names every connection so the install smoke test can check each service's role (DL-1240).
+      PGAPPNAME: lf-backup
       LF_BACKUP_DB_USER: lf_backup
       LF_BACKUP_DB_PASSWORD_FILE: /run/secrets/lf_backup_password
       LF_KMS_PROVIDER: local
