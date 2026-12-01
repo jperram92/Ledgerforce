@@ -72,6 +72,8 @@ const RULES: Record<SodRuleId, string> = {
   SOD_REMITTANCE_SELF_APPROVAL:
     'Approved a change to the bank account on invoices that they had asked for',
   SOD_REFUND_RESEND_SELF_CONFIRM: 'Confirmed sending a card refund again that they had asked for',
+  SOD_SECURITY_NOTICE_SELF_ACK:
+    'Recorded how a bank account change they had asked for was confirmed, when its security notice could not be sent',
 };
 
 export function ruleText(rule: string): string {

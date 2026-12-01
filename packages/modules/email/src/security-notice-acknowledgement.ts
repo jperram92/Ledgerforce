@@ -6,8 +6,11 @@
  * or Finance Admin records how in app.security_notice_acknowledgement (migration 0094): one per
  * notice, append-only, with who and when from the database. The database refuses a notice that
  * had a recipient, someone who is not an active Owner or Finance Admin, and the person who asked
- * for the change (unless small-team mode is on); those refusals arrive here as 23514 with a named
- * constraint and are turned into `SecurityNoticeAcknowledgeRefused`.
+ * for the change (unless small-team mode is on AND an SoD exception SOD_SECURITY_NOTICE_SELF_ACK
+ * for this notice and person is already recorded: migration 0095, security review 1 of T-0289);
+ * those refusals arrive here as 23514 with a named constraint and are turned into
+ * `SecurityNoticeAcknowledgeRefused`. A note may not hold an account or phone number (6 or more
+ * digits, alone or split by single spaces or hyphens): it is shown to every reader of the list.
  * Runs as lf_app inside the caller's tenant transaction (RLS).
  */
 import type { Database } from '@ledgerforce/db';
@@ -18,6 +21,8 @@ type Trx = Transaction<Database>;
 
 export const ACKNOWLEDGEMENT_NOTE_MIN = 10;
 export const ACKNOWLEDGEMENT_NOTE_MAX = 1000;
+/** 6 or more digits, alone or split by single spaces or hyphens (mirrors migration 0095). */
+export const ACKNOWLEDGEMENT_NOTE_NUMBER = /[0-9](?:[ -]?[0-9]){5,}/;
 
 export interface SecurityNoticeAcknowledgement {
   readonly byUserId: string;
@@ -34,7 +39,8 @@ export type SecurityNoticeAcknowledgeReason =
   | 'ALREADY_ACKNOWLEDGED'
   | 'REQUESTER'
   | 'NOT_ALLOWED'
-  | 'INVALID_NOTE';
+  | 'INVALID_NOTE'
+  | 'NOTE_HAS_NUMBER';
 
 export class SecurityNoticeAcknowledgeRefused extends Error {
   readonly reason: SecurityNoticeAcknowledgeReason;
@@ -49,6 +55,7 @@ const GUARD_REASONS: Record<string, SecurityNoticeAcknowledgeReason> = {
   security_notice_ack_no_recipient: 'NOT_NO_RECIPIENT',
   security_notice_ack_role: 'NOT_ALLOWED',
   security_notice_ack_requester: 'REQUESTER',
+  security_notice_ack_note_number: 'NOTE_HAS_NUMBER',
 };
 
 const idColumn = (kind: SecurityNoticeKind) =>
@@ -88,6 +95,8 @@ export async function acknowledgeSecurityNotice(
   const note = r.note.trim();
   if (note.length < ACKNOWLEDGEMENT_NOTE_MIN || note.length > ACKNOWLEDGEMENT_NOTE_MAX)
     throw new SecurityNoticeAcknowledgeRefused('INVALID_NOTE');
+  if (ACKNOWLEDGEMENT_NOTE_NUMBER.test(note))
+    throw new SecurityNoticeAcknowledgeRefused('NOTE_HAS_NUMBER');
   const table =
     r.kind === 'remittance_account_changed'
       ? sql`app.remittance_account_notice`
