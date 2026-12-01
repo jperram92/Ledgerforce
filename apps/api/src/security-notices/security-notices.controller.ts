@@ -219,7 +219,7 @@ export class SecurityNoticesController {
   @RequirePermission('security_notices.acknowledge')
   // The requester of the change is refused (403 sod_violation), except as a small-team exception
   // with `sod_exception: {reason}`; the exception is recorded before the insert, whose database
-  // guard requires it (migration 0095), so it appears on the weekly SoD exception report.
+  // guard requires it (migration 0096), so it appears on the weekly SoD exception report.
   @SoD('security_notice.acknowledge', noticeSubject, { recordBeforeHandler: true })
   async acknowledge(
     @Headers('idempotency-key') key: string | undefined,

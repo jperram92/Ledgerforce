@@ -7,7 +7,7 @@
  * notice, append-only, with who and when from the database. The database refuses a notice that
  * had a recipient, someone who is not an active Owner or Finance Admin, and the person who asked
  * for the change (unless small-team mode is on AND an SoD exception SOD_SECURITY_NOTICE_SELF_ACK
- * for this notice and person is already recorded: migration 0095, security review 1 of T-0289);
+ * for this notice and person is already recorded: migration 0096, security review 1 of T-0289);
  * those refusals arrive here as 23514 with a named constraint and are turned into
  * `SecurityNoticeAcknowledgeRefused`. A note may not hold an account or phone number (6 or more
  * digits, alone or split by single spaces or hyphens): it is shown to every reader of the list.
@@ -21,7 +21,7 @@ type Trx = Transaction<Database>;
 
 export const ACKNOWLEDGEMENT_NOTE_MIN = 10;
 export const ACKNOWLEDGEMENT_NOTE_MAX = 1000;
-/** 6 or more digits, alone or split by single spaces or hyphens (mirrors migration 0095). */
+/** 6 or more digits, alone or split by single spaces or hyphens (mirrors migration 0096). */
 export const ACKNOWLEDGEMENT_NOTE_NUMBER = /[0-9](?:[ -]?[0-9]){5,}/;
 
 export interface SecurityNoticeAcknowledgement {

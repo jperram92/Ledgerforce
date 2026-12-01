@@ -28,7 +28,7 @@ export const SOD_SUBJECT_STEPS = {
   remittance_change: ['request', 'approve'],
   // T-0189 / ADR-0091 (migration 0077): resend of a Stripe refund, two people.
   refund_resend: ['request', 'confirm'],
-  // T-0289 / ADR-0129 (security review 1; migration 0095): acknowledging a no-recipient security
+  // T-0289 / ADR-0129 (security review 1; migration 0096): acknowledging a no-recipient security
   // notice. `create` is the requester of the change the notice reports, which the route reports
   // as the notice's creator (ADR-0073 mechanism); it is never recorded as an action.
   security_notice: ['create', 'acknowledge'],

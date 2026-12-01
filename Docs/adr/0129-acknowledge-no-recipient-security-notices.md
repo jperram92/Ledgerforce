@@ -1,11 +1,11 @@
 ---
 adr: 0129
 title: "No-recipient security notices are acknowledged in an append-only record (who, when, how confirmed); unacknowledged ones join the shell alert"
-status: Accepted
+status: Proposed
 date: 2026-11-30
 author: claude
 category: security
-human_gate: yes (accepted under the owner's delegation DL-0691, with research RQ-0211; independent security review to follow)
+human_gate: yes (delegated, DL-0691, with research RQ-0211; back to Proposed after security review 1 failed on MAJOR-1, DL-1214; to be accepted again when re-review 2 passes)
 supersedes: none
 superseded_by: none
 ---
@@ -20,6 +20,13 @@ fraud control, so it is a security record. An independent security review follow
 cross-provider review applies to the code. Decision log: DL-1195..DL-1199. Task: T-0289. Amends
 ADR-0127 by addition only (ADR-0127 is not edited): its "no-recipient notices stay listed for good
 until T-0289" and "only failed notices are counted" now read with this ADR.
+
+### Status history
+
+- 2026-11-30: accepted under DL-0691 with RQ-0211.
+- 2026-11-30: independent security review 1 FAILED (`.agent/evidence/T-0289/security-review-1.md`,
+  DL-1214): one major, four minors. Set back to **Proposed** until re-review 2 passes. The fixes are
+  in "Amendment after security review 1" below (migration 0096 locally, DL-1221..DL-1223).
 
 ## Context and problem statement
 
@@ -77,6 +84,41 @@ administrators from every page.
   confirmed it" (holders of the permission), opening a note field and "Acknowledge"; acknowledged
   rows say who, when and the note. The shell alert words both counts and keeps one link.
 
+### Amendment after security review 1 (2026-12-01, DL-1221..DL-1223)
+
+- **MAJOR-1 fixed (option a).** A self-acknowledgement in small-team mode left no SoD exception, so
+  it was not on the weekly review (design §6.5 "weakened visibly, never silently"). Now:
+  - SoD rule `SOD_SECURITY_NOTICE_SELF_ACK` (`smallTeamException: true`) on step
+    `security_notice.acknowledge`, conflicting with `security_notice.create`: the requester of the
+    change the notice reports, which the route reports as the notice's creator (ADR-0073).
+  - The route declares `@SoD('security_notice.acknowledge', …, { recordBeforeHandler: true })`. The
+    requester gets 403 `sod_violation` (audited), unless small-team mode is on, nobody else holds
+    `security_notices.acknowledge`, and the body carries `sod_exception: {reason}`. The interceptor
+    then writes the `app.sod_exception` row (and the `sod_action`) **before** the insert, in the
+    same transaction.
+  - Migration 0096 (local number) replaces the guard (CREATE OR REPLACE; every 0094 check kept).
+    The requester is refused unless small-team mode is on **and** a matching exception row
+    (rule, step, subject = notice, actor) already exists, as in 0025 and 0071. The superseded test
+    expectation (small-team mode alone was enough) is recorded in DL-1221.
+  - The old 403 `security_notice_acknowledger_requested_change` still answers if the database guard
+    refuses on a path the engine did not catch.
+- **MINOR-1 (chosen: refuse numbers, keep the note in the audit).** Notes holding 6 or more digits,
+  alone or split by single spaces or hyphens, are refused by the database, the module (400
+  `note_contains_number`) and the screen, which also shows a hint. Precedent: free-text reasons go
+  into the audit `after` (remittance `reason`, `sod_exception.reason`). The exposure is on the list
+  that every reader sees, which dropping the note from the audit would not fix (DL-1222).
+- **MINOR-2.** Tests for a revoked Finance Admin role and a disabled user (SS-PLAT-255).
+- **MINOR-3.** The guard reads the role grant `FOR SHARE OF r`, so a concurrent revoke and an
+  acknowledgement serialise: the revoke waits for the commit, or the acknowledgement waits and then
+  fails.
+- **MINOR-4 (no code change).** An Owner can get around this rule, as any SoD rule, with a second
+  user they control: they invite an address they own and give it Finance Admin. Invites and role
+  grants are audited and are not token scopes. Putting recent invites and grants on the weekly
+  review is a separate product decision, not part of T-0289.
+- **Info item.** The visibility join now has the tenant predicate (defence in depth; FORCE RLS
+  already scoped both sides).
+- **Step-up.** Still not required (the review agrees, DL-1223).
+
 ### Consequences
 
 - Good: the fallback check is recorded with who/when/how; the alert clears when every notice is
@@ -88,7 +130,8 @@ administrators from every page.
 
 | Check | Where |
 |---|---|
-| Append-only, one per notice, guard (status, role, requester, small team), RLS | `packages/modules/email/src/security-notice-acknowledgement.db.test.ts`, cross-tenant suite |
+| Append-only, one per notice, guard (status, role, requester, small team + exception, revoked/disabled, numbers), RLS | `packages/modules/email/src/security-notice-acknowledgement.db.test.ts`, cross-tenant suite |
+| SoD rule `SOD_SECURITY_NOTICE_SELF_ACK` and its mirrors | `packages/shared/src/sod/sod.rules.test.ts`, `packages/db/src/sod.db.test.ts` |
 | Route statuses, permission, token scope, audit, `/auth/me` counts | `apps/api/src/security-notices/security-notices-acknowledge.db.test.ts`, `packages/shared/src/rbac/rbac.matrix.test.ts` |
 | Screen and alert at 1440/390 with axe | `tests/e2e/web/security-notices.spec.ts` |
 

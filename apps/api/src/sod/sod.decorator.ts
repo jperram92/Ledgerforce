@@ -32,7 +32,7 @@ export interface SodDeclaration {
   /**
    * Record the step and any small-team exception before the handler runs (same transaction, so a
    * failing handler rolls them back), for a write whose database guard requires the exception to
-   * exist already (T-0289 secfix, migration 0095). Default: after the handler.
+   * exist already (T-0289 secfix, migration 0096). Default: after the handler.
    */
   recordBeforeHandler?: boolean;
 }

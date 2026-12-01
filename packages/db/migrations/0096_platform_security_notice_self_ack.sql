@@ -1,8 +1,8 @@
--- 0095 — Security review 1 of T-0289 (ADR-0129, DL-1214, DL-1221..DL-1223): the requester's own
+-- 0096 — Security review 1 of T-0289 (ADR-0129, DL-1214, DL-1221..DL-1223): the requester's own
 -- acknowledgement of a no-recipient security notice needs a recorded SoD exception.
 -- Owner: packages/modules/email (acknowledgement), apps/api (route, SoD).
--- Numbering: 0095 locally (next free after the base's 0094); T-0283 may also take 0095, and the
--- lead renumbers at merge (nothing else refers to the number).
+-- Numbering: 0096 (next free after T-0283's 0095_tax_credit_note_bas on the base);
+-- the lead may still renumber at merge (nothing else refers to the number).
 --
 -- * SoD mirror: app.sod_step_known + security_notice.create, security_notice.acknowledge;
 --   app.sod_rule_known + SOD_SECURITY_NOTICE_SELF_ACK (packages/shared/src/sod/rules.ts;
