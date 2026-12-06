@@ -6,7 +6,7 @@
  */
 import { createDb, withTenant, type Database } from '@ledgerforce/db';
 import { createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
-import { DecryptionError, LocalKeyringKms } from '@ledgerforce/shared/crypto';
+import { DecryptionError, LocalKeyringKms, type Kms } from '@ledgerforce/shared/crypto';
 import { randomBytes } from 'node:crypto';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -361,5 +361,106 @@ describe('SS-PLAT-51: Salesforce connection secrets encrypted at rest, never ret
     await expect(
       inTenant((trx) => getAccessToken(trx, kms, newer, { http: fake.http, now })),
     ).rejects.toBeInstanceOf(DecryptionError);
+  });
+});
+
+/**
+ * SS-PLAT-266 (T-0314, security review INFO-B of T-0300, RQ-0215, DL-1280): the instance URL is
+ * where the bearer token goes. A token response naming a host outside `*.my.salesforce.com` is
+ * refused and nothing is stored; a stored instance URL (a row written before this check, which
+ * the 0017 CHECK allows) is checked on every load, before the cached token is even decrypted.
+ */
+describe('SS-PLAT-266 the stored and received instance URL is a Salesforce My Domain [T-0314]', () => {
+  let poisoned: string;
+  const unwraps = { count: 0 };
+  const countingKms: Kms = {
+    get activeKeyId() {
+      return kms.activeKeyId;
+    },
+    wrap: (dek, aad) => kms.wrap(dek, aad),
+    unwrap: (wrapped, keyId, aad) => {
+      unwraps.count += 1;
+      return kms.unwrap(wrapped, keyId, aad);
+    },
+  };
+  const stored = () =>
+    su
+      .selectFrom('app.salesforce_connection')
+      .select(['instance_url', 'access_token_ct', 'access_token_obtained_at'])
+      .where('id', '=', poisoned)
+      .executeTakeFirstOrThrow();
+
+  beforeAll(async () => {
+    const company = await inTenant((trx) =>
+      trx
+        .insertInto('app.company')
+        .values({ name: 'Harbour Imports Pty Ltd', base_currency: 'AUD' })
+        .returning('id')
+        .executeTakeFirstOrThrow(),
+    );
+    poisoned = await inTenant((trx) => createJwtConnection(trx, kms, company.id, input));
+  });
+
+  afterAll(() => {
+    fake.override = null;
+  });
+
+  it('SS-PLAT-266 refuses a token response naming another host and stores neither host nor token [T-0314]', async () => {
+    for (const host of ['https://evil.example', 'https://harbour.lightning.force.com']) {
+      fake.override = {
+        status: 200,
+        body: JSON.stringify({ access_token: '00DTEST000000000!REFUSED', instance_url: host }),
+      };
+      const error = await inTenant((trx) =>
+        getAccessToken(trx, kms, poisoned, { http: fake.http, now }),
+      ).catch((e: unknown) => e);
+      expect(error, host).toBeInstanceOf(SalesforceAuthError);
+      expect(error, host).toMatchObject({ code: 'untrusted_instance_url', retryable: false });
+      expect(await stored()).toEqual({
+        instance_url: null,
+        access_token_ct: null,
+        access_token_obtained_at: null,
+      });
+    }
+    fake.override = null;
+  });
+
+  it('SS-PLAT-266 refuses a stored non-My-Domain instance URL on load, before decrypting the cached token [T-0314]', async () => {
+    const good = await inTenant((trx) =>
+      getAccessToken(trx, kms, poisoned, { http: fake.http, now }),
+    );
+    expect(good.instanceUrl).toBe('https://harbour-dev-ed.develop.my.salesforce.com');
+    // Old rows: the 0017 CHECK accepts any https host and port, so these could be on file.
+    for (const host of [
+      'https://evil.example',
+      'https://harbour.lightning.force.com',
+      'https://harbour-dev-ed.develop.my.salesforce.com:8443',
+      'https://na1.salesforce.com',
+    ]) {
+      await su
+        .updateTable('app.salesforce_connection')
+        .set({ instance_url: host })
+        .where('id', '=', poisoned)
+        .execute();
+      const before = fake.requests.length;
+      unwraps.count = 0;
+      const error = await inTenant((trx) =>
+        getAccessToken(trx, countingKms, poisoned, { http: fake.http, now }),
+      ).catch((e: unknown) => e);
+      expect(error, host).toBeInstanceOf(SalesforceAuthError);
+      expect(error, host).toMatchObject({ code: 'untrusted_instance_url', retryable: false });
+      expect(`${String(error)} ${JSON.stringify(error)}`).not.toContain(good.accessToken);
+      expect(unwraps.count, host).toBe(0); // the cached token was not opened
+      expect(fake.requests.length, host).toBe(before); // and no new one was requested
+    }
+    // The trusted host back on file: the cached token is served again (positive control).
+    await su
+      .updateTable('app.salesforce_connection')
+      .set({ instance_url: 'https://harbour-dev-ed.develop.my.salesforce.com' })
+      .where('id', '=', poisoned)
+      .execute();
+    expect(
+      await inTenant((trx) => getAccessToken(trx, kms, poisoned, { http: fake.http, now })),
+    ).toEqual(good);
   });
 });

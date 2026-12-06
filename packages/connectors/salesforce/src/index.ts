@@ -24,6 +24,7 @@ export {
   type SalesforceAuthErrorCode,
   type TokenGrant,
 } from './token-client.ts';
+export { SALESFORCE_API_HOST_SUFFIX, trustedInstanceOrigin } from './instance-host.ts';
 export {
   createJwtConnection,
   DEFAULT_TOKEN_MAX_AGE_SECONDS,
