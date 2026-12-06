@@ -6227,3 +6227,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the brief asks to record the result either way; the proxy rules forbid routing around a policy denial; no primary or vendor text may be claimed when none was read.
 - Alternatives: cite vendor behaviour from memory as verified (rejected: false evidence); leave the finding silently open (rejected: the review asked for a recorded result).
 - ADR: none · Status: accepted
+
+### DL-1298 — ADR-0130 records T-0312's additive credit-note response field
+- Date: 2026-12-06 · By: claude · Task: T-0312 · Category: architecture
+- Decision: The `contract_attribution` field T-0312 added to `/ar/credit-notes/:id` responses is a public API change, so it gets ADR-0130 (architecture, no human gate), as additive fields did in ADR-0057, ADR-0103 and ADR-0112. The builder had logged it only in DL-1296.
+- Why: `apps/api/AGENTS.md` and design §10.6 require an ADR for public API changes, additive ones included.
+- Alternatives: treat additive fields as exempt (rejected: no ADR or rule grants that exemption).
+- ADR: ADR-0130 · Status: accepted
