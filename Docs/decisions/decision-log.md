@@ -6379,3 +6379,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: keeps tests honest (no `as TrustedInstanceOrigin` casts) and keeps the brand unforgeable outside instance-host.ts.
 - Alternatives: `as never` casts in each test (rejected: hides the check; casts are reserved for the tests that prove the run-time refusal).
 - ADR: none · Status: accepted
+
+### DL-1345 — Time-shaped digit groups and unfolded colon look-alikes are pinned as accepted note encodings
+- Date: 2026-12-06 · By: claude · Task: T-0334 · Category: security
+- Decision: `NOTE_ACCEPTED_ENCODING_CASES` in `packages/shared/src/guards/note-number.ts` lists `'12:34 56:78'`, `'Acct 12345 1:23'` (with and without surrounding prose) and digits split by U+02D0 `ː`, U+02F8 `˸`, U+05C3 `׃` and U+205A `⁚`, all `false` (accepted); it is spread into `NOTE_NUMBER_CASES`, so the unit test and the PostgreSQL parity test check both copies. ADR-0129 gains an amendment section for T-0334; earlier text is unchanged. The filter itself is unchanged (no migration; reserved number 0104 unused).
+- Why: T-0322 security review LOW-3 and INFO-4, DL-1327: both encodings need deliberate typing, the same class as `12;34;56`, and are outside the accidental-paste scope of ADR-0129 and RQ-0219 Q5. Pinning makes any future tightening a visible decision; a temporary mutant folding `ː` to `:` turned the new SS-PLAT-292 test red (`.agent/evidence/T-0334/red-pinned-cases-mutant.txt`).
+- Alternatives: tighten the time rule (rejected: it refused "30/11/2026 10:30" before T-0322); fold the four look-alikes (rejected here: out of scope for this card, and the review classed them as consistent with the denylist scope; a later card may do it as a recorded decision); pin only in a comment (rejected: not enforced).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1346 — The note-filter parity test adds a seeded SQL-vs-TypeScript fast-check comparison
+- Date: 2026-12-06 · By: claude · Task: T-0334 · Category: security
+- Decision: `security-notice-acknowledgement.db.test.ts` (SS-PLAT-293) runs `app.note_holds_number` and `noteHoldsNumber` on 500 notes from a fast-check generator with the fixed seed 20261206: up to three groups (1-4 ASCII digits, clock-time shapes with hours 0-29 and minutes/seconds 00-69, date shapes, other-script digits and digit forms), each followed by up to three joining characters (known separators, folding and non-folding look-alikes, group separators, combining and format marks, Unicode spaces, letters). A second test checks the seeded sample stays meaningful (over 20 % refused, over 20 % accepted, over 10 % holding a time, some colon look-alikes). No environment override of the seed, so CI is deterministic.
+- Why: T-0322 security review INFO-5 (DL-1327): parity rests on PostgreSQL's longest match and JavaScript's first match picking the same text, and hand-written cases do not cover every position. A flat random token stream was tried first and rejected: at 300 runs it found 0 differences from a TS-only time-lookbehind mutant and refused only 6 % of notes; short structured notes keep the answer on the boundary the patterns decide. Shown to fail: the TS-only mutant (NOTE_TIME lookbehind without `.`) passes every hand-written case but fails SS-PLAT-293 after 34 runs with counterexample `"0:00٫0:00"` (`.agent/evidence/T-0334/red-fuzz-ts-only-mutant.txt`). The fixed seed is a sample, not a proof; in exploration it also caught hour-range, lookahead and gap-length mutants.
+- Alternatives: an unseeded property (rejected: a failure might not reproduce, flaky CI); thousands of runs (rejected: 500 take about 1.5 s, more adds CI time for little); generating in SQL (rejected: the TS copy is the reference for the case list).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1347 — @ledgerforce/email declares fast-check as a dev dependency
+- Date: 2026-12-06 · By: claude · Task: T-0334 · Category: tooling
+- Decision: `packages/modules/email/package.json` lists `fast-check` 4.10.2 under devDependencies (the version the root and the other modules pin); the lockfile gains only the importer entry.
+- Why: the SS-PLAT-293 db test imports it; declaring it keeps the package honest instead of relying on the root hoist. Test-only, not a runtime dependency, so no ADR (AGENTS.md §4).
+- Alternatives: import through the root hoist (rejected: undeclared dependency).
+- ADR: none · Status: accepted
