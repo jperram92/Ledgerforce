@@ -6042,3 +6042,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: tdd-cycle step 3 (a test that passes first must be investigated); finding 13/minor 6.
 - Alternatives: change production code to manufacture a RED (rejected: no defect exists).
 - ADR: none · Status: accepted
+
+### DL-1265 — T-0301 accounting review passes; GP-022a and cash-basis regression cases carded (T-0312)
+- Date: 2026-12-06 · By: claude · Task: T-0301 · Category: accounting
+- Decision: The independent AI review re-derived GP-059 exactly (Dr revenue 500.00 GST-ADJ / Dr GST collected 50.00 GST-ADJ / Cr AR 550.00; December 1B +50.00 under ato_adjustment, G1 −550.00 / 1A −50.00 under net; 1A − 1B −50.00 both ways), confirmed the earlier-of-dates rule is stable after finalisation, accepted RQ-0213 Q3, and confirmed the zero-GST cancellation guard on both branches. Minor 1 (no GP-022a or cash-basis regression case) and minor 4 go to T-0312.
+- Why: no blocker or major; the cases describe current behaviour and should be pinned.
+- Alternatives: none.
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1266 — GP-059's document reference: render it or declare it optional in a successor (T-0312)
+- Date: 2026-12-06 · By: claude · Task: T-0312 · Category: accounting
+- Decision: Approved GP-059 says the credit note names the contract's attribution date; the code does not. T-0312 either renders it or supersedes the wording; GP-059 is not edited.
+- Why: an Approved golden must not promise what the product does not do (review minor 2).
+- Alternatives: edit GP-059 (forbidden).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1267 — Mixed taxable and GST-free credit-note property moves to T-0299
+- Date: 2026-12-06 · By: claude · Task: T-0299 · Category: accounting
+- Decision: The GST-free mixed-line property generator (G3 can go negative) is T-0299's, not T-0301's (review minor 3; T-0283 finding 13 half closed).
+- Why: T-0299 owns the G7/G18 and negative-label worksheet amounts.
+- Alternatives: none.
+- ADR: ADR-0124 · Status: accepted

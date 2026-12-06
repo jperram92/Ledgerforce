@@ -324,6 +324,7 @@ graph LR
 | [T-0304](T-0304.md) | Security notices: acknowledgement follow-ups from re-review 2 — no second SoD exception on a replay, note-filter separators and Unicode digits, case-insensitive notice id | MVP | todo | T-0289 | UC-06 | 0 |
 | [T-0305](T-0305.md) | Backup: explain the intermittent PGDMP needle found in an encrypted backup (restore-drill SS-PLAT-176, CI job 142516377038) | MVP | todo | — | — | 0 |
 | [T-0306](T-0306.md) | Images: web image OpenSSL High CVEs with no Alpine fix (nginx links libssl3) | MVP | todo | — | — | 0 |
+| [T-0312](T-0312.md) | AR: T-0301 accounting-review minors — GP-022a and cash-basis credit-note regression cases; GP-059 document reference | MVP | todo | T-0301 | UC-04, UC-11 | 0 |
 | [T-0294](T-0294.md) | Tax/AR: report on the cash-basis BAS the GST of a prepaid single-supply contract that no receipt carried (GST-only rounding residue) | MVP | todo | T-0291 | UC-04, UC-11 | 0 |
 | [T-0298](T-0298.md) | Settings API and setup wizard step 3: expose the credit_note_bas setting (net \| ato_adjustment) | MVP | todo | T-0283 | UC-04, UC-11 | 0 |
 | [T-0299](T-0299.md) | credit_note_bas follow-ups: a GP-019 void in a later BAS period follows the setting; worksheet G7/G18 amounts for code-driven adjustments | MVP | todo | T-0283 | UC-10, UC-11 | 0 |
