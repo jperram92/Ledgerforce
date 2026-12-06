@@ -1,0 +1,6 @@
+src/request-origin.contract.test.ts(19,38): error TS2724: '"./instance-host.ts"' has no exported member named 'TrustedInstanceOrigin'. Did you mean 'trustedInstanceOrigin'?
+src/request-origin.contract.test.ts(27,3): error TS2305: Module '"./pubsub/client.ts"' has no exported member 'PUBSUB_ENDPOINT_HOSTS'.
+src/request-origin.contract.test.ts(152,5): error TS2578: Unused '@ts-expect-error' directive.
+src/request-origin.contract.test.ts(154,5): error TS2578: Unused '@ts-expect-error' directive.
+src/request-origin.contract.test.ts(156,5): error TS2578: Unused '@ts-expect-error' directive.
+src/request-origin.contract.test.ts(158,5): error TS2578: Unused '@ts-expect-error' directive.

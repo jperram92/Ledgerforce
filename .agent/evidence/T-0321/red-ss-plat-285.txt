@@ -1,0 +1,38 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aa8535a0028852910
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:38451
+ ❯ |db| packages/connectors/salesforce/src/connection-store.db.test.ts (16 tests | 1 failed) 1766ms
+     × SS-PLAT-285 shows null for a stored host that is not a Salesforce My Domain, and the canonical origin for a trusted one [T-0321] 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/connection-store.db.test.ts > SS-PLAT-285 the connection view exposes only a checked instance origin [T-0321] > SS-PLAT-285 shows null for a stored host that is not a Salesforce My Domain, and the canonical origin for a trusted one [T-0321]
+AssertionError: https://attacker.example: expected [ 'https://attacker.example', …(1) ] to deeply equal [ null, null ]
+
+- Expected
++ Received
+
+  [
+-   null,
+-   null,
++   "https://attacker.example",
++   "https://attacker.example",
+  ]
+
+ ❯ packages/connectors/salesforce/src/connection-store.db.test.ts:518:36
+    516|     ]) {
+    517|       await setStored(host);
+    518|       expect(await viewed(), host).toEqual([null, null]);
+       |                                    ^
+    519|     }
+    520|     await setStored('https://Harbour-Dev-Ed.develop.my.salesforce.com'…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 15 passed (16)
+   Start at  18:52:40
+   Duration  3.32s (transform 240ms, setup 0ms, import 563ms, tests 1.77s, environment 0ms)
+
