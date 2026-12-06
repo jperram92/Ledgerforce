@@ -24,7 +24,11 @@ export {
   type SalesforceAuthErrorCode,
   type TokenGrant,
 } from './token-client.ts';
-export { SALESFORCE_API_HOST_SUFFIX, trustedInstanceOrigin } from './instance-host.ts';
+export {
+  SALESFORCE_API_HOST_SUFFIX,
+  trustedInstanceOrigin,
+  type TrustedInstanceOrigin,
+} from './instance-host.ts';
 export {
   createJwtConnection,
   DEFAULT_TOKEN_MAX_AGE_SECONDS,
@@ -52,6 +56,8 @@ export {
 } from './pubsub/avro.ts';
 export {
   createPubSubClient,
+  PUBSUB_ENDPOINT_HOSTS,
+  PUBSUB_ENDPOINT_PORTS,
   pubSubMetadata,
   type PubSubAuth,
   type PubSubClient,

@@ -6255,3 +6255,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: review INFO-3: a temp view named pg_roles would make the superuser check true; today only the TEMP revoke prevents it.
 - Alternatives: rely on the TEMP revoke alone (rejected: one grant away from bypassing every SoD guard).
 - ADR: ADR-0129 · Status: accepted
+
+### DL-1315 — Salesforce request functions take only a branded, re-checked instance origin
+- Date: 2026-12-06 · By: claude · Task: T-0321 · Category: security
+- Decision: `instance-host.ts` exports `TrustedInstanceOrigin` (a string branded with a non-exported `unique symbol`); `trustedInstanceOrigin()` is its only producer, so `getAccessToken`/`exchangeJwtAssertion` return one. `RestSession`, `QuerySession` and `PubSubAuth` require it, so a raw stored URL is a compile error (proved by `@ts-expect-error` in request-origin.contract.test.ts). `restGet`, `sendCollection` and `pubSubMetadata` also re-check at run time (the value must equal its canonical checked origin, and the path must stay on it) and refuse with the permanent `SalesforceAuthError('untrusted_instance_url')`, hostname only, before the gate and before sending.
+- Why: T-0314 security review LOW-1 (DL-1300); a future poller or reconciliation worker must not be able to send the token to an old, unchecked host. RQ-0218 Findings 1–2.
+- Alternatives: run-time check only (rejected: the mistake is found only in production); brand only (rejected: casts and plain JavaScript bypass it); a new SalesforceApiError kind (rejected: `untrusted_instance_url` already exists, is permanent and is recorded as a sync issue).
+- ADR: ADR-0007 · Status: accepted
+
+### DL-1316 — The connection view returns the checked instance origin or null
+- Date: 2026-12-06 · By: claude · Task: T-0321 · Category: security
+- Decision: `getConnection`/`listConnections` return `instanceUrl: TrustedInstanceOrigin | null` through `trustedInstanceOrigin` (lower-cased canonical origin; null when none is stored or the stored host is not a My Domain). The connection is still listed; `getAccessToken` keeps refusing such a row on load, which records the sync issue.
+- Why: LOW-1: the view exposed the raw `instance_url`, the obvious field a later worker would use. RQ-0218 Finding 3.
+- Alternatives: drop `instanceUrl` from the view (rejected: the settings screen and workers need the org's host); expose the raw value in a second field (rejected: reintroduces the trap).
+- ADR: ADR-0007 · Status: accepted
+
+### DL-1317 — Pub/Sub client endpoint allowlist: api.pubsub / api.deu.pubsub on 443 or 7443
+- Date: 2026-12-06 · By: claude · Task: T-0321 · Category: security
+- Decision: `createPubSubClient` accepts only `host:port` with host `api.pubsub.salesforce.com` or `api.deu.pubsub.salesforce.com` (case-insensitive) and port 443 or 7443 (`PUBSUB_ENDPOINT_HOSTS`, `PUBSUB_ENDPOINT_PORTS`), or a loopback `127.0.0.1|localhost|[::1]:port` for the local fake; anything else (other hosts, IPs, scheme or `dns:` prefixes, no port) throws `SalesforceConfigError` before a channel exists. Plaintext stays loopback-only.
+- Why: T-0314 security review INFO-1; the access token goes to the endpoint as call metadata. Hosts and ports from RQ-0218 S1–S3 (documented fixture `fixtures/documented/pubsub-endpoints.json`).
+- Alternatives: any `*.pubsub.salesforce.com` (rejected: wider than documented); no allowlist like the vendor sample and pozil's client (rejected: operator configuration would leak a live token). A new regional host fails closed with a clear configuration error and needs a one-line change plus an RQ update.
+- ADR: ADR-0032 · Status: accepted
+
+### DL-1318 — Tests mint origins through `testInstanceOrigin`, which uses the real check
+- Date: 2026-12-06 · By: claude · Task: T-0321 · Category: tooling
+- Decision: `@ledgerforce/connector-salesforce/testing` exports `testInstanceOrigin(url)`, which calls `trustedInstanceOrigin` and throws for an untrusted URL; existing contract and DB tests (connector, Stripe) build their fake sessions with it instead of a cast.
+- Why: keeps tests honest (no `as TrustedInstanceOrigin` casts) and keeps the brand unforgeable outside instance-host.ts.
+- Alternatives: `as never` casts in each test (rejected: hides the check; casts are reserved for the tests that prove the run-time refusal).
+- ADR: none · Status: accepted
