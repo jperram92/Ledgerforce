@@ -17,7 +17,7 @@
     "@ledgerforce/outbox": "workspace:*",
     "@ledgerforce/shared": "workspace:*",
     "kysely": "0.29.7",
-    "nodemailer": "10.1.2"
+    "nodemailer": "10.1.7"
   },
   "devDependencies": {
     "@ledgerforce/ar": "workspace:*",

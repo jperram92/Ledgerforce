@@ -1,0 +1,23 @@
+
+Running 8 tests using 2 workers
+
+[1/8] [chromium] › tests/e2e/web/settings-remittance.spec.ts:398:3 › SS-PLAT-149: the Finance Admin asks for the remittance account and cannot approve it; the Owner approves it after a fresh sign-in @ 1440 [T-0183]
+[2/8] [chromium] › tests/e2e/web/settings-remittance.spec.ts:610:1 › SS-PLAT-149: when the API does not allow the self-approval, the requester is told why in plain words [T-0183]
+[3/8] [chromium] › tests/e2e/web/settings-remittance.spec.ts:639:1 › SS-PLAT-149: an Accountant sees the remittance account and a pending change read-only, masked [T-0183]
+[4/8] [chromium] › tests/e2e/web/settings-remittance.spec.ts:668:1 › SS-PLAT-149: without settings.read, the remittance account is forbidden [T-0183]
+[5/8] [chromium] › tests/e2e/web/settings-remittance.spec.ts:679:1 › SS-PLAT-149: the remittance account is listed on the Settings page [T-0183]
+[6/8] [chromium] › tests/e2e/web/settings-remittance.spec.ts:398:3 › SS-PLAT-149: the Finance Admin asks for the remittance account and cannot approve it; the Owner approves it after a fresh sign-in @ 390 [T-0183]
+[7/8] [chromium] › tests/e2e/web/settings-remittance.spec.ts:510:1 › SS-PLAT-149: a rejection needs a reason; the account in force stays [T-0183]
+[8/8] [chromium] › tests/e2e/web/settings-remittance.spec.ts:554:1 › SS-PLAT-149: in small-team mode the requester may approve their own change with a reason; refusals are in plain words [T-0183]
+  8 passed (16.6s)
+exit=0
+
+Running 5 tests using 2 workers
+
+[1/5] [chromium] › tests/e2e/web/settings-remittance.spec.ts:610:1 › SS-PLAT-149: when the API does not allow the self-approval, the requester is told why in plain words [T-0183]
+[2/5] [chromium] › tests/e2e/web/settings-remittance.spec.ts:610:1 › SS-PLAT-149: when the API does not allow the self-approval, the requester is told why in plain words [T-0183]
+[3/5] [chromium] › tests/e2e/web/settings-remittance.spec.ts:610:1 › SS-PLAT-149: when the API does not allow the self-approval, the requester is told why in plain words [T-0183]
+[4/5] [chromium] › tests/e2e/web/settings-remittance.spec.ts:610:1 › SS-PLAT-149: when the API does not allow the self-approval, the requester is told why in plain words [T-0183]
+[5/5] [chromium] › tests/e2e/web/settings-remittance.spec.ts:610:1 › SS-PLAT-149: when the API does not allow the self-approval, the requester is told why in plain words [T-0183]
+  5 passed (11.8s)
+exit=0
