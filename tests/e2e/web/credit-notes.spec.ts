@@ -449,11 +449,14 @@ test.describe('SS-PLAT-272 credit note names the contract GST attribution', () =
       const f = await fakeApi(page, 'approver');
       f.override.set('GET /ar/invoices/:id', { status: 200, body: FINAL });
       f.override.set('GET /ar/credit-notes/:id', { status: 200, body: POSTED_ON_FINAL });
-      f.override.set('GET /ar/invoices/:id/payment-status', {
+      f.override.set(`GET /ar/invoices/${INV}/payment-status`, {
         status: 200,
         body: { status: 'partially_paid', open: '3850.0000' },
       });
       await open(page, `/sales/credit-notes?credit_note=${CN}`, width);
+      await expect(page.getByRole('region', { name: 'Invoice INV-000171' })).toContainText(
+        'Partly paid',
+      );
       const posted = page.getByRole('region', { name: 'Credit note CN-000012' });
       await expect(posted).toContainText('Posted');
       await expect(posted).toContainText(
