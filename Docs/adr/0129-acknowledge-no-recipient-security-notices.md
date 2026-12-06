@@ -123,6 +123,23 @@ administrators from every page.
   already scoped both sides).
 - **Step-up.** Still not required (the review agrees, DL-1223).
 
+### Amendment after security re-review 2 (2026-12-06, T-0304, DL-1263, DL-1264)
+
+Additive; nothing above is withdrawn.
+
+- **LOW-1.** A replay by the person who already acknowledged the notice is not checked or recorded
+  by SoD again: the route reports `performedBy` (the acknowledgement's `acknowledged_by`, an
+  insert-only row) and TenantInterceptor skips the check and the record when it is the actor. The
+  small-team requester's replay therefore writes no second `sod_exception` or `sod_action`, and a
+  replay without `sod_exception` answers 200 as the API contract promises. A different note is
+  still 409 and writes nothing (SS-PLAT-263).
+- **LOW-2.** The note filter of MINOR-1 is one shared check (`noteHoldsNumber`,
+  `@ledgerforce/shared/guards`) mirrored by `app.note_holds_number` (migration 0098, guard body
+  replaced with only the note test changed): Unicode digits, spaces and dashes are folded, `.` and
+  `/` are separators too (up to three between digits), and ISO or day/month/year dates that no more
+  digits touch are allowed (RQ-0214 Q2, SS-PLAT-264).
+- **INFO-1.** The notice id in the URL is lowercased once, so an uppercase id is the same notice.
+
 ### Consequences
 
 - Good: the fallback check is recorded with who/when/how; the alert clears when every notice is

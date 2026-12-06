@@ -91,6 +91,24 @@
       "provider": "claude",
       "timestamp": "2026-12-06T03:30:49.643Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-264",
+      "file": ".agent/evidence/T-0304/20261206-033722-SS-PLAT-264-note-dotted-number-caught-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-264 the note check catches split numbers and lets dates through (T-0304 LOW-2) › SS-PLAT-264: a number split by dots is caught before sending; a note with an ISO date is recorded [T-0304]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:22.680Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-264",
+      "file": ".agent/evidence/T-0304/20261206-033723-SS-PLAT-264-note-iso-date-recorded-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-264 the note check catches split numbers and lets dates through (T-0304 LOW-2) › SS-PLAT-264: a number split by dots is caught before sending; a note with an ISO date is recorded [T-0304]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:23.326Z",
+      "result": "passed"
     }
   ]
 }

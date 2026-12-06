@@ -1,0 +1,17 @@
+Regression run 2026-12-06 on 3a29730 (exit codes):
+unit=0
+api-unit=0
+web=0
+db=0
+api-db=0
+e2e=0
+done
+        Tests  1033 passed (1033)
+        Tests  264 passed (264)
+        Tests  243 passed (243)
+        Tests  1331 passed (1331)
+        Tests  404 passed (404)
+  e2e tests/e2e/web/security-notices.spec.ts: 22 passed, 0 skipped
+order: unit, api-unit, web, db, api-db, e2e
+db scope: packages/db/src packages/modules/email/src packages/modules/ap/src
+api-db scope: 16 files using SoD + apps/api/src/{tenancy,sod,security-notices,ap,auth,tokens,security,parties,setup}

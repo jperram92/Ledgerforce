@@ -181,6 +181,42 @@
       "provider": "unknown",
       "timestamp": "2026-12-01T08:07:24.467Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261206-033657-SS-PLAT-245-alert-timeline-owner-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 390 [T-0220]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:36:57.598Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261206-033659-SS-PLAT-245-alert-settings-auditor-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: one failing notice, on another page, for the Auditor, by keyboard [T-0220]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:36:59.492Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261206-033701-SS-PLAT-245-no-alert-at-zero-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: no alert at zero, and none for the Accountant [T-0220]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:01.233Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-245",
+      "file": ".agent/evidence/T-0220/20261206-033719-SS-PLAT-245-alert-timeline-owner-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 1440 [T-0220]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:19.751Z",
+      "result": "passed"
     }
   ]
 }

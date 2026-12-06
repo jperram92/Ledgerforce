@@ -271,6 +271,42 @@
       "provider": "unknown",
       "timestamp": "2026-12-06T03:20:20.368Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-243",
+      "file": ".agent/evidence/T-0219/20261206-033710-SS-PLAT-243-not-sent-owner-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 1440 [T-0219]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:10.642Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-243",
+      "file": ".agent/evidence/T-0219/20261206-033712-SS-PLAT-243-not-sent-owner-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 390 [T-0219]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:12.831Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-243",
+      "file": ".agent/evidence/T-0219/20261206-033714-SS-PLAT-243-not-sent-auditor-nothing-failing-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: with nothing failing, the Auditor still sees the notices not sent; the Accountant sees neither [T-0219]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:14.890Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-243",
+      "file": ".agent/evidence/T-0219/20261206-033717-SS-PLAT-243-not-sent-error-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the notices not sent fail to load on their own; the failed list stays [T-0219]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:17.961Z",
+      "result": "passed"
     }
   ]
 }

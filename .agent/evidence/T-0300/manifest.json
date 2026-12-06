@@ -136,6 +136,24 @@
       "provider": "claude",
       "timestamp": "2026-12-06T03:30:56.643Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-262",
+      "file": ".agent/evidence/T-0300/20261206-033719-SS-PLAT-262-salesforce-link-host-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-262 the Salesforce link points only at a Salesforce host (T-0300 m-4) › SS-PLAT-262: an address on file outside Salesforce is words, not a link @ 1440 [T-0300]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:19.445Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-262",
+      "file": ".agent/evidence/T-0300/20261206-033721-SS-PLAT-262-salesforce-link-host-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-262 the Salesforce link points only at a Salesforce host (T-0300 m-4) › SS-PLAT-262: an address on file outside Salesforce is words, not a link @ 390 [T-0300]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:21.096Z",
+      "result": "passed"
     }
   ]
 }

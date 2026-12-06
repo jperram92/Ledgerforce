@@ -433,6 +433,114 @@
       "provider": "unknown",
       "timestamp": "2026-12-01T08:07:58.388Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261206-033703-SS-PLAT-250-alert-both-counts-owner-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:03.439Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261206-033704-SS-PLAT-250-acknowledge-form-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:04.292Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261206-033705-SS-PLAT-250-acknowledged-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:05.001Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261206-033706-SS-PLAT-250-alert-both-counts-owner-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:06.580Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261206-033707-SS-PLAT-250-acknowledge-form-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:07.413Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261206-033708-SS-PLAT-250-acknowledged-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:08.268Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261206-033710-SS-PLAT-250-alert-unacknowledged-only-auditor-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: only unacknowledged notices; the Auditor sees the record without the action [T-0289]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:10.201Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261206-033711-SS-PLAT-250-acknowledged-auditor-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: only unacknowledged notices; the Auditor sees the record without the action [T-0289]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:11.042Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-250",
+      "file": ".agent/evidence/T-0289/20261206-033713-SS-PLAT-250-acknowledge-refused-requester-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: a short note and a refusal are explained in words [T-0289]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:13.342Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-254",
+      "file": ".agent/evidence/T-0289/20261206-033715-SS-PLAT-254-requester-refused-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-254 the requester of a change and small-team exceptions (security review 1) › SS-PLAT-254: a numbered note is caught; the requester is refused, then records a small-team exception [T-0289]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:15.713Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-254",
+      "file": ".agent/evidence/T-0289/20261206-033716-SS-PLAT-254-small-team-exception-reason-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-254 the requester of a change and small-team exceptions (security review 1) › SS-PLAT-254: a numbered note is caught; the requester is refused, then records a small-team exception [T-0289]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:16.692Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-254",
+      "file": ".agent/evidence/T-0289/20261206-033717-SS-PLAT-254-small-team-exception-recorded-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-254 the requester of a change and small-team exceptions (security review 1) › SS-PLAT-254: a numbered note is caught; the requester is refused, then records a small-team exception [T-0289]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:17.532Z",
+      "result": "passed"
     }
   ]
 }
