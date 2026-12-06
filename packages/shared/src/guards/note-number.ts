@@ -33,6 +33,9 @@
  * Deliberately not caught (ADR-0129 amendment for T-0322, RQ-0219): numerals that are not decimal
  * digits (CJK 一二三, Kharoshthi, Roman Ⅻ), script-specific marks between digits, look-alike
  * letters (`O`, `l`) and other punctuation (`·`, `×`) — a determined insider, not a paste.
+ * Also accepted (ADR-0129 amendment for T-0334, NOTE_ACCEPTED_ENCODING_CASES): a clock time next
+ * to other digits through a space, `-` or `/` (`'12:34 56:78'`), and colon look-alikes that are
+ * not folded (U+02D0, U+02F8, U+05C3, U+205A).
  */
 
 /**
@@ -223,6 +226,27 @@ export function noteHoldsNumber(note: string): boolean {
 }
 
 /**
+ * The documented accidental-paste scope (T-0334; T-0322 security review LOW-3 and INFO-4,
+ * DL-1327, ADR-0129 amendment for T-0334): encodings that need deliberate typing and are accepted
+ * on purpose. A clock time joins a number only when a digit touches it through `:`, `|` or `.`;
+ * a time next to other digits through a space, `-` or `/` reads as a time, so the accounts below
+ * get through. Colon look-alikes other than `：﹕∶꞉` (U+02D0 ː, U+02F8 ˸, U+05C3 ׃, U+205A ⁚)
+ * are not folded, like `;` or `~`. Pinned as accepted (`false`) in NOTE_NUMBER_CASES, so the unit
+ * test and the PostgreSQL parity test fail if either copy starts refusing them: tightening the
+ * filter is then a visible decision with its own record.
+ */
+export const NOTE_ACCEPTED_ENCODING_CASES: readonly (readonly [string, false])[] = Object.freeze([
+  ['12:34 56:78', false],
+  ['Acct 12345 1:23', false],
+  ['Account 12:34 56:78 confirmed.', false],
+  ['Acct 12345 1:23 confirmed.', false],
+  ['Account 12ː34ː56ː78 confirmed.', false],
+  ['Account 12˸34˸56˸78 confirmed.', false],
+  ['Account 12׃34׃56׃78 confirmed.', false],
+  ['Account 12⁚34⁚56⁚78 confirmed.', false],
+]);
+
+/**
  * Cases both implementations must agree on (unit test here; parity with PostgreSQL in
  * packages/modules/email/src/security-notice-acknowledgement.db.test.ts). `true`: refused.
  */
@@ -326,4 +350,6 @@ export const NOTE_NUMBER_CASES: readonly (readonly [string, boolean])[] = Object
   // Six digits written exactly as a valid clock time (HH:MM:SS) read as a time.
   ['Account 12:34:56 confirmed.', false],
   ['Account 24:34:56 confirmed.', true],
+  // T-0334: the documented accidental-paste scope (see NOTE_ACCEPTED_ENCODING_CASES).
+  ...NOTE_ACCEPTED_ENCODING_CASES,
 ]);

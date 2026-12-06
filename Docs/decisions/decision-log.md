@@ -6358,3 +6358,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: keeps tests honest (no `as TrustedInstanceOrigin` casts) and keeps the brand unforgeable outside instance-host.ts.
 - Alternatives: `as never` casts in each test (rejected: hides the check; casts are reserved for the tests that prove the run-time refusal).
 - ADR: none · Status: accepted
+
+### DL-1345 — Time-shaped digit groups and unfolded colon look-alikes are pinned as accepted note encodings
+- Date: 2026-12-06 · By: claude · Task: T-0334 · Category: security
+- Decision: `NOTE_ACCEPTED_ENCODING_CASES` in `packages/shared/src/guards/note-number.ts` lists `'12:34 56:78'`, `'Acct 12345 1:23'` (with and without surrounding prose) and digits split by U+02D0 `ː`, U+02F8 `˸`, U+05C3 `׃` and U+205A `⁚`, all `false` (accepted); it is spread into `NOTE_NUMBER_CASES`, so the unit test and the PostgreSQL parity test check both copies. ADR-0129 gains an amendment section for T-0334; earlier text is unchanged. The filter itself is unchanged (no migration; reserved number 0104 unused).
+- Why: T-0322 security review LOW-3 and INFO-4, DL-1327: both encodings need deliberate typing, the same class as `12;34;56`, and are outside the accidental-paste scope of ADR-0129 and RQ-0219 Q5. Pinning makes any future tightening a visible decision; a temporary mutant folding `ː` to `:` turned the new SS-PLAT-292 test red (`.agent/evidence/T-0334/red-pinned-cases-mutant.txt`).
+- Alternatives: tighten the time rule (rejected: it refused "30/11/2026 10:30" before T-0322); fold the four look-alikes (rejected here: out of scope for this card, and the review classed them as consistent with the denylist scope; a later card may do it as a recorded decision); pin only in a comment (rejected: not enforced).
+- ADR: ADR-0129 · Status: accepted
