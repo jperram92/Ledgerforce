@@ -1,7 +1,8 @@
 -- 0101 — Every LedgerForce function resolves names with pg_catalog first and pg_temp last
 -- (T-0323; T-0315 security review INFO-3, DL-1302; RQ-0217; DL-1310, DL-1311).
--- Owner: packages/db (platform). Reserved number 0101 for round 20, row A. The lead renumbers at
--- merge (nothing else refers to the number).
+-- Owner: packages/db (platform). Final number 0102 (T-0322 takes 0101); local number 0101 because
+-- the runner refuses gaps. The lead renumbers at merge (nothing else refers to the number). Any
+-- function a migration merged before this one adds must be added to the list below.
 --
 -- PostgreSQL searches the session's temporary schema for relation and data type names BEFORE
 -- pg_catalog unless pg_temp is named in search_path (PostgreSQL 16/17 docs, search_path and
