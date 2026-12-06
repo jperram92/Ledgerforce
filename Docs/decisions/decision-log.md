@@ -6141,3 +6141,11 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: loosen the digit-table test (rejected: it caught a real runtime mismatch); allow the advisories (rejected: fixed versions exist).
 - Validation: workspace-dependency test RED then GREEN (`.agent/evidence/DL-1271/`); gitleaks 8.30.1 tree scan clean; lockfile resolves ws 8.23.0 and cross-spawn 7.1.1. History still has 19 findings in c312996 (owner decision on .gitleaksignore).
 - ADR: ADR-0043 · Status: accepted
+
+### DL-1272 — Nineteen past-commit test-runner tokens added to .gitleaksignore (owner OK)
+- Date: 2026-12-06 · By: claude · Task: T-0300 · Category: security
+- Decision: Add 19 commit-scoped fingerprints for c312996:.agent/evidence/T-0300/red-ac2-inbound-limits.txt (random `_token` values in objects printed by the test runner). The product owner approved this in the session on 2026-12-06 (same mechanism as DL-0244 and DL-1239).
+- Why: history cannot be rewritten (AGENTS.md §0.6); the working tree was redacted in c75b933 and tree scans honour no ignore file.
+- Alternatives: leave the history scan red (rejected by the owner's choice).
+- Validation: gitleaks 8.30.1 history scan with the ignore file: no leaks; security-workflow contract test green.
+- ADR: ADR-0043 · Status: accepted
