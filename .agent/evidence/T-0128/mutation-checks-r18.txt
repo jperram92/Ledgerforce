@@ -51,3 +51,31 @@ MUTANT [control] packages/modules/ap/src/bills-read.ts: AND NOT is_control ->
          × offers active suppliers, postable non-control expense/asset accounts and tax codes in force 17ms
     ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
           Tests  1 failed | 8 passed (9)
+MUTANT [archived-aba] packages/modules/bank/src/bank-accounts.ts: if (before.status !== 'active') throw new BankAccountArchivedError(); -> 
+         × ABA details: set once (changed), again unchanged, refused when malformed or archived; unknown is undefined 59ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 4 passed (5)
+MUTANT [archive-idem] packages/modules/bank/src/bank-accounts.ts: if (before.status === 'archived') return { before, after: before, changed: false }; -> 
+         × ABA details: set once (changed), again unchanged, refused when malformed or archived; unknown is undefined 60ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 4 passed (5)
+MUTANT [csv-missing] packages/modules/bank/src/bank-accounts.ts: if (r.numUpdatedRows !== 1n) throw new BankAccountValidationError('bank account not found'); -> 
+         × a CSV layout is validated and saved only on an existing account 32ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 4 passed (5)
+MUTANT [tenant-guard] packages/modules/bank/src/bank-accounts.ts: if (!row?.tenant_id) -> if (row === undefined)
+         × outside a tenant transaction create refuses before writing 11ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 4 passed (5)
+MUTANT [name-length] packages/modules/bank/src/bank-accounts.ts: name.length <= 100 -> name.length <= 1000
+         × refuses each malformed field with a message that never contains the account number 7ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 4 passed (5)
+MUTANT [refund-accounts] packages/modules/ap/src/payment-batch-read.ts: ...b.refunds.map((x) => x.bankAccountId), -> 
+         × names customer-refund payees, masks their accounts and names who cancelled the batch 40ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 4 passed (5)
+MUTANT [canceller] packages/modules/ap/src/payment-batch-read.ts: b.cancellation?.cancelledBy ?? null, -> 
+         × names customer-refund payees, masks their accounts and names who cancelled the batch 33ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 4 passed (5)

@@ -120,7 +120,7 @@ describe('paymentBatchNames [T-0128]', () => {
     expect(n.users.get(releaserA)).toMatch(/^approver /);
   });
 
-  it('asks nothing of the database for a view that refers to nothing', async () => {
+  it('a view that refers to nothing names nothing', async () => {
     const empty: PaymentBatchView = {
       batchId: randomUUID(),
       batchNo: 'PB-X',
@@ -143,5 +143,72 @@ describe('paymentBatchNames [T-0128]', () => {
     };
     const n = await f.inTenant((trx) => paymentBatchNames(trx, empty));
     expect([n.parties.size, n.bills.size, n.accounts.size, n.users.size]).toEqual([0, 0, 0, 0]);
+  });
+
+  it('names customer-refund payees, masks their accounts and names who cancelled the batch', async () => {
+    const paidCustomer = await p.addSupplier('Refunded Customer Pty Ltd', 48, 'customer');
+    const coolingCustomer = await p.addSupplier('Cooling Customer Pty Ltd', 2, 'customer');
+    const canceller = await f.addUser('finance_admin');
+    const account = await f.inTenant((trx) =>
+      trx
+        .selectFrom('app.party_bank_account')
+        .select(['id', 'account_number_last3'])
+        .where('party_id', '=', paidCustomer)
+        .executeTakeFirstOrThrow(),
+    );
+    const view: PaymentBatchView = {
+      batchId: randomUUID(),
+      batchNo: 'PB-R',
+      status: 'cancelled',
+      paymentDate: '2026-11-30',
+      accountId: f.acct['1010'] ?? '',
+      total: '15.0000',
+      paymentCount: 1,
+      releasesRequired: 1,
+      releases: [],
+      payments: [],
+      excluded: [],
+      refunds: [
+        {
+          refundId: randomUUID(),
+          refundNo: 'RF-1',
+          partyId: paidCustomer,
+          amount: '15.0000',
+          bankAccountId: account.id,
+        },
+      ],
+      excludedRefunds: [
+        {
+          refundId: randomUUID(),
+          refundNo: 'RF-2',
+          partyId: coolingCustomer,
+          amount: '9.0000',
+          reason: 'BANK_DETAILS_COOLING_OFF',
+          payableFrom: new Date(),
+        },
+      ],
+      createdBy: null,
+      confirmation: null,
+      cancellation: {
+        reason: 'Wrong payment date',
+        statusBefore: 'draft',
+        releaseCount: 0,
+        cancelledBy: canceller,
+        cancelledAt: new Date(),
+      },
+      bankFileCount: 0,
+      replayed: false,
+    };
+    const n = await f.inTenant((trx) => paymentBatchNames(trx, view));
+    expect(Object.fromEntries(n.parties)).toEqual({
+      [paidCustomer]: 'Refunded Customer Pty Ltd',
+      [coolingCustomer]: 'Cooling Customer Pty Ltd',
+    });
+    expect(n.bills.size).toBe(0);
+    expect(Object.fromEntries(n.accounts)).toEqual({
+      [account.id]: { bsb: '062-000', accountNumber: `***${account.account_number_last3}` },
+    });
+    expect([...n.users.keys()]).toEqual([canceller]);
+    expect(n.users.get(canceller)).toMatch(/^finance_admin /);
   });
 });
