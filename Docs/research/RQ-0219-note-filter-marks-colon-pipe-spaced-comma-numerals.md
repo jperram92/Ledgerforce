@@ -68,7 +68,8 @@ weighed against false positives.
    "10:30", "10:30-11:45", "2:15 pm", "10:30:15" stay prose; "062:000" (3-digit hour),
    "1234:5678" and "12:34:56:78" (a digit touches through `:`) are not times. Doing times first
    also fixes the existing false positive of S1 ("30/11/2026 10:30" becomes "30/11/2026 x", then
-   a date).
+   a date). Cost: six digits written exactly as a valid `HH:MM:SS` (`12:34:56`) read as a time and
+   pass; `24:34:56` or `12:34:56:78` do not. Accepted and pinned as a case.
 3. **Space runs (Q3).** Collapsing every run of spaces (after folding, so tabs, line breaks and
    Unicode spaces too) to one space lets `{0,3}` count separators, not padding. `12    34    56`
    and `12  -  34 …` are numbers. Prose loses nothing: digits separated only by whitespace were

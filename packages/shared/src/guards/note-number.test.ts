@@ -8,6 +8,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  NOTE_BARS,
+  NOTE_COLONS,
+  NOTE_COMBINING_RANGES,
   NOTE_DASHES,
   NOTE_DIGIT_FORMS,
   NOTE_DOTS,
@@ -160,6 +163,7 @@ describe('SS-PLAT-268 the note filter removes format characters and folds separa
       seen.set(c, table);
     };
     for (const c of expand(NOTE_REMOVED_RANGES)) add(c, 'removed');
+    for (const c of expand(NOTE_COMBINING_RANGES)) add(c, 'combining');
     for (const [first, , count] of NOTE_DIGIT_FORMS)
       for (let k = 0; k < count; k += 1) add(first + k, 'digit forms');
     for (const z of UNICODE_DIGIT_ZEROS) for (let k = 0; k < 10; k += 1) add(z + k, 'digits');
@@ -169,6 +173,8 @@ describe('SS-PLAT-268 the note filter removes format characters and folds separa
       NOTE_DOTS,
       NOTE_SLASHES,
       NOTE_GROUP_SEPARATORS,
+      NOTE_COLONS,
+      NOTE_BARS,
     }))
       for (const ch of s) add(ch.codePointAt(0) ?? -1, name);
   });
@@ -195,7 +201,7 @@ describe('SS-PLAT-286 the note filter catches combining marks, : and | separator
       '1̶2̶3̶4̶5̶6̶',
       `Account ${underline('0412 345 678')} confirmed.`,
       'Account 1᪰2᷀3⃐4︠5ͯ6 confirmed.',
-      'Account １２：３４：５６ confirmed.',
+      'Account １２：３４：５６：７８ confirmed.',
       'Account 12∶34꞉56﹕78 confirmed.',
       'Account 12｜34¦56∣78│90┃12 confirmed.',
     ]) {
@@ -218,6 +224,36 @@ describe('SS-PLAT-286 the note filter catches combining marks, : and | separator
     ]) {
       expect(noteHoldsNumber(note), JSON.stringify(note)).toBe(false);
     }
+  });
+
+  it('SS-PLAT-286 every mark of the five generic combining blocks is removed, and nothing else [T-0322]', () => {
+    const removed = new Set([...expand(NOTE_REMOVED_RANGES), ...expand(NOTE_COMBINING_RANGES)]);
+    for (const [lo, hi] of [
+      [0x300, 0x36f],
+      [0x1ab0, 0x1aff],
+      [0x1dc0, 0x1dff],
+      [0x20d0, 0x20ff],
+      [0xfe20, 0xfe2f],
+    ] as const)
+      for (let c = lo; c <= hi; c += 1) expect(removed.has(c), c.toString(16)).toBe(true);
+    for (const c of expand(NOTE_COMBINING_RANGES)) {
+      const ch = String.fromCodePoint(c);
+      expect(/[\p{Mn}\p{Cn}]/u.test(ch), c.toString(16)).toBe(true);
+      expect(foldNote(`1${ch}2`), c.toString(16)).toBe('12');
+    }
+  });
+
+  it('SS-PLAT-286 colon and bar look-alikes fold to : and | [T-0322]', () => {
+    for (const c of NOTE_COLONS) expect(foldNote(`1${c}2`), JSON.stringify(c)).toBe('1:2');
+    for (const c of NOTE_BARS) expect(foldNote(`1${c}2`), JSON.stringify(c)).toBe('1|2');
+    expect([...NOTE_COLONS].length).toBe(4);
+    expect([...NOTE_BARS].length).toBe(5);
+  });
+
+  it('SS-PLAT-286 a six-digit number written exactly as a clock time HH:MM:SS passes (documented limit) [T-0322]', () => {
+    expect(noteHoldsNumber('Account 12:34:56 confirmed.')).toBe(false);
+    expect(noteHoldsNumber('Account 12:34:56:78 confirmed.')).toBe(true);
+    expect(noteHoldsNumber('Account 24:34:56 confirmed.')).toBe(true);
   });
 
   it('SS-PLAT-286 non-decimal numerals stay out of scope (ADR-0129 amendment, RQ-0219 Q5) [T-0322]', () => {

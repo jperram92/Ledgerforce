@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0322",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-248",
+      "file": ".agent/evidence/T-0322/20261206-185847-tests-db.json",
+      "test": "11 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 before any acknowledgement: three unacknowledged, two failed, nothing on the list [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 the Owner acknowledges with who, when and how; the list carries it; the count drops [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 a replay adds nothing; a different second acknowledgement is refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 a short note, a failed notice, an unknown notice and an Accountant are refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 the database refuses a direct insert by someone without the role, and forces the time [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-254 the requester is refused, also in small-team mode without a recorded exception [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-254 in small-team mode, with the exception recorded first, it is accepted and on the weekly review [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-255 a revoked Finance Admin role and a disabled user are refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-255 a note with an account or phone number (6 or more digits) is refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 acknowledgements are never updated or deleted [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 another tenant sees, counts and acknowledges nothing of this tenant [T-0289]",
+      "commit": "77fc5f80ead2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T18:58:47.349Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-254",
+      "file": ".agent/evidence/T-0322/20261206-185847-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-254 the requester is refused, also in small-team mode without a recorded exception [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-254 in small-team mode, with the exception recorded first, it is accepted and on the weekly review [T-0289]",
+      "commit": "77fc5f80ead2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T18:58:47.349Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-255",
+      "file": ".agent/evidence/T-0322/20261206-185847-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-255 a revoked Finance Admin role and a disabled user are refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-255 a note with an account or phone number (6 or more digits) is refused [T-0289]",
+      "commit": "77fc5f80ead2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T18:58:47.349Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-264",
+      "file": ".agent/evidence/T-0322/20261206-185847-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-264: the note filter of re-review 2, in the module and the database (T-0304) › SS-PLAT-264 app.note_holds_number and the shared function agree on every case [T-0304] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-264: the note filter of re-review 2, in the module and the database (T-0304) › SS-PLAT-264 split and non-ASCII numbers are refused by the module and the guard; a note with an ISO date is accepted [T-0304]",
+      "commit": "77fc5f80ead2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T18:58:47.349Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-268",
+      "file": ".agent/evidence/T-0322/20261206-185847-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-268: format characters, group separators and digit forms, in the module and the database (T-0315) › SS-PLAT-268 every removed range, digit form and group separator gives the same answer in PostgreSQL and TypeScript [T-0315] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-268: format characters, group separators and digit forms, in the module and the database (T-0315) › SS-PLAT-268 the guard refuses the review strings; prose with commas and list markers is accepted [T-0315]",
+      "commit": "77fc5f80ead2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T18:58:47.349Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-286",
+      "file": ".agent/evidence/T-0322/20261206-185847-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-286: combining marks, : and | separators, space runs and spaced commas, in the module and the database (T-0322) › SS-PLAT-286 every combining-mark range, colon and bar look-alike, space run and spaced comma gives the same answer in PostgreSQL and TypeScript [T-0322] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-286: combining marks, : and | separators, space runs and spaced commas, in the module and the database (T-0322) › SS-PLAT-286 the guard refuses the LOW-2 strings; a note with a date, times and a list is accepted [T-0322]",
+      "commit": "77fc5f80ead2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T18:58:47.349Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-264",
+      "file": ".agent/evidence/T-0322/20261206-185901-tests-unit.json",
+      "test": "4 test(s): packages/shared/src/guards/note-number.test.ts › SS-PLAT-264 the note number filter [T-0304] › SS-PLAT-264 refuses the bypasses found by re-review 2 and keeps refusing the old cases [T-0304] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-264 the note number filter [T-0304] › SS-PLAT-264 accepts dates (ISO and day/month/year), times and short numbers [T-0304] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-264 the note number filter [T-0304] › SS-PLAT-264 the shared case list agrees with the function (the db parity test uses it) [T-0304] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-264 the note number filter [T-0304] › SS-PLAT-264 the digit table holds every Unicode decimal digit this runtime knows [T-0304]",
+      "commit": "77fc5f80ead2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T18:59:01.086Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-268",
+      "file": ".agent/evidence/T-0322/20261206-185901-tests-unit.json",
+      "test": "5 test(s): packages/shared/src/guards/note-number.test.ts › SS-PLAT-268 the note filter removes format characters and folds separators and digit forms [T-0315] › SS-PLAT-268 refuses each bypass string of the review (LOW-A) [T-0315] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-268 the note filter removes format characters and folds separators and digit forms [T-0315] › SS-PLAT-268 every Unicode format character (Cf), default-ignorable code point and enclosing mark this runtime knows is removed [T-0315] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-268 the note filter removes format characters and folds separators and digit forms [T-0315] › SS-PLAT-268 every superscript, subscript, circled or parenthesised digit form folds to its digits [T-0315] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-268 the note filter removes format characters and folds separators and digit forms [T-0315] › SS-PLAT-268 group separators join digits only directly between two digits [T-0315] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-268 the note filter removes format characters and folds separators and digit forms [T-0315] › SS-PLAT-268 the folding tables do not overlap [T-0315]",
+      "commit": "77fc5f80ead2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T18:59:01.086Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-286",
+      "file": ".agent/evidence/T-0322/20261206-185901-tests-unit.json",
+      "test": "6 test(s): packages/shared/src/guards/note-number.test.ts › SS-PLAT-286 the note filter catches combining marks, : and | separators, space runs and spaced commas [T-0322] › SS-PLAT-286 refuses each LOW-2 string of the T-0315 review and their look-alikes [T-0322] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-286 the note filter catches combining marks, : and | separators, space runs and spaced commas [T-0322] › SS-PLAT-286 times, time ranges, a date with a time, lists and accented prose still pass [T-0322] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-286 the note filter catches combining marks, : and | separators, space runs and spaced commas [T-0322] › SS-PLAT-286 every mark of the five generic combining blocks is removed, and nothing else [T-0322] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-286 the note filter catches combining marks, : and | separators, space runs and spaced commas [T-0322] › SS-PLAT-286 colon and bar look-alikes fold to : and | [T-0322] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-286 the note filter catches combining marks, : and | separators, space runs and spaced commas [T-0322] › SS-PLAT-286 a six-digit number written exactly as a clock time HH:MM:SS passes (documented limit) [T-0322] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-286 the note filter catches combining marks, : and | separators, space runs and spaced commas [T-0322] › SS-PLAT-286 non-decimal numerals stay out of scope (ADR-0129 amendment, RQ-0219 Q5) [T-0322]",
+      "commit": "77fc5f80ead2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T18:59:01.086Z",
+      "result": "passed"
+    }
+  ]
+}
