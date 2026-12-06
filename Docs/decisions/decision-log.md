@@ -6399,4 +6399,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Decision: `packages/modules/email/package.json` lists `fast-check` 4.10.2 under devDependencies (the version the root and the other modules pin); the lockfile gains only the importer entry.
 - Why: the SS-PLAT-293 db test imports it; declaring it keeps the package honest instead of relying on the root hoist. Test-only, not a runtime dependency, so no ADR (AGENTS.md §4).
 - Alternatives: import through the root hoist (rejected: undeclared dependency).
+
+### DL-1350 — Sync issues explain Salesforce sign-in failures in the web, from the error name and the code in the message
+- Date: 2026-12-06 · By: claude · Task: T-0320 · Category: ui
+- Decision: `explainError` (apps/web/src/sync/logic.ts) maps `SalesforceAuthError` by its code — taken from a `code` field if one is stored, else from the anchored message prefix `salesforce auth failed (<code>)` — to a plain heading and a next step for each of the 11 codes (unknown codes get a generic sign-in heading); `SalesforceConfigError` by its fixed message (no JWT key, login address, private key, consumer key / username, certificate, else a generic settings heading); `SalesforceConnectionNotFound` to "switched off". The recognised auth code is shown as the issue's error code. No connector, outbox or database change.
+- Why: RQ-0221 Findings 2 and 4 — stored issues carry `errorName` and the message but no kind or code, so a web mapping also explains every issue already stored; exposing `kind` in the connector would only help new issues and change the stored contract other screens read.
+- Alternatives: add `kind`/`errorCode` to `SalesforceAuthError` (rejected: old issues stay generic, and `kind` would collide with the delivery kinds' meaning); show the raw code only (rejected: P9/P12, GOV.UK and WCAG 3.3.3 ask for what happened and how to fix it).
+- ADR: none · Status: accepted
+
+### DL-1351 — Sign-in next steps name the Salesforce admin or whoever runs the LedgerForce server, not a Settings screen
+- Date: 2026-12-06 · By: claude · Task: T-0320 · Category: ui
+- Decision: Each next step says who acts and where: "your Salesforce admin" for Salesforce Setup (External Client App policies, OAuth settings and certificate, integration user, IP / login hours, My Domain) and "whoever runs your LedgerForce server" for the connection details (login address, username, consumer key, private key, clock). The card's suggested "re-save the Salesforce connection in Settings" is not used.
+- Why: there is no LedgerForce screen for the Salesforce connection (wizard step 5 says so; RQ-0221 S10, Finding 3); pointing at one would mislead. Steps name objects, not click paths, because Setup menus change between releases.
+- Alternatives: link to a future connection screen (rejected: does not exist); one generic "check the connection" step for every code (rejected: the codes have different owners and fixes).
+- ADR: none · Status: accepted
+
+### DL-1352 — T-0320 scenarios SS-PLAT-294..296 and where each is proved
+- Date: 2026-12-06 · By: claude · Task: T-0320 · Category: process
+- Decision: SS-PLAT-294 (web unit: every sign-in code and settings message has its own heading and a next step naming who acts), SS-PLAT-295 (Playwright: inbox and detail at 1440 and 390 with axe, built from real connector errors through `describeFailure`), SS-PLAT-296 (worker unit: the stored summary of every sign-in failure keeps the code in its message and holds no token, assertion, Salesforce `error_description` or refused host). The Playwright spec lists the codes in an object typed `Record<SalesforceAuthErrorCode, …>`, so a new connector code fails typecheck until it is explained.
+- Why: AC-1 asks for unit + screenshot proof; AC-2 for no token or assertion in the stored issue or on screen. apps/worker already depends on the connector and the outbox; apps/web does not, so the exhaustiveness check lives in the root-typechecked e2e spec.
+- Alternatives: import the connector into apps/web tests (rejected: not a web dependency); a db test (rejected: SS-PLAT-267 already proves the stored issue end to end for `untrusted_instance_url`; the summary function is pure).
 - ADR: none · Status: accepted
