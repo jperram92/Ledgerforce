@@ -36,8 +36,18 @@ the integration-test harness, including the cross-tenant RLS suite. Details are 
 - **Every function pins `search_path`** with `pg_catalog` first and `pg_temp` last, normally
   `SET search_path = pg_catalog, pg_temp`, SECURITY DEFINER or not, and names app objects with
   their schema (`app.x`). Otherwise the session temp schema is searched before `pg_catalog` and a
-  temp view could shadow e.g. `pg_roles` (T-0323, RQ-0217, migration 0102). The catalog test in
-  `src/search-path.db.test.ts` fails for any function that does not.
+  temp view could shadow e.g. `pg_roles` (T-0323, RQ-0217, migration 0102). Only `app` and
+  `audit` may stand between `pg_catalog` and `pg_temp`, never a schema lf_app can create in
+  (T-0330). The catalog test in `src/search-path.db.test.ts` fails for any function that does not.
+- **pgboss functions** are created by pg-boss, not by our migrations, and its upgrades re-create
+  them with `CREATE OR REPLACE`, which drops a SET clause. `installQueue`
+  (`apps/worker/src/queue-admin.ts`) therefore pins every pgboss function to
+  `pg_catalog, pg_temp` after each install or upgrade, and
+  `apps/worker/src/pgboss-search-path.db.test.ts` checks it against a real install (RQ-0220,
+  DL-1340). **Exception:** `pgboss.job_now()` stays unpinned while its body is exactly
+  `SELECT pg_catalog.now();` (invoker SQL): nothing in it can be redirected, and a SET clause would
+  stop the planner inlining it into pg-boss's fetch queries (about 10x slower per row). Any other
+  body is pinned (DL-1341).
 - `audit.audit_log` is INSERT-only for `lf_app`. Do not use `RETURNING`, which needs SELECT.
 - SQL must run on PostgreSQL 16 **and** 17 (DL-0007).
 

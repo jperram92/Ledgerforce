@@ -1,0 +1,60 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-adb216223a75ad15d
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:46473
+ ❯ |db| packages/db/src/search-path.db.test.ts (8 tests | 1 failed) 785ms
+     × SS-PLAT-290 the catalog check refuses any schema other than app and audit between pg_catalog and pg_temp [T-0330] 18ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/db/src/search-path.db.test.ts > SS-PLAT-281 every function pins search_path; temp shadows do not fool the guards [T-0323] > SS-PLAT-290 the catalog check refuses any schema other than app and audit between pg_catalog and pg_temp [T-0330]
+AssertionError: expected [ { …(2) }, { …(2) }, { …(2) }, …(7) ] to deeply equal [ { …(2) }, { …(2) }, { …(2) }, …(7) ]
+
+- Expected
++ Received
+
+@@ -11,23 +11,23 @@
+      "path": "pg_catalog, app, audit, pg_temp",
+      "unsafe": false,
+    },
+    {
+      "path": "pg_catalog, public, pg_temp",
+-     "unsafe": true,
++     "unsafe": false,
+    },
+    {
+      "path": "pg_catalog, \"$user\", pg_temp",
+-     "unsafe": true,
++     "unsafe": false,
+    },
+    {
+      "path": "pg_catalog, app, public, pg_temp",
+-     "unsafe": true,
++     "unsafe": false,
+    },
+    {
+      "path": "pg_catalog, pgboss, pg_temp",
+-     "unsafe": true,
++     "unsafe": false,
+    },
+    {
+      "path": "pg_catalog, pg_temp, app",
+      "unsafe": true,
+    },
+
+ ❯ packages/db/src/search-path.db.test.ts:170:20
+    168|         seen.push({ path: probe.path, unsafe: unsafeSearchPath(stored)…
+    169|       }
+    170|       expect(seen).toEqual(probes);
+       |                    ^
+    171|       expect(unsafeSearchPath(null)).toBe(true);
+    172|     } finally {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+   Start at  19:27:16
+   Duration  1.87s (transform 77ms, setup 0ms, import 190ms, tests 785ms, environment 0ms)
+
