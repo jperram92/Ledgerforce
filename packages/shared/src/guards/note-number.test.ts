@@ -143,7 +143,7 @@ describe('SS-PLAT-268 the note filter removes format characters and folds separa
     // The enclosed digits without a compatibility form are in the table too.
     for (const s of ['⓿', '⓵', '⓾', '⓫', '⓴', '❶', '❿', '➀', '➉', '➊', '➓', '🄋', '🄌'])
       expect(foldNote(s), s).toMatch(/^[0-9]+$/);
-    expect(foldNote('⓾⓴❿➉➓🄌')).toBe('102010101000');
+    expect(foldNote('⓾⓴❿➉➓🄌')).toBe('10201010100');
   });
 
   it('SS-PLAT-268 group separators join digits only directly between two digits [T-0315]', () => {

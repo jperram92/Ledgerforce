@@ -24,7 +24,9 @@ export interface SodSubject {
    * `acknowledged_by`). When it is the acting user, the request can only be that person's replay —
    * the handler writes nothing and answers the earlier result — so TenantInterceptor neither checks
    * nor records the step again (no second `sod_exception` or `sod_action`, and no 403 for a replay
-   * sent without `sod_exception`). Any other value changes nothing.
+   * sent without `sod_exception`). Any other value changes nothing. Honoured ONLY on a route that
+   * declares `@SoD(step, subjectFrom, { replayBy: 'stored' })` (T-0315 INFO-D, DL-1287); on every
+   * other route it is ignored and SoD runs. sod-routes.test.ts lists the routes that declare it.
    */
   performedBy?: string | null;
 }
@@ -44,6 +46,13 @@ export interface SodDeclaration {
    * exist already (T-0289 secfix, migration 0096). Default: after the handler.
    */
   recordBeforeHandler?: boolean;
+  /**
+   * `'stored'`: the subject's `performedBy` comes from a stored, insert-only row the actor cannot
+   * write before performing the step, so the actor's own replay skips the SoD check (T-0315
+   * INFO-D, DL-1287). Absent: `performedBy` is ignored. Only the declaration decides, never the
+   * subject.
+   */
+  replayBy?: 'stored';
 }
 
 /**
@@ -57,13 +66,16 @@ export interface SodDeclaration {
 export const SoD = (
   step: SodStep,
   subjectFrom: SubjectFrom,
-  opts: { recordBeforeHandler?: boolean } = {},
+  opts: { recordBeforeHandler?: boolean; replayBy?: 'stored' } = {},
 ): MethodDecorator => {
   if (!isSodStep(step)) throw new Error(`SoD: unknown step ${String(step)}`);
+  if (opts.replayBy !== undefined && (opts.replayBy as unknown) !== 'stored')
+    throw new Error(`SoD: replayBy must be 'stored', not ${String(opts.replayBy)}`);
   return SetMetadata(SOD_STEP, {
     step,
     subjectFrom,
     ...(opts.recordBeforeHandler ? { recordBeforeHandler: true } : {}),
+    ...(opts.replayBy === 'stored' ? { replayBy: 'stored' as const } : {}),
   } satisfies SodDeclaration);
 };
 

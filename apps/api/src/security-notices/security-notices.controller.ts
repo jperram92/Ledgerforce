@@ -96,7 +96,8 @@ const notFound = (): NotFoundException => new NotFoundException({ error: 'not_fo
  * the notice, with the requester of the change it reports as its creator (ADR-0073 mechanism),
  * read under RLS in the request transaction. An unknown notice has no creator; the handler then
  * answers 404. `performedBy` is whoever already acknowledged it (insert-only rows, T-0304 LOW-1):
- * that person's replay is not checked or recorded again.
+ * that person's replay is not checked or recorded again; the route declares `replayBy: 'stored'`
+ * (T-0315 INFO-D, DL-1287), without which the interceptor would ignore it.
  */
 const noticeSubject: SubjectFrom = async (req, trx) => {
   const param = (k: string): string => {
@@ -229,7 +230,10 @@ export class SecurityNoticesController {
   // The requester of the change is refused (403 sod_violation), except as a small-team exception
   // with `sod_exception: {reason}`; the exception is recorded before the insert, whose database
   // guard requires it (migration 0096), so it appears on the weekly SoD exception report.
-  @SoD('security_notice.acknowledge', noticeSubject, { recordBeforeHandler: true })
+  @SoD('security_notice.acknowledge', noticeSubject, {
+    recordBeforeHandler: true,
+    replayBy: 'stored',
+  })
   async acknowledge(
     @Headers('idempotency-key') key: string | undefined,
     @Param('kind') kind: string,

@@ -251,8 +251,10 @@ export class TenantInterceptor implements NestInterceptor {
       if (!userId) throw new PermissionDenied(access.permission);
       const subject = await sod.subjectFrom(req, trx, sod.step);
       // The actor already performed this step on the subject: a replay that writes nothing, so
-      // nothing is checked or recorded again (T-0304 LOW-1; SodSubject.performedBy).
-      if (subject.performedBy !== userId) {
+      // nothing is checked or recorded again (T-0304 LOW-1; SodSubject.performedBy). Only on a
+      // route that declares `replayBy: 'stored'` (T-0315 INFO-D, DL-1287); elsewhere ignored.
+      const storedReplay = sod.replayBy === 'stored' && subject.performedBy === userId;
+      if (!storedReplay) {
         sodCheck = await checkSod(trx, {
           step: sod.step,
           actorId: userId,

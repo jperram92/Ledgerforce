@@ -1,16 +1,22 @@
 /**
  * Does a free-text note hold an account or phone number? (T-0304, re-review 2 LOW-2 of T-0289,
- * RQ-0214 Q2, DL-1263; first version T-0289 MINOR-1, ADR-0129.)
+ * RQ-0214 Q2, DL-1263; first version T-0289 MINOR-1, ADR-0129; T-0315 LOW-A, RQ-0216, DL-1285.)
  *
  * An acknowledgement note is shown to every reader of the list (Auditor, API tokens), so the
  * database, the module and the web refuse a note that holds one. The check stops an accidental
- * paste, not a determined insider (ADR-0129). It runs in three steps, mirrored exactly by
- * `app.note_holds_number(text)` (migration 0098):
+ * paste, not a determined insider (ADR-0129). It runs in these steps, mirrored exactly by
+ * `app.note_holds_number(text)` (migration 0098; folding extended by migration 0099, T-0315):
  *
- *  1. Fold: every Unicode decimal digit (`Nd`, the table below) becomes its ASCII digit; Unicode
- *     spaces, tabs and line breaks become a space; Unicode dashes and the minus sign `-`;
- *     fullwidth full stop `.`; fullwidth, fraction and division slashes `/`; soft hyphens and
- *     zero-width characters are removed.
+ *  1. Fold, character by character: every Unicode format character (`Cf`), default-ignorable
+ *     code point and enclosing mark is removed (`NOTE_REMOVED_RANGES`: bidi controls, LRM/RLM,
+ *     zero-width characters, CGJ, variation selectors, tags, keycaps); every Unicode decimal digit
+ *     (`Nd`) becomes its ASCII digit; superscript, subscript, circled, parenthesised and similar
+ *     digit forms become their digits (`NOTE_DIGIT_FORMS`, ⑩ → `10`); Unicode spaces, tabs and
+ *     line breaks become a space; Unicode dashes and the minus sign `-`; fullwidth full stop `.`;
+ *     fullwidth, fraction and division slashes `/`; group separators (comma, underscore,
+ *     apostrophe, Arabic decimal and thousands separators) `,`.
+ *  1b. A `,` directly between two digits joins them (becomes `.`); next to a space it does not,
+ *     so "ext 204, 205" and "30/11/2026, 10.30 am" stay prose.
  *  2. Dates are not numbers: `YYYY-MM-DD` (19xx/20xx) and `D/M/YY` or `D/M/YYYY` (day and month
  *     1–31; separators `-`, `/` or `.`, the same one twice) become `x` — unless more digits touch
  *     them (up to three separators and a digit), which makes them part of a longer number.
@@ -39,18 +45,102 @@ export const NOTE_DASHES = '‐‑‒–—―−﹘﹣－';
 export const NOTE_DOTS = '．';
 /** Characters folded to `/` (step 1). */
 export const NOTE_SLASHES = '／⁄∕';
-/** Characters removed (step 1). */
+/**
+ * Characters removed by 0098 (soft hyphen, zero-width characters, word joiner, BOM). Kept for
+ * reference: since T-0315 they are all inside NOTE_REMOVED_RANGES.
+ */
 export const NOTE_INVISIBLES = '­​‌‍⁠﻿';
 
+/**
+ * Code point ranges [first, last] removed (step 1): every Unicode format character (`Cf`),
+ * default-ignorable code point and enclosing mark (`Me`) of Unicode 17 (Node 22; RQ-0216 S3).
+ * Migration 0099 holds the same list; the unit test checks it against the runtime.
+ */
+export const NOTE_REMOVED_RANGES: readonly (readonly [number, number])[] = Object.freeze([
+  [0xad, 0xad],
+  [0x34f, 0x34f],
+  [0x488, 0x489],
+  [0x600, 0x605],
+  [0x61c, 0x61c],
+  [0x6dd, 0x6dd],
+  [0x70f, 0x70f],
+  [0x890, 0x891],
+  [0x8e2, 0x8e2],
+  [0x115f, 0x1160],
+  [0x17b4, 0x17b5],
+  [0x180b, 0x180f],
+  [0x1abe, 0x1abe],
+  [0x200b, 0x200f],
+  [0x202a, 0x202e],
+  [0x2060, 0x206f],
+  [0x20dd, 0x20e0],
+  [0x20e2, 0x20e4],
+  [0x3164, 0x3164],
+  [0xa670, 0xa672],
+  [0xfe00, 0xfe0f],
+  [0xfeff, 0xfeff],
+  [0xffa0, 0xffa0],
+  [0xfff0, 0xfffb],
+  [0x110bd, 0x110bd],
+  [0x110cd, 0x110cd],
+  [0x13430, 0x1343f],
+  [0x1bca0, 0x1bca3],
+  [0x1d173, 0x1d17a],
+  [0xe0000, 0xe0fff],
+]);
+
+/**
+ * Digit forms folded to their digits (step 1), as [first code point, its value, count]: code
+ * points first..first+count-1 have the values value..value+count-1 (⑩ is `10`). Superscripts,
+ * subscripts, circled, parenthesised, full-stop, comma, negative, double and dingbat circled
+ * digits (RQ-0216 S3). Migration 0099 holds the same list.
+ */
+export const NOTE_DIGIT_FORMS: readonly (readonly [number, number, number])[] = Object.freeze([
+  [0xb2, 2, 2],
+  [0xb9, 1, 1],
+  [0x2070, 0, 1],
+  [0x2074, 4, 6],
+  [0x2080, 0, 10],
+  [0x2460, 1, 20],
+  [0x2474, 1, 20],
+  [0x2488, 1, 20],
+  [0x24ea, 0, 1],
+  [0x24eb, 11, 10],
+  [0x24f5, 1, 10],
+  [0x24ff, 0, 1],
+  [0x2776, 1, 10],
+  [0x2780, 1, 10],
+  [0x278a, 1, 10],
+  [0x3251, 21, 15],
+  [0x32b1, 36, 15],
+  [0x1f100, 0, 1],
+  [0x1f101, 0, 10],
+  [0x1f10b, 0, 1],
+  [0x1f10c, 0, 1],
+]);
+
+/**
+ * Group separators folded to `,` (step 1): comma, underscore, Arabic decimal and thousands
+ * separators, Arabic comma, fullwidth and small commas, fullwidth low line, apostrophe and right
+ * single quotation mark (de-CH). Step 1b joins digits across one of them. Migration 0099.
+ */
+export const NOTE_GROUP_SEPARATORS = ",_٫٬،，﹐＿'’";
+
 const FOLD = new Map<string, string>();
+for (const [first, last] of NOTE_REMOVED_RANGES)
+  for (let c = first; c <= last; c += 1) FOLD.set(String.fromCodePoint(c), '');
+for (const [first, value, count] of NOTE_DIGIT_FORMS)
+  for (let k = 0; k < count; k += 1) FOLD.set(String.fromCodePoint(first + k), String(value + k));
 for (const zero of UNICODE_DIGIT_ZEROS)
   for (let k = 0; k < 10; k += 1) FOLD.set(String.fromCodePoint(zero + k), String(k));
 for (const c of NOTE_SPACES) FOLD.set(c, ' ');
 for (const c of NOTE_DASHES) FOLD.set(c, '-');
 for (const c of NOTE_DOTS) FOLD.set(c, '.');
 for (const c of NOTE_SLASHES) FOLD.set(c, '/');
-for (const c of NOTE_INVISIBLES) FOLD.set(c, '');
+for (const c of NOTE_GROUP_SEPARATORS) FOLD.set(c, ',');
 
+/** Step 1b; the same text is in migration 0099. */
+export const NOTE_GROUP_JOIN = '(?<=[0-9]),(?=[0-9])';
 /** Step 2 patterns; the same text is in migration 0098 (PostgreSQL ARE and JS agree on them). */
 export const NOTE_ISO_DATE =
   '(?<![0-9][-/. ]{0,3})(?:19|20)[0-9]{2}([-/.])(?:0?[1-9]|1[0-2])\\1(?:0?[1-9]|[12][0-9]|3[01])(?![-/. ]{0,3}[0-9])';
@@ -59,6 +149,7 @@ export const NOTE_DMY_DATE =
 /** Step 3. */
 export const NOTE_NUMBER = '[0-9](?:[-/. ]{0,3}[0-9]){5,}';
 
+const GROUP_JOIN = new RegExp(NOTE_GROUP_JOIN, 'g');
 const ISO = new RegExp(NOTE_ISO_DATE, 'g');
 const DMY = new RegExp(NOTE_DMY_DATE, 'g');
 const NUMBER = new RegExp(NOTE_NUMBER);
@@ -72,7 +163,7 @@ export function foldNote(note: string): string {
 
 /** True when the note holds an account or phone number (6 or more digits, see above). */
 export function noteHoldsNumber(note: string): boolean {
-  const withoutDates = foldNote(note).replace(ISO, 'x').replace(DMY, 'x');
+  const withoutDates = foldNote(note).replace(GROUP_JOIN, '.').replace(ISO, 'x').replace(DMY, 'x');
   return NUMBER.test(withoutDates);
 }
 
