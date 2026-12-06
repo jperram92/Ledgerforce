@@ -1,0 +1,11 @@
+
+Running 6 tests using 2 workers
+
+  ✓  2 [chromium] › tests/e2e/web/security-notices.spec.ts:534:3 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the notices not sent fail to load on their own; the failed list stays [T-0219] (2.8s)
+  ✓  1 [chromium] › tests/e2e/web/security-notices.spec.ts:467:5 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 1440 [T-0219] (3.1s)
+  ✓  3 [chromium] › tests/e2e/web/security-notices.spec.ts:796:5 › SS-PLAT-262 the Salesforce link points only at a Salesforce host (T-0300 m-4) › SS-PLAT-262: an address on file outside Salesforce is words, not a link @ 1440 [T-0300] (1.7s)
+  ✓  4 [chromium] › tests/e2e/web/security-notices.spec.ts:467:5 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 390 [T-0219] (1.8s)
+  ✓  5 [chromium] › tests/e2e/web/security-notices.spec.ts:796:5 › SS-PLAT-262 the Salesforce link points only at a Salesforce host (T-0300 m-4) › SS-PLAT-262: an address on file outside Salesforce is words, not a link @ 390 [T-0300] (1.8s)
+  ✓  6 [chromium] › tests/e2e/web/security-notices.spec.ts:513:3 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: with nothing failing, the Auditor still sees the notices not sent; the Accountant sees neither [T-0219] (2.2s)
+
+  6 passed (8.6s)

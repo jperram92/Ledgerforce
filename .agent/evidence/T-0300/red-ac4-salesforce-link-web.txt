@@ -1,0 +1,46 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae1942599d63487c7
+
+ ❯ |web| apps/web/src/notices/logic.test.ts (11 tests | 2 failed) 22ms
+     × SS-PLAT-262 an https *.salesforce.com or *.force.com URL is a link; anything else is words [T-0300] 3ms
+     × SS-PLAT-264 dots, slashes, double spaces, fullwidth and Arabic-Indic digits are caught; ISO dates pass [T-0304] 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/notices/logic.test.ts > SS-PLAT-262 the Salesforce link only to a Salesforce host (T-0300 m-4) > SS-PLAT-262 an https *.salesforce.com or *.force.com URL is a link; anything else is words [T-0300]
+TypeError: salesforceLink is not a function
+ ❯ apps/web/src/notices/logic.test.ts:181:12
+    179| describe('SS-PLAT-262 the Salesforce link only to a Salesforce host (T…
+    180|   it('SS-PLAT-262 an https *.salesforce.com or *.force.com URL is a li…
+    181|     expect(salesforceLink('https://harbour.my.salesforce.com/001G00000…
+       |            ^
+    182|       href: 'https://harbour.my.salesforce.com/001G000001SUbc4IAD',
+    183|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |web| apps/web/src/notices/logic.test.ts > SS-PLAT-264 the note filter catches separators and other digits, and lets dates through (T-0304 LOW-2) > SS-PLAT-264 dots, slashes, double spaces, fullwidth and Arabic-Indic digits are caught; ISO dates pass [T-0304]
+AssertionError: Account 123.456.78 confirmed.: expected null to be 'Leave out account and phone numbers: …' // Object.is equality
+
+- Expected:
+"Leave out account and phone numbers: say how you checked, for example \"phoned the number on file\"."
+
++ Received:
+null
+
+ ❯ apps/web/src/notices/logic.test.ts:211:41
+    209|       'Account ٠١٢٣٤٥٦٧ confirmed.',
+    210|     ])
+    211|       expect(notePreflight(note), note).toBe(msg);
+       |                                         ^
+    212|     expect(notePreflight('Phoned on 2026-11-30 and the supplier confir…
+    213|     expect(notePreflight('Phoned on 30/11/2026 at 2:15 pm; ext 204 con…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 9 passed (11)
+   Start at  03:15:47
+   Duration  2.04s (transform 130ms, setup 247ms, import 112ms, tests 22ms, environment 1.38s)
+

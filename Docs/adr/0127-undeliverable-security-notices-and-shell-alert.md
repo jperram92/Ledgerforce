@@ -68,6 +68,14 @@ seen only by someone who opens Settings (T-0220).
   that list: "N security notice(s) could not be emailed" and a link "Review failed security
   notices". Words only (no bell, no dot; G5, P13).
 
+### Amendment after security review r16 (2026-12-06, T-0300, DL-1213, DL-1261, DL-1262)
+
+- "Open in Salesforce" is returned by the module and rendered by the web only for an https
+  instance URL on `*.salesforce.com` or `*.force.com` without port or credentials; any other
+  address gives no link (m-4, RQ-0214 Q1, SS-PLAT-262).
+- An API token never receives the `/auth/me` counts: the route is session-only (ADR-0027); a test
+  holds that for a token with and without `security_notices.read` (m-3, SS-PLAT-262).
+
 ### Consequences
 
 - Good: an undeliverable fraud-control notice reaches the administrators; failing notices are seen

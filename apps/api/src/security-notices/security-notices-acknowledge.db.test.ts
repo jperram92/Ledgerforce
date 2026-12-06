@@ -13,6 +13,9 @@
  *   unknown notice or another tenant's; audited; the list carries the acknowledgement; and
  *   `GET /auth/me` gives `attention.unacknowledged_no_recipient_security_notices` beside the
  *   failed count, each only when above zero.
+ * SS-PLAT-263 (API, T-0304 LOW-1, INFO-1) — a replay by the person who already acknowledged a
+ *   notice answers 200 with or without `sod_exception` and records no second SoD exception or
+ *   action; an uppercase notice id in the URL is the same notice (201, then 200 on replay).
  */
 import 'reflect-metadata';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -431,5 +434,85 @@ describe('SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP
       display_name: 'fay',
       attention: { failed_security_notices: 3 },
     });
+  });
+});
+
+describe('SS-PLAT-263: replays stay idempotent and the notice id is case-insensitive (T-0304)', () => {
+  const R = 'remittance_account_changed';
+  const note = 'Checked the new account with our bank in branch; it is ours.';
+  const sodRows = async (subject: string) =>
+    (
+      await f.admin.query<{ exceptions: number; actions: number }>(
+        `SELECT (SELECT count(*)::int FROM app.sod_exception
+                  WHERE tenant_id = $1 AND subject_type = 'security_notice' AND subject_id = $2) AS exceptions,
+                (SELECT count(*)::int FROM app.sod_action
+                  WHERE tenant_id = $1 AND subject_type = 'security_notice' AND subject_id = $2) AS actions`,
+        [TENANT, subject],
+      )
+    ).rows[0];
+
+  it('SS-PLAT-263 the small-team requester replays with and without the exception: 200, no second exception or action [T-0304]', async () => {
+    // Fay acknowledged her own change as a small-team exception in SS-PLAT-254 above.
+    const before = await sodRows(remittanceNotice);
+    expect(before).toEqual({ exceptions: 1, actions: 1 });
+    const withException = await acknowledge(R, remittanceNotice, 'fay', note, 'k-rp-1', {
+      sod_exception: { reason: 'Only I am left; I checked it with the bank in person.' },
+    });
+    expect(withException.status).toBe(200);
+    expect(await withException.json()).toMatchObject({ acknowledgement: { by: 'fay', note } });
+    const without = await acknowledge(R, remittanceNotice, 'fay', note, 'k-rp-2');
+    expect(without.status).toBe(200);
+    expect(await without.json()).toMatchObject({ acknowledgement: { by: 'fay', note } });
+    const upper = await acknowledge(R, remittanceNotice.toUpperCase(), 'fay', note, 'k-rp-3');
+    expect(upper.status).toBe(200);
+    expect(await sodRows(remittanceNotice)).toEqual(before);
+    // A different note from the same person is still a second acknowledgement: 409, nothing new.
+    const different = await acknowledge(R, remittanceNotice, 'fay', `${note} Again.`, 'k-rp-4');
+    expect(different.status).toBe(409);
+    expect(await sodRows(remittanceNotice)).toEqual(before);
+  });
+
+  it('SS-PLAT-263 an uppercase notice id acknowledges the notice (201) and answers in lowercase [T-0304]', async () => {
+    // A fresh no-recipient notice: the clerk asks, the Owner (back with a new grant) verifies.
+    await f.admin.query(
+      `INSERT INTO app.user_role (tenant_id, user_id, role) VALUES ($1, $2, 'owner')`,
+      [TENANT, idOf('owner')],
+    );
+    const party = await f.inTenant((trx) =>
+      createParty(trx, f.companyId, { legalName: 'Upper Case Pty Ltd', roles: ['supplier'] }),
+    );
+    const { changeId } = await f.inTenant(async (trx) =>
+      requestBankDetailChange(trx, kms, {
+        partyId: party,
+        account: {
+          bsb: '062-000',
+          accountNumber: '444555888',
+          accountName: 'Supplier',
+          source: 'ui',
+        },
+        requestedBy: idOf('clerk'),
+        sessionId: await session(idOf('clerk')),
+      }),
+    );
+    const ownerSession = await session(idOf('owner'));
+    await f.inTenant((trx) =>
+      verifyBankDetailChange(trx, {
+        changeId,
+        verifiedBy: idOf('owner'),
+        sessionId: ownerSession,
+        confirmationNote: PHONED,
+      }),
+    );
+    const notice = await firstNotice('bank_detail_change_notice', changeId);
+    const S = 'bank_details_changed';
+    const first = await acknowledge(S, notice.toUpperCase(), 'fay', PHONED, 'k-up-1');
+    expect(first.status).toBe(201);
+    expect(await first.json()).toMatchObject({ id: notice, acknowledgement: { by: 'fay' } });
+    const replay = await acknowledge(S, notice.toUpperCase(), 'fay', PHONED, 'k-up-2');
+    expect(replay.status).toBe(200);
+    expect((await audits(notice)).map((a) => a.after)).toEqual([
+      expect.objectContaining({ created: true }),
+      expect.objectContaining({ created: false }),
+    ]);
   });
 });

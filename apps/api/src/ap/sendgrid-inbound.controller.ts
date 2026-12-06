@@ -36,7 +36,10 @@ import { failureLine } from './mailgun-inbound.controller.ts';
 export interface SendgridInboundConfig {
   readonly publicKeys: readonly string[];
   readonly inboundDomain: string;
-  /** Upload bounds of the shared body reader when the Mailgun route sets none. */
+  /**
+   * Upload bounds of the shared body reader; with the Mailgun route configured too, both must give
+   * the same effective limits or the API refuses to start (T-0300, r16 m-2).
+   */
   readonly limits?: Partial<InboundBodyLimits>;
 }
 

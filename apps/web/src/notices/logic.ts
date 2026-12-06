@@ -2,6 +2,7 @@
  * Plain words for the failed security notices screen (T-0209, P6, P12): what each notice is about
  * and what an SMTP failure means, without asking the reader to know SMTP.
  */
+import { noteHoldsNumber, salesforceHref } from '@ledgerforce/shared/guards';
 import { AdminApiError } from '../admin/client.ts';
 import { messageFor } from '../admin/messages.ts';
 import { timeLabel } from '../admin/dates.ts';
@@ -11,10 +12,22 @@ export const NOTICE_READERS = 'Only the Owner, a Finance Admin or an Auditor';
 export const NOTICE_RETRIERS = 'Only the Owner or a Finance Admin';
 export const NOTE_MIN = 10;
 export const NOTE_MAX = 1000;
-/** 6 or more digits, alone or split by single spaces or hyphens (the API refuses them too). */
-const NOTE_NUMBER = /[0-9](?:[ -]?[0-9]){5,}/;
 const NOTE_NUMBER_TEXT =
   'Leave out account and phone numbers: say how you checked, for example "phoned the number on file".';
+
+/**
+ * Where "Open <supplier> in Salesforce" may point (T-0300 m-4, RQ-0214): only an https address on a
+ * Salesforce host (the API applies the same check). Anything else is said in words, never linked.
+ */
+export function salesforceLink(url: string | null): { href: string } | { text: string } {
+  if (url === null) return { text: 'This supplier is not linked to a Salesforce account.' };
+  const href = salesforceHref(url);
+  return href
+    ? { href }
+    : {
+        text: 'The Salesforce address on file is not a Salesforce domain, so there is no link. Open the supplier in Salesforce yourself.',
+      };
+}
 
 /** One line saying which change the notice reports. Account numbers: last 3 digits only. */
 export function noticeLabel(n: Pick<FailedNotice, 'kind' | 'context' | 'account_last3'>): string {
@@ -100,7 +113,9 @@ export function notePreflight(note: string): string | null {
   if (n < NOTE_MIN)
     return `Say how you confirmed the change, in at least ${String(NOTE_MIN)} characters.`;
   if (n > NOTE_MAX) return `Keep it to ${String(NOTE_MAX)} characters.`;
-  if (NOTE_NUMBER.test(note)) return NOTE_NUMBER_TEXT;
+  // An account or phone number (6 or more digits, any script, split by spaces, hyphens, dots or
+  // slashes; dates excepted): the same check as the API and the database (T-0304, RQ-0214).
+  if (noteHoldsNumber(note)) return NOTE_NUMBER_TEXT;
   return null;
 }
 

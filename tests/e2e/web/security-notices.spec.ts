@@ -21,12 +21,19 @@
  *    read-only; refusals in words; the shell alert words the failed and the unacknowledged counts
  *    in their own sentences (`attention.unacknowledged_no_recipient_security_notices`).
  *
+ *  - SS-PLAT-262 (T-0300 m-4, RQ-0214): the "Open <supplier> in Salesforce" link appears only for an
+ *    https address on a Salesforce host (*.salesforce.com, *.force.com); any other address on file
+ *    is named in words, without a link.
+ *
+ *  - SS-PLAT-264 (T-0304 LOW-2, RQ-0214): the note check also catches numbers split by dots,
+ *    slashes or double spaces, and lets an ISO date through.
+ *
  * Every screen at 1440 and 390 with axe WCAG 2.2 AA (0 violations), the genericness probes, no
  * horizontal scroll and no console errors. The app is served in-process by Vite (as
  * sync-issues.spec.ts) and the API is faked per test with `page.route`; the contract faked is the
  * one apps/api/src/security-notices/security-notices.db.test.ts proves. Times in Australia/Sydney.
  * Screenshots go to .agent/evidence/T-0209/ (T-0219 for SS-PLAT-243, T-0220 for SS-PLAT-245,
- * T-0289 for SS-PLAT-250).
+ * T-0289 for SS-PLAT-250, T-0300 for SS-PLAT-262, T-0304 for SS-PLAT-264).
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -778,6 +785,83 @@ test.describe('SS-PLAT-254 the requester of a change and small-team exceptions (
     });
     await assertPage(page, 1440);
     await evidence('SS-PLAT-254', 'small-team-exception-recorded-1440');
+    expect(f.errors).toEqual([]);
+  });
+});
+
+test.describe('SS-PLAT-262 the Salesforce link points only at a Salesforce host (T-0300 m-4)', () => {
+  test.use({ evidenceTaskId: 'T-0300' });
+
+  for (const width of [1440, 390] as const) {
+    test(`SS-PLAT-262: an address on file outside Salesforce is words, not a link @ ${String(width)} [T-0300]`, async ({
+      page,
+      evidence,
+    }) => {
+      const f = await fakeApi(page, 'owner', []);
+      const [supplier, company] = noRecipientSeed();
+      if (!supplier || !company) throw new Error('seed');
+      f.noRecipient = [
+        {
+          ...supplier,
+          salesforce_account_url:
+            'https://harbour.my.salesforce.com.evil.example/001G000001SUbc4IAD',
+        },
+        {
+          ...supplier,
+          id: id(0x20b3),
+          context: 'Paper Co',
+          salesforce_account_url: 'https://paperco.lightning.force.com/001G000001SUbc5IAD',
+        },
+        company,
+      ];
+      await open(page, '/settings/security-notices', width);
+      const table = page.getByRole('table', { name: 'Not sent: no address on record' });
+      const poisoned = table.getByRole('row').nth(1);
+      await expect(poisoned).toContainText(
+        'The Salesforce address on file is not a Salesforce domain, so there is no link. Open the supplier in Salesforce yourself.',
+      );
+      await expect(poisoned.getByRole('link')).toHaveCount(0);
+      await expect(page.locator('a[href*="evil.example"]')).toHaveCount(0);
+      await expect(
+        table.getByRole('row').nth(2).getByRole('link', { name: 'Open Paper Co in Salesforce' }),
+      ).toHaveAttribute('href', 'https://paperco.lightning.force.com/001G000001SUbc5IAD');
+      await assertPage(page, width);
+      await evidence('SS-PLAT-262', `salesforce-link-host-${String(width)}`);
+      expect(f.errors).toEqual([]);
+    });
+  }
+});
+
+test.describe('SS-PLAT-264 the note check catches split numbers and lets dates through (T-0304 LOW-2)', () => {
+  test.use({ evidenceTaskId: 'T-0304' });
+
+  test('SS-PLAT-264: a number split by dots is caught before sending; a note with an ISO date is recorded [T-0304]', async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, 'owner', []);
+    f.noRecipient = noRecipientSeed();
+    await open(page, '/settings/security-notices', 1440);
+    const table = page.getByRole('table', { name: 'Not sent: no address on record' });
+    await table
+      .getByRole('button', { name: /^Record how you confirmed it: Bank details of Quiet Traders/ })
+      .click();
+    const note = page.getByRole('textbox', { name: 'How did you confirm the change?' });
+    await note.fill('Phoned Jo, account 123.456.78 is theirs.');
+    await page.getByRole('button', { name: 'Acknowledge' }).click();
+    await expect(page.getByRole('alert')).toContainText('Leave out account and phone numbers');
+    expect(f.posts).toHaveLength(0);
+    await assertPage(page, 1440);
+    await evidence('SS-PLAT-264', 'note-dotted-number-caught-1440');
+
+    await note.fill('Phoned Jo on 2026-11-30 on the number we had; confirmed.');
+    await page.getByRole('button', { name: 'Acknowledge' }).click();
+    await expect(table.getByRole('row').nth(1)).toContainText('Confirmed by Sam Nguyen');
+    expect(f.posts.at(-1)?.body).toEqual({
+      note: 'Phoned Jo on 2026-11-30 on the number we had; confirmed.',
+    });
+    await assertPage(page, 1440);
+    await evidence('SS-PLAT-264', 'note-iso-date-recorded-1440');
     expect(f.errors).toEqual([]);
   });
 });

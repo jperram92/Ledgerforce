@@ -6063,3 +6063,38 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: T-0299 owns the G7/G18 and negative-label worksheet amounts.
 - Alternatives: none.
 - ADR: ADR-0124 · Status: accepted
+
+### DL-1260 — Receipts link once by trigger (0097); one limits source for the shared inbound reader
+- Date: 2026-12-06 · By: claude · Task: T-0300 · Category: security
+- Decision: (1) Migration 0097 adds `app.inbound_delivery_receipt_link_once`, a BEFORE UPDATE trigger that allows only `inbox_item_id` NULL → item and refuses any other update (re-point, clear, second link, any other column) for every role with 23514 `inbound_delivery_receipt_link_once` (implements DL-1212). (2) `sharedInboundLimits` (apps/api/src/security/inbound-body.ts) gives the shared Mailgun/SendGrid reader one limits source: with one route configured its limits apply; with both, the effective limits (defaults filled in) must be equal, else `createApi` throws before it connects or listens, naming the differing settings.
+- Why: security review r16 m-1 (the column grant let any lf_app path re-point a receipt meant to be permanent) and m-2 (SendGrid limits were silently ignored when Mailgun was configured). Comparing effective limits also refuses "SendGrid tightened, Mailgun left at the defaults", which an operator would otherwise believe applies to SendGrid only.
+- Alternatives: revoke the column grant (rejected in DL-1212: the link is written after the item exists); document Mailgun as the single source (rejected: still silent); refuse only when both set `limits` explicitly (rejected: the defaults-vs-tightened case stays silent).
+- ADR: ADR-0126 · Status: accepted
+
+### DL-1261 — /auth/me attention for tokens: proven by a test that tokens are refused, not by a scope check
+- Date: 2026-12-06 · By: claude · Task: T-0300 · Category: security
+- Decision: The r16 m-3 test is an api-db test that an Owner's API token, with or without `security_notices.read`, gets 401 `unauthenticated` on `/auth/me` with no counts, and that the Owner's session gets them. The auth controller comment that said "a token without the scope gets nothing" now says a token never reaches the handler. RED was shown by a mutation run (token principal accepted and role permissions used: the test fails), recorded in `.agent/evidence/T-0300/red-ac3-mutation-token-role-permissions.txt`; the committed code was not changed.
+- Why: `/auth/me` is session-only (ADR-0027: a token is not a session; tokens.scope.db.test.ts already asserts 401), so the review's failure scenario can only happen if both that and the permission source change; the test fails in exactly that case.
+- Alternatives: let tokens call `/auth/me` and filter by scope (rejected: a public API change without need).
+- ADR: ADR-0127, ADR-0027 · Status: accepted
+
+### DL-1262 — Salesforce links: https on *.salesforce.com or *.force.com, no port or credentials, module and web
+- Date: 2026-12-06 · By: claude · Task: T-0300 · Category: security
+- Decision: `salesforceHref` in `@ledgerforce/shared/guards` (new package export) returns the parsed URL only for `https:`, no port, no userinfo and a hostname ending in `.salesforce.com` or `.force.com` (covers `.my.salesforce.com`, sandbox and scratch orgs, `.lightning.force.com`); otherwise null. `listNoRecipientSecurityNotices` returns null for any other stored instance URL (API contract unchanged: the field is already nullable) and the web renders a non-null refused URL as words ("The Salesforce address on file is not a Salesforce domain, so there is no link…") instead of a link. Government (`.mil`) and China (`.sfcrmproducts.cn`) realms are not allowed until a tenant needs them. Implements DL-1213; RQ-0214 Q1.
+- Why: r16 m-4 (a poisoned instance URL would put a phishing link in front of an administrator checking a bank change); suffix allowlist as Salesforce's own CLI does it (RQ-0214 S1).
+- Alternatives: web-only check (rejected: the card asks for module and web; API readers would still get the link); a new API field for "refused" (rejected: public API change for an anomaly); include the .mil and .cn realms now (rejected: out of the design's market, wider than needed).
+- ADR: ADR-0127 · Status: accepted
+
+### DL-1263 — Note number filter: fold Unicode, dots and slashes are separators, dates pass (0098)
+- Date: 2026-12-06 · By: claude · Task: T-0304 · Category: security
+- Decision: One check, `noteHoldsNumber` in `@ledgerforce/shared/guards`, used by the module and the web, mirrored by `app.note_holds_number(text)` (migration 0098, IMMUTABLE SQL). The 0096 guard is replaced (CREATE OR REPLACE) with only its note test changed. The check folds every Unicode decimal digit (77 runs of ten, Unicode 17), Unicode spaces, line breaks and dashes, fullwidth `．` and `／`, fraction and division slashes, and removes soft hyphens and zero-width characters; it removes ISO and day/month/year dates that no more digits touch; it refuses six or more digits joined by up to three spaces, hyphens, dots or slashes. A db test runs one case list (`NOTE_NUMBER_CASES`) through PostgreSQL and TypeScript. Existing expectations are unchanged (12345678, 0412 345 678 and 062-000 still refused; "30/11/2026 at 2:15 pm; ext 204" still accepted); the filter is intentionally stricter for split and non-ASCII numbers and looser only for ISO dates, which the review called a false positive.
+- Why: re-review 2 LOW-2 (`123.456.78`, `12/34/56/78`, double spaces, fullwidth and Arabic-Indic digits passed; `2026-11-30` was refused). RQ-0214 Q2: PostgreSQL has no portable Unicode digit class, so an explicit table is used on both sides.
+- Alternatives: NFKC normalisation (rejected: does not fold Arabic-Indic digits and needs a UTF-8 database); `[[:digit:]]` (rejected: depends on LC_CTYPE); unbounded separators (rejected: more false positives on lists of short numbers); checksum-based detection as card scanners do (rejected: account and phone numbers have no checksum).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1264 — The actor's replay of an acknowledgement skips SoD; the notice id is lowercased
+- Date: 2026-12-06 · By: claude · Task: T-0304 · Category: security
+- Decision: `SodSubject.performedBy` (new, optional): who already performed the route's step on the subject, read from the subject's insert-only row. When it is the acting user, TenantInterceptor neither checks nor records SoD (no second `sod_exception`/`sod_action`, no 403 for a replay without `sod_exception`); the handler then answers the earlier result (200) or 409 for a different note, writing nothing. Only the acknowledge route sets it (`acknowledged_by`). The acknowledge handler lowercases the notice id once, so an uppercase id is the same notice in the lookup, the answer and the audit row.
+- Why: re-review 2 LOW-1 (a small-team replay wrote a second exception and action; a replay without the body got 403 instead of the promised 200) and INFO-1 (uppercase id: insert, then 404 and rollback). Skipping is safe because an acknowledgement row is never updated or deleted, so a replay by the same person cannot write.
+- Alternatives: `recordSod` skips an exception that already exists for (rule, subject, actor) (rejected: still 403 without the body, and still a second `sod_action`); compare in the handler only (rejected: SoD runs before the handler).
+- ADR: ADR-0129 · Status: accepted

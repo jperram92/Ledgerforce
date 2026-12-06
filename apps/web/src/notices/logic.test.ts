@@ -11,6 +11,7 @@ import {
   notSentAdvice,
   notSentReason,
   retryMessageFor,
+  salesforceLink,
 } from './logic.ts';
 
 describe('SS-PLAT-161 failed security notices: plain words', () => {
@@ -172,5 +173,43 @@ describe('SS-PLAT-254/255 security review fixes: plain words', () => {
       ),
     ).toBe(true);
     expect(needsSmallTeamException(new AdminApiError(409, { error: 'x' }))).toBe(false);
+  });
+});
+
+describe('SS-PLAT-262 the Salesforce link only to a Salesforce host (T-0300 m-4)', () => {
+  it('SS-PLAT-262 an https *.salesforce.com or *.force.com URL is a link; anything else is words [T-0300]', () => {
+    expect(salesforceLink('https://harbour.my.salesforce.com/001G000001SUbc4IAD')).toEqual({
+      href: 'https://harbour.my.salesforce.com/001G000001SUbc4IAD',
+    });
+    expect(salesforceLink(null)).toEqual({
+      text: 'This supplier is not linked to a Salesforce account.',
+    });
+    for (const u of [
+      'https://harbour.my.salesforce.com.evil.example/001G000001SUbc4IAD',
+      'http://harbour.my.salesforce.com/001G000001SUbc4IAD',
+      'javascript:alert(1)//.salesforce.com',
+      'https://harbour.my.salesforce.com:8443/001G000001SUbc4IAD',
+    ]) {
+      expect(salesforceLink(u), u).toEqual({
+        text: 'The Salesforce address on file is not a Salesforce domain, so there is no link. Open the supplier in Salesforce yourself.',
+      });
+    }
+  });
+});
+
+describe('SS-PLAT-264 the note filter catches separators and other digits, and lets dates through (T-0304 LOW-2)', () => {
+  it('SS-PLAT-264 dots, slashes, double spaces, fullwidth and Arabic-Indic digits are caught; ISO dates pass [T-0304]', () => {
+    const msg =
+      'Leave out account and phone numbers: say how you checked, for example "phoned the number on file".';
+    for (const note of [
+      'Account 123.456.78 confirmed.',
+      'Account 12/34/56/78 confirmed.',
+      'Account 12  34  56  78 confirmed.',
+      'Account １２３４５６７８ confirmed.',
+      'Account ٠١٢٣٤٥٦٧ confirmed.',
+    ])
+      expect(notePreflight(note), note).toBe(msg);
+    expect(notePreflight('Phoned on 2026-11-30 and the supplier confirmed it.')).toBeNull();
+    expect(notePreflight('Phoned on 30/11/2026 at 2:15 pm; ext 204 confirmed.')).toBeNull();
   });
 });

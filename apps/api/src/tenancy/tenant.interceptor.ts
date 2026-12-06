@@ -249,13 +249,18 @@ export class TenantInterceptor implements NestInterceptor {
       // SoD needs a permission route and an acting user (ADR-0026); otherwise fail closed.
       if (access.kind !== 'permission') throw new PermissionDenied(null);
       if (!userId) throw new PermissionDenied(access.permission);
-      sodCheck = await checkSod(trx, {
-        step: sod.step,
-        actorId: userId,
-        permission: access.permission,
-        subject: await sod.subjectFrom(req, trx, sod.step),
-        body: req.body as unknown,
-      });
+      const subject = await sod.subjectFrom(req, trx, sod.step);
+      // The actor already performed this step on the subject: a replay that writes nothing, so
+      // nothing is checked or recorded again (T-0304 LOW-1; SodSubject.performedBy).
+      if (subject.performedBy !== userId) {
+        sodCheck = await checkSod(trx, {
+          step: sod.step,
+          actorId: userId,
+          permission: access.permission,
+          subject,
+          body: req.body as unknown,
+        });
+      }
     }
     return { userId, permissions, stepUpMet, sodCheck };
   }

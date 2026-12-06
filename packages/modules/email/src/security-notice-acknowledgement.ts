@@ -10,10 +10,13 @@
  * for this notice and person is already recorded: migration 0096, security review 1 of T-0289);
  * those refusals arrive here as 23514 with a named constraint and are turned into
  * `SecurityNoticeAcknowledgeRefused`. A note may not hold an account or phone number (6 or more
- * digits, alone or split by single spaces or hyphens): it is shown to every reader of the list.
+ * digits in any script, split by up to three spaces, hyphens, dots or slashes; dates excepted:
+ * `noteHoldsNumber`, mirrored by `app.note_holds_number` in migration 0098, T-0304): it is shown to
+ * every reader of the list.
  * Runs as lf_app inside the caller's tenant transaction (RLS).
  */
 import type { Database } from '@ledgerforce/db';
+import { noteHoldsNumber } from '@ledgerforce/shared/guards';
 import { sql, type Transaction } from 'kysely';
 import type { SecurityNoticeKind } from './security-notice-email.ts';
 
@@ -21,8 +24,6 @@ type Trx = Transaction<Database>;
 
 export const ACKNOWLEDGEMENT_NOTE_MIN = 10;
 export const ACKNOWLEDGEMENT_NOTE_MAX = 1000;
-/** 6 or more digits, alone or split by single spaces or hyphens (mirrors migration 0096). */
-export const ACKNOWLEDGEMENT_NOTE_NUMBER = /[0-9](?:[ -]?[0-9]){5,}/;
 
 export interface SecurityNoticeAcknowledgement {
   readonly byUserId: string;
@@ -95,8 +96,7 @@ export async function acknowledgeSecurityNotice(
   const note = r.note.trim();
   if (note.length < ACKNOWLEDGEMENT_NOTE_MIN || note.length > ACKNOWLEDGEMENT_NOTE_MAX)
     throw new SecurityNoticeAcknowledgeRefused('INVALID_NOTE');
-  if (ACKNOWLEDGEMENT_NOTE_NUMBER.test(note))
-    throw new SecurityNoticeAcknowledgeRefused('NOTE_HAS_NUMBER');
+  if (noteHoldsNumber(note)) throw new SecurityNoticeAcknowledgeRefused('NOTE_HAS_NUMBER');
   const table =
     r.kind === 'remittance_account_changed'
       ? sql`app.remittance_account_notice`
