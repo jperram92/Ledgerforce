@@ -6000,3 +6000,38 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Validation: local worker image built from the new stages (12 OS packages, no libssl/libcrypto/apk; worker and scheduler reach config checks); infra contract tests 39/39; `docker compose config` valid. Not verifiable here: grype (database host blocked), the web image and the backup stage's apk (registry and Alpine mirror blocked) — CI decides.
 - Open: web still links Alpine OpenSSL (T-0306); one CI run found PGDMP in an encrypted backup (T-0305).
 - ADR: ADR-0043 · Status: accepted
+
+### DL-1255 — GP-059 approved: a credit note on a single-supply final invoice is dated by the contract's GST attribution
+- Date: 2026-12-06 · By: claude · Task: T-0301 · Category: accounting
+- Decision: Golden GP-059 (the T-0283 review's "GP-058e": Dr revenue 500.00 GST-ADJ tax 50.00 / Dr GST collected 50.00 GST-ADJ / Cr AR 550.00; December 1B +50.00, G1 unchanged) is added to `Docs/accounting/postings.md` and Approved by claude under the standing delegation (DL-0263). Rule: for a credit note on an invoice that finalises a single-supply contract whose GST was attributed on the accruals basis (attribution in force), the date "GST attributed" passed to `adjustmentCoding` is the earlier of the invoice entry date and the contract's attribution date; every other credit note keeps the invoice entry date (ADR-0124 R4). No Approved entry changed.
+- Why: review finding 7 (MAJOR, `.agent/evidence/T-0283/accounting-review-1.md`): a GP-045 final invoice reports no new GST, so dating its credit by the invoice netted an adjustment of GST reported in an earlier BAS period under `ato_adjustment`. RQ-0213 Q1–Q3.
+- Alternatives: refuse credit notes on final invoices (rejected: after finalisation GP-057 refuses variations, so no path would remain for a routine post-invoice discount); split a credit by GST origin when the final invoice carried a price increase (rejected: same payable, presentation family consistent, RQ-0213 Q3).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1256 — The zero-GST guard of DL-1207 applies to single-supply cancellation (both branches)
+- Date: 2026-12-06 · By: claude · Task: T-0301 · Category: accounting
+- Decision: `cancelSingleSupply` asks `contractAdjustmentCoding` only when the decrease carries GST: the agreed branch when the attributed GST is not 0.00, the undecided branch when the unbilled GST is not 0.00; otherwise the base line keeps the contract's taxable code with tax 0.00.
+- Why: review finding 4; a GST-ADJ base line with tax 0.00 drops the decrease from G1 although no GST is adjusted, which DL-1207 rejects. RQ-0213 Q5. Test SS-PLAT-259.
+- Alternatives: refuse few-cent contracts (rejected: they are valid taxable contracts).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1257 — The review's "GP-058e" is recorded as a new entry GP-059
+- Date: 2026-12-06 · By: claude · Task: T-0301 · Category: process
+- Decision: The new golden journal is entry GP-059 (heading notes the review name GP-058e), not a fifth table inside GP-058.
+- Why: GP-058 is Approved and may not be edited (AGENTS.md §5); the golden parser identifies entries by `## GP-NNN` and labels tables only inside one entry. GP-059 was unused (DL-1151 left GP-058…GP-060 free; GP-058 went to T-0283). RQ-0213 Q4. The golden runner counts 40 entries / 61 tables.
+- Alternatives: append "58e" under GP-058 (rejected: edits an Approved entry); a parser change for sub-entry ids (rejected: out of scope, weakens the immutability check).
+- ADR: none · Status: accepted
+
+### DL-1258 — ADR-0124 "Bad" consequence on "earlier lodged period" withdrawn by an amendment note
+- Date: 2026-12-06 · By: claude · Task: T-0301 · Category: accounting
+- Decision: ADR-0124 keeps its decision and rules; its Consequences bullet calling "earlier BAS period" an approximation is struck through (text kept) and an amendment note states that attribution to an earlier BAS period is the intended test (DL-1225) and that R4 is refined for credit notes on single-supply final invoices (DL-1255, GP-059). The single-supply doc comment misplaced above `contractAdjustmentCoding` moves back to `singleSupplyContract` (review finding 10).
+- Why: review findings 6 and 10; DL-1225 planned the rewording in T-0301.
+- Alternatives: supersede ADR-0124 by a new ADR (rejected: no rule changes beyond a refinement of R4 already covered by GP-059 and this amendment).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1259 — T-0301 tests: mixed-month BAS preparation is a characterisation test; the credit-note property gains multi-line notes
+- Date: 2026-12-06 · By: claude · Task: T-0301 · Category: process
+- Decision: AC-3 (SS-PLAT-260) pins behaviour that already exists (review finding 5 "confirmed by construction"); it passed on unchanged code, and a recorded mutation (the 1A→1B presentation move removed) makes it fail, so it is not vacuous. The SS-PLAT-253 property gets a second property over two-line credit notes (two taxable product lines), so a line whose GST rounds to 0.00 keeps its code while the other is coded GST-ADJ (review minor 6).
+- Why: tdd-cycle step 3 (a test that passes first must be investigated); finding 13/minor 6.
+- Alternatives: change production code to manufacture a RED (rejected: no defect exists).
+- ADR: none · Status: accepted

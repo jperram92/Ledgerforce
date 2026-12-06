@@ -1,0 +1,8 @@
+T-0301 AC-1 RED (before the fix), 2026-12-06T03:10:38Z
+command: VITEST_MAX_WORKERS=1 pnpm exec vitest run --project db packages/modules/ar/src/credit-note-bas.db.test.ts -> exit 1
+     × SS-PLAT-258 GST attributed in November, final invoice 15 Dec, credit note 20 Dec posts GP-059 (revenue and GST collected GST-ADJ, 1B) [T-0301] 105ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: GP-059 line 1 (product:PROFESSIONAL_SERVICES.revenue): expected 'GST' to be 'GST-ADJ' // Object.is equality
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+Reason: GP-059 line 1 coded GST (netted) instead of GST-ADJ: the credit note is dated by the final invoice entry (2026-12-15), not by the contract attribution (2026-11-10). Expected RED; the quarterly control passes.
