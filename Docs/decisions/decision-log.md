@@ -6098,3 +6098,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: re-review 2 LOW-1 (a small-team replay wrote a second exception and action; a replay without the body got 403 instead of the promised 200) and INFO-1 (uppercase id: insert, then 404 and rollback). Skipping is safe because an acknowledgement row is never updated or deleted, so a replay by the same person cannot write.
 - Alternatives: `recordSod` skips an exception that already exists for (rule, subject, actor) (rejected: still 403 without the body, and still a second `sod_action`); compare in the handler only (rejected: SoD runs before the handler).
 - ADR: ADR-0129 · Status: accepted
+
+### DL-1268 — T-0300/T-0304 independent security review passes; follow-ups T-0314..T-0316
+- Date: 2026-12-06 · By: claude · Task: T-0300 · Category: security
+- Decision: The review confirmed every earlier finding fixed without regression (r16 m-1..m-4; T-0289 LOW-1, LOW-2, INFO-1), including that `performedBy` comes only from the stored insert-only acknowledgement row and is undefined on the 17 other SoD routes (130 api-db tests across them). Follow-ups: T-0314 (validate the Salesforce instance_url before the token is sent), T-0315 (note filter LOW-A, insert-time receipt guard INFO-C, opt-in performedBy INFO-D), T-0316 (5 moderate dependency advisories).
+- Why: none blocks; INFO-B is the largest exposure (bearer token to an unvalidated host) and gets its own card.
+- Alternatives: none.
+- ADR: ADR-0126 · Status: accepted
+
+### DL-1269 — Validate the Salesforce instance host when the token arrives (planned, T-0314)
+- Date: 2026-12-06 · By: claude · Task: T-0314 · Category: security
+- Decision: The token client refuses an instance_url that `salesforceHref` would refuse, before any request carries the token, and stored URLs are checked on load.
+- Why: the link allowlist protects only the rendered link; the token goes wherever instance_url points.
+- Alternatives: rely on TLS alone (rejected: TLS proves the host, not that it is Salesforce's).
+- ADR: ADR-0127 · Status: accepted
+
+### DL-1270 — performedBy becomes a per-route opt-in; the note filter removes Unicode format characters (planned, T-0315)
+- Date: 2026-12-06 · By: claude · Task: T-0315 · Category: security
+- Decision: SoD skips only on routes that declare a stored-row replay; the note filter strips category Cf and folds Arabic separators, commas, underscores and superscript/circled digits.
+- Why: review INFO-D (no structural guard) and LOW-A (bypass strings).
+- Alternatives: keep as is (rejected: a future route could skip SoD unnoticed).
+- ADR: ADR-0129 · Status: accepted
