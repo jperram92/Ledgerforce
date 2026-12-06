@@ -338,7 +338,7 @@ graph LR
 | [T-0322](T-0322.md) | Security notices: note filter also catches combining marks, : and | separators, spaced commas and non-decimal numerals (or document the limit) | MVP | todo | T-0315 | UC-06 | 0 |
 | [T-0323](T-0323.md) | Database: pin search_path on app.sod_is_superuser() and the 0100 receipt trigger function; test that lf_app has no TEMP privilege | MVP | todo | T-0315 |  | 0 |
 | [T-0330](T-0330.md) | Database: search_path test allows only app and audit between pg_catalog and pg_temp; decide pg-boss functions | MVP | todo | T-0323 |  | 0 |
-| [T-0334](T-0334.md) | Security notices: pin the accepted time-rule cases and add a seeded SQL-vs-TypeScript fuzz to the note-filter parity test | MVP | in_progress | T-0322 | UC-06 | 0 |
+| [T-0334](T-0334.md) | Security notices: pin the accepted time-rule cases and add a seeded SQL-vs-TypeScript fuzz to the note-filter parity test | MVP | verifying | T-0322 | UC-06 | 0 |
 | [T-0322](T-0322.md) | Security notices: note filter also catches combining marks, : and | separators, spaced commas and non-decimal numerals (or document the limit) | MVP | todo | T-0315 | UC-06 | 0 |
 | [T-0323](T-0323.md) | Database: pin search_path on app.sod_is_superuser() and the 0100 receipt trigger function; test that lf_app has no TEMP privilege | MVP | verifying | T-0315 | claude | 0 |
 | [T-0324](T-0324.md) | Dependencies: resolve the dev-only pnpm audit advisories (minimatch, glob, @babel/core in eslint, jest and testcontainers chains) | MVP | todo | T-0316 |  | 0 |
