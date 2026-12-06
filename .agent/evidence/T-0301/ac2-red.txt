@@ -1,0 +1,12 @@
+T-0301 AC-1 + AC-2 RED (before the fix), 2026-12-06T03:11:16Z
+command: VITEST_MAX_WORKERS=1 pnpm exec vitest run --project db packages/modules/ar/src/credit-note-bas.db.test.ts -> exit 1
+     × SS-PLAT-258 GST attributed in November, final invoice 15 Dec, credit note 20 Dec posts GP-059 (revenue and GST collected GST-ADJ, 1B) [T-0301] 89ms
+     × SS-PLAT-259 a few-cent contract cancelled in a later month (refund agreed) codes its base line GST with tax 0.00, never GST-ADJ [T-0301] 46ms
+     × SS-PLAT-259 a few-cent contract cancelled in a later month (refund undecided) codes its base line GST with tax 0.00, never GST-ADJ [T-0301] 39ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: GP-059 line 1 (product:PROFESSIONAL_SERVICES.revenue): expected 'GST' to be 'GST-ADJ' // Object.is equality
+AssertionError: expected { code: '2400', debit: '0.0400', …(4) } to match object { code: '2400', tax_code: 'GST', …(1) }
+AssertionError: expected { code: '2400', debit: '0.0200', …(4) } to match object { code: '2400', tax_code: 'GST', …(1) }
+ Test Files  1 failed (1)
+      Tests  3 failed | 7 passed (10)
+Reason (AC-2): both cancellation branches code the CUSTOMER_PREPAYMENTS base line GST-ADJ with tax 0.0000 (received GST-ADJ, expected GST): no zero-GST guard (review finding 4). AC-1 still RED as in ac1-red.txt.

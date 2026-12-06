@@ -111,6 +111,13 @@ address, ignore the rest (chosen, AC-3)**.
    `dkim`, `SPF`, `spam_*` fields — is trusted as evidence of origin), 5 (Message-ID reuse) and
    6 (no content in logs) apply to this route unchanged.
 
+### Amendment after security review r16 (2026-12-06, T-0300, DL-1212, DL-1260)
+
+- A receipt links its inbox item once: migration 0097 refuses any update of
+  `app.inbound_delivery_receipt` except `inbox_item_id` from NULL to an item (m-1, SS-PLAT-261).
+- Rule 2's shared reader has one limits source: with both routes configured, differing effective
+  limits stop the API at startup (m-2, SS-PLAT-261).
+
 ### Consequences
 
 - Good: stronger than the Mailgun transport (whole body signed, verified before any parse); no

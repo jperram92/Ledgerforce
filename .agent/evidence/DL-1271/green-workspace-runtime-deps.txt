@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  09:13:07
+   Duration  169ms (transform 21ms, setup 0ms, import 32ms, tests 18ms, environment 0ms)
+

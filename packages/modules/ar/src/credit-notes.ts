@@ -31,6 +31,7 @@ import { adjustmentCoding, computeTax } from '@ledgerforce/tax';
 import { Decimal } from 'decimal.js';
 import { sql, type Transaction } from 'kysely';
 import type { DocumentOutbox } from './invoices.ts';
+import { singleSupplyContract } from './single-supply.ts';
 
 type Trx = Transaction<Database>;
 
@@ -293,6 +294,26 @@ export async function createCreditNote(trx: Trx, c: CreditNoteInput): Promise<Cr
   return getCreditNote(trx, companyId, header.id);
 }
 
+/**
+ * The GST attribution date of the single-supply contract this invoice finalises (GP-045: accruals,
+ * an attribution in force — the first one or its renewal), or null for any other invoice,
+ * including a GP-022a final invoice, which attributes its GST itself (RQ-0213 Q2).
+ */
+async function finalisedContractAttribution(
+  trx: Trx,
+  companyId: string,
+  invoiceId: string,
+): Promise<string | null> {
+  const fz = (
+    await sql<{ contract_id: string }>`
+      SELECT contract_id::text FROM app.single_supply_finalisation
+       WHERE company_id = ${companyId}::uuid AND invoice_id = ${invoiceId}::uuid`.execute(trx)
+  ).rows[0];
+  if (!fz) return null;
+  const k = await singleSupplyContract(trx, companyId, fz.contract_id);
+  return k.gstBasis === 'accrual' && k.attributedTax !== null ? k.attributionDate : null;
+}
+
 interface ApprovalHeader {
   id: string;
   status: string;
@@ -366,12 +387,21 @@ async function creditNoteJournal(
   }
   // credit_note_bas (ADR-0124, GP-058a): a credit on an invoice of an earlier BAS period codes its
   // taxable lines and the GST collected line GST-ADJ under ato_adjustment; otherwise GP-005.
+  // The final invoice of an attributed single supply reports no new GST: its GST was attributed
+  // at GP-040a, so the earlier of the two dates counts (GP-059, RQ-0213, DL-1255).
+  let attributedOn = h.invoice_entry_date;
+  if (!new Decimal(h.tax_total).isZero()) {
+    const contractAttribution = await finalisedContractAttribution(trx, companyId, h.invoice_id);
+    if (contractAttribution && contractAttribution < attributedOn) {
+      attributedOn = contractAttribution;
+    }
+  }
   const adj = new Decimal(h.tax_total).isZero()
     ? null
     : await adjustmentCoding(trx, {
         companyId,
         eventDate: h.issue_date,
-        attributedOn: h.invoice_entry_date <= h.issue_date ? h.invoice_entry_date : h.issue_date,
+        attributedOn: attributedOn <= h.issue_date ? attributedOn : h.issue_date,
       });
   const journal: PostingLineInput[] = [
     ...[...revenue.values()]

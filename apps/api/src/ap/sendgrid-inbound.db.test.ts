@@ -7,7 +7,8 @@
  * anything stored; a replay parses and stores nothing (SS-PLAT-239). Every envelope recipient at
  * the inbound domain routes; none resolvable answers 406 without tenant detail (SS-PLAT-240). The
  * Mailgun route's upload bounds and rate class apply; the receipt table is tenant-isolated and
- * write-once (SS-PLAT-241). Real PostgreSQL as lf_app; recorded fixtures only, a P-256 key pair
+ * write-once (SS-PLAT-241); a receipt links its inbox item once, enforced by the database
+ * (SS-PLAT-261, T-0300 m-1, migration 0097). Real PostgreSQL as lf_app; recorded fixtures only, a P-256 key pair
  * generated per run.
  */
 import 'reflect-metadata';
@@ -16,6 +17,7 @@ import { request as httpRequest, type IncomingHttpHeaders } from 'node:http';
 import {
   ensureInboxAddress,
   inboundAddress,
+  ingestBillEmail,
   INBOUND_BODY_LIMIT,
   newInboundToken,
   rotateInboxAddress,
@@ -555,5 +557,67 @@ describe('SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid
       trx.selectFrom('app.inbound_delivery_receipt').select('company_id').execute(),
     );
     expect(new Set(seen.map((r) => r.company_id))).toEqual(new Set([companyB]));
+  });
+});
+
+describe('SS-PLAT-261 a delivery receipt links its inbox item once (T-0300 m-1, DL-1212)', () => {
+  it('SS-PLAT-261 lf_app links an unlinked receipt once; re-pointing, unlinking or a second link is refused [T-0300]', async () => {
+    const [first, second] = await f.inTenant(async (trx) => [
+      await ingestBillEmail(trx, { companyId: f.companyId, raw: variant('261a') }),
+      await ingestBillEmail(trx, { companyId: f.companyId, raw: variant('261b') }),
+    ]);
+    const receipt = await f.inTenant((trx) =>
+      trx
+        .insertInto('app.inbound_delivery_receipt')
+        .values({
+          company_id: f.companyId,
+          provider: 'sendgrid',
+          replay_sha256: Buffer.alloc(32, 0x61),
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow(),
+    );
+    const link = (item: string | null) =>
+      f.inTenant((trx) =>
+        trx
+          .updateTable('app.inbound_delivery_receipt')
+          .set({ inbox_item_id: item })
+          .where('id', '=', receipt.id)
+          .execute(),
+      );
+    // Unlinking an unlinked receipt is no link either.
+    await expect(link(null)).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'inbound_delivery_receipt_link_once',
+    });
+    await link(first.id);
+    for (const item of [second.id, null, first.id]) {
+      await expect(link(item), String(item)).rejects.toMatchObject({
+        code: '23514',
+        constraint: 'inbound_delivery_receipt_link_once',
+      });
+    }
+    // Not even a superuser session can re-point a linked receipt or rewrite its key.
+    await expect(
+      f.admin.query(`UPDATE app.inbound_delivery_receipt SET inbox_item_id = $2 WHERE id = $1`, [
+        receipt.id,
+        second.id,
+      ]),
+    ).rejects.toMatchObject({ code: '23514' });
+    await expect(
+      f.admin.query(`UPDATE app.inbound_delivery_receipt SET replay_sha256 = $2 WHERE id = $1`, [
+        receipt.id,
+        Buffer.alloc(32, 0x62),
+      ]),
+    ).rejects.toMatchObject({ code: '23514' });
+    const kept = await f.inTenant((trx) =>
+      trx
+        .selectFrom('app.inbound_delivery_receipt')
+        .select(['inbox_item_id', 'replay_sha256'])
+        .where('id', '=', receipt.id)
+        .executeTakeFirstOrThrow(),
+    );
+    expect(kept.inbox_item_id).toBe(first.id);
+    expect(Buffer.from(kept.replay_sha256).equals(Buffer.alloc(32, 0x61))).toBe(true);
   });
 });

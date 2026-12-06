@@ -30,6 +30,8 @@
  */
 import { INBOUND_BODY_LIMIT } from '@ledgerforce/ap';
 import type { NextFunction, Request, Response } from 'express';
+import type { MailgunInboundConfig } from '../ap/mailgun-inbound.controller.ts';
+import type { SendgridInboundConfig } from '../ap/sendgrid-inbound.controller.ts';
 import { clientAddress } from './rate-limit.ts';
 
 export const MAILGUN_INBOUND_PATH = /^\/webhooks\/mailgun\/messages\.mime\/?$/i;
@@ -86,6 +88,31 @@ const bodies = new WeakMap<Request, Buffer>();
 
 /** The bytes read for this request, if the reader ran. */
 export const inboundBodyOf = (req: Request): Buffer | undefined => bodies.get(req);
+
+/**
+ * The one set of limits for the shared reader (T-0300, security review r16 m-2): the Mailgun and
+ * SendGrid routes share one reader, slots and byte budget (ADR-0126 rule 2), so they cannot have
+ * different limits. With one route configured, its limits apply. With both, their effective
+ * limits (defaults filled in) must be equal; otherwise this throws and the API does not start,
+ * rather than silently applying the Mailgun limits to SendGrid as well.
+ */
+export function sharedInboundLimits(
+  mailgun: MailgunInboundConfig | undefined,
+  sendgrid: SendgridInboundConfig | undefined,
+): Partial<InboundBodyLimits> | undefined {
+  if (!mailgun || !sendgrid) return (mailgun ?? sendgrid)?.limits;
+  const a: InboundBodyLimits = { ...DEFAULT_INBOUND_BODY_LIMITS, ...mailgun.limits };
+  const b: InboundBodyLimits = { ...DEFAULT_INBOUND_BODY_LIMITS, ...sendgrid.limits };
+  const differ = (Object.keys(DEFAULT_INBOUND_BODY_LIMITS) as (keyof InboundBodyLimits)[]).filter(
+    (k) => a[k] !== b[k],
+  );
+  if (differ.length > 0) {
+    throw new Error(
+      `inbound body: the Mailgun and SendGrid inbound routes share one body reader, so their limits must be the same; they differ in ${differ.join(', ')}`,
+    );
+  }
+  return mailgun.limits ?? sendgrid.limits;
+}
 
 export function inboundWebhookBody(
   enabled: InboundRoutes,

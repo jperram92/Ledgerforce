@@ -1,0 +1,6 @@
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/web/security-notices.spec.ts:838:3 › SS-PLAT-264 the note check catches split numbers and lets dates through (T-0304 LOW-2) › SS-PLAT-264: a number split by dots is caught before sending; a note with an ISO date is recorded [T-0304] (3.9s)
+
+  1 passed (5.7s)

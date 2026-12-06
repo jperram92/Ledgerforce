@@ -18,6 +18,15 @@ export interface SodSubject {
    * the request. The engine treats it as `<subject>.create` by that user, before the history.
    */
   createdBy?: string | null;
+  /**
+   * Who has already performed this route's step on the subject, read from the subject's own
+   * insert-only row in the request transaction (T-0304, re-review 2 LOW-1: the acknowledgement's
+   * `acknowledged_by`). When it is the acting user, the request can only be that person's replay —
+   * the handler writes nothing and answers the earlier result — so TenantInterceptor neither checks
+   * nor records the step again (no second `sod_exception` or `sod_action`, and no 403 for a replay
+   * sent without `sod_exception`). Any other value changes nothing.
+   */
+  performedBy?: string | null;
 }
 
 export type SubjectFrom = (

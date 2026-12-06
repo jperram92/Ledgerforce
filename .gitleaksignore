@@ -304,3 +304,24 @@ c7c06ad42a877c948dea2395e63d913fd713c96f:packages/modules/ar/src/single-supply-f
 72df2e7197e964ec5da56fe9c9336d340a70dd16:.agent/evidence/T-0172/secfix-red-stripe-db.txt:generic-api-key:77
 72df2e7197e964ec5da56fe9c9336d340a70dd16:.agent/evidence/T-0172/secfix-red-stripe-db.txt:generic-api-key:98
 72df2e7197e964ec5da56fe9c9336d340a70dd16:.agent/evidence/T-0172/secfix-red-stripe-db.txt:generic-api-key:119
+# 2026-12-06 (DL-1272, owner OK in this session): random _token values printed by the test runner in a
+# T-0300 RED capture (c312996). The working tree was redacted in c75b933.
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:118
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:5184
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:5965
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:6169
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:6373
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:6566
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:6622
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:11688
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:12469
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:12673
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:12877
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:13070
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:13126
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:18192
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:18973
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:19177
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:19381
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:19574
+c312996896d91ed759fd673a2586808e7a076aab:.agent/evidence/T-0300/red-ac2-inbound-limits.txt:generic-api-key:19607

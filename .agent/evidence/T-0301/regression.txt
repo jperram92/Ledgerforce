@@ -1,0 +1,7 @@
+T-0301 regression, 2026-12-06 (branch feat/T-0301-credit-note-final-date @ 551b478 + card/run-log edits)
+VITEST_MAX_WORKERS=1 pnpm exec vitest run --project db -> exit 0; Test Files 161 passed (161); Tests 2082 passed (2082); 0 skipped
+pnpm exec vitest run --project unit --project api-unit -> exit 0; Test Files 91 passed (91); Tests 1287 passed (1287); 0 skipped
+VITEST_MAX_WORKERS=1 pnpm exec vitest run --project api-db apps/api/src/{ar,tax,setup,settings} -> exit 0; Test Files 17 passed; Tests 120 passed; 0 skipped
+pnpm typecheck -> 0; pnpm -s lint -> 0; pnpm -s format:check -> 0; node scripts/agent/conductor.ts lint-backlog -> 0
+approvedGoldenPaths(): paths [Docs/accounting/postings.md], errors [] (record -> 66ccc60, DL-1255 first)
+Not run: web project and Playwright (no UI change); scripts/agent/verify.sh (lead runs it after merging).

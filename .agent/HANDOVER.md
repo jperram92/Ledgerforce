@@ -3,14 +3,13 @@
 ## Codex continuation prompt
 > Resume from the repository, not the chat. Read AGENTS.md (section 6 now delegates security ADRs and open decisions, DL-0691/DL-0896), run `bash scripts/agent/resume.sh`, then read this file. Branch `claude/loving-lovelace-nozqpk`.
 >
-> **State (2026-12-01)**
-> - In `review` (VERIFY OK except 2c/8 PENDING by design): rounds 3-10 cards, plus T-0176, T-0177, T-0180, T-0187, T-0188, T-0172, T-0185, T-0186, T-0191, T-0192, T-0197, T-0127, T-0183, T-0196, T-0193.
-> - At `verifying`, **blocked on the owner's merge to main** (ADR-0047 golden guard: postings.md differs from main, approval record in Docs/decisions/golden-approvals.json covers GP-040..GP-053): T-0168, T-0126, T-0203, T-0202, T-0204, T-0217, T-0231, T-0249, T-0229, and every card built on top of them: T-0195, T-0190, T-0189, T-0143, T-0209, T-0215, T-0230, T-0208, T-0216, T-0227, T-0207, T-0243, T-0244, T-0237, T-0241, T-0255, T-0253, T-0256, T-0232 (GP-057; accounting review pass with majors, DL-1181), T-0218. Each has had an independent security (and, for GST, accounting) review; follow-ups are carded.
-> - Round 16 merged: T-0277, T-0232 (0092), T-0218, T-0219/T-0220 (ADR-0127), T-0223 (0093, ADR-0126 Proposed). Security review of ADR-0126/0127 running; round 17 building T-0291 (LINE_SIDE counterexample), T-0289, T-0283.
-> - Round 17 merged: T-0291 (LINE_SIDE fix), T-0289 + security fix (0094, 0096; ADR-0129 Accepted after re-review 2), T-0283 (0095, GP-058, ADR-0124; accounting review pass with majors → T-0301). Security review of ADR-0126/0127 passed (DL-1210/1211; minors T-0300).
-> - Migrations run to 0096. The next is 0097.
-> - T-0301 builder stopped by the usage limit before committing; its worktree `.claude/worktrees/agent-ab9b3be9fa944a19d` has nothing — start it fresh.
->
+> **State (2026-12-06)**
+> - `main` = 35867b3 (PR #5 + PR #6). The branch is ahead with round 18: T-0306 closed (Alpine OpenSSL 3.5.10, web image scan PASS), T-0301 (GP-059, accounting review PASS), T-0300 + T-0304 (migrations 0097, 0098; security review PASS), T-0128 (coverage restored).
+> - `verify.sh --task T-0128` on 88c3a14: every gate PASS except 4 (GP-059's approval record is only trusted once on main, ADR-0047) and 8 (Codex cross-review). Gate 2c: unit+db 94.35% vs main 93.65%. Evidence: `.agent/evidence/T-0128/verify-88c3a14.txt`. Full db+api-db on the merged tree: 224 files, 2597 passed.
+> - Owner: merge this branch to main again (a PR from claude/loving-lovelace-nozqpk), then re-run verify on the cards at `verifying` — gates 2c and 4 should now pass for them; gate 8 (Codex) remains.
+> - Migrations run to 0098. The next is 0099.
+> - Ready next: T-0314 (validate Salesforce instance_url before sending the token — most important), T-0315, T-0316, T-0312, T-0305, T-0292, T-0293, T-0294, T-0298, T-0299.
+
 > **Next actions**
 > 1. Owner: Codex cross-review, then merge this branch to main; then re-run verify for the blocked cards and re-record the coverage baseline (2c).
 > 2. Ready follow-up cards: T-0257, T-0265, T-0266, T-0251, T-0247, T-0301, T-0304, T-0300, T-0294, T-0298, T-0299, T-0235, T-0292, T-0293, T-0284, T-0287, T-0290, T-0205, T-0206, T-0224, T-0228, T-0238, T-0201, T-0130, T-0182. T-0110/T-0111 need a scratch org; T-0119 needs docker; T-0162/T-0163 wait on T-0057.
@@ -427,3 +426,4 @@ Do not: edit Approved golden files in Docs/accounting/; delete or rename tracked
 - 2026-11-22T08:12:17.629Z claude: release T-0183 → review
 - 2026-11-22T08:12:17.788Z claude: release T-0196 → review
 - 2026-11-22T08:12:17.954Z claude: release T-0193 → review
+- 2026-12-06T03:08:25.146Z human: release T-0306 → done (Alpine OpenSSL 3.5.10; web image scan PASS (CI job 145930427724), DL-1241)

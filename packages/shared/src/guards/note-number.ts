@@ -1,0 +1,117 @@
+/**
+ * Does a free-text note hold an account or phone number? (T-0304, re-review 2 LOW-2 of T-0289,
+ * RQ-0214 Q2, DL-1263; first version T-0289 MINOR-1, ADR-0129.)
+ *
+ * An acknowledgement note is shown to every reader of the list (Auditor, API tokens), so the
+ * database, the module and the web refuse a note that holds one. The check stops an accidental
+ * paste, not a determined insider (ADR-0129). It runs in three steps, mirrored exactly by
+ * `app.note_holds_number(text)` (migration 0098):
+ *
+ *  1. Fold: every Unicode decimal digit (`Nd`, the table below) becomes its ASCII digit; Unicode
+ *     spaces, tabs and line breaks become a space; Unicode dashes and the minus sign `-`;
+ *     fullwidth full stop `.`; fullwidth, fraction and division slashes `/`; soft hyphens and
+ *     zero-width characters are removed.
+ *  2. Dates are not numbers: `YYYY-MM-DD` (19xx/20xx) and `D/M/YY` or `D/M/YYYY` (day and month
+ *     1–31; separators `-`, `/` or `.`, the same one twice) become `x` — unless more digits touch
+ *     them (up to three separators and a digit), which makes them part of a longer number.
+ *  3. Six or more digits joined by up to three spaces, hyphens, dots or slashes are a number.
+ */
+
+/**
+ * The digit zero of every run of ten Unicode decimal digits (Unicode 17, Node 22; RQ-0214 S4).
+ * Each run holds 0–9 in order (Unicode ch. 4.6). Migration 0098 holds the same list.
+ */
+export const UNICODE_DIGIT_ZEROS: readonly number[] = Object.freeze([
+  0x30, 0x660, 0x6f0, 0x7c0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66, 0xde6,
+  0xe50, 0xed0, 0xf20, 0x1040, 0x1090, 0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90, 0x1b50,
+  0x1bb0, 0x1c40, 0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0, 0xa9f0, 0xaa50, 0xabf0, 0xff10, 0x104a0,
+  0x10d30, 0x10d40, 0x11066, 0x110f0, 0x11136, 0x111d0, 0x112f0, 0x11450, 0x114d0, 0x11650, 0x116c0,
+  0x116d0, 0x116da, 0x11730, 0x118e0, 0x11950, 0x11bf0, 0x11c50, 0x11d50, 0x11da0, 0x11de0, 0x11f50,
+  0x16130, 0x16a60, 0x16ac0, 0x16b50, 0x16d70, 0x1ccf0, 0x1d7ce, 0x1d7d8, 0x1d7e2, 0x1d7ec, 0x1d7f6,
+  0x1e140, 0x1e2f0, 0x1e4f0, 0x1e5f1, 0x1e950, 0x1fbf0,
+]);
+
+/** Characters folded to a space (step 1). Migration 0098 holds the same list. */
+export const NOTE_SPACES = '\t\n\v\f\r\u0085                 　';
+/** Characters folded to `-` (step 1). */
+export const NOTE_DASHES = '‐‑‒–—―−﹘﹣－';
+/** Characters folded to `.` (step 1). */
+export const NOTE_DOTS = '．';
+/** Characters folded to `/` (step 1). */
+export const NOTE_SLASHES = '／⁄∕';
+/** Characters removed (step 1). */
+export const NOTE_INVISIBLES = '­​‌‍⁠﻿';
+
+const FOLD = new Map<string, string>();
+for (const zero of UNICODE_DIGIT_ZEROS)
+  for (let k = 0; k < 10; k += 1) FOLD.set(String.fromCodePoint(zero + k), String(k));
+for (const c of NOTE_SPACES) FOLD.set(c, ' ');
+for (const c of NOTE_DASHES) FOLD.set(c, '-');
+for (const c of NOTE_DOTS) FOLD.set(c, '.');
+for (const c of NOTE_SLASHES) FOLD.set(c, '/');
+for (const c of NOTE_INVISIBLES) FOLD.set(c, '');
+
+/** Step 2 patterns; the same text is in migration 0098 (PostgreSQL ARE and JS agree on them). */
+export const NOTE_ISO_DATE =
+  '(?<![0-9][-/. ]{0,3})(?:19|20)[0-9]{2}([-/.])(?:0?[1-9]|1[0-2])\\1(?:0?[1-9]|[12][0-9]|3[01])(?![-/. ]{0,3}[0-9])';
+export const NOTE_DMY_DATE =
+  '(?<![0-9][-/. ]{0,3})(?:0?[1-9]|[12][0-9]|3[01])([-/.])(?:0?[1-9]|[12][0-9]|3[01])\\1(?:(?:19|20)[0-9]{2}|[0-9]{2})(?![-/. ]{0,3}[0-9])';
+/** Step 3. */
+export const NOTE_NUMBER = '[0-9](?:[-/. ]{0,3}[0-9]){5,}';
+
+const ISO = new RegExp(NOTE_ISO_DATE, 'g');
+const DMY = new RegExp(NOTE_DMY_DATE, 'g');
+const NUMBER = new RegExp(NOTE_NUMBER);
+
+/** Step 1 alone (for tests and diagnostics). */
+export function foldNote(note: string): string {
+  let out = '';
+  for (const c of note) out += FOLD.get(c) ?? c;
+  return out;
+}
+
+/** True when the note holds an account or phone number (6 or more digits, see above). */
+export function noteHoldsNumber(note: string): boolean {
+  const withoutDates = foldNote(note).replace(ISO, 'x').replace(DMY, 'x');
+  return NUMBER.test(withoutDates);
+}
+
+/**
+ * Cases both implementations must agree on (unit test here; parity with PostgreSQL in
+ * packages/modules/email/src/security-notice-acknowledgement.db.test.ts). `true`: refused.
+ */
+export const NOTE_NUMBER_CASES: readonly (readonly [string, boolean])[] = Object.freeze([
+  // T-0289 cases, unchanged.
+  ['Called Jo, confirmed account 12345678 is theirs.', true],
+  ['Phoned 0412 345 678 and they confirmed it.', true],
+  ['BSB 062-000 confirmed by phone with Jo.', true],
+  ['Phoned on 30/11/2026 at 2:15 pm; ext 204 confirmed.', false],
+  ['Phoned them on the number on file.', false],
+  ['Ref 12345 only.', false],
+  // Re-review 2 bypasses (LOW-2).
+  ['Account 123.456.78 confirmed.', true],
+  ['Account 12/34/56/78 confirmed.', true],
+  ['Account 12  34  56  78 confirmed.', true],
+  ['Account １２３４５６７８ confirmed.', true],
+  ['Account ٠١٢٣٤٥٦٧ confirmed.', true],
+  ['Account ۰۱۲۳۴۵۶۷ confirmed.', true],
+  ['Account १२३४५६७८ confirmed.', true],
+  ['Account \u{1d7ce}\u{1d7cf}\u{1d7d0}\u{1d7d1}\u{1d7d2}\u{1d7d3} confirmed.', true],
+  ['Phone 0412 345 678 confirmed.', true],
+  ['BSB 062–000 confirmed.', true],
+  ['Account 1234​5678 confirmed.', true],
+  ['Account 12\n34\n56 confirmed.', true],
+  ['Account 1 - 2 - 3 - 4 - 5 - 6 confirmed.', true],
+  // A date that touches more digits is part of a number.
+  ['Phone 04-12-26-37-89 confirmed.', true],
+  ['Called 30/11/2026 1234 confirmed.', true],
+  ['Account 12/34/5678 confirmed.', true],
+  // Dates and short numbers pass.
+  ['Phoned on 2026-11-30 and the supplier confirmed it.', false],
+  ['Phoned on 30.11.2026 and the supplier confirmed it.', false],
+  ['Phoned on 1/12/26 and the supplier confirmed it.', false],
+  ['Letter dated 2026/11/30 matched the change.', false],
+  ['Phoned on ２０２６-１１-３０ and they confirmed it.', false],
+  ['Called Jo at 10.30 am, ext 204, ref 12345.', false],
+  ['Between 2026-11-30 and 2026-12-01 we called twice.', false],
+]);

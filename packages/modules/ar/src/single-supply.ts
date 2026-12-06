@@ -115,7 +115,6 @@ async function lockContract(trx: Trx, contractId: string): Promise<void> {
   );
 }
 
-/** The contract and its running totals, or UNKNOWN_CONTRACT. */
 /**
  * `credit_note_bas` for an adjustment of this contract's attributed GST (ADR-0124 R2/R4, GP-058):
  * the GST-ADJ tax code when the company reports later-period adjustments at 1B/1A and the
@@ -136,6 +135,7 @@ export async function contractAdjustmentCoding(
   });
 }
 
+/** The contract and its running totals, or UNKNOWN_CONTRACT. */
 export async function singleSupplyContract(
   trx: Trx,
   companyId: string,

@@ -11,6 +11,7 @@
  * Runs as lf_app inside the caller's tenant transaction (RLS).
  */
 import type { Database } from '@ledgerforce/db';
+import { salesforceHref } from '@ledgerforce/shared/guards';
 import { sql, type Transaction } from 'kysely';
 import type { SecurityNoticeAcknowledgement } from './security-notice-acknowledgement.ts';
 import type { SecurityNoticeKind } from './security-notice-email.ts';
@@ -30,7 +31,8 @@ export interface NoRecipientSecurityNotice {
   /**
    * The supplier's Account in Salesforce, where its contacts are kept (design D1): the active
    * connection's instance URL and the Account id. Null for remittance notices, for suppliers not
-   * linked to Salesforce, or without an active connection.
+   * linked to Salesforce, without an active connection, or when the instance URL is not https on
+   * a Salesforce host (T-0300 m-4, RQ-0214: `salesforceHref`).
    */
   readonly salesforceAccountUrl: string | null;
   /** Who confirmed the change another way, when and how (T-0289, ADR-0129); null if nobody yet. */
@@ -93,7 +95,7 @@ export async function listNoRecipientSecurityNotices(
       r.account_number === null ? null : (/(\d{3})$/.exec(r.account_number)?.[1] ?? null),
     createdAt: r.created_at,
     changeId: r.change_id,
-    salesforceAccountUrl: r.salesforce_account_url,
+    salesforceAccountUrl: salesforceHref(r.salesforce_account_url),
     acknowledgement:
       r.ack_by === null || r.ack_at === null
         ? null

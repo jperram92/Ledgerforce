@@ -10,6 +10,9 @@
  * SS-PLAT-244 (API) — GET /auth/me carries `attention.failed_security_notices` (the tenant's failed
  *   notices) for holders of security_notices.read only, and only when it is above zero; for
  *   everyone else the body is unchanged (T-0220).
+ * SS-PLAT-262 (API, T-0300 m-3) — an API token never gets the counts: /auth/me answers a token
+ *   401 unauthenticated whatever its scopes (a token is not a session, ADR-0027), so a token
+ *   without security_notices.read held by an Owner learns nothing; the Owner's session does.
  */
 import 'reflect-metadata';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -235,6 +238,40 @@ describe('SS-PLAT-242: no-recipient security notices are listed for administrato
     const other = await call('/security-notices/no-recipient', 'ownerB');
     expect(other.status).toBe(200);
     expect(await other.json()).toEqual({ notices: [] });
+  });
+});
+
+/** An API token of `who` with `scopes`, issued over HTTP from their MFA session. */
+async function issueToken(who: string, scopes: string[]): Promise<string> {
+  const res = await fetch(`${api.url}/api-tokens`, {
+    method: 'POST',
+    headers: {
+      cookie: `lf_session=${cookies.get(who) ?? ''}`,
+      'sec-fetch-site': 'same-origin',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ name: `T-0300 ${scopes.join(' ')}`, scopes }),
+  });
+  expect(res.status, await res.clone().text()).toBe(201);
+  return ((await res.json()) as { token: string }).token;
+}
+
+describe('SS-PLAT-262: an API token never receives the attention counts of /auth/me (T-0300 m-3)', () => {
+  it('SS-PLAT-262 an Owner token, with or without security_notices.read, is refused /auth/me without counts; the session gets them [T-0300]', async () => {
+    const me = (token: string) =>
+      fetch(`${api.url}/auth/me`, { headers: { authorization: `Bearer ${token}` } });
+    for (const scopes of [['ar.read'], ['security_notices.read']]) {
+      const res = await me(await issueToken('owner', scopes));
+      const text = await res.text();
+      // A token is not a session (ADR-0027): who-am-I and its alert are for the signed-in shell.
+      expect(res.status, scopes.join()).toBe(401);
+      expect(JSON.parse(text), scopes.join()).toEqual({ error: 'unauthenticated' });
+      expect(text, scopes.join()).not.toMatch(/attention|security_notices|failed/);
+    }
+    // Positive control: the same Owner's session gets the counts.
+    expect(await (await call('/auth/me', 'owner')).json()).toMatchObject({
+      attention: { failed_security_notices: 2, unacknowledged_no_recipient_security_notices: 2 },
+    });
   });
 });
 

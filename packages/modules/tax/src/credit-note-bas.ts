@@ -56,7 +56,11 @@ export interface AdjustmentCodingQuery {
   readonly companyId: string;
   /** Date of the adjustment event (credit note, cancellation, refund, final invoice, variation). */
   readonly eventDate: string;
-  /** Date the adjusted GST was attributed (credited invoice's entry date; contract attribution). */
+  /**
+   * Date the adjusted GST was attributed: the credited invoice's entry date (the earlier of it and
+   * the contract's attribution for the final invoice of a single supply, GP-059); single-supply
+   * documents: the contract's attribution.
+   */
   readonly attributedOn: string;
 }
 

@@ -6000,3 +6000,152 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Validation: local worker image built from the new stages (12 OS packages, no libssl/libcrypto/apk; worker and scheduler reach config checks); infra contract tests 39/39; `docker compose config` valid. Not verifiable here: grype (database host blocked), the web image and the backup stage's apk (registry and Alpine mirror blocked) — CI decides.
 - Open: web still links Alpine OpenSSL (T-0306); one CI run found PGDMP in an encrypted backup (T-0305).
 - ADR: ADR-0043 · Status: accepted
+
+### DL-1241 — T-0306 closed: Alpine OpenSSL 3.5.10 clears the web image scan
+- Date: 2026-12-06 · By: claude · Task: T-0306 · Category: security
+- Decision: Close T-0306 without a code change. Alpine published libssl3/libcrypto3 3.5.10-r0; the web stage's `apk upgrade --no-cache` installs it, and the image scan passes (CI job 145930427724 on e95a85a: no High or Critical, 4 Medium).
+- Why: the findings were Alpine OpenSSL CVEs with no fix on 2026-12-01; the fix is now upstream.
+- Alternatives: move web off nginx (no longer needed).
+- ADR: ADR-0043 · Status: accepted
+
+### DL-1255 — GP-059 approved: a credit note on a single-supply final invoice is dated by the contract's GST attribution
+- Date: 2026-12-06 · By: claude · Task: T-0301 · Category: accounting
+- Decision: Golden GP-059 (the T-0283 review's "GP-058e": Dr revenue 500.00 GST-ADJ tax 50.00 / Dr GST collected 50.00 GST-ADJ / Cr AR 550.00; December 1B +50.00, G1 unchanged) is added to `Docs/accounting/postings.md` and Approved by claude under the standing delegation (DL-0263). Rule: for a credit note on an invoice that finalises a single-supply contract whose GST was attributed on the accruals basis (attribution in force), the date "GST attributed" passed to `adjustmentCoding` is the earlier of the invoice entry date and the contract's attribution date; every other credit note keeps the invoice entry date (ADR-0124 R4). No Approved entry changed.
+- Why: review finding 7 (MAJOR, `.agent/evidence/T-0283/accounting-review-1.md`): a GP-045 final invoice reports no new GST, so dating its credit by the invoice netted an adjustment of GST reported in an earlier BAS period under `ato_adjustment`. RQ-0213 Q1–Q3.
+- Alternatives: refuse credit notes on final invoices (rejected: after finalisation GP-057 refuses variations, so no path would remain for a routine post-invoice discount); split a credit by GST origin when the final invoice carried a price increase (rejected: same payable, presentation family consistent, RQ-0213 Q3).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1256 — The zero-GST guard of DL-1207 applies to single-supply cancellation (both branches)
+- Date: 2026-12-06 · By: claude · Task: T-0301 · Category: accounting
+- Decision: `cancelSingleSupply` asks `contractAdjustmentCoding` only when the decrease carries GST: the agreed branch when the attributed GST is not 0.00, the undecided branch when the unbilled GST is not 0.00; otherwise the base line keeps the contract's taxable code with tax 0.00.
+- Why: review finding 4; a GST-ADJ base line with tax 0.00 drops the decrease from G1 although no GST is adjusted, which DL-1207 rejects. RQ-0213 Q5. Test SS-PLAT-259.
+- Alternatives: refuse few-cent contracts (rejected: they are valid taxable contracts).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1257 — The review's "GP-058e" is recorded as a new entry GP-059
+- Date: 2026-12-06 · By: claude · Task: T-0301 · Category: process
+- Decision: The new golden journal is entry GP-059 (heading notes the review name GP-058e), not a fifth table inside GP-058.
+- Why: GP-058 is Approved and may not be edited (AGENTS.md §5); the golden parser identifies entries by `## GP-NNN` and labels tables only inside one entry. GP-059 was unused (DL-1151 left GP-058…GP-060 free; GP-058 went to T-0283). RQ-0213 Q4. The golden runner counts 40 entries / 61 tables.
+- Alternatives: append "58e" under GP-058 (rejected: edits an Approved entry); a parser change for sub-entry ids (rejected: out of scope, weakens the immutability check).
+- ADR: none · Status: accepted
+
+### DL-1258 — ADR-0124 "Bad" consequence on "earlier lodged period" withdrawn by an amendment note
+- Date: 2026-12-06 · By: claude · Task: T-0301 · Category: accounting
+- Decision: ADR-0124 keeps its decision and rules; its Consequences bullet calling "earlier BAS period" an approximation is struck through (text kept) and an amendment note states that attribution to an earlier BAS period is the intended test (DL-1225) and that R4 is refined for credit notes on single-supply final invoices (DL-1255, GP-059). The single-supply doc comment misplaced above `contractAdjustmentCoding` moves back to `singleSupplyContract` (review finding 10).
+- Why: review findings 6 and 10; DL-1225 planned the rewording in T-0301.
+- Alternatives: supersede ADR-0124 by a new ADR (rejected: no rule changes beyond a refinement of R4 already covered by GP-059 and this amendment).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1259 — T-0301 tests: mixed-month BAS preparation is a characterisation test; the credit-note property gains multi-line notes
+- Date: 2026-12-06 · By: claude · Task: T-0301 · Category: process
+- Decision: AC-3 (SS-PLAT-260) pins behaviour that already exists (review finding 5 "confirmed by construction"); it passed on unchanged code, and a recorded mutation (the 1A→1B presentation move removed) makes it fail, so it is not vacuous. The SS-PLAT-253 property gets a second property over two-line credit notes (two taxable product lines), so a line whose GST rounds to 0.00 keeps its code while the other is coded GST-ADJ (review minor 6).
+- Why: tdd-cycle step 3 (a test that passes first must be investigated); finding 13/minor 6.
+- Alternatives: change production code to manufacture a RED (rejected: no defect exists).
+- ADR: none · Status: accepted
+
+### DL-1265 — T-0301 accounting review passes; GP-022a and cash-basis regression cases carded (T-0312)
+- Date: 2026-12-06 · By: claude · Task: T-0301 · Category: accounting
+- Decision: The independent AI review re-derived GP-059 exactly (Dr revenue 500.00 GST-ADJ / Dr GST collected 50.00 GST-ADJ / Cr AR 550.00; December 1B +50.00 under ato_adjustment, G1 −550.00 / 1A −50.00 under net; 1A − 1B −50.00 both ways), confirmed the earlier-of-dates rule is stable after finalisation, accepted RQ-0213 Q3, and confirmed the zero-GST cancellation guard on both branches. Minor 1 (no GP-022a or cash-basis regression case) and minor 4 go to T-0312.
+- Why: no blocker or major; the cases describe current behaviour and should be pinned.
+- Alternatives: none.
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1266 — GP-059's document reference: render it or declare it optional in a successor (T-0312)
+- Date: 2026-12-06 · By: claude · Task: T-0312 · Category: accounting
+- Decision: Approved GP-059 says the credit note names the contract's attribution date; the code does not. T-0312 either renders it or supersedes the wording; GP-059 is not edited.
+- Why: an Approved golden must not promise what the product does not do (review minor 2).
+- Alternatives: edit GP-059 (forbidden).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1267 — Mixed taxable and GST-free credit-note property moves to T-0299
+- Date: 2026-12-06 · By: claude · Task: T-0299 · Category: accounting
+- Decision: The GST-free mixed-line property generator (G3 can go negative) is T-0299's, not T-0301's (review minor 3; T-0283 finding 13 half closed).
+- Why: T-0299 owns the G7/G18 and negative-label worksheet amounts.
+- Alternatives: none.
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1260 — Receipts link once by trigger (0097); one limits source for the shared inbound reader
+- Date: 2026-12-06 · By: claude · Task: T-0300 · Category: security
+- Decision: (1) Migration 0097 adds `app.inbound_delivery_receipt_link_once`, a BEFORE UPDATE trigger that allows only `inbox_item_id` NULL → item and refuses any other update (re-point, clear, second link, any other column) for every role with 23514 `inbound_delivery_receipt_link_once` (implements DL-1212). (2) `sharedInboundLimits` (apps/api/src/security/inbound-body.ts) gives the shared Mailgun/SendGrid reader one limits source: with one route configured its limits apply; with both, the effective limits (defaults filled in) must be equal, else `createApi` throws before it connects or listens, naming the differing settings.
+- Why: security review r16 m-1 (the column grant let any lf_app path re-point a receipt meant to be permanent) and m-2 (SendGrid limits were silently ignored when Mailgun was configured). Comparing effective limits also refuses "SendGrid tightened, Mailgun left at the defaults", which an operator would otherwise believe applies to SendGrid only.
+- Alternatives: revoke the column grant (rejected in DL-1212: the link is written after the item exists); document Mailgun as the single source (rejected: still silent); refuse only when both set `limits` explicitly (rejected: the defaults-vs-tightened case stays silent).
+- ADR: ADR-0126 · Status: accepted
+
+### DL-1261 — /auth/me attention for tokens: proven by a test that tokens are refused, not by a scope check
+- Date: 2026-12-06 · By: claude · Task: T-0300 · Category: security
+- Decision: The r16 m-3 test is an api-db test that an Owner's API token, with or without `security_notices.read`, gets 401 `unauthenticated` on `/auth/me` with no counts, and that the Owner's session gets them. The auth controller comment that said "a token without the scope gets nothing" now says a token never reaches the handler. RED was shown by a mutation run (token principal accepted and role permissions used: the test fails), recorded in `.agent/evidence/T-0300/red-ac3-mutation-token-role-permissions.txt`; the committed code was not changed.
+- Why: `/auth/me` is session-only (ADR-0027: a token is not a session; tokens.scope.db.test.ts already asserts 401), so the review's failure scenario can only happen if both that and the permission source change; the test fails in exactly that case.
+- Alternatives: let tokens call `/auth/me` and filter by scope (rejected: a public API change without need).
+- ADR: ADR-0127, ADR-0027 · Status: accepted
+
+### DL-1262 — Salesforce links: https on *.salesforce.com or *.force.com, no port or credentials, module and web
+- Date: 2026-12-06 · By: claude · Task: T-0300 · Category: security
+- Decision: `salesforceHref` in `@ledgerforce/shared/guards` (new package export) returns the parsed URL only for `https:`, no port, no userinfo and a hostname ending in `.salesforce.com` or `.force.com` (covers `.my.salesforce.com`, sandbox and scratch orgs, `.lightning.force.com`); otherwise null. `listNoRecipientSecurityNotices` returns null for any other stored instance URL (API contract unchanged: the field is already nullable) and the web renders a non-null refused URL as words ("The Salesforce address on file is not a Salesforce domain, so there is no link…") instead of a link. Government (`.mil`) and China (`.sfcrmproducts.cn`) realms are not allowed until a tenant needs them. Implements DL-1213; RQ-0214 Q1.
+- Why: r16 m-4 (a poisoned instance URL would put a phishing link in front of an administrator checking a bank change); suffix allowlist as Salesforce's own CLI does it (RQ-0214 S1).
+- Alternatives: web-only check (rejected: the card asks for module and web; API readers would still get the link); a new API field for "refused" (rejected: public API change for an anomaly); include the .mil and .cn realms now (rejected: out of the design's market, wider than needed).
+- ADR: ADR-0127 · Status: accepted
+
+### DL-1263 — Note number filter: fold Unicode, dots and slashes are separators, dates pass (0098)
+- Date: 2026-12-06 · By: claude · Task: T-0304 · Category: security
+- Decision: One check, `noteHoldsNumber` in `@ledgerforce/shared/guards`, used by the module and the web, mirrored by `app.note_holds_number(text)` (migration 0098, IMMUTABLE SQL). The 0096 guard is replaced (CREATE OR REPLACE) with only its note test changed. The check folds every Unicode decimal digit (77 runs of ten, Unicode 17), Unicode spaces, line breaks and dashes, fullwidth `．` and `／`, fraction and division slashes, and removes soft hyphens and zero-width characters; it removes ISO and day/month/year dates that no more digits touch; it refuses six or more digits joined by up to three spaces, hyphens, dots or slashes. A db test runs one case list (`NOTE_NUMBER_CASES`) through PostgreSQL and TypeScript. Existing expectations are unchanged (12345678, 0412 345 678 and 062-000 still refused; "30/11/2026 at 2:15 pm; ext 204" still accepted); the filter is intentionally stricter for split and non-ASCII numbers and looser only for ISO dates, which the review called a false positive.
+- Why: re-review 2 LOW-2 (`123.456.78`, `12/34/56/78`, double spaces, fullwidth and Arabic-Indic digits passed; `2026-11-30` was refused). RQ-0214 Q2: PostgreSQL has no portable Unicode digit class, so an explicit table is used on both sides.
+- Alternatives: NFKC normalisation (rejected: does not fold Arabic-Indic digits and needs a UTF-8 database); `[[:digit:]]` (rejected: depends on LC_CTYPE); unbounded separators (rejected: more false positives on lists of short numbers); checksum-based detection as card scanners do (rejected: account and phone numbers have no checksum).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1264 — The actor's replay of an acknowledgement skips SoD; the notice id is lowercased
+- Date: 2026-12-06 · By: claude · Task: T-0304 · Category: security
+- Decision: `SodSubject.performedBy` (new, optional): who already performed the route's step on the subject, read from the subject's insert-only row. When it is the acting user, TenantInterceptor neither checks nor records SoD (no second `sod_exception`/`sod_action`, no 403 for a replay without `sod_exception`); the handler then answers the earlier result (200) or 409 for a different note, writing nothing. Only the acknowledge route sets it (`acknowledged_by`). The acknowledge handler lowercases the notice id once, so an uppercase id is the same notice in the lookup, the answer and the audit row.
+- Why: re-review 2 LOW-1 (a small-team replay wrote a second exception and action; a replay without the body got 403 instead of the promised 200) and INFO-1 (uppercase id: insert, then 404 and rollback). Skipping is safe because an acknowledgement row is never updated or deleted, so a replay by the same person cannot write.
+- Alternatives: `recordSod` skips an exception that already exists for (rule, subject, actor) (rejected: still 403 without the body, and still a second `sod_action`); compare in the handler only (rejected: SoD runs before the handler).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1268 — T-0300/T-0304 independent security review passes; follow-ups T-0314..T-0316
+- Date: 2026-12-06 · By: claude · Task: T-0300 · Category: security
+- Decision: The review confirmed every earlier finding fixed without regression (r16 m-1..m-4; T-0289 LOW-1, LOW-2, INFO-1), including that `performedBy` comes only from the stored insert-only acknowledgement row and is undefined on the 17 other SoD routes (130 api-db tests across them). Follow-ups: T-0314 (validate the Salesforce instance_url before the token is sent), T-0315 (note filter LOW-A, insert-time receipt guard INFO-C, opt-in performedBy INFO-D), T-0316 (5 moderate dependency advisories).
+- Why: none blocks; INFO-B is the largest exposure (bearer token to an unvalidated host) and gets its own card.
+- Alternatives: none.
+- ADR: ADR-0126 · Status: accepted
+
+### DL-1269 — Validate the Salesforce instance host when the token arrives (planned, T-0314)
+- Date: 2026-12-06 · By: claude · Task: T-0314 · Category: security
+- Decision: The token client refuses an instance_url that `salesforceHref` would refuse, before any request carries the token, and stored URLs are checked on load.
+- Why: the link allowlist protects only the rendered link; the token goes wherever instance_url points.
+- Alternatives: rely on TLS alone (rejected: TLS proves the host, not that it is Salesforce's).
+- ADR: ADR-0127 · Status: accepted
+
+### DL-1270 — performedBy becomes a per-route opt-in; the note filter removes Unicode format characters (planned, T-0315)
+- Date: 2026-12-06 · By: claude · Task: T-0315 · Category: security
+- Decision: SoD skips only on routes that declare a stored-row replay; the note filter strips category Cf and folds Arabic separators, commas, underscores and superscript/circled digits.
+- Why: review INFO-D (no structural guard) and LOW-A (bypass strings).
+- Alternatives: keep as is (rejected: a future route could skip SoD unnoticed).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1250 — Restore gate 2c with module-level db tests of functions only the API tests reached
+- Date: 2026-12-06 · By: claude · Task: T-0128 · Category: process
+- Decision: Close the unit+db line-coverage gap (92.54 % at e95a85a vs the 93.65 % baseline on main) by adding colocated `*.db.test.ts` files for the largest uncovered code added since bcf4ab6 — AP read models (`bills-read`, `payment-batch-read`), the Mailgun/SendGrid inbound receivers and inbox reads/coding refusals, the mailbox "Test connection"/"same mailbox" functions, and company bank accounts. These were exercised only by `apps/api` tests (api-db project, outside the gate's measure). No baseline change, no `coverage.exclude`, no measure or comparison change.
+- Why: AGENTS.md §0.3 forbids weakening the gate; tdd.md puts each assertion in the lowest layer that proves it, and these are module functions with refusal codes and DB effects. Every test asserts behaviour against a real PostgreSQL as lf_app (no DB mocks).
+- Alternatives: re-record the baseline (forbidden by the brief and §0.3); exclude testing helpers or API-only files (rejected: weakens the measure); add worker job-loop tests (deferred: pg-boss timing for ~20 lines; the gap closed without them).
+- ADR: none · Status: accepted
+
+### DL-1251 — Coverage tests for existing code are "seen failing" by one-line mutants
+- Date: 2026-12-06 · By: claude · Task: T-0128 · Category: process
+- Decision: Tests written for code that already exists cannot go RED by omission, so each new file was run against one-line mutants of the code it covers (a removed refusal, a flipped flag, a dropped filter); 19 mutants, each turned at least one test red, and the source was restored byte-for-byte after each run (`.agent/evidence/T-0128/mutation-checks-r18.txt`). One mutant (dropping `NOT is_control` in billCodingOptions) first survived; the test was strengthened to assert the asset control accounts are never offered, and then killed it.
+- Why: tdd.md §1 "a test that has never been seen failing does not count"; a mutant shows the assertion bites on the behaviour, not just the lines.
+- Alternatives: count GREEN-only runs (rejected: proves coverage, not assertions).
+- ADR: none · Status: accepted
+
+### DL-1271 — CI fixes before the round-18 merge: email declares @ledgerforce/shared, a workspace-dependency test, Node 22.23.5 in CI, ws and cross-spawn overrides, redacted evidence tokens
+- Date: 2026-12-06 · By: claude · Task: — · Category: security
+- Decision: (1) `@ledgerforce/email` lists `@ledgerforce/shared` under dependencies (T-0300 added a runtime import; the `--prod` image install dropped it and setup failed with ERR_MODULE_NOT_FOUND, failing DAST and the install smoke). (2) New `infra/test/workspace-runtime-deps.test.ts` fails whenever runtime source imports a workspace package not declared as a dependency (RED on the old email manifest, GREEN after). (3) `.nvmrc` 22.22.0 → 22.23.5 so CI tests on the Node the images ship (DL-1238/1240); on 22.22.0 the T-0304 digit-table test failed because that runtime's Unicode tables are older. (4) `pnpm.overrides` ws 8.23.0 and cross-spawn 7.1.1 (GHSA-37g9-w4hg-h9qr; GHSA-ghv9-86vm-4v8m Critical, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f), as for multer/jose/seroval. (5) 19 random `_token` values printed by the test runner in `.agent/evidence/T-0300/red-ac2-inbound-limits.txt` are redacted with a note (originals in history, c312996).
+- Why: CI on PR #7 failed unit, secrets, three image scans, DAST and the install smoke.
+- Alternatives: loosen the digit-table test (rejected: it caught a real runtime mismatch); allow the advisories (rejected: fixed versions exist).
+- Validation: workspace-dependency test RED then GREEN (`.agent/evidence/DL-1271/`); gitleaks 8.30.1 tree scan clean; lockfile resolves ws 8.23.0 and cross-spawn 7.1.1. History still has 19 findings in c312996 (owner decision on .gitleaksignore).
+- ADR: ADR-0043 · Status: accepted
+
+### DL-1272 — Nineteen past-commit test-runner tokens added to .gitleaksignore (owner OK)
+- Date: 2026-12-06 · By: claude · Task: T-0300 · Category: security
+- Decision: Add 19 commit-scoped fingerprints for c312996:.agent/evidence/T-0300/red-ac2-inbound-limits.txt (random `_token` values in objects printed by the test runner). The product owner approved this in the session on 2026-12-06 (same mechanism as DL-0244 and DL-1239).
+- Why: history cannot be rewritten (AGENTS.md §0.6); the working tree was redacted in c75b933 and tree scans honour no ignore file.
+- Alternatives: leave the history scan red (rejected by the owner's choice).
+- Validation: gitleaks 8.30.1 history scan with the ignore file: no leaks; security-workflow contract test green.
+- ADR: ADR-0043 · Status: accepted

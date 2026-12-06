@@ -235,7 +235,10 @@ export async function cancelSingleSupply(
     if (decision === 'agreed') {
       decreaseNet = knownNet;
       decreaseTax = attributed;
-      const adj = await contractAdjustmentCoding(trx, companyId, k, c.cancelDate);
+      // A decrease whose GST rounds to 0.00 adjusts no GST: taxable coding (DL-1207, DL-1256).
+      const adj = attributed.isZero()
+        ? null
+        : await contractAdjustmentCoding(trx, companyId, k, c.cancelDate);
       lines = [
         {
           account: prepay,
@@ -263,7 +266,9 @@ export async function cancelSingleSupply(
     } else {
       decreaseNet = notReceived;
       decreaseTax = unbilled;
-      const adj = await contractAdjustmentCoding(trx, companyId, k, c.cancelDate);
+      const adj = unbilled.isZero()
+        ? null
+        : await contractAdjustmentCoding(trx, companyId, k, c.cancelDate);
       lines = [
         {
           account: prepay,

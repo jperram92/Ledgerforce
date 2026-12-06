@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0300",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-262",
+      "file": ".agent/evidence/T-0300/20261206-032018-SS-PLAT-262-salesforce-link-host-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-262 the Salesforce link points only at a Salesforce host (T-0300 m-4) › SS-PLAT-262: an address on file outside Salesforce is words, not a link @ 1440 [T-0300]",
+      "commit": "e95a85a88c1c-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:20:18.464Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-262",
+      "file": ".agent/evidence/T-0300/20261206-032020-SS-PLAT-262-salesforce-link-host-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-262 the Salesforce link points only at a Salesforce host (T-0300 m-4) › SS-PLAT-262: an address on file outside Salesforce is words, not a link @ 390 [T-0300]",
+      "commit": "e95a85a88c1c-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:20:20.234Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-238",
+      "file": ".agent/evidence/T-0300/20261206-033004-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing › SS-PLAT-238 the recorded supplier email lands in the addressed company with its PDF; the receipt is recorded | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing › SS-PLAT-238 the identical request again (a retry after a lost answer) answers duplicate and stores nothing | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing › SS-PLAT-238 the same message re-signed later answers duplicate and adds no item",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:04.234Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-239",
+      "file": ".agent/evidence/T-0300/20261206-033004-tests-api-db.json",
+      "test": "9 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 no signature headers answer 401 missing_signature | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a forged signature, a key that is not configured or a tampered body answers 401 bad_signature | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a correctly signed but stale or future timestamp (outside ±300 s) answers 401 stale_timestamp | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 the signature is checked before the form: signed garbage is 400, unsigned garbage 401 | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 the unsigned Content-Type cannot pick another boundary than the signed body has | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a Parse setting without send_raw (no email field), or no envelope, answers 406 misconfigured_route | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a malformed envelope answers 400; a JSON or urlencoded body 415; over 26 MiB 413 | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 without a public key the route answers 503 and stores nothing | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a captured request replayed later parses and stores nothing (duplicate), and is stale once the window is over",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:04.234Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-240",
+      "file": ".agent/evidence/T-0300/20261206-033004-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant › SS-PLAT-240 one message to two companies in two tenants and an outside address: one item in each, the outside ignored | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant › SS-PLAT-240 unknown, superseded, foreign-domain or malformed recipients all answer the same 406 | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant › SS-PLAT-240 answers never contain keys, tokens, tenant or company ids",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:04.234Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-241",
+      "file": ".agent/evidence/T-0300/20261206-033004-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 the route counts against the inbound_email rate class (429 once spent) | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 a second upload while one is in flight answers 503 + Retry-After unread; the first still lands | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 a body not sent within the timeout answers 408; refusals close the connection | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 lf_app may insert receipts and link an item only; the receipt key is unique across tenants",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:04.234Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-261",
+      "file": ".agent/evidence/T-0300/20261206-033004-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-261 a delivery receipt links its inbox item once (T-0300 m-1, DL-1212) › SS-PLAT-261 lf_app links an unlinked receipt once; re-pointing, unlinking or a second link is refused [T-0300]",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:04.234Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-242",
+      "file": ".agent/evidence/T-0300/20261206-033004-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/security-notices/security-notices-undeliverable.db.test.ts › SS-PLAT-242: no-recipient security notices are listed for administrators of their tenant › SS-PLAT-242 Owner, Finance Admin and Auditor see both kinds, newest first, masked [T-0219] | apps/api/src/security-notices/security-notices-undeliverable.db.test.ts › SS-PLAT-242: no-recipient security notices are listed for administrators of their tenant › SS-PLAT-242 the Accountant and a clerk are refused; another tenant sees none [T-0219]",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:04.234Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-262",
+      "file": ".agent/evidence/T-0300/20261206-033004-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/security-notices/security-notices-undeliverable.db.test.ts › SS-PLAT-262: an API token never receives the attention counts of /auth/me (T-0300 m-3) › SS-PLAT-262 an Owner token, with or without security_notices.read, is refused /auth/me without counts; the session gets them [T-0300]",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:04.234Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-244",
+      "file": ".agent/evidence/T-0300/20261206-033004-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/security-notices/security-notices-undeliverable.db.test.ts › SS-PLAT-244: /auth/me tells administrators how many security notices are failing › SS-PLAT-244 Owner, Finance Admin and Auditor get the count of failed notices [T-0220] | apps/api/src/security-notices/security-notices-undeliverable.db.test.ts › SS-PLAT-244: /auth/me tells administrators how many security notices are failing › SS-PLAT-244 without security_notices.read, or at zero, the body is unchanged [T-0220]",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:04.234Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-242",
+      "file": ".agent/evidence/T-0300/20261206-033025-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-visibility.db.test.ts › SS-PLAT-242: no-recipient security notices are listed in their tenant › SS-PLAT-242 both kinds, newest first, with context, last 3 digits and change id; nothing else [T-0219] | packages/modules/email/src/security-notice-visibility.db.test.ts › SS-PLAT-242: no-recipient security notices are listed in their tenant › SS-PLAT-242 another tenant lists none [T-0219]",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:25.203Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-244",
+      "file": ".agent/evidence/T-0300/20261206-033025-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-visibility.db.test.ts › SS-PLAT-244: failing security notices are counted cheaply, per tenant › SS-PLAT-244 counts failed notices of both kinds only [T-0220] | packages/modules/email/src/security-notice-visibility.db.test.ts › SS-PLAT-244: failing security notices are counted cheaply, per tenant › SS-PLAT-244 another tenant counts zero [T-0220]",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:25.203Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-262",
+      "file": ".agent/evidence/T-0300/20261206-033025-tests-db.json",
+      "test": "1 test(s): packages/modules/email/src/security-notice-visibility.db.test.ts › SS-PLAT-262: the Salesforce link points only at a Salesforce host (T-0300 m-4) › SS-PLAT-262 a stored instance URL outside *.salesforce.com / *.force.com gives no link [T-0300]",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:25.203Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-261",
+      "file": ".agent/evidence/T-0300/20261206-033029-tests-api-unit.json",
+      "test": "4 test(s): apps/api/src/security/inbound-limits.test.ts › SS-PLAT-261 one limits source for the shared inbound body reader [T-0300] › SS-PLAT-261 one configured route gives its own limits (or the defaults) [T-0300] | apps/api/src/security/inbound-limits.test.ts › SS-PLAT-261 one limits source for the shared inbound body reader [T-0300] › SS-PLAT-261 both routes with the same effective limits start, however they are written [T-0300] | apps/api/src/security/inbound-limits.test.ts › SS-PLAT-261 one limits source for the shared inbound body reader [T-0300] › SS-PLAT-261 both routes with differing limits are refused, naming the setting [T-0300] | apps/api/src/security/inbound-limits.test.ts › SS-PLAT-261 one limits source for the shared inbound body reader [T-0300] › SS-PLAT-261 createApi refuses to start with differing limits, before it connects or listens [T-0300]",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:29.391Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-262",
+      "file": ".agent/evidence/T-0300/20261206-033056-tests-unit.json",
+      "test": "2 test(s): packages/shared/src/guards/salesforce-link.test.ts › SS-PLAT-262 Salesforce links only to Salesforce hosts [T-0300] › SS-PLAT-262 accepts https My Domain, sandbox, scratch, legacy and Lightning hosts [T-0300] | packages/shared/src/guards/salesforce-link.test.ts › SS-PLAT-262 Salesforce links only to Salesforce hosts [T-0300] › SS-PLAT-262 refuses other hosts, look-alikes, ports, credentials, http and non-URLs [T-0300]",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:56.643Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-262",
+      "file": ".agent/evidence/T-0300/20261206-033719-SS-PLAT-262-salesforce-link-host-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-262 the Salesforce link points only at a Salesforce host (T-0300 m-4) › SS-PLAT-262: an address on file outside Salesforce is words, not a link @ 1440 [T-0300]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:19.445Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-262",
+      "file": ".agent/evidence/T-0300/20261206-033721-SS-PLAT-262-salesforce-link-host-390.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-262 the Salesforce link points only at a Salesforce host (T-0300 m-4) › SS-PLAT-262: an address on file outside Salesforce is words, not a link @ 390 [T-0300]",
+      "commit": "3a297302b401-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:37:21.096Z",
+      "result": "passed"
+    }
+  ]
+}

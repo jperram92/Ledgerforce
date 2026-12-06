@@ -1,0 +1,35 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce
+
+ ❯ |unit| infra/test/workspace-runtime-deps.test.ts (1 test | 1 failed) 21ms
+     × every workspace package imported by runtime source is a declared dependency 20ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| infra/test/workspace-runtime-deps.test.ts > workspace runtime dependencies (DL-1271) > every workspace package imported by runtime source is a declared dependency
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "@ledgerforce/email imports @ledgerforce/shared (./packages/modules)",
++ ]
+
+ ❯ infra/test/workspace-runtime-deps.test.ts:77:40
+     75| describe('workspace runtime dependencies (DL-1271)', () => {
+     76|   it('every workspace package imported by runtime source is a declared…
+     77|     expect(undeclaredRuntimeImports()).toEqual([]);
+       |                                        ^
+     78|   });
+     79| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  09:13:06
+   Duration  173ms (transform 25ms, setup 0ms, import 34ms, tests 21ms, environment 0ms)
+

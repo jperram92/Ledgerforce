@@ -1,0 +1,5 @@
+T-0301 AC-1, AC-2, AC-3 GREEN (after the fix), 2026-12-06T03:16:57Z
+command: VITEST_MAX_WORKERS=1 pnpm exec vitest run --project db packages/modules/ar/src/credit-note-bas.db.test.ts packages/modules/tax/src/credit-note-bas-preparation.db.test.ts -> exit 0
+ Test Files  2 passed (2)
+      Tests  16 passed (16)
+0 skipped. SS-PLAT-258 (GP-059 line for line, quarterly control GP-005), SS-PLAT-259 (both cancellation branches GST tax 0.00), SS-PLAT-260 (mixed month) and the T-0283 SS-PLAT-252 regressions pass.

@@ -7,7 +7,7 @@
   "lease_expires_at": null,
   "last_green_commit": null,
   "run_id": "2026-11-12-codex-r01",
-  "updated_at": "2026-11-22T08:12:17.953Z",
+  "updated_at": "2026-12-06T03:08:25.146Z",
   "phase": "sprint-0",
   "attempts": {
     "T-0010": 3,

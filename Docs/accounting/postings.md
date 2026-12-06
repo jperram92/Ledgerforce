@@ -931,6 +931,7 @@ above has been changed.
 | 2026-11-23 | claude (T-0229) | GP-053 reversal of a GP-006 Stripe-variant refund that failed at Stripe after it was recorded (allocation reversed, entry reversed, credit reopened) added and approved under the standing delegation (DL-0263); basis RQ-0194, ADR-0112; DL-1001. No existing entry changed. |
 | 2026-11-30 | claude (T-0232) | GP-057 contract variation of a GP-040 single supply agreed before the final invoice (57a increase, 57b decrease with adjustment note, 57c/57d final invoice at the varied price) added and approved under the standing delegation (DL-0263); basis RQ-0207, ADR-0125; DL-1151. No existing entry changed. |
 | 2026-11-30 | claude (T-0283) | GP-058 `credit_note_bas = ato_adjustment` coding (58a credit note, 58b cancellation, 58c final-invoice reduction, 58d variation increase; base and GST collected lines GST-ADJ when the adjusted GST was reported in an earlier BAS period) added and approved under the standing delegation (DL-0263); basis RQ-0212, ADR-0124; DL-1202. No existing entry changed. |
+| 2026-12-06 | claude (T-0301) | GP-059 credit note on the final invoice of a GP-040 single supply under `credit_note_bas = ato_adjustment`, attributed date = the earlier of the invoice entry date and the contract's attribution (the T-0283 review's GP-058e) added and approved under the standing delegation (DL-0263); basis RQ-0213, ADR-0124; DL-1255. No existing entry changed. |
 
 ## GP-038 — Gross expected-credit-loss allowance and subsequent release
 
@@ -1381,3 +1382,22 @@ Allowance zero; net impairment expense 1,250.00. No GST on remeasurement; no aut
 - **Check:** 58a 200.00 + 20.00 = 220.00 ✓ · 58b 10,000.00 + 1,000.00 = 11,000.00 = 7,000.00 + 700.00 + 3,300.00 ✓ · 58c 10,450.00 + 6,000.00 + 500.00 + 50.00 = 17,000.00 = 10,000.00 + 400.00 + 6,600.00 ✓ · 58d 500.00 + 50.00 = 550.00 ✓
 - **The same coding** applies to the other adjustment documents of the Approved entries: GP-044c (line 1 GST-ADJ, tax = the unbilled GST; line 2 GST-ADJ), GP-044d (lines 1 and 2), GP-045b (lines 4 and 6, an increase), GP-057b (lines 1 and 2). Lines without a taxable code (uncoded contras, GST-free credit note lines) are unchanged.
 - **Tax/BAS (accruals):** 58a (Jan 2027) 1B +20.00, G1 and 1A unchanged (GP-029). 58b (Dec 2026) 1B +1,000.00. 58c (Dec 2026) 1B +50.00. 58d (Dec 2026) 1A +50.00. G1 is unchanged by every GP-058 table; the worksheet carries the GST-inclusive amounts at G18 (decreases) / G7 (increases). 1A − 1B equals the `net` figures of the Approved entries in every case. BAS preparation (T-0218) moves nothing for these lines. **Same BAS period** (e.g. a quarterly lodger: 58b and 58c fall in Oct–Dec 2026 with GP-040a): the Approved tables (GST) apply. **Cash basis:** the Approved tables apply.
+
+## GP-059 — `credit_note_bas = ato_adjustment`: credit note on the final invoice of a GP-040 single supply, dated by the contract's attribution (review name GP-058e)
+
+- **Status: Approved (claude under the owner's standing accounting delegation, DL-0263, DL-1255, 2026-12-06; RQ-0213, ADR-0124, T-0283 accounting review finding 7 / DL-1224)** · Phase: MVP · Source type: `ar.credit_note` · Use cases: UC-04, UC-11 · Design: §3.6, §4.3
+- **Why a new entry:** GP-058 states that the attributed date of a credit note is the credited invoice's entry date. A GP-045 final invoice reports no new GST: the whole GST was attributed at GP-040a, often in an earlier BAS period. A credit note on that invoice in the invoice's month would be netted (G1 −, 1A −) although the GST it reduces was reported earlier, which is the presentation an `ato_adjustment` company opted out of. The T-0283 accounting review (finding 7) called this table "GP-058e"; it is a new entry because GP-058 is Approved and its tables may not be extended. GP-059 supersedes nothing and changes no Approved entry: accounts, amounts and parties are those of GP-005/GP-058a.
+- **When it applies:** as GP-058, with this attributed date: for a credit note on an invoice that **finalises a single-supply contract whose GST was attributed** on the accruals basis (GP-045, the attribution in force: the first one, or its renewal after a reversed attributing receipt), the attributed date is the **earlier of the invoice's entry date and the contract's attribution date**. Every other credit note keeps the invoice's entry date (GP-058a). A GP-022a final invoice (cash basis, or nothing attributed) attributes its GST on its own date, so its entry date applies.
+- **Scenario:** Demo Co reports GST **monthly** on the accruals basis with `credit_note_bas = ato_adjustment`. GP-040a attributed on 2026-11-10 (contract 10,000.00 + GST 1,000.00), GP-040b on 2026-11-25; GP-045a final invoice INV-000171 on 2026-12-15 at the full price; credit note CN-000012 on INV-000171 for 500.00 + GST 50.00 issued 2026-12-20 (same month as the invoice, a later month than the attribution).
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | product:PROFESSIONAL_SERVICES.revenue | 4000 | 500.00 | | GST-ADJ (tax 50.00) | Acme |
+| 2 | tax:GST.collected | 2200 | 50.00 | | GST-ADJ | — |
+| 3 | system:AR_CONTROL | 1200 | | 550.00 | — | Acme |
+| | **Total** | | **550.00** | **550.00** | | |
+
+- **Check:** 500.00 + 50.00 = 550.00 ✓
+- **Subledger:** as GP-005: credit item −550.00 against INV-000171 (open 4,400.00 → 3,850.00).
+- **Documents:** the credit note is an adjustment note (GP-005); it names INV-000171 and the contract's GST attribution of 2026-11-10 it adjusts.
+- **Tax/BAS (accruals):** December 2026 1B +50.00, G1 and 1A unchanged; worksheet G18 550.00 (T-0299). Under `net`: G1 −550.00, 1A −50.00 (GP-005). 1A − 1B is identical. **Same BAS period** as the attribution (e.g. a quarterly lodger, Oct–Dec 2026): the GP-005 coding applies. **Cash basis:** GP-005 applies.
