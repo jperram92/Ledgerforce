@@ -173,3 +173,60 @@ describe('SS-PLAT-268 the note filter removes format characters and folds separa
       for (const ch of s) add(ch.codePointAt(0) ?? -1, name);
   });
 });
+
+/** Underline (U+0332) after every character, as a plain-text "underlined" paste produces. */
+const underline = (s: string): string => [...s].map((ch) => `${ch}̲`).join('');
+
+describe('SS-PLAT-286 the note filter catches combining marks, : and | separators, space runs and spaced commas [T-0322]', () => {
+  it('SS-PLAT-286 refuses each LOW-2 string of the T-0315 review and their look-alikes [T-0322]', () => {
+    for (const note of [
+      'BSB 062:000 acct 1234:5678',
+      'Account 12:34:56:78 confirmed.',
+      'Phone 0412:345:678 confirmed.',
+      'Account 12|34|56|78 confirmed.',
+      'Account | 1234 | 5678 | confirmed.',
+      'Account 12    34    56 confirmed.',
+      'Account 12\t\t\t\t34\t\t\t\t56 confirmed.',
+      'Account 12  -  34  -  56 confirmed.',
+      'Account 12 , 345 , 678 confirmed.',
+      'Account 12 ,345 ,678 confirmed.',
+      '1̲2̲3̲4̲5̲6̲',
+      '1́2́3́4́5́6́',
+      '1̶2̶3̶4̶5̶6̶',
+      `Account ${underline('0412 345 678')} confirmed.`,
+      'Account 1᪰2᷀3⃐4︠5ͯ6 confirmed.',
+      'Account １２：３４：５６ confirmed.',
+      'Account 12∶34꞉56﹕78 confirmed.',
+      'Account 12｜34¦56∣78│90┃12 confirmed.',
+    ]) {
+      expect(noteHoldsNumber(note), JSON.stringify(note)).toBe(true);
+    }
+  });
+
+  it('SS-PLAT-286 times, time ranges, a date with a time, lists and accented prose still pass [T-0322]', () => {
+    for (const note of [
+      'Called Jo at 10:30, ext 204.',
+      'Called 10:30-11:45 on 30/11/2026.',
+      'Called 10:30–11:45, then 14:00 - 14:20.',
+      'Phoned on 30/11/2026 10:30 and they confirmed it.',
+      'Phoned on 2026-11-30 10:30:15 and they confirmed it.',
+      'Called at 9:05 am and 2:15 pm; ext 204.',
+      'Rang ext 204, 205 and 206 in turn.',
+      'Ref: 12345 | status: confirmed.',
+      'Café owner Jó confirmed on 1/12/26.',
+      'Steps: 1 | 2 | 3 done.',
+    ]) {
+      expect(noteHoldsNumber(note), JSON.stringify(note)).toBe(false);
+    }
+  });
+
+  it('SS-PLAT-286 non-decimal numerals stay out of scope (ADR-0129 amendment, RQ-0219 Q5) [T-0322]', () => {
+    for (const note of [
+      'Account 一二三四五六 confirmed.',
+      'Account \u{10a40}\u{10a41}\u{10a42}\u{10a43}\u{10a40}\u{10a41} confirmed.',
+      'Account ⅠⅡⅢⅣⅤⅥ confirmed.',
+    ]) {
+      expect(noteHoldsNumber(note), JSON.stringify(note)).toBe(false);
+    }
+  });
+});

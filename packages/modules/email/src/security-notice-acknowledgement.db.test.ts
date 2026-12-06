@@ -577,3 +577,33 @@ describe('SS-PLAT-268: format characters, group separators and digit forms, in t
     expect(ok.created).toBe(true);
   });
 });
+
+describe('SS-PLAT-286: combining marks, : and | separators, space runs and spaced commas, in the module and the database (T-0322)', () => {
+  it('SS-PLAT-286 the guard refuses the LOW-2 strings; a note with a date, times and a list is accepted [T-0322]', async () => {
+    const notice = await lonelySupplierNotice('Colon Separators Pty Ltd', '444555666');
+    for (const note of [
+      'Called Jo, BSB 062:000 acct 1234:5678 is theirs.',
+      'Called Jo, account 12|34|56|78 is theirs.',
+      'Called Jo, account 12    34    56 is theirs.',
+      'Called Jo, account 12 , 345 , 678 is theirs.',
+      'Called Jo, account 1̲2̲3̲4̲5̲6̲ is theirs.',
+      'Called Jo, account 1́2́3́4́5́6́ is theirs.',
+    ]) {
+      expect(await refusal(ack(notice, owner, note)), note).toBe('NOTE_HAS_NUMBER');
+      await expect(
+        f.inTenant((trx) =>
+          sql`INSERT INTO app.security_notice_acknowledgement
+                (notice_kind, bank_detail_notice_id, note, acknowledged_by)
+              VALUES ('bank_details_changed', ${notice}, ${note}, ${owner})`.execute(trx),
+        ),
+        note,
+      ).rejects.toMatchObject({ code: '23514', constraint: 'security_notice_ack_note_number' });
+    }
+    const ok = await ack(
+      notice,
+      owner,
+      'Phoned Jo on 30/11/2026 10:30, again 14:00-14:20; ext 204, 205 confirmed.',
+    );
+    expect(ok.created).toBe(true);
+  });
+});
