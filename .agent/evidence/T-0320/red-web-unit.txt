@@ -1,0 +1,25 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aae6c4e12aa93788b
+
+ ❯ |web| apps/web/src/sync/sign-in-logic.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/sync/sign-in-logic.test.ts [ apps/web/src/sync/sign-in-logic.test.ts ]
+TypeError: SIGN_IN_CODES is not iterable
+ ❯ apps/web/src/sync/sign-in-logic.test.ts:51:15
+     49|   });
+     50|
+     51|   it.each([...SIGN_IN_CODES])(
+       |               ^
+     52|     'SS-PLAT-294 %s: plain heading, next step, code kept as secondary',
+     53|     (code) => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  19:31:13
+   Duration  967ms (transform 116ms, setup 112ms, import 0ms, tests 0ms, environment 563ms)
+
