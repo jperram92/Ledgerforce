@@ -19,7 +19,12 @@ import {
   SalesforceConfigError,
   type SalesforceLoginUrl,
 } from './jwt.ts';
-import { exchangeJwtAssertion, type HttpPost } from './token-client.ts';
+import {
+  refusedHostOf,
+  trustedInstanceOrigin,
+  type TrustedInstanceOrigin,
+} from './instance-host.ts';
+import { exchangeJwtAssertion, SalesforceAuthError, type HttpPost } from './token-client.ts';
 
 /** Re-sign after this long even without a 401: Salesforce's shortest session timeout (DL-0106). */
 export const DEFAULT_TOKEN_MAX_AGE_SECONDS = 15 * 60;
@@ -49,7 +54,11 @@ export interface SalesforceConnectionView {
   loginUrl: string;
   username: string;
   consumerKey: string;
-  instanceUrl: string | null;
+  /**
+   * The checked origin of the stored instance URL, or null when none is on file or the stored
+   * host is not a Salesforce My Domain (T-0321). Never the raw stored value.
+   */
+  instanceUrl: TrustedInstanceOrigin | null;
   status: 'active' | 'superseded' | 'disabled';
   /** Whether a token is cached; the token itself is never returned here. */
   accessToken: 'cached' | 'none';
@@ -159,7 +168,7 @@ function toView(r: ViewRow, now: Date): SalesforceConnectionView {
     loginUrl: r.login_url,
     username: r.username,
     consumerKey: r.consumer_key,
-    instanceUrl: r.instance_url,
+    instanceUrl: trustedInstanceOrigin(r.instance_url),
     status: r.status,
     accessToken: r.access_token_obtained_at ? 'cached' : 'none',
     accessTokenObtainedAt: r.access_token_obtained_at,
@@ -210,7 +219,8 @@ export interface TokenOptions {
 
 export interface AccessToken {
   accessToken: string;
-  instanceUrl: string;
+  /** The checked origin the token may be sent to (T-0314, T-0321). */
+  instanceUrl: TrustedInstanceOrigin;
 }
 
 const sealedOf = (
@@ -256,9 +266,15 @@ export async function getAccessToken(
     r.access_token_enc_version,
   );
   const obtained = r.access_token_obtained_at?.getTime();
+  // A stored host is checked on every load, before the cached token is opened: rows written
+  // before T-0314 passed only the 0017 CHECK (any https host). RQ-0215, DL-1280.
+  const storedOrigin = r.instance_url === null ? null : trustedInstanceOrigin(r.instance_url);
+  if (r.instance_url !== null && storedOrigin === null) {
+    throw new SalesforceAuthError('untrusted_instance_url', null, refusedHostOf(r.instance_url));
+  }
   if (
     cached &&
-    r.instance_url &&
+    storedOrigin &&
     obtained !== undefined &&
     now.getTime() - obtained < maxAgeMs &&
     obtained <= now.getTime()
@@ -268,7 +284,7 @@ export async function getAccessToken(
       cached,
       aadFor(r.tenant_id, r.company_id, r.id, 'access_token'),
     );
-    return { accessToken, instanceUrl: r.instance_url };
+    return { accessToken, instanceUrl: storedOrigin };
   }
 
   const key = sealedOf(

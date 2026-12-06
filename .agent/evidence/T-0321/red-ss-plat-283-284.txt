@@ -1,0 +1,94 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aa8535a0028852910
+
+ ❯ |unit| packages/connectors/salesforce/src/request-origin.contract.test.ts (8 tests | 6 failed) 107ms
+     × SS-PLAT-283 restGet refuses an unchecked origin before sending anything [T-0321] 5ms
+     × SS-PLAT-283 sendCollection refuses an unchecked origin before sending anything [T-0321] 3ms
+     × SS-PLAT-283 a path cannot move a checked origin to another host [T-0321] 1ms
+     × SS-PLAT-284 pubSubMetadata refuses an unchecked instance URL [T-0321] 1ms
+     × SS-PLAT-284 createPubSubClient refuses an endpoint that is not a documented Pub/Sub API host [T-0321] 42ms
+     × SS-PLAT-284 createPubSubClient accepts every documented host and port, and the loopback fake [T-0321] 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/connectors/salesforce/src/request-origin.contract.test.ts > SS-PLAT-283 the REST request functions take only a checked origin [T-0321] > SS-PLAT-283 restGet refuses an unchecked origin before sending anything [T-0321]
+AssertionError: expected null to be an instance of SalesforceAuthError
+ ❯ refusal packages/connectors/salesforce/src/request-origin.contract.test.ts:97:13
+     95|     (error: unknown) => error,
+     96|   );
+     97|   expect(e).toBeInstanceOf(SalesforceAuthError);
+       |             ^
+     98|   return e as SalesforceAuthError;
+     99| };
+ ❯ packages/connectors/salesforce/src/request-origin.contract.test.ts:174:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |unit| packages/connectors/salesforce/src/request-origin.contract.test.ts > SS-PLAT-283 the REST request functions take only a checked origin [T-0321] > SS-PLAT-283 sendCollection refuses an unchecked origin before sending anything [T-0321]
+AssertionError: expected SalesforceApiError: salesforce write-back… { …(5) } to be an instance of SalesforceAuthError
+ ❯ refusal packages/connectors/salesforce/src/request-origin.contract.test.ts:97:13
+     95|     (error: unknown) => error,
+     96|   );
+     97|   expect(e).toBeInstanceOf(SalesforceAuthError);
+       |             ^
+     98|   return e as SalesforceAuthError;
+     99| };
+ ❯ packages/connectors/salesforce/src/request-origin.contract.test.ts:188:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |unit| packages/connectors/salesforce/src/request-origin.contract.test.ts > SS-PLAT-283 the REST request functions take only a checked origin [T-0321] > SS-PLAT-283 a path cannot move a checked origin to another host [T-0321]
+AssertionError: expected null to be an instance of SalesforceAuthError
+ ❯ refusal packages/connectors/salesforce/src/request-origin.contract.test.ts:97:13
+     95|     (error: unknown) => error,
+     96|   );
+     97|   expect(e).toBeInstanceOf(SalesforceAuthError);
+       |             ^
+     98|   return e as SalesforceAuthError;
+     99| };
+ ❯ packages/connectors/salesforce/src/request-origin.contract.test.ts:198:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |unit| packages/connectors/salesforce/src/request-origin.contract.test.ts > SS-PLAT-284 the Pub/Sub client sends the token only to Salesforce [T-0321] > SS-PLAT-284 pubSubMetadata refuses an unchecked instance URL [T-0321]
+AssertionError: https://attacker.example: expected null to be an instance of SalesforceAuthError
+ ❯ packages/connectors/salesforce/src/request-origin.contract.test.ts:233:29
+    231|         error = e;
+    232|       }
+    233|       expect(error, origin).toBeInstanceOf(SalesforceAuthError);
+       |                             ^
+    234|       expect(error, origin).toMatchObject({ code: 'untrusted_instance_…
+    235|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |unit| packages/connectors/salesforce/src/request-origin.contract.test.ts > SS-PLAT-284 the Pub/Sub client sends the token only to Salesforce [T-0321] > SS-PLAT-284 createPubSubClient refuses an endpoint that is not a documented Pub/Sub API host [T-0321]
+AssertionError: attacker.example:7443
+ ❯ packages/connectors/salesforce/src/request-origin.contract.test.ts:256:60
+    254|       '',
+    255|     ]) {
+    256|       expect(() => createPubSubClient(endpoint), endpoint).toThrow(Sal…
+       |                                                            ^
+    257|     }
+    258|     // Plaintext stays loopback-only.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |unit| packages/connectors/salesforce/src/request-origin.contract.test.ts > SS-PLAT-284 the Pub/Sub client sends the token only to Salesforce [T-0321] > SS-PLAT-284 createPubSubClient accepts every documented host and port, and the loopback fake [T-0321]
+TypeError: PUBSUB_ENDPOINT_HOSTS is not iterable
+ ❯ packages/connectors/salesforce/src/request-origin.contract.test.ts:265:16
+    263|
+    264|   it('SS-PLAT-284 createPubSubClient accepts every documented host and…
+    265|     expect([...PUBSUB_ENDPOINT_HOSTS].sort()).toEqual(
+       |                ^
+    266|       Object.values(DOCUMENTED_PUBSUB.hosts).sort(),
+    267|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 2 passed (8)
+   Start at  18:52:01
+   Duration  667ms (transform 206ms, setup 0ms, import 394ms, tests 107ms, environment 0ms)
+

@@ -7,6 +7,8 @@
  * The Refund region (T-0152, SS-UC11-08 refund half, ADR-0074) shows the customer's refundable
  * credit, requests a refund and lets an Approver approve it (RefundRegion.tsx); `?refund=` keeps
  * the requested refund open. No accounting in the browser: every amount is the API's.
+ * A credit note on the final invoice of an attributed single-supply contract names the contract's
+ * GST attribution it adjusts (T-0312, GP-059 Documents), as the API states it.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -260,6 +262,7 @@ function Body({
       {note ? (
         <NoteView
           companyId={companyId}
+          invoiceName={name}
           note={note}
           canApprove={access.can('ar.credit_note.approve')}
         />
@@ -372,10 +375,12 @@ function CreditForm({ companyId, invoice }: { companyId: string; invoice: Invoic
 
 function NoteView({
   companyId,
+  invoiceName,
   note,
   canApprove,
 }: {
   companyId: string;
+  invoiceName: string;
   note: CreditNote;
   canApprove: boolean;
 }) {
@@ -401,6 +406,13 @@ function NoteView({
       {posted ? (
         <p className="admin-state" role="status">
           Posted. Its journal is in the general ledger.
+        </p>
+      ) : null}
+      {note.contract_attribution ? (
+        <p>
+          It adjusts invoice {invoiceName} and the GST attributed on{' '}
+          {note.contract_attribution.attribution_date} to contract{' '}
+          {note.contract_attribution.contract_reference}.
         </p>
       ) : null}
       <dl className="bb-totals">

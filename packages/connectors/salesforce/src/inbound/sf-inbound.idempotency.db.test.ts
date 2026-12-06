@@ -35,6 +35,7 @@ import {
   listInboundChanges,
   type InboundIssue,
 } from './index.ts';
+import { testInstanceOrigin } from '../testing/origin.ts';
 
 /** The value, or a test failure when it is missing. */
 function must<T>(x: T | null | undefined): T {
@@ -46,7 +47,7 @@ const TENANT = '01900000-0000-7000-8000-000000006501';
 const TOPIC = '/data/AccountChangeEvent';
 const AUTH = {
   accessToken: '00DTEST000000000!FAKE',
-  instanceUrl: 'https://harbour-dev-ed.develop.my.salesforce.com',
+  instanceUrl: testInstanceOrigin('https://harbour-dev-ed.develop.my.salesforce.com'),
   tenantId: '00DTEST000000000AAA',
 };
 const sfId = (prefix: string, n: number) =>

@@ -1,0 +1,41 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a84cf361c7b3b9585
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40653
+ ❯ |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts (21 tests | 1 failed | 20 skipped) 1056ms
+     × SS-PLAT-269 an insert that carries a link is refused for lf_app and a superuser; the received time is the database clock [T-0315] 38ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts > SS-PLAT-269 a delivery receipt is inserted unlinked, at the database time (T-0315 INFO-C) > SS-PLAT-269 an insert that carries a link is refused for lf_app and a superuser; the received time is the database clock [T-0315]
+AssertionError: promise resolved "[ InsertResult{ …(2) } ]" instead of rejecting
+
+- Expected:
+Error {
+  "message": "rejected promise",
+}
+
++ Received:
+[
+  InsertResult {
+    "insertId": undefined,
+    "numInsertedOrUpdatedRows": 1n,
+  },
+]
+
+ ❯ apps/api/src/ap/sendgrid-inbound.db.test.ts:642:18
+    640|         .execute(),
+    641|     );
+    642|     await expect(linked).rejects.toMatchObject({
+       |                  ^
+    643|       code: '23514',
+    644|       constraint: 'inbound_delivery_receipt_unlinked_insert',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 20 skipped (21)
+   Start at  09:45:22
+   Duration  5.41s (transform 2.36s, setup 0ms, import 3.50s, tests 1.06s, environment 0ms)
+

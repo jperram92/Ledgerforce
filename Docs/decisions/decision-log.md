@@ -6149,3 +6149,212 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: leave the history scan red (rejected by the owner's choice).
 - Validation: gitleaks 8.30.1 history scan with the ignore file: no leaks; security-workflow contract test green.
 - ADR: ADR-0043 · Status: accepted
+
+### DL-1280 — The Salesforce bearer token goes only to a My Domain host, checked on receipt and on every load
+- Date: 2026-12-06 · By: claude · Task: T-0314 · Category: security
+- Decision: `trustedInstanceOrigin` (packages/connectors/salesforce/src/instance-host.ts) accepts an instance URL only when `salesforceHref` (@ledgerforce/shared/guards) accepts it and the host ends in `.my.salesforce.com`, with no path beyond `/`, no query and no fragment; the origin is used. `exchangeJwtAssertion` refuses any other `instance_url` with `SalesforceAuthError('untrusted_instance_url')` (not retryable) before the token is returned, so it is neither stored nor sent; `getAccessToken` checks the stored `instance_url` on every load, before the cached token is decrypted, and refuses the same way. The outbox dead-letters it at once and records an open Sync issue, as for every other permanent sign-in failure. `.force.com`, legacy pod hosts and the `.mil` / `.cn` realms are refused for API calls; the link guard `salesforceHref` is unchanged. No migration (0099 unused).
+- Why: security review INFO-B of T-0300 (DL-1269): TLS proves the host, not that it is Salesforce's. The connector signs in only at login/test.salesforce.com, whose orgs answer with their My Domain; `.force.com` hosts run customer Sites, Experience Cloud and content. Peers (Salesforce CLI, jsforce, CumulusCI) do not check at all (RQ-0215). Decided under the standing delegation DL-0691; no ADR, because design §10.6 is not triggered (no new dependency, data model, public API or integration contract change: it enforces Salesforce's documented My Domain answer within ADR-0007's flow).
+- Alternatives: reuse `salesforceHref` unchanged (rejected: admits `.force.com` Sites and legacy hosts for the token); a DB CHECK tightening via migration (rejected: forward-only, old rows would need a backfill, and the load check already refuses them); re-sign silently when the stored host is bad (rejected: a cached token issued alongside a bad host is treated as exposed and surfaced to the administrator); also revoking the refused token at the login host (deferred: a new outbound call path; the token is short-lived and never used).
+- ADR: none (ADR-0007 context) · Status: accepted
+
+### DL-1281 — Recovery and wording for refused instance hosts; DL-1269's ADR reference
+- Date: 2026-12-06 · By: claude · Task: T-0314 · Category: security
+- Decision: A connection whose stored instance URL is refused stays refused until the administrator saves the connection again (a new row supersedes it, `createJwtConnection`); the refusal names the host (hostname only) in the error's `description`. The Sync issues screen shows it under the generic heading until T-0320 adds plain words for sign-in failure codes. DL-1269's `ADR: ADR-0127` names the wrong ADR (ADR-0127 is undeliverable security notices); the governing ADR is ADR-0007 and no new ADR was written (DL-1280). DL-1269 is not edited (decision-log rule).
+- Why: an old row with a non-My-Domain host may have sent a token already; re-saving rotates the connection deliberately. Explaining auth codes on the screen is UI work outside this card's scope.
+- Alternatives: clear the stored host automatically (rejected: the refusal would roll back with the delivery transaction and hide the event).
+
+### DL-1290 — nodemailer 10.1.2 → 10.1.7 (GHSA-8c8m-p3m8-cjg8, GHSA-m943-m63m-w62w, GHSA-85x2-q946-cp5h)
+- Date: 2026-12-06 · By: claude · Task: T-0316 · Category: security
+- Decision: `@ledgerforce/email` runtime dependency `nodemailer` 10.1.2 → 10.1.7, and the `@ledgerforce/ap` dev dependency (test mail composition) with it, so the tree holds one version. New unit test `packages/modules/email/src/sender-address-advisories.test.ts` (SS-PLAT-275) sends each advisory's proof of concept through `SmtpSender` to the in-process SMTP sink and requires one RCPT at the header's domain.
+- Why: `pnpm audit --prod` (2026-12-06) reported three moderate addressparser advisories (CVSS 6.5, CWE-20/436), all `>=3.0.0 <10.1.4`, patched `>=10.1.4`: a nested comment, a `;` inside a quoted string or comment in a group, and a `>` inside a quoted local part each turned text a conformant parser reads as a comment or display name into the delivery address, so mail went to another domain. RED on 10.1.2: all four cases put RCPT TO at evil.example (`.agent/evidence/T-0316/red-advisories.txt`); GREEN on 10.1.7. 10.1.7 (2026-10-18) is the newest patch of the 10.1 line: it carries every 10.1.4 addressparser fix plus 10.1.5–10.1.7 parser fixes, adds no features, and is older than the 14-day release-age floor used for dependencies (DL-0109, DL-0270). Applicability before the fix: every address LedgerForce stores (party_contact.email, bank_detail_change_notice.recipient_email, invited users) must match `^[^@\s]+@[^@\s]+$`, and every proof of concept needs two `@`, so stored data could not reach the flaw; `LF_SMTP_FROM` is operator configuration. The bump removes the reliance on that check. Sources: GitHub advisories via `pnpm audit --json` (advisory text, versions, CVSS), nodemailer CHANGELOG.md in the 10.6.1 tarball, `npm view nodemailer time`.
+- Alternatives: 10.6.1 (newest outside the age floor; rejected: five feature releases with no further advisory fix, more change than needed); 10.6.3 (inside the 14-day floor); keep 10.1.2 and rely on the storage CHECK (rejected: a fix exists and the CHECK is not the parser's contract).
+- Validation: see the T-0316 card and `.agent/evidence/T-0316/` (unit, db email+ap, api-db, typecheck, lint, format); `pnpm audit --prod` → "No known vulnerabilities found".
+- ADR: none (version bump of an existing dependency) · Status: accepted
+
+### DL-1291 — pnpm.overrides seroval and seroval-plugins 1.6.9 → 1.6.12 (GHSA-9wx9-5pv9-3349, GHSA-f86p-h4j2-7qgj)
+- Date: 2026-12-06 · By: claude · Task: T-0316 · Category: security
+- Decision: Root `pnpm.overrides` pins `seroval` and `seroval-plugins` to 1.6.12 (was 1.6.9, DL-0109). New unit test `infra/test/dependency-advisories.test.ts` (SS-PLAT-276) resolves seroval the way apps/web loads it (`@tanstack/react-router` → `@tanstack/router-core` → `seroval`) and runs both advisories' proofs of concept.
+- Why: `pnpm audit --prod` reported GHSA-9wx9-5pv9-3349 (`<` in a RegExp source written unescaped into serialized output, `>=1.5.5 <1.6.10`, CVSS 4.7) and GHSA-f86p-h4j2-7qgj (a typed array's own `constructor` property written as code, `>=1.6.0 <1.6.11`, rated low by the maintainer) on 1.6.9. 1.6.12 (2026-10-21) is the newest 1.6 patch, outside the 14-day age floor, and inside `@tanstack/router-core` 1.171.34's range `^1.6.7`; `seroval-plugins` 1.6.12 peers on `seroval ^1.0`. A newer line exists (1.7.x, 1.8.x up to 1.8.5) but no advisory needs it, and the override keeps the router on the line it was tested with. RED on 1.6.9: raw `<!--<script>` in the RegExp output and `new globalThis.pwned=1,Uint8Array(` for the typed array; GREEN on 1.6.12. Applicability before the fix: apps/web is a client-only SPA; router-core imports seroval only from its `dist/esm/ssr` modules, which LedgerForce never calls (no server rendering, no dehydration), and the web never serializes a RegExp or typed array from user data, so neither flaw was reachable. The pin keeps it fixed if server rendering is added.
+- Alternatives: seroval 1.8.5 (rejected: a minor-line jump the router has not been tested with here, for no advisory benefit); drop the override and let pnpm resolve `^1.6.7` (rejected: it would take the newest release regardless of the age floor, as DL-0109 found); record "not applicable" without upgrading (rejected: a compatible fix exists).
+- Validation: web vitest project, unit project, Playwright web specs (router screens) green; see `.agent/evidence/T-0316/`; `pnpm audit --prod` → "No known vulnerabilities found".
+- ADR: none (override version bump; no new dependency) · Status: accepted
+
+### DL-1292 — Dev-only audit findings stay out of T-0316; follow-up card T-0324
+- Date: 2026-12-06 · By: claude · Task: T-0316 · Category: scope
+- Decision: T-0316 resolves the five `pnpm audit --prod` advisories only. The full `pnpm audit` (dev tooling included) still lists 8 (1 low, 7 moderate: minimatch via eslint, glob via testcontainers/archiver and jest, @babel/core via @salesforce/sfdx-lwc-jest); they go to new card T-0324. The CI audit gate is unchanged.
+- Why: the card and the CI gate cover production dependencies; dev tooling never ships in the images, and upgrading eslint/jest/testcontainers chains is separate work with its own regression surface (lint rules, LWC tests, DB test harness).
+- Alternatives: fix them here (rejected: outside the card's scope and estimate).
+- ADR: none · Status: accepted
+
+### DL-1285 — Note filter removes Cf, default-ignorable code points and enclosing marks; group separators join only directly between digits; digit forms fold (0099)
+- Date: 2026-12-06 · By: claude · Task: T-0315 · Category: security
+- Decision: `noteHoldsNumber` and `app.note_holds_number` (migration 0099, CREATE OR REPLACE with the same contract) remove every Unicode format character (Cf), default-ignorable code point and enclosing mark of Unicode 17 (30 ranges); fold superscript, subscript, circled, parenthesised and dingbat digits to their digits (⑩ → `10`); and fold `,` `_` U+066B U+066C U+060C U+FF0C U+FE50 U+FF3F `'` U+2019 to `,`, which joins digits only when directly between two digits. Dates and the 6+ digit rule are unchanged. Every earlier case of NOTE_NUMBER_CASES is kept; one parity test runs the case list and every range, digit form and separator through both copies.
+- Why: review LOW-A of T-0300/T-0304 (`.agent/evidence/T-0300/security-review-1.md`); RQ-0216 (Cf alone misses CGJ and variation selectors; a comma followed by a space is prose, e.g. "ext 204, 205").
+- Alternatives: Cf only (rejected: misses CGJ, variation selectors and keycaps); commas as general separators (rejected: refuses ordinary prose); NFKC in both copies (rejected: misses 52 enclosed digits with no decomposition, and PostgreSQL's normalize() follows its own Unicode version); strip all combining marks (rejected: a version-fragile table of ~2000 code points for no realistic paste case).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1286 — Delivery receipts are inserted unlinked and stamped by the database clock (0100)
+- Date: 2026-12-06 · By: claude · Task: T-0315 · Category: security
+- Decision: A BEFORE INSERT trigger on `app.inbound_delivery_receipt` refuses an insert with `inbox_item_id` set (23514 `inbound_delivery_receipt_unlinked_insert`, every role) and, outside superuser sessions, sets `received_at := clock_timestamp()`. The SendGrid ingest already inserts unlinked and links once (0097), so it is unchanged; Mailgun uses `app.inbound_webhook_receipt` and is untouched.
+- Why: review INFO-C (0097 guards UPDATE only; 0093 grants lf_app INSERT on every column); RQ-0216 Q2.
+- Alternatives: narrower column INSERT grants (rejected: needs a REVOKE that reshapes 0093's privileges and cannot force the time); a CHECK constraint (rejected: cannot force the time).
+- ADR: none · Status: accepted
+
+### DL-1287 — SodSubject.performedBy is honoured only on routes declaring `@SoD(..., { replayBy: 'stored' })`
+- Date: 2026-12-06 · By: claude · Task: T-0315 · Category: security
+- Decision: `SodDeclaration.replayBy?: 'stored'`; TenantInterceptor skips `checkSod` for the actor's replay only when the route declares it and otherwise ignores `performedBy`; the decorator refuses any other value. `apps/api/src/sod/sod-routes.test.ts` lists all 21 `@SoD` routes and asserts that only `SecurityNoticesController.acknowledge` declares it; `sod.db.test.ts` (SS-PLAT-270) shows a route without the option is still refused when its subject names the actor. The api-db tests of the 20 other routes pass unchanged. Implements the INFO-D part of the planned DL-1270; DL-1285 implements its LOW-A part.
+- Why: review INFO-D (a future SubjectFrom could skip SoD silently); RQ-0216 Q3 (exemptions are declared on the route, never inferred from data).
+- Alternatives: answer 500 when an undeclared route reports performedBy (rejected: turns a developer mistake into an outage; ignoring it keeps SoD in force and the static test catches the declaration).
+- ADR: ADR-0026 · Status: accepted
+
+### DL-1295 — GP-022a and cash-basis credit notes on single-supply final invoices pinned in SS-PLAT-258
+- Date: 2026-12-06 · By: claude · Task: T-0312 · Category: accounting
+- Decision: Two db cases join SS-PLAT-258 (T-0301 accounting review finding 4, its draft DL-1265): (a) an accruals contract whose 2026-11-10 attributing receipt was reversed on 2026-11-20 gets a GP-022a final invoice on 2026-12-15 (revenue coded GST, tax 1,000.00) and its 2026-12-20 credit note keeps the GP-005 coding; (b) a cash-basis contract (receipts July 2027, GP-022a final invoice 2027-08-15) keeps the GP-005 coding for credits on 2027-08-20 and 2027-09-20. The fixture gains FY2028 and a cash monthly `ato_adjustment` setting from 2027-07-01 because FY2027 has only one cash month. The cases describe current behaviour, so their RED is shown by one-line mutants: a stale-attribution read in the credit-note path and a lateral join that keeps reversed attributions (both turn (a) red: GST-ADJ), and dropping adjustmentCoding's cash guard (turns (b)'s later-month leg red). Dropping finalisedContractAttribution's basis check stays green: cash contracts never record an attribution, so it is a second guard (`.agent/evidence/T-0312/ac1-mutation-red.txt`).
+- Why: GP-059 "When it applies" says a GP-022a final invoice attributes its own GST; the rule rests on the "attribution in force" lateral filter, which no credit-note test tied down.
+- Alternatives: only the review's same-month cash leg (rejected: no single mutant can turn it red, so it would not pin the cash guard); move an existing FY2027 setting row (rejected: changes the dates other SS-PLAT-252 cases rely on).
+- ADR: none · Status: accepted
+
+### DL-1296 — The credit note names the contract GST attribution it adjusts (GP-059 Documents rendered, no successor golden)
+- Date: 2026-12-06 · By: claude · Task: T-0312 · Category: accounting
+- Decision: GP-059's Documents bullet is implemented, not declared optional (T-0301 accounting review finding 5, its draft DL-1266). `CreditNoteView.contractAttribution` (`{ contractReference, attributionDate }`) is set when the credited invoice finalises an attributed accruals single-supply contract (the same `finalisedContractAttribution` the GP-059 journal dates by) and the credit carries GST; null for every other credit note, including GP-022a final invoices. The API answers of PUT/GET/approve `/ar/credit-notes/:id` gain the additive field `contract_attribution` (`{ contract_reference, attribution_date }` or null), and `CreditNotePage.tsx` says "It adjusts invoice INV-… and the GST attributed on <date> to contract <ref>." (ISO date, as the page's other dates). No golden successor GP-060 is needed: GP-059 stays the expectation and is now met. The fact is shown whatever `credit_note_bas` is, because it describes the supply, not the BAS presentation.
+- Why: an Approved golden promised a document particular the code did not produce; rendering it is the reviewer's preferred option and keeps the adjustment note self-explaining (it names what it adjusts). No credit-note PDF renderer exists yet (`credit-note-v1` is only a layout id), so the view, API and screen are the document today; a future PDF should read the same field.
+- Alternatives: GP-060 declaring the reference optional (rejected: weaker document, and the data is already derived for the journal); show it only when the coding is GST-ADJ (rejected: the attribution is a fact of the supply under both settings); a separate endpoint (rejected: the credit note answer already carries its particulars).
+- ADR: none (additive response field; no OpenAPI contract covers credit notes yet) · Status: accepted
+
+### DL-1297 — RQ-0213 source 6 vendor-document check attempted, unreachable; recorded and carried to T-0326
+- Date: 2026-12-06 · By: claude · Task: T-0312 · Category: process
+- Decision: The T-0301 review's finding 7 (re-check one comparable-system vendor document for RQ-0213 source 6) was attempted on 2026-12-06T09:50Z: SAP, Oracle, Microsoft Dynamics 365 and Odoo documentation hosts were refused by the egress proxy (policy 403, not retried), ato.gov.au gave HTTP 403 and legislation.gov.au was refused (`.agent/evidence/T-0312/vendor-doc-probe.txt`). RQ-0213 gets Addendum A1 saying so; source 6 stays labelled prior knowledge and the conclusion keeps not relying on it. The check moves to new card T-0326 for a session with web access.
+- Why: the brief asks to record the result either way; the proxy rules forbid routing around a policy denial; no primary or vendor text may be claimed when none was read.
+- Alternatives: cite vendor behaviour from memory as verified (rejected: false evidence); leave the finding silently open (rejected: the review asked for a recorded result).
+- ADR: none · Status: accepted
+
+### DL-1298 — ADR-0130 records T-0312's additive credit-note response field
+- Date: 2026-12-06 · By: claude · Task: T-0312 · Category: architecture
+- Decision: The `contract_attribution` field T-0312 added to `/ar/credit-notes/:id` responses is a public API change, so it gets ADR-0130 (architecture, no human gate), as additive fields did in ADR-0057, ADR-0103 and ADR-0112. The builder had logged it only in DL-1296.
+- Why: `apps/api/AGENTS.md` and design §10.6 require an ADR for public API changes, additive ones included.
+- Alternatives: treat additive fields as exempt (rejected: no ADR or rule grants that exemption).
+- ADR: ADR-0130 · Status: accepted
+
+### DL-1300 — T-0314 security review passes; request-function and Pub/Sub host checks carded (T-0321)
+- Date: 2026-12-06 · By: claude · Task: T-0314 · Category: security
+- Decision: The independent review found host matching sound (32 hostile URLs), the token never used before the check, and write-back (the only live token path) using the checked origin; refusing .force.com and legacy hosts is accepted. LOW-1 (request functions and listings accept or return unchecked URLs) and INFO-1 (Pub/Sub endpoint allowlist) go to T-0321, to be done before the poller or reconciliation is wired.
+- Why: no blocker; the gap is in paths not yet live.
+- Alternatives: none.
+- ADR: ADR-0007 · Status: accepted
+
+### DL-1301 — T-0315 security review passes; remaining note-filter gaps carded (T-0322)
+- Date: 2026-12-06 · By: claude · Task: T-0315 · Category: security
+- Decision: The review confirmed PG/TS parity, no ReDoS (about 2 ms per 2,000-character call in PostgreSQL), the 0100 trigger and its superuser exception, and that no route can skip SoD without declaring replayBy: 'stored'. LOW-2 (combining marks, : and | separators, spaced commas, non-decimal numerals) goes to T-0322 under ADR-0129's accidental-paste scope.
+- Why: no blocker.
+- Alternatives: none.
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1302 — Pin search_path on SoD superuser check and the receipt trigger (planned, T-0323)
+- Date: 2026-12-06 · By: claude · Task: T-0323 · Category: security
+- Decision: A forward-only migration sets `search_path = pg_catalog, pg_temp` on `app.sod_is_superuser()` and the 0100 trigger function (and any similar function found), with a test that lf_app has no TEMP privilege; sod-routes.test.ts also covers inherited handlers.
+- Why: review INFO-3: a temp view named pg_roles would make the superuser check true; today only the TEMP revoke prevents it.
+- Alternatives: rely on the TEMP revoke alone (rejected: one grant away from bypassing every SoD guard).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1320 — Note filter scope after LOW-2: catch marks, : and |, space runs and spaced commas; not non-decimal numerals
+- Date: 2026-12-06 · By: claude · Task: T-0322 · Category: security
+- Decision: Under ADR-0129's accidental-paste scope the acknowledgement note filter now also catches generic combining marks between digits, `:` and `|` (and look-alikes) as separators, runs of spaces and a comma with a space before it between digits. Numerals that are not decimal digits (CJK, Kharoshthi, Roman), six digits that form a valid HH:MM:SS time, script-specific marks and look-alike letters are deliberately not caught; recorded in an ADR-0129 amendment and pinned as `false` cases.
+- Why: RQ-0219 — every caught form is produced by a plausible paste (rich-text underline, a typed or OCR colon, a table with bars or padding); no bank, phone or DLP system (libphonenumber, Purview, Cloud DLP) reads ideographic or historic numerals as digits, and folding them would refuse ordinary CJK prose.
+- Alternatives: also fold Numeric_Type=Numeric characters (rejected: false positives, deliberate-insider case); document everything as a limit (rejected: the colon and underline cases are accidental pastes the review rated most plausible).
+- ADR: ADR-0129 (amendment) · Status: accepted
+
+### DL-1321 — Clock times are prose in the note filter; dates followed by a time now pass
+- Date: 2026-12-06 · By: claude · Task: T-0322 · Category: security
+- Decision: Before the date step, a clock time `H:MM` or `HH:MM:SS` (hour 0-23, minutes and seconds 00-59) that no digit touches through one `:`, `|` or `.` becomes `x` in both copies (`NOTE_TIME`). The date lookarounds and the number class gain `:` and `|`; spaces are collapsed first (`NOTE_SPACE_RUN`) and the group joiner accepts ` ,` and ` , `.
+- Why: making `:` a separator would otherwise refuse "10:30-11:45" or "30/11/2026 10:30" (ISO 8601 / CLDR time formats, RQ-0219 S5); handling times first also fixes the existing false positive on a date followed by a time.
+- Alternatives: only treat `:` as a separator when not between two-digit groups (rejected: misses 12:34:56:78 and still refuses time ranges); keep `:` out of the class (rejected: misses "BSB 062:000").
+- ADR: ADR-0129 (amendment) · Status: accepted
+
+### DL-1322 — T-0322 migration numbered 0101 locally (reserved 0102)
+- Date: 2026-12-06 · By: claude · Task: T-0322 · Category: process
+- Decision: The forward-only migration replacing `app.note_holds_number` is `0101_platform_security_notice_note_filter_separators.sql` locally because the runner refuses gaps after 0100; the reserved number for round 20 row C is 0102 and the lead renumbers at merge.
+- Why: same practice as T-0315 (0099 local, reserved 0100); nothing refers to the number.
+- Alternatives: use 0102 with a gap (rejected: the runner refuses it).
+
+### DL-1310 — Pin search_path = pg_catalog, pg_temp on every LedgerForce function (migration 0102)
+- Date: 2026-12-06 · By: claude · Task: T-0323 · Category: security
+- Decision: Migration 0101 pins `search_path` on all 130 functions in `app` and `audit` that ran with the caller's path (90 trigger functions and the SQL/PL/pgSQL helpers behind the SoD, immutability, balance, hash-chain, period and tenant guards), re-creates `app.sod_is_superuser()` with `pg_catalog.pg_roles` and the pinned path (same contract), and appends `pg_temp` to `app.bill_inbox_mailbox_secret_guard()`'s `pg_catalog, app`. The 23 SECURITY DEFINER functions were already pinned.
+- Why: PostgreSQL 16/17 search the session temp schema before `pg_catalog` for relations and types unless `pg_temp` is listed (RQ-0217 S1, S2); with TEMPORARY a temp view `pg_roles` made the superuser check true, back-dated a receipt and let an unknown time zone into `sod_settings` (RED run S9). Today only the TEMP revoke prevents it (T-0315 review INFO-3, DL-1302).
+- Alternatives: qualify only `pg_roles` (rejected: leaves `pg_timezone_names`, type shadowing and the next unqualified reference); pin only the two functions named in the review (rejected: the audit found the same exposure in every SECURITY INVOKER guard; Supabase lints all functions, RQ-0217 S6); leave SQL helpers unpinned to keep inlining (rejected: none is used in an RLS policy; per-call cost is negligible, RQ-0217 Finding 5).
+- ADR: none (hardening within ADR-0026/ADR-0106; no data-model, API or role change) · Status: accepted
+
+### DL-1311 — Catalog-wide search_path test and TEMP-granted attack tests
+- Date: 2026-12-06 · By: claude · Task: T-0323 · Category: security
+- Decision: `packages/db/src/search-path.db.test.ts` asserts that lf_app and lf_backup hold no TEMPORARY privilege and lf_app's `CREATE TEMP VIEW` is refused (SS-PLAT-280), that every function in a non-system schema pins `search_path` with `pg_catalog` first and `pg_temp` last, and — with TEMPORARY granted to lf_app in that throw-away test database only — that shadowing `pg_roles`/`pg_timezone_names` fools neither `sod_is_superuser()`, the 0100 receipt stamping nor the time-zone check, even with `SET search_path = pg_temp, …` (SS-PLAT-281).
+- Why: the review asked for a no-TEMP test; a catalog test stops a future migration adding an unpinned function, and the attack tests prove the second layer independently of the grant.
+- Alternatives: a superuser-created probe role with TEMP (rejected: roles are cluster-wide and shared by parallel test files; a database-scoped grant on a per-file database is isolated); grep migration files (rejected: misses functions re-created later; the catalog is the truth).
+- ADR: none · Status: accepted
+
+### DL-1312 — sod-routes.test.ts enumerates handlers with Nest's MetadataScanner (inherited @SoD)
+- Date: 2026-12-06 · By: claude · Task: T-0323 · Category: security
+- Decision: The SS-PLAT-270 route enumeration uses `MetadataScanner.getAllMethodNames` (the scanner Nest's router uses), so handlers a controller inherits are listed under the controller, nearest override first; a synthetic base/middle/derived case pins this (SS-PLAT-282).
+- Why: T-0315 review INFO-4 — `Object.getOwnPropertyNames(proto)` missed inherited handlers, which Nest does route (RQ-0217 S10).
+- Alternatives: hand-written prototype walk (rejected: could drift from what Nest routes).
+- ADR: none · Status: accepted
+
+### DL-1313 — Rule: every new function pins search_path (packages/db AGENTS.md, migration skill)
+- Date: 2026-12-06 · By: claude · Task: T-0323 · Category: process
+- Decision: `packages/db/AGENTS.md` and `.claude/skills/migration/SKILL.md` require `SET search_path = pg_catalog, pg_temp` (trusted schemas first, `pg_temp` last) on every function, SECURITY DEFINER or not, with app objects schema-qualified; the catalog test enforces it. The mailbox-guard test (SS-PLAT-198) now expects `pg_catalog, app, pg_temp`.
+- Why: makes the 0101 fix permanent (RQ-0217).
+- Alternatives: rule for SECURITY DEFINER only (rejected: the exposed guards are SECURITY INVOKER).
+- ADR: none · Status: accepted
+
+### DL-1325 — T-0323 migration merged as 0102 after T-0322's 0101
+- Date: 2026-12-06 · By: claude · Task: T-0323 · Category: process
+- Decision: `0101_platform_function_search_path.sql` from T-0323 is merged as `0102_platform_function_search_path.sql` because T-0322's note-filter migration merged first as 0101. References in the migration header, `search-path.db.test.ts`, RQ-0217 and DL-1310's heading are updated. 0102 runs after 0101, so it also pins the `app.note_holds_number` that 0101 re-creates; the SS-PLAT-281 catalog test passes on the merged tree. The next migration is 0103.
+- Why: the runner requires gapless numbering.
+- Alternatives: none.
+- ADR: none · Status: accepted
+
+### DL-1326 — T-0323 security review passes; test strictness and pg-boss functions carded (T-0330)
+- Date: 2026-12-06 · By: claude · Task: T-0323 · Category: security
+- Decision: The independent review confirmed all 154 app/audit functions pin pg_catalog first and pg_temp last (19 SECURITY DEFINER), the temp function/type/operator attack fails, no function relied on unqualified app names, sod_is_superuser keeps its owner, grants and invoker rights, and the catalog test catches a future unpinned function. LOW-1 (middle path entries unchecked) and LOW-2 (pg-boss install functions unpinned and untested) go to T-0330.
+- Why: no blocker; neither is exploitable today (lf_app cannot create in public, app or audit; pg-boss functions are invoker with qualified tables).
+- Alternatives: none.
+- ADR: none · Status: accepted
+
+### DL-1327 — T-0322 security review passes; time-rule bypass accepted under ADR-0129, pinned cases carded (T-0334)
+- Date: 2026-12-06 · By: claude · Task: T-0322 · Category: security
+- Decision: The review found 0 SQL/TypeScript mismatches in 6,000 random strings and 42 hand-written attempts, no ReDoS (2.7-4.3 ms per 1,000 characters in PostgreSQL), and the guard unchanged. LOW-3 (account numbers written as clock times, e.g. '12:34 56:78') needs deliberate typing, so it is accepted under ADR-0129's accidental-paste scope; T-0334 pins those cases, records the colon look-alikes, and adds a seeded parity fuzz.
+- Why: the filter targets accidental pastes; deliberate obfuscation already passes (12;34;56).
+- Alternatives: drop the time rule (rejected: it refused ordinary text such as "30/11/2026 10:30").
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1328 — Stale 0101 references to T-0323's migration corrected to 0102
+- Date: 2026-12-06 · By: claude · Task: T-0323 · Category: process
+- Decision: `packages/db/AGENTS.md`, a comment in `mailbox-oauth-hardening.db.test.ts` and a comment in `search-path.db.test.ts` now say 0102 (review INFO). Comments and documentation only.
+- Why: the migration was renumbered at merge (DL-1325).
+- Alternatives: none.
+
+### DL-1315 — Salesforce request functions take only a branded, re-checked instance origin
+- Date: 2026-12-06 · By: claude · Task: T-0321 · Category: security
+- Decision: `instance-host.ts` exports `TrustedInstanceOrigin` (a string branded with a non-exported `unique symbol`); `trustedInstanceOrigin()` is its only producer, so `getAccessToken`/`exchangeJwtAssertion` return one. `RestSession`, `QuerySession` and `PubSubAuth` require it, so a raw stored URL is a compile error (proved by `@ts-expect-error` in request-origin.contract.test.ts). `restGet`, `sendCollection` and `pubSubMetadata` also re-check at run time (the value must equal its canonical checked origin, and the path must stay on it) and refuse with the permanent `SalesforceAuthError('untrusted_instance_url')`, hostname only, before the gate and before sending.
+- Why: T-0314 security review LOW-1 (DL-1300); a future poller or reconciliation worker must not be able to send the token to an old, unchecked host. RQ-0218 Findings 1–2.
+- Alternatives: run-time check only (rejected: the mistake is found only in production); brand only (rejected: casts and plain JavaScript bypass it); a new SalesforceApiError kind (rejected: `untrusted_instance_url` already exists, is permanent and is recorded as a sync issue).
+- ADR: ADR-0007 · Status: accepted
+
+### DL-1316 — The connection view returns the checked instance origin or null
+- Date: 2026-12-06 · By: claude · Task: T-0321 · Category: security
+- Decision: `getConnection`/`listConnections` return `instanceUrl: TrustedInstanceOrigin | null` through `trustedInstanceOrigin` (lower-cased canonical origin; null when none is stored or the stored host is not a My Domain). The connection is still listed; `getAccessToken` keeps refusing such a row on load, which records the sync issue.
+- Why: LOW-1: the view exposed the raw `instance_url`, the obvious field a later worker would use. RQ-0218 Finding 3.
+- Alternatives: drop `instanceUrl` from the view (rejected: the settings screen and workers need the org's host); expose the raw value in a second field (rejected: reintroduces the trap).
+- ADR: ADR-0007 · Status: accepted
+
+### DL-1317 — Pub/Sub client endpoint allowlist: api.pubsub / api.deu.pubsub on 443 or 7443
+- Date: 2026-12-06 · By: claude · Task: T-0321 · Category: security
+- Decision: `createPubSubClient` accepts only `host:port` with host `api.pubsub.salesforce.com` or `api.deu.pubsub.salesforce.com` (case-insensitive) and port 443 or 7443 (`PUBSUB_ENDPOINT_HOSTS`, `PUBSUB_ENDPOINT_PORTS`), or a loopback `127.0.0.1|localhost|[::1]:port` for the local fake; anything else (other hosts, IPs, scheme or `dns:` prefixes, no port) throws `SalesforceConfigError` before a channel exists. Plaintext stays loopback-only.
+- Why: T-0314 security review INFO-1; the access token goes to the endpoint as call metadata. Hosts and ports from RQ-0218 S1–S3 (documented fixture `fixtures/documented/pubsub-endpoints.json`).
+- Alternatives: any `*.pubsub.salesforce.com` (rejected: wider than documented); no allowlist like the vendor sample and pozil's client (rejected: operator configuration would leak a live token). A new regional host fails closed with a clear configuration error and needs a one-line change plus an RQ update.
+- ADR: ADR-0032 · Status: accepted
+
+### DL-1318 — Tests mint origins through `testInstanceOrigin`, which uses the real check
+- Date: 2026-12-06 · By: claude · Task: T-0321 · Category: tooling
+- Decision: `@ledgerforce/connector-salesforce/testing` exports `testInstanceOrigin(url)`, which calls `trustedInstanceOrigin` and throws for an untrusted URL; existing contract and DB tests (connector, Stripe) build their fake sessions with it instead of a cast.
+- Why: keeps tests honest (no `as TrustedInstanceOrigin` casts) and keeps the brand unforgeable outside instance-host.ts.
+- Alternatives: `as never` casts in each test (rejected: hides the check; casts are reserved for the tests that prove the run-time refusal).
+- ADR: none · Status: accepted

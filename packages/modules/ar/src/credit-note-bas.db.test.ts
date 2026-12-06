@@ -8,21 +8,30 @@
  *
  * Tax settings (inside the fixture's FY2027): accruals monthly ato_adjustment from 2026-07-01;
  * accruals monthly net from 2027-02-01; cash monthly ato_adjustment from 2027-03-01; accruals
- * quarterly (kept ato_adjustment) from 2027-04-01.
+ * quarterly (kept ato_adjustment) from 2027-04-01; cash monthly ato_adjustment from 2027-07-01 in
+ * the fixture's added FY2028 (T-0312).
  *
  * SS-PLAT-258 (T-0301, RQ-0213, GP-059): a credit note on the final invoice of an attributed
  * single supply is dated by the earlier of the invoice entry date and the contract's attribution.
+ * T-0312 (DL-1295, review finding 4): a GP-022a final invoice — accruals with its attributing
+ * receipt reversed, or the cash basis — attributes its own GST, so its credit keeps GP-005.
+ *
+ * SS-PLAT-272 (T-0312, DL-1296, GP-059 Documents): the credit note names the contract's GST
+ * attribution it adjusts (contract reference and attribution date) when the credited invoice
+ * finalises an attributed accruals contract; every other credit note names none.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { approvedTables, parsePostings, type GoldenJournal } from '@ledgerforce/ledger/golden';
+import { generateFiscalYear } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { setTaxSettings } from '@ledgerforce/tax';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { approveCreditNote, createCreditNote } from './credit-notes.ts';
+import { approveCreditNote, createCreditNote, getCreditNote } from './credit-notes.ts';
 import { approveInvoice, createDraftInvoice, type DocumentOutbox } from './invoices.ts';
 import { createSingleSupplyContract, recordSingleSupplyReceipt } from './single-supply.ts';
+import { reverseSingleSupplyReceipt } from './single-supply-reversal.ts';
 import { cancelSingleSupply, refundCancelledSingleSupply } from './single-supply-cancel.ts';
 import { finaliseSingleSupply } from './single-supply-final.ts';
 import { recordSingleSupplyVariation } from './single-supply-variation.ts';
@@ -193,11 +202,15 @@ beforeAll(async () => {
   checker = await f.addUser('owner');
   bank = f.acct['1010'] ?? '';
   await f.inTenant(async (trx) => {
+    // T-0312: FY2028 for the cash-basis contract of SS-PLAT-258 (July–September 2027).
+    await generateFiscalYear(trx, { companyId: f.companyId, convention: 'AU', startYear: 2027 });
     for (const [effectiveFrom, gstBasis, basFrequency, creditNoteBas] of [
       ['2026-07-01', 'accrual', 'monthly', 'ato_adjustment'],
       ['2027-02-01', 'accrual', 'monthly', 'net'],
       ['2027-03-01', 'cash', 'monthly', 'ato_adjustment'],
       ['2027-04-01', 'accrual', 'quarterly', undefined],
+      // T-0312: a cash-basis monthly ato_adjustment period for the SS-PLAT-258 cash contract.
+      ['2027-07-01', 'cash', 'monthly', 'ato_adjustment'],
     ] as const) {
       await setTaxSettings(trx, {
         companyId: f.companyId,
@@ -450,6 +463,161 @@ describe('SS-PLAT-258: a credit note on a single-supply final invoice is dated b
       ['50.0000', '0.0000', null],
       ['0.0000', '550.0000', null],
     ]);
+  });
+  /** GP-005 coding of a 500.00 credit on line 1 (revenue coded GST; GST collected uncoded). */
+  const GP005_500 = [
+    ['500.0000', '0.0000', 'GST'],
+    ['50.0000', '0.0000', null],
+    ['0.0000', '550.0000', null],
+  ];
+  const coding = async (entryId: string | null) =>
+    (await linesOf(entryId ?? '')).map((r) => [r.debit, r.credit, r.tax_code]);
+
+  it('SS-PLAT-258 an accruals contract whose November attributing receipt was reversed in November gets a GP-022a final invoice on 15 Dec; its credit note of 20 Dec keeps the GP-005 coding, not GP-059 [T-0312]', async () => {
+    const c = await f.inTenant((trx) =>
+      createSingleSupplyContract(trx, {
+        companyId: f.companyId,
+        partyId: acme,
+        reference: 'CNB-REV',
+        contractDate: '2026-11-01',
+        knownNet: '10000.00',
+        confirmedBy: owner,
+        idempotencyKey: 'cnb-rev-contract',
+      }),
+    );
+    const receipt = await f.inTenant((trx) =>
+      recordSingleSupplyReceipt(trx, {
+        companyId: f.companyId,
+        contractId: c.contractId,
+        receiptDate: '2026-11-10',
+        gross: '3300.00',
+        depositTo: { accountId: bank },
+        idempotencyKey: 'cnb-rev-r0',
+      }),
+    );
+    const reversal = await f.inTenant((trx) =>
+      reverseSingleSupplyReceipt(trx, {
+        companyId: f.companyId,
+        receiptId: receipt.receiptId,
+        reversalDate: '2026-11-20',
+        reason: 'Payment dishonoured',
+        idempotencyKey: 'cnb-rev-reversal',
+        createdBy: owner,
+      }),
+    );
+    expect(reversal.unattributes).toBe(true);
+    const inv = await finalInvoice(c.contractId, '2026-12-15', 'cnb-final-rev');
+    const cn = await creditOn(inv.invoiceId, '2026-12-20');
+    // The stale November attribution must not date the December credit (review finding 4).
+    expect(await coding(cn.entryId)).toEqual(GP005_500);
+    // GP-022a: the final invoice attributes its own GST (revenue coded GST, tax 1,000.00).
+    const invRows = await linesOf(inv.entryId);
+    expect(
+      invRows.filter((r) => r.tax_code !== null).map((r) => [r.tax_code, r.tax_amount]),
+    ).toEqual([['GST', '1000.0000']]);
+  });
+
+  it('SS-PLAT-258 a cash-basis contract (receipts July, GP-022a final invoice 15 Aug) keeps the GP-005 coding for a credit note in the invoice month and in a later month [T-0312]', async () => {
+    const c = await contract(
+      [
+        ['2027-07-10', '3300.00'],
+        ['2027-07-25', '3300.00'],
+      ],
+      '2027-07-01',
+    );
+    const inv = await finalInvoice(c, '2027-08-15', 'cnb-final-cash');
+    const same = await creditOn(inv.invoiceId, '2027-08-20');
+    expect(await coding(same.entryId)).toEqual(GP005_500);
+    const later = await creditOn(inv.invoiceId, '2027-09-20');
+    expect(await coding(later.entryId)).toEqual(GP005_500);
+  });
+});
+
+describe('SS-PLAT-272: the credit note names the contract GST attribution it adjusts (GP-059 Documents)', () => {
+  const finalise = (contractId: string, invoiceDate: string, key: string) =>
+    f.inTenant((trx) =>
+      finaliseSingleSupply(
+        trx,
+        {
+          companyId: f.companyId,
+          contractId,
+          invoiceDate,
+          lines: [
+            { description: 'Project completed', productProfileId: services, amount: '10000.00' },
+          ],
+          idempotencyKey: key,
+          createdBy: owner,
+        },
+        { outbox },
+      ),
+    );
+  const draftOn = (invoiceId: string, issueDate: string) =>
+    f.inTenant((trx) =>
+      createCreditNote(trx, {
+        companyId: f.companyId,
+        invoiceId,
+        issueDate,
+        reasonCode: 'price_concession',
+        lines: [{ invoiceLineNo: 1, amount: '500.00' }],
+      }),
+    );
+
+  it('SS-PLAT-272 a credit note on the GP-045a final invoice of a contract attributed on 2026-11-10 names the contract and 2026-11-10, as a draft and once posted [T-0312]', async () => {
+    const c = await contract(GP040);
+    const reference = (
+      await f.inTenant((trx) =>
+        sql<{ reference: string }>`
+            SELECT reference FROM app.single_supply_contract WHERE id = ${c}::uuid`.execute(trx),
+      )
+    ).rows[0]?.reference;
+    const inv = await finalise(c, '2026-12-15', 'cnb-doc-final');
+    const draft = await draftOn(inv.invoiceId, '2026-12-20');
+    const expected = { contractReference: reference, attributionDate: '2026-11-10' };
+    expect(draft.contractAttribution).toEqual(expected);
+    const posted = await f.inTenant((trx) =>
+      approveCreditNote(trx, { companyId: f.companyId, creditNoteId: draft.creditNoteId }),
+    );
+    expect(posted.contractAttribution).toEqual(expected);
+    const read = await f.inTenant((trx) => getCreditNote(trx, f.companyId, draft.creditNoteId));
+    expect(read.contractAttribution).toEqual(expected);
+  });
+
+  it('SS-PLAT-272 an ordinary invoice and a GP-022a final invoice (attributing receipt reversed) name no contract attribution [T-0312]', async () => {
+    const ordinary = await creditNote('2026-12-05', '2026-12-20');
+    expect(ordinary.contractAttribution).toBeNull();
+    const c = await f.inTenant((trx) =>
+      createSingleSupplyContract(trx, {
+        companyId: f.companyId,
+        partyId: acme,
+        reference: 'CNB-DOC-REV',
+        contractDate: '2026-11-01',
+        knownNet: '10000.00',
+        confirmedBy: owner,
+        idempotencyKey: 'cnb-doc-rev-contract',
+      }),
+    );
+    const receipt = await f.inTenant((trx) =>
+      recordSingleSupplyReceipt(trx, {
+        companyId: f.companyId,
+        contractId: c.contractId,
+        receiptDate: '2026-11-10',
+        gross: '3300.00',
+        depositTo: { accountId: bank },
+        idempotencyKey: 'cnb-doc-rev-r0',
+      }),
+    );
+    await f.inTenant((trx) =>
+      reverseSingleSupplyReceipt(trx, {
+        companyId: f.companyId,
+        receiptId: receipt.receiptId,
+        reversalDate: '2026-11-20',
+        reason: 'Payment dishonoured',
+        idempotencyKey: 'cnb-doc-rev-reversal',
+        createdBy: owner,
+      }),
+    );
+    const inv = await finalise(c.contractId, '2026-12-15', 'cnb-doc-final-rev');
+    expect((await draftOn(inv.invoiceId, '2026-12-20')).contractAttribution).toBeNull();
   });
 });
 

@@ -27,6 +27,7 @@ import { seedBillableCustomers, seedBillingCompany } from '@ledgerforce/ar/testi
 import { mapToRecords, parseWriteBackPayload, writeBack } from '@ledgerforce/connector-salesforce';
 import {
   startFakeSalesforceRest,
+  testInstanceOrigin,
   type FakeSalesforceRest,
 } from '@ledgerforce/connector-salesforce/testing';
 import { seedBillingFormats } from '@ledgerforce/documents';
@@ -59,7 +60,7 @@ const gp006 = golden.find((t) => t.entryId === 'GP-006');
 
 const ACCOUNT_SF = '001TEST00000074AAA';
 const OPPORTUNITY_SF = '006TEST00000074AAA';
-const SF_INSTANCE = 'https://harbour-dev-ed.develop.my.salesforce.com';
+const SF_INSTANCE = testInstanceOrigin('https://harbour-dev-ed.develop.my.salesforce.com');
 const SF_TOKEN = '00DTEST000000000!t0074';
 const PAID_AT = Date.UTC(2026, 10, 15, 3, 0, 0) / 1000; // 2026-11-15 03:00 UTC
 const secret = `whsec_${randomBytes(24).toString('hex')}`;

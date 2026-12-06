@@ -1,0 +1,144 @@
+T-0312 AC-1 - SS-PLAT-258 regression cases (review finding 4, DL-1295): RED under one-line mutations
+Captured 2026-12-06T09:43:58Z by claude. The two new cases describe current behaviour, so they pass on the
+unmutated code (ac1-green.txt). Each mutation was applied to the working tree only, the test file
+was run, and the source file was restored from a copy; no mutation was committed.
+command (every run): VITEST_MAX_WORKERS=1 pnpm exec vitest run --project db packages/modules/ar/src/credit-note-bas.db.test.ts
+
+=== m1
+intent: the credit-note path reads the contract's first single_supply_attribution row (stale after its receipt was reversed) instead of the attribution in force
+mutation (diff original -> mutated):
+314c314
+<   return k.gstBasis === 'accrual' && k.attributedTax !== null ? k.attributionDate : null;
+---
+>   return (await sql<{ d: string }>`SELECT to_char(attribution_date, 'YYYY-MM-DD') AS d FROM app.single_supply_attribution WHERE contract_id = ${fz.contract_id}::uuid`.execute(trx)).rows[0]?.d ?? null;
+exit=1
+     × SS-PLAT-258 an accruals contract whose November attributing receipt was reversed in November gets a GP-022a final invoice on 15 Dec; its credit note of 20 Dec keeps the GP-005 coding, not GP-059 [T-0312] 98ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [ Array(3) ] to deeply equal [ …(3) ]
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:508:38
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 passed (12)
+- Expected
++ Received
+
+@@ -1,15 +1,15 @@
+  [
+    [
+      "500.0000",
+      "0.0000",
+-     "GST",
++     "GST-ADJ",
+    ],
+    [
+      "50.0000",
+      "0.0000",
+-     null,
++     "GST-ADJ",
+    ],
+    [
+      "0.0000",
+      "550.0000",
+      null,
+
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:508:38
+
+=== m2
+intent: the 'attribution in force' lateral join stops ignoring an attribution whose receipt was reversed
+mutation (diff original -> mutated):
+187c187
+<                               WHERE v.tenant_id = c.tenant_id AND v.reversed_entry_id = y.entry_id)
+---
+>                               WHERE v.tenant_id = c.tenant_id AND v.reversed_entry_id = y.entry_id AND false)
+exit=1
+     × SS-PLAT-258 an accruals contract whose November attributing receipt was reversed in November gets a GP-022a final invoice on 15 Dec; its credit note of 20 Dec keeps the GP-005 coding, not GP-059 [T-0312] 134ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [ Array(3) ] to deeply equal [ …(3) ]
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:508:38
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 passed (12)
+- Expected
++ Received
+
+@@ -1,15 +1,15 @@
+  [
+    [
+      "500.0000",
+      "0.0000",
+-     "GST",
++     "GST-ADJ",
+    ],
+    [
+      "50.0000",
+      "0.0000",
+-     null,
++     "GST-ADJ",
+    ],
+    [
+      "0.0000",
+      "550.0000",
+      null,
+
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:508:38
+
+=== m3
+intent: adjustmentCoding stops refusing GST-ADJ on the cash basis
+mutation (diff original -> mutated):
+82c82
+<   if (!s || s.creditNoteBas !== 'ato_adjustment' || s.gstBasis !== 'accrual') return null;
+---
+>   if (!s || s.creditNoteBas !== 'ato_adjustment') return null;
+exit=1
+     × SS-PLAT-252 a quarterly lodger crediting inside the quarter, a net company and a cash-basis company keep the GP-005 coding [T-0283] 190ms
+     × SS-PLAT-258 a cash-basis contract (receipts July, GP-022a final invoice 15 Aug) keeps the GP-005 coding for a credit note in the invoice month and in a later month [T-0312] 145ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: GP-005 line 1 (product:PROFESSIONAL_SERVICES.revenue): expected 'GST-ADJ' to be 'GST' // Object.is equality
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:103:42
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:247:5
+AssertionError: expected [ Array(3) ] to deeply equal [ …(3) ]
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:528:41
+ Test Files  1 failed (1)
+      Tests  2 failed | 10 passed (12)
+- Expected
++ Received
+
+@@ -1,15 +1,15 @@
+  [
+    [
+      "500.0000",
+      "0.0000",
+-     "GST",
++     "GST-ADJ",
+    ],
+    [
+      "50.0000",
+      "0.0000",
+-     null,
++     "GST-ADJ",
+    ],
+    [
+      "0.0000",
+      "550.0000",
+      null,
+
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:528:41
+
+=== m4
+intent: finalisedContractAttribution stops checking the contract's basis (defence-in-depth probe)
+mutation (diff original -> mutated):
+314c314
+<   return k.gstBasis === 'accrual' && k.attributedTax !== null ? k.attributionDate : null;
+---
+>   return k.attributedTax !== null ? k.attributionDate : null;
+exit=0
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+
+=== Reading
+- Accruals case (attributing receipt reversed): RED under m1 and m2 for the right reason - the December
+  credit is coded GST-ADJ (dated by the stale November attribution) instead of the GP-005 coding.
+- Cash case: RED under m3 for the right reason - the later-month (2027-09-20) credit on the cash-basis
+  GP-022a invoice is coded GST-ADJ (line 528). The existing SS-PLAT-252 cash-company case fails too.
+- m4 stays green: a cash-basis contract never records a GST attribution (recordSingleSupplyReceipt
+  attributes only on accruals), so finalisedContractAttribution's basis check is a second guard behind
+  the missing attribution and adjustmentCoding's cash guard. The same-month leg (20 Aug) is protected by
+  both; the later-month leg pins the cash guard for a single-supply final invoice.

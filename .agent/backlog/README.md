@@ -17,14 +17,14 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 4 |
 | in_progress | 1 |
 | review | 146 |
-| todo | 34 |
-| verifying | 46 |
-| **total** | **238** |
+| todo | 35 |
+| verifying | 53 |
+| **total** | **246** |
 
 | Phase | Cards |
 |---|---:|
 | Sprint 0 | 9 |
-| MVP | 100 |
+| MVP | 101 |
 | Phase 1 | 1 |
 | Phase 2 | 1 |
 | Phase 3 | 1 |
@@ -325,8 +325,25 @@ graph LR
 | [T-0305](T-0305.md) | Backup: explain the intermittent PGDMP needle found in an encrypted backup (restore-drill SS-PLAT-176, CI job 142516377038) | MVP | todo | — | — | 0 |
 | [T-0306](T-0306.md) | Images: web image OpenSSL High CVEs with no Alpine fix (nginx links libssl3) | MVP | todo | — | — | 0 |
 | [T-0312](T-0312.md) | AR: T-0301 accounting-review minors — GP-022a and cash-basis credit-note regression cases; GP-059 document reference | MVP | todo | T-0301 | UC-04, UC-11 | 0 |
+| [T-0314](T-0314.md) | Salesforce connector: validate instance_url from the token response before sending the access token (https, Salesforce domains only) | MVP | verifying | T-0300 | UC-01, UC-12 | 0 |
+| [T-0320](T-0320.md) | Sync issues: explain Salesforce sign-in failures (SalesforceAuthError codes, incl. untrusted_instance_url) in plain words | MVP | todo | T-0314 | UC-12 | 0 |
+| [T-0312](T-0312.md) | AR: T-0301 accounting-review minors — GP-022a and cash-basis credit-note regression cases; GP-059 document reference | MVP | verifying | T-0301 | UC-04, UC-11 | 0 |
+| [T-0326](T-0326.md) | Research: re-check one comparable-system vendor document for RQ-0213 source 6 (credit-memo tax date of the referenced billing document) | MVP | todo | T-0312 | UC-11 | 0 |
 | [T-0314](T-0314.md) | Salesforce connector: validate instance_url from the token response before sending the access token (https, Salesforce domains only) | MVP | todo | T-0300 | UC-01, UC-12 | 0 |
 | [T-0315](T-0315.md) | Security notices and receipts: hardening from the T-0300/T-0304 review — note filter removes Unicode format characters, insert-time receipt guard, opt-in performedBy | MVP | todo | T-0300, T-0304 | UC-05, UC-06 | 0 |
+| [T-0316](T-0316.md) | Dependencies: resolve the 5 moderate pnpm audit advisories (nodemailer x3, seroval x2 via @tanstack/react-router) | MVP | verifying | — |  | 0 |
+| [T-0321](T-0321.md) | Salesforce connector: request functions accept only a checked instance origin; Pub/Sub endpoint allowlist | MVP | todo | T-0314 | UC-01, UC-12 | 0 |
+| [T-0322](T-0322.md) | Security notices: note filter also catches combining marks, : and | separators, spaced commas and non-decimal numerals (or document the limit) | MVP | verifying | T-0315 | UC-06 | 0 |
+| [T-0321](T-0321.md) | Salesforce connector: request functions accept only a checked instance origin; Pub/Sub endpoint allowlist | MVP | verifying | T-0314 | UC-01, UC-12 | 0 |
+| [T-0322](T-0322.md) | Security notices: note filter also catches combining marks, : and | separators, spaced commas and non-decimal numerals (or document the limit) | MVP | todo | T-0315 | UC-06 | 0 |
+| [T-0323](T-0323.md) | Database: pin search_path on app.sod_is_superuser() and the 0100 receipt trigger function; test that lf_app has no TEMP privilege | MVP | todo | T-0315 |  | 0 |
+| [T-0330](T-0330.md) | Database: search_path test allows only app and audit between pg_catalog and pg_temp; decide pg-boss functions | MVP | todo | T-0323 |  | 0 |
+| [T-0334](T-0334.md) | Security notices: pin the accepted time-rule cases and add a seeded SQL-vs-TypeScript fuzz to the note-filter parity test | MVP | todo | T-0322 | UC-06 | 0 |
+| [T-0322](T-0322.md) | Security notices: note filter also catches combining marks, : and | separators, spaced commas and non-decimal numerals (or document the limit) | MVP | todo | T-0315 | UC-06 | 0 |
+| [T-0323](T-0323.md) | Database: pin search_path on app.sod_is_superuser() and the 0100 receipt trigger function; test that lf_app has no TEMP privilege | MVP | verifying | T-0315 | claude | 0 |
+| [T-0324](T-0324.md) | Dependencies: resolve the dev-only pnpm audit advisories (minimatch, glob, @babel/core in eslint, jest and testcontainers chains) | MVP | todo | T-0316 |  | 0 |
+| [T-0314](T-0314.md) | Salesforce connector: validate instance_url from the token response before sending the access token (https, Salesforce domains only) | MVP | todo | T-0300 | UC-01, UC-12 | 0 |
+| [T-0315](T-0315.md) | Security notices and receipts: hardening from the T-0300/T-0304 review — note filter removes Unicode format characters, insert-time receipt guard, opt-in performedBy | MVP | verifying | T-0300, T-0304 | UC-05, UC-06 | 0 |
 | [T-0316](T-0316.md) | Dependencies: resolve the 5 moderate pnpm audit advisories (nodemailer x3, seroval x2 via @tanstack/react-router) | MVP | todo | — |  | 0 |
 | [T-0294](T-0294.md) | Tax/AR: report on the cash-basis BAS the GST of a prepaid single-supply contract that no receipt carried (GST-only rounding residue) | MVP | todo | T-0291 | UC-04, UC-11 | 0 |
 | [T-0298](T-0298.md) | Settings API and setup wizard step 3: expose the credit_note_bas setting (net \| ato_adjustment) | MVP | todo | T-0283 | UC-04, UC-11 | 0 |

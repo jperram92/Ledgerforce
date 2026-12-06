@@ -1,0 +1,34 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a84cf361c7b3b9585
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35119
+ ❯ |api-db| apps/api/src/sod/sod.db.test.ts (30 tests | 1 failed | 28 skipped) 1151ms
+     × SS-PLAT-270 a subject naming the actor as performedBy on a route without the option is still checked: 403, nothing recorded [T-0315] 71ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/sod/sod.db.test.ts > SS-PLAT-270 performedBy is honoured only on a route that declares replayBy (T-0315 INFO-D) > SS-PLAT-270 a subject naming the actor as performedBy on a route without the option is still checked: 403, nothing recorded [T-0315]
+AssertionError: expected 200 to be 403 // Object.is equality
+
+- Expected
++ Received
+
+- 403
++ 200
+
+ ❯ apps/api/src/sod/sod.db.test.ts:810:24
+    808|       performed_by: PEOPLE.userA.id,
+    809|     });
+    810|     expect(res.status).toBe(403);
+       |                        ^
+    811|     expect(await res.json()).toMatchObject({
+    812|       error: 'sod_violation',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed | 28 skipped (30)
+   Start at  09:45:28
+   Duration  6.54s (transform 2.73s, setup 0ms, import 4.09s, tests 1.15s, environment 0ms)
+

@@ -1,0 +1,66 @@
+# T-0314 RED evidence, 2026-12-06, branch feat/T-0314-salesforce-instance-host; instance-host.ts is a throwing stub.
+# cmd: VITEST_MAX_WORKERS=1 npx vitest run --project db packages/connectors/salesforce/src/connection-store.db.test.ts apps/worker/src/sync-issues.db.test.ts  (exit 1)
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a56a9c92a8ff2391f
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:41191
+(node:5179) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/sync-issues.db.test.ts (5 tests | 1 failed) 2398ms
+     × SS-PLAT-267 a token response naming a non-My-Domain instance URL is refused before any request and lands in the inbox at once [T-0314] 64ms
+ ❯ |db| packages/connectors/salesforce/src/connection-store.db.test.ts (14 tests | 2 failed) 1432ms
+     × SS-PLAT-266 refuses a token response naming another host and stores neither host nor token [T-0314] 8ms
+     × SS-PLAT-266 refuses a stored non-My-Domain instance URL on load, before decrypting the cached token [T-0314] 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/sync-issues.db.test.ts > SS-PLAT-267 a token for another host never leaves [T-0314] > SS-PLAT-267 a token response naming a non-My-Domain instance URL is refused before any request and lands in the inbox at once [T-0314]
+AssertionError: expected 'failed' to be 'deadletter' // Object.is equality
+
+Expected: "deadletter"
+Received: "failed"
+
+ ❯ apps/worker/src/sync-issues.db.test.ts:471:24
+    469|       const before = rest.requests.length;
+    470|       const r = await outboxPass(inv.eventId);
+    471|       expect(r.status).toBe('deadletter'); // permanent: no retries sc…
+       |                        ^
+    472|       expect((await job(inv.eventId))?.state).toBe('failed');
+    473|       expect(rest.requests.length).toBe(before); // no request reached…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/connection-store.db.test.ts > SS-PLAT-266 the stored and received instance URL is a Salesforce My Domain [T-0314] > SS-PLAT-266 refuses a token response naming another host and stores neither host nor token [T-0314]
+AssertionError: https://evil.example: expected { …(2) } to be an instance of SalesforceAuthError
+ ❯ packages/connectors/salesforce/src/connection-store.db.test.ts:417:27
+    415|         getAccessToken(trx, kms, poisoned, { http: fake.http, now }),
+    416|       ).catch((e: unknown) => e);
+    417|       expect(error, host).toBeInstanceOf(SalesforceAuthError);
+       |                           ^
+    418|       expect(error, host).toMatchObject({ code: 'untrusted_instance_ur…
+    419|       expect(await stored()).toEqual({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/connection-store.db.test.ts > SS-PLAT-266 the stored and received instance URL is a Salesforce My Domain [T-0314] > SS-PLAT-266 refuses a stored non-My-Domain instance URL on load, before decrypting the cached token [T-0314]
+AssertionError: expected 'https://evil.example' to be 'https://harbour-dev-ed.develop.my.sal…' // Object.is equality
+
+Expected: "https://harbour-dev-ed.develop.my.salesforce.com"
+Received: "https://evil.example"
+
+ ❯ packages/connectors/salesforce/src/connection-store.db.test.ts:432:30
+    430|       getAccessToken(trx, kms, poisoned, { http: fake.http, now }),
+    431|     );
+    432|     expect(good.instanceUrl).toBe('https://harbour-dev-ed.develop.my.s…
+       |                              ^
+    433|     // Old rows: the 0017 CHECK accepts any https host and port, so th…
+    434|     for (const host of [
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  3 failed | 16 passed (19)
+   Start at  09:44:06
+   Duration  6.80s (transform 979ms, setup 0ms, import 1.83s, tests 3.83s, environment 0ms)
+

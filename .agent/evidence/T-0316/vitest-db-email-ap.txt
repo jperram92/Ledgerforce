@@ -1,0 +1,12 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a601d66178b7842f4
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37329
+
+ Test Files  32 passed (32)
+      Tests  177 passed (177)
+   Start at  09:45:17
+   Duration  80.67s (transform 1.85s, setup 0ms, import 15.37s, tests 59.85s, environment 2ms)
+
+[vitest-pool]: Timeout terminating forks worker for test files /home/user/Ledgerforce/.claude/worktrees/agent-a601d66178b7842f4/packages/modules/ap/src/imap-client.tls.db.test.ts.
+db=0

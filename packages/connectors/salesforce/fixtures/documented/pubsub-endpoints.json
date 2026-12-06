@@ -1,0 +1,8 @@
+{
+  "source": "Documented, NOT recorded: written from RQ-0218 Finding 4 (S1 Pub/Sub API Endpoints guide, S2 Winter '23 release note, S3 quick start). No Salesforce org was contacted.",
+  "ports": [443, 7443],
+  "hosts": {
+    "global": "api.pubsub.salesforce.com",
+    "germany": "api.deu.pubsub.salesforce.com"
+  }
+}

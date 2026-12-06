@@ -1,0 +1,51 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a81e1a3bdafbc977e
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36881
+ ❯ |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts (16 tests | 2 failed) 2722ms
+     × SS-PLAT-264 app.note_holds_number and the shared function agree on every case [T-0304] 141ms
+     × SS-PLAT-286 the guard refuses the LOW-2 strings; a note with a date, times and a list is accepted [T-0322] 20ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts > SS-PLAT-264: the note filter of re-review 2, in the module and the database (T-0304) > SS-PLAT-264 app.note_holds_number and the shared function agree on every case [T-0304]
+AssertionError: BSB 062:000 acct 1234:5678: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:498:36
+    496|         [note],
+    497|       );
+    498|       expect(rows[0]?.holds, note).toBe(holds);
+       |                                    ^
+    499|       expect(noteHoldsNumber(note), note).toBe(holds);
+    500|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts > SS-PLAT-286: combining marks, : and | separators, space runs and spaced commas, in the module and the database (T-0322) > SS-PLAT-286 the guard refuses the LOW-2 strings; a note with a date, times and a list is accepted [T-0322]
+AssertionError: Called Jo, BSB 062:000 acct 1234:5678 is theirs.: expected 'accepted' to be 'NOTE_HAS_NUMBER' // Object.is equality
+
+Expected: "NOTE_HAS_NUMBER"
+Received: "accepted"
+
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:592:61
+    590|       'Called Jo, account 1́2́3́4́5́6́ is theirs.',
+    591|     ]) {
+    592|       expect(await refusal(ack(notice, owner, note)), note).toBe('NOTE…
+       |                                                             ^
+    593|       await expect(
+    594|         f.inTenant((trx) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 14 passed (16)
+   Start at  18:52:54
+   Duration  4.64s (transform 556ms, setup 0ms, import 803ms, tests 2.72s, environment 0ms)
+

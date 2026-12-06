@@ -1,0 +1,85 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a84cf361c7b3b9585
+
+ ❯ |api-unit| apps/api/src/sod/sod-routes.test.ts (3 tests | 3 failed) 16ms
+     × SS-PLAT-270 only the security-notice acknowledgement declares replayBy stored [T-0315] 10ms
+     × SS-PLAT-270 every other SoD route is listed and declares no replay [T-0315] 4ms
+     × SS-PLAT-270 the decorator accepts only the stored replay [T-0315] 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-unit| apps/api/src/sod/sod-routes.test.ts > SS-PLAT-270 performedBy is an explicit per-route opt-in [T-0315] > SS-PLAT-270 only the security-notice acknowledgement declares replayBy stored [T-0315]
+AssertionError: expected [] to deeply equal [ { …(3) } ]
+
+- Expected
++ Received
+
+- [
+-   {
+-     "replayBy": "stored",
+-     "route": "SecurityNoticesController.acknowledge",
+-     "step": "security_notice.acknowledge",
+-   },
+- ]
++ []
+
+ ❯ apps/api/src/sod/sod-routes.test.ts:34:65
+     32| describe('SS-PLAT-270 performedBy is an explicit per-route opt-in [T-0…
+     33|   it('SS-PLAT-270 only the security-notice acknowledgement declares re…
+     34|     expect(sodRoutes().filter((r) => r.replayBy !== undefined)).toEqua…
+       |                                                                 ^
+     35|       {
+     36|         route: 'SecurityNoticesController.acknowledge',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |api-unit| apps/api/src/sod/sod-routes.test.ts > SS-PLAT-270 performedBy is an explicit per-route opt-in [T-0315] > SS-PLAT-270 every other SoD route is listed and declares no replay [T-0315]
+AssertionError: expected [ …(21) ] to deeply equal [ …(20) ]
+
+- Expected
++ Received
+
+@@ -17,6 +17,7 @@
+    "ManualJournalsController.submit manual_journal.post",
+    "PeriodReopenController.approve period_reopen_request.approve",
+    "PeriodReopenController.request period_reopen_request.request",
+    "RemittanceAccountController.approve remittance_change.approve",
+    "RemittanceAccountController.request remittance_change.request",
++   "SecurityNoticesController.acknowledge security_notice.acknowledge",
+  ]
+
+ ❯ apps/api/src/sod/sod-routes.test.ts:48:7
+     46|         .filter((r) => r.replayBy === undefined)
+     47|         .map((r) => `${r.route} ${r.step}`),
+     48|     ).toEqual([
+       |       ^
+     49|       'ApBillsController.approve bill.approve',
+     50|       'ApBillsController.enter bill.enter',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |api-unit| apps/api/src/sod/sod-routes.test.ts > SS-PLAT-270 performedBy is an explicit per-route opt-in [T-0315] > SS-PLAT-270 the decorator accepts only the stored replay [T-0315]
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ apps/api/src/sod/sod-routes.test.ts:76:7
+     74|     expect(() =>
+     75|       SoD('bill.approve', subject, { replayBy: 'request' as unknown as…
+     76|     ).toThrow(/replayBy/);
+       |       ^
+     77|   });
+     78| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  09:44:58
+   Duration  3.55s (transform 2.22s, setup 0ms, import 3.39s, tests 16ms, environment 0ms)
+

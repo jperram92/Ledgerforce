@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a81e1a3bdafbc977e
+
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  18:55:54
+   Duration  2.20s (transform 239ms, setup 308ms, import 262ms, tests 32ms, environment 1.35s)
+

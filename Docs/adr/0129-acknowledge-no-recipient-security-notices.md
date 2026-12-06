@@ -31,6 +31,8 @@ until T-0289" and "only failed notices are counted" now read with this ADR.
 - 2026-11-30: independent security review 1 FAILED (`.agent/evidence/T-0289/security-review-1.md`,
   DL-1214): one major, four minors. Set back to **Proposed** until re-review 2 passes. The fixes are
   in "Amendment after security review 1" below (migration 0096 locally, DL-1221..DL-1223).
+- 2026-12-06: amended for T-0322 (note-filter scope after the T-0315 review LOW-2; RQ-0219,
+  DL-1320, DL-1321). Status unchanged; an independent security review of T-0322 follows.
 
 ## Context and problem statement
 
@@ -139,6 +141,37 @@ Additive; nothing above is withdrawn.
   `/` are separators too (up to three between digits), and ISO or day/month/year dates that no more
   digits touch are allowed (RQ-0214 Q2, SS-PLAT-264).
 - **INFO-1.** The notice id in the URL is lowercased once, so an uppercase id is the same notice.
+
+### Amendment for T-0322: what the note filter catches and what it deliberately does not (2026-12-06, DL-1320, DL-1321)
+
+Additive; nothing above is withdrawn. The T-0315 security review (LOW-2, DL-1301) found numbers
+that pass both copies of the filter. Scope stays as decided above: the filter stops an
+**accidental paste**, not a determined insider (RQ-0219).
+
+**Now caught** (`noteHoldsNumber` and `app.note_holds_number`, migration 0101 locally, reserved
+0102; SS-PLAT-286):
+
+- generic combining marks between digits — the five script-independent blocks U+0300-036F,
+  U+1AB0-1AFF, U+1DC0-1DFF, U+20D0-20FF, U+FE20-FE2F are removed (an "underlined" or accented paste);
+- `:` and `|` as separators, with their fullwidth, ratio, modifier and box-drawing look-alikes
+  ("BSB 062:000 acct 1234:5678", `12|34|56|78`, a pasted table);
+- runs of spaces count as one separator (`12    34    56`);
+- a comma with a space before it joins digits (`12 , 345 , 678`, `12 ,345`).
+
+**Kept as prose:** clock times `H:MM` and `HH:MM:SS` (hour 0-23) that no digit touches through
+`:`, `|` or `.` — "10:30", "10:30-11:45", "2:15 pm", "30/11/2026 10:30" (this last one was wrongly
+refused before and is now accepted); "ext 204, 205" (comma then space); dates as before.
+
+**Deliberately not caught** (pinned as `false` in `NOTE_NUMBER_CASES`, so changing it is a visible
+decision):
+
+- numerals that are not Unicode decimal digits — CJK 一二三…, Kharoshthi, Roman Ⅰ-Ⅻ and other
+  `Numeric_Type=Numeric` characters: no bank or phone system writes numbers in them, so they come
+  from deliberate transcription, and CJK numerals are also ordinary words;
+- six digits written exactly as a valid clock time with seconds (`12:34:56`), which cannot be told
+  from a time;
+- script-specific combining marks between digits, look-alike letters (`O`, `l`) and other
+  punctuation (`·`, `×`), as already recorded in RQ-0216.
 
 ### Consequences
 

@@ -24,13 +24,14 @@ import {
   encodeAccountChange,
 } from '../testing/cdc-events.ts';
 import { startFakePubSub, type FakePubSub } from '../testing/fake-pubsub-server.ts';
+import { testInstanceOrigin } from '../testing/origin.ts';
 
 const TA = '01900000-0000-7000-8000-00000000064a';
 const TB = '01900000-0000-7000-8000-00000000064b';
 const TOPIC = '/data/AccountChangeEvent';
 const AUTH = {
   accessToken: '00DTEST000000000!FAKE',
-  instanceUrl: 'https://harbour-dev-ed.develop.my.salesforce.com',
+  instanceUrl: testInstanceOrigin('https://harbour-dev-ed.develop.my.salesforce.com'),
   tenantId: '00DTEST000000000AAA',
 };
 const acc = (n: number) => `001TEST${String(n).padStart(8, '0')}AAA`;

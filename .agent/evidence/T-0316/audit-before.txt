@@ -1,0 +1,22 @@
+pnpm audit --prod (before T-0316, base d6b8072) — exit 1
+1243091 nodemailer moderate >=3.0.0 <10.1.4 -> >=10.1.4 GHSA-8c8m-p3m8-cjg8 [] 
+   Nodemailer: A nested comment ends early in addressparser, releasing the rest of the comment as a recipient 
+   https://github.com/advisories/GHSA-8c8m-p3m8-cjg8 
+   10.1.2 packages__modules__email>nodemailer
+1243092 nodemailer moderate >=3.0.0 <10.1.4 -> >=10.1.4 GHSA-m943-m63m-w62w [] 
+   Nodemailer: A ";" inside a quoted string or comment ends an address group early in addressparser, turning display text into a recipient 
+   https://github.com/advisories/GHSA-m943-m63m-w62w 
+   10.1.2 packages__modules__email>nodemailer
+1243093 nodemailer moderate >=3.0.0 <10.1.4 -> >=10.1.4 GHSA-85x2-q946-cp5h [] 
+   Nodemailer: A ">" inside a quoted local part ends an angle-addr early in addressparser, delivering to a domain the header does not name 
+   https://github.com/advisories/GHSA-85x2-q946-cp5h 
+   10.1.2 packages__modules__email>nodemailer
+1243609 seroval moderate >=1.6.0 <1.6.11 -> >=1.6.11 GHSA-f86p-h4j2-7qgj [ 'CVE-2026-116583' ] 
+   Seroval: Code injection through a typed array's own constructor property 
+   https://github.com/advisories/GHSA-f86p-h4j2-7qgj 
+   1.6.9 apps__web>@tanstack/react-router>@tanstack/router-core>seroval
+1243611 seroval moderate >=1.5.5 <1.6.10 -> >=1.6.10 GHSA-9wx9-5pv9-3349 [ 'CVE-2026-116582' ] 
+   Seroval: Script injection through RegExp sources in serialized output 
+   https://github.com/advisories/GHSA-9wx9-5pv9-3349 
+   1.6.9 apps__web>@tanstack/react-router>@tanstack/router-core>seroval
+{"info":0,"low":0,"moderate":5,"high":0,"critical":0}
