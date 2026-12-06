@@ -1,0 +1,14 @@
+T-0312 regression and gates, 2026-12-06T10:08:49Z; code at c0e32ad (cf549c4 adds evidence only)
+pnpm typecheck -> exit 0 (re-run after c0e32ad, 10:1x UTC)
+pnpm -s lint -> exit 0
+pnpm -s format:check -> exit 0
+node scripts/agent/conductor.ts lint-backlog -> exit 0 (backlog OK)
+pnpm exec vitest run --project unit --project web --project api-unit -> exit=0
+ Test Files  121 passed (121)
+      Tests  1541 passed (1541)
+VITEST_MAX_WORKERS=1 pnpm exec vitest run --project db --project api-db -> exit=0
+ Test Files  229 passed (229)
+      Tests  2639 passed (2639)
+pnpm exec playwright test tests/e2e/web/credit-notes.spec.ts --trace off -> exit=0 (8 passed, 0 skipped)
+Ledger-table writes (INSERT/UPDATE/DELETE on journal_*, account_balance, subledger_entry, allocation) added under apps/ or packages/ since the base: 0 lines
+Not run: scripts/agent/verify.sh (the lead runs it after merging); salesforce LWC jest (untouched)

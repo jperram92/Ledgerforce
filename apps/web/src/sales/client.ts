@@ -169,6 +169,11 @@ export interface CreditNote {
   net: string;
   tax: string;
   gross: string;
+  /**
+   * T-0312 (GP-059 Documents): the single-supply contract GST attribution this credit note
+   * adjusts, when the credited invoice finalises an attributed contract; null otherwise.
+   */
+  contract_attribution?: { contract_reference: string; attribution_date: string } | null;
 }
 
 export interface CreditNoteRequest {

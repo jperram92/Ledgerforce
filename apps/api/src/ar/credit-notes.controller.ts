@@ -3,6 +3,8 @@
  * @ledgerforce/ar. PUT /ar/credit-notes/:id creates a draft with a client-chosen id (idempotent;
  * the SoD step credit_note.create is recorded against that id); POST /ar/credit-notes/:id/approve
  * posts it after SOD_CREDIT_NOTE_SELF_APPROVAL is checked with the amount stored in the database.
+ * Every answer carries `contract_attribution` (T-0312, GP-059 Documents): the single-supply contract
+ * and the date its GST was attributed when the credited invoice finalises an attributed contract.
  */
 import {
   BadRequestException,
@@ -75,6 +77,13 @@ function viewOf(c: CreditNoteView) {
     net: c.net,
     tax: c.tax,
     gross: c.gross,
+    // GP-059 Documents (T-0312): the contract GST attribution this credit note adjusts, or null.
+    contract_attribution: c.contractAttribution
+      ? {
+          contract_reference: c.contractAttribution.contractReference,
+          attribution_date: c.contractAttribution.attributionDate,
+        }
+      : null,
   };
 }
 

@@ -1,0 +1,38 @@
+T-0312 AC-2 RED - SS-PLAT-272: the credit note names the contract GST attribution it adjusts (GP-059 Documents)
+Captured 2026-12-06T09:46:51Z by claude, before any production change (tests only). Every run exit 1.
+
+=== module (db)
+command: VITEST_MAX_WORKERS=1 pnpm exec vitest run --project db packages/modules/ar/src/credit-note-bas.db.test.ts -t "SS-PLAT-272" -> exit 1
+ ❯ |db| packages/modules/ar/src/credit-note-bas.db.test.ts (14 tests | 2 failed | 12 skipped) 1110ms
+     × SS-PLAT-272 a credit note on the GP-045a final invoice of a contract attributed on 2026-11-10 names the contract and 2026-11-10, as a draft and once posted [T-0312] 135ms
+     × SS-PLAT-272 an ordinary invoice and a GP-022a final invoice (attributing receipt reversed) name no contract attribution [T-0312] 67ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected undefined to deeply equal { contractReference: 'CNB-1', …(1) }
+AssertionError: expected undefined to be null
+ Test Files  1 failed (1)
+      Tests  2 failed | 12 skipped (14)
+
+=== API (api-db)
+command: VITEST_MAX_WORKERS=1 pnpm exec vitest run --project api-db apps/api/src/ar/credit-notes.db.test.ts -> exit 1
+ ❯ |api-db| apps/api/src/ar/credit-notes.db.test.ts (4 tests | 1 failed) 1203ms
+     × SS-PLAT-272 PUT and GET /ar/credit-notes/:id carry contract_attribution for a credit on a GP-045a final invoice and null for an ordinary invoice [T-0312] 22ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { …(9) } to match object { …(2) }
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+
+=== screen (Playwright)
+command: pnpm exec playwright test tests/e2e/web/credit-notes.spec.ts --trace off -g "SS-PLAT-272" -> exit 1
+  ✓  1 [chromium] › tests/e2e/web/credit-notes.spec.ts:473:3 › SS-PLAT-272 credit note names the contract GST attribution › SS-PLAT-272 a credit note on an ordinary invoice names no contract attribution [T-0312] (3.4s)
+    Expected substring: "It adjusts invoice INV-000171 and the GST attributed on 2026-11-10 to contract FITOUT-7."
+    Received string:    "Credit note CN-000012Posted. Its journal is in the general ledger.Credit before GST500.00500.00 dollarsGST50.0050.00 dollarsTotal credit550.00550.00 dollars"
+    Expected substring: "It adjusts invoice INV-000171 and the GST attributed on 2026-11-10 to contract FITOUT-7."
+    Received string:    "Credit note CN-000012Posted. Its journal is in the general ledger.Credit before GST500.00500.00 dollarsGST50.0050.00 dollarsTotal credit550.00550.00 dollars"
+  2 failed
+    [chromium] › tests/e2e/web/credit-notes.spec.ts:445:5 › SS-PLAT-272 credit note names the contract GST attribution › SS-PLAT-272 the credit note on INV-000171 says it adjusts the GST attributed on 2026-11-10 to contract FITOUT-7 @ 1440 [T-0312]
+    [chromium] › tests/e2e/web/credit-notes.spec.ts:445:5 › SS-PLAT-272 credit note names the contract GST attribution › SS-PLAT-272 the credit note on INV-000171 says it adjusts the GST attributed on 2026-11-10 to contract FITOUT-7 @ 390 [T-0312]
+  1 passed (21.7s)
+
+Reason (the right one): the module view has no contractAttribution (undefined), the API answer has no
+contract_attribution, and the posted credit note on INV-000171 shows no attribution sentence. The
+negative screen case (ordinary invoice: no sentence) passes already, as expected.

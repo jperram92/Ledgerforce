@@ -18,8 +18,8 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | in_progress | 1 |
 | review | 146 |
 | todo | 33 |
-| verifying | 49 |
-| **total** | **240** |
+| verifying | 50 |
+| **total** | **241** |
 
 | Phase | Cards |
 |---|---:|
@@ -327,6 +327,9 @@ graph LR
 | [T-0312](T-0312.md) | AR: T-0301 accounting-review minors — GP-022a and cash-basis credit-note regression cases; GP-059 document reference | MVP | todo | T-0301 | UC-04, UC-11 | 0 |
 | [T-0314](T-0314.md) | Salesforce connector: validate instance_url from the token response before sending the access token (https, Salesforce domains only) | MVP | verifying | T-0300 | UC-01, UC-12 | 0 |
 | [T-0320](T-0320.md) | Sync issues: explain Salesforce sign-in failures (SalesforceAuthError codes, incl. untrusted_instance_url) in plain words | MVP | todo | T-0314 | UC-12 | 0 |
+| [T-0312](T-0312.md) | AR: T-0301 accounting-review minors — GP-022a and cash-basis credit-note regression cases; GP-059 document reference | MVP | verifying | T-0301 | UC-04, UC-11 | 0 |
+| [T-0326](T-0326.md) | Research: re-check one comparable-system vendor document for RQ-0213 source 6 (credit-memo tax date of the referenced billing document) | MVP | todo | T-0312 | UC-11 | 0 |
+| [T-0314](T-0314.md) | Salesforce connector: validate instance_url from the token response before sending the access token (https, Salesforce domains only) | MVP | todo | T-0300 | UC-01, UC-12 | 0 |
 | [T-0315](T-0315.md) | Security notices and receipts: hardening from the T-0300/T-0304 review — note filter removes Unicode format characters, insert-time receipt guard, opt-in performedBy | MVP | todo | T-0300, T-0304 | UC-05, UC-06 | 0 |
 | [T-0316](T-0316.md) | Dependencies: resolve the 5 moderate pnpm audit advisories (nodemailer x3, seroval x2 via @tanstack/react-router) | MVP | verifying | — |  | 0 |
 | [T-0324](T-0324.md) | Dependencies: resolve the dev-only pnpm audit advisories (minimatch, glob, @babel/core in eslint, jest and testcontainers chains) | MVP | todo | T-0316 |  | 0 |

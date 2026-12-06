@@ -3,18 +3,30 @@
  * threshold (1,000.00 by default, ADR-0026) created by the AR Clerk cannot be approved by the
  * same Clerk; another approver may; at or below the threshold the Clerk may approve their own.
  * The amount is the credit note's stored gross. Real PostgreSQL (lf_app), real sessions.
+ *
+ * SS-PLAT-272 (T-0312, GP-059 Documents): the credit note answer carries `contract_attribution`
+ * — the single-supply contract and the date its GST was attributed — when the credited invoice
+ * finalises an attributed accruals contract, and null for an ordinary invoice.
  */
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
-import { approveInvoice, createDraftInvoice } from '@ledgerforce/ar';
+import {
+  approveInvoice,
+  createDraftInvoice,
+  createSingleSupplyContract,
+  finaliseSingleSupply,
+  recordSingleSupplyReceipt,
+} from '@ledgerforce/ar';
 import { seedBillableCustomers, seedBillingCompany } from '@ledgerforce/ar/testing';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
+import { setTaxSettings } from '@ledgerforce/tax';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApi, type Api } from '../app.ts';
 
 let f: LedgerFixture;
 let api: Api;
 let invoiceId = '';
+let finalInvoiceId = '';
 const cookies = new Map<string, string>();
 const people: Record<string, { id: string; roles: string[] }> = {
   arClerk: { id: randomUUID(), roles: ['ar_clerk', 'approver'] },
@@ -75,6 +87,53 @@ beforeAll(async () => {
     );
     return (
       await approveInvoice(trx, { companyId: f.companyId, invoiceId: d.invoiceId }, { outbox })
+    ).invoiceId;
+  });
+  // SS-PLAT-272: a GP-040 contract attributed on 2026-11-10 and its GP-045a final invoice.
+  finalInvoiceId = await f.inTenant(async (trx) => {
+    const outbox = { publish: async () => {} };
+    await setTaxSettings(trx, {
+      companyId: f.companyId,
+      effectiveFrom: '2026-07-01',
+      gstBasis: 'accrual',
+      basFrequency: 'monthly',
+      creditNoteBas: 'ato_adjustment',
+    });
+    const c = await createSingleSupplyContract(trx, {
+      companyId: f.companyId,
+      partyId: acme ?? '',
+      reference: 'FITOUT-7',
+      contractDate: '2026-11-01',
+      knownNet: '10000.00',
+      confirmedBy: people.approver?.id ?? '',
+      idempotencyKey: 'cn-api-contract',
+    });
+    await recordSingleSupplyReceipt(trx, {
+      companyId: f.companyId,
+      contractId: c.contractId,
+      receiptDate: '2026-11-10',
+      gross: '3300.00',
+      depositTo: { accountId: f.acct['1010'] ?? '' },
+      idempotencyKey: 'cn-api-r0',
+    });
+    return (
+      await finaliseSingleSupply(
+        trx,
+        {
+          companyId: f.companyId,
+          contractId: c.contractId,
+          invoiceDate: '2026-12-15',
+          lines: [
+            {
+              description: 'Fit-out completed',
+              productProfileId: profiles.productProfiles.get('PROFESSIONAL_SERVICES') ?? '',
+              amount: '10000.00',
+            },
+          ],
+          idempotencyKey: 'cn-api-final',
+        },
+        { outbox },
+      )
     ).invoiceId;
   });
   api = await createApi({ databaseUrl: f.tdb.url('lf_app'), sessions: {} });
@@ -152,5 +211,33 @@ describe('SS-UC11-06: Clerk cannot approve own credit note above threshold', () 
     const res = await draft(randomUUID(), '2000.00');
     expect(res.status).toBe(422);
     expect(await res.json()).toMatchObject({ error: 'CREDIT_EXCEEDS_INVOICE' });
+  });
+});
+
+describe('SS-PLAT-272: the credit note names the contract GST attribution it adjusts', () => {
+  it('SS-PLAT-272 PUT and GET /ar/credit-notes/:id carry contract_attribution for a credit on a GP-045a final invoice and null for an ordinary invoice [T-0312]', async () => {
+    const id = randomUUID();
+    const created = await call('PUT', `/ar/credit-notes/${id}`, 'arClerk', {
+      company_id: f.companyId,
+      invoice_id: finalInvoiceId,
+      issue_date: '2026-12-20',
+      reason_code: 'price_concession',
+      lines: [{ invoice_line_no: 1, amount: '500.00' }],
+    });
+    expect(created.status).toBe(201);
+    const expected = { contract_reference: 'FITOUT-7', attribution_date: '2026-11-10' };
+    expect(await created.json()).toMatchObject({ id, contract_attribution: expected });
+    const read = await call('GET', `/ar/credit-notes/${id}?company_id=${f.companyId}`, 'arClerk');
+    expect(read.status).toBe(200);
+    expect(await read.json()).toMatchObject({ id, contract_attribution: expected });
+
+    const ordinary = randomUUID();
+    expect((await draft(ordinary, '100.00')).status).toBe(201);
+    const plain = await call(
+      'GET',
+      `/ar/credit-notes/${ordinary}?company_id=${f.companyId}`,
+      'arClerk',
+    );
+    expect(await plain.json()).toMatchObject({ id: ordinary, contract_attribution: null });
   });
 });

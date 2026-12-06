@@ -402,3 +402,89 @@ test('T-0085: a user without ar.read is told so, and no invoice is shown', async
   await expect(page.getByRole('region', { name: 'What to credit' })).toHaveCount(0);
   expect(f.errors).toEqual([]);
 });
+
+/**
+ * SS-PLAT-272 (T-0312, GP-059 Documents, DL-1296): a credit note on the final invoice of an
+ * attributed single-supply contract names the contract's GST attribution it adjusts.
+ */
+test.describe('SS-PLAT-272 credit note names the contract GST attribution', () => {
+  test.use({ evidenceTaskId: 'T-0312' });
+  const FINAL = {
+    ...INVOICE,
+    invoice_no: 'INV-000171',
+    issue_date: '2026-12-15',
+    due_date: '2026-12-29',
+    net_total: '10000.0000',
+    tax_total: '1000.0000',
+    gross_total: '11000.0000',
+    lines: [
+      {
+        line_no: 1,
+        description: 'Fit-out completed',
+        quantity: '1.0000',
+        unit_price: '10000.0000',
+        tax_code: 'GST',
+        net: '10000.0000',
+        tax: '1000.0000',
+        gross: '11000.0000',
+      },
+    ],
+  };
+  const POSTED_ON_FINAL = {
+    ...DRAFT,
+    status: 'posted',
+    credit_note_no: 'CN-000012',
+    entry_id: id(0x8561),
+    net: '500.0000',
+    tax: '50.0000',
+    gross: '550.0000',
+    contract_attribution: { contract_reference: 'FITOUT-7', attribution_date: '2026-11-10' },
+  };
+
+  for (const width of [1440, 390]) {
+    test(`SS-PLAT-272 the credit note on INV-000171 says it adjusts the GST attributed on 2026-11-10 to contract FITOUT-7 @ ${String(width)} [T-0312]`, async ({
+      page,
+      evidence,
+    }) => {
+      const f = await fakeApi(page, 'approver');
+      f.override.set('GET /ar/invoices/:id', { status: 200, body: FINAL });
+      f.override.set('GET /ar/credit-notes/:id', { status: 200, body: POSTED_ON_FINAL });
+      f.override.set(`GET /ar/invoices/${INV}/payment-status`, {
+        status: 200,
+        body: { status: 'partially_paid', open: '3850.0000' },
+      });
+      await open(page, `/sales/credit-notes?credit_note=${CN}`, width);
+      await expect(page.getByRole('region', { name: 'Invoice INV-000171' })).toContainText(
+        'Partly paid',
+      );
+      const posted = page.getByRole('region', { name: 'Credit note CN-000012' });
+      await expect(posted).toContainText('Posted');
+      await expect(posted).toContainText(
+        'It adjusts invoice INV-000171 and the GST attributed on 2026-11-10 to contract FITOUT-7.',
+      );
+      expect(
+        await posted
+          .locator('[data-amount]')
+          .evaluateAll((els) => els.map((e) => e.getAttribute('data-amount'))),
+      ).toEqual(['500.00', '50.00', '550.00']);
+      await assertPage(page, width);
+      await evidence('SS-PLAT-272', `credit-note-contract-attribution-${String(width)}`);
+      expect(f.errors).toEqual([]);
+    });
+  }
+
+  test('SS-PLAT-272 a credit note on an ordinary invoice names no contract attribution [T-0312]', async ({
+    page,
+  }) => {
+    const f = await fakeApi(page, 'approver');
+    f.override.set('GET /ar/credit-notes/:id', {
+      status: 200,
+      body: { ...DRAFT, contract_attribution: null },
+    });
+    await open(page, `/sales/credit-notes?credit_note=${CN}`, 1440);
+    const draft = page.getByRole('region', { name: 'Draft credit note' });
+    await expect(draft).toBeVisible();
+    await expect(draft).not.toContainText('GST attributed');
+    expect(f.errors).toEqual([]);
+  });
+});

@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0312",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-272",
+      "file": ".agent/evidence/T-0312/20261206-095253-SS-PLAT-272-credit-note-contract-attribution-1440.png",
+      "test": "web/credit-notes.spec.ts › SS-PLAT-272 credit note names the contract GST attribution › SS-PLAT-272 the credit note on INV-000171 says it adjusts the GST attributed on 2026-11-10 to contract FITOUT-7 @ 1440 [T-0312]",
+      "commit": "deb3c6769c34",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T09:52:53.002Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-272",
+      "file": ".agent/evidence/T-0312/20261206-095256-SS-PLAT-272-credit-note-contract-attribution-390.png",
+      "test": "web/credit-notes.spec.ts › SS-PLAT-272 credit note names the contract GST attribution › SS-PLAT-272 the credit note on INV-000171 says it adjusts the GST attributed on 2026-11-10 to contract FITOUT-7 @ 390 [T-0312]",
+      "commit": "deb3c6769c34",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T09:52:56.816Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-272",
+      "file": ".agent/evidence/T-0312/20261206-095347-SS-PLAT-272-credit-note-contract-attribution-1440.png",
+      "test": "web/credit-notes.spec.ts › SS-PLAT-272 credit note names the contract GST attribution › SS-PLAT-272 the credit note on INV-000171 says it adjusts the GST attributed on 2026-11-10 to contract FITOUT-7 @ 1440 [T-0312]",
+      "commit": "c0e32ad72582",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:53:47.809Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-272",
+      "file": ".agent/evidence/T-0312/20261206-095351-SS-PLAT-272-credit-note-contract-attribution-390.png",
+      "test": "web/credit-notes.spec.ts › SS-PLAT-272 credit note names the contract GST attribution › SS-PLAT-272 the credit note on INV-000171 says it adjusts the GST attributed on 2026-11-10 to contract FITOUT-7 @ 390 [T-0312]",
+      "commit": "c0e32ad72582",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:53:51.379Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-252",
+      "file": ".agent/evidence/T-0312/20261206-095409-tests-db.json",
+      "test": "6 test(s): packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-252: later-period adjustments post GP-058 under credit_note_bas = ato_adjustment › SS-PLAT-252 a credit note in a later month than its invoice posts GP-058a (revenue and GST collected GST-ADJ); in the same month it posts the GP-005 coding [T-0283] | packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-252: later-period adjustments post GP-058 under credit_note_bas = ato_adjustment › SS-PLAT-252 a quarterly lodger crediting inside the quarter, a net company and a cash-basis company keep the GP-005 coding [T-0283] | packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-252: later-period adjustments post GP-058 under credit_note_bas = ato_adjustment › SS-PLAT-252 a cancellation with the refund agreed in a later month than the attribution posts GP-058b; in the attribution month it posts GP-044a [T-0283] | packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-252: later-period adjustments post GP-058 under credit_note_bas = ato_adjustment › SS-PLAT-252 an undecided cancellation and the later refund (GP-044c/d) code their coded and GST collected lines GST-ADJ [T-0283] | packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-252: later-period adjustments post GP-058 under credit_note_bas = ato_adjustment › SS-PLAT-252 a final invoice reducing the price in a later month posts GP-058c; an increase codes its change and GST lines GST-ADJ (GP-045b lines 4 and 6) [T-0283] | packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-252: later-period adjustments post GP-058 under credit_note_bas = ato_adjustment › SS-PLAT-252 a variation increasing the price in a later month posts GP-058d; a decrease codes GST-ADJ too; in the attribution month GP-057a keeps GST [T-0283]",
+      "commit": "c0e32ad72582",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:54:09.813Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-258",
+      "file": ".agent/evidence/T-0312/20261206-095409-tests-db.json",
+      "test": "4 test(s): packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-258: a credit note on a single-supply final invoice is dated by the contract attribution › SS-PLAT-258 GST attributed in November, final invoice 15 Dec, credit note 20 Dec posts GP-059 (revenue and GST collected GST-ADJ, 1B) [T-0301] | packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-258: a credit note on a single-supply final invoice is dated by the contract attribution › SS-PLAT-258 a quarterly lodger whose attribution, final invoice and credit note share a quarter keeps the GP-005 coding [T-0301] | packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-258: a credit note on a single-supply final invoice is dated by the contract attribution › SS-PLAT-258 an accruals contract whose November attributing receipt was reversed in November gets a GP-022a final invoice on 15 Dec; its credit note of 20 Dec keeps the GP-005 coding, not GP-059 [T-0312] | packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-258: a credit note on a single-supply final invoice is dated by the contract attribution › SS-PLAT-258 a cash-basis contract (receipts July, GP-022a final invoice 15 Aug) keeps the GP-005 coding for a credit note in the invoice month and in a later month [T-0312]",
+      "commit": "c0e32ad72582",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:54:09.813Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-272",
+      "file": ".agent/evidence/T-0312/20261206-095409-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-272: the credit note names the contract GST attribution it adjusts (GP-059 Documents) › SS-PLAT-272 a credit note on the GP-045a final invoice of a contract attributed on 2026-11-10 names the contract and 2026-11-10, as a draft and once posted [T-0312] | packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-272: the credit note names the contract GST attribution it adjusts (GP-059 Documents) › SS-PLAT-272 an ordinary invoice and a GP-022a final invoice (attributing receipt reversed) name no contract attribution [T-0312]",
+      "commit": "c0e32ad72582",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:54:09.813Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-259",
+      "file": ".agent/evidence/T-0312/20261206-095409-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-259: a cancellation whose GST rounds to 0.00 keeps the taxable coding (DL-1207) › SS-PLAT-259 a few-cent contract cancelled in a later month (refund agreed) codes its base line GST with tax 0.00, never GST-ADJ [T-0301] | packages/modules/ar/src/credit-note-bas.db.test.ts › SS-PLAT-259: a cancellation whose GST rounds to 0.00 keeps the taxable coding (DL-1207) › SS-PLAT-259 a few-cent contract cancelled in a later month (refund undecided) codes its base line GST with tax 0.00, never GST-ADJ [T-0301]",
+      "commit": "c0e32ad72582",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:54:09.813Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-06",
+      "file": ".agent/evidence/T-0312/20261206-095417-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ar/credit-notes.db.test.ts › SS-UC11-06: Clerk cannot approve own credit note above threshold › SS-UC11-06 the Clerk who created a 1,650.00 credit note is refused approval; another approver posts it | apps/api/src/ar/credit-notes.db.test.ts › SS-UC11-06: Clerk cannot approve own credit note above threshold › SS-UC11-06 at or below the threshold the Clerk may approve their own credit note | apps/api/src/ar/credit-notes.db.test.ts › SS-UC11-06: Clerk cannot approve own credit note above threshold › SS-UC11-07 a credit beyond what is left on the invoice is refused with CREDIT_EXCEEDS_INVOICE",
+      "commit": "c0e32ad72582",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:54:17.362Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-07",
+      "file": ".agent/evidence/T-0312/20261206-095417-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ar/credit-notes.db.test.ts › SS-UC11-06: Clerk cannot approve own credit note above threshold › SS-UC11-07 a credit beyond what is left on the invoice is refused with CREDIT_EXCEEDS_INVOICE",
+      "commit": "c0e32ad72582",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:54:17.362Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-272",
+      "file": ".agent/evidence/T-0312/20261206-095417-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ar/credit-notes.db.test.ts › SS-PLAT-272: the credit note names the contract GST attribution it adjusts › SS-PLAT-272 PUT and GET /ar/credit-notes/:id carry contract_attribution for a credit on a GP-045a final invoice and null for an ordinary invoice [T-0312]",
+      "commit": "c0e32ad72582",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:54:17.362Z",
+      "result": "passed"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+T-0312 item 3 (review finding 7): re-check of one comparable-system vendor document for RQ-0213 source 6
+Probe by claude. Method: curl -sS -o /dev/null -w '%{http_code}' --max-time 20 <url> through the session's egress proxy.
+Result: every vendor documentation host was refused by the egress proxy (CONNECT 403, policy denial - not retried
+or routed around, per the proxy rules); ato.gov.au answered HTTP 403; legislation.gov.au refused. No vendor text was read.
+
+2026-12-06T09:50:03Z https://help.sap.com/docs/SAP_S4HANA_CLOUD -> curl: (56) CONNECT tunnel failed, response 403 000
+2026-12-06T09:50:03Z https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE -> curl: (56) CONNECT tunnel failed, response 403 000
+2026-12-06T09:50:03Z https://docs.oracle.com/en/cloud/saas/financials/ -> curl: (56) CONNECT tunnel failed, response 403 000
+2026-12-06T09:50:03Z https://learn.microsoft.com/en-us/dynamics365/finance/general-ledger/indirect-taxes-overview -> curl: (56) CONNECT tunnel failed, response 403 000
+2026-12-06T09:50:04Z https://www.odoo.com/documentation/17.0/applications/finance/accounting/customer_invoices/credit_notes.html -> curl: (56) CONNECT tunnel failed, response 403 000
+2026-12-06T09:50:04Z https://www.ato.gov.au/ -> 403
+2026-12-06T09:50:04Z https://www.legislation.gov.au/ -> curl: (56) CONNECT tunnel failed, response 403 000
