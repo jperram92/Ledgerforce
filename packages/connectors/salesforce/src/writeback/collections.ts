@@ -4,6 +4,8 @@
  * per-record results. Non-2xx answers become a classified, secret-free SalesforceApiError; the
  * org's daily usage from `Sforce-Limit-Info` feeds the ApiUsageGate (design §5.6 rule 3).
  */
+import type { TrustedInstanceOrigin } from '../instance-host.ts';
+import { requireUrlOnOrigin } from '../request-origin.ts';
 import type { CollectionRequest } from './batch.ts';
 
 /** The package's API version (DL-0095); sObject Collections upsert needs ≥ 46.0 (RQ-0040 F5). */
@@ -151,8 +153,11 @@ export class ApiUsageGate {
 
 export interface RestSession {
   http: HttpRequest;
-  /** https://<my-domain>.my.salesforce.com, from the token grant. */
-  instanceUrl: string;
+  /**
+   * https://<my-domain>.my.salesforce.com, checked: from `getAccessToken` (T-0321). A raw stored
+   * URL does not type-check, and the request functions re-check it before sending.
+   */
+  instanceUrl: TrustedInstanceOrigin;
   accessToken: string;
   apiVersion?: string;
   gate?: ApiUsageGate;
@@ -248,8 +253,8 @@ export async function sendCollection(
   if (request.body.records.length > MAX_COLLECTION_RECORDS) {
     throw new RangeError(`at most ${String(MAX_COLLECTION_RECORDS)} records per request`);
   }
+  const url = requireUrlOnOrigin(session.instanceUrl, `/services/data/v${version}${request.path}`);
   session.gate?.assertWithinBudget(session.instanceUrl, session.budgetShare);
-  const url = `${session.instanceUrl}/services/data/v${version}${request.path}`;
   let res: Awaited<ReturnType<HttpRequest>>;
   let text: string;
   try {

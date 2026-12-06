@@ -31,8 +31,9 @@ import {
   WRITEBACK_TOPICS,
 } from './mapping.ts';
 import { writeBack, WriteBackRecordError } from './writeback.ts';
+import { testInstanceOrigin } from '../testing/origin.ts';
 
-const INSTANCE = 'https://harbour-dev-ed.develop.my.salesforce.com';
+const INSTANCE = testInstanceOrigin('https://harbour-dev-ed.develop.my.salesforce.com');
 const TOKEN = '00DTEST000000000!contract';
 const ACCOUNT = '001TEST00000001AAA';
 const OPPORTUNITY = '006TEST00000001AAA';

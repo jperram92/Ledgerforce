@@ -16,11 +16,23 @@ import { salesforceHref } from '@ledgerforce/shared/guards';
 /** API host suffix (dot-prefixed, so `my.salesforce.com` itself does not match). */
 export const SALESFORCE_API_HOST_SUFFIX = '.my.salesforce.com';
 
+declare const checkedOrigin: unique symbol;
+
+/**
+ * A checked My Domain origin (T-0321, RQ-0218, DL-1315): `https://<host>`, lower-cased, no port,
+ * path, query or fragment. The brand's symbol is not exported, so outside this module the only
+ * way to one is `trustedInstanceOrigin()` (and so `getAccessToken` / `exchangeJwtAssertion`); a
+ * raw stored URL is a compile error wherever a request function expects this type.
+ */
+export type TrustedInstanceOrigin = string & { readonly [checkedOrigin]: true };
+
 /**
  * The origin (`https://<host>`, host lower-cased) when `url` is a bare https My Domain URL with
  * no path beyond `/`, no query and no fragment; otherwise null.
  */
-export function trustedInstanceOrigin(url: string | null | undefined): string | null {
+export function trustedInstanceOrigin(
+  url: string | null | undefined,
+): TrustedInstanceOrigin | null {
   const href = salesforceHref(url);
   if (href === null) return null;
   const u = new URL(href);
@@ -32,7 +44,33 @@ export function trustedInstanceOrigin(url: string | null | undefined): string | 
     host.length <= SALESFORCE_API_HOST_SUFFIX.length
   )
     return null;
-  return u.origin;
+  return u.origin as TrustedInstanceOrigin;
+}
+
+/**
+ * The origin a request function may send the bearer token to, re-checked at run time (a cast or
+ * plain JavaScript bypasses the type): the value must already be the canonical checked origin.
+ * Null when it is not; the caller refuses with `untrusted_instance_url` before sending.
+ */
+export function recheckedOrigin(value: unknown): TrustedInstanceOrigin | null {
+  if (typeof value !== 'string') return null;
+  const origin = trustedInstanceOrigin(value);
+  return origin !== null && origin === value ? origin : null;
+}
+
+/**
+ * `origin + path` when the result still has exactly that origin and the path is absolute
+ * (`/…`, not `//…`); otherwise null. A path such as `@other.example/` or `.other.example/` would
+ * otherwise move the request to another host.
+ */
+export function urlOnOrigin(origin: TrustedInstanceOrigin, path: string): string | null {
+  if (!path.startsWith('/') || path.startsWith('//')) return null;
+  const url = `${origin}${path}`;
+  try {
+    return new URL(url).origin === origin ? url : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The refused host, for the administrator: a hostname only (never a path, query or token). */

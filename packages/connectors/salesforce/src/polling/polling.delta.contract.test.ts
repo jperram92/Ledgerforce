@@ -23,8 +23,9 @@ import {
   soqlDateTime,
   type QuerySession,
 } from './index.ts';
+import { testInstanceOrigin } from '../testing/origin.ts';
 
-const INSTANCE = 'https://harbour-dev-ed.develop.my.salesforce.com';
+const INSTANCE = testInstanceOrigin('https://harbour-dev-ed.develop.my.salesforce.com');
 const TOKEN = '00DTEST000000000!POLL';
 const acc = (n: number) => toSalesforceId18(`001${String(n).padStart(12, '0')}`);
 const ACCOUNT_FIELDS = ['Name', 'Type', 'BillingStreet', 'BillingCity', 'BillingPostalCode'];

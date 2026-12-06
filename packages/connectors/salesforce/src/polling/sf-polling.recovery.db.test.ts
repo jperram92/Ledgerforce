@@ -35,6 +35,7 @@ import {
   runPollingCycle,
   type QuerySession,
 } from './index.ts';
+import { testInstanceOrigin } from '../testing/origin.ts';
 
 function must<T>(x: T | null | undefined): T {
   if (x === null || x === undefined) throw new Error('expected a value');
@@ -43,7 +44,7 @@ function must<T>(x: T | null | undefined): T {
 
 const TENANT = '01900000-0000-7000-8000-000000006601';
 const OTHER_TENANT = '01900000-0000-7000-8000-000000006602';
-const INSTANCE = 'https://harbour-dev-ed.develop.my.salesforce.com';
+const INSTANCE = testInstanceOrigin('https://harbour-dev-ed.develop.my.salesforce.com');
 const TOKEN = '00DTEST000000000!POLL';
 const sfId = (prefix: string, n: number) =>
   toSalesforceId18(`${prefix}${String(n).padStart(12, '0')}`);

@@ -3,7 +3,11 @@
  * (production: fetch; tests: a local fake endpoint). Errors map to stable codes and never carry
  * the assertion or a token.
  */
-import { refusedHostOf, trustedInstanceOrigin } from './instance-host.ts';
+import {
+  refusedHostOf,
+  trustedInstanceOrigin,
+  type TrustedInstanceOrigin,
+} from './instance-host.ts';
 import { assertLoginUrl } from './jwt.ts';
 
 export type HttpPost = (
@@ -113,7 +117,8 @@ export function mapTokenError(status: number, bodyText: string): SalesforceAuthE
 
 export interface TokenGrant {
   accessToken: string;
-  instanceUrl: string;
+  /** The checked My Domain origin (T-0314); branded so only a checked value fits a session. */
+  instanceUrl: TrustedInstanceOrigin;
   issuedAt: Date | null;
   scope: string | null;
 }

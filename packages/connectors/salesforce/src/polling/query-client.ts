@@ -7,6 +7,7 @@
  * ApiUsageGate is checked before each call and fed from `Sforce-Limit-Info` after it (design §5.6
  * rule 3). Non-2xx answers become the write-back's classified, secret-free SalesforceApiError.
  */
+import { requireUrlOnOrigin } from '../request-origin.ts';
 import {
   classifyHttpError,
   parseRetryAfter,
@@ -31,13 +32,18 @@ export type QuerySession = Omit<RestSession, 'http'> & { http: HttpGet };
 /** A record as the query resource returns it (`attributes` removed). */
 export type SfRecord = Record<string, unknown>;
 
-/** One authenticated, throttled GET of a REST resource; classified errors, parsed JSON. */
+/**
+ * One authenticated, throttled GET of a REST resource; classified errors, parsed JSON. The
+ * session's origin is re-checked and the path may not move the request off it; otherwise
+ * `untrusted_instance_url` before anything is sent (T-0321).
+ */
 export async function restGet(session: QuerySession, path: string): Promise<unknown> {
+  const url = requireUrlOnOrigin(session.instanceUrl, path);
   session.gate?.assertWithinBudget(session.instanceUrl, session.budgetShare);
   let res: Awaited<ReturnType<HttpGet>>;
   let text: string;
   try {
-    res = await session.http(`${session.instanceUrl}${path}`, {
+    res = await session.http(url, {
       method: 'GET',
       headers: { authorization: `Bearer ${session.accessToken}`, accept: 'application/json' },
     });

@@ -19,7 +19,11 @@ import {
   SalesforceConfigError,
   type SalesforceLoginUrl,
 } from './jwt.ts';
-import { refusedHostOf, trustedInstanceOrigin } from './instance-host.ts';
+import {
+  refusedHostOf,
+  trustedInstanceOrigin,
+  type TrustedInstanceOrigin,
+} from './instance-host.ts';
 import { exchangeJwtAssertion, SalesforceAuthError, type HttpPost } from './token-client.ts';
 
 /** Re-sign after this long even without a 401: Salesforce's shortest session timeout (DL-0106). */
@@ -50,7 +54,11 @@ export interface SalesforceConnectionView {
   loginUrl: string;
   username: string;
   consumerKey: string;
-  instanceUrl: string | null;
+  /**
+   * The checked origin of the stored instance URL, or null when none is on file or the stored
+   * host is not a Salesforce My Domain (T-0321). Never the raw stored value.
+   */
+  instanceUrl: TrustedInstanceOrigin | null;
   status: 'active' | 'superseded' | 'disabled';
   /** Whether a token is cached; the token itself is never returned here. */
   accessToken: 'cached' | 'none';
@@ -160,7 +168,7 @@ function toView(r: ViewRow, now: Date): SalesforceConnectionView {
     loginUrl: r.login_url,
     username: r.username,
     consumerKey: r.consumer_key,
-    instanceUrl: r.instance_url,
+    instanceUrl: trustedInstanceOrigin(r.instance_url),
     status: r.status,
     accessToken: r.access_token_obtained_at ? 'cached' : 'none',
     accessTokenObtainedAt: r.access_token_obtained_at,
@@ -211,7 +219,8 @@ export interface TokenOptions {
 
 export interface AccessToken {
   accessToken: string;
-  instanceUrl: string;
+  /** The checked origin the token may be sent to (T-0314, T-0321). */
+  instanceUrl: TrustedInstanceOrigin;
 }
 
 const sealedOf = (

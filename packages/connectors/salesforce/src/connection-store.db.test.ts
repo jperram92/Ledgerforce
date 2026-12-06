@@ -464,3 +464,63 @@ describe('SS-PLAT-266 the stored and received instance URL is a Salesforce My Do
     ).toEqual(good);
   });
 });
+
+/**
+ * SS-PLAT-285 (T-0321, T-0314 security review LOW-1, RQ-0218, DL-1316): the connection view never
+ * hands out the raw stored instance URL. `getConnection`/`listConnections` return the checked
+ * origin (`TrustedInstanceOrigin`), or null when none is on file or the stored host is not a
+ * Salesforce My Domain, so a session built from the view cannot reach an old, unchecked host.
+ */
+describe('SS-PLAT-285 the connection view exposes only a checked instance origin [T-0321]', () => {
+  let viewCompany: string;
+  let conn: string;
+  const setStored = (url: string | null) =>
+    su
+      .updateTable('app.salesforce_connection')
+      .set({ instance_url: url })
+      .where('id', '=', conn)
+      .execute();
+  const viewed = async () => {
+    const one = await inTenant((trx) => getConnection(trx, conn, now));
+    const listed = await inTenant((trx) => listConnections(trx, viewCompany, now));
+    expect(listed.map((c) => c.id)).toEqual([conn]); // still listed, never dropped
+    return [one.instanceUrl, listed[0]?.instanceUrl];
+  };
+
+  beforeAll(async () => {
+    const company = await inTenant((trx) =>
+      trx
+        .insertInto('app.company')
+        .values({ name: 'Harbour Views Pty Ltd', base_currency: 'AUD' })
+        .returning('id')
+        .executeTakeFirstOrThrow(),
+    );
+    viewCompany = company.id;
+    conn = await inTenant((trx) => createJwtConnection(trx, kms, viewCompany, input));
+  });
+
+  it('SS-PLAT-285 shows null before the first sign-in and the checked origin after it [T-0321]', async () => {
+    expect(await viewed()).toEqual([null, null]);
+    const t = await inTenant((trx) => getAccessToken(trx, kms, conn, { http: fake.http, now }));
+    expect(t.instanceUrl).toBe('https://harbour-dev-ed.develop.my.salesforce.com');
+    expect(await viewed()).toEqual([t.instanceUrl, t.instanceUrl]);
+  });
+
+  it('SS-PLAT-285 shows null for a stored host that is not a Salesforce My Domain, and the canonical origin for a trusted one [T-0321]', async () => {
+    // Rows written before T-0314 passed only the 0017 CHECK (any https host and port).
+    for (const host of [
+      'https://attacker.example',
+      'https://harbour.lightning.force.com',
+      'https://harbour-dev-ed.develop.my.salesforce.com:8443',
+      'https://na1.salesforce.com',
+    ]) {
+      await setStored(host);
+      expect(await viewed(), host).toEqual([null, null]);
+    }
+    await setStored('https://Harbour-Dev-Ed.develop.my.salesforce.com');
+    expect(await viewed()).toEqual([
+      'https://harbour-dev-ed.develop.my.salesforce.com',
+      'https://harbour-dev-ed.develop.my.salesforce.com',
+    ]);
+  });
+});

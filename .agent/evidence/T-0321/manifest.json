@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0321",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-283",
+      "file": ".agent/evidence/T-0321/20261206-190118-tests-unit.json",
+      "test": "5 test(s): packages/connectors/salesforce/src/request-origin.contract.test.ts › SS-PLAT-283 the REST request functions take only a checked origin [T-0321] › SS-PLAT-283 types: a plain string is not a TrustedInstanceOrigin; the token grant, getAccessToken and the view carry one [T-0321] | packages/connectors/salesforce/src/request-origin.contract.test.ts › SS-PLAT-283 the REST request functions take only a checked origin [T-0321] › SS-PLAT-283 restGet refuses an unchecked origin before sending anything [T-0321] | packages/connectors/salesforce/src/request-origin.contract.test.ts › SS-PLAT-283 the REST request functions take only a checked origin [T-0321] › SS-PLAT-283 sendCollection refuses an unchecked origin before sending anything [T-0321] | packages/connectors/salesforce/src/request-origin.contract.test.ts › SS-PLAT-283 the REST request functions take only a checked origin [T-0321] › SS-PLAT-283 a path cannot move a checked origin to another host [T-0321] | packages/connectors/salesforce/src/request-origin.contract.test.ts › SS-PLAT-283 the REST request functions take only a checked origin [T-0321] › SS-PLAT-283 positive control: the checked origin from the token grant reaches the documented query and collections fakes [T-0321]",
+      "commit": "071df92697c3",
+      "provider": "claude",
+      "timestamp": "2026-12-06T19:01:18.618Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-284",
+      "file": ".agent/evidence/T-0321/20261206-190118-tests-unit.json",
+      "test": "3 test(s): packages/connectors/salesforce/src/request-origin.contract.test.ts › SS-PLAT-284 the Pub/Sub client sends the token only to Salesforce [T-0321] › SS-PLAT-284 pubSubMetadata refuses an unchecked instance URL [T-0321] | packages/connectors/salesforce/src/request-origin.contract.test.ts › SS-PLAT-284 the Pub/Sub client sends the token only to Salesforce [T-0321] › SS-PLAT-284 createPubSubClient refuses an endpoint that is not a documented Pub/Sub API host [T-0321] | packages/connectors/salesforce/src/request-origin.contract.test.ts › SS-PLAT-284 the Pub/Sub client sends the token only to Salesforce [T-0321] › SS-PLAT-284 createPubSubClient accepts every documented host and port, and the loopback fake [T-0321]",
+      "commit": "071df92697c3",
+      "provider": "claude",
+      "timestamp": "2026-12-06T19:01:18.618Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-51",
+      "file": ".agent/evidence/T-0321/20261206-190120-tests-db.json",
+      "test": "12 test(s): packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › stores the private key as ciphertext: no column contains the PEM | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › exchanges a signed assertion for a token, caches it encrypted, and reuses it | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › re-signs after the cache window and after a 401 invalidation | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › concurrent callers share one exchange (row lock, single flight) | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › read paths return the connection and certificate status, never a secret | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › a ciphertext copied onto another connection cannot be decrypted there | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › token-endpoint failures surface as mapped codes and store no token | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › a new connection for the company supersedes the old one (rotation); superseded rows give no token | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › refuses a key that does not match the certificate, before anything is stored | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › lf_app cannot rewrite the key, identity or certificate columns, nor delete | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › the database refuses any other login URL and half-written secrets | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › a ciphertext copied to a newer connection of the same company cannot be decrypted (row-bound AAD)",
+      "commit": "071df92697c3",
+      "provider": "claude",
+      "timestamp": "2026-12-06T19:01:20.832Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-266",
+      "file": ".agent/evidence/T-0321/20261206-190120-tests-db.json",
+      "test": "2 test(s): packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-266 the stored and received instance URL is a Salesforce My Domain [T-0314] › SS-PLAT-266 refuses a token response naming another host and stores neither host nor token [T-0314] | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-266 the stored and received instance URL is a Salesforce My Domain [T-0314] › SS-PLAT-266 refuses a stored non-My-Domain instance URL on load, before decrypting the cached token [T-0314]",
+      "commit": "071df92697c3",
+      "provider": "claude",
+      "timestamp": "2026-12-06T19:01:20.832Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-285",
+      "file": ".agent/evidence/T-0321/20261206-190120-tests-db.json",
+      "test": "2 test(s): packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-285 the connection view exposes only a checked instance origin [T-0321] › SS-PLAT-285 shows null before the first sign-in and the checked origin after it [T-0321] | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-285 the connection view exposes only a checked instance origin [T-0321] › SS-PLAT-285 shows null for a stored host that is not a Salesforce My Domain, and the canonical origin for a trusted one [T-0321]",
+      "commit": "071df92697c3",
+      "provider": "claude",
+      "timestamp": "2026-12-06T19:01:20.832Z",
+      "result": "passed"
+    }
+  ]
+}

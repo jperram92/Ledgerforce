@@ -17,9 +17,9 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 4 |
 | in_progress | 1 |
 | review | 146 |
-| todo | 34 |
-| verifying | 52 |
-| **total** | **244** |
+| todo | 35 |
+| verifying | 53 |
+| **total** | **246** |
 
 | Phase | Cards |
 |---|---:|
@@ -334,6 +334,8 @@ graph LR
 | [T-0316](T-0316.md) | Dependencies: resolve the 5 moderate pnpm audit advisories (nodemailer x3, seroval x2 via @tanstack/react-router) | MVP | verifying | — |  | 0 |
 | [T-0321](T-0321.md) | Salesforce connector: request functions accept only a checked instance origin; Pub/Sub endpoint allowlist | MVP | todo | T-0314 | UC-01, UC-12 | 0 |
 | [T-0322](T-0322.md) | Security notices: note filter also catches combining marks, : and | separators, spaced commas and non-decimal numerals (or document the limit) | MVP | verifying | T-0315 | UC-06 | 0 |
+| [T-0321](T-0321.md) | Salesforce connector: request functions accept only a checked instance origin; Pub/Sub endpoint allowlist | MVP | verifying | T-0314 | UC-01, UC-12 | 0 |
+| [T-0322](T-0322.md) | Security notices: note filter also catches combining marks, : and | separators, spaced commas and non-decimal numerals (or document the limit) | MVP | todo | T-0315 | UC-06 | 0 |
 | [T-0323](T-0323.md) | Database: pin search_path on app.sod_is_superuser() and the 0100 receipt trigger function; test that lf_app has no TEMP privilege | MVP | todo | T-0315 |  | 0 |
 | [T-0330](T-0330.md) | Database: search_path test allows only app and audit between pg_catalog and pg_temp; decide pg-boss functions | MVP | todo | T-0323 |  | 0 |
 | [T-0334](T-0334.md) | Security notices: pin the accepted time-rule cases and add a seeded SQL-vs-TypeScript fuzz to the note-filter parity test | MVP | todo | T-0322 | UC-06 | 0 |
