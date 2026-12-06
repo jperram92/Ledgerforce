@@ -6310,3 +6310,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the runner requires gapless numbering.
 - Alternatives: none.
 - ADR: none · Status: accepted
+
+### DL-1326 — T-0323 security review passes; test strictness and pg-boss functions carded (T-0330)
+- Date: 2026-12-06 · By: claude · Task: T-0323 · Category: security
+- Decision: The independent review confirmed all 154 app/audit functions pin pg_catalog first and pg_temp last (19 SECURITY DEFINER), the temp function/type/operator attack fails, no function relied on unqualified app names, sod_is_superuser keeps its owner, grants and invoker rights, and the catalog test catches a future unpinned function. LOW-1 (middle path entries unchecked) and LOW-2 (pg-boss install functions unpinned and untested) go to T-0330.
+- Why: no blocker; neither is exploitable today (lf_app cannot create in public, app or audit; pg-boss functions are invoker with qualified tables).
+- Alternatives: none.
+- ADR: none · Status: accepted
+
+### DL-1327 — T-0322 security review passes; time-rule bypass accepted under ADR-0129, pinned cases carded (T-0334)
+- Date: 2026-12-06 · By: claude · Task: T-0322 · Category: security
+- Decision: The review found 0 SQL/TypeScript mismatches in 6,000 random strings and 42 hand-written attempts, no ReDoS (2.7-4.3 ms per 1,000 characters in PostgreSQL), and the guard unchanged. LOW-3 (account numbers written as clock times, e.g. '12:34 56:78') needs deliberate typing, so it is accepted under ADR-0129's accidental-paste scope; T-0334 pins those cases, records the colon look-alikes, and adds a seeded parity fuzz.
+- Why: the filter targets accidental pastes; deliberate obfuscation already passes (12;34;56).
+- Alternatives: drop the time rule (rejected: it refused ordinary text such as "30/11/2026 10:30").
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1328 — Stale 0101 references to T-0323's migration corrected to 0102
+- Date: 2026-12-06 · By: claude · Task: T-0323 · Category: process
+- Decision: `packages/db/AGENTS.md`, a comment in `mailbox-oauth-hardening.db.test.ts` and a comment in `search-path.db.test.ts` now say 0102 (review INFO). Comments and documentation only.
+- Why: the migration was renumbered at merge (DL-1325).
+- Alternatives: none.
+- ADR: none · Status: accepted

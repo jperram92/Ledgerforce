@@ -114,7 +114,7 @@ describe('SS-PLAT-281 every function pins search_path; temp shadows do not fool 
         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%'
         ORDER BY 1`,
     );
-    // The audit covers the whole migrated schema (154 functions after 0101), not a sample.
+    // The audit covers the whole migrated schema (154 functions after 0102), not a sample.
     expect(rows.length).toBeGreaterThan(150);
     const unsafe = rows
       .filter((r) => {
