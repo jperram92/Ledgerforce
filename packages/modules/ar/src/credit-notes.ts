@@ -110,6 +110,18 @@ export interface CreditNoteView {
   readonly tax: string;
   readonly gross: string;
   readonly createdBy: string | null;
+  /**
+   * GP-059 Documents (T-0312, DL-1296): the single-supply contract GST attribution this credit
+   * note adjusts — when the credited invoice finalises an attributed accruals contract (GP-045)
+   * and the credit carries GST; null for every other credit note.
+   */
+  readonly contractAttribution: ContractAttribution | null;
+}
+
+/** The contract GST attribution a credit note adjusts (GP-059): reference and YYYY-MM-DD date. */
+export interface ContractAttribution {
+  readonly contractReference: string;
+  readonly attributionDate: string;
 }
 
 async function creditedGross(trx: Trx, companyId: string, invoiceId: string): Promise<string> {
@@ -161,6 +173,9 @@ export async function getCreditNote(
     tax: r.tax_total,
     gross: r.gross_total,
     createdBy: r.created_by,
+    contractAttribution: new Decimal(r.tax_total).isZero()
+      ? null
+      : await finalisedContractAttribution(trx, companyId.toLowerCase(), r.invoice_id),
   };
 }
 
@@ -295,15 +310,16 @@ export async function createCreditNote(trx: Trx, c: CreditNoteInput): Promise<Cr
 }
 
 /**
- * The GST attribution date of the single-supply contract this invoice finalises (GP-045: accruals,
- * an attribution in force — the first one or its renewal), or null for any other invoice,
- * including a GP-022a final invoice, which attributes its GST itself (RQ-0213 Q2).
+ * The GST attribution of the single-supply contract this invoice finalises (GP-045: accruals,
+ * an attribution in force — the first one or its renewal): its reference and date, or null for
+ * any other invoice, including a GP-022a final invoice, which attributes its GST itself
+ * (RQ-0213 Q2). The credit-note journal dates by it (GP-059) and the document names it (T-0312).
  */
 async function finalisedContractAttribution(
   trx: Trx,
   companyId: string,
   invoiceId: string,
-): Promise<string | null> {
+): Promise<ContractAttribution | null> {
   const fz = (
     await sql<{ contract_id: string }>`
       SELECT contract_id::text FROM app.single_supply_finalisation
@@ -311,7 +327,9 @@ async function finalisedContractAttribution(
   ).rows[0];
   if (!fz) return null;
   const k = await singleSupplyContract(trx, companyId, fz.contract_id);
-  return k.gstBasis === 'accrual' && k.attributedTax !== null ? k.attributionDate : null;
+  return k.gstBasis === 'accrual' && k.attributedTax !== null && k.attributionDate
+    ? { contractReference: k.reference, attributionDate: k.attributionDate }
+    : null;
 }
 
 interface ApprovalHeader {
@@ -391,9 +409,9 @@ async function creditNoteJournal(
   // at GP-040a, so the earlier of the two dates counts (GP-059, RQ-0213, DL-1255).
   let attributedOn = h.invoice_entry_date;
   if (!new Decimal(h.tax_total).isZero()) {
-    const contractAttribution = await finalisedContractAttribution(trx, companyId, h.invoice_id);
-    if (contractAttribution && contractAttribution < attributedOn) {
-      attributedOn = contractAttribution;
+    const contract = await finalisedContractAttribution(trx, companyId, h.invoice_id);
+    if (contract && contract.attributionDate < attributedOn) {
+      attributedOn = contract.attributionDate;
     }
   }
   const adj = new Decimal(h.tax_total).isZero()

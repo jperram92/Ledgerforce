@@ -5,7 +5,7 @@ status: answered
 opened: 2026-12-06
 resolved: 2026-12-06
 opened_by: claude
-linked_tasks: [T-0301, T-0283, T-0298, T-0299]
+linked_tasks: [T-0301, T-0283, T-0298, T-0299, T-0312, T-0326]
 linked_adrs: [ADR-0124, ADR-0089, ADR-0125]
 superseded_by:
 ---
@@ -139,3 +139,16 @@ approved under DL-0263: Dr revenue 500.00 GST-ADJ (tax 50.00) / Dr GST collected
 Cr AR 550.00, December 1B +50.00. Cancellation applies DL-1207's zero-GST guard on both branches.
 A mixed-month BAS preparation test pins Q6. ADR-0124's "Bad" bullet is reworded by an amendment
 note. Decisions DL-1255…DL-1258.
+
+## Addendum A1 — source 6 re-check (T-0312, 2026-12-06, DL-1297)
+
+The T-0301 accounting review (finding 7) asked for one comparable-system vendor document to be
+re-checked when access allows (for example SAP S/4HANA's tax reporting date on a credit memo that
+references its billing document). Attempted 2026-12-06T09:50Z from the build session:
+help.sap.com, docs.oracle.com, learn.microsoft.com (Dynamics 365 indirect taxes) and the odoo.com
+documentation were all refused by the session's egress proxy (CONNECT 403, a policy denial, not
+retried); ato.gov.au answered HTTP 403 and legislation.gov.au was refused
+(`.agent/evidence/T-0312/vendor-doc-probe.txt`). **Nothing was read, so source 6 is unchanged:
+it remains prior knowledge, labelled as such, and the conclusion does not rely on it.** The
+re-check stays open for a session with web access (follow-up card T-0326); it changes no code.
+The Findings and Conclusion above are not edited.

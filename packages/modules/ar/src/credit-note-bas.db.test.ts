@@ -15,6 +15,10 @@
  * single supply is dated by the earlier of the invoice entry date and the contract's attribution.
  * T-0312 (DL-1295, review finding 4): a GP-022a final invoice — accruals with its attributing
  * receipt reversed, or the cash basis — attributes its own GST, so its credit keeps GP-005.
+ *
+ * SS-PLAT-272 (T-0312, DL-1296, GP-059 Documents): the credit note names the contract's GST
+ * attribution it adjusts (contract reference and attribution date) when the credited invoice
+ * finalises an attributed accruals contract; every other credit note names none.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -24,7 +28,7 @@ import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/tes
 import { setTaxSettings } from '@ledgerforce/tax';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { approveCreditNote, createCreditNote } from './credit-notes.ts';
+import { approveCreditNote, createCreditNote, getCreditNote } from './credit-notes.ts';
 import { approveInvoice, createDraftInvoice, type DocumentOutbox } from './invoices.ts';
 import { createSingleSupplyContract, recordSingleSupplyReceipt } from './single-supply.ts';
 import { reverseSingleSupplyReceipt } from './single-supply-reversal.ts';
@@ -526,6 +530,94 @@ describe('SS-PLAT-258: a credit note on a single-supply final invoice is dated b
     expect(await coding(same.entryId)).toEqual(GP005_500);
     const later = await creditOn(inv.invoiceId, '2027-09-20');
     expect(await coding(later.entryId)).toEqual(GP005_500);
+  });
+});
+
+describe('SS-PLAT-272: the credit note names the contract GST attribution it adjusts (GP-059 Documents)', () => {
+  const finalise = (contractId: string, invoiceDate: string, key: string) =>
+    f.inTenant((trx) =>
+      finaliseSingleSupply(
+        trx,
+        {
+          companyId: f.companyId,
+          contractId,
+          invoiceDate,
+          lines: [
+            { description: 'Project completed', productProfileId: services, amount: '10000.00' },
+          ],
+          idempotencyKey: key,
+          createdBy: owner,
+        },
+        { outbox },
+      ),
+    );
+  const draftOn = (invoiceId: string, issueDate: string) =>
+    f.inTenant((trx) =>
+      createCreditNote(trx, {
+        companyId: f.companyId,
+        invoiceId,
+        issueDate,
+        reasonCode: 'price_concession',
+        lines: [{ invoiceLineNo: 1, amount: '500.00' }],
+      }),
+    );
+
+  it('SS-PLAT-272 a credit note on the GP-045a final invoice of a contract attributed on 2026-11-10 names the contract and 2026-11-10, as a draft and once posted [T-0312]', async () => {
+    const c = await contract(GP040);
+    const reference = (
+      await f.inTenant((trx) =>
+        sql<{ reference: string }>`
+            SELECT reference FROM app.single_supply_contract WHERE id = ${c}::uuid`.execute(trx),
+      )
+    ).rows[0]?.reference;
+    const inv = await finalise(c, '2026-12-15', 'cnb-doc-final');
+    const draft = await draftOn(inv.invoiceId, '2026-12-20');
+    const expected = { contractReference: reference, attributionDate: '2026-11-10' };
+    expect(draft.contractAttribution).toEqual(expected);
+    const posted = await f.inTenant((trx) =>
+      approveCreditNote(trx, { companyId: f.companyId, creditNoteId: draft.creditNoteId }),
+    );
+    expect(posted.contractAttribution).toEqual(expected);
+    const read = await f.inTenant((trx) => getCreditNote(trx, f.companyId, draft.creditNoteId));
+    expect(read.contractAttribution).toEqual(expected);
+  });
+
+  it('SS-PLAT-272 an ordinary invoice and a GP-022a final invoice (attributing receipt reversed) name no contract attribution [T-0312]', async () => {
+    const ordinary = await creditNote('2026-12-05', '2026-12-20');
+    expect(ordinary.contractAttribution).toBeNull();
+    const c = await f.inTenant((trx) =>
+      createSingleSupplyContract(trx, {
+        companyId: f.companyId,
+        partyId: acme,
+        reference: 'CNB-DOC-REV',
+        contractDate: '2026-11-01',
+        knownNet: '10000.00',
+        confirmedBy: owner,
+        idempotencyKey: 'cnb-doc-rev-contract',
+      }),
+    );
+    const receipt = await f.inTenant((trx) =>
+      recordSingleSupplyReceipt(trx, {
+        companyId: f.companyId,
+        contractId: c.contractId,
+        receiptDate: '2026-11-10',
+        gross: '3300.00',
+        depositTo: { accountId: bank },
+        idempotencyKey: 'cnb-doc-rev-r0',
+      }),
+    );
+    await f.inTenant((trx) =>
+      reverseSingleSupplyReceipt(trx, {
+        companyId: f.companyId,
+        receiptId: receipt.receiptId,
+        reversalDate: '2026-11-20',
+        reason: 'Payment dishonoured',
+        idempotencyKey: 'cnb-doc-rev-reversal',
+        createdBy: owner,
+      }),
+    );
+    const inv = await finalise(c.contractId, '2026-12-15', 'cnb-doc-final-rev');
+    expect((await draftOn(inv.invoiceId, '2026-12-20')).contractAttribution).toBeNull();
   });
 });
 
