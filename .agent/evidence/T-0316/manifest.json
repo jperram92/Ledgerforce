@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0316",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-276",
+      "file": ".agent/evidence/T-0316/20261206-094630-tests-unit.json",
+      "test": "2 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a601d66178b7842f4/infra/test/dependency-advisories.test.ts › seroval as loaded by the web router › SS-PLAT-276 GHSA-9wx9-5pv9-3349: a RegExp source never puts a raw \"<\" into serialized output | /home/user/Ledgerforce/.claude/worktrees/agent-a601d66178b7842f4/infra/test/dependency-advisories.test.ts › seroval as loaded by the web router › SS-PLAT-276 GHSA-f86p-h4j2-7qgj: a typed array's own constructor property is not written as code",
+      "commit": "d6b807265727-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:46:30.775Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-275",
+      "file": ".agent/evidence/T-0316/20261206-094630-tests-unit.json",
+      "test": "4 test(s): packages/modules/email/src/sender-address-advisories.test.ts › SmtpSender recipient parsing (nodemailer addressparser advisories) › SS-PLAT-275 GHSA-8c8m-p3m8-cjg8 (nested comment): RCPT TO goes only to the header's mailbox at victim.example | packages/modules/email/src/sender-address-advisories.test.ts › SmtpSender recipient parsing (nodemailer addressparser advisories) › SS-PLAT-275 GHSA-m943-m63m-w62w (\";\" in a comment inside a group): RCPT TO goes only to the header's mailbox at victim.example | packages/modules/email/src/sender-address-advisories.test.ts › SmtpSender recipient parsing (nodemailer addressparser advisories) › SS-PLAT-275 GHSA-m943-m63m-w62w (\";\" in a quoted display name inside a group): RCPT TO goes only to the header's mailbox at victim.example | packages/modules/email/src/sender-address-advisories.test.ts › SmtpSender recipient parsing (nodemailer addressparser advisories) › SS-PLAT-275 GHSA-85x2-q946-cp5h (\">\" in a quoted local part of an angle-addr): RCPT TO goes only to the header's mailbox at victim.example",
+      "commit": "d6b807265727-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:46:30.775Z",
+      "result": "passed"
+    }
+  ]
+}

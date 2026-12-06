@@ -1,0 +1,105 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a601d66178b7842f4
+
+ ❯ |unit| infra/test/dependency-advisories.test.ts (2 tests | 2 failed) 11ms
+     × SS-PLAT-276 GHSA-9wx9-5pv9-3349: a RegExp source never puts a raw "<" into serialized output 8ms
+     × SS-PLAT-276 GHSA-f86p-h4j2-7qgj: a typed array's own constructor property is not written as code 2ms
+ ❯ |unit| packages/modules/email/src/sender-address-advisories.test.ts (4 tests | 4 failed) 46ms
+     × SS-PLAT-275 GHSA-8c8m-p3m8-cjg8 (nested comment): RCPT TO names only the header's mailbox 24ms
+     × SS-PLAT-275 GHSA-m943-m63m-w62w (";" in a comment inside a group): RCPT TO names only the header's mailbox 6ms
+     × SS-PLAT-275 GHSA-m943-m63m-w62w (";" in a quoted display name inside a group): RCPT TO names only the header's mailbox 4ms
+     × SS-PLAT-275 GHSA-85x2-q946-cp5h (">" in a quoted local part of an angle-addr): RCPT TO names only the header's mailbox 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| infra/test/dependency-advisories.test.ts > seroval as loaded by the web router > SS-PLAT-276 GHSA-9wx9-5pv9-3349: a RegExp source never puts a raw "<" into serialized output
+AssertionError: expected '/<!--<script>alert(1)<\/script>/' not to contain '<'
+
+Expected: "<"
+Received: "/<!--<script>alert(1)<\/script>/"
+
+ ❯ infra/test/dependency-advisories.test.ts:23:21
+     21|   it('SS-PLAT-276 GHSA-9wx9-5pv9-3349: a RegExp source never puts a ra…
+     22|     const out = seroval.serialize(new RegExp('<!--<script>alert(1)</sc…
+     23|     expect(out).not.toContain('<');
+       |                     ^
+     24|   });
+     25|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |unit| infra/test/dependency-advisories.test.ts > seroval as loaded by the web router > SS-PLAT-276 GHSA-f86p-h4j2-7qgj: a typed array's own constructor property is not written as code
+AssertionError: expected 'new globalThis.pwned=1,Uint8Array(((b…' not to contain 'pwned'
+
+- Expected
++ Received
+
+- pwned
++ new globalThis.pwned=1,Uint8Array(((b64) => {
++ 	const decoded = atob(b64);
++ 	const length = decoded.length;
++ 	const arr = new Uint8Array(length);
++ 	for (let i = 0; i < length; i++) arr[i] = decoded.charCodeAt(i);
++ 	return arr.buffer;
++ })("AQI="),0,2)
+
+ ❯ infra/test/dependency-advisories.test.ts:30:21
+     28|     Object.defineProperty(a, 'constructor', { value: { name: 'globalTh…
+     29|     const out = seroval.serialize(a);
+     30|     expect(out).not.toContain('pwned');
+       |                     ^
+     31|     expect(out.startsWith('new Uint8Array(')).toBe(true);
+     32|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |unit| packages/modules/email/src/sender-address-advisories.test.ts > SmtpSender recipient parsing (nodemailer addressparser advisories) > SS-PLAT-275 GHSA-8c8m-p3m8-cjg8 (nested comment): RCPT TO names only the header's mailbox
+ FAIL  |unit| packages/modules/email/src/sender-address-advisories.test.ts > SmtpSender recipient parsing (nodemailer addressparser advisories) > SS-PLAT-275 GHSA-m943-m63m-w62w (";" in a comment inside a group): RCPT TO names only the header's mailbox
+ FAIL  |unit| packages/modules/email/src/sender-address-advisories.test.ts > SmtpSender recipient parsing (nodemailer addressparser advisories) > SS-PLAT-275 GHSA-m943-m63m-w62w (";" in a quoted display name inside a group): RCPT TO names only the header's mailbox
+AssertionError: expected [ 'evil@evil.example' ] to deeply equal [ 'v@victim.example' ]
+
+- Expected
++ Received
+
+  [
+-   "v@victim.example",
++   "evil@evil.example",
+  ]
+
+ ❯ packages/modules/email/src/sender-address-advisories.test.ts:59:27
+     57|       const sent = sink.messages.slice(before);
+     58|       expect(sent).toHaveLength(1);
+     59|       expect(sent[0]?.to).toEqual([c.intended]);
+       |                           ^
+     60|     });
+     61|   }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |unit| packages/modules/email/src/sender-address-advisories.test.ts > SmtpSender recipient parsing (nodemailer addressparser advisories) > SS-PLAT-275 GHSA-85x2-q946-cp5h (">" in a quoted local part of an angle-addr): RCPT TO names only the header's mailbox
+AssertionError: expected [ '"\"a"@evil.example' ] to deeply equal [ '"a@evil.example>"@victim.example' ]
+
+- Expected
++ Received
+
+  [
+-   "\"a@evil.example>\"@victim.example",
++   "\"\\\"a\"@evil.example",
+  ]
+
+ ❯ packages/modules/email/src/sender-address-advisories.test.ts:59:27
+     57|       const sent = sink.messages.slice(before);
+     58|       expect(sent).toHaveLength(1);
+     59|       expect(sent[0]?.to).toEqual([c.intended]);
+       |                           ^
+     60|     });
+     61|   }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  6 failed (6)
+   Start at  09:41:40
+   Duration  381ms (transform 86ms, setup 0ms, import 198ms, tests 57ms, environment 0ms)
+

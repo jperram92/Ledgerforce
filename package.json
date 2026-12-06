@@ -45,8 +45,8 @@
     "overrides": {
       "multer": "2.5.0",
       "jose": "6.2.12",
-      "seroval": "1.6.9",
-      "seroval-plugins": "1.6.9",
+      "seroval": "1.6.12",
+      "seroval-plugins": "1.6.12",
       "ws": "8.23.0",
       "cross-spawn": "7.1.1"
     }
