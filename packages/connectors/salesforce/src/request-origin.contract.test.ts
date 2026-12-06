@@ -4,7 +4,7 @@
  *
  * - `restGet` (polling), `sendCollection` (write-back) and `pubSubMetadata` (Pub/Sub) take a
  *   `TrustedInstanceOrigin`, which only `trustedInstanceOrigin()` (and so `getAccessToken` /
- *   `exchangeJwtAssertion`) produces. A plain string is a compile error (`@ts-expect-error` below:
+ *   `exchangeJwtAssertion`) produces. A plain string is a compile error (`@ts-expect-error` below, DL-1315:
  *   if the brand is ever removed, the directive is unused and `pnpm typecheck` fails).
  * - At run time (a cast, plain JavaScript) they re-check and refuse with `untrusted_instance_url`
  *   before any request leaves.
@@ -149,13 +149,13 @@ afterAll(async () => {
 describe('SS-PLAT-283 the REST request functions take only a checked origin [T-0321]', () => {
   it('SS-PLAT-283 types: a plain string is not a TrustedInstanceOrigin; the token grant, getAccessToken and the view carry one [T-0321]', () => {
     const s = spy();
-    // @ts-expect-error a raw stored URL is refused by the compiler (QuerySession)
+    // @ts-expect-error a raw stored URL is refused by the compiler (QuerySession) (DL-1315)
     const q: QuerySession = { http: s.get, instanceUrl: INSTANCE, accessToken: TOKEN };
-    // @ts-expect-error a raw stored URL is refused by the compiler (RestSession)
+    // @ts-expect-error a raw stored URL is refused by the compiler (RestSession) (DL-1315)
     const r: RestSession = { http: s.patch, instanceUrl: INSTANCE, accessToken: TOKEN };
-    // @ts-expect-error a raw stored URL is refused by the compiler (PubSubAuth)
+    // @ts-expect-error a raw stored URL is refused by the compiler (PubSubAuth) (DL-1315)
     const p: PubSubAuth = { accessToken: TOKEN, instanceUrl: INSTANCE, tenantId: '00DTEST' };
-    // @ts-expect-error a nullable view field must be narrowed before use
+    // @ts-expect-error a nullable view field must be narrowed before use (DL-1315)
     const v: TrustedInstanceOrigin = null as SalesforceConnectionView['instanceUrl'];
     expect([q, r, p, v]).toHaveLength(4);
     expectTypeOf<AccessToken['instanceUrl']>().toEqualTypeOf<TrustedInstanceOrigin>();
