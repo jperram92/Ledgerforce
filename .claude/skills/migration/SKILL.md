@@ -33,6 +33,9 @@ editing a migration file that has already been merged.
    GRANT SELECT, INSERT, UPDATE ON <t> TO lf_app;   -- ledger tables: SELECT, INSERT only
    ```
    and add the table to the cross-tenant test suite.
+   Every function (trigger, helper or SECURITY DEFINER) declares
+   `SET search_path = pg_catalog, pg_temp` (trusted schemas first, `pg_temp` last) and
+   schema-qualifies app objects; `search-path.db.test.ts` fails otherwise (T-0323, RQ-0217).
 4. Types: money `NUMERIC(19,4)`, rates `NUMERIC(18,8)`, ids `uuid` (UUID v7 generated in app),
    timestamps `timestamptz`.
 5. Changing a shape: add the new column/table → backfill in a later migration → mark the old one

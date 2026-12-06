@@ -4,21 +4,28 @@
  * It is honoured only on a route that declares `@SoD(step, subjectFrom, { replayBy: 'stored' })`.
  * This test lists every `@SoD` route of the API and which of them declare it, so a new route (or a
  * new `SubjectFrom` that reports `performedBy`) cannot skip SoD without changing this list.
+ * SS-PLAT-282 (T-0323, T-0315 review INFO-4): the list includes handlers a controller inherits from
+ * a base class, enumerated as Nest's MetadataScanner does when it registers routes.
  */
 import 'reflect-metadata';
+import { Controller, Post } from '@nestjs/common';
 import { METHOD_METADATA } from '@nestjs/common/constants';
+import { MetadataScanner } from '@nestjs/core';
 import { describe, expect, it } from 'vitest';
 import { API_CONTROLLERS } from '../app.ts';
 import { SoD, sodOf } from './sod.decorator.ts';
 
 type Handler = (...args: unknown[]) => unknown;
 
-function sodRoutes(): { route: string; step: string; replayBy: string | undefined }[] {
+function sodRoutes(
+  controllers: readonly (abstract new (...args: never[]) => unknown)[] = API_CONTROLLERS,
+): { route: string; step: string; replayBy: string | undefined }[] {
   const out: { route: string; step: string; replayBy: string | undefined }[] = [];
-  for (const cls of API_CONTROLLERS) {
+  for (const cls of controllers) {
     const proto = cls.prototype as Record<string, unknown>;
-    for (const key of Object.getOwnPropertyNames(proto)) {
-      if (key === 'constructor') continue;
+    // The names Nest itself routes: own and inherited methods along the prototype chain, nearest
+    // definition first (T-0323, T-0315 review INFO-4). proto[key] resolves the same definition.
+    for (const key of new MetadataScanner().getAllMethodNames(proto)) {
       const fn = proto[key] as Handler;
       if (typeof fn !== 'function' || Reflect.getMetadata(METHOD_METADATA, fn) === undefined)
         continue;
@@ -66,6 +73,47 @@ describe('SS-PLAT-270 performedBy is an explicit per-route opt-in [T-0315]', () 
       'PeriodReopenController.request period_reopen_request.request',
       'RemittanceAccountController.approve remittance_change.approve',
       'RemittanceAccountController.request remittance_change.request',
+    ]);
+  });
+
+  it('SS-PLAT-282 an @SoD handler a controller inherits from a base class is listed under the controller [T-0323]', () => {
+    const subject = () => ({ id: 'x' });
+    class BaseBills {
+      @Post(':id/approve')
+      @SoD('bill.approve', subject)
+      approve(): void {}
+
+      @Post(':id/ack')
+      @SoD('security_notice.acknowledge', subject, { replayBy: 'stored' })
+      ack(): void {}
+    }
+    @Controller('inherited-bills')
+    class InheritedBillsController extends BaseBills {}
+    class MiddleBills extends BaseBills {
+      @Post(':id/enter')
+      @SoD('bill.enter', subject)
+      enter(): void {}
+    }
+    @Controller('grand-bills')
+    class GrandBillsController extends MiddleBills {
+      @Post(':id/approve')
+      @SoD('bill.approve', subject)
+      override approve(): void {}
+    }
+    expect(sodRoutes([InheritedBillsController, GrandBillsController])).toEqual([
+      {
+        route: 'GrandBillsController.ack',
+        step: 'security_notice.acknowledge',
+        replayBy: 'stored',
+      },
+      { route: 'GrandBillsController.approve', step: 'bill.approve', replayBy: undefined },
+      { route: 'GrandBillsController.enter', step: 'bill.enter', replayBy: undefined },
+      {
+        route: 'InheritedBillsController.ack',
+        step: 'security_notice.acknowledge',
+        replayBy: 'stored',
+      },
+      { route: 'InheritedBillsController.approve', step: 'bill.approve', replayBy: undefined },
     ]);
   });
 

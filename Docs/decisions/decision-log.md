@@ -6255,3 +6255,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: review INFO-3: a temp view named pg_roles would make the superuser check true; today only the TEMP revoke prevents it.
 - Alternatives: rely on the TEMP revoke alone (rejected: one grant away from bypassing every SoD guard).
 - ADR: ADR-0129 · Status: accepted
+
+### DL-1310 — Pin search_path = pg_catalog, pg_temp on every LedgerForce function (migration 0101)
+- Date: 2026-12-06 · By: claude · Task: T-0323 · Category: security
+- Decision: Migration 0101 pins `search_path` on all 130 functions in `app` and `audit` that ran with the caller's path (90 trigger functions and the SQL/PL/pgSQL helpers behind the SoD, immutability, balance, hash-chain, period and tenant guards), re-creates `app.sod_is_superuser()` with `pg_catalog.pg_roles` and the pinned path (same contract), and appends `pg_temp` to `app.bill_inbox_mailbox_secret_guard()`'s `pg_catalog, app`. The 23 SECURITY DEFINER functions were already pinned.
+- Why: PostgreSQL 16/17 search the session temp schema before `pg_catalog` for relations and types unless `pg_temp` is listed (RQ-0217 S1, S2); with TEMPORARY a temp view `pg_roles` made the superuser check true, back-dated a receipt and let an unknown time zone into `sod_settings` (RED run S9). Today only the TEMP revoke prevents it (T-0315 review INFO-3, DL-1302).
+- Alternatives: qualify only `pg_roles` (rejected: leaves `pg_timezone_names`, type shadowing and the next unqualified reference); pin only the two functions named in the review (rejected: the audit found the same exposure in every SECURITY INVOKER guard; Supabase lints all functions, RQ-0217 S6); leave SQL helpers unpinned to keep inlining (rejected: none is used in an RLS policy; per-call cost is negligible, RQ-0217 Finding 5).
+- ADR: none (hardening within ADR-0026/ADR-0106; no data-model, API or role change) · Status: accepted
+
+### DL-1311 — Catalog-wide search_path test and TEMP-granted attack tests
+- Date: 2026-12-06 · By: claude · Task: T-0323 · Category: security
+- Decision: `packages/db/src/search-path.db.test.ts` asserts that lf_app and lf_backup hold no TEMPORARY privilege and lf_app's `CREATE TEMP VIEW` is refused (SS-PLAT-280), that every function in a non-system schema pins `search_path` with `pg_catalog` first and `pg_temp` last, and — with TEMPORARY granted to lf_app in that throw-away test database only — that shadowing `pg_roles`/`pg_timezone_names` fools neither `sod_is_superuser()`, the 0100 receipt stamping nor the time-zone check, even with `SET search_path = pg_temp, …` (SS-PLAT-281).
+- Why: the review asked for a no-TEMP test; a catalog test stops a future migration adding an unpinned function, and the attack tests prove the second layer independently of the grant.
+- Alternatives: a superuser-created probe role with TEMP (rejected: roles are cluster-wide and shared by parallel test files; a database-scoped grant on a per-file database is isolated); grep migration files (rejected: misses functions re-created later; the catalog is the truth).
+- ADR: none · Status: accepted
+
+### DL-1312 — sod-routes.test.ts enumerates handlers with Nest's MetadataScanner (inherited @SoD)
+- Date: 2026-12-06 · By: claude · Task: T-0323 · Category: security
+- Decision: The SS-PLAT-270 route enumeration uses `MetadataScanner.getAllMethodNames` (the scanner Nest's router uses), so handlers a controller inherits are listed under the controller, nearest override first; a synthetic base/middle/derived case pins this (SS-PLAT-282).
+- Why: T-0315 review INFO-4 — `Object.getOwnPropertyNames(proto)` missed inherited handlers, which Nest does route (RQ-0217 S10).
+- Alternatives: hand-written prototype walk (rejected: could drift from what Nest routes).
+- ADR: none · Status: accepted
+
+### DL-1313 — Rule: every new function pins search_path (packages/db AGENTS.md, migration skill)
+- Date: 2026-12-06 · By: claude · Task: T-0323 · Category: process
+- Decision: `packages/db/AGENTS.md` and `.claude/skills/migration/SKILL.md` require `SET search_path = pg_catalog, pg_temp` (trusted schemas first, `pg_temp` last) on every function, SECURITY DEFINER or not, with app objects schema-qualified; the catalog test enforces it. The mailbox-guard test (SS-PLAT-198) now expects `pg_catalog, app, pg_temp`.
+- Why: makes the 0101 fix permanent (RQ-0217).
+- Alternatives: rule for SECURITY DEFINER only (rejected: the exposed guards are SECURITY INVOKER).
+- ADR: none · Status: accepted
