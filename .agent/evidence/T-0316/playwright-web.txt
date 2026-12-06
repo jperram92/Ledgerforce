@@ -1,0 +1,318 @@
+
+Running 288 tests using 2 workers
+
+[1/288] [chromium] › tests/e2e/web/admin.spec.ts:638:3 › SS-PLAT-78 people and roles › SS-PLAT-78: a disabled person shows when, why and who took over [T-0093]
+[2/288] [chromium] › tests/e2e/web/admin.spec.ts:427:5 › SS-PLAT-78 people and roles › SS-PLAT-78: the Owner sees people with roles and status @ 1440 [T-0093]
+[3/288] [chromium] › tests/e2e/web/admin.spec.ts:653:3 › SS-PLAT-78 people and roles › SS-PLAT-78: a step-up challenge goes to /auth/step-up and returns here [T-0093]
+[4/288] [chromium] › tests/e2e/web/admin.spec.ts:427:5 › SS-PLAT-78 people and roles › SS-PLAT-78: the Owner sees people with roles and status @ 390 [T-0093]
+[5/288] [chromium] › tests/e2e/web/admin.spec.ts:679:5 › SS-PLAT-79 weekly control exceptions › SS-PLAT-79: the Owner reviews and acknowledges the week @ 1440 [T-0093]
+[6/288] [chromium] › tests/e2e/web/admin.spec.ts:452:3 › SS-PLAT-78 people and roles › SS-PLAT-78: the Owner invites someone by keyboard [T-0093]
+[7/288] [chromium] › tests/e2e/web/admin.spec.ts:679:5 › SS-PLAT-79 weekly control exceptions › SS-PLAT-79: the Owner reviews and acknowledges the week @ 390 [T-0093]
+[8/288] [chromium] › tests/e2e/web/admin.spec.ts:495:3 › SS-PLAT-78 people and roles › SS-PLAT-78: an Auditor reads the list but is told who can change it [T-0093]
+[9/288] [chromium] › tests/e2e/web/admin.spec.ts:508:3 › SS-PLAT-78 people and roles › SS-PLAT-78: a clerk without users.read sees the forbidden state [T-0093]
+[10/288] [chromium] › tests/e2e/web/admin.spec.ts:718:3 › SS-PLAT-79 weekly control exceptions › SS-PLAT-79: an Auditor sees whose turn it is, with no button [T-0093]
+[11/288] [chromium] › tests/e2e/web/admin.spec.ts:732:3 › SS-PLAT-79 weekly control exceptions › SS-PLAT-79: an empty week, an error and the forbidden state [T-0093]
+[12/288] [chromium] › tests/e2e/web/admin.spec.ts:526:3 › SS-PLAT-78 people and roles › SS-PLAT-78: loading and error states, with Try again [T-0093]
+[13/288] [chromium] › tests/e2e/web/admin.spec.ts:546:3 › SS-PLAT-78 people and roles › SS-PLAT-78: the Owner tries to give themselves a role and sees the refusal [T-0093]
+[14/288] [chromium] › tests/e2e/web/admin.spec.ts:764:5 › SS-PLAT-80 audit log viewer › SS-PLAT-80: newest entries first, with details @ 1440 [T-0093]
+[15/288] [chromium] › tests/e2e/web/admin.spec.ts:572:3 › SS-PLAT-78 people and roles › SS-PLAT-78: a Finance Admin gives and removes a role, but not the Owner role [T-0093]
+[16/288] [chromium] › tests/e2e/web/admin.spec.ts:764:5 › SS-PLAT-80 audit log viewer › SS-PLAT-80: newest entries first, with details @ 390 [T-0093]
+[17/288] [chromium] › tests/e2e/web/admin.spec.ts:603:5 › SS-PLAT-78 people and roles › SS-PLAT-78: the Owner offboards a leaver with a successor @ 1440 [T-0093]
+[18/288] [chromium] › tests/e2e/web/admin.spec.ts:788:3 › SS-PLAT-80 audit log viewer › SS-PLAT-80: filters live in the address; older entries page by keyset [T-0093]
+[19/288] [chromium] › tests/e2e/web/admin.spec.ts:603:5 › SS-PLAT-78 people and roles › SS-PLAT-78: the Owner offboards a leaver with a successor @ 390 [T-0093]
+[20/288] [chromium] › tests/e2e/web/admin.spec.ts:814:3 › SS-PLAT-80 audit log viewer › SS-PLAT-80: no match, an invalid filter and the forbidden state [T-0093]
+[21/288] [chromium] › tests/e2e/web/bank-preview.spec.ts:285:3 › SS-UC08-08: the journal is shown before a transaction posts @ 1440 [T-0150]
+[22/288] [chromium] › tests/e2e/web/bank-preview.spec.ts:347:1 › SS-UC08-08: a refused journal preview explains why and offers no posting [T-0150]
+[23/288] [chromium] › tests/e2e/web/bank-preview.spec.ts:285:3 › SS-UC08-08: the journal is shown before a transaction posts @ 390 [T-0150]
+[24/288] [chromium] › tests/e2e/web/bank-rec.spec.ts:432:3 › SS-UC08-08: Reconciliation screens @ 1440 [T-0088]
+[25/288] [chromium] › tests/e2e/web/bank-rec.spec.ts:569:1 › T-0088: an AR Clerk is told they cannot see bank reconciliation, and nothing is listed
+[26/288] [chromium] › tests/e2e/web/bank-rec.spec.ts:583:1 › T-0088: an Auditor sees statements, lines and the report but no import or matching actions
+[27/288] [chromium] › tests/e2e/web/bank-suggestion.spec.ts:220:3 › SS-UC08-08: the Accountant accepts a suggested receipt and the line is matched @ 1440 [T-0160]
+[28/288] [chromium] › tests/e2e/web/bank-rec.spec.ts:432:3 › SS-UC08-08: Reconciliation screens @ 390 [T-0088]
+[29/288] [chromium] › tests/e2e/web/bank-suggestion.spec.ts:220:3 › SS-UC08-08: the Accountant accepts a suggested receipt and the line is matched @ 390 [T-0160]
+[30/288] [chromium] › tests/e2e/web/bank-suggestion.spec.ts:268:1 › SS-UC08-08: an Auditor sees the suggestions but no Accept button [T-0160]
+[31/288] [chromium] › tests/e2e/web/bank-rec.spec.ts:539:1 › T-0088: a refused transaction explains why and the line stays unmatched
+[32/288] [chromium] › tests/e2e/web/batch-billing.spec.ts:282:3 › SS-UC02-08: Batch screens show preview and exception list @ 1440 [T-0084]
+[33/288] [chromium] › tests/e2e/web/batch-billing.spec.ts:382:1 › T-0084: someone without ar.read cannot open a batch
+[34/288] [chromium] › tests/e2e/web/batch-billing.spec.ts:390:1 › T-0084: a period that ends before it starts is caught before anything is sent
+[35/288] [chromium] › tests/e2e/web/batch-billing.spec.ts:403:1 › T-0084: an approval the API refuses explains why and leaves the batch as it was
+[36/288] [chromium] › tests/e2e/web/bills-inbox.spec.ts:356:3 › SS-UC05-09: Emailed bill coded into a draft from the inbox @ 1440 [T-0136]
+[37/288] [chromium] › tests/e2e/web/bills-inbox.spec.ts:356:3 › SS-UC05-09: Emailed bill coded into a draft from the inbox @ 390 [T-0136]
+[38/288] [chromium] › tests/e2e/web/batch-billing.spec.ts:282:3 › SS-UC02-08: Batch screens show preview and exception list @ 390 [T-0084]
+[39/288] [chromium] › tests/e2e/web/bills-inbox.spec.ts:441:1 › T-0136: a refused coding explains why and keeps the form
+[40/288] [chromium] › tests/e2e/web/bills-inbox.spec.ts:469:1 › T-0136: an Approver sees the inbox and the PDFs but cannot code a bill
+[41/288] [chromium] › tests/e2e/web/bills-inbox.spec.ts:484:1 › T-0136: a user without ap.read is told so, and nothing is listed
+[42/288] [chromium] › tests/e2e/web/bills.spec.ts:336:3 › SS-UC05-08: Bill entry and approval screens @ 1440 [T-0086]
+[43/288] [chromium] › tests/e2e/web/batch-billing.spec.ts:370:1 › T-0084: someone without ar.batch.run is told who can run a batch, and nothing is sent
+[44/288] [chromium] › tests/e2e/web/bills.spec.ts:493:1 › T-0086: an Approver cannot enter bills and sees the queue word
+[45/288] [chromium] › tests/e2e/web/bills.spec.ts:503:1 › T-0086: a user without ap.read is told so, and nothing is listed
+[46/288] [chromium] › tests/e2e/web/bills.spec.ts:512:1 › T-0086: the entry form says what is missing and sends nothing
+[47/288] [chromium] › tests/e2e/web/bills.spec.ts:336:3 › SS-UC05-08: Bill entry and approval screens @ 390 [T-0086]
+[48/288] [chromium] › tests/e2e/web/close.spec.ts:223:3 › SS-UC10-10: Close checklist screen @ 1440 [T-0090]
+[49/288] [chromium] › tests/e2e/web/close.spec.ts:223:3 › SS-UC10-10: Close checklist screen @ 390 [T-0090]
+[50/288] [chromium] › tests/e2e/web/bills.spec.ts:473:1 › T-0086: whoever entered a bill above the limit sees Approve disabled, with the rule in words
+[51/288] [chromium] › tests/e2e/web/close.spec.ts:261:1 › T-0090: a refused step explains why, naming the unreconciled bank accounts
+[52/288] [chromium] › tests/e2e/web/close.spec.ts:284:1 › T-0090: an Accountant sees the checklist but cannot complete steps
+[53/288] [chromium] › tests/e2e/web/credit-notes.spec.ts:300:3 › SS-UC11-08: Credit note and refund screens @ 1440 [T-0085]
+[54/288] [chromium] › tests/e2e/web/close.spec.ts:294:1 › T-0090: a user without reports.run is told so, and nothing is listed
+[55/288] [chromium] › tests/e2e/web/close.spec.ts:302:1 › T-0090: without a period in the address, the latest period that is not hard-locked is shown
+[56/288] [chromium] › tests/e2e/web/credit-notes.spec.ts:377:1 › T-0085: a credit beyond the invoice is refused with the reason and nothing is drafted
+[57/288] [chromium] › tests/e2e/web/credit-notes.spec.ts:300:3 › SS-UC11-08: Credit note and refund screens @ 390 [T-0085]
+[58/288] [chromium] › tests/e2e/web/credit-notes.spec.ts:398:1 › T-0085: a user without ar.read is told so, and no invoice is shown
+[59/288] [chromium] › tests/e2e/web/gl.spec.ts:481:5 › SS-PLAT-93 chart of accounts › SS-PLAT-93: an Accountant reads the chart by type @ 1440 [T-0082]
+[60/288] [chromium] › tests/e2e/web/credit-notes.spec.ts:358:1 › SS-UC11-08: an Approver opens the draft, sees the journal and posts it [T-0085]
+[61/288] [chromium] › tests/e2e/web/gl.spec.ts:668:5 › SS-PLAT-94 manual journals › SS-PLAT-94: an Approver approves, then the Accountant posts @ 1440 [T-0082]
+[62/288] [chromium] › tests/e2e/web/gl.spec.ts:481:5 › SS-PLAT-93 chart of accounts › SS-PLAT-93: an Accountant reads the chart by type @ 390 [T-0082]
+[63/288] [chromium] › tests/e2e/web/gl.spec.ts:506:3 › SS-PLAT-93 chart of accounts › SS-PLAT-93: loading, error, empty and forbidden states [T-0082]
+[64/288] [chromium] › tests/e2e/web/gl.spec.ts:668:5 › SS-PLAT-94 manual journals › SS-PLAT-94: an Approver approves, then the Accountant posts @ 390 [T-0082]
+[65/288] [chromium] › tests/e2e/web/gl.spec.ts:707:3 › SS-PLAT-94 manual journals › SS-PLAT-94: an Auditor reads but cannot act; loading, empty, error and forbidden [T-0082]
+[66/288] [chromium] › tests/e2e/web/gl.spec.ts:546:3 › SS-PLAT-94 manual journals › T-0090 finding: the "New manual journal" link-button keeps its contrast on hover
+[67/288] [chromium] › tests/e2e/web/gl.spec.ts:561:5 › SS-PLAT-94 manual journals › SS-PLAT-94: the journal list, newest first @ 1440 [T-0082]
+[68/288] [chromium] › tests/e2e/web/gl.spec.ts:561:5 › SS-PLAT-94 manual journals › SS-PLAT-94: the journal list, newest first @ 390 [T-0082]
+[69/288] [chromium] › tests/e2e/web/gl.spec.ts:589:3 › SS-PLAT-94 manual journals › SS-PLAT-94: an Accountant writes a draft by keyboard and sees its journal [T-0082]
+[70/288] [chromium] › tests/e2e/web/gl.spec.ts:753:5 › SS-PLAT-95 show me the journal › SS-PLAT-95: the draft's journal from the engine, before submitting @ 1440 [T-0082]
+[71/288] [chromium] › tests/e2e/web/gl.spec.ts:649:3 › SS-PLAT-94 manual journals › SS-PLAT-94: the draft form at 390, with the problems shown before saving [T-0082]
+[72/288] [chromium] › tests/e2e/web/gl.spec.ts:777:5 › SS-PLAT-95 show me the journal › SS-PLAT-95: a control-account line is refused with the reason @ 1440 [T-0082]
+[73/288] [chromium] › tests/e2e/web/invoice-approve.spec.ts:253:3 › SS-UC01-13: an Approver approves and posts a draft invoice from its screen @ 1440 [T-0132]
+[74/288] [chromium] › tests/e2e/web/gl.spec.ts:753:5 › SS-PLAT-95 show me the journal › SS-PLAT-95: the draft's journal from the engine, before submitting @ 390 [T-0082]
+[75/288] [chromium] › tests/e2e/web/gl.spec.ts:777:5 › SS-PLAT-95 show me the journal › SS-PLAT-95: a control-account line is refused with the reason @ 390 [T-0082]
+[76/288] [chromium] › tests/e2e/web/invoice-approve.spec.ts:253:3 › SS-UC01-13: an Approver approves and posts a draft invoice from its screen @ 390 [T-0132]
+[77/288] [chromium] › tests/e2e/web/gl.spec.ts:799:3 › SS-PLAT-95 show me the journal › SS-PLAT-95: a posted journal shows the entry it posted [T-0082]
+[78/288] [chromium] › tests/e2e/web/invoice-approve.spec.ts:282:1 › SS-UC01-13: without ar.invoice.approve there is no approve action, and the screen says who approves [T-0132]
+[79/288] [chromium] › tests/e2e/web/invoice-approve.spec.ts:299:1 › SS-UC01-13: the draft's creator is told beforehand that someone else must approve it [T-0132]
+[80/288] [chromium] › tests/e2e/web/invoices.spec.ts:253:3 › SS-UC01-10: Invoice detail shows mapped lines and journal preview @ 1440 [T-0083]
+[81/288] [chromium] › tests/e2e/web/invoice-approve.spec.ts:325:1 › SS-UC01-13: refusals from the API are explained in plain words [T-0132]
+[82/288] [chromium] › tests/e2e/web/invoice-approve.spec.ts:374:1 › SS-UC01-13: in small-team mode the only user approves their own draft with a recorded reason [T-0132]
+[83/288] [chromium] › tests/e2e/web/invoices.spec.ts:253:3 › SS-UC01-10: Invoice detail shows mapped lines and journal preview @ 390 [T-0083]
+[84/288] [chromium] › tests/e2e/web/invoices.spec.ts:293:1 › T-0083: a user without ar.read is told so, and nothing is listed
+[85/288] [chromium] › tests/e2e/web/invoices.spec.ts:301:1 › T-0083: a refused preview explains why and posts nothing
+[86/288] [chromium] › tests/e2e/web/opening-balances.spec.ts:356:3 › SS-PLAT-132: Opening balances screen previews the engine's journal, posts it once, and step 9 becomes completable @ 1440 [T-0177]
+[87/288] [chromium] › tests/e2e/web/opening-balances.spec.ts:653:5 › foreign-currency open items [T-0202] › SS-PLAT-164: a USD item shows its currency amount and rate beside its AUD amount, in the preview and once posted; base lines show no rate @ 1440 [T-0202]
+[88/288] [chromium] › tests/e2e/web/opening-balances.spec.ts:653:5 › foreign-currency open items [T-0202] › SS-PLAT-164: a USD item shows its currency amount and rate beside its AUD amount, in the preview and once posted; base lines show no rate @ 390 [T-0202]
+[89/288] [chromium] › tests/e2e/web/opening-balances.spec.ts:356:3 › SS-PLAT-132: Opening balances screen previews the engine's journal, posts it once, and step 9 becomes completable @ 390 [T-0177]
+[90/288] [chromium] › tests/e2e/web/opening-balances.spec.ts:702:3 › foreign-currency open items [T-0202] › SS-PLAT-165: an FX_MISMATCH refusal names the CSV line in plain words, and nothing is posted [T-0202]
+[91/288] [chromium] › tests/e2e/web/opening-balances.spec.ts:422:1 › SS-PLAT-132: a refused file is explained with its line, and nothing is posted [T-0177]
+[92/288] [chromium] › tests/e2e/web/payment-batch-cancel.spec.ts:244:3 › SS-UC06-15 the payment batch screen offers Cancel for an unreleased batch @ 1440 [T-0241]
+[93/288] [chromium] › tests/e2e/web/opening-balances.spec.ts:473:1 › SS-PLAT-132: an Accountant without settings.chart.manage cannot import, and nothing is read [T-0177]
+[94/288] [chromium] › tests/e2e/web/payment-batch-cancel.spec.ts:316:1 › SS-UC06-15 a released batch offers no Cancel; a Finance Admin sees no Cancel [T-0241]
+[95/288] [chromium] › tests/e2e/web/payment-batch-cancel.spec.ts:244:3 › SS-UC06-15 the payment batch screen offers Cancel for an unreleased batch @ 390 [T-0241]
+[96/288] [chromium] › tests/e2e/web/payment-batch-cancel.spec.ts:332:1 › SS-UC06-15 a refusal from the API is explained in place [T-0241]
+[97/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:369:3 › SS-UC06-10 Release screen with step-up prompt @ 1440 [T-0087]
+[98/288] [chromium] › tests/e2e/web/payment-batch-cancel.spec.ts:303:1 › SS-UC06-15 the AP Clerk who built a draft batch cancels it [T-0241]
+[99/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:550:1 › T-0087: an Approver sees the changes but only the Owner verifies them
+[100/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:571:5 › bank file [T-0154] › SS-UC06-11 Bank file download from a released batch @ 1440 [T-0154]
+[101/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:369:3 › SS-UC06-10 Release screen with step-up prompt @ 390 [T-0087]
+[102/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:571:5 › bank file [T-0154] › SS-UC06-11 Bank file download from a released batch @ 390 [T-0154]
+[103/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:599:3 › bank file [T-0154] › T-0154 AC-3: an AP Clerk sees the released batch but no bank-file action
+[104/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:433:1 › T-0087: the person who built the batch is told before trying that someone else releases it
+[105/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:611:3 › bank file [T-0154] › T-0154: before release there is no bank file to download, and the screen says why
+[106/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:444:1 › T-0087: a separation-of-duties refusal from the API is explained in plain words
+[107/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:652:5 › bank file [T-0154] › T-0154 AC-3: a bank-file refusal (the paying account is not set up for bank files) is explained in plain words
+[108/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:462:1 › T-0087: an AP Clerk sees the batch but no release button
+[109/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:652:5 › bank file [T-0154] › T-0154 AC-3: a bank-file refusal (the file cannot be written from the details on file) is explained in plain words
+[110/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:471:1 › T-0087: someone without access to payables is told so, and nothing is listed
+[111/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:652:5 › bank file [T-0154] › T-0154 AC-3: a bank-file refusal (the key service is not available) is explained in plain words
+[112/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:485:3 › SS-UC06-09 Bank-detail change needs a different verifier: verification screen with step-up @ 1440 [T-0087]
+[113/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:652:5 › bank file [T-0154] › T-0154 AC-3: a bank-file refusal (a separation-of-duties rule) is explained in plain words
+[114/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:668:3 › bank file [T-0154] › T-0154: if the API asks for a step-up, the bank file waits for a fresh sign-in and a fresh click
+[115/288] [chromium] › tests/e2e/web/posting-profiles.spec.ts:333:3 › SS-PLAT-134: Posting-profile matrix marks defaults, overrides and gaps, and a filled gap leaves step 7 @ 1440 [T-0188]
+[116/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:485:3 › SS-UC06-09 Bank-detail change needs a different verifier: verification screen with step-up @ 390 [T-0087]
+[117/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:526:1 › T-0087: the Owner who asked for the change is told someone else verifies it
+[118/288] [chromium] › tests/e2e/web/posting-profiles.spec.ts:333:3 › SS-PLAT-134: Posting-profile matrix marks defaults, overrides and gaps, and a filled gap leaves step 7 @ 390 [T-0188]
+[119/288] [chromium] › tests/e2e/web/payment-batch.spec.ts:538:1 › T-0087: a change can be rejected with a reason, without step-up
+[120/288] [chromium] › tests/e2e/web/posting-profiles.spec.ts:431:1 › SS-PLAT-134: an Accountant sees the matrix without actions [T-0188]
+[121/288] [chromium] › tests/e2e/web/posting-profiles.spec.ts:443:1 › SS-PLAT-134: a user without settings.read is told so, and the matrix is not read [T-0188]
+[122/288] [chromium] › tests/e2e/web/posting-profiles.spec.ts:392:1 › SS-PLAT-134: a refused account is explained, and the gap stays [T-0188]
+[123/288] [chromium] › tests/e2e/web/receipts.spec.ts:210:3 › SS-UC03-10: Receipt allocation screen @ 1440 [T-0085]
+[124/288] [chromium] › tests/e2e/web/receipts.spec.ts:262:1 › T-0085: an allocation the ledger refuses explains why and the invoice stays unpaid
+[125/288] [chromium] › tests/e2e/web/receipts.spec.ts:286:1 › T-0085: a user without ar.read is told so, and no receipt is listed
+[126/288] [chromium] › tests/e2e/web/refunds.spec.ts:309:3 › SS-UC11-08: the Clerk requests a refund of the credit, sees GP-006, and an Approver approves it @ 1440 [T-0152]
+[127/288] [chromium] › tests/e2e/web/receipts.spec.ts:210:3 › SS-UC03-10: Receipt allocation screen @ 390 [T-0085]
+[128/288] [chromium] › tests/e2e/web/refunds.spec.ts:464:5 › T-0207 cancel a requested refund from the refund region › SS-UC11-18: the Clerk cancels an approved bank refund no payment batch pays, freeing the credit @ 390 [T-0207]
+[129/288] [chromium] › tests/e2e/web/refunds.spec.ts:309:3 › SS-UC11-08: the Clerk requests a refund of the credit, sees GP-006, and an Approver approves it @ 390 [T-0152]
+[130/288] [chromium] › tests/e2e/web/refunds.spec.ts:497:3 › T-0207 cancel a requested refund from the refund region › SS-UC11-18: an unapproved bank request is withdrawn by the Clerk; an Approver is not offered Cancel [T-0207]
+[131/288] [chromium] › tests/e2e/web/refunds.spec.ts:516:3 › T-0207 cancel a requested refund from the refund region › SS-UC11-19: a bank refund in a draft payment batch names the batch and offers no Cancel [T-0207]
+[132/288] [chromium] › tests/e2e/web/refunds.spec.ts:378:1 › SS-UC11-08 refusal: the person who requested a refund cannot approve it (SOD_REFUND_SELF_APPROVAL) [T-0152]
+[133/288] [chromium] › tests/e2e/web/refunds.spec.ts:398:1 › SS-UC11-08 refusal: more than the customer can have back is refused in place [T-0152]
+[134/288] [chromium] › tests/e2e/web/refunds.spec.ts:547:3 › T-0207 cancel a requested refund from the refund region › SS-UC11-19: a refusal from the API (a batch took it meanwhile) is shown in place [T-0207]
+[135/288] [chromium] › tests/e2e/web/refunds.spec.ts:418:1 › SS-UC11-08 forbidden: a user without the refund permissions sees the credit but can neither request nor approve [T-0152]
+[136/288] [chromium] › tests/e2e/web/refunds.spec.ts:570:3 › T-0207 cancel a requested refund from the refund region › SS-UC11-20: an unapproved Stripe request offers Cancel, checked with Stripe first [T-0207]
+[137/288] [chromium] › tests/e2e/web/refunds.spec.ts:464:5 › T-0207 cancel a requested refund from the refund region › SS-UC11-18: the Clerk cancels an approved bank refund no payment batch pays, freeing the credit @ 1440 [T-0207]
+[138/288] [chromium] › tests/e2e/web/reports.spec.ts:426:3 › SS-PLAT-76: Trial balance screen for a range, totals from the ledger, each account opens its detail @ 1440 [T-0089]
+[139/288] [chromium] › tests/e2e/web/reports.spec.ts:479:3 › SS-PLAT-76: Profit and loss screen groups revenue and expenses with the net profit from the API @ 1440 [T-0089]
+[140/288] [chromium] › tests/e2e/web/reports.spec.ts:563:3 › SS-PLAT-107: Aged receivables screen buckets each customer, totals from the API @ 390 [T-0089]
+[141/288] [chromium] › tests/e2e/web/reports.spec.ts:507:3 › SS-PLAT-76: Balance sheet screen balances, with computed earnings lines marked @ 1440 [T-0089]
+[142/288] [chromium] › tests/e2e/web/reports.spec.ts:587:3 › SS-PLAT-109: Aged payables screen buckets each supplier @ 390 [T-0089]
+[143/288] [chromium] › tests/e2e/web/reports.spec.ts:535:3 › SS-PLAT-108: General ledger detail screen shows opening, lines with running balance and closing @ 1440 [T-0089]
+[144/288] [chromium] › tests/e2e/web/reports.spec.ts:611:1 › T-0089: Download CSV writes the figures the API returned
+[145/288] [chromium] › tests/e2e/web/reports.spec.ts:631:1 › T-0089: changing the dates asks the API again and the URL keeps them
+[146/288] [chromium] › tests/e2e/web/reports.spec.ts:563:3 › SS-PLAT-107: Aged receivables screen buckets each customer, totals from the API @ 1440 [T-0089]
+[147/288] [chromium] › tests/e2e/web/reports.spec.ts:644:1 › T-0089: without dates the reports start at this month and today
+[148/288] [chromium] › tests/e2e/web/reports.spec.ts:656:1 › T-0089: an AP clerk is told who can run the trial balance, and sees no figures
+[149/288] [chromium] › tests/e2e/web/reports.spec.ts:587:3 › SS-PLAT-109: Aged payables screen buckets each supplier @ 1440 [T-0089]
+[150/288] [chromium] › tests/e2e/web/reports.spec.ts:669:1 › T-0089: a refused report says why, and a date with no fiscal year is explained
+[151/288] [chromium] › tests/e2e/web/reports.spec.ts:426:3 › SS-PLAT-76: Trial balance screen for a range, totals from the ledger, each account opens its detail @ 390 [T-0089]
+[152/288] [chromium] › tests/e2e/web/reports.spec.ts:685:1 › T-0089: a period with nothing posted says so instead of an empty table
+[153/288] [chromium] › tests/e2e/web/reports.spec.ts:697:1 › T-0089: the Reports page lists the six reports
+[154/288] [chromium] › tests/e2e/web/security-notices.spec.ts:337:5 › SS-PLAT-161 failed security notices › SS-PLAT-161: the Owner opens the failed notices from Settings @ 1440 [T-0209]
+[155/288] [chromium] › tests/e2e/web/reports.spec.ts:479:3 › SS-PLAT-76: Profit and loss screen groups revenue and expenses with the net profit from the API @ 390 [T-0089]
+[156/288] [chromium] › tests/e2e/web/reports.spec.ts:507:3 › SS-PLAT-76: Balance sheet screen balances, with computed earnings lines marked @ 390 [T-0089]
+[157/288] [chromium] › tests/e2e/web/security-notices.spec.ts:337:5 › SS-PLAT-161 failed security notices › SS-PLAT-161: the Owner opens the failed notices from Settings @ 390 [T-0209]
+[158/288] [chromium] › tests/e2e/web/reports.spec.ts:535:3 › SS-PLAT-108: General ledger detail screen shows opening, lines with running balance and closing @ 390 [T-0089]
+[159/288] [chromium] › tests/e2e/web/security-notices.spec.ts:366:3 › SS-PLAT-161 failed security notices › SS-PLAT-161: a Finance Admin retries one notice now by keyboard [T-0209]
+[160/288] [chromium] › tests/e2e/web/security-notices.spec.ts:558:5 › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 390 [T-0220]
+[161/288] [chromium] › tests/e2e/web/security-notices.spec.ts:399:3 › SS-PLAT-161 failed security notices › SS-PLAT-161: a refused retry is explained next to the list [T-0209]
+[162/288] [chromium] › tests/e2e/web/security-notices.spec.ts:578:3 › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: one failing notice, on another page, for the Auditor, by keyboard [T-0220]
+[163/288] [chromium] › tests/e2e/web/security-notices.spec.ts:416:3 › SS-PLAT-161 failed security notices › SS-PLAT-161: the Auditor sees the list without the retry action [T-0209]
+[164/288] [chromium] › tests/e2e/web/security-notices.spec.ts:600:3 › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: no alert at zero, and none for the Accountant [T-0220]
+[165/288] [chromium] › tests/e2e/web/security-notices.spec.ts:434:3 › SS-PLAT-161 failed security notices › SS-PLAT-161: an Accountant is refused; empty and error states [T-0209]
+[166/288] [chromium] › tests/e2e/web/security-notices.spec.ts:627:5 › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 1440 [T-0289]
+[167/288] [chromium] › tests/e2e/web/security-notices.spec.ts:467:5 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 1440 [T-0219]
+[168/288] [chromium] › tests/e2e/web/security-notices.spec.ts:627:5 › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: the Owner follows the alert and records how a change was confirmed @ 390 [T-0289]
+[169/288] [chromium] › tests/e2e/web/security-notices.spec.ts:467:5 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the Owner sees notices that had nobody to go to, with where to act @ 390 [T-0219]
+[170/288] [chromium] › tests/e2e/web/security-notices.spec.ts:676:3 › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: only unacknowledged notices; the Auditor sees the record without the action [T-0289]
+[171/288] [chromium] › tests/e2e/web/security-notices.spec.ts:513:3 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: with nothing failing, the Auditor still sees the notices not sent; the Accountant sees neither [T-0219]
+[172/288] [chromium] › tests/e2e/web/security-notices.spec.ts:708:3 › SS-PLAT-250 confirming notices not sent, and the alert for both counts › SS-PLAT-250: a short note and a refusal are explained in words [T-0289]
+[173/288] [chromium] › tests/e2e/web/security-notices.spec.ts:534:3 › SS-PLAT-243 notices not sent: no address on record › SS-PLAT-243: the notices not sent fail to load on their own; the failed list stays [T-0219]
+[174/288] [chromium] › tests/e2e/web/security-notices.spec.ts:558:5 › SS-PLAT-245 failing notices are noticed outside Settings › SS-PLAT-245: the Owner sees the alert on the timeline and follows it to the list @ 1440 [T-0220]
+[175/288] [chromium] › tests/e2e/web/security-notices.spec.ts:745:3 › SS-PLAT-254 the requester of a change and small-team exceptions (security review 1) › SS-PLAT-254: a numbered note is caught; the requester is refused, then records a small-team exception [T-0289]
+[176/288] [chromium] › tests/e2e/web/settings-approvals.spec.ts:244:3 › SS-PLAT-131: Approval amounts: the Owner follows step 10's link, changes the journal amount with a reason and saves @ 1440 [T-0186]
+[177/288] [chromium] › tests/e2e/web/security-notices.spec.ts:796:5 › SS-PLAT-262 the Salesforce link points only at a Salesforce host (T-0300 m-4) › SS-PLAT-262: an address on file outside Salesforce is words, not a link @ 1440 [T-0300]
+[178/288] [chromium] › tests/e2e/web/settings-approvals.spec.ts:244:3 › SS-PLAT-131: Approval amounts: the Owner follows step 10's link, changes the journal amount with a reason and saves @ 390 [T-0186]
+[179/288] [chromium] › tests/e2e/web/security-notices.spec.ts:796:5 › SS-PLAT-262 the Salesforce link points only at a Salesforce host (T-0300 m-4) › SS-PLAT-262: an address on file outside Salesforce is words, not a link @ 390 [T-0300]
+[180/288] [chromium] › tests/e2e/web/security-notices.spec.ts:838:3 › SS-PLAT-264 the note check catches split numbers and lets dates through (T-0304 LOW-2) › SS-PLAT-264: a number split by dots is caught before sending; a note with an ISO date is recorded [T-0304]
+[181/288] [chromium] › tests/e2e/web/settings-approvals.spec.ts:303:1 › SS-PLAT-131: Approval amounts refusals are said in plain words; a repeat says nothing changed [T-0186]
+[182/288] [chromium] › tests/e2e/web/settings-approvals.spec.ts:342:1 › SS-PLAT-131: a Finance Admin sees the approval amounts read-only [T-0186]
+[183/288] [chromium] › tests/e2e/web/settings-bank-accounts-edit.spec.ts:251:3 › SS-PLAT-153: the Finance Admin sets the payroll account's ABA details, then archives the operating account after a confirmation @ 1440 [T-0193]
+[184/288] [chromium] › tests/e2e/web/settings-approvals.spec.ts:359:1 › SS-PLAT-131: without settings.read, Approval amounts is forbidden [T-0186]
+[185/288] [chromium] › tests/e2e/web/settings-bank-accounts-edit.spec.ts:384:1 › SS-PLAT-153: refusals are said in plain words and nothing changes [T-0193]
+[186/288] [chromium] › tests/e2e/web/settings-bank-accounts-edit.spec.ts:422:1 › SS-PLAT-153: an Accountant sees no way to change or archive an account [T-0193]
+[187/288] [chromium] › tests/e2e/web/settings-bank-accounts-edit.spec.ts:251:3 › SS-PLAT-153: the Finance Admin sets the payroll account's ABA details, then archives the operating account after a confirmation @ 390 [T-0193]
+[188/288] [chromium] › tests/e2e/web/settings-bank-accounts.spec.ts:296:3 › SS-PLAT-130: the Finance Admin follows step 4's link, adds the operating account with its ABA details and sees it masked @ 1440 [T-0185]
+[189/288] [chromium] › tests/e2e/web/settings-bank-accounts.spec.ts:296:3 › SS-PLAT-130: the Finance Admin follows step 4's link, adds the operating account with its ABA details and sees it masked @ 390 [T-0185]
+[190/288] [chromium] › tests/e2e/web/settings-bank-accounts-edit.spec.ts:348:1 › SS-PLAT-153: changing or archiving asks for a fresh sign-in first; "Keep it" archives nothing [T-0193]
+[191/288] [chromium] › tests/e2e/web/settings-bank-accounts.spec.ts:417:1 › SS-PLAT-130: without a key service the screen says numbers cannot be stored and offers no form [T-0185]
+[192/288] [chromium] › tests/e2e/web/settings-bank-accounts.spec.ts:358:1 › SS-PLAT-130: adding asks for a fresh sign-in first, and keeps nothing typed while away [T-0185]
+[193/288] [chromium] › tests/e2e/web/settings-bank-accounts.spec.ts:430:1 › SS-PLAT-130: an Accountant sees the bank accounts read-only, masked [T-0185]
+[194/288] [chromium] › tests/e2e/web/settings-bank-accounts.spec.ts:384:1 › SS-PLAT-130: refusals are said in plain words and nothing is added [T-0185]
+[195/288] [chromium] › tests/e2e/web/settings-bank-accounts.spec.ts:450:1 › SS-PLAT-130: without settings.read, Bank accounts is forbidden [T-0185]
+[196/288] [chromium] › tests/e2e/web/settings-bank-accounts.spec.ts:461:1 › SS-PLAT-130: Bank accounts is listed on the Settings page [T-0185]
+[197/288] [chromium] › tests/e2e/web/settings-billing-branding.spec.ts:275:3 › SS-PLAT-171: the Finance Admin sets the accent colour and uploads, replaces and removes the invoice logo @ 1440 [T-0195]
+[198/288] [chromium] › tests/e2e/web/settings-billing-branding.spec.ts:365:3 › SS-PLAT-172: the Finance Admin chooses the Stripe payout bank account, fees account and supplier @ 390 [T-0195]
+[199/288] [chromium] › tests/e2e/web/settings-billing-branding.spec.ts:429:1 › SS-PLAT-173: an Accountant sees the logo, accent colour and payout settings read-only [T-0195]
+[200/288] [chromium] › tests/e2e/web/settings-billing-branding.spec.ts:365:3 › SS-PLAT-172: the Finance Admin chooses the Stripe payout bank account, fees account and supplier @ 1440 [T-0195]
+[201/288] [chromium] › tests/e2e/web/settings-billing-branding.spec.ts:459:1 › SS-PLAT-173: without settings.read neither the settings nor the logo are read [T-0195]
+[202/288] [chromium] › tests/e2e/web/settings-billing-branding.spec.ts:275:3 › SS-PLAT-171: the Finance Admin sets the accent colour and uploads, replaces and removes the invoice logo @ 390 [T-0195]
+[203/288] [chromium] › tests/e2e/web/settings-billing.spec.ts:337:3 › SS-PLAT-131: Numbering and billing: the Finance Admin follows step 8's link and sets up numbers, formats, invoices and Stripe @ 1440 [T-0186]
+[204/288] [chromium] › tests/e2e/web/settings-billing.spec.ts:479:1 › SS-PLAT-131: an Accountant sees Numbering and billing read-only [T-0186]
+[205/288] [chromium] › tests/e2e/web/settings-billing.spec.ts:337:3 › SS-PLAT-131: Numbering and billing: the Finance Admin follows step 8's link and sets up numbers, formats, invoices and Stripe @ 390 [T-0186]
+[206/288] [chromium] › tests/e2e/web/settings-billing.spec.ts:519:1 › SS-PLAT-131: without settings.read, Numbering and billing is forbidden [T-0186]
+[207/288] [chromium] › tests/e2e/web/settings-billing.spec.ts:530:1 › SS-PLAT-131: Numbering and billing and Approval amounts are listed on the Settings page [T-0186]
+[208/288] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:301:3 › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 1440 [T-0237]
+[209/288] [chromium] › tests/e2e/web/settings-billing.spec.ts:432:1 › SS-PLAT-131: Numbering and billing refusals are said in plain words, and incomplete forms send nothing [T-0186]
+[210/288] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:378:3 › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 390 [T-0237]
+[211/288] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:378:3 › SS-PLAT-209: a Finance Admin connects Microsoft 365, sees a refused grant and reconnects; a declined consent is explained @ 1440 [T-0237]
+[212/288] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:431:3 › SS-PLAT-209: an Accountant sees the bills mailbox read-only with the address masked @ 390 [T-0237]
+[213/288] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:431:3 › SS-PLAT-209: an Accountant sees the bills mailbox read-only with the address masked @ 1440 [T-0237]
+[214/288] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:460:5 › T-0251 poll status host_not_allowed › SS-PLAT-219: a mailbox whose saved address the poller refused explains what is allowed @ 1440 [T-0251]
+[215/288] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:301:3 › SS-PLAT-209: a Finance Admin creates and replaces the inbound address, saves a password mailbox and tests it @ 390 [T-0237]
+[216/288] [chromium] › tests/e2e/web/settings-bills-mailbox.spec.ts:460:5 › T-0251 poll status host_not_allowed › SS-PLAT-219: a mailbox whose saved address the poller refused explains what is allowed @ 390 [T-0251]
+[217/288] [chromium] › tests/e2e/web/settings-company-tax.spec.ts:318:3 › SS-PLAT-129: Company details: the Finance Admin follows step 1's link, saves the details and adds the first financial year @ 1440 [T-0176]
+[218/288] [chromium] › tests/e2e/web/settings-company-tax.spec.ts:509:1 › SS-PLAT-129: an Accountant sees Company details read-only [T-0176]
+[219/288] [chromium] › tests/e2e/web/settings-company-tax.spec.ts:533:1 › SS-PLAT-129: an Accountant sees Tax settings read-only [T-0176]
+[220/288] [chromium] › tests/e2e/web/settings-company-tax.spec.ts:380:3 › SS-PLAT-129: Tax settings: the Finance Admin follows step 3's link, chooses the GST basis and BAS frequency and adds the standard codes @ 1440 [T-0176]
+[221/288] [chromium] › tests/e2e/web/settings-company-tax.spec.ts:550:1 › SS-PLAT-129: without settings.read, Company details is forbidden [T-0176]
+[222/288] [chromium] › tests/e2e/web/settings-company-tax.spec.ts:561:1 › SS-PLAT-129: without settings.read, Tax settings is forbidden [T-0176]
+[223/288] [chromium] › tests/e2e/web/settings-company-tax.spec.ts:570:1 › SS-PLAT-129: both screens are listed on the Settings page [T-0176]
+[224/288] [chromium] › tests/e2e/web/settings-company-tax.spec.ts:318:3 › SS-PLAT-129: Company details: the Finance Admin follows step 1's link, saves the details and adds the first financial year @ 390 [T-0176]
+[225/288] [chromium] › tests/e2e/web/settings-remittance.spec.ts:398:3 › SS-PLAT-149: the Finance Admin asks for the remittance account and cannot approve it; the Owner approves it after a fresh sign-in @ 1440 [T-0183]
+[226/288] [chromium] › tests/e2e/web/settings-company-tax.spec.ts:380:3 › SS-PLAT-129: Tax settings: the Finance Admin follows step 3's link, chooses the GST basis and BAS frequency and adds the standard codes @ 390 [T-0176]
+[227/288] [chromium] › tests/e2e/web/settings-company-tax.spec.ts:440:1 › SS-PLAT-129: Company details refusals are said in plain words: ABN check, locked base currency, overlapping year [T-0176]
+[228/288] [chromium] › tests/e2e/web/settings-remittance.spec.ts:398:3 › SS-PLAT-149: the Finance Admin asks for the remittance account and cannot approve it; the Owner approves it after a fresh sign-in @ 390 [T-0183]
+[229/288] [chromium] › tests/e2e/web/settings-company-tax.spec.ts:478:1 › SS-PLAT-129: Tax settings refusal is said in plain words and nothing is saved [T-0176]
+[230/288] [chromium] › tests/e2e/web/settings-remittance.spec.ts:610:1 › SS-PLAT-149: when the API does not allow the self-approval, the requester is told why in plain words [T-0183]
+[231/288] [chromium] › tests/e2e/web/settings-remittance.spec.ts:510:1 › SS-PLAT-149: a rejection needs a reason; the account in force stays [T-0183]
+[232/288] [chromium] › tests/e2e/web/settings-remittance.spec.ts:554:1 › SS-PLAT-149: in small-team mode the requester may approve their own change with a reason; refusals are in plain words [T-0183]
+[233/288] [chromium] › tests/e2e/web/setup-wizard.spec.ts:244:3 › SS-PLAT-127: Setup wizard screen walks a fresh AU company through all ten steps @ 1440 [T-0091]
+[234/288] [chromium] › tests/e2e/web/setup-wizard.spec.ts:244:3 › SS-PLAT-127: Setup wizard screen walks a fresh AU company through all ten steps @ 390 [T-0091]
+[235/288] [chromium] › tests/e2e/web/setup-wizard.spec.ts:310:1 › SS-PLAT-127: what is missing is listed in plain words, and Complete waits until nothing is [T-0091]
+[236/288] [chromium] › tests/e2e/web/setup-wizard.spec.ts:347:1 › T-0091: a refused step explains why: STEP_INVALID lists what is missing, STEP_LOCKED says which step comes first
+[237/288] [chromium] › tests/e2e/web/setup-wizard.spec.ts:378:1 › SS-PLAT-128: step 9 is declared "no history" with a reason, which is shown afterwards [T-0091]
+  1) [chromium] › tests/e2e/web/settings-remittance.spec.ts:610:1 › SS-PLAT-149: when the API does not allow the self-approval, the requester is told why in plain words [T-0183] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.fill: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('region', { name: 'Waiting for approval' }).getByLabel('Why you are approving your own change')
+
+
+      628 |   f.smallTeam = false;
+      629 |   const waiting = region(page, 'Waiting for approval');
+    > 630 |   await waiting.getByLabel('Why you are approving your own change').fill('Only one of us');
+          |                                                                     ^
+      631 |   await waiting.getByRole('button', { name: 'Approve my own change' }).click();
+      632 |   await expect(page.getByRole('alert')).toContainText(
+      633 |     'You asked for this change, so you can’t approve it as well',
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a601d66178b7842f4/tests/e2e/web/settings-remittance.spec.ts:630:69
+
+    Error Context: test-results/web-settings-remittance-SS-b8db2--why-in-plain-words-T-0183--chromium/error-context.md
+
+    Error Context: test-results/web-settings-remittance-SS-b8db2--why-in-plain-words-T-0183--chromium/error-context.md
+
+
+[238/288] [chromium] › tests/e2e/web/settings-remittance.spec.ts:639:1 › SS-PLAT-149: an Accountant sees the remittance account and a pending change read-only, masked [T-0183]
+[239/288] [chromium] › tests/e2e/web/setup-wizard.spec.ts:419:1 › SS-PLAT-128: with an opening balance posted, step 9 refuses "no history" in plain words [T-0091]
+[240/288] [chromium] › tests/e2e/web/settings-remittance.spec.ts:668:1 › SS-PLAT-149: without settings.read, the remittance account is forbidden [T-0183]
+[241/288] [chromium] › tests/e2e/web/setup-wizard.spec.ts:442:1 › T-0091: an Accountant sees the steps but cannot complete them
+[242/288] [chromium] › tests/e2e/web/settings-remittance.spec.ts:679:1 › SS-PLAT-149: the remittance account is listed on the Settings page [T-0183]
+[243/288] [chromium] › tests/e2e/web/shell.spec.ts:145:3 › SS-PLAT-52 sign-in and session handling › SS-PLAT-52: a visitor without a session signs in through the tenant login URL [T-0081]
+[244/288] [chromium] › tests/e2e/web/setup-wizard.spec.ts:455:1 › T-0091: a user without settings.read is told so, and no steps are listed
+[245/288] [chromium] › tests/e2e/web/setup-wizard.spec.ts:466:1 › T-0091: the wizard is listed on the Settings page
+[246/288] [chromium] › tests/e2e/web/shell.spec.ts:238:7 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: shell home @ 390 light [T-0081]
+[247/288] [chromium] › tests/e2e/web/shell.spec.ts:179:5 › SS-PLAT-52 sign-in and session handling › SS-PLAT-52: sign-in page @ 390 light [T-0081]
+[248/288] [chromium] › tests/e2e/web/shell.spec.ts:179:5 › SS-PLAT-52 sign-in and session handling › SS-PLAT-52: sign-in page @ 390 dark [T-0081]
+[249/288] [chromium] › tests/e2e/web/shell.spec.ts:238:7 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: shell home @ 390 dark [T-0081]
+[250/288] [chromium] › tests/e2e/web/shell.spec.ts:191:3 › SS-PLAT-52 sign-in and session handling › SS-PLAT-52: sign-out from the user menu by keyboard ends the session [T-0081]
+[251/288] [chromium] › tests/e2e/web/shell.spec.ts:263:3 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: every section renders its empty state and becomes current [T-0081]
+[252/288] [chromium] › tests/e2e/web/shell.spec.ts:217:3 › SS-PLAT-52 sign-in and session handling › SS-PLAT-52: a failing session check shows an error with Retry, not a loop [T-0081]
+[253/288] [chromium] › tests/e2e/web/shell.spec.ts:238:7 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: shell home @ 1440 light [T-0081]
+[254/288] [chromium] › tests/e2e/web/shell.spec.ts:238:7 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: shell home @ 1440 dark [T-0081]
+[255/288] [chromium] › tests/e2e/web/shell.spec.ts:298:3 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: keyboard path: skip link, navigation and focus on the new heading [T-0081]
+[256/288] [chromium] › tests/e2e/web/step-up-rotation.spec.ts:262:1 › SS-PLAT-141 Step-up rotates the session: the release screen stays put and the retried release succeeds with the new cookie [T-0192]
+[257/288] [chromium] › tests/e2e/web/shell.spec.ts:327:3 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: an unknown path shows not-found inside the shell [T-0081]
+[258/288] [chromium] › tests/e2e/web/shell.spec.ts:342:3 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: user menu at 390 dark stays inside the screen [T-0081]
+[259/288] [chromium] › tests/e2e/web/step-up-rotation.spec.ts:304:1 › SS-PLAT-141 Step-up rotates the session: the typed verification note survives and the retried verify succeeds [T-0192]
+[260/288] [chromium] › tests/e2e/web/stripe-refund-check-resend.spec.ts:321:3 › SS-UC11-14: an Approver checks an expired Stripe refund with Stripe and sees that nothing moved money, with the failed refund ids @ 1440 [T-0208]
+[261/288] [chromium] › tests/e2e/web/stripe-refund-check-resend.spec.ts:388:3 › SS-UC11-15: one Approver asks to send it again with a reason; the same person cannot confirm; another person confirms behind the step-up and it is sent @ 1440 [T-0208]
+[262/288] [chromium] › tests/e2e/web/stripe-refund-check-resend.spec.ts:321:3 › SS-UC11-14: an Approver checks an expired Stripe refund with Stripe and sees that nothing moved money, with the failed refund ids @ 390 [T-0208]
+[263/288] [chromium] › tests/e2e/web/stripe-refund-check-resend.spec.ts:343:1 › SS-UC11-14: a check that finds the refund at Stripe records it; the region shows it refunded [T-0208]
+[264/288] [chromium] › tests/e2e/web/stripe-refund-check-resend.spec.ts:365:1 › SS-UC11-14: when a resend is not possible the check says why, and lists Stripe refunds of cancelled refunds; an AR Clerk is not offered the check [T-0208]
+[265/288] [chromium] › tests/e2e/web/stripe-refund-check-resend.spec.ts:388:3 › SS-UC11-15: one Approver asks to send it again with a reason; the same person cannot confirm; another person confirms behind the step-up and it is sent @ 390 [T-0208]
+[266/288] [chromium] › tests/e2e/web/stripe-refunds.spec.ts:308:3 › SS-UC11-09: a Stripe refund is approved after a fresh sign-in step and the result is shown @ 1440 [T-0172]
+[267/288] [chromium] › tests/e2e/web/stripe-refund-check-resend.spec.ts:447:1 › SS-UC11-15: while their resend waits, the person who asked is offered neither the confirm nor the check, and nothing is sent [T-0208]
+[268/288] [chromium] › tests/e2e/web/stripe-refund-check-resend.spec.ts:474:1 › SS-UC11-16: a waiting resend shows who asked, when and why, to everyone who can read the refund [T-0208]
+[269/288] [chromium] › tests/e2e/web/stripe-refunds.spec.ts:308:3 › SS-UC11-09: a Stripe refund is approved after a fresh sign-in step and the result is shown @ 390 [T-0172]
+[270/288] [chromium] › tests/e2e/web/stripe-refunds.spec.ts:396:5 › T-0190 cancel › SS-UC11-11: a Stripe refund Stripe refused is cancelled by the clerk and its credit is free again @ 1440 [T-0190]
+[271/288] [chromium] › tests/e2e/web/stripe-refunds.spec.ts:346:1 › SS-UC11-10: a Stripe send that did not finish at approval says it is retried automatically [T-0172]
+[272/288] [chromium] › tests/e2e/web/stripe-refunds.spec.ts:396:5 › T-0190 cancel › SS-UC11-11: a Stripe refund Stripe refused is cancelled by the clerk and its credit is free again @ 390 [T-0190]
+[273/288] [chromium] › tests/e2e/web/stripe-refunds.spec.ts:368:1 › SS-UC11-10: a refund Stripe took but the books could not record says the money has left and is not posted [T-0172]
+[274/288] [chromium] › tests/e2e/web/sync-issues.spec.ts:418:5 › SS-PLAT-97 sync issues inbox › SS-PLAT-97: an Accountant opens the inbox from Settings @ 1440 [T-0092]
+[275/288] [chromium] › tests/e2e/web/stripe-refunds.spec.ts:434:3 › T-0190 cancel › SS-UC11-11: a refund Stripe took (sent, not posted) offers no Cancel, even to the clerk [T-0190]
+[276/288] [chromium] › tests/e2e/web/sync-issues.spec.ts:418:5 › SS-PLAT-97 sync issues inbox › SS-PLAT-97: an Accountant opens the inbox from Settings @ 390 [T-0092]
+[277/288] [chromium] › tests/e2e/web/stripe-refunds.spec.ts:454:3 › T-0190 cancel › SS-UC11-11: a Stripe refund past its 23-hour window says so (not "Stripe refused") and offers Cancel; a cancel the API refuses as SEND_NOT_FINISHED shows why [T-0190]
+[278/288] [chromium] › tests/e2e/web/sync-issues.spec.ts:453:3 › SS-PLAT-97 sync issues inbox › SS-PLAT-97: filter by status and page through all issues [T-0092]
+[279/288] [chromium] › tests/e2e/web/sync-issues.spec.ts:591:5 › SS-PLAT-99 retry and ignore › SS-PLAT-99: the Owner retries after confirming @ 1440 [T-0092]
+[280/288] [chromium] › tests/e2e/web/sync-issues.spec.ts:489:3 › SS-PLAT-97 sync issues inbox › SS-PLAT-97: loading, empty, error with Try again, and forbidden [T-0092]
+[281/288] [chromium] › tests/e2e/web/sync-issues.spec.ts:591:5 › SS-PLAT-99 retry and ignore › SS-PLAT-99: the Owner retries after confirming @ 390 [T-0092]
+[282/288] [chromium] › tests/e2e/web/sync-issues.spec.ts:625:3 › SS-PLAT-99 retry and ignore › SS-PLAT-99: an Accountant ignores with a note, by keyboard; Cancel sends nothing [T-0092]
+[283/288] [chromium] › tests/e2e/web/sync-issues.spec.ts:535:5 › SS-PLAT-98 one sync issue › SS-PLAT-98: error in plain words, payload reference and attempts @ 1440 [T-0092]
+[284/288] [chromium] › tests/e2e/web/sync-issues.spec.ts:667:5 › SS-PLAT-99 retry and ignore › SS-PLAT-99: an Auditor sees the actions disabled with the reason @ 1440 [T-0092]
+[285/288] [chromium] › tests/e2e/web/sync-issues.spec.ts:535:5 › SS-PLAT-98 one sync issue › SS-PLAT-98: error in plain words, payload reference and attempts @ 390 [T-0092]
+[286/288] [chromium] › tests/e2e/web/sync-issues.spec.ts:667:5 › SS-PLAT-99 retry and ignore › SS-PLAT-99: an Auditor sees the actions disabled with the reason @ 390 [T-0092]
+[287/288] [chromium] › tests/e2e/web/sync-issues.spec.ts:567:3 › SS-PLAT-98 one sync issue › SS-PLAT-98: a refused record names the Salesforce code; an unknown id is not found [T-0092]
+[288/288] [chromium] › tests/e2e/web/sync-issues.spec.ts:689:3 › SS-PLAT-99 retry and ignore › SS-PLAT-99: status decides the actions; refusals in plain words; step-up [T-0092]
+  1 failed
+    [chromium] › tests/e2e/web/settings-remittance.spec.ts:610:1 › SS-PLAT-149: when the API does not allow the self-approval, the requester is told why in plain words [T-0183] 
+  287 passed (10.9m)
+exit=1
