@@ -1,0 +1,18 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a84cf361c7b3b9585
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36555
+[31m[Nest] 14837  - [39m12/06/2026, 9:49:02 AM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39mError: SoD: subject type bill has no create step for a reported creator
+    at historyOf [90m(/home/user/Ledgerforce/.claude/worktrees/agent-a84cf361c7b3b9585/[39mapps/api/src/sod/sod.service.ts:67:11[90m)[39m
+[90m    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)[39m
+    at checkSod [90m(/home/user/Ledgerforce/.claude/worktrees/agent-a84cf361c7b3b9585/[39mapps/api/src/sod/sod.service.ts:186:19[90m)[39m
+    at TenantInterceptor.authorize [90m(/home/user/Ledgerforce/.claude/worktrees/agent-a84cf361c7b3b9585/[39mapps/api/src/tenancy/tenant.interceptor.ts:258:20[90m)[39m
+    at [90m/home/user/Ledgerforce/.claude/worktrees/agent-a84cf361c7b3b9585/[39mapps/api/src/tenancy/tenant.interceptor.ts:148:68
+    at async [90mfile:///home/user/Ledgerforce/.claude/worktrees/agent-a84cf361c7b3b9585/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/kysely.js:690:32
+    at async DefaultConnectionProvider.provideConnection [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-a84cf361c7b3b9585/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/driver/default-connection-provider.js:10:20[90m)[39m
+
+ Test Files  1 passed (1)
+      Tests  30 passed (30)
+   Start at  09:48:51
+   Duration  11.51s (transform 5.37s, setup 0ms, import 7.88s, tests 2.30s, environment 0ms)
+

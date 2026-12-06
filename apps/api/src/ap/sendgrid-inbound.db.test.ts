@@ -8,7 +8,8 @@
  * the inbound domain routes; none resolvable answers 406 without tenant detail (SS-PLAT-240). The
  * Mailgun route's upload bounds and rate class apply; the receipt table is tenant-isolated and
  * write-once (SS-PLAT-241); a receipt links its inbox item once, enforced by the database
- * (SS-PLAT-261, T-0300 m-1, migration 0097). Real PostgreSQL as lf_app; recorded fixtures only, a P-256 key pair
+ * (SS-PLAT-261, T-0300 m-1, migration 0097); a receipt is inserted unlinked and stamped by the
+ * database clock (SS-PLAT-269, T-0315 INFO-C, migration 0100). Real PostgreSQL as lf_app; recorded fixtures only, a P-256 key pair
  * generated per run.
  */
 import 'reflect-metadata';
@@ -619,5 +620,61 @@ describe('SS-PLAT-261 a delivery receipt links its inbox item once (T-0300 m-1, 
     );
     expect(kept.inbox_item_id).toBe(first.id);
     expect(Buffer.from(kept.replay_sha256).equals(Buffer.alloc(32, 0x61))).toBe(true);
+  });
+});
+
+describe('SS-PLAT-269 a delivery receipt is inserted unlinked, at the database time (T-0315 INFO-C)', () => {
+  it('SS-PLAT-269 an insert that carries a link is refused for lf_app and a superuser; the received time is the database clock [T-0315]', async () => {
+    const item = await f.inTenant((trx) =>
+      ingestBillEmail(trx, { companyId: f.companyId, raw: variant('269a') }),
+    );
+    const linked = f.inTenant((trx) =>
+      trx
+        .insertInto('app.inbound_delivery_receipt')
+        .values({
+          company_id: f.companyId,
+          provider: 'sendgrid',
+          replay_sha256: Buffer.alloc(32, 0x69),
+          inbox_item_id: item.id,
+        })
+        .execute(),
+    );
+    await expect(linked).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'inbound_delivery_receipt_unlinked_insert',
+    });
+    await expect(
+      f.admin.query(
+        `INSERT INTO app.inbound_delivery_receipt (tenant_id, company_id, provider, replay_sha256, inbox_item_id)
+         VALUES ($1, $2, 'sendgrid', $3, $4)`,
+        [f.tenantId, f.companyId, Buffer.alloc(32, 0x6a), item.id],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+
+    // A forged received_at from lf_app is replaced by the database clock.
+    const clockMs = async (): Promise<number> =>
+      (
+        await f.admin.query<{ t: number }>(
+          'SELECT floor(extract(epoch FROM clock_timestamp()) * 1000)::float8 AS t',
+        )
+      ).rows.map((r) => r.t)[0] ?? Number.NaN;
+    const before = await clockMs();
+    const forged = await f.inTenant((trx) =>
+      trx
+        .insertInto('app.inbound_delivery_receipt')
+        .values({
+          company_id: f.companyId,
+          provider: 'sendgrid',
+          replay_sha256: Buffer.alloc(32, 0x6b),
+          received_at: new Date('2001-02-03T04:05:06Z'),
+        })
+        .returning(['received_at', 'inbox_item_id'])
+        .executeTakeFirstOrThrow(),
+    );
+    const after = await clockMs();
+    expect(forged.inbox_item_id).toBeNull();
+    expect(new Date(forged.received_at).getTime()).toBeGreaterThanOrEqual(before);
+    expect(new Date(forged.received_at).getTime()).toBeLessThanOrEqual(after + 1);
+    // The ingest path (insert unlinked, then link once) still works: covered by SS-PLAT-238.
   });
 });

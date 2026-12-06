@@ -1,0 +1,44 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a84cf361c7b3b9585
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37407
+ ❯ |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts (15 tests | 2 failed | 13 skipped) 1157ms
+     × SS-PLAT-268 every removed range, digit form and group separator gives the same answer in PostgreSQL and TypeScript [T-0315] 13ms
+     × SS-PLAT-268 the guard refuses the review strings; prose with commas and list markers is accepted [T-0315] 41ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts > SS-PLAT-268: format characters, group separators and digit forms, in the module and the database (T-0315) > SS-PLAT-268 every removed range, digit form and group separator gives the same answer in PostgreSQL and TypeScript [T-0315]
+TypeError: NOTE_REMOVED_RANGES is not iterable
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:535:28
+    533|   it('SS-PLAT-268 every removed range, digit form and group separator …
+    534|     const notes: [string, boolean][] = [];
+    535|     for (const [lo, hi] of NOTE_REMOVED_RANGES) {
+       |                            ^
+    536|       const [a, b] = [String.fromCodePoint(lo), String.fromCodePoint(h…
+    537|       notes.push([`12${a}34${b}56`, true], [`ab${a}cd${b}ef 12345`, fa…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts > SS-PLAT-268: format characters, group separators and digit forms, in the module and the database (T-0315) > SS-PLAT-268 the guard refuses the review strings; prose with commas and list markers is accepted [T-0315]
+AssertionError: Called Jo, account 12‎3456 is theirs.: expected 'accepted' to be 'NOTE_HAS_NUMBER' // Object.is equality
+
+Expected: "NOTE_HAS_NUMBER"
+Received: "accepted"
+
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:563:61
+    561|       'Called Jo, account ①②③④⑤⑥⑦⑧ is theirs.',
+    562|     ]) {
+    563|       expect(await refusal(ack(notice, owner, note)), note).toBe('NOTE…
+       |                                                             ^
+    564|       await expect(
+    565|         f.inTenant((trx) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 13 skipped (15)
+   Start at  09:45:15
+   Duration  3.02s (transform 628ms, setup 0ms, import 884ms, tests 1.16s, environment 0ms)
+

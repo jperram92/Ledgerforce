@@ -1,0 +1,204 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0315",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-264",
+      "file": ".agent/evidence/T-0315/20261206-095728-tests-unit.json",
+      "test": "4 test(s): packages/shared/src/guards/note-number.test.ts › SS-PLAT-264 the note number filter [T-0304] › SS-PLAT-264 refuses the bypasses found by re-review 2 and keeps refusing the old cases [T-0304] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-264 the note number filter [T-0304] › SS-PLAT-264 accepts dates (ISO and day/month/year), times and short numbers [T-0304] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-264 the note number filter [T-0304] › SS-PLAT-264 the shared case list agrees with the function (the db parity test uses it) [T-0304] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-264 the note number filter [T-0304] › SS-PLAT-264 the digit table holds every Unicode decimal digit this runtime knows [T-0304]",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:28.945Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-268",
+      "file": ".agent/evidence/T-0315/20261206-095728-tests-unit.json",
+      "test": "5 test(s): packages/shared/src/guards/note-number.test.ts › SS-PLAT-268 the note filter removes format characters and folds separators and digit forms [T-0315] › SS-PLAT-268 refuses each bypass string of the review (LOW-A) [T-0315] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-268 the note filter removes format characters and folds separators and digit forms [T-0315] › SS-PLAT-268 every Unicode format character (Cf), default-ignorable code point and enclosing mark this runtime knows is removed [T-0315] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-268 the note filter removes format characters and folds separators and digit forms [T-0315] › SS-PLAT-268 every superscript, subscript, circled or parenthesised digit form folds to its digits [T-0315] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-268 the note filter removes format characters and folds separators and digit forms [T-0315] › SS-PLAT-268 group separators join digits only directly between two digits [T-0315] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-268 the note filter removes format characters and folds separators and digit forms [T-0315] › SS-PLAT-268 the folding tables do not overlap [T-0315]",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:28.945Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-248",
+      "file": ".agent/evidence/T-0315/20261206-095731-tests-db.json",
+      "test": "11 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 before any acknowledgement: three unacknowledged, two failed, nothing on the list [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 the Owner acknowledges with who, when and how; the list carries it; the count drops [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 a replay adds nothing; a different second acknowledgement is refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 a short note, a failed notice, an unknown notice and an Accountant are refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 the database refuses a direct insert by someone without the role, and forces the time [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-254 the requester is refused, also in small-team mode without a recorded exception [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-254 in small-team mode, with the exception recorded first, it is accepted and on the weekly review [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-255 a revoked Finance Admin role and a disabled user are refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-255 a note with an account or phone number (6 or more digits) is refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 acknowledgements are never updated or deleted [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 another tenant sees, counts and acknowledges nothing of this tenant [T-0289]",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:31.241Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-254",
+      "file": ".agent/evidence/T-0315/20261206-095731-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-254 the requester is refused, also in small-team mode without a recorded exception [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-254 in small-team mode, with the exception recorded first, it is accepted and on the weekly review [T-0289]",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:31.241Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-255",
+      "file": ".agent/evidence/T-0315/20261206-095731-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-255 a revoked Finance Admin role and a disabled user are refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-255 a note with an account or phone number (6 or more digits) is refused [T-0289]",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:31.241Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-264",
+      "file": ".agent/evidence/T-0315/20261206-095731-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-264: the note filter of re-review 2, in the module and the database (T-0304) › SS-PLAT-264 app.note_holds_number and the shared function agree on every case [T-0304] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-264: the note filter of re-review 2, in the module and the database (T-0304) › SS-PLAT-264 split and non-ASCII numbers are refused by the module and the guard; a note with an ISO date is accepted [T-0304]",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:31.241Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-268",
+      "file": ".agent/evidence/T-0315/20261206-095731-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-268: format characters, group separators and digit forms, in the module and the database (T-0315) › SS-PLAT-268 every removed range, digit form and group separator gives the same answer in PostgreSQL and TypeScript [T-0315] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-268: format characters, group separators and digit forms, in the module and the database (T-0315) › SS-PLAT-268 the guard refuses the review strings; prose with commas and list markers is accepted [T-0315]",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:31.241Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-238",
+      "file": ".agent/evidence/T-0315/20261206-095737-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing › SS-PLAT-238 the recorded supplier email lands in the addressed company with its PDF; the receipt is recorded | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing › SS-PLAT-238 the identical request again (a retry after a lost answer) answers duplicate and stores nothing | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing › SS-PLAT-238 the same message re-signed later answers duplicate and adds no item",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:37.101Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-239",
+      "file": ".agent/evidence/T-0315/20261206-095737-tests-api-db.json",
+      "test": "9 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 no signature headers answer 401 missing_signature | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a forged signature, a key that is not configured or a tampered body answers 401 bad_signature | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a correctly signed but stale or future timestamp (outside ±300 s) answers 401 stale_timestamp | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 the signature is checked before the form: signed garbage is 400, unsigned garbage 401 | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 the unsigned Content-Type cannot pick another boundary than the signed body has | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a Parse setting without send_raw (no email field), or no envelope, answers 406 misconfigured_route | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a malformed envelope answers 400; a JSON or urlencoded body 415; over 26 MiB 413 | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 without a public key the route answers 503 and stores nothing | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a captured request replayed later parses and stores nothing (duplicate), and is stale once the window is over",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:37.101Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-240",
+      "file": ".agent/evidence/T-0315/20261206-095737-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant › SS-PLAT-240 one message to two companies in two tenants and an outside address: one item in each, the outside ignored | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant › SS-PLAT-240 unknown, superseded, foreign-domain or malformed recipients all answer the same 406 | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant › SS-PLAT-240 answers never contain keys, tokens, tenant or company ids",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:37.101Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-241",
+      "file": ".agent/evidence/T-0315/20261206-095737-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 the route counts against the inbound_email rate class (429 once spent) | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 a second upload while one is in flight answers 503 + Retry-After unread; the first still lands | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 a body not sent within the timeout answers 408; refusals close the connection | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 lf_app may insert receipts and link an item only; the receipt key is unique across tenants",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:37.101Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-261",
+      "file": ".agent/evidence/T-0315/20261206-095737-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-261 a delivery receipt links its inbox item once (T-0300 m-1, DL-1212) › SS-PLAT-261 lf_app links an unlinked receipt once; re-pointing, unlinking or a second link is refused [T-0300]",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:37.101Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-269",
+      "file": ".agent/evidence/T-0315/20261206-095737-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-269 a delivery receipt is inserted unlinked, at the database time (T-0315 INFO-C) › SS-PLAT-269 an insert that carries a link is refused for lf_app and a superuser; the received time is the database clock [T-0315]",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:37.101Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC05-05",
+      "file": ".agent/evidence/T-0315/20261206-095737-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/sod/sod.db.test.ts › SS-UC05-05: SoD: clerk cannot approve own bill above $1,000 › a $2,750 bill entered by user A: user A approving it is denied with SOD_BILL_SELF_APPROVAL and audited | apps/api/src/sod/sod.db.test.ts › SS-UC05-05: SoD: clerk cannot approve own bill above $1,000 › another approver may approve it; the step is recorded and the mutation audited | apps/api/src/sod/sod.db.test.ts › SS-UC05-05: SoD: clerk cannot approve own bill above $1,000 › a $1,000.00 bill (not above the threshold) may be self-approved | apps/api/src/sod/sod.db.test.ts › SS-UC05-05: SoD: clerk cannot approve own bill above $1,000 › the threshold is a tenant setting: raised to $5,000 by the Owner, the $2,750 self-approval is allowed; restored, it is denied",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:37.101Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-02",
+      "file": ".agent/evidence/T-0315/20261206-095737-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/sod/sod.db.test.ts › SS-UC06-02: Creator cannot release own batch › the batch created by user A: user A releasing it is denied with SOD_BATCH_SELF_RELEASE | apps/api/src/sod/sod.db.test.ts › SS-UC06-02: Creator cannot release own batch › the Owner is bound too (§6.4: cannot release a batch they created) | apps/api/src/sod/sod.db.test.ts › SS-UC06-02: Creator cannot release own batch › a different releaser may release; above $10,000 the same releaser cannot release twice",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:37.101Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-06",
+      "file": ".agent/evidence/T-0315/20261206-095737-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/sod/sod.db.test.ts › SS-UC11-06: Clerk cannot approve own credit note above threshold › a credit note above the threshold created by the AR Clerk: the same Clerk approving it is denied | apps/api/src/sod/sod.db.test.ts › SS-UC11-06: Clerk cannot approve own credit note above threshold › at or below the threshold the Clerk may approve their own; above it another approver may",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:37.101Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC05-06",
+      "file": ".agent/evidence/T-0315/20261206-095737-tests-api-db.json",
+      "test": "6 test(s): apps/api/src/sod/sod.db.test.ts › SS-UC05-06: Small-team mode records a visible exception › small-team mode and a single user: approving their own bill without an exception is denied, exception required | apps/api/src/sod/sod.db.test.ts › SS-UC05-06: Small-team mode records a visible exception › with a recorded exception the approval succeeds and the exception is written with it | apps/api/src/sod/sod.db.test.ts › SS-UC05-06: Small-team mode records a visible exception › with an external reviewer (another active user) the exception names them; the actor cannot name themself | apps/api/src/sod/sod.db.test.ts › SS-UC05-06: Small-team mode records a visible exception › the exceptions appear on the weekly review report until the Owner acknowledges the week | apps/api/src/sod/sod.db.test.ts › SS-UC05-06: Small-team mode records a visible exception › SS-PLAT-150 acknowledging a week needs an Idempotency-Key; without one nothing is written; with one 201 new, 200 already acknowledged [T-0196] | apps/api/src/sod/sod.db.test.ts › SS-UC05-06: Small-team mode records a visible exception › small-team mode does not except a conflict another eligible person could resolve",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:37.101Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-150",
+      "file": ".agent/evidence/T-0315/20261206-095737-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/sod/sod.db.test.ts › SS-UC05-06: Small-team mode records a visible exception › SS-PLAT-150 acknowledging a week needs an Idempotency-Key; without one nothing is written; with one 201 new, 200 already acknowledged [T-0196]",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:37.101Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-63",
+      "file": ".agent/evidence/T-0315/20261206-095737-tests-api-db.json",
+      "test": "8 test(s): apps/api/src/sod/sod.db.test.ts › SS-PLAT-63: SoD runs after MFA, permission and step-up, fails closed and is managed by the Owner › permission first: a user without the permission gets forbidden, not sod_violation | apps/api/src/sod/sod.db.test.ts › SS-PLAT-63: SoD runs after MFA, permission and step-up, fails closed and is managed by the Owner › MFA first: a finance role without MFA gets mfa_required, not sod_violation | apps/api/src/sod/sod.db.test.ts › SS-PLAT-63: SoD runs after MFA, permission and step-up, fails closed and is managed by the Owner › step-up first: a stale authentication gets step_up_required before SoD is evaluated | apps/api/src/sod/sod.db.test.ts › SS-PLAT-63: SoD runs after MFA, permission and step-up, fails closed and is managed by the Owner › a route declaring @SoD without a permission is refused (fail closed) | apps/api/src/sod/sod.db.test.ts › SS-PLAT-63: SoD runs after MFA, permission and step-up, fails closed and is managed by the Owner › a subject without an id is refused as a bad request, and nothing is recorded | apps/api/src/sod/sod.db.test.ts › SS-PLAT-63: SoD runs after MFA, permission and step-up, fails closed and is managed by the Owner › settings: only the Owner changes them (settings.sod.manage); reads need settings.read; invalid values refused | apps/api/src/sod/sod.db.test.ts › SS-PLAT-63: SoD runs after MFA, permission and step-up, fails closed and is managed by the Owner › SS-PLAT-131 settings: a change needs an Idempotency-Key; without one nothing is written [T-0186] | apps/api/src/sod/sod.db.test.ts › SS-PLAT-63: SoD runs after MFA, permission and step-up, fails closed and is managed by the Owner › the weekly report needs audit_log.read and a Monday; acknowledging needs settings.sod.manage",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:37.101Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-131",
+      "file": ".agent/evidence/T-0315/20261206-095737-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/sod/sod.db.test.ts › SS-PLAT-63: SoD runs after MFA, permission and step-up, fails closed and is managed by the Owner › SS-PLAT-131 settings: a change needs an Idempotency-Key; without one nothing is written [T-0186]",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:37.101Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-270",
+      "file": ".agent/evidence/T-0315/20261206-095737-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/sod/sod.db.test.ts › SS-PLAT-270 performedBy is honoured only on a route that declares replayBy (T-0315 INFO-D) › SS-PLAT-270 a subject naming the actor as performedBy on a route without the option is still checked: 403, nothing recorded [T-0315] | apps/api/src/sod/sod.db.test.ts › SS-PLAT-270 performedBy is honoured only on a route that declares replayBy (T-0315 INFO-D) › SS-PLAT-270 the same subject on a route declaring replayBy stored is a replay: not checked, not recorded [T-0315]",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:37.101Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-270",
+      "file": ".agent/evidence/T-0315/20261206-095747-tests-api-unit.json",
+      "test": "3 test(s): apps/api/src/sod/sod-routes.test.ts › SS-PLAT-270 performedBy is an explicit per-route opt-in [T-0315] › SS-PLAT-270 only the security-notice acknowledgement declares replayBy stored [T-0315] | apps/api/src/sod/sod-routes.test.ts › SS-PLAT-270 performedBy is an explicit per-route opt-in [T-0315] › SS-PLAT-270 every other SoD route is listed and declares no replay [T-0315] | apps/api/src/sod/sod-routes.test.ts › SS-PLAT-270 performedBy is an explicit per-route opt-in [T-0315] › SS-PLAT-270 the decorator accepts only the stored replay [T-0315]",
+      "commit": "b42fe3e9c8e0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:57:47.912Z",
+      "result": "passed"
+    }
+  ]
+}
