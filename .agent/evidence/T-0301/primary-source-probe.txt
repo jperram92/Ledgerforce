@@ -1,0 +1,5 @@
+T-0301 primary-source probe (RQ-0213 source 7)
+2026-12-06T03:08:45Z
+curl https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/completing-your-bas-for-gst/making-adjustments-on-your-activity-statements/how-to-make-adjustments -> HTTP 403
+curl https://www.legislation.gov.au/C2004A00446/latest/text -> HTTP 000 (egress proxy refused the connection: connect_rejected, HTTP 403)
+Conclusion: primary law unreadable from this environment; nothing in RQ-0213 claims primary text.

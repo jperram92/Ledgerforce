@@ -14,12 +14,12 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | Status | Cards |
 |---|---:|
 | blocked | 7 |
-| done | 3 |
+| done | 4 |
 | in_progress | 2 |
 | review | 146 |
-| todo | 30 |
-| verifying | 42 |
-| **total** | **230** |
+| todo | 32 |
+| verifying | 43 |
+| **total** | **234** |
 
 | Phase | Cards |
 |---|---:|
@@ -320,7 +320,7 @@ graph LR
 | [T-0292](T-0292.md) | AR: single-supply variation follow-ups from the T-0232 accounting review — narrow the ordering refusals, measure change GST as a difference | MVP | todo | T-0232 | UC-04, UC-11 | 0 |
 | [T-0293](T-0293.md) | AR/tax: issue adjustment notes as numbered documents and flag decreases over $75 without a note in BAS preparation | MVP | todo | T-0232, T-0218 | UC-04, UC-11 | 0 |
 | [T-0300](T-0300.md) | Security follow-ups from the round-16 review: link-once receipt trigger, one inbound limits source, token test for the attention count, Salesforce link host allowlist | MVP | todo | T-0223, T-0219, T-0220 | UC-05, UC-06 | 0 |
-| [T-0301](T-0301.md) | Tax/AR: T-0283 accounting-review fixes — credit note on a single-supply final invoice dated by contract attribution (GP-058e), zero-GST guard on cancellation, mixed-month BAS test | MVP | todo | T-0283 | UC-04, UC-11 | 0 |
+| [T-0301](T-0301.md) | Tax/AR: T-0283 accounting-review fixes — credit note on a single-supply final invoice dated by contract attribution (GP-058e), zero-GST guard on cancellation, mixed-month BAS test | MVP | todo | verifying | UC-04, UC-11 | 0 |
 | [T-0304](T-0304.md) | Security notices: acknowledgement follow-ups from re-review 2 — no second SoD exception on a replay, note-filter separators and Unicode digits, case-insensitive notice id | MVP | todo | T-0289 | UC-06 | 0 |
 | [T-0305](T-0305.md) | Backup: explain the intermittent PGDMP needle found in an encrypted backup (restore-drill SS-PLAT-176, CI job 142516377038) | MVP | todo | — | — | 0 |
 | [T-0306](T-0306.md) | Images: web image OpenSSL High CVEs with no Alpine fix (nginx links libssl3) | MVP | todo | — | — | 0 |

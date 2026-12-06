@@ -1,0 +1,11 @@
+T-0301 AC-3 mixed-month BAS preparation (characterisation test + mutation RED), 2026-12-06T03:12:07Z
+command: VITEST_MAX_WORKERS=1 pnpm exec vitest run --project db packages/modules/tax/src/credit-note-bas-preparation.db.test.ts -> exit 0 (unmodified code), then exit 1 with the presentation move removed
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+--- mutation run (bas-presentation.ts line 98, the 1A→1B move, commented out; restored with git checkout afterwards) -> exit 1
+     × SS-PLAT-260 raw G1 −220.00 / 1A −20.00 / 1B 20.00 present as G1 0.00, G18 220.00, 1B 40.00; 1A − 1B is −40.00 raw and presented [T-0301] 11ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { G1: '0.0000', G2: '0.0000', …(12) } to deeply equal { G1: '0.0000', G2: '0.0000', …(12) }
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+Note: AC-3 pins existing behaviour the review confirmed by construction (finding 5), so it passes on unchanged production code (6/6). Per tdd-cycle step 3 it was investigated: a mutation that drops the 1A->1B presentation move makes it fail on the presented labels, so the test is not vacuous. bas-presentation.ts was restored (git checkout of the uncommitted mutation only).

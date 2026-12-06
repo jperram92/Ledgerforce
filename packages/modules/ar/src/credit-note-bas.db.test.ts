@@ -9,6 +9,9 @@
  * Tax settings (inside the fixture's FY2027): accruals monthly ato_adjustment from 2026-07-01;
  * accruals monthly net from 2027-02-01; cash monthly ato_adjustment from 2027-03-01; accruals
  * quarterly (kept ato_adjustment) from 2027-04-01.
+ *
+ * SS-PLAT-258 (T-0301, RQ-0213, GP-059): a credit note on the final invoice of an attributed
+ * single supply is dated by the earlier of the invoice entry date and the contract's attribution.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -73,7 +76,7 @@ const linesOf = (entryId: string) =>
 
 /**
  * The entry equals the golden table line for line — account, amounts, party — and, for GP-058,
- * every tax code including the GST collected line's; for an Approved GST table the base lines
+ * every tax code including the GST collected line's (GP-059 too); for an Approved GST table the base lines
  * carry GST and the GST collected line is uncoded (the code's GP-005 shape).
  */
 async function expectGolden(entryId: string | null, id: string) {
@@ -81,7 +84,8 @@ async function expectGolden(entryId: string | null, id: string) {
   const t = golden(id);
   const rows = await linesOf(entryId ?? '');
   expect(rows, id).toHaveLength(t.lines.length);
-  const gp058 = id.startsWith('GP-058');
+  // GP-058 and GP-059 (T-0301) state the GST collected line's code (GST-ADJ).
+  const gp058 = id.startsWith('GP-058') || id === 'GP-059';
   t.lines.forEach((g, i) => {
     const r = rows[i];
     const at = `${id} line ${String(i + 1)} (${g.binding})`;
@@ -389,4 +393,116 @@ describe('SS-PLAT-252: later-period adjustments post GP-058 under credit_note_ba
       'GP-057a',
     );
   });
+});
+
+describe('SS-PLAT-258: a credit note on a single-supply final invoice is dated by the contract attribution', () => {
+  async function finalInvoice(contractId: string, invoiceDate: string, key: string) {
+    return f.inTenant((trx) =>
+      finaliseSingleSupply(
+        trx,
+        {
+          companyId: f.companyId,
+          contractId,
+          invoiceDate,
+          lines: [
+            { description: 'Project completed', productProfileId: services, amount: '10000.00' },
+          ],
+          idempotencyKey: key,
+          createdBy: owner,
+        },
+        { outbox },
+      ),
+    );
+  }
+  const creditOn = (invoiceId: string, issueDate: string) =>
+    f.inTenant(async (trx) => {
+      const d = await createCreditNote(trx, {
+        companyId: f.companyId,
+        invoiceId,
+        issueDate,
+        reasonCode: 'price_concession',
+        lines: [{ invoiceLineNo: 1, amount: '500.00' }],
+      });
+      return approveCreditNote(trx, { companyId: f.companyId, creditNoteId: d.creditNoteId });
+    });
+
+  it('SS-PLAT-258 GST attributed in November, final invoice 15 Dec, credit note 20 Dec posts GP-059 (revenue and GST collected GST-ADJ, 1B) [T-0301]', async () => {
+    const c = await contract(GP040);
+    const inv = await finalInvoice(c, '2026-12-15', 'cnb-final-credit');
+    await expectGolden(inv.entryId, 'GP-045a');
+    const cn = await creditOn(inv.invoiceId, '2026-12-20');
+    await expectGolden(cn.entryId, 'GP-059');
+  });
+
+  it('SS-PLAT-258 a quarterly lodger whose attribution, final invoice and credit note share a quarter keeps the GP-005 coding [T-0301]', async () => {
+    const c = await contract(
+      [
+        ['2027-04-10', '3300.00'],
+        ['2027-04-25', '3300.00'],
+      ],
+      '2027-04-01',
+    );
+    const inv = await finalInvoice(c, '2027-05-15', 'cnb-final-credit-q');
+    const cn = await creditOn(inv.invoiceId, '2027-05-20');
+    const rows = await linesOf(cn.entryId ?? '');
+    expect(rows.map((r) => [r.debit, r.credit, r.tax_code])).toEqual([
+      ['500.0000', '0.0000', 'GST'],
+      ['50.0000', '0.0000', null],
+      ['0.0000', '550.0000', null],
+    ]);
+  });
+});
+
+describe('SS-PLAT-259: a cancellation whose GST rounds to 0.00 keeps the taxable coding (DL-1207)', () => {
+  async function tinyContract(key: string) {
+    const c = await f.inTenant((trx) =>
+      createSingleSupplyContract(trx, {
+        companyId: f.companyId,
+        partyId: acme,
+        reference: `CNB-TINY-${key}`,
+        contractDate: '2026-11-01',
+        knownNet: '0.04',
+        confirmedBy: owner,
+        idempotencyKey: `cnb-tiny-${key}`,
+      }),
+    );
+    await f.inTenant((trx) =>
+      recordSingleSupplyReceipt(trx, {
+        companyId: f.companyId,
+        contractId: c.contractId,
+        receiptDate: '2026-11-10',
+        gross: '0.02',
+        depositTo: { accountId: bank },
+        idempotencyKey: `cnb-tiny-${key}-r0`,
+      }),
+    );
+    return c.contractId;
+  }
+  const cancel = (contractId: string, refund: 'agreed' | 'undecided', key: string) =>
+    f.inTenant((trx) =>
+      cancelSingleSupply(trx, {
+        companyId: f.companyId,
+        contractId,
+        cancelDate: '2026-12-05',
+        refund,
+        reason: 'Project cancelled',
+        idempotencyKey: key,
+        createdBy: owner,
+      }),
+    );
+
+  for (const refund of ['agreed', 'undecided'] as const) {
+    it(`SS-PLAT-259 a few-cent contract cancelled in a later month (refund ${refund}) codes its base line GST with tax 0.00, never GST-ADJ [T-0301]`, async () => {
+      const c = await tinyContract(refund);
+      const cancelled = await cancel(c, refund, `cnb-tiny-cancel-${refund}`);
+      const rows = await linesOf(cancelled.entryId ?? '');
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows[0]).toMatchObject({
+        code: codeOf['system:CUSTOMER_PREPAYMENTS'],
+        tax_code: 'GST',
+        tax_amount: '0.0000',
+      });
+      expect(rows.map((r) => r.tax_code)).not.toContain('GST-ADJ');
+    });
+  }
 });

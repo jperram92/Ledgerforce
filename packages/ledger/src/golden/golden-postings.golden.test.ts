@@ -50,6 +50,7 @@ const ALL = [
   'GP-053',
   'GP-057',
   'GP-058',
+  'GP-059',
 ];
 
 /** Source types named by Approved entries that the engine does not accept yet (emptied in T-0116). */
@@ -78,7 +79,7 @@ describe('SS-PLAT-12: Every Approved golden posting is reproduced exactly — pa
   it('runs on Approved entries only and refuses a file that still has Draft entries', () => {
     const ids = new Set(approvedTables(entries).map((t) => t.entryId));
     for (const id of Object.keys(SUPERSEDED)) expect(ids.has(id), id).toBe(false);
-    expect(ids.size).toBe(39); // 30 base entries + GP-037 (T-0080) + GP-039 (T-0166) + GP-040, GP-044, GP-045 (T-0168) + GP-043 (T-0126) + GP-053 (T-0229) + GP-057 (T-0232) + GP-058 (T-0283); GP-038, GP-041 and GP-042 are superseded
+    expect(ids.size).toBe(40); // 30 base entries + GP-037 (T-0080) + GP-039 (T-0166) + GP-040, GP-044, GP-045 (T-0168) + GP-043 (T-0126) + GP-053 (T-0229) + GP-057 (T-0232) + GP-058 (T-0283) + GP-059 (T-0301); GP-038, GP-041 and GP-042 are superseded
     const draft = parsePostings(
       '## GP-900 — x\n\n- **Status: Draft** · Source type: `manual_journal`\n\n' +
         '| # | Account | Ref | Debit | Credit | Tax code | Party |\n|---|---|---|---:|---:|---|---|\n' +
@@ -90,7 +91,7 @@ describe('SS-PLAT-12: Every Approved golden posting is reproduced exactly — pa
 
   it('every Approved journal table balances and equals its Total row', () => {
     const tables = approvedTables(entries);
-    expect(tables.length).toBe(60); // 36 base tables, GP-037 adds one, GP-039 adds three current journals, GP-040/044/045 add 2 + 4 + 3 (T-0168), GP-043 adds one (T-0126), GP-053 adds two (T-0229), GP-057 adds four (T-0232), GP-058 adds four (T-0283)
+    expect(tables.length).toBe(61); // 36 base tables, GP-037 adds one, GP-039 adds three current journals, GP-040/044/045 add 2 + 4 + 3 (T-0168), GP-043 adds one (T-0126), GP-053 adds two (T-0229), GP-057 adds four (T-0232), GP-058 adds four (T-0283), GP-059 adds one (T-0301)
     for (const t of tables) {
       const d = t.lines.reduce((s, l) => s.add(Money.of(l.debit, 'AUD')), Money.zero('AUD'));
       const c = t.lines.reduce((s, l) => s.add(Money.of(l.credit, 'AUD')), Money.zero('AUD'));
