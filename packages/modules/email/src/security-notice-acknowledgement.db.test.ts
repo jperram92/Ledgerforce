@@ -25,6 +25,10 @@
  *   and superscript, subscript and enclosed digits fold to their digits, in the database
  *   (`app.note_holds_number`, migration 0099) exactly as in the shared function: every removed
  *   range and every digit form is run through both, and the guard refuses the review's strings.
+ * SS-PLAT-286 (db, T-0322, T-0315 review LOW-2, RQ-0219) — generic combining marks are removed,
+ *   `:` and `|` (and look-alikes) separate, space runs count once and ` , ` joins digits, while
+ *   clock times stay prose (migration 0101): every new table entry runs through both copies, and
+ *   the guard refuses the review's strings and accepts a note with a date, times and a list.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { approveRemittanceAccountChange, requestRemittanceAccountChange } from '@ledgerforce/ar';
@@ -33,6 +37,9 @@ import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/tes
 import { createParty, requestBankDetailChange, verifyBankDetailChange } from '@ledgerforce/parties';
 import { LocalKeyringKms } from '@ledgerforce/shared/crypto';
 import {
+  NOTE_BARS,
+  NOTE_COLONS,
+  NOTE_COMBINING_RANGES,
   NOTE_DIGIT_FORMS,
   NOTE_GROUP_SEPARATORS,
   NOTE_NUMBER_CASES,
@@ -573,6 +580,59 @@ describe('SS-PLAT-268: format characters, group separators and digit forms, in t
       notice,
       owner,
       'Called on 30/11/2026, 10.30 am; step ① of ③ done, ext 204.',
+    );
+    expect(ok.created).toBe(true);
+  });
+});
+
+describe('SS-PLAT-286: combining marks, : and | separators, space runs and spaced commas, in the module and the database (T-0322)', () => {
+  it('SS-PLAT-286 every combining-mark range, colon and bar look-alike, space run and spaced comma gives the same answer in PostgreSQL and TypeScript [T-0322]', async () => {
+    const notes: [string, boolean][] = [];
+    for (const [lo, hi] of NOTE_COMBINING_RANGES)
+      for (let c = lo; c <= hi; c += 1) {
+        const m = String.fromCodePoint(c);
+        notes.push([`1${m}2${m}3${m}4${m}5${m}6${m}`, true], [`ab${m}cd 12345${m}`, false]);
+      }
+    for (const c of [...NOTE_COLONS, ...NOTE_BARS, ':', '|'])
+      notes.push([`12${c}34${c}56${c}78`, true], [`ab${c}cd 1${c}2${c}3`, false]);
+    for (const gap of [' ', '  ', '    ', '\t\t\t\t', ' , ', ' ,', ', ', ' | ', ' : '])
+      notes.push([`123${gap}456`, gap !== ', ']);
+    for (const t of ['0:00', '9:05', '10:30', '23:59', '10:30:15', '10:30-11:45', '23:59:59'])
+      notes.push([`Called at ${t}, ext 204.`, false], [`Called on 30/11/2026 ${t}.`, false]);
+    for (const [note, expected] of notes) {
+      expect(noteHoldsNumber(note), JSON.stringify(note)).toBe(expected);
+      const { rows } = await f.admin.query<{ holds: boolean }>(
+        'SELECT app.note_holds_number($1) AS holds',
+        [note],
+      );
+      expect(rows[0]?.holds, JSON.stringify(note)).toBe(expected);
+    }
+  });
+
+  it('SS-PLAT-286 the guard refuses the LOW-2 strings; a note with a date, times and a list is accepted [T-0322]', async () => {
+    const notice = await lonelySupplierNotice('Colon Separators Pty Ltd', '444555666');
+    for (const note of [
+      'Called Jo, BSB 062:000 acct 1234:5678 is theirs.',
+      'Called Jo, account 12|34|56|78 is theirs.',
+      'Called Jo, account 12    34    56 is theirs.',
+      'Called Jo, account 12 , 345 , 678 is theirs.',
+      'Called Jo, account 1̲2̲3̲4̲5̲6̲ is theirs.',
+      'Called Jo, account 1́2́3́4́5́6́ is theirs.',
+    ]) {
+      expect(await refusal(ack(notice, owner, note)), note).toBe('NOTE_HAS_NUMBER');
+      await expect(
+        f.inTenant((trx) =>
+          sql`INSERT INTO app.security_notice_acknowledgement
+                (notice_kind, bank_detail_notice_id, note, acknowledged_by)
+              VALUES ('bank_details_changed', ${notice}, ${note}, ${owner})`.execute(trx),
+        ),
+        note,
+      ).rejects.toMatchObject({ code: '23514', constraint: 'security_notice_ack_note_number' });
+    }
+    const ok = await ack(
+      notice,
+      owner,
+      'Phoned Jo on 30/11/2026 10:30, again 14:00-14:20; ext 204, 205 confirmed.',
     );
     expect(ok.created).toBe(true);
   });

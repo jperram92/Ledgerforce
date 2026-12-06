@@ -6255,3 +6255,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: review INFO-3: a temp view named pg_roles would make the superuser check true; today only the TEMP revoke prevents it.
 - Alternatives: rely on the TEMP revoke alone (rejected: one grant away from bypassing every SoD guard).
 - ADR: ADR-0129 · Status: accepted
+
+### DL-1320 — Note filter scope after LOW-2: catch marks, : and |, space runs and spaced commas; not non-decimal numerals
+- Date: 2026-12-06 · By: claude · Task: T-0322 · Category: security
+- Decision: Under ADR-0129's accidental-paste scope the acknowledgement note filter now also catches generic combining marks between digits, `:` and `|` (and look-alikes) as separators, runs of spaces and a comma with a space before it between digits. Numerals that are not decimal digits (CJK, Kharoshthi, Roman), six digits that form a valid HH:MM:SS time, script-specific marks and look-alike letters are deliberately not caught; recorded in an ADR-0129 amendment and pinned as `false` cases.
+- Why: RQ-0219 — every caught form is produced by a plausible paste (rich-text underline, a typed or OCR colon, a table with bars or padding); no bank, phone or DLP system (libphonenumber, Purview, Cloud DLP) reads ideographic or historic numerals as digits, and folding them would refuse ordinary CJK prose.
+- Alternatives: also fold Numeric_Type=Numeric characters (rejected: false positives, deliberate-insider case); document everything as a limit (rejected: the colon and underline cases are accidental pastes the review rated most plausible).
+- ADR: ADR-0129 (amendment) · Status: accepted
+
+### DL-1321 — Clock times are prose in the note filter; dates followed by a time now pass
+- Date: 2026-12-06 · By: claude · Task: T-0322 · Category: security
+- Decision: Before the date step, a clock time `H:MM` or `HH:MM:SS` (hour 0-23, minutes and seconds 00-59) that no digit touches through one `:`, `|` or `.` becomes `x` in both copies (`NOTE_TIME`). The date lookarounds and the number class gain `:` and `|`; spaces are collapsed first (`NOTE_SPACE_RUN`) and the group joiner accepts ` ,` and ` , `.
+- Why: making `:` a separator would otherwise refuse "10:30-11:45" or "30/11/2026 10:30" (ISO 8601 / CLDR time formats, RQ-0219 S5); handling times first also fixes the existing false positive on a date followed by a time.
+- Alternatives: only treat `:` as a separator when not between two-digit groups (rejected: misses 12:34:56:78 and still refuses time ranges); keep `:` out of the class (rejected: misses "BSB 062:000").
+- ADR: ADR-0129 (amendment) · Status: accepted
+
+### DL-1322 — T-0322 migration numbered 0101 locally (reserved 0102)
+- Date: 2026-12-06 · By: claude · Task: T-0322 · Category: process
+- Decision: The forward-only migration replacing `app.note_holds_number` is `0101_platform_security_notice_note_filter_separators.sql` locally because the runner refuses gaps after 0100; the reserved number for round 20 row C is 0102 and the lead renumbers at merge.
+- Why: same practice as T-0315 (0099 local, reserved 0100); nothing refers to the number.
+- Alternatives: use 0102 with a gap (rejected: the runner refuses it).
+- ADR: none · Status: accepted

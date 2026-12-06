@@ -1,0 +1,53 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a81e1a3bdafbc977e
+
+ ❯ |unit| packages/shared/src/guards/note-number.test.ts (12 tests | 2 failed) 369ms
+     × SS-PLAT-286 refuses each LOW-2 string of the T-0315 review and their look-alikes [T-0322] 6ms
+     × SS-PLAT-286 times, time ranges, a date with a time, lists and accented prose still pass [T-0322] 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/shared/src/guards/note-number.test.ts > SS-PLAT-286 the note filter catches combining marks, : and | separators, space runs and spaced commas [T-0322] > SS-PLAT-286 refuses each LOW-2 string of the T-0315 review and their look-alikes [T-0322]
+AssertionError: "BSB 062:000 acct 1234:5678": expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ packages/shared/src/guards/note-number.test.ts:202:59
+    200|       'Account 12｜34¦56∣78│90┃12 confirmed.',
+    201|     ]) {
+    202|       expect(noteHoldsNumber(note), JSON.stringify(note)).toBe(true);
+       |                                                           ^
+    203|     }
+    204|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |unit| packages/shared/src/guards/note-number.test.ts > SS-PLAT-286 the note filter catches combining marks, : and | separators, space runs and spaced commas [T-0322] > SS-PLAT-286 times, time ranges, a date with a time, lists and accented prose still pass [T-0322]
+AssertionError: "Phoned on 30/11/2026 10:30 and they confirmed it.": expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ packages/shared/src/guards/note-number.test.ts:219:59
+    217|       'Steps: 1 | 2 | 3 done.',
+    218|     ]) {
+    219|       expect(noteHoldsNumber(note), JSON.stringify(note)).toBe(false);
+       |                                                           ^
+    220|     }
+    221|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 10 passed (12)
+   Start at  18:52:21
+   Duration  694ms (transform 46ms, setup 0ms, import 62ms, tests 369ms, environment 0ms)
+
