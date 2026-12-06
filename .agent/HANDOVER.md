@@ -426,3 +426,4 @@ Do not: edit Approved golden files in Docs/accounting/; delete or rename tracked
 - 2026-11-22T08:12:17.629Z claude: release T-0183 → review
 - 2026-11-22T08:12:17.788Z claude: release T-0196 → review
 - 2026-11-22T08:12:17.954Z claude: release T-0193 → review
+- 2026-12-06T03:08:25.146Z human: release T-0306 → done (Alpine OpenSSL 3.5.10; web image scan PASS (CI job 145930427724), DL-1241)

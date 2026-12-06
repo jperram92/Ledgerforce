@@ -6000,3 +6000,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Validation: local worker image built from the new stages (12 OS packages, no libssl/libcrypto/apk; worker and scheduler reach config checks); infra contract tests 39/39; `docker compose config` valid. Not verifiable here: grype (database host blocked), the web image and the backup stage's apk (registry and Alpine mirror blocked) — CI decides.
 - Open: web still links Alpine OpenSSL (T-0306); one CI run found PGDMP in an encrypted backup (T-0305).
 - ADR: ADR-0043 · Status: accepted
+
+### DL-1241 — T-0306 closed: Alpine OpenSSL 3.5.10 clears the web image scan
+- Date: 2026-12-06 · By: claude · Task: T-0306 · Category: security
+- Decision: Close T-0306 without a code change. Alpine published libssl3/libcrypto3 3.5.10-r0; the web stage's `apk upgrade --no-cache` installs it, and the image scan passes (CI job 145930427724 on e95a85a: no High or Critical, 4 Medium).
+- Why: the findings were Alpine OpenSSL CVEs with no fix on 2026-12-01; the fix is now upstream.
+- Alternatives: move web off nginx (no longer needed).
+- ADR: ADR-0043 · Status: accepted
