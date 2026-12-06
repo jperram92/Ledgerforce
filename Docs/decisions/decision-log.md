@@ -6149,3 +6149,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: leave the history scan red (rejected by the owner's choice).
 - Validation: gitleaks 8.30.1 history scan with the ignore file: no leaks; security-workflow contract test green.
 - ADR: ADR-0043 · Status: accepted
+
+### DL-1285 — Note filter removes Cf, default-ignorable code points and enclosing marks; group separators join only directly between digits; digit forms fold (0099)
+- Date: 2026-12-06 · By: claude · Task: T-0315 · Category: security
+- Decision: `noteHoldsNumber` and `app.note_holds_number` (migration 0099, CREATE OR REPLACE with the same contract) remove every Unicode format character (Cf), default-ignorable code point and enclosing mark of Unicode 17 (30 ranges); fold superscript, subscript, circled, parenthesised and dingbat digits to their digits (⑩ → `10`); and fold `,` `_` U+066B U+066C U+060C U+FF0C U+FE50 U+FF3F `'` U+2019 to `,`, which joins digits only when directly between two digits. Dates and the 6+ digit rule are unchanged. Every earlier case of NOTE_NUMBER_CASES is kept; one parity test runs the case list and every range, digit form and separator through both copies.
+- Why: review LOW-A of T-0300/T-0304 (`.agent/evidence/T-0300/security-review-1.md`); RQ-0216 (Cf alone misses CGJ and variation selectors; a comma followed by a space is prose, e.g. "ext 204, 205").
+- Alternatives: Cf only (rejected: misses CGJ, variation selectors and keycaps); commas as general separators (rejected: refuses ordinary prose); NFKC in both copies (rejected: misses 52 enclosed digits with no decomposition, and PostgreSQL's normalize() follows its own Unicode version); strip all combining marks (rejected: a version-fragile table of ~2000 code points for no realistic paste case).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1286 — Delivery receipts are inserted unlinked and stamped by the database clock (0100)
+- Date: 2026-12-06 · By: claude · Task: T-0315 · Category: security
+- Decision: A BEFORE INSERT trigger on `app.inbound_delivery_receipt` refuses an insert with `inbox_item_id` set (23514 `inbound_delivery_receipt_unlinked_insert`, every role) and, outside superuser sessions, sets `received_at := clock_timestamp()`. The SendGrid ingest already inserts unlinked and links once (0097), so it is unchanged; Mailgun uses `app.inbound_webhook_receipt` and is untouched.
+- Why: review INFO-C (0097 guards UPDATE only; 0093 grants lf_app INSERT on every column); RQ-0216 Q2.
+- Alternatives: narrower column INSERT grants (rejected: needs a REVOKE that reshapes 0093's privileges and cannot force the time); a CHECK constraint (rejected: cannot force the time).
+- ADR: none · Status: accepted
+
+### DL-1287 — SodSubject.performedBy is honoured only on routes declaring `@SoD(..., { replayBy: 'stored' })`
+- Date: 2026-12-06 · By: claude · Task: T-0315 · Category: security
+- Decision: `SodDeclaration.replayBy?: 'stored'`; TenantInterceptor skips `checkSod` for the actor's replay only when the route declares it and otherwise ignores `performedBy`; the decorator refuses any other value. `apps/api/src/sod/sod-routes.test.ts` lists all 21 `@SoD` routes and asserts that only `SecurityNoticesController.acknowledge` declares it; `sod.db.test.ts` (SS-PLAT-270) shows a route without the option is still refused when its subject names the actor. The api-db tests of the 20 other routes pass unchanged. Implements the INFO-D part of the planned DL-1270; DL-1285 implements its LOW-A part.
+- Why: review INFO-D (a future SubjectFrom could skip SoD silently); RQ-0216 Q3 (exemptions are declared on the route, never inferred from data).
+- Alternatives: answer 500 when an undeclared route reports performedBy (rejected: turns a developer mistake into an outage; ignoring it keeps SoD in force and the static test catches the declaration).
+- ADR: ADR-0026 · Status: accepted
