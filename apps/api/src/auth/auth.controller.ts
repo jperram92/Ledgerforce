@@ -45,7 +45,8 @@ export class AuthController {
    * Who am I: read under RLS, so it can only ever return the session's own tenant and user.
    * `attention` (T-0220, ADR-0127): what the shell should put in front of this user, only when
    * there is something — the tenant's failing security notices for holders of
-   * security_notices.read (effective permissions, so a token without the scope gets nothing),
+   * security_notices.read (effective permissions; an API token never gets here: a token is not
+   * a session, so it is answered 401 below whatever its scopes — SS-PLAT-262, T-0300 m-3),
    * and the no-recipient notices nobody has acknowledged yet (T-0289, ADR-0129), each only when
    * above zero.
    * The shell already asks this on every page, so the alert costs no extra request.

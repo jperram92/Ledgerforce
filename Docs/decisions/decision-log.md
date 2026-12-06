@@ -6000,3 +6000,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Validation: local worker image built from the new stages (12 OS packages, no libssl/libcrypto/apk; worker and scheduler reach config checks); infra contract tests 39/39; `docker compose config` valid. Not verifiable here: grype (database host blocked), the web image and the backup stage's apk (registry and Alpine mirror blocked) — CI decides.
 - Open: web still links Alpine OpenSSL (T-0306); one CI run found PGDMP in an encrypted backup (T-0305).
 - ADR: ADR-0043 · Status: accepted
+
+### DL-1260 — Receipts link once by trigger (0097); one limits source for the shared inbound reader
+- Date: 2026-12-06 · By: claude · Task: T-0300 · Category: security
+- Decision: (1) Migration 0097 adds `app.inbound_delivery_receipt_link_once`, a BEFORE UPDATE trigger that allows only `inbox_item_id` NULL → item and refuses any other update (re-point, clear, second link, any other column) for every role with 23514 `inbound_delivery_receipt_link_once` (implements DL-1212). (2) `sharedInboundLimits` (apps/api/src/security/inbound-body.ts) gives the shared Mailgun/SendGrid reader one limits source: with one route configured its limits apply; with both, the effective limits (defaults filled in) must be equal, else `createApi` throws before it connects or listens, naming the differing settings.
+- Why: security review r16 m-1 (the column grant let any lf_app path re-point a receipt meant to be permanent) and m-2 (SendGrid limits were silently ignored when Mailgun was configured). Comparing effective limits also refuses "SendGrid tightened, Mailgun left at the defaults", which an operator would otherwise believe applies to SendGrid only.
+- Alternatives: revoke the column grant (rejected in DL-1212: the link is written after the item exists); document Mailgun as the single source (rejected: still silent); refuse only when both set `limits` explicitly (rejected: the defaults-vs-tightened case stays silent).
+- ADR: ADR-0126 · Status: accepted
+
+### DL-1261 — /auth/me attention for tokens: proven by a test that tokens are refused, not by a scope check
+- Date: 2026-12-06 · By: claude · Task: T-0300 · Category: security
+- Decision: The r16 m-3 test is an api-db test that an Owner's API token, with or without `security_notices.read`, gets 401 `unauthenticated` on `/auth/me` with no counts, and that the Owner's session gets them. The auth controller comment that said "a token without the scope gets nothing" now says a token never reaches the handler. RED was shown by a mutation run (token principal accepted and role permissions used: the test fails), recorded in `.agent/evidence/T-0300/red-ac3-mutation-token-role-permissions.txt`; the committed code was not changed.
+- Why: `/auth/me` is session-only (ADR-0027: a token is not a session; tokens.scope.db.test.ts already asserts 401), so the review's failure scenario can only happen if both that and the permission source change; the test fails in exactly that case.
+- Alternatives: let tokens call `/auth/me` and filter by scope (rejected: a public API change without need).
+- ADR: ADR-0127, ADR-0027 · Status: accepted
+
+### DL-1262 — Salesforce links: https on *.salesforce.com or *.force.com, no port or credentials, module and web
+- Date: 2026-12-06 · By: claude · Task: T-0300 · Category: security
+- Decision: `salesforceHref` in `@ledgerforce/shared/guards` (new package export) returns the parsed URL only for `https:`, no port, no userinfo and a hostname ending in `.salesforce.com` or `.force.com` (covers `.my.salesforce.com`, sandbox and scratch orgs, `.lightning.force.com`); otherwise null. `listNoRecipientSecurityNotices` returns null for any other stored instance URL (API contract unchanged: the field is already nullable) and the web renders a non-null refused URL as words ("The Salesforce address on file is not a Salesforce domain, so there is no link…") instead of a link. Government (`.mil`) and China (`.sfcrmproducts.cn`) realms are not allowed until a tenant needs them. Implements DL-1213; RQ-0214 Q1.
+- Why: r16 m-4 (a poisoned instance URL would put a phishing link in front of an administrator checking a bank change); suffix allowlist as Salesforce's own CLI does it (RQ-0214 S1).
+- Alternatives: web-only check (rejected: the card asks for module and web; API readers would still get the link); a new API field for "refused" (rejected: public API change for an anomaly); include the .mil and .cn realms now (rejected: out of the design's market, wider than needed).
+- ADR: ADR-0127 · Status: accepted

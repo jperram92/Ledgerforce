@@ -1,0 +1,36 @@
+NOTE: mutation check, not the committed code. auth.controller.ts was temporarily changed to accept a token principal on /auth/me and to test role permissions instead of the effective ones (the r16 m-3 failure scenario); the new SS-PLAT-262 test fails as below. The file was restored from a copy right after (git status clean for auth.controller.ts). Command: VITEST_MAX_WORKERS=1 pnpm exec vitest run --project api-db apps/api/src/security-notices/security-notices-undeliverable.db.test.ts
+
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae1942599d63487c7
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36217
+ ❯ |api-db| apps/api/src/security-notices/security-notices-undeliverable.db.test.ts (5 tests | 1 failed) 986ms
+     × SS-PLAT-262 an Owner token, with or without security_notices.read, is refused /auth/me without counts; the session gets them [T-0300] 39ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/security-notices/security-notices-undeliverable.db.test.ts > SS-PLAT-262: an API token never receives the attention counts of /auth/me (T-0300 m-3) > SS-PLAT-262 an Owner token, with or without security_notices.read, is refused /auth/me without counts; the session gets them [T-0300]
+AssertionError: ar.read: expected 200 to be 401 // Object.is equality
+
+- Expected
++ Received
+
+- 401
++ 200
+
+ ❯ apps/api/src/security-notices/security-notices-undeliverable.db.test.ts:267:41
+    265|       const text = await res.text();
+    266|       // A token is not a session (ADR-0027): who-am-I and its alert a…
+    267|       expect(res.status, scopes.join()).toBe(401);
+       |                                         ^
+    268|       expect(JSON.parse(text), scopes.join()).toEqual({ error: 'unauth…
+    269|       expect(text, scopes.join()).not.toMatch(/attention|security_noti…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  03:14:02
+   Duration  5.24s (transform 2.24s, setup 0ms, import 3.46s, tests 986ms, environment 0ms)
+

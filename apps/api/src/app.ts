@@ -73,7 +73,7 @@ import { AuditTrail, TenantTx } from './tenancy/tenant-tx.ts';
 import { AuditLogController } from './audit/audit-log.controller.ts';
 import { requestIdMiddleware } from './audit/request-id.ts';
 import { applySecurity, type SecurityOptions } from './security/security.ts';
-import { inboundWebhookBody } from './security/inbound-body.ts';
+import { inboundWebhookBody, sharedInboundLimits } from './security/inbound-body.ts';
 import { logoUploadBody, statementImportBody } from './security/statement-body.ts';
 import { SecurityNoticesController } from './security-notices/security-notices.controller.ts';
 import { SyncIssuesController } from './sync/sync-issues.controller.ts';
@@ -323,6 +323,8 @@ class AppModule {
 }
 
 export async function createApi(opts: ApiOptions): Promise<Api> {
+  // One limits source for the shared inbound reader; differing limits refuse to start (r16 m-2).
+  const inboundLimits = sharedInboundLimits(opts.mailgunInbound, opts.sendgridInbound);
   const onQuery = opts.onQuery;
   const db = new Kysely<Database>({
     dialect: new PostgresDialect({
@@ -401,11 +403,12 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
   app.use(statementImportBody());
   app.use(logoUploadBody());
   // The Mailgun and SendGrid inbound routes read multipart up to 26 MiB themselves, each only when
-  // configured, with one shared set of slots and byte budget (ADR-0099 addendum, ADR-0126 rule 2).
+  // configured, with one shared set of slots, byte budget and limits (ADR-0099 addendum, ADR-0126
+  // rule 2, r16 m-2).
   app.use(
     inboundWebhookBody(
       { mailgun: opts.mailgunInbound !== undefined, sendgrid: opts.sendgridInbound !== undefined },
-      opts.mailgunInbound?.limits ?? opts.sendgridInbound?.limits,
+      inboundLimits,
     ),
   );
   app.use(requestIdMiddleware);

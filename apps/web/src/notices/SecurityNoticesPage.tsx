@@ -53,6 +53,7 @@ import {
   notSentAdvice,
   notSentReason,
   retryMessageFor,
+  salesforceLink,
 } from './logic.ts';
 
 const TITLE = 'Failed security notices';
@@ -211,6 +212,18 @@ const NOTE_LABEL = 'How did you confirm the change?';
 
 const keyOf = (n: Pick<NoRecipientNotice, 'kind' | 'id'>) => `${n.kind}-${n.id}`;
 
+/** The supplier's Account in Salesforce, linked only on a Salesforce host (T-0300 m-4). */
+function SalesforceLink({ url, context }: { url: string | null; context: string }) {
+  const link = salesforceLink(url);
+  return 'href' in link ? (
+    <a href={link.href} target="_blank" rel="noreferrer noopener">
+      Open {context || 'the supplier'} in Salesforce
+    </a>
+  ) : (
+    <span className="muted">{link.text}</span>
+  );
+}
+
 /**
  * Notices with nobody on record to receive them (T-0219), and how each change was confirmed
  * (T-0289). Shown only when there are some.
@@ -289,14 +302,8 @@ function NotSent({ client, canAcknowledge }: { client: NoticesClient; canAcknowl
                 <div>
                   {n.kind === 'remittance_account_changed' ? (
                     <Link to="/settings/users">People and roles</Link>
-                  ) : n.salesforce_account_url ? (
-                    <a href={n.salesforce_account_url} target="_blank" rel="noreferrer noopener">
-                      Open {n.context || 'the supplier'} in Salesforce
-                    </a>
                   ) : (
-                    <span className="muted">
-                      This supplier is not linked to a Salesforce account.
-                    </span>
+                    <SalesforceLink url={n.salesforce_account_url} context={n.context} />
                   )}
                 </div>
               </td>

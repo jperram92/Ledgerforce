@@ -9,6 +9,9 @@
  *   both kinds, newest first, with what they are about, the account's last 3 digits, the change
  *   id and, for a supplier linked to Salesforce, the link to its Account (where contacts live);
  *   sent, pending and failed notices are not in it; another tenant lists none.
+ * SS-PLAT-262 (db, T-0300 m-4, RQ-0214) — the Salesforce link is returned only for an https
+ *   instance URL on a Salesforce-owned host (`*.salesforce.com`, `*.force.com`) without a port;
+ *   any other stored host gives no link.
  * SS-PLAT-244 (db) — `countFailingSecurityNotices` counts the tenant's failed notices only (never
  *   pending, sent or no-recipient ones); another tenant counts zero.
  */
@@ -302,5 +305,35 @@ describe('SS-PLAT-244: failing security notices are counted cheaply, per tenant'
 
   it('SS-PLAT-244 another tenant counts zero [T-0220]', async () => {
     expect(await withTenant(f.db, OTHER, (trx) => countFailingSecurityNotices(trx))).toBe(0);
+  });
+});
+
+describe('SS-PLAT-262: the Salesforce link points only at a Salesforce host (T-0300 m-4)', () => {
+  it('SS-PLAT-262 a stored instance URL outside *.salesforce.com / *.force.com gives no link [T-0300]', async () => {
+    const quiet = async () =>
+      (await f.inTenant((trx) => listNoRecipientSecurityNotices(trx))).find(
+        (n) => n.changeId === quietChange,
+      )?.salesforceAccountUrl;
+    const setInstance = (url: string) =>
+      f.admin.query(`UPDATE app.salesforce_connection SET instance_url = $2 WHERE tenant_id = $1`, [
+        TENANT,
+        url,
+      ]);
+    try {
+      for (const url of [
+        'https://harbour.my.salesforce.com.evil.example',
+        'https://evilsalesforce.com',
+        'https://login-salesforce.example',
+        'https://harbour.my.salesforce.com:8443',
+      ]) {
+        await setInstance(url);
+        expect(await quiet(), url).toBeNull();
+      }
+      await setInstance('https://harbour.lightning.force.com');
+      expect(await quiet()).toBe('https://harbour.lightning.force.com/001G000001SUbc4IAD');
+    } finally {
+      await setInstance('https://harbour.my.salesforce.com');
+    }
+    expect(await quiet()).toBe('https://harbour.my.salesforce.com/001G000001SUbc4IAD');
   });
 });

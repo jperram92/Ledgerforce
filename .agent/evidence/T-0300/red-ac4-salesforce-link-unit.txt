@@ -1,0 +1,25 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae1942599d63487c7
+
+ ❯ |unit| packages/shared/src/guards/salesforce-link.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/shared/src/guards/salesforce-link.test.ts [ packages/shared/src/guards/salesforce-link.test.ts ]
+Error: Cannot find module './salesforce-link.ts' imported from /home/user/Ledgerforce/.claude/worktrees/agent-ae1942599d63487c7/packages/shared/src/guards/salesforce-link.test.ts
+ ❯ packages/shared/src/guards/salesforce-link.test.ts:8:1
+      6|  */
+      7| import { describe, expect, it } from 'vitest';
+      8| import { salesforceHref } from './salesforce-link.ts';
+       | ^
+      9|
+     10| describe('SS-PLAT-262 Salesforce links only to Salesforce hosts [T-030…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  03:15:05
+   Duration  163ms (transform 16ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+
