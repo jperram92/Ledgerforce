@@ -18,19 +18,29 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDatabase, type TestDatabase } from './testing/test-db.ts';
 
 let tdb: TestDatabase;
+
+/** The single row of a result; fails the test when there is none. */
+function only<R>(rows: R[]): R {
+  const [row] = rows;
+  if (rows.length !== 1 || row === undefined)
+    throw new Error(`expected 1 row, got ${String(rows.length)}`);
+  return row;
+}
 const T = randomUUID();
 let company = '';
 
 beforeAll(async () => {
   tdb = await createTestDatabase({ migrate: true });
   await tdb.admin.query(`INSERT INTO app.tenant (id, name) VALUES ($1, 'Search path')`, [T]);
-  company = (
-    await tdb.admin.query<{ id: string }>(
-      `INSERT INTO app.company (tenant_id, name, base_currency) VALUES ($1, 'Search path Pty Ltd', 'AUD')
+  company = only(
+    (
+      await tdb.admin.query<{ id: string }>(
+        `INSERT INTO app.company (tenant_id, name, base_currency) VALUES ($1, 'Search path Pty Ltd', 'AUD')
        RETURNING id`,
-      [T],
-    )
-  ).rows[0]!.id;
+        [T],
+      )
+    ).rows,
+  ).id;
 });
 afterAll(async () => {
   await tdb.close();
@@ -122,7 +132,7 @@ describe('SS-PLAT-281 every function pins search_path; temp shadows do not fool 
         WHERE n.nspname = 'app' AND p.proname = 'sod_is_superuser'`,
     );
     expect(rows).toHaveLength(1);
-    expect(rows[0]!.src).toMatch(/pg_catalog\.pg_roles/);
+    expect(only(rows).src).toMatch(/pg_catalog\.pg_roles/);
   });
 
   describe('with TEMPORARY granted to lf_app in this database only', () => {
@@ -156,21 +166,21 @@ describe('SS-PLAT-281 every function pins search_path; temp shadows do not fool 
         await plantShadows(c);
         await c.query('BEGIN');
         await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T]);
-        const before = (await c.query<{ t: Date }>(`SELECT clock_timestamp() AS t`)).rows[0]!.t;
+        const before = only((await c.query<{ t: Date }>(`SELECT clock_timestamp() AS t`)).rows).t;
         await c.query(
           `INSERT INTO app.inbound_delivery_receipt (company_id, provider, replay_sha256, received_at)
            VALUES ($1, 'sendgrid', $2, '2001-02-03T00:00:00Z')`,
           [company, Buffer.alloc(32, 0x81)],
         );
-        const after = (await c.query<{ t: Date }>(`SELECT clock_timestamp() AS t`)).rows[0]!.t;
+        const after = only((await c.query<{ t: Date }>(`SELECT clock_timestamp() AS t`)).rows).t;
         await c.query('COMMIT');
         const { rows } = await tdb.admin.query<{ at: Date }>(
           `SELECT received_at AS at FROM app.inbound_delivery_receipt WHERE replay_sha256 = $1`,
           [Buffer.alloc(32, 0x81)],
         );
         expect(rows).toHaveLength(1);
-        expect(rows[0]!.at.getTime()).toBeGreaterThanOrEqual(before.getTime());
-        expect(rows[0]!.at.getTime()).toBeLessThanOrEqual(after.getTime());
+        expect(only(rows).at.getTime()).toBeGreaterThanOrEqual(before.getTime());
+        expect(only(rows).at.getTime()).toBeLessThanOrEqual(after.getTime());
       });
     });
 
