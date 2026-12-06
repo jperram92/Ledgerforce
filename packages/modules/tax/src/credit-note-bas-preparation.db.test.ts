@@ -7,6 +7,9 @@
  * Tax settings: accruals monthly, `credit_note_bas = ato_adjustment` from 2026-07-01. Ledger:
  * GP-001 invoice 2026-11-05 and GP-040a 2026-11-10 (November), GP-058b 2026-12-05, GP-058a
  * 2027-01-20, GP-058c 2027-02-15, GP-058d 2027-03-03.
+ *
+ * SS-PLAT-260 (T-0301, RQ-0213 Q6, review finding 5): April 2027 holds a same-month netted credit
+ * note (GP-005 coding, 2027-04-08) and a GP-058a credit (2027-04-20) together.
  */
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -19,6 +22,8 @@ import {
   toCommand,
 } from '@ledgerforce/ledger/golden';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
+import { Money } from '@ledgerforce/shared/money';
+import { Decimal } from 'decimal.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BAS_LABELS } from './bas.ts';
 import { PRESENTED_BAS_LABELS } from './bas-presentation.ts';
@@ -102,6 +107,8 @@ beforeAll(async () => {
   await postGolden('GP-058a', '2027-01-20');
   await postGolden('GP-058c', '2027-02-15');
   await postGolden('GP-058d', '2027-03-03');
+  await postGolden('GP-005', '2027-04-08');
+  await postGolden('GP-058a', '2027-04-20');
 }, 180_000);
 
 afterAll(async () => {
@@ -128,5 +135,22 @@ describe('SS-PLAT-252: BAS preparation reports GP-058 adjustments at 1B/1A with 
   it('SS-PLAT-252 the attribution month is unaffected: GP-001 and GP-040a report G1 12,375.00 / 1A 1,125.00 [T-0283]', async () => {
     const p = await prepare('2026-11-01', '2026-11-30');
     expect(p.raw).toEqual(full(BAS_LABELS, { G1: '12375.0000', '1A': '1125.0000' }));
+  });
+});
+
+describe('SS-PLAT-260: one month with a netted credit note and a GP-058a credit', () => {
+  it('SS-PLAT-260 raw G1 −220.00 / 1A −20.00 / 1B 20.00 present as G1 0.00, G18 220.00, 1B 40.00; 1A − 1B is −40.00 raw and presented [T-0301]', async () => {
+    const p = await prepare('2027-04-01', '2027-04-30');
+    expect(p.raw).toEqual(full(BAS_LABELS, { G1: '-220.0000', '1A': '-20.0000', '1B': '20.0000' }));
+    expect(p.labels).toEqual(full(PRESENTED_BAS_LABELS, { G18: '220.0000', '1B': '40.0000' }));
+    expect(p.moves).toEqual([
+      { from: 'G1', to: 'G18', amount: '220.0000' },
+      { from: '1A', to: '1B', amount: '20.0000' },
+    ]);
+    // Net GST payable (1A − 1B) is the same before and after presentation.
+    const payable = (l: Record<string, string>) =>
+      Money.of(new Decimal(l['1A'] ?? '0').minus(l['1B'] ?? '0'), 'AUD').toNumericString();
+    expect(payable(p.raw)).toBe('-40.0000');
+    expect(payable(p.labels)).toBe('-40.0000');
   });
 });

@@ -72,7 +72,8 @@ presentation must be fixed when the adjustment is posted.
 ## Consequences
 - Good: GP-029's figures; lodged periods reproducible; 1A − 1B identical (property-tested).
 - Good: no new tax code; the existing GST-ADJ semantics of GP-024/GP-026 are reused.
-- Bad: "earlier lodged period" is approximated by "earlier BAS period" (no lodgement record).
+- ~~Bad: "earlier lodged period" is approximated by "earlier BAS period" (no lodgement record).~~
+  Withdrawn by amendment A1 (T-0301, DL-1225, DL-1258): "earlier BAS period" is the intended test.
 - Bad: G7/G18 worksheet amounts are not computed yet (T-0299); the lodged labels are complete.
 - Neutral: a setting change applies to adjustment events dated on or after its effective month.
 
@@ -81,5 +82,18 @@ Migration DB test (column, default, CHECK, RLS unchanged); tax-settings DB tests
 DB tests line for line with tax codes; BAS preparation of the same periods; fast-check property
 that 1A − 1B is identical under `net` and `ato_adjustment`; golden runner green.
 
+## Amendment A1 (2026-12-06, T-0301; DL-1255, DL-1258; RQ-0213)
+- **Wording.** An adjustment follows the attribution of the GST to an earlier tax period, not its
+  lodgement (DL-1225, the T-0283 accounting review's reading; GST Act Div 19 not read here), so
+  "earlier BAS period" is the intended test, not an approximation. The "Bad" consequence above is
+  withdrawn; its text is kept.
+- **R4 refined for credit notes on single-supply final invoices.** When the credited invoice
+  finalises a single-supply contract whose GST was attributed on the accruals basis (GP-045), the
+  attributed date is the earlier of the invoice's entry date and the contract's attribution in
+  force (GP-059, the review's "GP-058e"). Other credit notes keep the invoice's entry date.
+- **Zero GST.** DL-1207 (an adjustment whose GST is 0.00 keeps the taxable coding) applies to
+  single-supply cancellation on both branches too (DL-1256).
+No other rule changes; the status stays Accepted.
+
 ## Links
-RQ-0212 · GP-029, GP-058 · ADR-0071 · ADR-0089 · ADR-0125 · DL-1181 · T-0283 · T-0293 · T-0298 · T-0299
+RQ-0212 · RQ-0213 · GP-029, GP-058, GP-059 · ADR-0071 · ADR-0089 · ADR-0125 · DL-1181 · T-0283 · T-0293 · T-0298 · T-0299
