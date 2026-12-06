@@ -125,7 +125,10 @@ describe('SS-PLAT-294: connection-setting failures say what to correct', () => {
       'audience must be https://login.salesforce.com or https://test.salesforce.com, got "https://x"',
       'The Salesforce login address is not one LedgerForce accepts',
     ],
-    ['private key is not a readable PEM key', "LedgerForce's Salesforce signing key cannot be used"],
+    [
+      'private key is not a readable PEM key',
+      "LedgerForce's Salesforce signing key cannot be used",
+    ],
     ['private key must be RSA (got ec)', "LedgerForce's Salesforce signing key cannot be used"],
     [
       'RSA key must be at least 2048 bits (got 1024)',
@@ -139,7 +142,10 @@ describe('SS-PLAT-294: connection-setting failures say what to correct', () => {
       'The Salesforce connection is missing its details',
     ],
     ['private key does not match the certificate', 'The Salesforce certificate cannot be used'],
-    ['certificate expired on 2026-01-01T00:00:00.000Z', 'The Salesforce certificate cannot be used'],
+    [
+      'certificate expired on 2026-01-01T00:00:00.000Z',
+      'The Salesforce certificate cannot be used',
+    ],
     [
       'certificate is not a readable X.509 PEM certificate',
       'The Salesforce certificate cannot be used',

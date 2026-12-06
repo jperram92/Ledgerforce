@@ -326,7 +326,7 @@ graph LR
 | [T-0306](T-0306.md) | Images: web image OpenSSL High CVEs with no Alpine fix (nginx links libssl3) | MVP | todo | — | — | 0 |
 | [T-0312](T-0312.md) | AR: T-0301 accounting-review minors — GP-022a and cash-basis credit-note regression cases; GP-059 document reference | MVP | todo | T-0301 | UC-04, UC-11 | 0 |
 | [T-0314](T-0314.md) | Salesforce connector: validate instance_url from the token response before sending the access token (https, Salesforce domains only) | MVP | verifying | T-0300 | UC-01, UC-12 | 0 |
-| [T-0320](T-0320.md) | Sync issues: explain Salesforce sign-in failures (SalesforceAuthError codes, incl. untrusted_instance_url) in plain words | MVP | todo | T-0314 | UC-12 | 0 |
+| [T-0320](T-0320.md) | Sync issues: explain Salesforce sign-in failures (SalesforceAuthError codes, incl. untrusted_instance_url) in plain words | MVP | verifying | T-0314 | UC-12 | 0 |
 | [T-0312](T-0312.md) | AR: T-0301 accounting-review minors — GP-022a and cash-basis credit-note regression cases; GP-059 document reference | MVP | verifying | T-0301 | UC-04, UC-11 | 0 |
 | [T-0326](T-0326.md) | Research: re-check one comparable-system vendor document for RQ-0213 source 6 (credit-memo tax date of the referenced billing document) | MVP | todo | T-0312 | UC-11 | 0 |
 | [T-0314](T-0314.md) | Salesforce connector: validate instance_url from the token response before sending the access token (https, Salesforce domains only) | MVP | todo | T-0300 | UC-01, UC-12 | 0 |

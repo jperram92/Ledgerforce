@@ -296,9 +296,7 @@ test.describe('SS-PLAT-295 sign-in failures in plain words', () => {
       const table = page.getByRole('table', { name: 'Sync issues' });
       await expect(table.getByRole('row')).toHaveCount(CODES.length + 2);
       for (const [n, code] of CODES.entries()) {
-        await expect(table.getByRole('row').nth(n + 1), code).toContainText(
-          `Invoice ${ref(n)}`,
-        );
+        await expect(table.getByRole('row').nth(n + 1), code).toContainText(`Invoice ${ref(n)}`);
         await expect(table.getByRole('row').nth(n + 1), code).toContainText(CAUSES[code].heading);
       }
       await expect(table.getByRole('row').nth(CODES.length + 1)).toContainText(

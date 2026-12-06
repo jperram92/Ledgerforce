@@ -55,6 +55,78 @@
       "provider": "unknown",
       "timestamp": "2026-12-06T19:32:59.111Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-295",
+      "file": ".agent/evidence/T-0320/20261206-193416-SS-PLAT-295-inbox-sign-in-failures-1440.png",
+      "test": "web/sync-issues-sign-in.spec.ts › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: the inbox names every sign-in failure in plain words @ 1440 [T-0320]",
+      "commit": "e5b7dc1b7d68",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T19:34:16.216Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-295",
+      "file": ".agent/evidence/T-0320/20261206-193416-SS-PLAT-295-untrusted-instance-detail-390.png",
+      "test": "web/sync-issues-sign-in.spec.ts › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: an untrusted instance address says who checks what @ 390 [T-0320]",
+      "commit": "e5b7dc1b7d68",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T19:34:16.776Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-295",
+      "file": ".agent/evidence/T-0320/20261206-193419-SS-PLAT-295-untrusted-instance-detail-1440.png",
+      "test": "web/sync-issues-sign-in.spec.ts › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: an untrusted instance address says who checks what @ 1440 [T-0320]",
+      "commit": "e5b7dc1b7d68-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T19:34:19.013Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-295",
+      "file": ".agent/evidence/T-0320/20261206-193421-SS-PLAT-295-inbox-sign-in-failures-390.png",
+      "test": "web/sync-issues-sign-in.spec.ts › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: the inbox names every sign-in failure in plain words @ 390 [T-0320]",
+      "commit": "e5b7dc1b7d68-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T19:34:21.714Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-295",
+      "file": ".agent/evidence/T-0320/20261206-193419-SS-PLAT-295-not-preauthorised-detail-1440.png",
+      "test": "web/sync-issues-sign-in.spec.ts › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: not pre-authorised and a missing key name the Salesforce admin and the server operator [T-0320]",
+      "commit": "e5b7dc1b7d68-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T19:34:19.725Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-295",
+      "file": ".agent/evidence/T-0320/20261206-193422-SS-PLAT-295-missing-signing-key-detail-390.png",
+      "test": "web/sync-issues-sign-in.spec.ts › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: not pre-authorised and a missing key name the Salesforce admin and the server operator [T-0320]",
+      "commit": "e5b7dc1b7d68-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T19:34:22.250Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-294",
+      "file": ".agent/evidence/T-0320/20261206-193442-tests-web.json",
+      "test": "35 test(s): apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › covers the 11 codes the Salesforce token client produces (RQ-0221 S1) | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › SS-PLAT-294 not_preauthorized: plain heading, next step, code kept as secondary | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › SS-PLAT-294 invalid_audience: plain heading, next step, code kept as secondary | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › SS-PLAT-294 invalid_assertion: plain heading, next step, code kept as secondary | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › SS-PLAT-294 invalid_user: plain heading, next step, code kept as secondary | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › SS-PLAT-294 ip_restricted: plain heading, next step, code kept as secondary | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › SS-PLAT-294 invalid_grant: plain heading, next step, code kept as secondary | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › SS-PLAT-294 invalid_client: plain heading, next step, code kept as secondary | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › SS-PLAT-294 unsupported_grant_type: plain heading, next step, code kept as secondary | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › SS-PLAT-294 token_endpoint_unavailable: plain heading, next step, code kept as secondary | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › SS-PLAT-294 malformed_response: plain heading, next step, code kept as secondary | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › SS-PLAT-294 untrusted_instance_url: plain heading, next step, code kept as secondary | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › SS-PLAT-294 no two codes share a heading | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › SS-PLAT-294 a code someone must fix names who: the Salesforce admin or the server operator | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › SS-PLAT-294 untrusted_instance_url: says nothing was sent, who checks what, no Settings screen | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › SS-PLAT-294 not_preauthorized: the Salesforce admin approves the app for the integration user | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › SS-PLAT-294 a stored code field wins over the message; the message prefix is anchored | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › SS-PLAT-294 an unknown code is a generic sign-in failure, not \"Something went wrong\" | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: every sign-in failure code has its own heading and next step › SS-PLAT-294 only SalesforceAuthError is read as a sign-in failure | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: connection-setting failures say what to correct › SS-PLAT-294 \"connection has no JWT bearer key\" | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: connection-setting failures say what to correct › SS-PLAT-294 \"audience must be https://login.salesforce.com or https://test.salesforce.com, got \"https://x\"\" | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: connection-setting failures say what to correct › SS-PLAT-294 \"private key is not a readable PEM key\" | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: connection-setting failures say what to correct › SS-PLAT-294 \"private key must be RSA (got ec)\" | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: connection-setting failures say what to correct › SS-PLAT-294 \"RSA key must be at least 2048 bits (got 1024)\" | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: connection-setting failures say what to correct › SS-PLAT-294 \"consumer key is required\" | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: connection-setting failures say what to correct › SS-PLAT-294 \"integration username is required\" | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: connection-setting failures say what to correct › SS-PLAT-294 \"consumer key is invalid\" | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: connection-setting failures say what to correct › SS-PLAT-294 \"integration username must look like user@domain\" | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: connection-setting failures say what to correct › SS-PLAT-294 \"private key does not match the certificate\" | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: connection-setting failures say what to correct › SS-PLAT-294 \"certificate expired on 2026-01-01T00:00:00.000Z\" | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: connection-setting failures say what to correct › SS-PLAT-294 \"certificate is not a readable X.509 PEM certificate\" | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: connection-setting failures say what to correct › SS-PLAT-294 \"assertion lifetime must be 1–180 seconds\" | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: connection-setting failures say what to correct › SS-PLAT-294 \"pubsub: the endpoint must be one of …\" | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: connection-setting failures say what to correct › SS-PLAT-294 a key or certificate change also asks the Salesforce admin for the certificate | apps/web/src/sync/sign-in-logic.test.ts › SS-PLAT-294: connection-setting failures say what to correct › SS-PLAT-294 a connection switched off mid-send",
+      "commit": "e5b7dc1b7d68-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T19:34:42.249Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-296",
+      "file": ".agent/evidence/T-0320/20261206-193444-tests-unit.json",
+      "test": "12 test(s): apps/worker/src/sign-in-failure.test.ts › SS-PLAT-296: a stored sign-in failure names its code and holds no secret › SS-PLAT-296 not_preauthorized | apps/worker/src/sign-in-failure.test.ts › SS-PLAT-296: a stored sign-in failure names its code and holds no secret › SS-PLAT-296 invalid_audience | apps/worker/src/sign-in-failure.test.ts › SS-PLAT-296: a stored sign-in failure names its code and holds no secret › SS-PLAT-296 invalid_assertion | apps/worker/src/sign-in-failure.test.ts › SS-PLAT-296: a stored sign-in failure names its code and holds no secret › SS-PLAT-296 invalid_user | apps/worker/src/sign-in-failure.test.ts › SS-PLAT-296: a stored sign-in failure names its code and holds no secret › SS-PLAT-296 ip_restricted | apps/worker/src/sign-in-failure.test.ts › SS-PLAT-296: a stored sign-in failure names its code and holds no secret › SS-PLAT-296 invalid_grant | apps/worker/src/sign-in-failure.test.ts › SS-PLAT-296: a stored sign-in failure names its code and holds no secret › SS-PLAT-296 invalid_client | apps/worker/src/sign-in-failure.test.ts › SS-PLAT-296: a stored sign-in failure names its code and holds no secret › SS-PLAT-296 unsupported_grant_type | apps/worker/src/sign-in-failure.test.ts › SS-PLAT-296: a stored sign-in failure names its code and holds no secret › SS-PLAT-296 token_endpoint_unavailable | apps/worker/src/sign-in-failure.test.ts › SS-PLAT-296: a stored sign-in failure names its code and holds no secret › SS-PLAT-296 malformed_response | apps/worker/src/sign-in-failure.test.ts › SS-PLAT-296: a stored sign-in failure names its code and holds no secret › SS-PLAT-296 untrusted_instance_url | apps/worker/src/sign-in-failure.test.ts › SS-PLAT-296: a stored sign-in failure names its code and holds no secret › SS-PLAT-296 a connection-settings failure stores its fixed message and no key material",
+      "commit": "e5b7dc1b7d68-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T19:34:44.807Z",
+      "result": "passed"
     }
   ]
 }

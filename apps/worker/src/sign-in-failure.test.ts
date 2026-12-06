@@ -46,7 +46,10 @@ const CAUSES: Record<SalesforceAuthErrorCode, HttpPost> = {
   invalid_client: refused('invalid_client_id', 'client identifier invalid'),
   unsupported_grant_type: refused('unsupported_grant_type', 'grant type not supported'),
   token_endpoint_unavailable: () => Promise.reject(new Error(`connect refused ${REFUSED_HOST}`)),
-  malformed_response: answer(200, { token_type: 'Bearer', instance_url: `https://${REFUSED_HOST}` }),
+  malformed_response: answer(200, {
+    token_type: 'Bearer',
+    instance_url: `https://${REFUSED_HOST}`,
+  }),
   untrusted_instance_url: answer(200, {
     access_token: TOKEN,
     instance_url: `https://${REFUSED_HOST}`,
