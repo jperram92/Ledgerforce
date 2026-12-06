@@ -1,3 +1,6 @@
+# Note 2026-12-06 (DL-1271): random "_token" values inside objects printed by the test runner are
+# redacted so the working-tree secret scan does not read them as API keys. They were runtime
+# values of the test process, not secrets; the original capture is in git history (c312996).
 
  RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae1942599d63487c7
 
@@ -115,7 +118,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +               "_metatype": [Function InternalCoreModule],
 +               "_middlewares": Map {},
 +               "_providers": [Circular],
-+               "_token": "e8dac3fcc8273b3db1a59",
++               "_token": "<redacted, DL-1271>",
 +               "container": NestContainer {
 +                 "_applicationConfig": ApplicationConfig {
 +                   "cookieSigner": undefined,
@@ -5181,7 +5184,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +                             Symbol(instance_metadata:id): "ff3a3c5090f908f14f0bf",
 +                           },
 +                         },
-+                         "_token": "273b3db1a590cbef0c0f6",
++                         "_token": "<redacted, DL-1271>",
 +                         "container": [Circular],
 +                       },
 +                       [Circular],
@@ -5962,7 +5965,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +                                   },
 +                                   [Function DiscoveryService] => [Circular],
 +                                 },
-+                                 "_token": "273b3db1a590cbef0c0f6",
++                                 "_token": "<redacted, DL-1271>",
 +                                 "container": [Circular],
 +                               },
 +                               "initTime": 1.2742349999998623,
@@ -6166,7 +6169,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +                                   },
 +                                   [Function DiscoveryService] => [Circular],
 +                                 },
-+                                 "_token": "273b3db1a590cbef0c0f6",
++                                 "_token": "<redacted, DL-1271>",
 +                                 "container": [Circular],
 +                               },
 +                               "initTime": 1.2742349999998623,
@@ -6370,7 +6373,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +                         Symbol(instance_metadata:id): "8047b6b390ae288121dad",
 +                       },
 +                     },
-+                     "_token": "3fcc8273b3db1a590cbef",
++                     "_token": "<redacted, DL-1271>",
 +                     "container": [Circular],
 +                   },
 +                   "273b3db1a590cbef0c0f6" => Module {
@@ -6563,7 +6566,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +                         Symbol(instance_metadata:id): "ff3a3c5090f908f14f0bf",
 +                       },
 +                     },
-+                     "_token": "273b3db1a590cbef0c0f6",
++                     "_token": "<redacted, DL-1271>",
 +                     "container": [Circular],
 +                   },
 +                 },
@@ -6619,7 +6622,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +               "_metatype": [Function InternalCoreModule],
 +               "_middlewares": Map {},
 +               "_providers": [Circular],
-+               "_token": "e8dac3fcc8273b3db1a59",
++               "_token": "<redacted, DL-1271>",
 +               "container": NestContainer {
 +                 "_applicationConfig": ApplicationConfig {
 +                   "cookieSigner": undefined,
@@ -11685,7 +11688,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +                             Symbol(instance_metadata:id): "ff3a3c5090f908f14f0bf",
 +                           },
 +                         },
-+                         "_token": "273b3db1a590cbef0c0f6",
++                         "_token": "<redacted, DL-1271>",
 +                         "container": [Circular],
 +                       },
 +                       [Circular],
@@ -12466,7 +12469,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +                                   },
 +                                   [Function DiscoveryService] => [Circular],
 +                                 },
-+                                 "_token": "273b3db1a590cbef0c0f6",
++                                 "_token": "<redacted, DL-1271>",
 +                                 "container": [Circular],
 +                               },
 +                               "initTime": 1.2742349999998623,
@@ -12670,7 +12673,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +                                   },
 +                                   [Function DiscoveryService] => [Circular],
 +                                 },
-+                                 "_token": "273b3db1a590cbef0c0f6",
++                                 "_token": "<redacted, DL-1271>",
 +                                 "container": [Circular],
 +                               },
 +                               "initTime": 1.2742349999998623,
@@ -12874,7 +12877,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +                         Symbol(instance_metadata:id): "8047b6b390ae288121dad",
 +                       },
 +                     },
-+                     "_token": "3fcc8273b3db1a590cbef",
++                     "_token": "<redacted, DL-1271>",
 +                     "container": [Circular],
 +                   },
 +                   "273b3db1a590cbef0c0f6" => Module {
@@ -13067,7 +13070,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +                         Symbol(instance_metadata:id): "ff3a3c5090f908f14f0bf",
 +                       },
 +                     },
-+                     "_token": "273b3db1a590cbef0c0f6",
++                     "_token": "<redacted, DL-1271>",
 +                     "container": [Circular],
 +                   },
 +                 },
@@ -13123,7 +13126,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +               "_metatype": [Function InternalCoreModule],
 +               "_middlewares": Map {},
 +               "_providers": [Circular],
-+               "_token": "e8dac3fcc8273b3db1a59",
++               "_token": "<redacted, DL-1271>",
 +               "container": NestContainer {
 +                 "_applicationConfig": ApplicationConfig {
 +                   "cookieSigner": undefined,
@@ -18189,7 +18192,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +                             Symbol(instance_metadata:id): "ff3a3c5090f908f14f0bf",
 +                           },
 +                         },
-+                         "_token": "273b3db1a590cbef0c0f6",
++                         "_token": "<redacted, DL-1271>",
 +                         "container": [Circular],
 +                       },
 +                       [Circular],
@@ -18970,7 +18973,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +                                   },
 +                                   [Function DiscoveryService] => [Circular],
 +                                 },
-+                                 "_token": "273b3db1a590cbef0c0f6",
++                                 "_token": "<redacted, DL-1271>",
 +                                 "container": [Circular],
 +                               },
 +                               "initTime": 1.2742349999998623,
@@ -19174,7 +19177,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +                                   },
 +                                   [Function DiscoveryService] => [Circular],
 +                                 },
-+                                 "_token": "273b3db1a590cbef0c0f6",
++                                 "_token": "<redacted, DL-1271>",
 +                                 "container": [Circular],
 +                               },
 +                               "initTime": 1.2742349999998623,
@@ -19378,7 +19381,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +                         Symbol(instance_metadata:id): "8047b6b390ae288121dad",
 +                       },
 +                     },
-+                     "_token": "3fcc8273b3db1a590cbef",
++                     "_token": "<redacted, DL-1271>",
 +                     "container": [Circular],
 +                   },
 +                   "273b3db1a590cbef0c0f6" => Module {
@@ -19571,7 +19574,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +                         Symbol(instance_metadata:id): "ff3a3c5090f908f14f0bf",
 +                       },
 +                     },
-+                     "_token": "273b3db1a590cbef0c0f6",
++                     "_token": "<redacted, DL-1271>",
 +                     "container": [Circular],
 +                   },
 +                 },
@@ -19604,7 +19607,7 @@ AssertionError: promise resolved "{ …(5) }" instead of rejecting
 +           [Function LazyModuleLoader] => [InstanceWrapper],
 +           [Function SerializedGraph] => [InstanceWrapper],
 +         },
-+         "_token": "e8dac3fcc8273b3db1a59",
++         "_token": "<redacted, DL-1271>",
 +         "container": [NestContainer],
 +       },
 +       [Module],

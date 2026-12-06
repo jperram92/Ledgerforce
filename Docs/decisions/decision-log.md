@@ -6133,3 +6133,11 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: tdd.md §1 "a test that has never been seen failing does not count"; a mutant shows the assertion bites on the behaviour, not just the lines.
 - Alternatives: count GREEN-only runs (rejected: proves coverage, not assertions).
 - ADR: none · Status: accepted
+
+### DL-1271 — CI fixes before the round-18 merge: email declares @ledgerforce/shared, a workspace-dependency test, Node 22.23.5 in CI, ws and cross-spawn overrides, redacted evidence tokens
+- Date: 2026-12-06 · By: claude · Task: — · Category: security
+- Decision: (1) `@ledgerforce/email` lists `@ledgerforce/shared` under dependencies (T-0300 added a runtime import; the `--prod` image install dropped it and setup failed with ERR_MODULE_NOT_FOUND, failing DAST and the install smoke). (2) New `infra/test/workspace-runtime-deps.test.ts` fails whenever runtime source imports a workspace package not declared as a dependency (RED on the old email manifest, GREEN after). (3) `.nvmrc` 22.22.0 → 22.23.5 so CI tests on the Node the images ship (DL-1238/1240); on 22.22.0 the T-0304 digit-table test failed because that runtime's Unicode tables are older. (4) `pnpm.overrides` ws 8.23.0 and cross-spawn 7.1.1 (GHSA-37g9-w4hg-h9qr; GHSA-ghv9-86vm-4v8m Critical, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f), as for multer/jose/seroval. (5) 19 random `_token` values printed by the test runner in `.agent/evidence/T-0300/red-ac2-inbound-limits.txt` are redacted with a note (originals in history, c312996).
+- Why: CI on PR #7 failed unit, secrets, three image scans, DAST and the install smoke.
+- Alternatives: loosen the digit-table test (rejected: it caught a real runtime mismatch); allow the advisories (rejected: fixed versions exist).
+- Validation: workspace-dependency test RED then GREEN (`.agent/evidence/DL-1271/`); gitleaks 8.30.1 tree scan clean; lockfile resolves ws 8.23.0 and cross-spawn 7.1.1. History still has 19 findings in c312996 (owner decision on .gitleaksignore).
+- ADR: ADR-0043 · Status: accepted
