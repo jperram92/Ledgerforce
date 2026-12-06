@@ -1,0 +1,53 @@
+T-0128 mutation checks (round 18): each new coverage test was seen failing against a one-line mutant of the code it covers; source restored byte-for-byte after each run.
+script: mutate.sh <label> <source> <old> <new> db <test-file> (VITEST_MAX_WORKERS=1 pnpm -s exec vitest run --project db <test-file>)
+
+MUTANT [awaiting] packages/modules/ap/src/bills-read.ts: r.status === 'draft' && r.submitted_at !== null -> r.status === 'draft'
+         × lists drafts, submitted drafts and posted bills newest first with the supplier name 29ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 8 passed (9)
+MUTANT [service-name] packages/modules/ap/src/bills-read.ts: userId ? (names.get(userId) ?? 'A former user') : 'LedgerForce' -> 'LedgerForce'
+         × shows the lines and who entered, submitted and approved a posted bill 74ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 8 passed (9)
+MUTANT [posted] packages/modules/ap/src/bills-read.ts: posted: true, -> posted: false,
+         × a posted bill shows its posted entry with the same lines and total 32ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 8 passed (9)
+MUTANT [control] packages/modules/ap/src/bills-read.ts: AND NOT is_control -> 
+          Tests  9 passed (9)
+MUTANT [releases] packages/modules/ap/src/payment-batch-read.ts: gt(threshold) ? 2 : 1 -> gt(threshold) ? 1 : 1
+         × lists batches newest first with payment, exclusion and release counts 181ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 3 passed (4)
+MUTANT [mask] packages/modules/ap/src/payment-batch-read.ts: `***${x.account_number_last3}` -> x.account_number_last3
+         × names parties, bills and people and masks payee accounts to the last 3 characters 69ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 3 passed (4)
+MUTANT [sg-refused] packages/modules/ap/src/sendgrid-inbound.ts: throw new InboundWebhookError('message_refused'); -> throw e;
+         × a message the inbox cannot take is message_refused and leaves no receipt 12ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 12 passed (13)
+MUTANT [sg-dup] packages/modules/ap/src/sendgrid-inbound.ts: if (!receipt) return 'duplicate' as const; -> 
+         × one signed message to two companies lands once in each; the identical request again is duplicate 39ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 12 passed (13)
+MUTANT [mg-attach] packages/modules/ap/src/inbound-webhook.ts: || parts.some((p) => p.name === 'attachments') -> 
+         × a store() route (attachments) or a forward without body-mime is misconfigured_route 15ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 12 passed (13)
+MUTANT [att-n] packages/modules/ap/src/inbox.ts: if (!Number.isInteger(c.n) || c.n < 1) return null; -> 
+         × lists the delivered items newest first with their PDF; attachment n is 1-based 24ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 12 passed (13)
+MUTANT [same-host] packages/modules/ap/src/inbox-mailbox.ts: row.host !== input.host.trim() || -> 
+         × finds the active mailbox only with the same host, user, folder and password 29ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 4 passed (5)
+MUTANT [refusal] packages/modules/ap/src/inbox-mailbox.ts: if (e instanceof ImapConnectRefusal) return 'host_not_allowed'; -> 
+         × answers the fixed class for a wrong password, a missing folder or a refused host 33ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 4 passed (5)
+MUTANT [control] packages/modules/ap/src/bills-read.ts: AND NOT is_control -> 
+         × offers active suppliers, postable non-control expense/asset accounts and tax codes in force 17ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+          Tests  1 failed | 8 passed (9)

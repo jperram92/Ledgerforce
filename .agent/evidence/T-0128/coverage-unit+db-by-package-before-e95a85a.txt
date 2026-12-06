@@ -1,0 +1,30 @@
+unit+db line coverage by package - tree e95a85a (before T-0128 restore), measured 2026-12-06
+command: VITEST_MAX_WORKERS=1 pnpm -s exec vitest run --project unit --project db --coverage.enabled --coverage.reporter=json-summary
+package	files	covered/total	lines %
+apps/worker	12	304/348	87.36
+eslint.config.js	1	1/1	100.00
+packages/connectors/aba	2	69/69	100.00
+packages/connectors/salesforce	40	1729/1865	92.71
+packages/connectors/stripe	12	866/938	92.32
+packages/db	19	1266/1332	95.05
+packages/ledger	19	829/863	96.06
+packages/modules/ap	22	1418/1709	82.97
+packages/modules/ar	22	1621/1720	94.24
+packages/modules/bank	17	790/850	92.94
+packages/modules/documents	7	182/196	92.86
+packages/modules/email	10	275/297	92.59
+packages/modules/gl	6	121/135	89.63
+packages/modules/journals	2	67/77	87.01
+packages/modules/parties	5	132/139	94.96
+packages/modules/products	4	160/168	95.24
+packages/modules/reporting	5	186/190	97.89
+packages/modules/setup	6	425/445	95.51
+packages/modules/tax	9	203/207	98.07
+packages/outbox	8	176/182	96.70
+packages/shared	17	822/855	96.14
+packages/testing	8	174/187	93.05
+salesforce/test	2	152/159	95.60
+TOTAL lines		11968/12932	92.54
+TOTAL branches		8706/10931	79.64
+TOTAL functions		2855/3063	93.2
+TOTAL statements		13290/14803	89.77
