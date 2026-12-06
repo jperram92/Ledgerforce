@@ -3,12 +3,12 @@
 ## Codex continuation prompt
 > Resume from the repository, not the chat. Read AGENTS.md (section 6 now delegates security ADRs and open decisions, DL-0691/DL-0896), run `bash scripts/agent/resume.sh`, then read this file. Branch `claude/loving-lovelace-nozqpk`.
 >
-> **State (2026-12-01, after the owner's merge to main)**
-> - `main` = 35867b3: PR #5 (rounds 3-17, owner-merged at 9170742) and PR #6 (DL-1240 infra fixes) are merged. The branch has no commits that main lacks except this handover.
-> - CI on main's last PR: every check green except (a) the web image scan: 5 Alpine OpenSSL Highs with no fix (nginx links libssl3; T-0306) and (b) verify gate 2c coverage: unit+db lines 92.59% < the 2026-11-13 baseline 93.65% (the drop came with the merged rounds; restore it with tests under T-0128, never by lowering the baseline).
-> - Golden guard (gate 4) now passes: the approval record is on main. Cards at `verifying` that waited only on that can be re-verified (`bash scripts/agent/verify.sh --task T-NNNN`).
-> - Migrations run to 0096. The next is 0097.
-> - Open investigations: T-0305 (one CI run found PGDMP in an encrypted backup; not reproduced), T-0301 (not started).
+> **State (2026-12-06)**
+> - `main` = 35867b3 (PR #5 + PR #6). The branch is ahead with round 18: T-0306 closed (Alpine OpenSSL 3.5.10, web image scan PASS), T-0301 (GP-059, accounting review PASS), T-0300 + T-0304 (migrations 0097, 0098; security review PASS), T-0128 (coverage restored).
+> - `verify.sh --task T-0128` on 88c3a14: every gate PASS except 4 (GP-059's approval record is only trusted once on main, ADR-0047) and 8 (Codex cross-review). Gate 2c: unit+db 94.35% vs main 93.65%. Evidence: `.agent/evidence/T-0128/verify-88c3a14.txt`. Full db+api-db on the merged tree: 224 files, 2597 passed.
+> - Owner: merge this branch to main again (a PR from claude/loving-lovelace-nozqpk), then re-run verify on the cards at `verifying` — gates 2c and 4 should now pass for them; gate 8 (Codex) remains.
+> - Migrations run to 0098. The next is 0099.
+> - Ready next: T-0314 (validate Salesforce instance_url before sending the token — most important), T-0315, T-0316, T-0312, T-0305, T-0292, T-0293, T-0294, T-0298, T-0299.
 
 > **Next actions**
 > 1. Owner: Codex cross-review, then merge this branch to main; then re-run verify for the blocked cards and re-record the coverage baseline (2c).
