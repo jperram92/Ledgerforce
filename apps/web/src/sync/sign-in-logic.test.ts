@@ -28,8 +28,8 @@ const config = (message: string) =>
   });
 
 const GENERIC = 'Something went wrong while sending';
-const ADMIN = /your Salesforce admin/;
-const OPERATOR = /whoever runs your LedgerForce server/;
+const ADMIN = /[Yy]our Salesforce admin/;
+const OPERATOR = /[Ww]hoever runs your LedgerForce server/;
 
 describe('SS-PLAT-294: every sign-in failure code has its own heading and next step', () => {
   it('covers the 11 codes the Salesforce token client produces (RQ-0221 S1)', () => {
