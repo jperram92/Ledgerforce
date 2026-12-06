@@ -6234,3 +6234,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: `apps/api/AGENTS.md` and design §10.6 require an ADR for public API changes, additive ones included.
 - Alternatives: treat additive fields as exempt (rejected: no ADR or rule grants that exemption).
 - ADR: ADR-0130 · Status: accepted
+
+### DL-1300 — T-0314 security review passes; request-function and Pub/Sub host checks carded (T-0321)
+- Date: 2026-12-06 · By: claude · Task: T-0314 · Category: security
+- Decision: The independent review found host matching sound (32 hostile URLs), the token never used before the check, and write-back (the only live token path) using the checked origin; refusing .force.com and legacy hosts is accepted. LOW-1 (request functions and listings accept or return unchecked URLs) and INFO-1 (Pub/Sub endpoint allowlist) go to T-0321, to be done before the poller or reconciliation is wired.
+- Why: no blocker; the gap is in paths not yet live.
+- Alternatives: none.
+- ADR: ADR-0007 · Status: accepted
+
+### DL-1301 — T-0315 security review passes; remaining note-filter gaps carded (T-0322)
+- Date: 2026-12-06 · By: claude · Task: T-0315 · Category: security
+- Decision: The review confirmed PG/TS parity, no ReDoS (about 2 ms per 2,000-character call in PostgreSQL), the 0100 trigger and its superuser exception, and that no route can skip SoD without declaring replayBy: 'stored'. LOW-2 (combining marks, : and | separators, spaced commas, non-decimal numerals) goes to T-0322 under ADR-0129's accidental-paste scope.
+- Why: no blocker.
+- Alternatives: none.
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1302 — Pin search_path on SoD superuser check and the receipt trigger (planned, T-0323)
+- Date: 2026-12-06 · By: claude · Task: T-0323 · Category: security
+- Decision: A forward-only migration sets `search_path = pg_catalog, pg_temp` on `app.sod_is_superuser()` and the 0100 trigger function (and any similar function found), with a test that lf_app has no TEMP privilege; sod-routes.test.ts also covers inherited handlers.
+- Why: review INFO-3: a temp view named pg_roles would make the superuser check true; today only the TEMP revoke prevents it.
+- Alternatives: rely on the TEMP revoke alone (rejected: one grant away from bypassing every SoD guard).
+- ADR: ADR-0129 · Status: accepted
