@@ -33,6 +33,11 @@ the integration-test harness, including the cross-tenant RLS suite. Details are 
   change and needs an ADR.
 - **Runtime access** goes through `withTenant(db, tenantId, fn)`. Never call `SET app.tenant_id`
   at session level, because it would leak across pooled connections.
+- **Every function pins `search_path`** with `pg_catalog` first and `pg_temp` last, normally
+  `SET search_path = pg_catalog, pg_temp`, SECURITY DEFINER or not, and names app objects with
+  their schema (`app.x`). Otherwise the session temp schema is searched before `pg_catalog` and a
+  temp view could shadow e.g. `pg_roles` (T-0323, RQ-0217, migration 0101). The catalog test in
+  `src/search-path.db.test.ts` fails for any function that does not.
 - `audit.audit_log` is INSERT-only for `lf_app`. Do not use `RETURNING`, which needs SELECT.
 - SQL must run on PostgreSQL 16 **and** 17 (DL-0007).
 

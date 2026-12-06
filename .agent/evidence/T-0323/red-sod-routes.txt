@@ -1,0 +1,58 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac9e1a289fe2de706
+
+ ❯ |api-unit| apps/api/src/sod/sod-routes.test.ts (4 tests | 1 failed) 14ms
+     × SS-PLAT-282 an @SoD handler a controller inherits from a base class is listed under the controller [T-0323] 8ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-unit| apps/api/src/sod/sod-routes.test.ts > SS-PLAT-270 performedBy is an explicit per-route opt-in [T-0315] > SS-PLAT-282 an @SoD handler a controller inherits from a base class is listed under the controller [T-0323]
+AssertionError: expected [ { …(3) } ] to deeply equal [ { …(3) }, { …(3) }, { …(3) }, …(2) ]
+
+- Expected
++ Received
+
+  [
+    {
+-     "replayBy": "stored",
+-     "route": "GrandBillsController.ack",
+-     "step": "security_notice.acknowledge",
+-   },
+-   {
+      "replayBy": undefined,
+      "route": "GrandBillsController.approve",
+-     "step": "bill.approve",
+-   },
+-   {
+-     "replayBy": undefined,
+-     "route": "GrandBillsController.enter",
+-     "step": "bill.enter",
+-   },
+-   {
+-     "replayBy": "stored",
+-     "route": "InheritedBillsController.ack",
+-     "step": "security_notice.acknowledge",
+-   },
+-   {
+-     "replayBy": undefined,
+-     "route": "InheritedBillsController.approve",
+      "step": "bill.approve",
+    },
+  ]
+
+ ❯ apps/api/src/sod/sod-routes.test.ts:99:73
+     97|       override approve(): void {}
+     98|     }
+     99|     expect(sodRoutes([InheritedBillsController, GrandBillsController])…
+       |                                                                         ^
+    100|       { route: 'GrandBillsController.ack', step: 'security_notice.ackn…
+    101|       { route: 'GrandBillsController.approve', step: 'bill.approve', r…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Start at  18:52:36
+   Duration  7.14s (transform 3.22s, setup 0ms, import 6.97s, tests 14ms, environment 0ms)
+

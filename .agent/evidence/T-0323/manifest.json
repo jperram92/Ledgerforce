@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0323",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-280",
+      "file": ".agent/evidence/T-0323/20261206-190150-tests-db.json",
+      "test": "2 test(s): packages/db/src/search-path.db.test.ts › SS-PLAT-280 lf_app cannot create temporary objects [T-0323] › SS-PLAT-280 lf_app and lf_backup hold no TEMPORARY privilege on the database; lf_migrator does [T-0323] | packages/db/src/search-path.db.test.ts › SS-PLAT-280 lf_app cannot create temporary objects [T-0323] › SS-PLAT-280 as lf_app, CREATE TEMP VIEW pg_roles is refused (42501) and sod_is_superuser() stays false [T-0323]",
+      "commit": "07a12fbd0c56-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T19:01:50.592Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-281",
+      "file": ".agent/evidence/T-0323/20261206-190150-tests-db.json",
+      "test": "5 test(s): packages/db/src/search-path.db.test.ts › SS-PLAT-281 every function pins search_path; temp shadows do not fool the guards [T-0323] › SS-PLAT-281 every function in a LedgerForce schema sets search_path with pg_catalog first and pg_temp last [T-0323] | packages/db/src/search-path.db.test.ts › SS-PLAT-281 every function pins search_path; temp shadows do not fool the guards [T-0323] › SS-PLAT-281 app.sod_is_superuser() names pg_catalog.pg_roles [T-0323] | packages/db/src/search-path.db.test.ts › SS-PLAT-281 every function pins search_path; temp shadows do not fool the guards [T-0323] › with TEMPORARY granted to lf_app in this database only › SS-PLAT-281 a temp view named pg_roles does not make sod_is_superuser() true, even with an unsafe session search_path [T-0323] | packages/db/src/search-path.db.test.ts › SS-PLAT-281 every function pins search_path; temp shadows do not fool the guards [T-0323] › with TEMPORARY granted to lf_app in this database only › SS-PLAT-281 a receipt inserted by lf_app with a shadowed pg_roles is still stamped by the database clock [T-0323] | packages/db/src/search-path.db.test.ts › SS-PLAT-281 every function pins search_path; temp shadows do not fool the guards [T-0323] › with TEMPORARY granted to lf_app in this database only › SS-PLAT-281 a shadowed pg_timezone_names does not let an unknown time zone into sod_settings (23514) [T-0323]",
+      "commit": "07a12fbd0c56-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T19:01:50.592Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-270",
+      "file": ".agent/evidence/T-0323/20261206-190157-tests-api-unit.json",
+      "test": "4 test(s): apps/api/src/sod/sod-routes.test.ts › SS-PLAT-270 performedBy is an explicit per-route opt-in [T-0315] › SS-PLAT-270 only the security-notice acknowledgement declares replayBy stored [T-0315] | apps/api/src/sod/sod-routes.test.ts › SS-PLAT-270 performedBy is an explicit per-route opt-in [T-0315] › SS-PLAT-270 every other SoD route is listed and declares no replay [T-0315] | apps/api/src/sod/sod-routes.test.ts › SS-PLAT-270 performedBy is an explicit per-route opt-in [T-0315] › SS-PLAT-282 an @SoD handler a controller inherits from a base class is listed under the controller [T-0323] | apps/api/src/sod/sod-routes.test.ts › SS-PLAT-270 performedBy is an explicit per-route opt-in [T-0315] › SS-PLAT-270 the decorator accepts only the stored replay [T-0315]",
+      "commit": "07a12fbd0c56-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T19:01:57.064Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-282",
+      "file": ".agent/evidence/T-0323/20261206-190157-tests-api-unit.json",
+      "test": "1 test(s): apps/api/src/sod/sod-routes.test.ts › SS-PLAT-270 performedBy is an explicit per-route opt-in [T-0315] › SS-PLAT-282 an @SoD handler a controller inherits from a base class is listed under the controller [T-0323]",
+      "commit": "07a12fbd0c56-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T19:01:57.064Z",
+      "result": "passed"
+    }
+  ]
+}

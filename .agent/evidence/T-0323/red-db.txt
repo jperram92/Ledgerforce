@@ -1,0 +1,248 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac9e1a289fe2de706
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34483
+ ❯ |db| packages/db/src/search-path.db.test.ts (7 tests | 5 failed) 1036ms
+     × SS-PLAT-281 every function in a LedgerForce schema sets search_path with pg_catalog first and pg_temp last [T-0323] 14ms
+     × SS-PLAT-281 app.sod_is_superuser() names pg_catalog.pg_roles [T-0323] 3ms
+       × SS-PLAT-281 a temp view named pg_roles does not make sod_is_superuser() true, even with an unsafe session search_path [T-0323] 10ms
+       × SS-PLAT-281 a receipt inserted by lf_app with a shadowed pg_roles is still stamped by the database clock [T-0323] 15ms
+       × SS-PLAT-281 a shadowed pg_timezone_names does not let an unknown time zone into sod_settings (23514) [T-0323] 18ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/db/src/search-path.db.test.ts > SS-PLAT-281 every function pins search_path; temp shadows do not fool the guards [T-0323] > SS-PLAT-281 every function in a LedgerForce schema sets search_path with pg_catalog first and pg_temp last [T-0323]
+AssertionError: expected [ …(131) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "app.abn_is_valid(abn text) search_path=(caller)",
++   "app.account_balance_guard() search_path=(caller)",
++   "app.account_guard_bound() search_path=(caller)",
++   "app.account_required_dimensions_check() search_path=(caller)",
++   "app.account_system_role_check() search_path=(caller)",
++   "app.allocation_immutable() search_path=(caller)",
++   "app.api_token_guard() search_path=(caller)",
++   "app.api_token_insert_check() search_path=(caller)",
++   "app.app_user_check_successor(p_tenant uuid, p_successor uuid) search_path=(caller)",
++   "app.app_user_lifecycle_guard() search_path=(caller)",
++   "app.app_user_offboard() search_path=(caller)",
++   "app.approval_assignee(p_user uuid) search_path=(caller)",
++   "app.ar_settings_remittance_guard() search_path=(caller)",
++   "app.assert_account_fits_role(acct app.account, role text) search_path=(caller)",
++   "app.bank_account_aba_archived_guard() search_path=(caller)",
++   "app.bank_account_gl_check() search_path=(caller)",
++   "app.bank_account_remittance_release() search_path=(caller)",
++   "app.bank_detail_change_guard() search_path=(caller)",
++   "app.bank_detail_change_notice_guard() search_path=(caller)",
++   "app.bank_detail_change_sod_check() search_path=(caller)",
++   "app.bank_detail_cooling_off_hours() search_path=(caller)",
++   "app.bank_detail_settings_check() search_path=(caller)",
++   "app.bank_detail_step_up_fresh(p_tenant uuid, p_user uuid, p_session uuid) search_path=(caller)",
++   "app.bank_match_guard() search_path=(caller)",
++   "app.bank_match_unmatch_guard() search_path=(caller)",
++   "app.bank_statement_line_period_check() search_path=(caller)",
++   "app.bill_inbox_mailbox_secret_guard() search_path=pg_catalog, app",
++   "app.credit_note_guard() search_path=(caller)",
++   "app.credit_note_line_guard() search_path=(caller)",
++   "app.customer_refund_approval_guard() search_path=(caller)",
++   "app.customer_refund_guard() search_path=(caller)",
++   "app.customer_refund_paid_needs_approval() search_path=(caller)",
++   "app.customer_refund_stripe_resend_guard() search_path=(caller)",
++   "app.dimension_guard() search_path=(caller)",
++   "app.dimension_set_canonicalise() search_path=(caller)",
++   "app.dimension_set_immutable() search_path=(caller)",
++   "app.dimension_set_missing_required(p_account_id uuid, p_set_id uuid) search_path=(caller)",
++   "app.dimension_value_guard() search_path=(caller)",
++   "app.fiscal_period_guard() search_path=(caller)",
++   "app.fiscal_year_check() search_path=(caller)",
++   "app.inbound_delivery_receipt_insert_unlinked() search_path=(caller)",
++   "app.inbound_delivery_receipt_link_once() search_path=(caller)",
++   "app.journal_assert_balanced(p_tenant uuid, p_entry uuid) search_path=(caller)",
++   "app.journal_balance_trigger() search_path=(caller)",
++   "app.journal_canonical_v1(p_tenant uuid, p_entry uuid, p_chain_seq bigint, p_prev_hash text) search_path=(caller)",
++   "app.journal_entry_immutable() search_path=(caller)",
++   "app.journal_entry_no_client_chain() search_path=(caller)",
++   "app.journal_entry_period_check() search_path=(caller)",
++   "app.journal_line_immutable() search_path=(caller)",
++   "app.journal_line_not_chained() search_path=(caller)",
++   "app.ledger_no_truncate() search_path=(caller)",
++   "app.manual_journal_guard() search_path=(caller)",
++   "app.manual_journal_insert_guard() search_path=(caller)",
++   "app.manual_journal_sod_check() search_path=(caller)",
++   "app.next_document_number(p_company uuid, p_series text) search_path=(caller)",
++   "app.note_holds_number(note text) search_path=(caller)",
++   "app.ns(v text) search_path=(caller)",
++   "app.number_series_guard() search_path=(caller)",
++   "app.opening_balance_guard() search_path=(caller)",
++   "app.party_bank_account_holder_check() search_path=(caller)",
++   "app.party_bank_account_status_guard() search_path=(caller)",
++   "app.party_contact_role_check() search_path=(caller)",
++   "app.party_payment_eligibility(p_parties uuid[]) search_path=(caller)",
++   "app.payment_batch_bank_file_guard() search_path=(caller)",
++   "app.payment_batch_cancellation_committed() search_path=(caller)",
++   "app.payment_batch_cancellation_guard() search_path=(caller)",
++   "app.payment_batch_confirmation_guard() search_path=(caller)",
++   "app.payment_batch_guard() search_path=(caller)",
++   "app.payment_batch_insert_guard() search_path=(caller)",
++   "app.payment_batch_money_out(p_tenant uuid, p_company uuid, p_batch uuid) search_path=(caller)",
++   "app.payment_batch_not_cancelled_guard() search_path=(caller)",
++   "app.payment_batch_refund_needs_approval() search_path=(caller)",
++   "app.payment_batch_refund_requested_only() search_path=(caller)",
++   "app.period_current_payout_setting(p_tenant uuid) search_path=(caller)",
++   "app.period_decision(status text, source_class text, payout_under_ar_lock text) search_path=(caller)",
++   "app.period_lock_key(id uuid) search_path=(caller)",
++   "app.period_never_removed() search_path=(caller)",
++   "app.period_override_check() search_path=(caller)",
++   "app.period_reopen_request_guard() search_path=(caller)",
++   "app.period_settings_check() search_path=(caller)",
++   "app.period_status_rank(status text) search_path=(caller)",
++   "app.permission_known(p text) search_path=(caller)",
++   "app.remittance_account_change_guard() search_path=(caller)",
++   "app.remittance_account_change_sod_check() search_path=(caller)",
++   "app.remittance_account_notice_guard() search_path=(caller)",
++   "app.role_allows_audit_read(p_role text) search_path=(caller)",
++   "app.role_allows_bank_detail_permission(role text, permission text) search_path=(caller)",
++   "app.role_allows_period_permission(role text, permission text) search_path=(caller)",
++   "app.role_allows_sod_manage(role text) search_path=(caller)",
++   "app.role_template_exists(role text) search_path=(caller)",
++   "app.sales_invoice_guard() search_path=(caller)",
++   "app.sales_invoice_line_guard() search_path=(caller)",
++   "app.salesforce_billing_source_guard() search_path=(caller)",
++   "app.salesforce_billing_source_line_guard() search_path=(caller)",
++   "app.salesforce_inbound_change_guard() search_path=(caller)",
++   "app.salesforce_reconciliation_guard() search_path=(caller)",
++   "app.salesforce_sync_object_deletes_guard() search_path=(caller)",
++   "app.salesforce_sync_object_guard() search_path=(caller)",
++   "app.security_notice_acknowledgement_guard() search_path=(caller)",
++   "app.security_notice_retry_guard() search_path=(caller)",
++   "app.sod_action_check() search_path=(caller)",
++   "app.sod_exception_ack_check() search_path=(caller)",
++   "app.sod_exception_check() search_path=(caller)",
++   "app.sod_exception_report(p_week_start date) search_path=(caller)",
++   "app.sod_is_superuser() search_path=(caller)",
++   "app.sod_never_changed() search_path=(caller)",
++   "app.sod_report_timezone() search_path=(caller)",
++   "app.sod_rule_known(rule text) search_path=(caller)",
++   "app.sod_settings_check() search_path=(caller)",
++   "app.sod_step_known(step text) search_path=(caller)",
++   "app.source_type_class(source_type text) search_path=(caller)",
++   "app.subledger_entry_from_line() search_path=(caller)",
++   "app.subledger_entry_guard() search_path=(caller)",
++   "app.supplier_bill_guard() search_path=(caller)",
++   "app.supplier_bill_line_guard() search_path=(caller)",
++   "app.sync_issue_guard() search_path=(caller)",
++   "app.system_role_allows(role text, account_type text) search_path=(caller)",
++   "app.system_role_is_control(role text) search_path=(caller)",
++   "app.system_role_is_extended(role text) search_path=(caller)",
++   "app.tax_code_no_overlap() search_path=(caller)",
++   "app.token_scope_allowed(p text) search_path=(caller)",
++   "app.token_scopes_valid(scopes text[]) search_path=(caller)",
++   "app.user_has_bank_detail_permission(p_tenant uuid, p_user uuid, p_permission text) search_path=(caller)",
++   "app.user_has_period_permission(p_tenant uuid, p_user uuid, p_permission text) search_path=(caller)",
++   "app.user_is_active(p_user uuid) search_path=(caller)",
++   "app.user_may_manage_sod(p_tenant uuid, p_user uuid) search_path=(caller)",
++   "app.user_role_grant_check() search_path=(caller)",
++   "app.user_role_guard() search_path=(caller)",
++   "app.user_role_revoke_sessions() search_path=(caller)",
++   "app.uuid_generate_v7() search_path=(caller)",
++   "audit.reject_mutation() search_path=(caller)",
++ ]
+
+ ❯ packages/db/src/search-path.db.test.ts:116:20
+    114|       })
+    115|       .map((r) => `${r.fn} search_path=${r.path ?? '(caller)'}`);
+    116|     expect(unsafe).toEqual([]);
+       |                    ^
+    117|   });
+    118|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |db| packages/db/src/search-path.db.test.ts > SS-PLAT-281 every function pins search_path; temp shadows do not fool the guards [T-0323] > SS-PLAT-281 app.sod_is_superuser() names pg_catalog.pg_roles [T-0323]
+AssertionError: expected '\n  SELECT coalesce((SELECT rolsuper …' to match /pg_catalog\.pg_roles/
+
+- Expected:
+/pg_catalog\.pg_roles/
+
++ Received:
+"
+  SELECT coalesce((SELECT rolsuper FROM pg_roles WHERE rolname = current_user), false)
+"
+
+ ❯ packages/db/src/search-path.db.test.ts:125:26
+    123|     );
+    124|     expect(rows).toHaveLength(1);
+    125|     expect(rows[0]!.src).toMatch(/pg_catalog\.pg_roles/);
+       |                          ^
+    126|   });
+    127|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |db| packages/db/src/search-path.db.test.ts > SS-PLAT-281 every function pins search_path; temp shadows do not fool the guards [T-0323] > with TEMPORARY granted to lf_app in this database only > SS-PLAT-281 a temp view named pg_roles does not make sod_is_superuser() true, even with an unsafe session search_path [T-0323]
+AssertionError: expected [ { su: true } ] to deeply equal [ { su: false } ]
+
+- Expected
++ Received
+
+  [
+    {
+-     "su": false,
++     "su": true,
+    },
+  ]
+
+ ❯ packages/db/src/search-path.db.test.ts:144:77
+    142|         );
+    143|         expect(shadow.rows).toEqual([{ su: true }]);
+    144|         expect((await c.query(`SELECT app.sod_is_superuser() AS su`)).…
+       |                                                                             ^
+    145|         await c.query(`SET search_path = pg_temp, pg_catalog, app, pub…
+    146|         expect((await c.query(`SELECT app.sod_is_superuser() AS su`)).…
+ ❯ asLfApp packages/db/src/search-path.db.test.ts:43:12
+ ❯ packages/db/src/search-path.db.test.ts:137:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |db| packages/db/src/search-path.db.test.ts > SS-PLAT-281 every function pins search_path; temp shadows do not fool the guards [T-0323] > with TEMPORARY granted to lf_app in this database only > SS-PLAT-281 a receipt inserted by lf_app with a shadowed pg_roles is still stamped by the database clock [T-0323]
+AssertionError: expected 981158400000 to be greater than or equal to 1796583138189
+ ❯ packages/db/src/search-path.db.test.ts:168:39
+    166|         );
+    167|         expect(rows).toHaveLength(1);
+    168|         expect(rows[0]!.at.getTime()).toBeGreaterThanOrEqual(before.ge…
+       |                                       ^
+    169|         expect(rows[0]!.at.getTime()).toBeLessThanOrEqual(after.getTim…
+    170|       });
+ ❯ asLfApp packages/db/src/search-path.db.test.ts:43:12
+ ❯ packages/db/src/search-path.db.test.ts:151:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |db| packages/db/src/search-path.db.test.ts > SS-PLAT-281 every function pins search_path; temp shadows do not fool the guards [T-0323] > with TEMPORARY granted to lf_app in this database only > SS-PLAT-281 a shadowed pg_timezone_names does not let an unknown time zone into sod_settings (23514) [T-0323]
+AssertionError: expected '42501' to be '23514' // Object.is equality
+
+Expected: "23514"
+Received: "42501"
+
+ ❯ packages/db/src/search-path.db.test.ts:186:23
+    184|         );
+    185|         await c.query('ROLLBACK');
+    186|         expect(state).toBe('23514');
+       |                       ^
+    187|       });
+    188|     });
+ ❯ asLfApp packages/db/src/search-path.db.test.ts:43:12
+ ❯ packages/db/src/search-path.db.test.ts:174:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 2 passed (7)
+   Start at  18:52:15
+   Duration  3.18s (transform 78ms, setup 0ms, import 229ms, tests 1.04s, environment 0ms)
+

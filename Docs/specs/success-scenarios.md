@@ -1284,6 +1284,18 @@ Additional verified lifecycle (T-0166): GP-039 gross allowance 1,375.00, write-o
 - Phase: MVP · Layer: **db-integration** (+ unit) · Screenshot evidence: no · Task(s): T-0322 (T-0315 security review LOW-2; RQ-0219; DL-1320, DL-1321)
 - **Given** a no-recipient notice, the shared tables and the shared case list · **When** the Owner acknowledges with "BSB 062:000 acct 1234:5678", digits split by `|`, four spaces or ` , `, or digits underlined (U+0332) or accented (U+0301), then with "Phoned Jo on 30/11/2026 10:30, again 14:00-14:20; ext 204, 205 confirmed." · **Then** the module and a direct insert refuse the numbers (23514 `security_notice_ack_note_number`), the prose note is recorded, and `app.note_holds_number` agrees with `noteHoldsNumber` on every combining-mark range, colon and bar look-alike and listed case (non-decimal numerals pinned as not caught)
 
+### SS-PLAT-280 — lf_app cannot create temporary objects
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0323 (T-0315 review INFO-3; RQ-0217; DL-1311)
+- **Given** a migrated database bootstrapped by `bootstrap/02_database_grants.sql` · **When** the TEMPORARY privilege of lf_app, lf_backup and lf_migrator is read and lf_app runs `CREATE TEMP VIEW pg_roles …` and `CREATE TEMP TABLE pg_timezone_names …` · **Then** only lf_migrator holds TEMPORARY, both creates are refused (42501) and `app.sod_is_superuser()` is false
+
+### SS-PLAT-281 — Every function pins search_path; temp-schema shadows do not fool the guards
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0323 (T-0315 review INFO-3; RQ-0217; DL-1310, DL-1311)
+- **Given** all functions after migration 0101, and TEMPORARY granted to lf_app in the throw-away test database · **When** lf_app creates temp views `pg_roles` (itself a superuser) and `pg_timezone_names` (`Mars/Olympus_Mons`), calls `app.sod_is_superuser()` with its default and with a `pg_temp`-first search_path, inserts a delivery receipt with `received_at` 2001-02-03 and SoD settings with the made-up zone · **Then** every function in a non-system schema sets search_path with `pg_catalog` first and `pg_temp` last, `sod_is_superuser()` names `pg_catalog.pg_roles` and stays false, the receipt time lies between two database clock readings and the settings insert is refused (23514)
+
+### SS-PLAT-282 — Inherited @SoD handlers are in the SoD route list
+- Phase: MVP · Layer: **API unit** · Screenshot evidence: no · Task(s): T-0323 (T-0315 review INFO-4; RQ-0217; DL-1312)
+- **Given** a base controller class with `@SoD` handlers (one with `replayBy: 'stored'`), a controller that inherits them and one that adds a handler in a middle class and overrides one · **When** the SS-PLAT-270 enumeration lists `@SoD` routes the way Nest's MetadataScanner finds handlers · **Then** each controller lists its inherited handlers under its own name with their step and replay option, the override once
+
 ### SS-PLAT-238 — A signed SendGrid Inbound Parse POST becomes one inbox item
 - Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0223 (ADR-0126, RQ-0208, DL-1161, DL-1162)
 - **Given** a company inbound address and a configured security-policy key (two during a roll) · **When** SendGrid posts the recorded bill with `send_raw`, then the identical request again, then the same message re-signed · **Then** one inbox item with its PDF and one receipt (provider sendgrid, SHA-256 replay key, linked item); the repeat answers duplicate and stores nothing; the re-signed copy answers duplicate and adds no item

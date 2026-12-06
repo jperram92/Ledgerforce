@@ -409,7 +409,8 @@ describe('SS-PLAT-198: the rotation function is a narrow, pinned SECURITY DEFINE
       {
         proname: 'bill_inbox_mailbox_secret_guard',
         prosecdef: false,
-        proconfig: ['search_path=pg_catalog, app'],
+        // 0083 pinned pg_catalog, app; 0101 (T-0323) appends pg_temp so the temp schema is last.
+        proconfig: ['search_path=pg_catalog, app, pg_temp'],
       },
       {
         proname: 'bill_inbox_oauth_request_verifier_guard',
