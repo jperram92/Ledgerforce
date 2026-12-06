@@ -6149,3 +6149,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: leave the history scan red (rejected by the owner's choice).
 - Validation: gitleaks 8.30.1 history scan with the ignore file: no leaks; security-workflow contract test green.
 - ADR: ADR-0043 · Status: accepted
+
+### DL-1295 — GP-022a and cash-basis credit notes on single-supply final invoices pinned in SS-PLAT-258
+- Date: 2026-12-06 · By: claude · Task: T-0312 · Category: accounting
+- Decision: Two db cases join SS-PLAT-258 (T-0301 accounting review finding 4, its draft DL-1265): (a) an accruals contract whose 2026-11-10 attributing receipt was reversed on 2026-11-20 gets a GP-022a final invoice on 2026-12-15 (revenue coded GST, tax 1,000.00) and its 2026-12-20 credit note keeps the GP-005 coding; (b) a cash-basis contract (receipts July 2027, GP-022a final invoice 2027-08-15) keeps the GP-005 coding for credits on 2027-08-20 and 2027-09-20. The fixture gains FY2028 and a cash monthly `ato_adjustment` setting from 2027-07-01 because FY2027 has only one cash month. The cases describe current behaviour, so their RED is shown by one-line mutants: a stale-attribution read in the credit-note path and a lateral join that keeps reversed attributions (both turn (a) red: GST-ADJ), and dropping adjustmentCoding's cash guard (turns (b)'s later-month leg red). Dropping finalisedContractAttribution's basis check stays green: cash contracts never record an attribution, so it is a second guard (`.agent/evidence/T-0312/ac1-mutation-red.txt`).
+- Why: GP-059 "When it applies" says a GP-022a final invoice attributes its own GST; the rule rests on the "attribution in force" lateral filter, which no credit-note test tied down.
+- Alternatives: only the review's same-month cash leg (rejected: no single mutant can turn it red, so it would not pin the cash guard); move an existing FY2027 setting row (rejected: changes the dates other SS-PLAT-252 cases rely on).
+- ADR: none · Status: accepted
