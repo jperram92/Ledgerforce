@@ -11,6 +11,10 @@
  *   2. every function in a LedgerForce schema pins `search_path` with pg_catalog first and
  *      pg_temp last (migration 0102), so even a session with TEMP is not fooled.
  * Layer 2 is tested by granting TEMPORARY to lf_app in this throw-away database only.
+ *
+ * SS-PLAT-290 (T-0330, RQ-0220): only app and audit may stand between pg_catalog and pg_temp.
+ * The pgboss functions are not in this database (pg-boss is installed by apps/worker after the
+ * migrations); apps/worker/src/pgboss-search-path.db.test.ts checks them after a real install.
  */
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';

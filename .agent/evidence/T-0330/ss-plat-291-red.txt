@@ -1,0 +1,121 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-adb216223a75ad15d
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:38381
+ ❯ |db| apps/worker/src/pgboss-search-path.db.test.ts (4 tests | 4 failed) 1377ms
+     × SS-PLAT-291 after installQueue every pgboss function sets search_path = pg_catalog, pg_temp [T-0330] 110ms
+     × SS-PLAT-291 a restart of an owner instance (migrate: true, schema current) leaves the pins in place [T-0330] 30ms
+     × SS-PLAT-291 a pg-boss upgrade that re-creates a function with CREATE OR REPLACE is pinned again by the next installQueue [T-0330] 9ms
+     × SS-PLAT-291 the pinned functions still work: partitioned queues of every policy, send, fetch, complete, delete [T-0330] 190ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/pgboss-search-path.db.test.ts > SS-PLAT-291 pg-boss functions pin search_path [T-0330] > SS-PLAT-291 after installQueue every pgboss function sets search_path = pg_catalog, pg_temp [T-0330]
+AssertionError: expected [ …(6) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "pgboss.create_queue(text,jsonb) search_path=(caller)",
++   "pgboss.delete_queue(text) search_path=(caller)",
++   "pgboss.job_now() search_path=(caller)",
++   "pgboss.job_table_format(text,text) search_path=(caller)",
++   "pgboss.job_table_run(text,text,text) search_path=(caller)",
++   "pgboss.job_table_run_async(text,integer,text,text,text) search_path=(caller)",
++ ]
+
+ ❯ apps/worker/src/pgboss-search-path.db.test.ts:76:30
+     74|       ]),
+     75|     );
+     76|     expect(await unpinned()).toEqual([]);
+       |                              ^
+     77|   });
+     78|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |db| apps/worker/src/pgboss-search-path.db.test.ts > SS-PLAT-291 pg-boss functions pin search_path [T-0330] > SS-PLAT-291 a restart of an owner instance (migrate: true, schema current) leaves the pins in place [T-0330]
+AssertionError: expected [ …(6) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "pgboss.create_queue(text,jsonb) search_path=(caller)",
++   "pgboss.delete_queue(text) search_path=(caller)",
++   "pgboss.job_now() search_path=(caller)",
++   "pgboss.job_table_format(text,text) search_path=(caller)",
++   "pgboss.job_table_run(text,text,text) search_path=(caller)",
++   "pgboss.job_table_run_async(text,integer,text,text,text) search_path=(caller)",
++ ]
+
+ ❯ apps/worker/src/pgboss-search-path.db.test.ts:83:30
+     81|     await boss.start();
+     82|     await boss.stop({ graceful: false });
+     83|     expect(await unpinned()).toEqual([]);
+       |                              ^
+     84|   });
+     85|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |db| apps/worker/src/pgboss-search-path.db.test.ts > SS-PLAT-291 pg-boss functions pin search_path [T-0330] > SS-PLAT-291 a pg-boss upgrade that re-creates a function with CREATE OR REPLACE is pinned again by the next installQueue [T-0330]
+AssertionError: expected [ …(6) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+  [
++   "pgboss.create_queue(text,jsonb) search_path=(caller)",
++   "pgboss.delete_queue(text) search_path=(caller)",
+    "pgboss.job_now() search_path=(caller)",
++   "pgboss.job_table_format(text,text) search_path=(caller)",
++   "pgboss.job_table_run(text,text,text) search_path=(caller)",
++   "pgboss.job_table_run_async(text,integer,text,text,text) search_path=(caller)",
+  ]
+
+ ❯ apps/worker/src/pgboss-search-path.db.test.ts:92:30
+     90|          $$ SELECT pg_catalog.now(); $$ LANGUAGE sql STABLE`,
+     91|     );
+     92|     expect(await unpinned()).toEqual(['pgboss.job_now() search_path=(c…
+       |                              ^
+     93|     await installQueue(tdb.url('lf_migrator'));
+     94|     expect(await unpinned()).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |db| apps/worker/src/pgboss-search-path.db.test.ts > SS-PLAT-291 pg-boss functions pin search_path [T-0330] > SS-PLAT-291 the pinned functions still work: partitioned queues of every policy, send, fetch, complete, delete [T-0330]
+AssertionError: expected [ …(6) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "pgboss.create_queue(text,jsonb) search_path=(caller)",
++   "pgboss.delete_queue(text) search_path=(caller)",
++   "pgboss.job_now() search_path=(caller)",
++   "pgboss.job_table_format(text,text) search_path=(caller)",
++   "pgboss.job_table_run(text,text,text) search_path=(caller)",
++   "pgboss.job_table_run_async(text,integer,text,text,text) search_path=(caller)",
++ ]
+
+ ❯ apps/worker/src/pgboss-search-path.db.test.ts:125:32
+    123|         ).rows,
+    124|       ).toEqual([]);
+    125|       expect(await unpinned()).toEqual([]);
+       |                                ^
+    126|     } finally {
+    127|       await app.stop({ graceful: false });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  19:28:46
+   Duration  3.96s (transform 848ms, setup 0ms, import 1.64s, tests 1.38s, environment 0ms)
+

@@ -6331,6 +6331,27 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the migration was renumbered at merge (DL-1325).
 - Alternatives: none.
 
+### DL-1340 — installQueue pins search_path on every pgboss function after each install or upgrade
+- Date: 2026-12-06 · By: claude · Task: T-0330 · Category: security
+- Decision: `installQueue` ends with `pinPgBossSearchPath`, which runs `ALTER ROUTINE … SET search_path = pg_catalog, pg_temp` (as lf_migrator, the owner) on every function in schema pgboss whose `proconfig` is not exactly that, so functions a future pg-boss adds are pinned too. It is idempotent and runs at every deploy.
+- Why: T-0323 review LOW-2 (DL-1326). pg-boss creates its functions without SET and its upgrades re-create them with CREATE OR REPLACE, which resets the setting (RQ-0220 S3, S4); restarts with the schema current run no DDL (S1). installQueue is the only production path with `migrate: true` (S7), so re-pinning there stays correct across restarts and upgrades. All pgboss relations are schema-qualified, so the pin changes no lookup (S2, S10).
+- Alternatives: a one-time SQL migration (rejected: lost at the first pg-boss upgrade, and pg-boss is installed after the migrations); record the whole pgboss schema as an exception (rejected: the pin is cheap for five of the six functions and keeps the AGENTS.md rule true); patch pg-boss (rejected: a fork to maintain).
+- ADR: none (ADR-0008 and ADR-0106 unchanged) · Status: accepted
+
+### DL-1341 — pgboss.job_now() stays unpinned while it is the shipped `SELECT pg_catalog.now();`
+- Date: 2026-12-06 · By: claude · Task: T-0330 · Category: security
+- Decision: `pinPgBossSearchPath` skips `pgboss.job_now()` only while it is an unpinned SECURITY INVOKER SQL function whose body, whitespace-normalised, is exactly `SELECT pg_catalog.now();` (`PGBOSS_CLOCK_BODY`). Any other body (a later pg-boss, a TestClock override) is pinned. Recorded in packages/db/AGENTS.md; SS-PLAT-291 asserts the body, invoker rights and that the planner inlines it to `now()`.
+- Why: the body names no relation, type or operator and calls one schema-qualified function, so no search_path can redirect it (RQ-0220 Finding 5). A SET clause stops inlining (RQ-0217 S4): measured 10x slower per scanned row and a 14x higher planner cost in pg-boss's ~100 statements that filter on it (RQ-0220 S9).
+- Alternatives: pin it as well (rejected: hot-path cost for no security gain); exempt it by name regardless of body (rejected: a changed body could need the pin).
+- ADR: none · Status: accepted
+
+### DL-1342 — SS-PLAT-281 allows only app and audit between pg_catalog and pg_temp
+- Date: 2026-12-06 · By: claude · Task: T-0330 · Category: security
+- Decision: The shared rule `unsafeSearchPath(path, middle)` in `@ledgerforce/db/testing` (`src/testing/search-path.ts`) requires pg_catalog first, pg_temp last and only `middle` schemas in between (app and audit for LedgerForce functions, none for pgboss). SS-PLAT-290 proves it on ten temporary probe functions (RED with the old first/last rule: `public`, `"$user"`, `app, public` and `pgboss` middles passed) and asserts lf_app has no CREATE on pg_catalog, app or audit, the reviewer's "no schema lf_app can create in" condition for every allowed entry.
+- Why: T-0323 review LOW-1 (DL-1326).
+- Alternatives: check each SECURITY DEFINER path against `has_schema_privilege` at test time only (rejected as the sole check: an allow-list also catches a schema that becomes writable later); keep first/last only (rejected: the finding).
+- ADR: none · Status: accepted
+
 ### DL-1315 — Salesforce request functions take only a branded, re-checked instance origin
 - Date: 2026-12-06 · By: claude · Task: T-0321 · Category: security
 - Decision: `instance-host.ts` exports `TrustedInstanceOrigin` (a string branded with a non-exported `unique symbol`); `trustedInstanceOrigin()` is its only producer, so `getAccessToken`/`exchangeJwtAssertion` return one. `RestSession`, `QuerySession` and `PubSubAuth` require it, so a raw stored URL is a compile error (proved by `@ts-expect-error` in request-origin.contract.test.ts). `restGet`, `sendCollection` and `pubSubMetadata` also re-check at run time (the value must equal its canonical checked origin, and the path must stay on it) and refuse with the permanent `SalesforceAuthError('untrusted_instance_url')`, hostname only, before the gate and before sending.

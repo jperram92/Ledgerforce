@@ -1,0 +1,4 @@
+T-0330: VITEST_MAX_WORKERS=1 pnpm vitest run --project db packages/db/src apps/worker/src packages/outbox/src (exit 0, 0 skipped)
+ Test Files  35 passed (35)
+      Tests  1271 passed (1271)
+   Duration  92.55s (transform 3.23s, setup 0ms, import 18.39s, tests 66.45s, environment 3ms)
