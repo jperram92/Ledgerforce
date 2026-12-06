@@ -95,7 +95,8 @@ const notFound = (): NotFoundException => new NotFoundException({ error: 'not_fo
  * The SoD subject of an acknowledgement (security review 1 of T-0289, SOD_SECURITY_NOTICE_SELF_ACK):
  * the notice, with the requester of the change it reports as its creator (ADR-0073 mechanism),
  * read under RLS in the request transaction. An unknown notice has no creator; the handler then
- * answers 404.
+ * answers 404. `performedBy` is whoever already acknowledged it (insert-only rows, T-0304 LOW-1):
+ * that person's replay is not checked or recorded again.
  */
 const noticeSubject: SubjectFrom = async (req, trx) => {
   const param = (k: string): string => {
@@ -108,15 +109,23 @@ const noticeSubject: SubjectFrom = async (req, trx) => {
   if (!isSecurityNoticeKind(kind) || !UUID.test(id)) return { id: 'not-a-notice', createdBy: null };
   const { rows } =
     kind === 'remittance_account_changed'
-      ? await sql<{ requested_by: string }>`
-          SELECT c.requested_by FROM app.remittance_account_notice n
+      ? await sql<{ requested_by: string; acknowledged_by: string | null }>`
+          SELECT c.requested_by, a.acknowledged_by FROM app.remittance_account_notice n
             JOIN app.remittance_account_change c ON c.tenant_id = n.tenant_id AND c.id = n.change_id
+            LEFT JOIN app.security_notice_acknowledgement a
+                   ON a.tenant_id = n.tenant_id AND a.remittance_notice_id = n.id
            WHERE n.id = ${id}`.execute(trx)
-      : await sql<{ requested_by: string }>`
-          SELECT c.requested_by FROM app.bank_detail_change_notice n
+      : await sql<{ requested_by: string; acknowledged_by: string | null }>`
+          SELECT c.requested_by, a.acknowledged_by FROM app.bank_detail_change_notice n
             JOIN app.bank_detail_change c ON c.tenant_id = n.tenant_id AND c.id = n.change_id
+            LEFT JOIN app.security_notice_acknowledgement a
+                   ON a.tenant_id = n.tenant_id AND a.bank_detail_notice_id = n.id
            WHERE n.id = ${id}`.execute(trx);
-  return { id: id.toLowerCase(), createdBy: rows[0]?.requested_by ?? null };
+  return {
+    id: id.toLowerCase(),
+    createdBy: rows[0]?.requested_by ?? null,
+    performedBy: rows[0]?.acknowledged_by ?? null,
+  };
 };
 
 /** A refused acknowledgement as an HTTP answer (ADR-0129). */
@@ -224,12 +233,14 @@ export class SecurityNoticesController {
   async acknowledge(
     @Headers('idempotency-key') key: string | undefined,
     @Param('kind') kind: string,
-    @Param('id') id: string,
+    @Param('id') rawId: string,
     @Body() body: unknown,
     @Res({ passthrough: true }) res: Response,
   ): Promise<NoRecipientView> {
     requireKey(key);
-    if (!isSecurityNoticeKind(kind) || !UUID.test(id)) throw notFound();
+    if (!isSecurityNoticeKind(kind) || !UUID.test(rawId)) throw notFound();
+    // One spelling of the id for the lookup, the answer and the audit (T-0304 INFO-1).
+    const id = rawId.toLowerCase();
     const note = (body as { note?: unknown } | null | undefined)?.note;
     if (typeof note !== 'string') throw new BadRequestException({ error: 'invalid_note' });
     const trx = this.tx.get();

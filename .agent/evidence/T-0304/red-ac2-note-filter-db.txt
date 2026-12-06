@@ -1,0 +1,45 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae1942599d63487c7
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:39085
+ ❯ |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts (13 tests | 2 failed) 1182ms
+     × SS-PLAT-264 app.note_holds_number and the shared function agree on every case [T-0304] 5ms
+     × SS-PLAT-264 split and non-ASCII numbers are refused by the module and the guard; a note with an ISO date is accepted [T-0304] 29ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts > SS-PLAT-264: the note filter of re-review 2, in the module and the database (T-0304) > SS-PLAT-264 app.note_holds_number and the shared function agree on every case [T-0304]
+error: function app.note_holds_number(unknown) does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:483:24
+    481|   it('SS-PLAT-264 app.note_holds_number and the shared function agree …
+    482|     for (const [note, holds] of NOTE_NUMBER_CASES) {
+    483|       const { rows } = await f.admin.query<{ holds: boolean }>(
+       |                        ^
+    484|         'SELECT app.note_holds_number($1) AS holds',
+    485|         [note],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/modules/email/src/security-notice-acknowledgement.db.test.ts > SS-PLAT-264: the note filter of re-review 2, in the module and the database (T-0304) > SS-PLAT-264 split and non-ASCII numbers are refused by the module and the guard; a note with an ISO date is accepted [T-0304]
+AssertionError: Called Jo, account 123.456.78 is theirs.: expected 'accepted' to be 'NOTE_HAS_NUMBER' // Object.is equality
+
+Expected: "NOTE_HAS_NUMBER"
+Received: "accepted"
+
+ ❯ packages/modules/email/src/security-notice-acknowledgement.db.test.ts:501:61
+    499|       'Called Jo, account \u0660\u0661\u0662\u0663\u0664\u0665\u0666\u…
+    500|     ]) {
+    501|       expect(await refusal(ack(notice, owner, note)), note).toBe('NOTE…
+       |                                                             ^
+    502|       await expect(
+    503|         f.inTenant((trx) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 11 passed (13)
+   Start at  03:26:00
+   Duration  3.31s (transform 863ms, setup 0ms, import 1.18s, tests 1.18s, environment 0ms)
+

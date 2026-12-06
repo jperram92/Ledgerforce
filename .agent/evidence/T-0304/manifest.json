@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0304",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-264",
+      "file": ".agent/evidence/T-0304/20261206-032523-SS-PLAT-264-note-dotted-number-caught-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-264 the note check catches split numbers and lets dates through (T-0304 LOW-2) › SS-PLAT-264: a number split by dots is caught before sending; a note with an ISO date is recorded [T-0304]",
+      "commit": "e95a85a88c1c-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:25:23.990Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-264",
+      "file": ".agent/evidence/T-0304/20261206-032524-SS-PLAT-264-note-iso-date-recorded-1440.png",
+      "test": "web/security-notices.spec.ts › SS-PLAT-264 the note check catches split numbers and lets dates through (T-0304 LOW-2) › SS-PLAT-264: a number split by dots is caught before sending; a note with an ISO date is recorded [T-0304]",
+      "commit": "e95a85a88c1c-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-06T03:25:24.872Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-249",
+      "file": ".agent/evidence/T-0304/20261206-033039-tests-api-db.json",
+      "test": "5 test(s): apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP › SS-PLAT-249 /auth/me counts failed and unacknowledged notices separately for readers only [T-0289] | apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP › SS-PLAT-249 the permission is known and never a token scope [T-0289] | apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP › SS-PLAT-249 refusals: key, note, role, requester, unknown, other tenant, had a recipient [T-0289] | apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP › SS-PLAT-249 201 records it, a replay answers 200, a different second one 409; audited; listed [T-0289] | apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP › SS-PLAT-254 small-team mode: the requester, alone eligible, needs a recorded exception; then the count leaves /auth/me [T-0289]",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:39.449Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-254",
+      "file": ".agent/evidence/T-0304/20261206-033039-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-249: administrators acknowledge no-recipient notices over HTTP › SS-PLAT-254 small-team mode: the requester, alone eligible, needs a recorded exception; then the count leaves /auth/me [T-0289]",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:39.449Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-263",
+      "file": ".agent/evidence/T-0304/20261206-033039-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-263: replays stay idempotent and the notice id is case-insensitive (T-0304) › SS-PLAT-263 the small-team requester replays with and without the exception: 200, no second exception or action [T-0304] | apps/api/src/security-notices/security-notices-acknowledge.db.test.ts › SS-PLAT-263: replays stay idempotent and the notice id is case-insensitive (T-0304) › SS-PLAT-263 an uppercase notice id acknowledges the notice (201) and answers in lowercase [T-0304]",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:39.449Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-248",
+      "file": ".agent/evidence/T-0304/20261206-033045-tests-db.json",
+      "test": "11 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 before any acknowledgement: three unacknowledged, two failed, nothing on the list [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 the Owner acknowledges with who, when and how; the list carries it; the count drops [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 a replay adds nothing; a different second acknowledgement is refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 a short note, a failed notice, an unknown notice and an Accountant are refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 the database refuses a direct insert by someone without the role, and forces the time [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-254 the requester is refused, also in small-team mode without a recorded exception [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-254 in small-team mode, with the exception recorded first, it is accepted and on the weekly review [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-255 a revoked Finance Admin role and a disabled user are refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-255 a note with an account or phone number (6 or more digits) is refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 acknowledgements are never updated or deleted [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-248 another tenant sees, counts and acknowledges nothing of this tenant [T-0289]",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:45.672Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-254",
+      "file": ".agent/evidence/T-0304/20261206-033045-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-254 the requester is refused, also in small-team mode without a recorded exception [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-254 in small-team mode, with the exception recorded first, it is accepted and on the weekly review [T-0289]",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:45.672Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-255",
+      "file": ".agent/evidence/T-0304/20261206-033045-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-255 a revoked Finance Admin role and a disabled user are refused [T-0289] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-only record › SS-PLAT-255 a note with an account or phone number (6 or more digits) is refused [T-0289]",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:45.672Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-264",
+      "file": ".agent/evidence/T-0304/20261206-033045-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-264: the note filter of re-review 2, in the module and the database (T-0304) › SS-PLAT-264 app.note_holds_number and the shared function agree on every case [T-0304] | packages/modules/email/src/security-notice-acknowledgement.db.test.ts › SS-PLAT-264: the note filter of re-review 2, in the module and the database (T-0304) › SS-PLAT-264 split and non-ASCII numbers are refused by the module and the guard; a note with an ISO date is accepted [T-0304]",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:45.672Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-264",
+      "file": ".agent/evidence/T-0304/20261206-033049-tests-unit.json",
+      "test": "4 test(s): packages/shared/src/guards/note-number.test.ts › SS-PLAT-264 the note number filter [T-0304] › SS-PLAT-264 refuses the bypasses found by re-review 2 and keeps refusing the old cases [T-0304] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-264 the note number filter [T-0304] › SS-PLAT-264 accepts dates (ISO and day/month/year), times and short numbers [T-0304] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-264 the note number filter [T-0304] › SS-PLAT-264 the shared case list agrees with the function (the db parity test uses it) [T-0304] | packages/shared/src/guards/note-number.test.ts › SS-PLAT-264 the note number filter [T-0304] › SS-PLAT-264 the digit table holds every Unicode decimal digit this runtime knows [T-0304]",
+      "commit": "c312996896d9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T03:30:49.643Z",
+      "result": "passed"
+    }
+  ]
+}

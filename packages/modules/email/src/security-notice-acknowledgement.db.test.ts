@@ -16,6 +16,10 @@
  *   SoD exception report.
  * SS-PLAT-255 (db, MINOR-1/2) — a revoked role or a disabled user is refused; a note holding 6 or
  *   more digits (an account or phone number) is refused.
+ * SS-PLAT-264 (db, T-0304 LOW-2, RQ-0214) — numbers split by dots, slashes or several spaces, and
+ *   fullwidth or Arabic-Indic digits, are refused by the module and by the database guard; ISO and
+ *   day/month/year dates are accepted; `app.note_holds_number` (migration 0098) and the shared
+ *   `noteHoldsNumber` agree on every case of NOTE_NUMBER_CASES.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { approveRemittanceAccountChange, requestRemittanceAccountChange } from '@ledgerforce/ar';
@@ -23,6 +27,7 @@ import { withTenant, type Database } from '@ledgerforce/db';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { createParty, requestBankDetailChange, verifyBankDetailChange } from '@ledgerforce/parties';
 import { LocalKeyringKms } from '@ledgerforce/shared/crypto';
+import { NOTE_NUMBER_CASES, noteHoldsNumber } from '@ledgerforce/shared/guards';
 import { sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -469,5 +474,41 @@ describe('SS-PLAT-248: a no-recipient notice is acknowledged once, in an append-
         ),
       ),
     ).toBe('NOT_FOUND');
+  });
+});
+
+describe('SS-PLAT-264: the note filter of re-review 2, in the module and the database (T-0304)', () => {
+  it('SS-PLAT-264 app.note_holds_number and the shared function agree on every case [T-0304]', async () => {
+    for (const [note, holds] of NOTE_NUMBER_CASES) {
+      const { rows } = await f.admin.query<{ holds: boolean }>(
+        'SELECT app.note_holds_number($1) AS holds',
+        [note],
+      );
+      expect(rows[0]?.holds, note).toBe(holds);
+      expect(noteHoldsNumber(note), note).toBe(holds);
+    }
+  });
+
+  it('SS-PLAT-264 split and non-ASCII numbers are refused by the module and the guard; a note with an ISO date is accepted [T-0304]', async () => {
+    const notice = await lonelySupplierNotice('Dotted Numbers Pty Ltd', '222333444');
+    for (const note of [
+      'Called Jo, account 123.456.78 is theirs.',
+      'Called Jo, account 12/34/56/78 is theirs.',
+      'Called Jo, account 12  34  56  78 is theirs.',
+      'Called Jo, account \uff11\uff12\uff13\uff14\uff15\uff16\uff17\uff18 is theirs.',
+      'Called Jo, account \u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667 is theirs.',
+    ]) {
+      expect(await refusal(ack(notice, owner, note)), note).toBe('NOTE_HAS_NUMBER');
+      await expect(
+        f.inTenant((trx) =>
+          sql`INSERT INTO app.security_notice_acknowledgement
+                (notice_kind, bank_detail_notice_id, note, acknowledged_by)
+              VALUES ('bank_details_changed', ${notice}, ${note}, ${owner})`.execute(trx),
+        ),
+        note,
+      ).rejects.toMatchObject({ code: '23514', constraint: 'security_notice_ack_note_number' });
+    }
+    const ok = await ack(notice, owner, 'Phoned Jo on 2026-11-30 on the number we had; confirmed.');
+    expect(ok.created).toBe(true);
   });
 });
