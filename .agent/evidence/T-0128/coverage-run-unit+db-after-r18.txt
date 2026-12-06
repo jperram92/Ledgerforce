@@ -1,0 +1,4 @@
+ Test Files  247 passed (247)
+      Tests  3140 passed (3140)
+   Duration  612.24s (transform 6.05s, setup 0ms, import 57.97s, tests 504.22s, environment 21ms)
+exit 0

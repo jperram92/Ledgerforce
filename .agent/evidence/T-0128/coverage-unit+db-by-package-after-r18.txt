@@ -1,0 +1,30 @@
+unit+db line coverage by package - tree 20b0347 + bank-accounts.db.test.ts + payment-batch-read refund case (after T-0128 restore, round 18), measured 2026-12-06
+command: VITEST_MAX_WORKERS=1 pnpm -s exec vitest run --project unit --project db --coverage.enabled --coverage.reporter=json-summary
+package	files	covered/total	lines %
+apps/worker	12	304/348	87.36
+eslint.config.js	1	1/1	100.00
+packages/connectors/aba	2	69/69	100.00
+packages/connectors/salesforce	40	1729/1865	92.71
+packages/connectors/stripe	12	866/938	92.32
+packages/db	19	1266/1332	95.05
+packages/ledger	19	829/863	96.06
+packages/modules/ap	22	1620/1709	94.79
+packages/modules/ar	22	1621/1720	94.24
+packages/modules/bank	17	813/850	95.65
+packages/modules/documents	7	182/196	92.86
+packages/modules/email	10	275/297	92.59
+packages/modules/gl	6	121/135	89.63
+packages/modules/journals	2	67/77	87.01
+packages/modules/parties	5	132/139	94.96
+packages/modules/products	4	160/168	95.24
+packages/modules/reporting	5	186/190	97.89
+packages/modules/setup	6	425/445	95.51
+packages/modules/tax	9	203/207	98.07
+packages/outbox	8	176/182	96.70
+packages/shared	17	822/855	96.14
+packages/testing	8	180/187	96.26
+salesforce/test	2	152/159	95.60
+TOTAL lines		12199/12932	94.33
+TOTAL branches		8912/10931	81.52
+TOTAL functions		2932/3063	95.72
+TOTAL statements		13575/14803	91.7

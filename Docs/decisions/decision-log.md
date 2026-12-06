@@ -6119,3 +6119,17 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: review INFO-D (no structural guard) and LOW-A (bypass strings).
 - Alternatives: keep as is (rejected: a future route could skip SoD unnoticed).
 - ADR: ADR-0129 · Status: accepted
+
+### DL-1250 — Restore gate 2c with module-level db tests of functions only the API tests reached
+- Date: 2026-12-06 · By: claude · Task: T-0128 · Category: process
+- Decision: Close the unit+db line-coverage gap (92.54 % at e95a85a vs the 93.65 % baseline on main) by adding colocated `*.db.test.ts` files for the largest uncovered code added since bcf4ab6 — AP read models (`bills-read`, `payment-batch-read`), the Mailgun/SendGrid inbound receivers and inbox reads/coding refusals, the mailbox "Test connection"/"same mailbox" functions, and company bank accounts. These were exercised only by `apps/api` tests (api-db project, outside the gate's measure). No baseline change, no `coverage.exclude`, no measure or comparison change.
+- Why: AGENTS.md §0.3 forbids weakening the gate; tdd.md puts each assertion in the lowest layer that proves it, and these are module functions with refusal codes and DB effects. Every test asserts behaviour against a real PostgreSQL as lf_app (no DB mocks).
+- Alternatives: re-record the baseline (forbidden by the brief and §0.3); exclude testing helpers or API-only files (rejected: weakens the measure); add worker job-loop tests (deferred: pg-boss timing for ~20 lines; the gap closed without them).
+- ADR: none · Status: accepted
+
+### DL-1251 — Coverage tests for existing code are "seen failing" by one-line mutants
+- Date: 2026-12-06 · By: claude · Task: T-0128 · Category: process
+- Decision: Tests written for code that already exists cannot go RED by omission, so each new file was run against one-line mutants of the code it covers (a removed refusal, a flipped flag, a dropped filter); 19 mutants, each turned at least one test red, and the source was restored byte-for-byte after each run (`.agent/evidence/T-0128/mutation-checks-r18.txt`). One mutant (dropping `NOT is_control` in billCodingOptions) first survived; the test was strengthened to assert the asset control accounts are never offered, and then killed it.
+- Why: tdd.md §1 "a test that has never been seen failing does not count"; a mutant shows the assertion bites on the behaviour, not just the lines.
+- Alternatives: count GREEN-only runs (rejected: proves coverage, not assertions).
+- ADR: none · Status: accepted
