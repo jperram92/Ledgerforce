@@ -1,0 +1,111 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a84cf361c7b3b9585
+
+ ❯ |unit| packages/shared/src/guards/note-number.test.ts (9 tests | 6 failed) 162ms
+     × SS-PLAT-264 the shared case list agrees with the function (the db parity test uses it) [T-0304] 9ms
+     × SS-PLAT-268 refuses each bypass string of the review (LOW-A) [T-0315] 1ms
+     × SS-PLAT-268 every Unicode format character (Cf), default-ignorable code point and enclosing mark this runtime knows is removed [T-0315] 1ms
+     × SS-PLAT-268 every superscript, subscript, circled or parenthesised digit form folds to its digits [T-0315] 1ms
+     × SS-PLAT-268 group separators join digits only directly between two digits [T-0315] 1ms
+     × SS-PLAT-268 the folding tables do not overlap [T-0315] 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/shared/src/guards/note-number.test.ts > SS-PLAT-264 the note number filter [T-0304] > SS-PLAT-264 the shared case list agrees with the function (the db parity test uses it) [T-0304]
+AssertionError: Acct 12‎3456 confirmed.: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ packages/shared/src/guards/note-number.test.ts:65:88
+     63|   it('SS-PLAT-264 the shared case list agrees with the function (the d…
+     64|     expect(NOTE_NUMBER_CASES.length).toBeGreaterThan(20);
+     65|     for (const [note, holds] of NOTE_NUMBER_CASES) expect(noteHoldsNum…
+       |                                                                                        ^
+     66|   });
+     67|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |unit| packages/shared/src/guards/note-number.test.ts > SS-PLAT-268 the note filter removes format characters and folds separators and digit forms [T-0315] > SS-PLAT-268 refuses each bypass string of the review (LOW-A) [T-0315]
+AssertionError: "Acct 12‎3456": expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ packages/shared/src/guards/note-number.test.ts:109:59
+    107|       '①②③④⑤⑥⑦⑧',
+    108|     ]) {
+    109|       expect(noteHoldsNumber(note), JSON.stringify(note)).toBe(true);
+       |                                                           ^
+    110|     }
+    111|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |unit| packages/shared/src/guards/note-number.test.ts > SS-PLAT-268 the note filter removes format characters and folds separators and digit forms [T-0315] > SS-PLAT-268 every Unicode format character (Cf), default-ignorable code point and enclosing mark this runtime knows is removed [T-0315]
+TypeError: Cannot read properties of undefined (reading 'flatMap')
+ ❯ expand packages/shared/src/guards/note-number.test.ts:88:17
+     86| /** Every code point of [lo, hi] ranges. */
+     87| function expand(ranges: readonly (readonly [number, number])[]): numbe…
+     88|   return ranges.flatMap(([lo, hi]) => Array.from({ length: hi - lo + 1…
+       |                 ^
+     89| }
+     90|
+ ❯ packages/shared/src/guards/note-number.test.ts:114:29
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |unit| packages/shared/src/guards/note-number.test.ts > SS-PLAT-268 the note filter removes format characters and folds separators and digit forms [T-0315] > SS-PLAT-268 every superscript, subscript, circled or parenthesised digit form folds to its digits [T-0315]
+TypeError: NOTE_DIGIT_FORMS is not iterable
+ ❯ packages/shared/src/guards/note-number.test.ts:129:41
+    127|   it('SS-PLAT-268 every superscript, subscript, circled or parenthesis…
+    128|     const forms = new Map<number, string>();
+    129|     for (const [first, value, count] of NOTE_DIGIT_FORMS)
+       |                                         ^
+    130|       for (let k = 0; k < count; k += 1) forms.set(first + k, String(v…
+    131|     // Every "other number" whose compatibility form is digits (with a…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |unit| packages/shared/src/guards/note-number.test.ts > SS-PLAT-268 the note filter removes format characters and folds separators and digit forms [T-0315] > SS-PLAT-268 group separators join digits only directly between two digits [T-0315]
+AssertionError: "_": expected '1_2' to be '1,2' // Object.is equality
+
+Expected: "1,2"
+Received: "1_2"
+
+ ❯ packages/shared/src/guards/note-number.test.ts:150:53
+    148|   it('SS-PLAT-268 group separators join digits only directly between t…
+    149|     for (const c of [',', '_', '٫', '٬', '،', '，', '﹐', '＿', "'", '’'])
+    150|       expect(foldNote(`1${c}2`), JSON.stringify(c)).toBe('1,2');
+       |                                                     ^
+    151|     expect(noteHoldsNumber('123, 456')).toBe(false);
+    152|     expect(noteHoldsNumber('123,456')).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |unit| packages/shared/src/guards/note-number.test.ts > SS-PLAT-268 the note filter removes format characters and folds separators and digit forms [T-0315] > SS-PLAT-268 the folding tables do not overlap [T-0315]
+TypeError: Cannot read properties of undefined (reading 'flatMap')
+ ❯ expand packages/shared/src/guards/note-number.test.ts:88:17
+     86| /** Every code point of [lo, hi] ranges. */
+     87| function expand(ranges: readonly (readonly [number, number])[]): numbe…
+     88|   return ranges.flatMap(([lo, hi]) => Array.from({ length: hi - lo + 1…
+       |                 ^
+     89| }
+     90|
+ ❯ packages/shared/src/guards/note-number.test.ts:161:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 3 passed (9)
+   Start at  09:43:25
+   Duration  466ms (transform 74ms, setup 0ms, import 95ms, tests 162ms, environment 0ms)
+

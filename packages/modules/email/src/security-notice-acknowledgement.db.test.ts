@@ -20,6 +20,11 @@
  *   fullwidth or Arabic-Indic digits, are refused by the module and by the database guard; ISO and
  *   day/month/year dates are accepted; `app.note_holds_number` (migration 0098) and the shared
  *   `noteHoldsNumber` agree on every case of NOTE_NUMBER_CASES.
+ * SS-PLAT-268 (db, T-0315 LOW-A, RQ-0216) — Unicode format characters (Cf), default-ignorable code
+ *   points and enclosing marks are removed, group separators directly between digits join them,
+ *   and superscript, subscript and enclosed digits fold to their digits, in the database
+ *   (`app.note_holds_number`, migration 0099) exactly as in the shared function: every removed
+ *   range and every digit form is run through both, and the guard refuses the review's strings.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { approveRemittanceAccountChange, requestRemittanceAccountChange } from '@ledgerforce/ar';
@@ -27,7 +32,13 @@ import { withTenant, type Database } from '@ledgerforce/db';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { createParty, requestBankDetailChange, verifyBankDetailChange } from '@ledgerforce/parties';
 import { LocalKeyringKms } from '@ledgerforce/shared/crypto';
-import { NOTE_NUMBER_CASES, noteHoldsNumber } from '@ledgerforce/shared/guards';
+import {
+  NOTE_DIGIT_FORMS,
+  NOTE_GROUP_SEPARATORS,
+  NOTE_NUMBER_CASES,
+  NOTE_REMOVED_RANGES,
+  noteHoldsNumber,
+} from '@ledgerforce/shared/guards';
 import { sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -509,6 +520,60 @@ describe('SS-PLAT-264: the note filter of re-review 2, in the module and the dat
       ).rejects.toMatchObject({ code: '23514', constraint: 'security_notice_ack_note_number' });
     }
     const ok = await ack(notice, owner, 'Phoned Jo on 2026-11-30 on the number we had; confirmed.');
+    expect(ok.created).toBe(true);
+  });
+});
+
+describe('SS-PLAT-268: format characters, group separators and digit forms, in the module and the database (T-0315)', () => {
+  const holds = async (note: string): Promise<boolean | undefined> =>
+    (await f.admin.query<{ holds: boolean }>('SELECT app.note_holds_number($1) AS holds', [note]))
+      .rows[0]?.holds;
+
+  it('SS-PLAT-268 every removed range, digit form and group separator gives the same answer in PostgreSQL and TypeScript [T-0315]', async () => {
+    const notes: [string, boolean][] = [];
+    for (const [lo, hi] of NOTE_REMOVED_RANGES) {
+      const [a, b] = [String.fromCodePoint(lo), String.fromCodePoint(hi)];
+      notes.push([`12${a}34${b}56`, true], [`ab${a}cd${b}ef 12345`, false]);
+    }
+    for (const [first, , count] of NOTE_DIGIT_FORMS)
+      for (let k = 0; k < count; k += 1) {
+        const ch = String.fromCodePoint(first + k);
+        notes.push([ch.repeat(6), true], [`x${ch}y`, false]);
+      }
+    for (const c of NOTE_GROUP_SEPARATORS)
+      notes.push([`12${c}345${c}6`, true], [`123${c} 456`, false]);
+    for (const [note, expected] of notes) {
+      expect(noteHoldsNumber(note), JSON.stringify(note)).toBe(expected);
+      expect(await holds(note), JSON.stringify(note)).toBe(expected);
+    }
+  });
+
+  it('SS-PLAT-268 the guard refuses the review strings; prose with commas and list markers is accepted [T-0315]', async () => {
+    const notice = await lonelySupplierNotice('Format Characters Pty Ltd', '333444555');
+    for (const note of [
+      'Called Jo, account 12\u200e3456 is theirs.',
+      'Called Jo, account \u202b12\u202c34\u202e56\u202c78 is theirs.',
+      'Called Jo, account 1\u066b2\u066b3\u066b4\u066b5\u066b6 is theirs.',
+      'Called Jo, account 12,345,678 is theirs.',
+      'Called Jo, phone 0412_345_678 is theirs.',
+      'Called Jo, account ¹²³⁴⁵⁶⁷⁸ is theirs.',
+      'Called Jo, account ①②③④⑤⑥⑦⑧ is theirs.',
+    ]) {
+      expect(await refusal(ack(notice, owner, note)), note).toBe('NOTE_HAS_NUMBER');
+      await expect(
+        f.inTenant((trx) =>
+          sql`INSERT INTO app.security_notice_acknowledgement
+                (notice_kind, bank_detail_notice_id, note, acknowledged_by)
+              VALUES ('bank_details_changed', ${notice}, ${note}, ${owner})`.execute(trx),
+        ),
+        note,
+      ).rejects.toMatchObject({ code: '23514', constraint: 'security_notice_ack_note_number' });
+    }
+    const ok = await ack(
+      notice,
+      owner,
+      'Called on 30/11/2026, 10.30 am; step ① of ③ done, ext 204.',
+    );
     expect(ok.created).toBe(true);
   });
 });

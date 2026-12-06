@@ -146,6 +146,39 @@ class TestBillWithCreatorController {
   }
 }
 
+/**
+ * T-0315 (INFO-D, RQ-0216): a subject that reports the actor as `performedBy`. Only a route that
+ * declares `{ replayBy: 'stored' }` may treat that as a replay; without it SoD still runs. The
+ * stand-ins read the claim from the body to show the declaration, not the value, decides.
+ */
+const claimsReplay: Parameters<typeof SoD>[1] = (req) => ({
+  id: String(req.params['billId']),
+  amount: '2750.0000',
+  performedBy: (req.body as { performed_by?: string } | undefined)?.performed_by ?? null,
+});
+
+@Controller('test/ap/bills-claiming-replay')
+class TestBillClaimingReplayController {
+  @Post(':billId/approve')
+  @HttpCode(200)
+  @RequirePermission('ap.bill.approve')
+  @SoD('bill.approve', claimsReplay)
+  approve(): { ok: true } {
+    return { ok: true };
+  }
+}
+
+@Controller('test/ap/bills-stored-replay')
+class TestBillStoredReplayController {
+  @Post(':billId/approve')
+  @HttpCode(200)
+  @RequirePermission('ap.bill.approve')
+  @SoD('bill.approve', claimsReplay, { replayBy: 'stored' })
+  approve(): { ok: true } {
+    return { ok: true };
+  }
+}
+
 /** Misdeclared: SoD needs a permission route (eligibility is counted by that permission). */
 @Controller('misdeclared')
 class TestMisdeclaredController {
@@ -254,6 +287,8 @@ beforeAll(async () => {
       TestInvoiceController,
       TestBillWithCreatorController,
       TestMisdeclaredController,
+      TestBillClaimingReplayController,
+      TestBillStoredReplayController,
     ],
   });
   if (!api.sessions) throw new Error('sessions not configured');
@@ -760,5 +795,41 @@ describe('T-0132 (ADR-0073): a subject reports its creator; SOD_INVOICE_SELF_APP
     });
     expect(res.status).toBe(500);
     expect(await steps('BILL-C1')).toEqual([]);
+  });
+});
+
+describe('SS-PLAT-270 performedBy is honoured only on a route that declares replayBy (T-0315 INFO-D)', () => {
+  it('SS-PLAT-270 a subject naming the actor as performedBy on a route without the option is still checked: 403, nothing recorded [T-0315]', async () => {
+    expect(
+      (await call('POST', '/test/ap/bills', 'userA', { id: 'BILL-270A', amount: '2750.0000' }))
+        .status,
+    ).toBe(201);
+    const res = await call('POST', '/test/ap/bills-claiming-replay/BILL-270A/approve', 'userA', {
+      performed_by: PEOPLE.userA.id,
+    });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({
+      error: 'sod_violation',
+      rule: 'SOD_BILL_SELF_APPROVAL',
+    });
+    expect(await steps('BILL-270A')).toEqual([
+      { step: 'bill.enter', actor_user_id: PEOPLE.userA.id },
+    ]);
+  });
+
+  it('SS-PLAT-270 the same subject on a route declaring replayBy stored is a replay: not checked, not recorded [T-0315]', async () => {
+    await call('POST', '/test/ap/bills', 'userA', { id: 'BILL-270B', amount: '2750.0000' });
+    const replay = await call('POST', '/test/ap/bills-stored-replay/BILL-270B/approve', 'userA', {
+      performed_by: PEOPLE.userA.id,
+    });
+    expect(replay.status).toBe(200);
+    // Someone else named as performer changes nothing: the actor is checked.
+    const other = await call('POST', '/test/ap/bills-stored-replay/BILL-270B/approve', 'userA', {
+      performed_by: PEOPLE.approver.id,
+    });
+    expect(other.status).toBe(403);
+    expect(await steps('BILL-270B')).toEqual([
+      { step: 'bill.enter', actor_user_id: PEOPLE.userA.id },
+    ]);
   });
 });

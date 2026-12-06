@@ -7,7 +7,19 @@
  * through both in packages/modules/email/src/security-notice-acknowledgement.db.test.ts.
  */
 import { describe, expect, it } from 'vitest';
-import { NOTE_NUMBER_CASES, UNICODE_DIGIT_ZEROS, noteHoldsNumber } from './note-number.ts';
+import {
+  NOTE_DASHES,
+  NOTE_DIGIT_FORMS,
+  NOTE_DOTS,
+  NOTE_GROUP_SEPARATORS,
+  NOTE_NUMBER_CASES,
+  NOTE_REMOVED_RANGES,
+  NOTE_SLASHES,
+  NOTE_SPACES,
+  UNICODE_DIGIT_ZEROS,
+  foldNote,
+  noteHoldsNumber,
+} from './note-number.ts';
 
 describe('SS-PLAT-264 the note number filter [T-0304]', () => {
   it('SS-PLAT-264 refuses the bypasses found by re-review 2 and keeps refusing the old cases [T-0304]', () => {
@@ -68,5 +80,96 @@ describe('SS-PLAT-264 the note number filter [T-0304]', () => {
     for (let c = 0; c <= 0x10ffff; c += 1) if (/\p{Nd}/u.test(String.fromCodePoint(c))) count += 1;
     expect(all.length).toBe(count);
     expect(zeros.every((z) => UNICODE_DIGIT_ZEROS.includes(z))).toBe(true);
+  });
+});
+
+/** Every code point of [lo, hi] ranges. */
+function expand(ranges: readonly (readonly [number, number])[]): number[] {
+  return ranges.flatMap(([lo, hi]) => Array.from({ length: hi - lo + 1 }, (_, k) => lo + k));
+}
+
+describe('SS-PLAT-268 the note filter removes format characters and folds separators and digit forms [T-0315]', () => {
+  it('SS-PLAT-268 refuses each bypass string of the review (LOW-A) [T-0315]', () => {
+    for (const note of [
+      'Acct 12‎3456',
+      'Acct 12‏3456',
+      '12‪34‫56‬78‭90‮12',
+      '12⁦34⁧56⁨78⁩',
+      '12᠎3456',
+      '12͏3456',
+      '12︀3456',
+      '12️3456',
+      '1٫2٫3٫4٫5٫6',
+      '1٬2٬3٬4٬5٬6',
+      '12,345,678',
+      '0412_345_678',
+      '¹²³⁴⁵⁶⁷⁸',
+      '①②③④⑤⑥⑦⑧',
+    ]) {
+      expect(noteHoldsNumber(note), JSON.stringify(note)).toBe(true);
+    }
+  });
+
+  it('SS-PLAT-268 every Unicode format character (Cf), default-ignorable code point and enclosing mark this runtime knows is removed [T-0315]', () => {
+    const removed = new Set(expand(NOTE_REMOVED_RANGES));
+    const known = /[\p{Cf}\p{Default_Ignorable_Code_Point}\p{Me}]/u;
+    for (let c = 0; c <= 0x10ffff; c += 1) {
+      const ch = String.fromCodePoint(c);
+      if (known.test(ch)) expect(removed.has(c), c.toString(16)).toBe(true);
+    }
+    // Nothing else is removed (an older runtime may not know a newer character: unassigned).
+    for (const c of removed)
+      expect(
+        /[\p{Cf}\p{Default_Ignorable_Code_Point}\p{Me}\p{Cn}]/u.test(String.fromCodePoint(c)),
+      ).toBe(true);
+    for (const c of removed) expect(foldNote(`1${String.fromCodePoint(c)}2`)).toBe('12');
+  });
+
+  it('SS-PLAT-268 every superscript, subscript, circled or parenthesised digit form folds to its digits [T-0315]', () => {
+    const forms = new Map<number, string>();
+    for (const [first, value, count] of NOTE_DIGIT_FORMS)
+      for (let k = 0; k < count; k += 1) forms.set(first + k, String(value + k));
+    // Every "other number" whose compatibility form is digits (with a bracket, stop or comma).
+    for (let c = 0; c <= 0x10ffff; c += 1) {
+      const ch = String.fromCodePoint(c);
+      if (!/\p{No}/u.test(ch)) continue;
+      const m = /^\(?([0-9]+)[).,]?$/.exec(ch.normalize('NFKC'));
+      if (m) expect(forms.get(c), c.toString(16)).toBe(m[1]);
+    }
+    for (const [c, digits] of forms) {
+      expect(/[\p{No}\p{Cn}]/u.test(String.fromCodePoint(c)), c.toString(16)).toBe(true);
+      expect(foldNote(String.fromCodePoint(c))).toBe(digits);
+    }
+    // The enclosed digits without a compatibility form are in the table too.
+    for (const s of ['⓿', '⓵', '⓾', '⓫', '⓴', '❶', '❿', '➀', '➉', '➊', '➓', '🄋', '🄌'])
+      expect(foldNote(s), s).toMatch(/^[0-9]+$/);
+    expect(foldNote('⓾⓴❿➉➓🄌')).toBe('102010101000');
+  });
+
+  it('SS-PLAT-268 group separators join digits only directly between two digits [T-0315]', () => {
+    for (const c of [',', '_', '٫', '٬', '،', '，', '﹐', '＿', "'", '’'])
+      expect(foldNote(`1${c}2`), JSON.stringify(c)).toBe('1,2');
+    expect(noteHoldsNumber('123, 456')).toBe(false);
+    expect(noteHoldsNumber('123,456')).toBe(true);
+  });
+
+  it('SS-PLAT-268 the folding tables do not overlap [T-0315]', () => {
+    const seen = new Map<number, string>();
+    const add = (c: number, table: string) => {
+      expect(seen.get(c), `${c.toString(16)} in ${table}`).toBeUndefined();
+      seen.set(c, table);
+    };
+    for (const c of expand(NOTE_REMOVED_RANGES)) add(c, 'removed');
+    for (const [first, , count] of NOTE_DIGIT_FORMS)
+      for (let k = 0; k < count; k += 1) add(first + k, 'digit forms');
+    for (const z of UNICODE_DIGIT_ZEROS) for (let k = 0; k < 10; k += 1) add(z + k, 'digits');
+    for (const [name, s] of Object.entries({
+      NOTE_SPACES,
+      NOTE_DASHES,
+      NOTE_DOTS,
+      NOTE_SLASHES,
+      NOTE_GROUP_SEPARATORS,
+    }))
+      for (const ch of s) add(ch.codePointAt(0) ?? -1, name);
   });
 });
