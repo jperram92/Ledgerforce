@@ -3,6 +3,7 @@
  * (production: fetch; tests: a local fake endpoint). Errors map to stable codes and never carry
  * the assertion or a token.
  */
+import { refusedHostOf, trustedInstanceOrigin } from './instance-host.ts';
 import { assertLoginUrl } from './jwt.ts';
 
 export type HttpPost = (
@@ -33,7 +34,8 @@ export type SalesforceAuthErrorCode =
   | 'invalid_client'
   | 'unsupported_grant_type'
   | 'token_endpoint_unavailable'
-  | 'malformed_response';
+  | 'malformed_response'
+  | 'untrusted_instance_url';
 
 const HINTS: Record<SalesforceAuthErrorCode, string> = {
   not_preauthorized:
@@ -49,13 +51,15 @@ const HINTS: Record<SalesforceAuthErrorCode, string> = {
     'the app does not accept the JWT bearer grant (OAuth settings / digital signature missing)',
   token_endpoint_unavailable: 'the Salesforce token endpoint could not be reached',
   malformed_response: 'the token endpoint answered without a usable access token',
+  untrusted_instance_url:
+    'the instance URL is not a Salesforce My Domain (https://<name>.my.salesforce.com); the access token was not used',
 };
 
 export class SalesforceAuthError extends Error {
   readonly code: SalesforceAuthErrorCode;
   readonly retryable: boolean;
   readonly status: number | null;
-  /** Salesforce's error_description, truncated; never contains secrets. */
+  /** Salesforce's error_description (truncated), or the refused instance host; never a secret. */
   readonly description: string | null;
 
   constructor(code: SalesforceAuthErrorCode, status: number | null, description: string | null) {
@@ -145,10 +149,15 @@ export async function exchangeJwtAssertion(
   ) {
     throw new SalesforceAuthError('malformed_response', status, null);
   }
+  // The token goes wherever instance_url points: My Domain only (T-0314, RQ-0215).
+  const origin = trustedInstanceOrigin(instanceUrl);
+  if (origin === null) {
+    throw new SalesforceAuthError('untrusted_instance_url', status, refusedHostOf(instanceUrl));
+  }
   const issued = Number(body?.issued_at);
   return {
     accessToken,
-    instanceUrl: instanceUrl.replace(/\/$/, ''),
+    instanceUrl: origin,
     issuedAt: Number.isFinite(issued) && issued > 0 ? new Date(issued) : null,
     scope: typeof body?.scope === 'string' ? body.scope : null,
   };

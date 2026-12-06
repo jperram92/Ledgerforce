@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0314",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-265",
+      "file": ".agent/evidence/T-0314/20261206-094839-tests-unit.json",
+      "test": "4 test(s): packages/connectors/salesforce/src/instance-host.contract.test.ts › SS-PLAT-265 the token goes only to a Salesforce My Domain [T-0314] › SS-PLAT-265 refuses a token response naming a non-My-Domain instance_url, without the token [T-0314] | packages/connectors/salesforce/src/instance-host.contract.test.ts › SS-PLAT-265 the token goes only to a Salesforce My Domain [T-0314] › SS-PLAT-265 keeps a syntactically broken instance_url a malformed_response [T-0314] | packages/connectors/salesforce/src/instance-host.contract.test.ts › SS-PLAT-265 the token goes only to a Salesforce My Domain [T-0314] › SS-PLAT-265 accepts production, sandbox, scratch and Developer Edition My Domains as their origin [T-0314] | packages/connectors/salesforce/src/instance-host.contract.test.ts › SS-PLAT-265 the token goes only to a Salesforce My Domain [T-0314] › SS-PLAT-265 trustedInstanceOrigin builds on salesforceHref and narrows it to My Domain [T-0314]",
+      "commit": "5b0bbd394df4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:48:39.903Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-50",
+      "file": ".agent/evidence/T-0314/20261206-094839-tests-unit.json",
+      "test": "10 test(s): packages/connectors/salesforce/src/jwt-bearer.contract.test.ts › SS-PLAT-50: JWT bearer token exchange (fake endpoint verifies the signature) › posts the form-encoded jwt-bearer grant to <aud>/services/oauth2/token and returns the token | packages/connectors/salesforce/src/jwt-bearer.contract.test.ts › SS-PLAT-50: JWT bearer token exchange (fake endpoint verifies the signature) › an assertion signed by another key is refused as invalid_assertion | packages/connectors/salesforce/src/jwt-bearer.contract.test.ts › SS-PLAT-50: JWT bearer token exchange (fake endpoint verifies the signature) › an expired assertion is refused as invalid_assertion | packages/connectors/salesforce/src/jwt-bearer.contract.test.ts › SS-PLAT-50: JWT bearer token exchange (fake endpoint verifies the signature) › maps the documented failures to clear codes | packages/connectors/salesforce/src/jwt-bearer.contract.test.ts › SS-PLAT-50: JWT bearer token exchange (fake endpoint verifies the signature) › maps every documented error response, by error and description | packages/connectors/salesforce/src/jwt-bearer.contract.test.ts › SS-PLAT-50: JWT bearer token exchange (fake endpoint verifies the signature) › 5xx, network failures and non-JSON bodies are retryable token_endpoint_unavailable | packages/connectors/salesforce/src/jwt-bearer.contract.test.ts › SS-PLAT-50: JWT bearer token exchange (fake endpoint verifies the signature) › a 200 without an access token or an https instance URL is malformed_response | packages/connectors/salesforce/src/jwt-bearer.contract.test.ts › SS-PLAT-50: JWT bearer token exchange (fake endpoint verifies the signature) › errors never carry the assertion or a token | packages/connectors/salesforce/src/jwt-bearer.contract.test.ts › SS-PLAT-50: JWT bearer token exchange (fake endpoint verifies the signature) › refuses to send an assertion to any host but the login or test URL | packages/connectors/salesforce/src/jwt-bearer.contract.test.ts › SS-PLAT-50: JWT bearer token exchange (fake endpoint verifies the signature) › no source file requests the username-password flow (ADR-0007)",
+      "commit": "5b0bbd394df4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:48:39.903Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-25",
+      "file": ".agent/evidence/T-0314/20261206-094847-tests-db.json",
+      "test": "1 test(s): apps/worker/src/sync-issues.db.test.ts › SS-PLAT-25 Sync issues inbox › SS-PLAT-25: Sync failures back off then land in the Sync issues inbox",
+      "commit": "5b0bbd394df4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:48:47.428Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-91",
+      "file": ".agent/evidence/T-0314/20261206-094847-tests-db.json",
+      "test": "1 test(s): apps/worker/src/sync-issues.db.test.ts › SS-PLAT-91 permanent connector failures › SS-PLAT-91: a permanent failure skips the retries and lands in the inbox at once",
+      "commit": "5b0bbd394df4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:48:47.428Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-267",
+      "file": ".agent/evidence/T-0314/20261206-094847-tests-db.json",
+      "test": "1 test(s): apps/worker/src/sync-issues.db.test.ts › SS-PLAT-267 a token for another host never leaves [T-0314] › SS-PLAT-267 a token response naming a non-My-Domain instance URL is refused before any request and lands in the inbox at once [T-0314]",
+      "commit": "5b0bbd394df4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:48:47.428Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-92",
+      "file": ".agent/evidence/T-0314/20261206-094847-tests-db.json",
+      "test": "2 test(s): apps/worker/src/sync-issues.db.test.ts › SS-PLAT-92 API budget share as data › SS-PLAT-92: the write-back throttles at the connection share of the daily API allocation | apps/worker/src/sync-issues.db.test.ts › SS-PLAT-92 API budget share as data › SS-PLAT-92 no pg-boss instance reported an error",
+      "commit": "5b0bbd394df4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:48:47.428Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-51",
+      "file": ".agent/evidence/T-0314/20261206-094847-tests-db.json",
+      "test": "12 test(s): packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › stores the private key as ciphertext: no column contains the PEM | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › exchanges a signed assertion for a token, caches it encrypted, and reuses it | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › re-signs after the cache window and after a 401 invalidation | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › concurrent callers share one exchange (row lock, single flight) | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › read paths return the connection and certificate status, never a secret | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › a ciphertext copied onto another connection cannot be decrypted there | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › token-endpoint failures surface as mapped codes and store no token | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › a new connection for the company supersedes the old one (rotation); superseded rows give no token | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › refuses a key that does not match the certificate, before anything is stored | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › lf_app cannot rewrite the key, identity or certificate columns, nor delete | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › the database refuses any other login URL and half-written secrets | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › a ciphertext copied to a newer connection of the same company cannot be decrypted (row-bound AAD)",
+      "commit": "5b0bbd394df4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:48:47.428Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-266",
+      "file": ".agent/evidence/T-0314/20261206-094847-tests-db.json",
+      "test": "2 test(s): packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-266 the stored and received instance URL is a Salesforce My Domain [T-0314] › SS-PLAT-266 refuses a token response naming another host and stores neither host nor token [T-0314] | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-266 the stored and received instance URL is a Salesforce My Domain [T-0314] › SS-PLAT-266 refuses a stored non-My-Domain instance URL on load, before decrypting the cached token [T-0314]",
+      "commit": "5b0bbd394df4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-06T09:48:47.428Z",
+      "result": "passed"
+    }
+  ]
+}
