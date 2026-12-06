@@ -9,6 +9,8 @@
  *   attempts and payload; one-click retry re-queues it and a good delivery resolves it.
  * SS-PLAT-91 — a permanent failure (Salesforce 400) skips the retries and lands at once; it can
  *   be ignored, and retried from ignored. The pg-boss job carries no tenant data.
+ * SS-PLAT-267 — a token response naming an instance host outside `*.my.salesforce.com` (T-0314,
+ *   RQ-0215) is refused before any request carries the token and lands in the inbox at once.
  * SS-PLAT-92 — the write-back throttles at the company connection's configured share of the
  *   daily API allocation (data, default 25 %); a throttled delivery stays queued, no issue.
  *
@@ -19,6 +21,7 @@
 import {
   createJwtConnection,
   getApiBudgetShare,
+  invalidateAccessToken,
   salesforceWriteBackHandler,
   setApiBudgetShare,
   SalesforceApiError,
@@ -445,6 +448,65 @@ describe('SS-PLAT-91 permanent connector failures', () => {
       );
     await setStatus('resolved');
     await expect(setStatus('ignored')).rejects.toThrow(/sync issue/);
+  });
+});
+
+describe('SS-PLAT-267 a token for another host never leaves [T-0314]', () => {
+  it('SS-PLAT-267 a token response naming a non-My-Domain instance URL is refused before any request and lands in the inbox at once [T-0314]', async () => {
+    // Earlier tests cached a token: drop it so this delivery signs in again.
+    await f.inTenant((trx) => invalidateAccessToken(trx, connectionId));
+    const refusedToken = '00DTEST000000000!T0314-REFUSED';
+    tokens.override = {
+      status: 200,
+      body: JSON.stringify({
+        access_token: refusedToken,
+        instance_url: 'https://harbour.lightning.force.com',
+        token_type: 'Bearer',
+      }),
+    };
+    try {
+      const inv = await invoiceEvent();
+      const before = rest.requests.length;
+      const r = await outboxPass(inv.eventId);
+      expect(r.status).toBe('deadletter'); // permanent: no retries scheduled
+      expect((await job(inv.eventId))?.state).toBe('failed');
+      expect(rest.requests.length).toBe(before); // no request reached any instance
+      expect(requestsFor(inv)).toHaveLength(0);
+
+      const issue = await deadLetterPass(inv.eventId);
+      expect(issue).toMatchObject({
+        eventId: inv.eventId,
+        handler: HANDLER,
+        connector: 'salesforce',
+        status: 'open',
+        attempts: 1,
+        errorName: 'SalesforceAuthError',
+        retryable: false,
+        httpStatus: 200, // the token endpoint answered 200; its content was refused
+      });
+      expect(issue.errorMessage).toContain('untrusted_instance_url');
+      const stored = JSON.stringify(
+        (
+          await f.admin.query(
+            `SELECT i.*, d.* FROM app.sync_issue i
+               JOIN app.outbox_delivery_failure d ON d.event_id = i.event_id
+              WHERE i.id = $1`,
+            [issue.id],
+          )
+        ).rows,
+      );
+      expect(stored).not.toContain(refusedToken);
+      expect(stored).not.toContain('T0314-REFUSED');
+      // Neither the host nor the token was kept on the connection.
+      const row = await f.admin.query<{ instance_url: string | null; cached: boolean }>(
+        `SELECT instance_url, access_token_ct IS NOT NULL AS cached
+           FROM app.salesforce_connection WHERE id = $1`,
+        [connectionId],
+      );
+      expect(row.rows[0]).toEqual({ instance_url: INSTANCE, cached: false });
+    } finally {
+      tokens.override = null;
+    }
   });
 });
 
