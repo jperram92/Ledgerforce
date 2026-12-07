@@ -19,13 +19,17 @@ import {
 } from '@ledgerforce/db';
 import { readFileSync } from 'node:fs';
 import {
+  INBOUND_BODY_LIMIT,
   allowPrivateMailHostsFromEnv,
   mailboxOAuthConfigFromEnv,
   sendgridPublicKey,
 } from '@ledgerforce/ap';
 import type { MailboxOAuthOptions } from './ap/bills-mailbox-oauth.controller.ts';
 import type { ApiOptions } from './app.ts';
+import { DEFAULT_INBOUND_BODY_LIMITS, type InboundBodyLimits } from './security/inbound-body.ts';
 import { DEFAULT_RATE_LIMITS } from './security/rate-limit.ts';
+
+const MIB = 1024 * 1024;
 
 export type ApiRuntimeOptions = ApiOptions & { host: string; port: number };
 
@@ -104,9 +108,11 @@ export function apiOptionsFromEnv(
   const webhook = stripeWebhook(env, readFile);
   if (webhook) opts.stripeWebhook = webhook;
   const inbound = mailgunInbound(env, readFile);
-  if (inbound) opts.mailgunInbound = inbound;
   const sendgrid = sendgridInbound(env, readFile);
-  if (sendgrid) opts.sendgridInbound = sendgrid;
+  // One limits object for both providers: they share one reader (T-0300, DL-1164, T-0235).
+  const limits = inboundLimits(env, inbound !== undefined || sendgrid !== undefined);
+  if (inbound) opts.mailgunInbound = limits ? { ...inbound, limits } : inbound;
+  if (sendgrid) opts.sendgridInbound = limits ? { ...sendgrid, limits } : sendgrid;
   const mailbox = mailboxOAuth(env, readFile);
   if (mailbox) opts.mailboxOAuth = mailbox;
   opts.billsMailbox = { allowPrivateHosts: allowPrivateMailHosts(env) };
@@ -189,6 +195,99 @@ function inboundDomain(env: Env, keySet: boolean, keyName: string): string {
     throw new ConfigError('LF_INBOUND_EMAIL_DOMAIN must be a domain name');
   }
   return domain;
+}
+
+/**
+ * Upload limits of the shared bills-inbox body reader (T-0235, RQ-0186 F2, DL-1375). Each variable
+ * is optional; unset or empty (compose passes an unset one as empty) keeps the code default in
+ * DEFAULT_INBOUND_BODY_LIMITS. `limit` is the InboundBodyLimits field; `scale` turns the value
+ * into its unit (MiB into bytes). Bounds are inclusive.
+ */
+const INBOUND_LIMIT_VARS = [
+  { name: 'LF_INBOUND_MAX_IN_FLIGHT', limit: 'maxInFlight', min: 1, max: 64, scale: 1 },
+  { name: 'LF_INBOUND_MAX_PER_CLIENT', limit: 'maxInFlightPerClient', min: 1, max: 64, scale: 1 },
+  // At least two whole messages: a chunked body is reserved at twice its size (inbound-body.ts).
+  {
+    name: 'LF_INBOUND_MAX_BUFFERED_MIB',
+    limit: 'maxBufferedBytes',
+    min: (2 * INBOUND_BODY_LIMIT) / MIB,
+    max: 1024,
+    scale: MIB,
+  },
+  // Node's own requestTimeout (300 s by default) would end a longer upload first.
+  { name: 'LF_INBOUND_TIMEOUT_MS', limit: 'timeoutMs', min: 5_000, max: 300_000, scale: 1 },
+  {
+    name: 'LF_INBOUND_FIRST_BYTE_TIMEOUT_MS',
+    limit: 'firstByteTimeoutMs',
+    min: 1_000,
+    max: 60_000,
+    scale: 1,
+  },
+  {
+    name: 'LF_INBOUND_MIN_BYTES_PER_SECOND',
+    limit: 'minBytesPerSecond',
+    min: 4 * 1024,
+    max: MIB,
+    scale: 1,
+  },
+  {
+    name: 'LF_INBOUND_MIN_RATE_GRACE_MS',
+    limit: 'minRateGraceMs',
+    min: 1_000,
+    max: 60_000,
+    scale: 1,
+  },
+] as const satisfies readonly {
+  name: string;
+  limit: keyof InboundBodyLimits;
+  min: number;
+  max: number;
+  scale: number;
+}[];
+
+function inboundLimits(
+  env: Env,
+  providerConfigured: boolean,
+): Partial<InboundBodyLimits> | undefined {
+  const limits: { -readonly [K in keyof InboundBodyLimits]?: number } = {};
+  for (const v of INBOUND_LIMIT_VARS) {
+    const raw = (env[v.name] ?? '').trim();
+    if (raw === '') continue;
+    if (!providerConfigured) {
+      throw new ConfigError(
+        `${v.name} is set but no bills-inbox webhook is configured (LF_MAILGUN_SIGNING_KEY or LF_SENDGRID_INBOUND_PUBLIC_KEY)`,
+      );
+    }
+    // The rate floor is switched off only by the explicit word, never by a stray 0.
+    if (v.name === 'LF_INBOUND_MIN_BYTES_PER_SECOND' && raw === 'off') {
+      limits[v.limit] = 0;
+      continue;
+    }
+    const n = /^[0-9]{1,10}$/.test(raw) ? Number(raw) : NaN;
+    if (!Number.isSafeInteger(n) || n < v.min || n > v.max) {
+      const off = v.name === 'LF_INBOUND_MIN_BYTES_PER_SECOND' ? ', or off' : '';
+      throw new ConfigError(`${v.name} must be an integer from ${v.min} to ${v.max}${off}`);
+    }
+    limits[v.limit] = n * v.scale;
+  }
+  if (Object.keys(limits).length === 0) return undefined;
+  const effective: InboundBodyLimits = { ...DEFAULT_INBOUND_BODY_LIMITS, ...limits };
+  if (effective.maxInFlightPerClient > effective.maxInFlight) {
+    throw new ConfigError(
+      `LF_INBOUND_MAX_PER_CLIENT (${effective.maxInFlightPerClient}) must not exceed LF_INBOUND_MAX_IN_FLIGHT (${effective.maxInFlight})`,
+    );
+  }
+  if (effective.minRateGraceMs >= effective.timeoutMs) {
+    throw new ConfigError(
+      `LF_INBOUND_MIN_RATE_GRACE_MS (${effective.minRateGraceMs}) must be less than LF_INBOUND_TIMEOUT_MS (${effective.timeoutMs})`,
+    );
+  }
+  if (effective.firstByteTimeoutMs >= effective.timeoutMs) {
+    throw new ConfigError(
+      `LF_INBOUND_FIRST_BYTE_TIMEOUT_MS (${effective.firstByteTimeoutMs}) must be less than LF_INBOUND_TIMEOUT_MS (${effective.timeoutMs})`,
+    );
+  }
+  return limits;
 }
 
 /** Whether NAME or NAME_FILE is set to a non-empty value (the value itself is not read here). */

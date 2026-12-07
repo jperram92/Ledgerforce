@@ -1,0 +1,40 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a609c5641769f993f
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34919
+ ❯ |api-db| apps/api/src/security/inbound-limits-env.db.test.ts (3 tests | 2 failed) 4702ms
+     × SS-PLAT-308 LF_INBOUND_MAX_PER_CLIENT=2: a second upload from one client across both routes is read; a third answers 503 [T-0235] 421ms
+     × SS-PLAT-308 LF_INBOUND_FIRST_BYTE_TIMEOUT_MS=1000: no body byte answers 408 first_byte_timeout after about 1 s, not 3 s [T-0235] 3006ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/security/inbound-limits-env.db.test.ts > SS-PLAT-308 upload limits from the environment are enforced by the API (T-0235) > SS-PLAT-308 LF_INBOUND_MAX_PER_CLIENT=2: a second upload from one client across both routes is read; a third answers 503 [T-0235]
+AssertionError: expected [ 401, 403 ] to include 503
+ ❯ apps/api/src/security/inbound-limits-env.db.test.ts:132:24
+    130|     // Both were read in full and reached signature checking.
+    131|     expect(ra.status).toBe(401);
+    132|     expect([401, 403]).toContain(rb.status);
+       |                        ^
+    133|   });
+    134|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |api-db| apps/api/src/security/inbound-limits-env.db.test.ts > SS-PLAT-308 upload limits from the environment are enforced by the API (T-0235) > SS-PLAT-308 LF_INBOUND_FIRST_BYTE_TIMEOUT_MS=1000: no body byte answers 408 first_byte_timeout after about 1 s, not 3 s [T-0235]
+AssertionError: expected 3004 to be less than 2500
+ ❯ apps/api/src/security/inbound-limits-env.db.test.ts:157:21
+    155|     expect(res.headers.connection).toBe('close');
+    156|     expect(elapsed).toBeGreaterThanOrEqual(900);
+    157|     expect(elapsed).toBeLessThan(2_500);
+       |                     ^
+    158|   });
+    159| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  00:02:31
+   Duration  9.76s (transform 2.13s, setup 0ms, import 3.94s, tests 4.70s, environment 0ms)
+
