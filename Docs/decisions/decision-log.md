@@ -6684,3 +6684,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: decision ids must be unique.
 - Alternatives: none.
 - ADR: none · Status: accepted
+
+### DL-1416 — T-0292 accounting re-review passes with one major; GST-ADJ coding by posting date carded before production (T-0360)
+- Date: 2026-12-07 · By: claude · Task: T-0292 · Category: accounting
+- Decision: Re-review 2 confirmed B1-B3, M1, M2 and m1 resolved with no regression (goldens 20/20, single-supply db 77/77). R2-M1: final invoice, cancellation, refund and ordinary credit notes choose GST-ADJ coding by the document date, not the resolved posting date, so under post_to_first_open_date_with_note a moved entry contradicts the tenant's ato_adjustment election (net payable unchanged). It is pre-existing, shared with credit notes, and goes to T-0360, to be fixed before production.
+- Why: fixing only final/cancel inside T-0292 would move the inconsistency.
+- Alternatives: fix inside T-0292 (rejected: credit notes share the pattern).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1417 — A variation must reflect an agreed price, never a rounding fix (planned, T-0361)
+- Date: 2026-12-07 · By: claude · Task: T-0361 · Category: accounting
+- Decision: GST_DRIFT messages stop suggesting a price variation; they call drift a legacy data defect and point to gstDrift. Refusing GST_DRIFT (DL-1414) is otherwise confirmed acceptable: drift cannot arise in current data.
+- Why: re-review R2-m1: a 0.01 variation the customer never agreed would be a fabricated document.
+- Alternatives: none.
+- ADR: ADR-0125 · Status: accepted
+
+### DL-1418 — SS-PLAT-236 r6 asserts the last-variation message only (planned, T-0361)
+- Date: 2026-12-07 · By: claude · Task: T-0361 · Category: process
+- Decision: Tighten the regex to /last variation/.
+- Why: re-review R2-m2: the alternation would also pass on the superseded wording.
+- Alternatives: none.
+- ADR: none · Status: accepted
