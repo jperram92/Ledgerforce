@@ -62,7 +62,7 @@ afterAll(async () => {
   await (f as LedgerFixture | undefined)?.close();
 });
 
-describe('SS-PLAT-301: single-supply invariants with contract variations (ADR-0125 A1; supersedes SS-PLAT-237)', () => {
+describe('SS-PLAT-301: single-supply invariants with contract variations (ADR-0125 A1; supersedes the drifted per-change sum, DL-1364)', () => {
   it('SS-PLAT-301 every entry balances; after any sequence of variations before and after attribution the GST reported on the contract = round(10% × final net) = the final invoice GST; unbilled and prepayments end at zero; AR open = invoice − received; a variation below the cash received is refused [T-0292]', async () => {
     await fc.assert(
       fc.asyncProperty(

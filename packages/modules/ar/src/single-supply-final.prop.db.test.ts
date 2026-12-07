@@ -3,7 +3,10 @@
  * lifecycles are T-0218) — single-supply invariants after the final tax invoice (ADR-0089 R11,
  * GP-045), against a real PostgreSQL as lf_app. Default numRuns (100), never lowered. Amounts are
  * integer cents handled as Decimal; nothing uses floating point. Expected GST is derived here
- * independently: 10 % half-up of the known total plus 10 % half-up of the price change.
+ * independently: 10 % half-up of the final price (T-0292, DL-1361, GP-060: the change carries the
+ * corrected GST minus the GST attributed). Retitled SS-PLAT-301: SS-PLAT-159 expected 10 % half-up
+ * of the known total plus 10 % half-up of the change (a cent of drift); that oracle is superseded,
+ * every other invariant is kept.
  */
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { Money } from '@ledgerforce/shared/money';
@@ -58,8 +61,8 @@ afterAll(async () => {
   await (f as LedgerFixture | undefined)?.close();
 });
 
-describe('SS-PLAT-159: single-supply invariants after the final tax invoice (ADR-0089 R11)', () => {
-  it('SS-PLAT-159 AC-5 every entry balances; GST reported on the contract = GST on the final consideration (fixed GST + GST on the change); unbilled and prepayments end at zero; AR open = invoice − received; a final invoice below the cash received is refused [T-0204]', async () => {
+describe('SS-PLAT-301: single-supply invariants after the final tax invoice (ADR-0089 R11; supersedes the per-change GST oracle, DL-1364)', () => {
+  it('SS-PLAT-301 every entry balances; GST reported on the contract = round(10% × final price) (fixed GST + the corrected change GST); unbilled and prepayments end at zero; AR open = invoice − received; a final invoice below the cash received is refused [T-0204, T-0292]', async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.bigInt({ min: 2n, max: 10n ** 9n }),
@@ -114,7 +117,9 @@ describe('SS-PLAT-159: single-supply invariants after the final tax invoice (ADR
             );
             entries.push(v.entryId);
           }
-          const expectedTax = whole.plus(gstOf(delta));
+          // DL-1361: the change carries round(10% × final) − the fixed GST, so the total is the GST
+          // on the final price.
+          const expectedTax = gstOf(finalNet);
           const gross = finalNet.plus(expectedTax);
           const attempt = f.inTenant((trx) =>
             finaliseSingleSupply(
