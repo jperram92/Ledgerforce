@@ -297,7 +297,8 @@ export async function applyPrepayment(
     fromEntryId: credit?.id ?? '',
     toEntryId: invoiceItem.id,
     amount: numeric(gross),
-    allocationDate: c.applicationDate,
+    // DL-1455: on the entry's date; the lock-date policy may have moved it past the application date.
+    allocationDate: posted.entryDate,
   });
   await trx
     .insertInto('app.prepayment_application')

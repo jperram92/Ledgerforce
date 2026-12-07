@@ -1,0 +1,86 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a4d392170d486f1ae
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37795
+ ❯ |db| packages/modules/ar/src/moved-allocations.db.test.ts (5 tests | 4 failed) 1234ms
+     × SS-PLAT-342 a receipt dated in a locked October posts on 1 November and is allocated to its invoice on 1 November; the receipt keeps its own date [T-0374] 34ms
+     × SS-PLAT-342 a prepayment applied on a date in a locked October posts on 1 November and is allocated to the invoice on 1 November [T-0374] 16ms
+     × SS-PLAT-342 a bad-debt write-off dated in a locked October posts on 1 November and closes the invoice by an allocation on 1 November [T-0374] 14ms
+     × SS-PLAT-342 a customer refund paid on a date in a locked October posts on 1 November and clears the credit by an allocation on 1 November [T-0374] 16ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/moved-allocations.db.test.ts > SS-PLAT-342: AR documents moved by the redirect policy allocate on the entry date > SS-PLAT-342 a receipt dated in a locked October posts on 1 November and is allocated to its invoice on 1 November; the receipt keeps its own date [T-0374]
+AllocationError: allocation date 2026-10-20 is before 2026-11-01
+ ❯ fail packages/ledger/src/subledger.ts:60:9
+     58|
+     59| const fail = (code: AllocationErrorCode, message: string): never => {
+     60|   throw new AllocationError(code, message);
+       |         ^
+     61| };
+     62|
+ ❯ allocate packages/ledger/src/subledger.ts:415:5
+ ❯ recordReceipt packages/modules/ar/src/receipts.ts:238:5
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/moved-allocations.db.test.ts:221:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |db| packages/modules/ar/src/moved-allocations.db.test.ts > SS-PLAT-342: AR documents moved by the redirect policy allocate on the entry date > SS-PLAT-342 a prepayment applied on a date in a locked October posts on 1 November and is allocated to the invoice on 1 November [T-0374]
+AllocationError: allocation date 2026-10-20 is before 2026-11-01
+ ❯ fail packages/ledger/src/subledger.ts:60:9
+     58|
+     59| const fail = (code: AllocationErrorCode, message: string): never => {
+     60|   throw new AllocationError(code, message);
+       |         ^
+     61| };
+     62|
+ ❯ allocate packages/ledger/src/subledger.ts:415:5
+ ❯ applyPrepayment packages/modules/ar/src/prepayments.ts:294:3
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/moved-allocations.db.test.ts:248:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |db| packages/modules/ar/src/moved-allocations.db.test.ts > SS-PLAT-342: AR documents moved by the redirect policy allocate on the entry date > SS-PLAT-342 a bad-debt write-off dated in a locked October posts on 1 November and closes the invoice by an allocation on 1 November [T-0374]
+AllocationError: allocation date 2026-10-20 is before 2026-11-01
+ ❯ fail packages/ledger/src/subledger.ts:60:9
+     58|
+     59| const fail = (code: AllocationErrorCode, message: string): never => {
+     60|   throw new AllocationError(code, message);
+       |         ^
+     61| };
+     62|
+ ❯ allocate packages/ledger/src/subledger.ts:415:5
+ ❯ writeOffInvoice packages/modules/ar/src/write-off.ts:193:3
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/moved-allocations.db.test.ts:272:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |db| packages/modules/ar/src/moved-allocations.db.test.ts > SS-PLAT-342: AR documents moved by the redirect policy allocate on the entry date > SS-PLAT-342 a customer refund paid on a date in a locked October posts on 1 November and clears the credit by an allocation on 1 November [T-0374]
+AllocationError: allocation date 2026-10-20 is before 2026-11-01
+ ❯ fail packages/ledger/src/subledger.ts:60:9
+     58|
+     59| const fail = (code: AllocationErrorCode, message: string): never => {
+     60|   throw new AllocationError(code, message);
+       |         ^
+     61| };
+     62|
+ ❯ allocate packages/ledger/src/subledger.ts:415:5
+ ❯ payCustomerRefund packages/modules/ar/src/refunds.ts:566:5
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/moved-allocations.db.test.ts:287:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 1 passed (5)
+   Start at  18:53:29
+   Duration  3.23s (transform 525ms, setup 0ms, import 816ms, tests 1.23s, environment 0ms)
+
