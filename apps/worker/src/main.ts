@@ -6,6 +6,8 @@
  * Health: every 10 s the worker runs `SELECT 1` through its pool and, on success, touches
  * LF_WORKER_HEARTBEAT_FILE (default /tmp/lf-worker-heartbeat); the compose healthcheck checks
  * that the file is fresh.
+ *
+ * At start it reports pgboss functions whose search_path pin was lost (pgboss-pins.ts, T-0331).
  */
 import { writeFileSync } from 'node:fs';
 import { allowPrivateMailHostsFromEnv, mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
@@ -21,6 +23,7 @@ import { batchApprovedHandler, startBatchWorker } from './batch-jobs.ts';
 import { startReminderWorker } from './daily-jobs.ts';
 import { startInboxPollWorker } from './inbox-poll-jobs.ts';
 import { startOutboxWorker } from './outbox-worker.ts';
+import { checkPgBossPins } from './pgboss-pins.ts';
 import { startSecurityNoticeWorker } from './security-notices.ts';
 import { startStripeRefundSweepWorker, stripeRefundHandlers } from './stripe-refund-sweep.ts';
 import { startSyncIssueWorker } from './sync-issue-worker.ts';
@@ -33,6 +36,9 @@ try {
   process.exit(1);
 }
 const heartbeat = process.env['LF_WORKER_HEARTBEAT_FILE'] ?? '/tmp/lf-worker-heartbeat';
+// Read-only: logs any pgboss function whose search_path pin was lost since the last
+// install-queue (a pg-boss repair or upgrade outside it); never stops the worker (T-0331, DL-1390).
+await checkPgBossPins(url);
 
 const db = createDb(url, 4);
 const boss = new PgBoss(runtimeBossOptions(url));

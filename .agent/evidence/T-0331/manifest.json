@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0331",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-310",
+      "file": ".agent/evidence/T-0331/20261207-061343-tests-db.json",
+      "test": "4 test(s): apps/worker/src/pgboss-pins.db.test.ts › SS-PLAT-310 lost pg-boss pins are detected at worker and scheduler start [T-0331] › SS-PLAT-310 the check reports nothing after installQueue, as lf_app and as lf_migrator [T-0331] | apps/worker/src/pgboss-pins.db.test.ts › SS-PLAT-310 lost pg-boss pins are detected at worker and scheduler start [T-0331] › SS-PLAT-310 a cleared pin, a wrong pin and a changed clock body are reported, read-only, until installQueue pins them again [T-0331] | apps/worker/src/pgboss-pins.db.test.ts › SS-PLAT-310 lost pg-boss pins are detected at worker and scheduler start [T-0331] › SS-PLAT-310 a check that cannot run is logged and does not throw [T-0331] | apps/worker/src/pgboss-pins.db.test.ts › SS-PLAT-310 lost pg-boss pins are detected at worker and scheduler start [T-0331] › SS-PLAT-310 the worker and the scheduler run the check at start [T-0331]",
+      "commit": "a79274693bda-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T06:13:43.093Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-311",
+      "file": ".agent/evidence/T-0331/20261207-061343-tests-db.json",
+      "test": "3 test(s): apps/worker/src/pgboss-pins.db.test.ts › SS-PLAT-311 the pin loop is atomic, schema-qualified and runs after a failed install [T-0331] › SS-PLAT-311 one ALTER failing pins nothing (one transaction) [T-0331] | apps/worker/src/pgboss-pins.db.test.ts › SS-PLAT-311 the pin loop is atomic, schema-qualified and runs after a failed install [T-0331] › SS-PLAT-311 names are schema-qualified with identity arguments even when pgboss is on the owner session search_path [T-0331] | apps/worker/src/pgboss-pins.db.test.ts › SS-PLAT-311 the pin loop is atomic, schema-qualified and runs after a failed install [T-0331] › SS-PLAT-311 an install that fails after pg-boss re-created functions still pins them, and the install error is the one thrown [T-0331]",
+      "commit": "a79274693bda-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T06:13:43.093Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-291",
+      "file": ".agent/evidence/T-0331/20261207-061343-tests-db.json",
+      "test": "6 test(s): apps/worker/src/pgboss-search-path.db.test.ts › SS-PLAT-291 pg-boss functions pin search_path [T-0330] › SS-PLAT-291 after installQueue every pgboss function sets search_path = pg_catalog, pg_temp [T-0330] | apps/worker/src/pgboss-search-path.db.test.ts › SS-PLAT-291 pg-boss functions pin search_path [T-0330] › SS-PLAT-291 the shipped clock pgboss.job_now() stays unpinned and is inlined to pg_catalog.now() [T-0330] | apps/worker/src/pgboss-search-path.db.test.ts › SS-PLAT-291 pg-boss functions pin search_path [T-0330] › SS-PLAT-291 the pinned functions still work: partitioned queues of every policy, send, fetch, complete, delete [T-0330] | apps/worker/src/pgboss-search-path.db.test.ts › SS-PLAT-291 pg-boss functions pin search_path [T-0330] › SS-PLAT-291 the pinned functions still work for non-partitioned queues (production shape): every policy, send, fetch, complete, delete [T-0331] | apps/worker/src/pgboss-search-path.db.test.ts › SS-PLAT-291 pg-boss functions pin search_path [T-0330] › SS-PLAT-291 a restart of an owner instance (migrate: true, schema current) leaves the pins in place [T-0330] | apps/worker/src/pgboss-search-path.db.test.ts › SS-PLAT-291 pg-boss functions pin search_path [T-0330] › SS-PLAT-291 a pg-boss upgrade that re-creates functions with CREATE OR REPLACE is pinned again by the next installQueue [T-0330]",
+      "commit": "a79274693bda-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T06:13:43.093Z",
+      "result": "passed"
+    }
+  ]
+}
