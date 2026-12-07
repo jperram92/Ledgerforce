@@ -6531,3 +6531,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: no blocker.
 - Alternatives: none.
 - ADR: ADR-0131 · Status: accepted
+
+### DL-1405 — Stale test temp folders filled the disk; cleaned and carded (T-0358)
+- Date: 2026-12-07 · By: claude · Task: T-0358 · Category: process
+- Decision: The full db run on the round-22 tree failed with ENOSPC (and earlier with eight worker files failing to start) because about 21,600 `/tmp/lf-*` folders from tests that never remove their mkdtemp folders had built up. Folders older than an hour were removed (11 GB free after), the worker db folder passes on its own (15 files, 68 tests), and T-0358 adds cleanup plus a guard.
+- Why: the failures were environmental, not code; the cause is test hygiene.
+- Alternatives: periodic manual cleanup (rejected: it recurs, as DL-0820 showed for lf-web-*).
+- ADR: none · Status: accepted
