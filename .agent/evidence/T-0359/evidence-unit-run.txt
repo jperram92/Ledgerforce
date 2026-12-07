@@ -1,0 +1,14 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-adf2f338f8f8cb9a0
+
+ ✓ |unit| apps/worker/src/pgboss-pins.test.ts (3 tests) 1552ms
+     ✓ SS-PLAT-322 a server that accepts and never replies: still waiting 1 ms before the connect bound, then one line and null [T-0359]  526ms
+     ✓ SS-PLAT-322 a server that completes the handshake and never answers the query: still waiting 1 ms before the query bound, then one line and null; statement_timeout was sent [T-0359]  1020ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  13:04:50
+   Duration  2.53s (transform 305ms, setup 0ms, import 619ms, tests 1.55s, environment 0ms)
+
+JSON report written to /home/user/Ledgerforce/.claude/worktrees/agent-adf2f338f8f8cb9a0/.agent/evidence/T-0359/20261207-130449-tests-unit.json
+record-tests: 1 scenario(s) → .agent/evidence/T-0359/20261207-130449-tests-unit.json: SS-PLAT-322=passed

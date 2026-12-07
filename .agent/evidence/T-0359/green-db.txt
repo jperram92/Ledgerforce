@@ -1,0 +1,19 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-adf2f338f8f8cb9a0
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37107
+ ✓ |db| apps/worker/src/pgboss-pins.db.test.ts > SS-PLAT-310 lost pg-boss pins are detected at worker and scheduler start [T-0331] > SS-PLAT-310 the check reports nothing after installQueue, as lf_app and as lf_migrator [T-0331] 27ms
+ ✓ |db| apps/worker/src/pgboss-pins.db.test.ts > SS-PLAT-310 lost pg-boss pins are detected at worker and scheduler start [T-0331] > SS-PLAT-310 a cleared pin, a wrong pin and a changed clock body are reported, read-only, until installQueue pins them again [T-0331] 105ms
+ ✓ |db| apps/worker/src/pgboss-pins.db.test.ts > SS-PLAT-310 lost pg-boss pins are detected at worker and scheduler start [T-0331] > SS-PLAT-310 a check that cannot run is logged and does not throw [T-0331] 7ms
+ ✓ |db| apps/worker/src/pgboss-pins.db.test.ts > SS-PLAT-310 lost pg-boss pins are detected at worker and scheduler start [T-0331] > SS-PLAT-310 the worker and the scheduler run the check at start [T-0331] 0ms
+ ✓ |db| apps/worker/src/pgboss-pins.db.test.ts > SS-PLAT-311 the pin loop is atomic, schema-qualified and runs after a failed install [T-0331] > SS-PLAT-311 one ALTER failing pins nothing (one transaction) [T-0331] 133ms
+ ✓ |db| apps/worker/src/pgboss-pins.db.test.ts > SS-PLAT-311 the pin loop is atomic, schema-qualified and runs after a failed install [T-0331] > SS-PLAT-311 names are schema-qualified with identity arguments even when pgboss is on the owner session search_path [T-0331] 28ms
+ ✓ |db| apps/worker/src/pgboss-pins.db.test.ts > SS-PLAT-311 the pin loop is atomic, schema-qualified and runs after a failed install [T-0331] > SS-PLAT-311 an install that fails after pg-boss re-created functions still pins them, and the install error is the one thrown [T-0331] 296ms
+ ✓ |db| apps/worker/src/pgboss-pins.db.test.ts > SS-PLAT-322 the bounded check on a real server, and names that need quoting [T-0359] > SS-PLAT-322 the check client runs with statement_timeout 5s on a real server [T-0359] 12ms
+ ✓ |db| apps/worker/src/pgboss-pins.db.test.ts > SS-PLAT-322 the bounded check on a real server, and names that need quoting [T-0359] > SS-PLAT-322 functions and arguments named with mixed case, spaces and double quotes are reported quoted and pinned by the pin loop [T-0359] 48ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  13:03:14
+   Duration  6.15s (transform 1.32s, setup 0ms, import 2.48s, tests 2.31s, environment 0ms)
+

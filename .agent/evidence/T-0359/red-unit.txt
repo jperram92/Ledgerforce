@@ -1,0 +1,74 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-adf2f338f8f8cb9a0
+
+ ❯ |unit| apps/worker/src/pgboss-pins.test.ts (3 tests | 2 failed) 1043ms
+     × SS-PLAT-322 a server that accepts and never replies: still waiting 1 ms before the connect bound, then one line and null [T-0359] 1025ms
+     × SS-PLAT-322 a server that completes the handshake and never answers the query: still waiting 1 ms before the query bound, then one line and null; statement_timeout was sent [T-0359] 11ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| apps/worker/src/pgboss-pins.test.ts > SS-PLAT-322 the start-up pg-boss pin check gives up within its bound [T-0359] > SS-PLAT-322 a server that accepts and never replies: still waiting 1 ms before the connect bound, then one line and null [T-0359]
+AssertionError: expected 'still waiting' to be null
+
+- Expected:
+null
+
++ Received:
+"still waiting"
+
+ ❯ apps/worker/src/pgboss-pins.test.ts:132:34
+    130|     expect(await settled(check)).toBe('still waiting');
+    131|     await vi.advanceTimersByTimeAsync(1);
+    132|     expect(await settled(check)).toBeNull();
+       |                                  ^
+    133|     expect(lines).toHaveLength(1);
+    134|     expect(lines[0]).toMatch(/^pg-boss search_path check failed: /);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |unit| apps/worker/src/pgboss-pins.test.ts > SS-PLAT-322 the start-up pg-boss pin check gives up within its bound [T-0359] > SS-PLAT-322 a server that completes the handshake and never answers the query: still waiting 1 ms before the query bound, then one line and null; statement_timeout was sent [T-0359]
+AssertionError: expected { user: 'lf_app', …(2) } to match object { user: 'lf_app', …(1) }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "statement_timeout": "5000",
+    "user": "lf_app",
+  }
+
+ ❯ apps/worker/src/pgboss-pins.test.ts:142:34
+    140|     const lines: string[] = [];
+    141|     const { check } = await startCheck(server, lines);
+    142|     expect(await server.startup).toMatchObject({ user: 'lf_app', state…
+       |                                  ^
+    143|     // The handshake completes (connect timer cleared) and the query i…
+    144|     expect(await settled(check)).toBe('still waiting');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯
+Error: Connection terminated unexpectedly
+ ❯ Connection.<anonymous> node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:204:73
+ ❯ Object.onceWrapper node:events:633:28
+ ❯ Connection.emit node:events:519:28
+ ❯ Socket.<anonymous> node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/connection.js:64:12
+ ❯ Socket.emit node:events:519:28
+ ❯ TCP.<anonymous> node:net:347:12
+
+This error originated in "apps/worker/src/pgboss-pins.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+     Errors  1 error
+   Start at  13:02:08
+   Duration  1.87s (transform 308ms, setup 0ms, import 660ms, tests 1.04s, environment 0ms)
+
