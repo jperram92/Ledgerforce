@@ -1,0 +1,36 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a7fee35359db2cf1a
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44007
+ ❯ |db| apps/worker/src/pgboss-pins.db.test.ts (7 tests | 1 failed | 6 skipped) 1031ms
+     × SS-PLAT-311 one ALTER failing pins nothing (one transaction) [T-0331] 35ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/pgboss-pins.db.test.ts > SS-PLAT-311 the pin loop is atomic, schema-qualified and runs after a failed install [T-0331] > SS-PLAT-311 one ALTER failing pins nothing (one transaction) [T-0331]
+AssertionError: expected [ Array(1) ] to deeply equal [ …(2) ]
+
+- Expected
++ Received
+
+  [
+-   "pgboss.job_table_format(text,text) search_path=(caller)",
+    "pgboss.zz_t0331_foreign() search_path=(caller)",
+  ]
+
+ ❯ apps/worker/src/pgboss-pins.db.test.ts:155:32
+    153|         /must be owner of (function|routine) pgboss\.zz_t0331_foreign/,
+    154|       );
+    155|       expect(await unpinned()).toEqual([
+       |                                ^
+    156|         'pgboss.job_table_format(text,text) search_path=(caller)',
+    157|         'pgboss.zz_t0331_foreign() search_path=(caller)',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 skipped (7)
+   Start at  06:07:58
+   Duration  5.89s (transform 1.79s, setup 0ms, import 2.81s, tests 1.03s, environment 0ms)
+
