@@ -1,0 +1,10 @@
+T-0359 validation (2026-12-07, local, on 69d13cc)
+pnpm typecheck: exit 0
+pnpm -s lint: exit 0
+pnpm -s format:check: exit 0 (All matched files use Prettier code style!)
+node scripts/agent/conductor.ts lint-backlog: exit 0 (backlog OK)
+vitest run --project unit (all): exit 0 — Test Files 91 passed (91); Tests 1088 passed (1088); 0 skipped
+VITEST_MAX_WORKERS=1 vitest run --project db apps/worker/src: exit 0 — Test Files 16 passed (16); Tests 78 passed (78); 0 skipped
+RED (old client): vitest --project unit apps/worker/src/pgboss-pins.test.ts: exit 1 (red-unit.txt)
+Mutation (format '%s.%s(%s)'): quoting test fails, exit 1 (mutation-unquoted-db.txt)
+Not run: scripts/agent/verify.sh (the lead runs it after merging); api-unit, api-db, web, Playwright (no files touched there)
