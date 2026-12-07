@@ -6420,3 +6420,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: AC-1 asks for unit + screenshot proof; AC-2 for no token or assertion in the stored issue or on screen. apps/worker already depends on the connector and the outbox; apps/web does not, so the exhaustiveness check lives in the root-typechecked e2e spec.
 - Alternatives: import the connector into apps/web tests (rejected: not a web dependency); a db test (rejected: SS-PLAT-267 already proves the stored issue end to end for `untrusted_instance_url`; the summary function is pure).
 - ADR: none · Status: accepted
+
+### DL-1365 — credit_note_bas interface rules live in a tax-module check the settings API calls, not in setTaxSettings
+- Date: 2026-12-07 · By: claude · Task: T-0298 · Category: accounting
+- Decision: `creditNoteBasRefusal(trx, request)` (packages/modules/tax/src/credit-note-bas.ts) implements DL-1226: `ato_adjustment` (named, or carried forward when omitted) on the cash basis is refused `CREDIT_NOTE_BAS_NEEDS_ACCRUALS`; a row whose value differs from the value in force the day before (`net` before any row) must start a BAS period of its own frequency (monthly any 1st, quarterly 1 Jan/Apr/Jul/Oct, annual 1 July), and a save may not make the next later row such a change — else `CREDIT_NOTE_BAS_NOT_PERIOD_START`, naming the period and the next start. `PUT /setup/tax` calls it before `setTaxSettings`, which is unchanged apart from the extracted shape check `assertTaxSettingsShape`.
+- Why: RQ-0223 Findings 1–3. DL-1226 scopes the rules to the interface; Approved-golden tests (SS-PLAT-251/252/258) store cash + `ato_adjustment` through `setTaxSettings` on purpose to prove `adjustmentCoding` ignores it on cash. Comparing with the day before makes a same-month correction compare with the previous month, not with the row it corrects. A carried `ato_adjustment` on cash is refused so switching to cash cannot leave a silently ignored value.
+- Alternatives: refuse in `setTaxSettings` (rejected: breaks the Approved-golden tests' purpose); auto-switch to `net` on cash (rejected: silent change, DL-1226); check only the saved row (rejected: an out-of-order save can create a mid-period change in the next row).
+- ADR: ADR-0131, ADR-0124 · Status: accepted
+
+### DL-1366 — credit_note_bas over /setup/tax: optional field, 422 for the two rule refusals, ADR-0131
+- Date: 2026-12-07 · By: claude · Task: T-0298 · Category: architecture
+- Decision: The settings view of `GET/PUT /setup/tax` and the audit `before`/`after` gain `credit_note_bas`; `PUT` accepts it optionally (absent keeps the value in force; any other value or type, including null, is 400 `INVALID_TAX_SETTINGS`); the replay test compares the resolved value; the two rule refusals answer 422 like ADR-0081's `INVALID_ABN`. ADR-0131 (architecture, Proposed until cross-review) records the contract and amends ADR-0081 items 4–5; no OpenAPI file exists (ADR-0075), so AC-2 is met by the ADR. The SS-PLAT-129 view assertions (`toEqual` on `settings`) gain `credit_note_bas: 'net'` — stricter, not weakened.
+- Why: design §10.6 (public API change); RQ-0223 Findings 5–6. 422 separates "well-formed but refused by a rule" from shape errors the card fixes at 400.
+- Alternatives: 400 for everything (rejected: the screen could not tell a rule from a typo); a separate route (rejected in ADR-0131: one effective-dated row).
+- ADR: ADR-0131 · Status: accepted
+
+### DL-1367 — Tax settings screen: credit-note choice with GP-029's explanation, ATO adjustment disabled on cash, period-start hint
+- Date: 2026-12-07 · By: claude · Task: T-0298 · Category: ui
+- Decision: Wizard step 3 (Settings → Tax) gets a fieldset "How credit notes show on the BAS" with "Net against sales" (default, G1 and 1A, as Xero and QuickBooks) and "ATO adjustment" (1B, worksheet G18, G1 not changed; accruals basis only). While cash is chosen the ATO choice is disabled with the reason; choosing cash while it is selected moves the choice to net and says so in a status line. The form always sends `credit_note_bas`. A hint states when a change may start for the chosen frequency, and a non-blocking note appears when the choice differs from the one in force and the month does not start a BAS period. Both 422 refusals are said in plain words with dates. The T-0176 SS-PLAT-129 spec's expected PUT body gains `credit_note_bas: 'net'` and its fake keeps the field.
+- Why: card AC-3, DL-1226 ("shows ato_adjustment only for accruals"); P12 plain words; the API stays the authority (apps/web: no rule lives in the browser beyond guidance).
+- Alternatives: hide the ATO choice on cash (rejected: users would not learn why it is missing); block the save client-side on a non-period-start month (rejected: the browser does not know the value in force the day before; the API decides).
+- ADR: ADR-0131 · Status: accepted
+
+### DL-1368 — T-0298 scenarios SS-PLAT-303..305; no migration and no new card needed
+- Date: 2026-12-07 · By: claude · Task: T-0298 · Category: process
+- Decision: SS-PLAT-303 (api-db: GET/PUT credit_note_bas, kept when omitted, 400, audit, `changed:false`, permissions, key, tenant), SS-PLAT-304 (db + api-db: the two 422 rules), SS-PLAT-305 (web unit + Playwright at 1440 and 390 with axe). Reserved migration 0104, cards T-0352..0353 and DL-1369 are not used.
+- Why: the column exists (0095); the scope fits the card.
+- Alternatives: none.
+- ADR: ADR-0131 · Status: accepted

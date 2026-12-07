@@ -3,9 +3,13 @@
  * ADR-0081, RQ-0161, RQ-0153). Routes:
  * - `GET /setup/tax?company_id=` (settings.read): the GST basis and BAS frequency in force
  *   today (tenant time zone), and the company's tax codes (rate as a decimal string).
- * - `PUT /setup/tax {company_id, effective_from, gst_basis, bas_frequency}`
+ * - `PUT /setup/tax {company_id, effective_from, gst_basis, bas_frequency, credit_note_bas?}`
  *   (settings.tax.manage, Idempotency-Key, audited) through the tax module's setTaxSettings. The
  *   same values for the same month again answer 200 `changed:false` and write nothing.
+ * - T-0298 (ADR-0131, ADR-0124, RQ-0223, DL-1226): `credit_note_bas` (`net` | `ato_adjustment`)
+ *   is in the settings view; omitted keeps the value in force. Before saving, the tax module's
+ *   creditNoteBasRefusal refuses 422 `CREDIT_NOTE_BAS_NEEDS_ACCRUALS` (ato_adjustment on cash)
+ *   and `CREDIT_NOTE_BAS_NOT_PERIOD_START` (a change inside a BAS period).
  * - `POST /setup/tax/codes/standard {company_id}` (settings.tax.manage, Idempotency-Key,
  *   audited) adds the standard Australian codes the company lacks (seedTaxCodes): 201 when some
  *   were added, 200 `{inserted:0}` otherwise.
@@ -22,13 +26,17 @@ import {
   Put,
   Query,
   Res,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import {
+  CREDIT_NOTE_BAS,
+  creditNoteBasRefusal,
   seedTaxCodes,
   setTaxSettings,
   TaxSettingsError,
   taxSettingsOf,
   type BasFrequency,
+  type CreditNoteBas,
   type GstBasis,
   type TaxSettings,
 } from '@ledgerforce/tax';
@@ -41,13 +49,37 @@ import { bodyOf, companyOf, requireKey, todayIn, uuid } from './settings-common.
 
 const settingsView = (s: TaxSettings | null) =>
   s
-    ? { effective_from: s.effectiveFrom, gst_basis: s.gstBasis, bas_frequency: s.basFrequency }
+    ? {
+        effective_from: s.effectiveFrom,
+        gst_basis: s.gstBasis,
+        bas_frequency: s.basFrequency,
+        credit_note_bas: s.creditNoteBas,
+      }
     : null;
+
+/** The rules a well-formed request breaks answer 422 (ADR-0081's INVALID_ABN precedent). */
+const RULE_REFUSALS: ReadonlySet<string> = new Set([
+  'CREDIT_NOTE_BAS_NEEDS_ACCRUALS',
+  'CREDIT_NOTE_BAS_NOT_PERIOD_START',
+]);
+
+/** `credit_note_bas` of the body: undefined when absent, else one of CREDIT_NOTE_BAS or 400. */
+const creditNoteBasOf = (v: unknown): CreditNoteBas | undefined => {
+  if (v === undefined) return undefined;
+  if (typeof v === 'string' && (CREDIT_NOTE_BAS as readonly string[]).includes(v))
+    return v as CreditNoteBas;
+  throw new BadRequestException({
+    error: 'INVALID_TAX_SETTINGS',
+    message: 'credit_note_bas must be net or ato_adjustment',
+  });
+};
 
 const refusal = (e: unknown): never => {
   if (e instanceof TaxSettingsError) {
     if (e.code === 'UNKNOWN_COMPANY')
       throw new NotFoundException({ error: e.code, message: e.message });
+    if (RULE_REFUSALS.has(e.code))
+      throw new UnprocessableEntityException({ error: e.code, message: e.message });
     throw new BadRequestException({ error: e.code, message: e.message });
   }
   throw e;
@@ -100,22 +132,28 @@ export class TaxSettingsController {
     const trx = this.tx.get();
     await companyOf(trx, companyId);
     const effectiveFrom = typeof b['effective_from'] === 'string' ? b['effective_from'] : '';
+    const creditNoteBas = creditNoteBasOf(b['credit_note_bas']);
     const current = /^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom)
       ? await taxSettingsOf(trx, companyId, effectiveFrom).catch(refusal)
       : null;
     if (
       current?.effectiveFrom === effectiveFrom &&
       current.gstBasis === b['gst_basis'] &&
-      current.basFrequency === b['bas_frequency']
+      current.basFrequency === b['bas_frequency'] &&
+      current.creditNoteBas === (creditNoteBas ?? current.creditNoteBas)
     )
       return { settings: settingsView(current), changed: false };
-    const saved = await setTaxSettings(trx, {
+    const request = {
       companyId,
       effectiveFrom,
       gstBasis: b['gst_basis'] as GstBasis,
       basFrequency: b['bas_frequency'] as BasFrequency,
-      setBy: this.authz.userId(),
-    }).catch(refusal);
+      ...(creditNoteBas === undefined ? {} : { creditNoteBas }),
+    };
+    await creditNoteBasRefusal(trx, request).catch(refusal);
+    const saved = await setTaxSettings(trx, { ...request, setBy: this.authz.userId() }).catch(
+      refusal,
+    );
     this.audit.describe({
       entityType: 'tax_settings',
       entityId: `${companyId}:${saved.effectiveFrom}`,
