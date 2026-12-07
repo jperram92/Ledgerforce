@@ -6,11 +6,11 @@
  */
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { DecryptionError, LocalKeyringKms, openField, sealField } from './envelope.ts';
 import { kmsFromEnv } from './kms-config.ts';
 import { FakeTransitServer } from './testing/fake-transit.ts';
@@ -567,8 +567,15 @@ describe('SS-PLAT-88: no secret ever appears in errors or logs', () => {
 });
 
 describe('SS-PLAT-88: configuration selects the KMS (LF_KMS_PROVIDER)', () => {
+  // T-0358: remove every secret-file folder a test creates (DL-1420).
+  const dirs: string[] = [];
+  afterEach(async () => {
+    await Promise.all(dirs.splice(0).map((d) => rm(d, { recursive: true, force: true })));
+  });
+
   async function secretFile(content: string): Promise<string> {
     const dir = await mkdtemp(join(tmpdir(), 'lf-kmscfg-'));
+    dirs.push(dir);
     const file = join(dir, 'secret');
     await writeFile(file, content, { mode: 0o600 });
     return file;

@@ -1,0 +1,17 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-acb99e3bcf52135f3
+
+
+ Test Files  8 passed (8)
+      Tests  154 passed (154)
+   Start at  13:00:34
+   Duration  4.81s (transform 614ms, setup 0ms, import 990ms, tests 5.33s, environment 1ms)
+
+temp-leak-count: before=0 after=35 (command exit 0)
+  leaked       4 lf recorder & literal
+  leaked      16 lf-evidence
+  leaked       1 lf-kms
+  leaked       6 lf-kmscfg
+  leaked       5 lf-mig
+  leaked       2 lf-pgbin
+  leaked       1 node-compile

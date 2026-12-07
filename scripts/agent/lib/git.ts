@@ -1,6 +1,6 @@
 // Thin git wrapper. Never deletes, never rewrites history, never resets.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -60,12 +60,19 @@ export function commitAll(root: string, message: string): string {
  * Returns the ref name actually used (a numeric suffix is added if it already exists).
  */
 export function snapshotToRef(root: string, ref: string, message: string): { ref: string; sha: string } {
-  const env = identityEnv(root, { ...process.env, GIT_INDEX_FILE: join(mkdtempSync(join(tmpdir(), 'lf-wip-')), 'index') });
-  const head = headSha(root);
-  if (head) git(root, ['read-tree', 'HEAD'], env);
-  git(root, ['add', '-A'], env);
-  const tree = git(root, ['write-tree'], env);
-  const sha = git(root, ['commit-tree', tree, ...(head ? ['-p', head] : []), '-m', message], env);
+  // The temporary index lives in its own folder, removed again however this ends (T-0358, DL-1420).
+  const indexDir = mkdtempSync(join(tmpdir(), 'lf-wip-'));
+  let sha: string;
+  try {
+    const env = identityEnv(root, { ...process.env, GIT_INDEX_FILE: join(indexDir, 'index') });
+    const head = headSha(root);
+    if (head) git(root, ['read-tree', 'HEAD'], env);
+    git(root, ['add', '-A'], env);
+    const tree = git(root, ['write-tree'], env);
+    sha = git(root, ['commit-tree', tree, ...(head ? ['-p', head] : []), '-m', message], env);
+  } finally {
+    rmSync(indexDir, { recursive: true, force: true });
+  }
   let name = ref;
   for (let n = 2; branchExists(root, name); n++) name = `${ref}-${n}`;
   git(root, ['update-ref', `refs/heads/${name}`, sha]);

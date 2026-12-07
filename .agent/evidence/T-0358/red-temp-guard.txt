@@ -1,0 +1,36 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-acb99e3bcf52135f3
+
+ ❯ |unit| packages/testing/src/temp-guard/temp-guard.test.ts (2 tests | 1 failed) 2263ms
+     × SS-PLAT-321 AC-2 fails a run whose test leaves a folder in os.tmpdir(), names it, and still removes it [T-0358] 1040ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/testing/src/temp-guard/temp-guard.test.ts > SS-PLAT-321 the vitest temp guard [T-0358] > SS-PLAT-321 AC-2 fails a run whose test leaves a folder in os.tmpdir(), names it, and still removes it [T-0358]
+AssertionError: 
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-acb99e3bcf52135f3
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  13:04:52
+   Duration  264ms (transform 27ms, setup 0ms, import 42ms, tests 3ms, environment 0ms)
+
+
+: expected +0 not to be +0 // Object.is equality
+ ❯ packages/testing/src/temp-guard/temp-guard.test.ts:59:34
+     57|     const r = runProbe('leaks');
+     58|     expect(r.output).toContain('1 passed');
+     59|     expect(r.code, r.output).not.toBe(0);
+       |                                  ^
+     60|     expect(r.output).toMatch(/left 1 folder\(s\) in os\.tmpdir\(\)/);
+     61|     expect(r.output).toContain('lf-guard-probe-');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  13:04:51
+   Duration  2.67s (transform 64ms, setup 0ms, import 80ms, tests 2.26s, environment 0ms)
+

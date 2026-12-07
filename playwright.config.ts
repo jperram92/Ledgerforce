@@ -14,6 +14,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
   retries: 0,
+  // T-0358 (DL-1420): a private os.tmpdir() per run; the run fails if a spec leaves a folder in it.
+  globalSetup: './packages/testing/src/temp-guard/playwright-global-setup.ts',
   reporter: process.env['CI']
     ? [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]]
     : [['list']],

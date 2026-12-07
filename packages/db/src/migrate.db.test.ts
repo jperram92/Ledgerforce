@@ -1,8 +1,8 @@
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { migrate, MigrationChecksumError, MigrationMissingError } from './migrate.ts';
 import { createTestDatabase, type TestDatabase } from './testing/test-db.ts';
 
@@ -10,8 +10,19 @@ let dir: string;
 let tdb: TestDatabase;
 let client: pg.Client;
 
+// T-0358: the migration folders a test makes are removed after it (DL-1420).
+const made: string[] = [];
+async function tempMigrationsDir(): Promise<string> {
+  const d = await mkdtemp(join(tmpdir(), 'lf-mig-'));
+  made.push(d);
+  return d;
+}
+afterEach(async () => {
+  await Promise.all(made.splice(0).map((d) => rm(d, { recursive: true, force: true })));
+});
+
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'lf-mig-'));
+  dir = await tempMigrationsDir();
   tdb = await createTestDatabase({ migrate: false });
   client = new pg.Client({ connectionString: tdb.url('lf_migrator') });
   await client.connect();
@@ -68,7 +79,7 @@ describe('migrate()', () => {
   it('refuses to run when an applied migration file has disappeared', async () => {
     await write('0001_a.sql', 'CREATE TABLE public.t1 (id int);');
     await migrate(client, { dir });
-    const other = await mkdtemp(join(tmpdir(), 'lf-mig-'));
+    const other = await tempMigrationsDir();
     await expect(migrate(client, { dir: other })).rejects.toThrow(MigrationMissingError);
   });
 

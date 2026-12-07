@@ -106,7 +106,8 @@ gate_script 1 format "format:check" 1
   if has_pkg_script test && [ -d node_modules ]; then ran="pnpm test"; run_pkg_script test >"$out" 2>&1 || failed=1; fi
   if ls scripts/agent/test/*.test.ts >/dev/null 2>&1; then
     ran="${ran:+$ran + }node --test scripts/agent/test"
-    node --test scripts/agent/test/*.test.ts >>"$out" 2>&1 || failed=1
+    # T-0358 (DL-1420): run under a private TMPDIR and fail if a test leaves a folder in it.
+    bash scripts/test/temp-leak-count.sh -- node --test scripts/agent/test/*.test.ts >>"$out" 2>&1 || failed=1
   fi
   if [ -z "$ran" ]; then record 2a unit-tests PENDING "no package.json test script / node_modules, no agent tests"
   elif [ "$failed" = 0 ]; then record 2a unit-tests PASS "$ran"

@@ -1,7 +1,7 @@
-import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   appendManifestEntries,
   evidenceFilePath,
@@ -14,6 +14,9 @@ import {
 let dir: string;
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'lf-evidence-'));
+});
+afterEach(async () => {
+  await rm(dir, { recursive: true, force: true }); // T-0358 (DL-1420)
 });
 
 const entry = (i: number): EvidenceEntry => ({
