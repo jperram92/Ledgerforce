@@ -269,7 +269,8 @@ export async function confirmPaymentBatch(
       fromEntryId: from.id,
       toEntryId: to.id,
       amount: p.amount,
-      allocationDate: c.confirmedOn,
+      // DL-1455: on the entry's date; the lock-date policy may have moved it past the confirmation.
+      allocationDate: posted?.entryDate ?? c.confirmedOn,
       ...(c.confirmedBy ? { createdBy: c.confirmedBy } : {}),
     });
   }

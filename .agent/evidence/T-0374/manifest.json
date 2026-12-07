@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0374",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-343",
+      "file": ".agent/evidence/T-0374/20261207-185947-tests-db.json",
+      "test": "1 test(s): packages/modules/ap/src/moved-payment-allocations.db.test.ts › SS-PLAT-343: a payment confirmation moved by the redirect policy allocates on the entry date › SS-PLAT-343 a batch confirmed on a date in an AP-locked October posts GP-009 on 1 November and pays the bill by an allocation on 1 November; the batch keeps its confirmation date [T-0374]",
+      "commit": "ab5f90fc17cc",
+      "provider": "claude",
+      "timestamp": "2026-12-07T18:59:47.896Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-342",
+      "file": ".agent/evidence/T-0374/20261207-185947-tests-db.json",
+      "test": "4 test(s): packages/modules/ar/src/moved-allocations.db.test.ts › SS-PLAT-342: AR documents moved by the redirect policy allocate on the entry date › SS-PLAT-342 a receipt dated in a locked October posts on 1 November and is allocated to its invoice on 1 November; the receipt keeps its own date [T-0374] | packages/modules/ar/src/moved-allocations.db.test.ts › SS-PLAT-342: AR documents moved by the redirect policy allocate on the entry date › SS-PLAT-342 a prepayment applied on a date in a locked October posts on 1 November and is allocated to the invoice on 1 November [T-0374] | packages/modules/ar/src/moved-allocations.db.test.ts › SS-PLAT-342: AR documents moved by the redirect policy allocate on the entry date › SS-PLAT-342 a bad-debt write-off dated in a locked October posts on 1 November and closes the invoice by an allocation on 1 November [T-0374] | packages/modules/ar/src/moved-allocations.db.test.ts › SS-PLAT-342: AR documents moved by the redirect policy allocate on the entry date › SS-PLAT-342 a customer refund paid on a date in a locked October posts on 1 November and clears the credit by an allocation on 1 November [T-0374]",
+      "commit": "ab5f90fc17cc",
+      "provider": "claude",
+      "timestamp": "2026-12-07T18:59:47.896Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-344",
+      "file": ".agent/evidence/T-0374/20261207-185947-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/moved-allocations.db.test.ts › SS-PLAT-344: unmoved documents allocate on their own date › SS-PLAT-344 a receipt dated in an open November allocates on its own date, as before [T-0374]",
+      "commit": "ab5f90fc17cc",
+      "provider": "claude",
+      "timestamp": "2026-12-07T18:59:47.896Z",
+      "result": "passed"
+    }
+  ]
+}

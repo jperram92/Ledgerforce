@@ -1533,3 +1533,21 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-321 — A test that leaks a temp folder fails the run
 - Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0358 (DL-1420, DL-1421)
 - **Given** the repository's vitest.config.ts or playwright.config.ts global setup · **When** a probe test creates `lf-guard-probe-*` under os.tmpdir() and does not remove it · **Then** the run exits non-zero naming the folder and nothing is left; when the probe removes its folder the run passes; a conductor test file calling mkdtemp directly fails temp-hygiene.test.ts
+
+| SS-PLAT-342 | Under the redirect lock policy a customer receipt, a prepayment application, a bad-debt write-off and a customer refund payment dated in an AR-locked month post on the first open date and allocate (to the invoice, or against the customer's credit) on that entry date; the documents keep their own dates (DL-1455, follows DL-1431) | UC-04, UC-05, UC-11 | MVP | db-integration | no | packages/modules/ar/src/moved-allocations.db.test.ts | T-0374 | green (local; verify.sh and cross-review pending) | [.agent/evidence/T-0374/manifest.json](../../.agent/evidence/T-0374/manifest.json) (red-*.txt, green-*.txt) | pending (T-0374 branch) |
+
+### SS-PLAT-342 — Moved AR documents allocate on their entry's date
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0374 (DL-1455)
+- **Given** the redirect lock policy, invoices of 1,100.00 issued 2026-10-05, a 1,100.00 prepayment received 2026-10-02, a 220.00 customer credit with an approved bank refund, then October AR-locked · **When** a receipt, a prepayment application, a write-off and the refund payment are each dated 2026-10-20 · **Then** each entry posts on 2026-11-01 and its allocation is dated 2026-11-01 (the invoice or credit is closed); the receipt keeps 2026-10-20. Before the fix each failed `DATE_BEFORE_DOCUMENT`
+
+| SS-PLAT-343 | Under the redirect lock policy a payment batch confirmed on a date in an AP-locked month posts GP-009 on the first open date and allocates each payment to its bill on that entry date; the batch keeps its confirmation date (DL-1455) | UC-05 | MVP | db-integration | no | packages/modules/ap/src/moved-payment-allocations.db.test.ts | T-0374 | green (local; verify.sh and cross-review pending) | [.agent/evidence/T-0374/manifest.json](../../.agent/evidence/T-0374/manifest.json) (red-*.txt, green-*.txt) | pending (T-0374 branch) |
+
+### SS-PLAT-343 — A moved AP payment confirmation allocates on its entry's date
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0374 (DL-1455)
+- **Given** the redirect lock policy, a 1,100.00 bill dated 2026-10-03 in a batch released for 2026-10-20, then October AP-locked · **When** the bank confirmation is recorded on 2026-10-21 · **Then** the payment entry posts on 2026-11-01, the payment is allocated to the bill on 2026-11-01 and the bill is paid; the confirmation date stays 2026-10-21. Before the fix it failed `DATE_BEFORE_DOCUMENT`
+
+| SS-PLAT-344 | An unmoved document allocates on its own date as before: a receipt dated in an open month under the redirect policy posts and allocates on the receipt date (DL-1455) | UC-04 | MVP | db-integration | no | packages/modules/ar/src/moved-allocations.db.test.ts | T-0374 | green (local; verify.sh and cross-review pending) | [.agent/evidence/T-0374/manifest.json](../../.agent/evidence/T-0374/manifest.json) | pending (T-0374 branch) |
+
+### SS-PLAT-344 — Unmoved documents allocate on their own date
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0374 (DL-1455)
+- **Given** the SS-PLAT-342 company with November open · **When** a receipt dated 2026-11-10 is allocated to an October invoice · **Then** its entry and its allocation are dated 2026-11-10
