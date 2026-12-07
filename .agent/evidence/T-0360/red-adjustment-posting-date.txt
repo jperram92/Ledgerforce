@@ -1,0 +1,126 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a59cec14bbe746826
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35439
+ ❯ |db| packages/modules/ar/src/adjustment-posting-date.db.test.ts (4 tests | 4 failed) 2896ms
+     × SS-PLAT-323 a price-reducing final invoice dated in a locked October posts on 1 November coded GST-ADJ (GP-058c coding) and is listed in November BAS preparation with movedFrom [T-0360] 98ms
+     × SS-PLAT-324 cancellations dated in a locked October, refund agreed (GP-058b coding) and undecided (GP-044c lines), post on 1 November coded GST-ADJ and are listed in November BAS preparation with movedFrom [T-0360] 63ms
+     × SS-PLAT-325 the refund after an undecided cancellation, dated in a locked October, posts on 1 November with its prepayment and GST collected lines coded GST-ADJ (GP-044d) [T-0360] 55ms
+     × SS-PLAT-326 a credit note dated in a locked October on an October invoice posts on 1 November with its revenue and GST collected lines coded GST-ADJ (GP-058a coding); the credit note keeps its own date [T-0360] 71ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-posting-date.db.test.ts > SS-PLAT-323: a final invoice moved by the redirect policy is coded by its posting date (R2-M1) > SS-PLAT-323 a price-reducing final invoice dated in a locked October posts on 1 November coded GST-ADJ (GP-058c coding) and is listed in November BAS preparation with movedFrom [T-0360]
+AllocationError: allocation date 2026-10-20 is before 2026-11-01
+ ❯ fail packages/ledger/src/subledger.ts:60:9
+     58|
+     59| const fail = (code: AllocationErrorCode, message: string): never => {
+     60|   throw new AllocationError(code, message);
+       |         ^
+     61| };
+     62|
+ ❯ allocate packages/ledger/src/subledger.ts:415:5
+ ❯ finaliseSingleSupply packages/modules/ar/src/single-supply-final.ts:565:5
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/adjustment-posting-date.db.test.ts:203:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-posting-date.db.test.ts > SS-PLAT-324: a cancellation moved by the redirect policy is coded by its posting date (R2-M1) > SS-PLAT-324 cancellations dated in a locked October, refund agreed (GP-058b coding) and undecided (GP-044c lines), post on 1 November coded GST-ADJ and are listed in November BAS preparation with movedFrom [T-0360]
+AssertionError: expected [ Array(5) ] to deeply equal [ Array(5) ]
+
+- Expected
++ Received
+
+@@ -1,17 +1,17 @@
+  [
+    [
+      "2400",
+      "10000.0000",
+      "0.0000",
+-     "GST-ADJ",
++     "GST",
+    ],
+    [
+      "2310",
+      "1000.0000",
+      "0.0000",
+-     "GST-ADJ",
++     null,
+    ],
+    [
+      "2400",
+      "0.0000",
+      "7000.0000",
+
+ ❯ packages/modules/ar/src/adjustment-posting-date.db.test.ts:259:46
+    257|       );
+    258|     const agreed = await cancel(contracts.agreed, 'agreed', 'apd-cance…
+    259|     expect(await movedLines(agreed.entryId)).toEqual([
+       |                                              ^
+    260|       [role.CUSTOMER_PREPAYMENTS, '10000.0000', '0.0000', 'GST-ADJ'],
+    261|       [role.GST_COLLECTED, '1000.0000', '0.0000', 'GST-ADJ'],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-posting-date.db.test.ts > SS-PLAT-325: a refund moved by the redirect policy is coded by its posting date (R2-M1) > SS-PLAT-325 the refund after an undecided cancellation, dated in a locked October, posts on 1 November with its prepayment and GST collected lines coded GST-ADJ (GP-044d) [T-0360]
+AssertionError: expected [ [ '2400', '3000.0000', …(2) ], …(2) ] to deeply equal [ [ '2400', '3000.0000', …(2) ], …(2) ]
+
+- Expected
++ Received
+
+@@ -1,17 +1,17 @@
+  [
+    [
+      "2400",
+      "3000.0000",
+      "0.0000",
+-     "GST-ADJ",
++     "GST",
+    ],
+    [
+      "2310",
+      "300.0000",
+      "0.0000",
+-     "GST-ADJ",
++     null,
+    ],
+    [
+      "1010",
+      "0.0000",
+      "3300.0000",
+
+ ❯ packages/modules/ar/src/adjustment-posting-date.db.test.ts:322:48
+    320|       }),
+    321|     );
+    322|     expect(await movedLines(refunded.entryId)).toEqual([
+       |                                                ^
+    323|       [role.CUSTOMER_PREPAYMENTS, '3000.0000', '0.0000', 'GST-ADJ'],
+    324|       [role.GST_COLLECTED, '300.0000', '0.0000', 'GST-ADJ'],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-posting-date.db.test.ts > SS-PLAT-326: a credit note moved by the redirect policy is coded by its posting date (R2-M1) > SS-PLAT-326 a credit note dated in a locked October on an October invoice posts on 1 November with its revenue and GST collected lines coded GST-ADJ (GP-058a coding); the credit note keeps its own date [T-0360]
+AllocationError: allocation date 2026-10-20 is before 2026-11-01
+ ❯ fail packages/ledger/src/subledger.ts:60:9
+     58|
+     59| const fail = (code: AllocationErrorCode, message: string): never => {
+     60|   throw new AllocationError(code, message);
+       |         ^
+     61| };
+     62|
+ ❯ allocate packages/ledger/src/subledger.ts:415:5
+ ❯ approveCreditNote packages/modules/ar/src/credit-notes.ts:548:5
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/adjustment-posting-date.db.test.ts:332:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  13:05:49
+   Duration  5.22s (transform 742ms, setup 0ms, import 1.12s, tests 2.90s, environment 0ms)
+

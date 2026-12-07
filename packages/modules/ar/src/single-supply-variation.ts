@@ -35,8 +35,8 @@
  */
 import type { Database } from '@ledgerforce/db';
 import {
+  commandPostingDate,
   post,
-  resolvePostingDate,
   type PostingLineInput,
   type PostOptions,
 } from '@ledgerforce/ledger';
@@ -216,7 +216,7 @@ export async function recordSingleSupplyVariation(
   if (!change.residue.isZero()) {
     fail(
       'GST_DRIFT',
-      `contract ${k.reference} has GST ${numeric(k.attributedTax ?? '0')} attributed while the GST on ${numeric(variedNet)} is ${numeric(new Decimal(k.attributedTax ?? '0').plus(change.tax).plus(change.residue))}; this variation cannot correct the ${numeric(change.residue)} difference (it runs against the change); record a variation in the other direction first (BAS preparation lists drifted contracts)`,
+      `contract ${k.reference} has GST ${numeric(k.attributedTax ?? '0')} attributed while the GST on ${numeric(variedNet)} is ${numeric(new Decimal(k.attributedTax ?? '0').plus(change.tax).plus(change.residue))}; the ${numeric(change.residue)} difference is a legacy data defect (GST attributed under the superseded per-change rule), not a price change. Do not record a variation to correct it: a variation must reflect a price agreed with the customer. The contract is listed under gstDrift in BAS preparation; its GST correction is follow-up T-0375 (DL-1417)`,
     );
   }
   const signedTax = change.tax;
@@ -247,13 +247,13 @@ export async function recordSingleSupplyVariation(
     // is coded GST-ADJ (base and GST collected lines) under ato_adjustment.
     // DL-1408 (review M2): the engine may move the entry to the first open date
     // (post_to_first_open_date_with_note); the coding is decided by the date it posts on.
-    const postingDate = (
-      await resolvePostingDate(trx, {
-        companyId,
-        entryDate: c.variationDate,
-        sourceType: delta.gt(0) ? 'ar_prepayment' : 'ar_credit_note',
-      })
-    ).entryDate;
+    // DL-1430: the same date fields as the post() command below (commandPostingDate).
+    const at = {
+      companyId,
+      entryDate: c.variationDate,
+      sourceType: delta.gt(0) ? 'ar_prepayment' : 'ar_credit_note',
+    } as const;
+    const postingDate = (await commandPostingDate(trx, at)).entryDate;
     const adj = deltaTaxAbs.isZero()
       ? null
       : await contractAdjustmentCoding(trx, companyId, k, postingDate);
@@ -311,10 +311,8 @@ export async function recordSingleSupplyVariation(
     const posted = await post(
       trx,
       {
-        companyId,
+        ...at,
         idempotencyKey: `ar-single-supply-variation:${c.idempotencyKey}`,
-        entryDate: c.variationDate,
-        sourceType: increase ? 'ar_prepayment' : 'ar_credit_note',
         sourceId: contractId,
         memo: `Contract variation of single supply ${k.reference}: ${numeric(previousNet)} → ${numeric(variedNet)} (${increase ? 'GP-057a' : 'GP-057b'})`,
         ...(c.createdBy ? { createdBy: c.createdBy } : {}),

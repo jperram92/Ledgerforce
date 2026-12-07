@@ -273,15 +273,35 @@ describe('SS-PLAT-317: a drifted attributed GST is listed and never left behind 
 
     const before = await counts(a);
     // +0.01: the corrected GST 1,000.01 is below the attributed 1,000.02, against an increase.
-    expect(await refusal(vary(a, c.contractId, 'm1-up', '2026-11-30', '10000.11'))).toMatchObject({
+    // DL-1417 (T-0361, re-review R2-m1): the refusal calls the drift a legacy data defect, tells
+    // the user not to record a variation to correct it (a variation must reflect a price the
+    // customer agreed) and points to gstDrift in BAS preparation and the follow-up card T-0375.
+    const remedy = [
+      /legacy data defect/,
+      /do not record a variation to correct it/i,
+      /agreed with the customer/,
+      /gstDrift/,
+      /T-0375/,
+    ];
+    const up = await refusal(vary(a, c.contractId, 'm1-up', '2026-11-30', '10000.11'));
+    expect(up).toMatchObject({
       code: 'GST_DRIFT',
       message: expect.stringMatching(/1000\.02.*1000\.01/),
     });
-    expect(
-      await refusal(finalise(a, c.contractId, 'm1-fin-drift', '2026-12-15', '10000.10')),
-    ).toMatchObject({ code: 'GST_DRIFT' });
+    const fin = await refusal(finalise(a, c.contractId, 'm1-fin-drift', '2026-12-15', '10000.10'));
+    expect(fin).toMatchObject({
+      code: 'GST_DRIFT',
+      message: expect.stringMatching(/1000\.02.*1000\.01/),
+    });
+    for (const message of [up.message, fin.message]) {
+      for (const r of remedy) expect(message).toMatch(r);
+      expect(message).not.toMatch(/record a variation (in the other direction|that corrects)/);
+    }
     expect(await counts(a)).toEqual(before);
 
+    // MECHANISM ONLY, NOT A RECOMMENDED PRACTICE (DL-1417): this proves that a later change whose
+    // GST corrects the residue is accepted and clears the drift. A real variation must reflect a
+    // price change the customer agreed; never record one to fix a GST rounding residue.
     // A decrease of 0.01 carries GST −0.01 and brings the contract back to round(10% × net).
     const fix = await vary(a, c.contractId, 'm1-down', '2026-11-30', '10000.09');
     expect(fix).toMatchObject({ changeNet: '-0.0100', changeTax: '-0.0100' });

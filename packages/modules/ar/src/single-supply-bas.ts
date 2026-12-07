@@ -21,9 +21,16 @@
  *   posted decrease), so the preparer sees why G1/1A moved. A posted variation belongs to the
  *   period of its entry's date (the lock-date policy may move it to the first open date; then
  *   `movedFrom` is the variation date, DL-1408); one that posted nothing to its variation date.
+ * - `finalInvoices` and `cancellations` (T-0360, DL-1432): the final invoices and cancellations
+ *   of the period with their price change or decrease, listed — like variations — in the period of
+ *   their entry's date (a cancellation that posted nothing by its own date) with `movedFrom` (the
+ *   document date) when the lock-date policy moved the entry, so the preparer sees why a document
+ *   dated in a locked period reports here and is coded by this period (DL-1430).
  * - `gstDrift`: open accruals contracts whose attributed GST differs from round(rate × known net)
  *   (only possible for data written under the superseded per-change rule; DL-1414), with the
- *   residue a later variation or the final invoice must correct (both refuse GST_DRIFT until then).
+ *   residue. A variation or final invoice that would leave it is refused GST_DRIFT; the residue is
+ *   a legacy data defect, never corrected by recording a variation the customer did not agree
+ *   (DL-1417); its correction is follow-up T-0375.
  *   Current state, not as at the period end.
  *
  * Every query filters on the company and runs under RLS (tenant isolation).
@@ -119,6 +126,37 @@ export interface VariationInPeriod {
   readonly movedFrom: string | null;
 }
 
+export interface FinalInvoiceInPeriod {
+  readonly contractId: string;
+  readonly reference: string;
+  readonly partyId: string;
+  readonly invoiceId: string;
+  readonly invoiceDate: string;
+  readonly finalNet: string;
+  /** Signed price change on the final invoice (GP-045b/c); 0 without one. */
+  readonly priceChangeNet: string;
+  readonly priceChangeTax: string;
+  readonly entryId: string;
+  readonly entryDate: string;
+  /** The invoice date when the lock-date policy moved the entry to another date. */
+  readonly movedFrom: string | null;
+}
+
+export interface CancellationInPeriod {
+  readonly contractId: string;
+  readonly reference: string;
+  readonly partyId: string;
+  readonly cancelDate: string;
+  readonly refundDecision: 'agreed' | 'undecided';
+  readonly decreaseNet: string;
+  readonly decreaseTax: string;
+  /** The GP-044a/c entry; null when the cancellation posted nothing. */
+  readonly entryId: string | null;
+  readonly entryDate: string | null;
+  /** The cancellation date when the lock-date policy moved the entry to another date. */
+  readonly movedFrom: string | null;
+}
+
 export interface GstDrift {
   readonly contractId: string;
   readonly reference: string;
@@ -136,6 +174,8 @@ export interface SingleSupplyBasPreparation extends PreparedBas {
   readonly errorCorrections: readonly ErrorCorrection[];
   readonly basisFlags: readonly BasisFlag[];
   readonly variations: readonly VariationInPeriod[];
+  readonly finalInvoices: readonly FinalInvoiceInPeriod[];
+  readonly cancellations: readonly CancellationInPeriod[];
   readonly gstDrift: readonly GstDrift[];
 }
 
@@ -345,6 +385,78 @@ export async function prepareSingleSupplyBas(
     movedFrom: r.entry_date !== null && r.entry_date !== r.variation_date ? r.variation_date : null,
   }));
 
+  const finalInvoices = (
+    await sql<{
+      contract_id: string;
+      reference: string;
+      party_id: string;
+      invoice_id: string;
+      invoice_date: string;
+      final_net: string;
+      price_change_net: string;
+      price_change_tax: string;
+      entry_id: string;
+      entry_date: string;
+    }>`
+      SELECT z.contract_id::text, c.reference, c.party_id::text, z.invoice_id::text,
+             to_char(z.invoice_date, 'YYYY-MM-DD') AS invoice_date, z.final_net::text,
+             z.price_change_net::text, z.price_change_tax::text, z.entry_id::text,
+             to_char(e.entry_date, 'YYYY-MM-DD') AS entry_date
+        FROM app.single_supply_finalisation z
+        JOIN app.single_supply_contract c ON c.tenant_id = z.tenant_id AND c.id = z.contract_id
+        JOIN app.journal_entry e ON e.tenant_id = z.tenant_id AND e.id = z.entry_id
+       WHERE z.company_id = ${companyId}::uuid
+         AND e.entry_date BETWEEN ${from}::date AND ${to}::date
+       ORDER BY e.entry_date, z.created_at, z.contract_id`.execute(trx)
+  ).rows.map((r): FinalInvoiceInPeriod => ({
+    contractId: r.contract_id,
+    reference: r.reference,
+    partyId: r.party_id,
+    invoiceId: r.invoice_id,
+    invoiceDate: r.invoice_date,
+    finalNet: numeric(r.final_net),
+    priceChangeNet: numeric(r.price_change_net),
+    priceChangeTax: numeric(r.price_change_tax),
+    entryId: r.entry_id,
+    entryDate: r.entry_date,
+    movedFrom: r.entry_date !== r.invoice_date ? r.invoice_date : null,
+  }));
+
+  const cancellations = (
+    await sql<{
+      contract_id: string;
+      reference: string;
+      party_id: string;
+      cancel_date: string;
+      refund_decision: 'agreed' | 'undecided';
+      decrease_net: string;
+      decrease_tax: string;
+      entry_id: string | null;
+      entry_date: string | null;
+    }>`
+      SELECT x.contract_id::text, c.reference, c.party_id::text,
+             to_char(x.cancel_date, 'YYYY-MM-DD') AS cancel_date, x.refund_decision,
+             x.decrease_net::text, x.decrease_tax::text, x.entry_id::text,
+             to_char(e.entry_date, 'YYYY-MM-DD') AS entry_date
+        FROM app.single_supply_cancellation x
+        JOIN app.single_supply_contract c ON c.tenant_id = x.tenant_id AND c.id = x.contract_id
+        LEFT JOIN app.journal_entry e ON e.tenant_id = x.tenant_id AND e.id = x.entry_id
+       WHERE x.company_id = ${companyId}::uuid
+         AND coalesce(e.entry_date, x.cancel_date) BETWEEN ${from}::date AND ${to}::date
+       ORDER BY coalesce(e.entry_date, x.cancel_date), x.created_at, x.contract_id`.execute(trx)
+  ).rows.map((r): CancellationInPeriod => ({
+    contractId: r.contract_id,
+    reference: r.reference,
+    partyId: r.party_id,
+    cancelDate: r.cancel_date,
+    refundDecision: r.refund_decision,
+    decreaseNet: numeric(r.decrease_net),
+    decreaseTax: numeric(r.decrease_tax),
+    entryId: r.entry_id,
+    entryDate: r.entry_date,
+    movedFrom: r.entry_date !== null && r.entry_date !== r.cancel_date ? r.cancel_date : null,
+  }));
+
   const gstDrift: GstDrift[] = [];
   const candidates = await sql<{ id: string; rate: string }>`
     SELECT c.id::text, t.rate::text
@@ -394,6 +506,8 @@ export async function prepareSingleSupplyBas(
     errorCorrections,
     basisFlags,
     variations,
+    finalInvoices,
+    cancellations,
     gstDrift,
   };
 }
