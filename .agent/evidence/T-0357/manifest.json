@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0357",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-314",
+      "file": ".agent/evidence/T-0357/20261207-061336-tests-db.json",
+      "test": "4 test(s): packages/modules/tax/src/tax-settings-lock.db.test.ts › SS-PLAT-314: concurrent tax-settings saves of one company are serialised › SS-PLAT-314 a save racing an uncommitted period-start change cannot add a mid-period change [T-0357] | packages/modules/tax/src/tax-settings-lock.db.test.ts › SS-PLAT-314: concurrent tax-settings saves of one company are serialised › SS-PLAT-314 the other order: a period-start change racing an uncommitted later row is refused for that row [T-0357] | packages/modules/tax/src/tax-settings-lock.db.test.ts › SS-PLAT-314: concurrent tax-settings saves of one company are serialised › SS-PLAT-314 saves of different companies do not wait for each other [T-0357] | packages/modules/tax/src/tax-settings-lock.db.test.ts › SS-PLAT-314: concurrent tax-settings saves of one company are serialised › SS-PLAT-314 lf_app takes the lock with its existing privileges; no grant was added [T-0357]",
+      "commit": "b2af20d86211-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T06:13:36.224Z",
+      "result": "passed"
+    }
+  ]
+}

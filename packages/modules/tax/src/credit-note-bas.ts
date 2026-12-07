@@ -19,6 +19,7 @@ import { sql, type Transaction } from 'kysely';
 import { taxCodeIdOn } from './tax-codes.ts';
 import {
   assertTaxSettingsShape,
+  lockTaxSettings,
   TaxSettingsError,
   taxSettingsOf,
   type BasFrequency,
@@ -138,12 +139,16 @@ function midPeriod(
  *   the next later row such a change.
  * `setTaxSettings` itself keeps accepting these rows (the coding rule makes them harmless; the
  * Approved-golden tests store them on purpose).
+ * It first takes the company's tax-settings lock (lockTaxSettings, T-0357), held to the end of the
+ * transaction, so a concurrent save of the same company cannot slip in between this check and the
+ * caller's setTaxSettings.
  */
 export async function creditNoteBasRefusal(
   trx: Transaction<Database>,
   s: SetTaxSettings,
 ): Promise<void> {
   assertTaxSettingsShape(s);
+  await lockTaxSettings(trx, s.companyId);
   const value: CreditNoteBas =
     s.creditNoteBas ??
     (await taxSettingsOf(trx, s.companyId, s.effectiveFrom))?.creditNoteBas ??
