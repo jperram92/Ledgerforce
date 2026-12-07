@@ -1,0 +1,99 @@
+{
+  "task": "T-0305",
+  "research": "RQ-0224",
+  "date": "2026-12-07",
+  "note": "Scratch scripts (not committed) in the session scratchpad: analyze.ts, loop.ts, zz-scratch-t0305.db.test.ts. Context strings trimmed to 6 characters either side.",
+  "createBackupRealPath": {
+    "backups": 300,
+    "leftoverPartials": 0,
+    "fileBytes": 1190153,
+    "headerJsonBytes": 6841,
+    "plaintextDumpBytes": 1182964,
+    "needleHits": 0
+  },
+  "fullLoop": {
+    "backups": 20000,
+    "payloadBytes": 23665360000,
+    "headerBase64Chars": 132520000,
+    "payloadCounts": {
+      "PG": 360965,
+      "PGD": 1337,
+      "PGDM": 4,
+      "PGDMP": 0
+    },
+    "headerCounts": {
+      "PG": 32299,
+      "PGD": 549,
+      "PGDM": 4,
+      "PGDMP": 1
+    },
+    "plaintextWindowHits": 0,
+    "ms": 220391
+  },
+  "headerOnlyLoop": {
+    "backups": 1000000,
+    "headerBase64Chars": 6626000000,
+    "headerCounts": {
+      "PG": 1614583,
+      "PGD": 25269,
+      "PGDM": 390,
+      "PGDMP": 5
+    },
+    "ms": 943621
+  },
+  "expectedPerBackup": {
+    "header": 0.000006170943379402161,
+    "payload": 0.0000010761759767774493,
+    "total": 0.00000724711935617961
+  },
+  "hits": [
+    {
+      "loop": "full",
+      "backup": 8180,
+      "offset": 2238,
+      "region": "header-json",
+      "field": "manifest.ciphertext",
+      "context": "AzcfhYPGDMPJ7cOEW"
+    },
+    {
+      "loop": "header",
+      "backup": 572988,
+      "offset": 4177,
+      "region": "header-json",
+      "field": "manifest.ciphertext",
+      "context": "/kepogPGDMPJT9WMy"
+    },
+    {
+      "loop": "header",
+      "backup": 679822,
+      "offset": 1105,
+      "region": "header-json",
+      "field": "manifest.ciphertext",
+      "context": "xT4iDwPGDMPn4UEf2"
+    },
+    {
+      "loop": "header",
+      "backup": 739087,
+      "offset": 3822,
+      "region": "header-json",
+      "field": "manifest.ciphertext",
+      "context": "4jR+dhPGDMPgHPMDf"
+    },
+    {
+      "loop": "header",
+      "backup": 838989,
+      "offset": 2466,
+      "region": "header-json",
+      "field": "manifest.ciphertext",
+      "context": "uJ904SPGDMPqyrwoE"
+    },
+    {
+      "loop": "header",
+      "backup": 865285,
+      "offset": 1376,
+      "region": "header-json",
+      "field": "manifest.ciphertext",
+      "context": "S7cFAEPGDMPsT+iBz"
+    }
+  ]
+}

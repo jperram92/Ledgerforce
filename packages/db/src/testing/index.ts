@@ -3,3 +3,4 @@ export * from './test-db.ts';
 export * from './cross-tenant.ts';
 export type { LfTestDbInfo } from './global-setup.ts';
 export * from './search-path.ts';
+export * from './backup-leak.ts';
