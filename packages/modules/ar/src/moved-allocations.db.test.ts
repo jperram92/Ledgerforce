@@ -92,17 +92,16 @@ const entryDateOf = (entryId: string) =>
 
 /** Every allocation touching an open item of `entryId`: [amount, allocation date]. */
 const allocationsOf = (entryId: string) =>
-  f.inTenant(
-    async (trx) =>
-      (
-        await sql<{ amount: string; d: string }>`
+  f.inTenant(async (trx) =>
+    (
+      await sql<{ amount: string; d: string }>`
           SELECT a.amount::text, to_char(a.allocation_date, 'YYYY-MM-DD') AS d
             FROM app.allocation a
            WHERE EXISTS (SELECT 1 FROM app.subledger_entry s
                           WHERE s.entry_id = ${entryId}::uuid
                             AND s.id IN (a.from_entry_id, a.to_entry_id))
            ORDER BY a.created_at, a.id`.execute(trx)
-      ).rows.map((r) => [r.amount, r.d]),
+    ).rows.map((r) => [r.amount, r.d]),
   );
 
 const openOf = (entryId: string) =>
