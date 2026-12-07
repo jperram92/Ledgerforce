@@ -1435,3 +1435,9 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-306 — No plaintext of the dump is ever in the backup file
 - Phase: MVP · Layer: **unit** + db-integration · Screenshot evidence: no · Task(s): T-0305 (RQ-0224, DL-1370..DL-1371)
 - **Given** an encrypted backup and its decrypted pg_dump archive · **When** every 32-byte slice of the archive at a fixed step (offset 0 first) is searched for in the file · **Then** none is found; and when a plaintext chunk, the archive signature or a 4,127-byte plaintext run is spliced into the file, the check reports it
+
+| SS-PLAT-312 | The backup leak check also searches the whole encrypted file for the dump's first 11 bytes (`PGDMP`, binary version, int/offset sizes, format): a 16-byte prefix of the dump spliced into the header is found though no 32-byte window covers it, a 10-byte splice is below the needle and is not, and bytes 5-10 are not base64 characters so it never matches the header by chance; the restore drill asserts the 11-byte signature is absent from a real backup (DL-1383, DL-1396) | — | MVP | unit + db-integration | no | packages/db/src/ops/backup-format.test.ts; packages/ledger/src/ops/restore-drill.db.test.ts | T-0354 | green (local; verify.sh and cross-review pending) | [.agent/evidence/T-0354/manifest.json](../../.agent/evidence/T-0354/manifest.json) | pending (T-0354 branch) |
+
+### SS-PLAT-312 — The backup leak check catches a short prefix leak of the dump
+- Phase: MVP · Layer: **unit** + db-integration · Screenshot evidence: no · Task(s): T-0354 (RQ-0224, DL-1383, DL-1396)
+- **Given** an encrypted backup and its decrypted pg_dump archive · **When** the archive's first 11 bytes are searched for anywhere in the file · **Then** they are not found in a real backup; and when a 16-byte prefix of the dump is spliced into the header the check reports offset 0, while a 10-byte splice is below the needle and is not reported

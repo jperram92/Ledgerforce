@@ -6531,3 +6531,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: no blocker.
 - Alternatives: none.
 - ADR: ADR-0131 · Status: accepted
+
+### DL-1396 — Backup leak check also searches the whole file for the dump's first 11 bytes (T-0354)
+- Date: 2026-12-07 · By: claude · Task: T-0354 · Category: security
+- Decision: `plaintextWindowsIn` gains a `prefix` needle (default 11 = `ARCHIVE_SIGNATURE_BYTES`: "PGDMP" plus the archive's binary version, int/offset sizes and format bytes) searched for in the whole file and reported as offset 0; the restore drill also asserts the 11-byte signature is absent. A spliced 16-byte prefix is found, a 10-byte one is not, and `prefix: 0` keeps the windows-only behaviour (the RED control).
+- Why: round-22 security review F1 (DL-1383): the 32-byte windows miss a 5-31 byte prefix leak, which the old bare 'PGDMP' needle caught. Bytes 5-10 of a real archive are not base64 characters, so the needle cannot match the header's base64 by chance (RQ-0224 finding 6); in ciphertext the chance is 256^-11 per position.
+- Alternatives: bring back the bare 5-byte 'PGDMP' needle (rejected: matched the base64 header about once per 138,000 backups, RQ-0224); shorter windows everywhere (rejected: more chance matches, no gain over one anchored prefix needle).
+- ADR: ADR-0101 · Status: accepted

@@ -308,6 +308,12 @@ describe('SS-PLAT-176 the backup at rest is encrypted and opens only with the co
     const plain = Buffer.concat(parts);
     expect(plain.subarray(0, 5).toString('latin1')).toBe('PGDMP');
     expect(plaintextWindowsIn(bytes, plain)).toEqual([]);
+    // The archive's first 11 bytes (signature, binary version and format bytes) anywhere in the
+    // file: catches a 5-31 byte prefix leak the 32-byte windows miss; bytes 5-10 are not base64
+    // characters, so it cannot match the header by chance (T-0354, RQ-0224 finding 6, DL-1383).
+    const signature = plain.subarray(0, 11);
+    expect(/[A-Za-z0-9+/=]/.test(signature.subarray(5).toString('latin1'))).toBe(false);
+    expect(bytes.includes(signature), 'archive signature').toBe(false);
     for (const needle of [
       'journal_entry',
       'CREATE TABLE',

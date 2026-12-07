@@ -203,6 +203,25 @@ describe('SS-PLAT-306 no plaintext of the dump is ever in the backup file (T-030
     expect(plaintextWindowsIn(run, plain).length).toBeGreaterThan(0);
   });
 
+  it('SS-PLAT-312 a 16-byte prefix of the dump spliced into the header is found by the 11-byte signature needle, which the 32-byte windows alone miss [T-0354]', async () => {
+    const plain = dumpLike(3 * BACKUP_CHUNK_SIZE + 999);
+    const good = readFileSync(await write(plain));
+    // Bytes 5-10 of the archive signature (version and format bytes) are not base64 characters,
+    // so the needle cannot match the base64 header by chance (RQ-0224 finding 6, DL-1383).
+    expect(/[A-Za-z0-9+/=]/.test(plain.subarray(5, 11).toString('latin1'))).toBe(false);
+    expect(plaintextWindowsIn(good, plain, { stride: 64 })).toEqual([]);
+    // A "format sniff" field copying the first 16 bytes of the dump into the header JSON.
+    const spliced = Buffer.from(good);
+    plain.copy(spliced, 12 + 20, 0, 16);
+    expect(plaintextWindowsIn(spliced, plain, { prefix: 0 })).toEqual([]);
+    expect(plaintextWindowsIn(spliced, plain)).toEqual([0]);
+    expect(plaintextWindowsIn(spliced, plain, { stride: 64 })).toEqual([0]);
+    // Ten bytes are below the needle: the check is the whole 11-byte signature, not 'PGDMP'.
+    const ten = Buffer.from(good);
+    plain.copy(ten, 12 + 20, 0, 10);
+    expect(plaintextWindowsIn(ten, plain)).toEqual([]);
+  });
+
   it('SS-PLAT-306 windows too uniform to be evidence (one repeated byte) are not reported [T-0305]', () => {
     const plain = Buffer.alloc(10_000, 0);
     expect(plaintextWindowsIn(Buffer.alloc(20_000, 0), plain)).toEqual([]);
