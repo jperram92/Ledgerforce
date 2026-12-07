@@ -1275,6 +1275,22 @@ export interface DocumentAttachmentTable {
   created_at: Timestamp;
 }
 
+/** Migration 0103 (T-0119, ADR-0136): stored renditions (PDF) of issued documents; append-only. */
+export interface DocumentRenditionTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  document_type: string;
+  document_id: string;
+  file_name: string;
+  content_type: 'application/pdf';
+  size_bytes: number;
+  sha256: string;
+  content: Buffer;
+  source_event_id: string | null;
+  created_at: Timestamp;
+}
+
 /** Migration 0044 (T-0050): supplier bill; frozen once posted. */
 export interface SupplierBillTable {
   id: Generated<string>;
@@ -1777,6 +1793,7 @@ export interface Database {
   'app.inbound_webhook_receipt': InboundWebhookReceiptTable;
   'app.inbound_delivery_receipt': InboundDeliveryReceiptTable;
   'app.document_attachment': DocumentAttachmentTable;
+  'app.document_rendition': DocumentRenditionTable;
   'app.customer_prepayment': CustomerPrepaymentTable;
   'app.prepayment_application': PrepaymentApplicationTable;
   'app.sales_invoice_deposit': SalesInvoiceDepositTable;

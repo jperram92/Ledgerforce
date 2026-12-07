@@ -1,0 +1,130 @@
+/**
+ * Test helper (T-0119): a tenant with one posted GP-001 invoice (1,000.00 services + 250.00
+ * subscription, GST 125.00, total 1,375.00) to render, as the T-0041 PDF test sets it up. Used by
+ * the rendition tests in this package and the worker's PDF job tests; never by product code.
+ */
+import { approveInvoice, createDraftInvoice, type DocumentOutbox } from '@ledgerforce/ar';
+import { auServicesSmb } from '@ledgerforce/gl';
+import { entrySeriesFor, SOURCE_TYPES } from '@ledgerforce/ledger';
+import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
+import { seedPostingProfiles, setPartyProfiles } from '@ledgerforce/products';
+import { seedTaxCodes } from '@ledgerforce/tax';
+
+export interface PostedInvoiceFixture {
+  f: LedgerFixture;
+  partyId: string;
+  invoiceId: string;
+  invoiceNo: string;
+  /** A further draft invoice of the same customer (not a tax invoice yet). */
+  draftId: string;
+}
+
+const outbox: DocumentOutbox = { publish: async () => {} };
+
+export async function createPostedInvoiceFixture(
+  tenantId: string,
+  opts: { tdb?: LedgerFixture['tdb']; prefix?: string } = {},
+): Promise<PostedInvoiceFixture> {
+  const f = await createLedgerFixture(tenantId, opts.tdb ? { tdb: opts.tdb } : {});
+  const prefix = opts.prefix ?? 'INV-';
+  return f.inTenant(async (trx) => {
+    const series = [...new Set(Object.keys(SOURCE_TYPES).map((s) => entrySeriesFor(s)))];
+    for (const [i, code] of series.entries()) {
+      await trx
+        .insertInto('app.number_series')
+        .values({ company_id: f.companyId, code, prefix: `R${String(i)}-` })
+        .onConflict((oc) => oc.doNothing())
+        .execute();
+    }
+    await trx
+      .insertInto('app.number_series')
+      .values({ company_id: f.companyId, code: 'ar_invoice_document', prefix })
+      .execute();
+    await trx
+      .updateTable('app.company')
+      .set({ legal_name: 'Harbour Co Pty Ltd', abn: '51824753556' })
+      .where('id', '=', f.companyId)
+      .execute();
+    await seedTaxCodes(trx, f.companyId);
+    const profiles = await seedPostingProfiles(
+      trx,
+      f.companyId,
+      auServicesSmb,
+      new Map(Object.entries(f.acct)),
+    );
+    const p = await trx
+      .insertInto('app.party')
+      .values({ company_id: f.companyId, legal_name: 'Acme Pty Ltd', status: 'active' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto('app.party_role')
+      .values({ company_id: f.companyId, party_id: p.id, role: 'customer' })
+      .execute();
+    await setPartyProfiles(trx, f.companyId, p.id, {
+      customerProfileId: profiles.partyProfiles.get('DOMESTIC_CUSTOMER') ?? '',
+    });
+    const c = await trx
+      .insertInto('app.party_contact')
+      .values({
+        company_id: f.companyId,
+        party_id: p.id,
+        name: 'Acme Accounts',
+        email: 'ap@acme.example',
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto('app.party_contact_role')
+      .values({ company_id: f.companyId, party_id: p.id, contact_id: c.id, role: 'billing_to' })
+      .execute();
+    const lines = [
+      {
+        productProfileId: profiles.productProfiles.get('PROFESSIONAL_SERVICES') ?? '',
+        description: 'Professional services',
+        quantity: '1',
+        unitPrice: '1000.00',
+      },
+      {
+        productProfileId: profiles.productProfiles.get('SUBSCRIPTION') ?? '',
+        description: 'Subscription',
+        quantity: '1',
+        unitPrice: '250.00',
+      },
+    ];
+    const draft = await createDraftInvoice(
+      trx,
+      {
+        companyId: f.companyId,
+        partyId: p.id,
+        issueDate: '2026-11-05',
+        dueDate: '2026-11-19',
+        lines,
+      },
+      { outbox },
+    );
+    const posted = await approveInvoice(
+      trx,
+      { companyId: f.companyId, invoiceId: draft.invoiceId },
+      { outbox },
+    );
+    const second = await createDraftInvoice(
+      trx,
+      {
+        companyId: f.companyId,
+        partyId: p.id,
+        issueDate: '2026-11-06',
+        dueDate: '2026-11-20',
+        lines,
+      },
+      { outbox },
+    );
+    return {
+      f,
+      partyId: p.id,
+      invoiceId: posted.invoiceId,
+      invoiceNo: posted.invoiceNo ?? '',
+      draftId: second.invoiceId,
+    };
+  });
+}

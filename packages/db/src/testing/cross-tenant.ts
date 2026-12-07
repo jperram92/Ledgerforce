@@ -275,6 +275,13 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     size_bytes: () => '1',
     sha256: () => randomBytes(32).toString('hex'),
   },
+  // T-0119: stored document renditions (PDF only, size = octet_length(content)).
+  'app.document_rendition': {
+    document_type: () => 'customer_invoice',
+    content_type: () => 'application/pdf',
+    size_bytes: () => '1',
+    sha256: () => randomBytes(32).toString('hex'),
+  },
   // T-0050: supplier bills (draft so lines may be inserted; totals CHECKs).
   'app.supplier_bill': {
     status: () => 'draft',
