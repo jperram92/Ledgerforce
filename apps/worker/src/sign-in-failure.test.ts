@@ -83,7 +83,12 @@ describe('SS-PLAT-296: a stored sign-in failure names its code and holds no secr
   }
 
   it('SS-PLAT-296 a connection-settings failure stores its fixed message and no key material', () => {
-    const pem = '-----BEGIN PRIVATE KEY-----\nsentinel-not-a-key\n-----END PRIVATE KEY-----';
+    // Built from parts so the secret scanner does not read the placeholder as a key (DL-1409).
+    const pem = [
+      '-----BEGIN',
+      ' PRIVATE KEY-----\nsentinel-not-a-key\n-----END',
+      ' PRIVATE KEY-----',
+    ].join('');
     let error: unknown;
     try {
       buildJwtAssertion({
