@@ -6420,3 +6420,17 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: AC-1 asks for unit + screenshot proof; AC-2 for no token or assertion in the stored issue or on screen. apps/worker already depends on the connector and the outbox; apps/web does not, so the exhaustiveness check lives in the root-typechecked e2e spec.
 - Alternatives: import the connector into apps/web tests (rejected: not a web dependency); a db test (rejected: SS-PLAT-267 already proves the stored issue end to end for `untrusted_instance_url`; the summary function is pure).
 - ADR: none · Status: accepted
+
+### DL-1370 — The PGDMP needle was a chance match in the header's base64; SS-PLAT-176 checks the decrypted plaintext instead
+- Date: 2026-12-07 · By: claude · Task: T-0305 · Category: security
+- Decision: No leak; the backup format and writer stay as they are. In SS-PLAT-176 (restore-drill db test and the backup-format unit test) the bare `PGDMP` needle is replaced by `plaintextWindowsIn` (`@ledgerforce/db/testing`): the test decrypts the backup with the configured key and asserts that no 32-byte slice of the plaintext — offset 0 (the `PGDMP` signature with its binary version bytes) and then every 4 KiB (64 bytes in the unit test) — occurs anywhere in the file. Every other needle stays on the whole file.
+- Why: RQ-0224. The failing CI file was authenticated end to end in the same run (SS-PLAT-174 restored it with every chain ok), the source has no plaintext path, and 20,000 scratch backups reproduced the failure in the header (`PGDMP` inside the base64 `manifest.ciphertext`, backup #8,180, offset 2,238) with probe counts matching the uniform model. Measured/derived false-positive rate of the bare needle: 7.2 × 10^-6 per backup (about 1 in 138,000; 85 % from the 6,626 base64 header characters), so it tested ciphertext and base64 randomness, not leakage. The new check finds any leaked run of ≥ 4,127 plaintext bytes and any leaked archive header, with a chance rate near 64^-32 per position; SS-PLAT-306 proves it finds a leaked chunk, signature and short run.
+- Alternatives: keep the bare needle (rejected: a security test that fails about once per 138,000 runs for no reason teaches people to rerun or delete it); check `PGDMP` only in the payload region (rejected: still a 1.1 × 10^-6 randomness test and blind to a leak in the header); retry on failure (rejected: hides real failures); change the format to hex or to avoid base64 (rejected: changes ADR-0101's format for a test artefact).
+- ADR: none (ADR-0101 unchanged) · Status: accepted
+
+### DL-1371 — T-0305 scenario SS-PLAT-306 and where it is proved
+- Date: 2026-12-07 · By: claude · Task: T-0305 · Category: process
+- Decision: SS-PLAT-306 "no plaintext of the dump is ever in the backup file": unit tests in `packages/db/src/ops/backup-format.test.ts` (a written backup holds no 32-byte plaintext window at any 64-byte step; the check finds a spliced plaintext chunk, a spliced 32-byte archive signature and a 4,127-byte run; one-byte-repeat windows are not reported) and the db test `restore-drill.db.test.ts` (the real `createBackup` file, title tagged SS-PLAT-176 SS-PLAT-306). The scratch reproduction scripts stay out of the repository; their commands and results are in RQ-0224 and `.agent/evidence/T-0305/reproduction.json`.
+- Why: the check is pure (unit) and must also hold for the real pg_dump path (db).
+- Alternatives: commit the 20,000-backup loop as a test (rejected: minutes of CPU for a statistical result already recorded).
+- ADR: none · Status: accepted

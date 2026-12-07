@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterAll, describe, expect, it } from 'vitest';
+import { plaintextWindowsIn } from '../testing/backup-leak.ts';
 import {
   BackupDecryptError,
   BACKUP_CHUNK_SIZE,
@@ -76,13 +77,10 @@ describe('SS-PLAT-176 lf-backup/v1 format', () => {
     const file = await write(plain);
     const bytes = readFileSync(file);
     expect(bytes.subarray(0, 8).toString('latin1')).toBe('LFBACKUP');
-    for (const needle of [
-      'PGDMP',
-      'journal_entry',
-      'Harbour',
-      'app.journal_entry',
-      'ab'.repeat(32),
-    ]) {
+    // The plaintext itself replaces the bare 'PGDMP' needle, which can match base64 or ciphertext
+    // by chance (T-0305, RQ-0224, DL-1370).
+    expect(plaintextWindowsIn(bytes, plain, { stride: 64 })).toEqual([]);
+    for (const needle of ['journal_entry', 'Harbour', 'app.journal_entry', 'ab'.repeat(32)]) {
       expect(bytes.includes(Buffer.from(needle)), needle).toBe(false);
     }
   });
@@ -164,5 +162,49 @@ describe('SS-PLAT-176 lf-backup/v1 format', () => {
     const f = join(dir, 'plain.dump');
     writeFileSync(f, Buffer.from('PGDMP\x01\x0f\x00'));
     await expect(openBackup(f, kms)).rejects.toBeInstanceOf(BackupDecryptError);
+  });
+});
+
+/** A pg_dump custom-format archive starts with "PGDMP" and binary version/format bytes. */
+const dumpLike = (size: number): Buffer => {
+  const head = Buffer.from('5047444d50010f000408010100290000', 'hex');
+  const body = Buffer.from(
+    'CREATE TABLE app.journal_entry (memo text); Harbour & Co '.repeat(8000),
+  );
+  return Buffer.concat([head, randomBytes(64), body]).subarray(0, size);
+};
+
+describe('SS-PLAT-306 no plaintext of the dump is ever in the backup file (T-0305, DL-1370)', () => {
+  it('SS-PLAT-306 a written backup holds no 32-byte window of the plaintext at any 64-byte step, archive signature included [T-0305]', async () => {
+    const plain = dumpLike(3 * BACKUP_CHUNK_SIZE + 999);
+    const bytes = readFileSync(await write(plain));
+    expect(plaintextWindowsIn(bytes, plain, { stride: 64 })).toEqual([]);
+  });
+
+  it('SS-PLAT-306 the check finds a leaked plaintext chunk, a leaked archive signature and a short leaked run [T-0305]', async () => {
+    const plain = dumpLike(3 * BACKUP_CHUNK_SIZE + 999);
+    const good = readFileSync(await write(plain));
+    const payloadStart = 12 + good.readUInt32BE(8) + 32;
+    const ct = BACKUP_CHUNK_SIZE + 16;
+    // A second chunk written in the clear instead of sealed.
+    const chunkLeak = Buffer.concat([
+      good.subarray(0, payloadStart + ct),
+      plain.subarray(BACKUP_CHUNK_SIZE, 2 * BACKUP_CHUNK_SIZE),
+      good.subarray(payloadStart + 2 * ct),
+    ]);
+    expect(plaintextWindowsIn(chunkLeak, plain)).toContain(BACKUP_CHUNK_SIZE);
+    // Only the archive signature and the next bytes (32) spliced into the payload.
+    const sig = Buffer.from(good);
+    plain.copy(sig, payloadStart + 100, 0, 32);
+    expect(plaintextWindowsIn(sig, plain)).toEqual([0]);
+    // Any leaked run of at least stride + window - 1 bytes is found, wherever it starts.
+    const run = Buffer.from(good);
+    plain.copy(run, payloadStart + 5000, 70_001, 70_001 + 4096 + 31);
+    expect(plaintextWindowsIn(run, plain).length).toBeGreaterThan(0);
+  });
+
+  it('SS-PLAT-306 windows too uniform to be evidence (one repeated byte) are not reported [T-0305]', () => {
+    const plain = Buffer.alloc(10_000, 0);
+    expect(plaintextWindowsIn(Buffer.alloc(20_000, 0), plain)).toEqual([]);
   });
 });

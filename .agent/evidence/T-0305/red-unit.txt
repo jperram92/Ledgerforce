@@ -1,0 +1,25 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac622e3e2bdf7fb40
+
+ ❯ |unit| packages/db/src/ops/backup-format.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/db/src/ops/backup-format.test.ts [ packages/db/src/ops/backup-format.test.ts ]
+Error: Cannot find module '../testing/backup-leak.ts' imported from /home/user/Ledgerforce/.claude/worktrees/agent-ac622e3e2bdf7fb40/packages/db/src/ops/backup-format.test.ts
+ ❯ packages/db/src/ops/backup-format.test.ts:14:1
+     12| import { Readable } from 'node:stream';
+     13| import { afterAll, describe, expect, it } from 'vitest';
+     14| import { plaintextWindowsIn } from '../testing/backup-leak.ts';
+       | ^
+     15| import {
+     16|   BackupDecryptError,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  00:04:49
+   Duration  399ms (transform 165ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

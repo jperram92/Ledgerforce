@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0305",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-176",
+      "file": ".agent/evidence/T-0305/20261207-000842-tests-unit.json",
+      "test": "12 test(s): packages/db/src/ops/backup-format.test.ts › SS-PLAT-176 lf-backup/v1 format › SS-PLAT-176 round-trips a 0-byte payload and the manifest | packages/db/src/ops/backup-format.test.ts › SS-PLAT-176 lf-backup/v1 format › SS-PLAT-176 round-trips a 1-byte payload and the manifest | packages/db/src/ops/backup-format.test.ts › SS-PLAT-176 lf-backup/v1 format › SS-PLAT-176 round-trips a 65535-byte payload and the manifest | packages/db/src/ops/backup-format.test.ts › SS-PLAT-176 lf-backup/v1 format › SS-PLAT-176 round-trips a 65536-byte payload and the manifest | packages/db/src/ops/backup-format.test.ts › SS-PLAT-176 lf-backup/v1 format › SS-PLAT-176 round-trips a 65537-byte payload and the manifest | packages/db/src/ops/backup-format.test.ts › SS-PLAT-176 lf-backup/v1 format › SS-PLAT-176 round-trips a 196608-byte payload and the manifest | packages/db/src/ops/backup-format.test.ts › SS-PLAT-176 lf-backup/v1 format › SS-PLAT-176 the file holds neither the plaintext nor the manifest in the clear | packages/db/src/ops/backup-format.test.ts › SS-PLAT-176 lf-backup/v1 format › SS-PLAT-176 a different key does not open the backup | packages/db/src/ops/backup-format.test.ts › SS-PLAT-176 lf-backup/v1 format › SS-PLAT-176 any altered byte (header, MAC, manifest or payload) fails closed | packages/db/src/ops/backup-format.test.ts › SS-PLAT-176 lf-backup/v1 format › SS-PLAT-176 truncation (at a chunk boundary or mid-chunk), dropped chunks and trailing bytes fail | packages/db/src/ops/backup-format.test.ts › SS-PLAT-176 lf-backup/v1 format › SS-PLAT-176 a wrapped key copied from another backup does not open this one | packages/db/src/ops/backup-format.test.ts › SS-PLAT-176 lf-backup/v1 format › SS-PLAT-176 a file that is not an lf-backup fails with BackupDecryptError",
+      "commit": "fd465164ab5c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-07T00:08:42.121Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-306",
+      "file": ".agent/evidence/T-0305/20261207-000842-tests-unit.json",
+      "test": "3 test(s): packages/db/src/ops/backup-format.test.ts › SS-PLAT-306 no plaintext of the dump is ever in the backup file (T-0305, DL-1370) › SS-PLAT-306 a written backup holds no 32-byte window of the plaintext at any 64-byte step, archive signature included [T-0305] | packages/db/src/ops/backup-format.test.ts › SS-PLAT-306 no plaintext of the dump is ever in the backup file (T-0305, DL-1370) › SS-PLAT-306 the check finds a leaked plaintext chunk, a leaked archive signature and a short leaked run [T-0305] | packages/db/src/ops/backup-format.test.ts › SS-PLAT-306 no plaintext of the dump is ever in the backup file (T-0305, DL-1370) › SS-PLAT-306 windows too uniform to be evidence (one repeated byte) are not reported [T-0305]",
+      "commit": "fd465164ab5c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-07T00:08:42.121Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-174",
+      "file": ".agent/evidence/T-0305/20261207-000843-tests-db.json",
+      "test": "3 test(s): packages/ledger/src/ops/restore-drill.db.test.ts › SS-PLAT-174 restore drill proves every company chain after restore into a fresh cluster › SS-PLAT-174 restores the backup into a fresh cluster and reports every chain ok with the same entry counts | packages/ledger/src/ops/restore-drill.db.test.ts › SS-PLAT-174 restore drill proves every company chain after restore into a fresh cluster › SS-PLAT-174 the CLI exits 0 and prints one ok line per company | packages/ledger/src/ops/restore-drill.db.test.ts › SS-PLAT-174 restore drill proves every company chain after restore into a fresh cluster › SS-PLAT-174 the backup CLI (as the compose service runs it) writes a backup the drill CLI verifies",
+      "commit": "fd465164ab5c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-07T00:08:43.621Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-175",
+      "file": ".agent/evidence/T-0305/20261207-000843-tests-db.json",
+      "test": "4 test(s): packages/ledger/src/ops/restore-drill.db.test.ts › SS-PLAT-175 restore drill fails loudly on an altered backup or a broken chain › SS-PLAT-175 a backup with one altered byte exits non-zero with BACKUP_DECRYPT_FAILED and leaves no database | packages/ledger/src/ops/restore-drill.db.test.ts › SS-PLAT-175 restore drill fails loudly on an altered backup or a broken chain › SS-PLAT-175 a truncated backup exits non-zero with BACKUP_DECRYPT_FAILED | packages/ledger/src/ops/restore-drill.db.test.ts › SS-PLAT-175 restore drill fails loudly on an altered backup or a broken chain › SS-PLAT-175 the drill refuses to restore over an existing database | packages/ledger/src/ops/restore-drill.db.test.ts › SS-PLAT-175 restore drill fails loudly on an altered backup or a broken chain › SS-PLAT-175 a journal line tampered before the backup exits non-zero naming the company, seq and reason",
+      "commit": "fd465164ab5c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-07T00:08:43.621Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-176",
+      "file": ".agent/evidence/T-0305/20261207-000843-tests-db.json",
+      "test": "3 test(s): packages/ledger/src/ops/restore-drill.db.test.ts › SS-PLAT-176 the backup at rest is encrypted and opens only with the configured key › SS-PLAT-176 SS-PLAT-306 the file holds no plaintext dump, table name, tenant name, memo or company id | packages/ledger/src/ops/restore-drill.db.test.ts › SS-PLAT-176 the backup at rest is encrypted and opens only with the configured key › SS-PLAT-176 the configured key yields a pg_dump archive; a different key is refused | packages/ledger/src/ops/restore-drill.db.test.ts › SS-PLAT-176 the backup at rest is encrypted and opens only with the configured key › SS-PLAT-176 the manifest and the dump come from the same snapshot (row counts match the restored copy)",
+      "commit": "fd465164ab5c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-07T00:08:43.621Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-306",
+      "file": ".agent/evidence/T-0305/20261207-000843-tests-db.json",
+      "test": "1 test(s): packages/ledger/src/ops/restore-drill.db.test.ts › SS-PLAT-176 the backup at rest is encrypted and opens only with the configured key › SS-PLAT-176 SS-PLAT-306 the file holds no plaintext dump, table name, tenant name, memo or company id",
+      "commit": "fd465164ab5c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-07T00:08:43.621Z",
+      "result": "passed"
+    }
+  ]
+}

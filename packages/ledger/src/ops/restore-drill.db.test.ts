@@ -12,7 +12,11 @@
  */
 import { createDb } from '@ledgerforce/db';
 import { BackupDecryptError, createBackup, openBackup } from '@ledgerforce/db/ops';
-import { startTestDatabase, type TestDatabaseServer } from '@ledgerforce/db/testing';
+import {
+  plaintextWindowsIn,
+  startTestDatabase,
+  type TestDatabaseServer,
+} from '@ledgerforce/db/testing';
 import { LocalKeyringKms } from '@ledgerforce/shared/crypto';
 import { sql } from 'kysely';
 import { spawnSync } from 'node:child_process';
@@ -290,12 +294,21 @@ describe('SS-PLAT-175 restore drill fails loudly on an altered backup or a broke
 });
 
 describe('SS-PLAT-176 the backup at rest is encrypted and opens only with the configured key', () => {
-  it('SS-PLAT-176 the file holds no plaintext dump, table name, tenant name, memo or company id', () => {
+  it('SS-PLAT-176 SS-PLAT-306 the file holds no plaintext dump, table name, tenant name, memo or company id', async () => {
     const bytes = readFileSync(backupFile);
     expect((statSync(backupFile).mode & 0o777).toString(8)).toBe('600');
     expect(bytes.subarray(0, 8).toString('latin1')).toBe('LFBACKUP');
+    // The dump itself, not a 5-byte marker: no 32-byte slice of the decrypted pg_dump archive
+    // (its "PGDMP" signature and version bytes at offset 0, then every 4 KiB) is in the file. A bare
+    // "PGDMP" needle also matched the manifest's base64 ciphertext by chance, about once in
+    // 140,000 backups (T-0305, RQ-0224, DL-1370).
+    const opened = await openBackup(backupFile, kms);
+    const parts: Buffer[] = [];
+    for await (const chunk of opened.payload()) parts.push(chunk as Buffer);
+    const plain = Buffer.concat(parts);
+    expect(plain.subarray(0, 5).toString('latin1')).toBe('PGDMP');
+    expect(plaintextWindowsIn(bytes, plain)).toEqual([]);
     for (const needle of [
-      'PGDMP',
       'journal_entry',
       'CREATE TABLE',
       'Harbour',
