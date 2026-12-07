@@ -37,7 +37,7 @@ security test and invites someone to delete it.
 | S5 | PostgreSQL `src/bin/pg_dump/pg_backup_archiver.c` `WriteHead()` | 2026-12-07 (from the source; not re-fetched) and E1 | source code | A custom-format archive starts with `PGDMP` then version major/minor/rev, intSize, offSize, format bytes. Observed in E1: `50 47 44 4d 50 01 0f 00 04 08 01 …`. |
 | E1 | Scratch db test (not committed): fixture of the real test, 300 × `createBackup` as `lf_backup` into one shared directory, each file scanned for all seven needles | 2026-12-07 | experiment | 300 files, all 1,190,153 bytes, header JSON 6,841 bytes, plaintext dump 1,182,964 bytes; 0 needle hits; 0 `.partial` files left. Four writers at once fail with `too many connections for role "lf_backup"` (role limit, T-0227), and the failed backups' files are removed. |
 | E2 | Scratch loop: 20,000 × `writeEncryptedBackup` over the E1 dump bytes and manifest, uneven 8–72 KiB source reads; every file scanned for the needles and for 32-byte plaintext windows at every 64 KiB chunk start | 2026-12-07 | experiment | 1 hit: backup #8,180, `PGDMP` at file offset 2,238, **header JSON, field `manifest.ciphertext` (base64)**: `…n/j9S9hs/56Sm4bJemAzcfhYPGDMPJ7cOEWNfr9w3f4FAjfL…`. 0 plaintext windows in 20,000 files. Occurrence counts in Findings 3. |
-| E3 | Scratch loop: 1,000,000 × `writeEncryptedBackup` with an empty payload and the real manifest (header only) | 2026-12-07 | experiment | Results in Findings 4. |
+| E3 | Scratch loop: 1,000,000 × `writeEncryptedBackup` with an empty payload and the real manifest (header only) | 2026-12-07 | experiment | 5 hits (backups #572,988, #679,822, #739,087, #838,989, #865,285), **all in header JSON field `manifest.ciphertext`** at offsets 4,177 / 1,105 / 3,822 / 2,466 / 1,376. 944 s. Counts in Findings 4; all hits in `.agent/evidence/T-0305/reproduction.json`. |
 
 ## Findings
 
@@ -68,7 +68,12 @@ security test and invites someone to delete it.
    1,183,268 × 256^-5 = 1.1 × 10^-6, total 7.2 × 10^-6 — about **1 in 138,000 backups**. The header,
    which the original estimate (1 in 10^6, payload only) left out, carries 85 % of it, because all five
    letters are base64 characters and a base64 character is 4× likelier per position than a given byte.
-   Measured: HEADER_LOOP_RESULT.
+   Measured over 1,020,000 headers (E2 + E3, 6.76 × 10^9 base64 characters): **6 `PGDMP` hits, all in
+   `manifest.ciphertext`** (expected 6.3) → 5.9 × 10^-6 per backup (Poisson 95 % interval
+   2.2–12.8 × 10^-6). E3 probe counts against expectation: `PG` 1,614,583 / 1,617,676, `PGD`
+   25,269 / 25,276, `PGDM` 390 / 395, `PGDMP` 5 / 6.2. Payload: 0 hits in 20,000 backups
+   (2.4 × 10^10 bytes, expected 0.02), so the payload part rests on the model, which the shorter
+   probes confirm.
    The other needles cannot match base64 (they contain `_`, `-` or a space) except `Harbour`
    (6,626 × 64^-7 ≈ 1.5 × 10^-9) and need ≥ 7 random bytes in ciphertext (≤ 2 × 10^-11).
 5. **How surprising was the CI failure?** The ci workflow ran 98 times from 2026-11-22 (when the test

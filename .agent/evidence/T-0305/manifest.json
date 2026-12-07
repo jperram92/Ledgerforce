@@ -55,6 +55,15 @@
       "provider": "claude",
       "timestamp": "2026-12-07T00:08:43.621Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-306",
+      "file": ".agent/evidence/T-0305/reproduction.json",
+      "test": "Scratch reproduction (RQ-0224): 300 real createBackup files, 20,000 full and 1,000,000 header-only writeEncryptedBackup runs; 6 PGDMP hits, all in header manifest.ciphertext base64; 0 plaintext windows",
+      "commit": "b5864a6",
+      "provider": "claude",
+      "timestamp": "2026-12-07T00:19:47.428Z",
+      "result": "passed"
     }
   ]
 }
