@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0298",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-305",
+      "file": ".agent/evidence/T-0298/20261207-001217-SS-PLAT-305-credit-note-mid-quarter-refused-1440.png",
+      "test": "web/settings-tax-credit-note-bas.spec.ts › SS-PLAT-305: the API refusals are said in plain words and nothing changes [T-0298]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:12:17.242Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-305",
+      "file": ".agent/evidence/T-0298/20261207-001216-SS-PLAT-305-credit-note-choice-1440.png",
+      "test": "web/settings-tax-credit-note-bas.spec.ts › SS-PLAT-305: the Finance Admin follows step 3's link and chooses the ATO adjustment for credit notes from a quarter start @ 1440 [T-0298]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:12:16.702Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-305",
+      "file": ".agent/evidence/T-0298/20261207-001218-SS-PLAT-305-credit-note-ato-saved-1440.png",
+      "test": "web/settings-tax-credit-note-bas.spec.ts › SS-PLAT-305: the Finance Admin follows step 3's link and chooses the ATO adjustment for credit notes from a quarter start @ 1440 [T-0298]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:12:18.089Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-305",
+      "file": ".agent/evidence/T-0298/20261207-001220-SS-PLAT-305-credit-note-read-only-390.png",
+      "test": "web/settings-tax-credit-note-bas.spec.ts › SS-PLAT-305: an Accountant sees the credit-note setting read-only [T-0298]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:12:20.552Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-305",
+      "file": ".agent/evidence/T-0298/20261207-001221-SS-PLAT-305-credit-note-choice-390.png",
+      "test": "web/settings-tax-credit-note-bas.spec.ts › SS-PLAT-305: the Finance Admin follows step 3's link and chooses the ATO adjustment for credit notes from a quarter start @ 390 [T-0298]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:12:21.551Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-305",
+      "file": ".agent/evidence/T-0298/20261207-001222-SS-PLAT-305-credit-note-ato-saved-390.png",
+      "test": "web/settings-tax-credit-note-bas.spec.ts › SS-PLAT-305: the Finance Admin follows step 3's link and chooses the ATO adjustment for credit notes from a quarter start @ 390 [T-0298]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:12:22.954Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-305",
+      "file": ".agent/evidence/T-0298/20261207-001225-SS-PLAT-305-credit-note-cash-disabled-1440.png",
+      "test": "web/settings-tax-credit-note-bas.spec.ts › SS-PLAT-305: on the cash basis the ATO adjustment is disabled and the choice moves to net visibly [T-0298]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:12:25.859Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-304",
+      "file": ".agent/evidence/T-0298/20261207-001517-tests-db.json",
+      "test": "5 test(s): packages/modules/tax/src/credit-note-bas-settings.db.test.ts › SS-PLAT-304: credit_note_bas changes are accruals-only and start a BAS period › SS-PLAT-304 ato_adjustment on the cash basis is refused, named or carried forward; net on cash is fine [T-0298] | packages/modules/tax/src/credit-note-bas-settings.db.test.ts › SS-PLAT-304: credit_note_bas changes are accruals-only and start a BAS period › SS-PLAT-304 a change must start a BAS period of the row frequency; keeping the value never needs to [T-0298] | packages/modules/tax/src/credit-note-bas-settings.db.test.ts › SS-PLAT-304: credit_note_bas changes are accruals-only and start a BAS period › SS-PLAT-304 the value before the first row is net, and correcting a month compares with the month before it [T-0298] | packages/modules/tax/src/credit-note-bas-settings.db.test.ts › SS-PLAT-304: credit_note_bas changes are accruals-only and start a BAS period › SS-PLAT-304 a save may not make the next later row a mid-period change [T-0298] | packages/modules/tax/src/credit-note-bas-settings.db.test.ts › SS-PLAT-304: credit_note_bas changes are accruals-only and start a BAS period › SS-PLAT-304 malformed requests are INVALID_TAX_SETTINGS and the check writes nothing [T-0298]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:15:17.495Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-303",
+      "file": ".agent/evidence/T-0298/20261207-001526-tests-api-db.json",
+      "test": "5 test(s): apps/api/src/settings/credit-note-bas-settings.db.test.ts › SS-PLAT-303: credit_note_bas over GET/PUT /setup/tax › SS-PLAT-303 a save without credit_note_bas is net; GET shows it [T-0298] | apps/api/src/settings/credit-note-bas-settings.db.test.ts › SS-PLAT-303: credit_note_bas over GET/PUT /setup/tax › SS-PLAT-303 ato_adjustment from a quarter start is saved and audited; the same values again, named or omitted, change nothing [T-0298] | apps/api/src/settings/credit-note-bas-settings.db.test.ts › SS-PLAT-303: credit_note_bas over GET/PUT /setup/tax › SS-PLAT-303 omitted keeps the value in force; a correction audits before and after [T-0298] | apps/api/src/settings/credit-note-bas-settings.db.test.ts › SS-PLAT-303: credit_note_bas over GET/PUT /setup/tax › SS-PLAT-303 any other value is 400 INVALID_TAX_SETTINGS and nothing is written [T-0298] | apps/api/src/settings/credit-note-bas-settings.db.test.ts › SS-PLAT-303: credit_note_bas over GET/PUT /setup/tax › SS-PLAT-303 permissions, key and tenant: Accountant 403, AR Clerk cannot read, no key 400, another tenant 404 [T-0298]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:15:26.888Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-304",
+      "file": ".agent/evidence/T-0298/20261207-001526-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/settings/credit-note-bas-settings.db.test.ts › SS-PLAT-304: the API refuses ato_adjustment on cash and changes inside a BAS period › SS-PLAT-304 ato_adjustment on cash, named or carried, is 422 CREDIT_NOTE_BAS_NEEDS_ACCRUALS [T-0298] | apps/api/src/settings/credit-note-bas-settings.db.test.ts › SS-PLAT-304: the API refuses ato_adjustment on cash and changes inside a BAS period › SS-PLAT-304 a change inside a quarter is 422 CREDIT_NOTE_BAS_NOT_PERIOD_START naming the next start; at the quarter start it is saved [T-0298]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:15:26.888Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-129",
+      "file": ".agent/evidence/T-0298/20261207-001526-tests-api-db.json",
+      "test": "8 test(s): apps/api/src/settings/settings.db.test.ts › SS-PLAT-129: company details and fiscal years over HTTP (wizard step 1) › SS-PLAT-129 GET /setup/company shows the details, the fiscal years and whether the base currency is locked [T-0176] | apps/api/src/settings/settings.db.test.ts › SS-PLAT-129: company details and fiscal years over HTTP (wizard step 1) › SS-PLAT-129 PUT /setup/company saves the legal name, ABN and base currency once; the same values again change nothing [T-0176] | apps/api/src/settings/settings.db.test.ts › SS-PLAT-129: company details and fiscal years over HTTP (wizard step 1) › SS-PLAT-129 POST /setup/company/fiscal-years adds a year of twelve periods; the same start again is a replay [T-0176] | apps/api/src/settings/settings.db.test.ts › SS-PLAT-129: company details and fiscal years over HTTP (wizard step 1) › SS-PLAT-129 refusals: overlap 409, bad ABN checksum 422, malformed 400, no key 400, base currency locked 409 [T-0176] | apps/api/src/settings/settings.db.test.ts › SS-PLAT-129: company details and fiscal years over HTTP (wizard step 1) › SS-PLAT-129 permissions and tenancy: Accountant may read not write, AR clerk may not read, another tenant is 404 [T-0176] | apps/api/src/settings/settings.db.test.ts › SS-PLAT-129: tax settings and the standard tax codes over HTTP (wizard step 3) › SS-PLAT-129 GET /setup/tax shows nothing set and no codes for a new company [T-0176] | apps/api/src/settings/settings.db.test.ts › SS-PLAT-129: tax settings and the standard tax codes over HTTP (wizard step 3) › SS-PLAT-129 PUT /setup/tax and POST /setup/tax/codes/standard complete step 3; repeats change nothing [T-0176] | apps/api/src/settings/settings.db.test.ts › SS-PLAT-129: tax settings and the standard tax codes over HTTP (wizard step 3) › SS-PLAT-129 tax refusals and permissions: not a month start 400, Accountant 403, another tenant 404 [T-0176]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:15:26.888Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-305",
+      "file": ".agent/evidence/T-0298/20261207-001539-tests-web.json",
+      "test": "5 test(s): apps/web/src/settings/credit-note-bas-logic.test.ts › SS-PLAT-305 credit_note_bas choices on the Tax settings screen › SS-PLAT-305 offers net (the default, as Xero/QuickBooks) and the ATO adjustment, which is accruals-only [T-0298] | apps/web/src/settings/credit-note-bas-logic.test.ts › SS-PLAT-305 credit_note_bas choices on the Tax settings screen › SS-PLAT-305 the value sent is net on the cash basis, the choice otherwise [T-0298] | apps/web/src/settings/credit-note-bas-logic.test.ts › SS-PLAT-305 credit_note_bas choices on the Tax settings screen › SS-PLAT-305 says when a change may start for each BAS frequency, and checks a month [T-0298] | apps/web/src/settings/credit-note-bas-logic.test.ts › SS-PLAT-305 credit_note_bas choices on the Tax settings screen › SS-PLAT-305 names the setting in force in plain words [T-0298] | apps/web/src/settings/credit-note-bas-logic.test.ts › SS-PLAT-305 credit_note_bas choices on the Tax settings screen › SS-PLAT-305 says both refusals in plain words with the dates the API gave [T-0298]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:15:39.239Z",
+      "result": "passed"
+    }
+  ]
+}

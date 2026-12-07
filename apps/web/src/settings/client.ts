@@ -35,10 +35,15 @@ export interface CompanyInput {
 export type GstBasis = 'accrual' | 'cash';
 export type BasFrequency = 'monthly' | 'quarterly' | 'annual';
 
+/** BAS presentation of credit notes (ADR-0124, GP-029); `ato_adjustment` is accruals-only. */
+export type CreditNoteBas = 'net' | 'ato_adjustment';
+
 export interface TaxSettingsValue {
   effective_from: string;
   gst_basis: GstBasis;
   bas_frequency: BasFrequency;
+  /** T-0298 (ADR-0131): always in the view; the screen always sends it. */
+  credit_note_bas: CreditNoteBas;
 }
 
 export interface TaxCode {

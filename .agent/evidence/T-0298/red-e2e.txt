@@ -1,0 +1,141 @@
+
+Running 5 tests using 2 workers
+
+  ✘  2 [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:217:3 › SS-PLAT-305: the Finance Admin follows step 3's link and chooses the ATO adjustment for credit notes from a quarter start @ 1440 [T-0298] (8.9s)
+  ✘  3 [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:217:3 › SS-PLAT-305: the Finance Admin follows step 3's link and chooses the ATO adjustment for credit notes from a quarter start @ 390 [T-0298] (7.3s)
+  ✘  1 [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:300:1 › SS-PLAT-305: the API refusals are said in plain words and nothing changes [T-0298] (30.0s)
+  ✘  5 [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:341:1 › SS-PLAT-305: an Accountant sees the credit-note setting read-only [T-0298] (7.4s)
+  ✘  4 [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:273:1 › SS-PLAT-305: on the cash basis the ATO adjustment is disabled and the choice moves to net visibly [T-0298] (30.0s)
+
+
+  1) [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:217:3 › SS-PLAT-305: the Finance Admin follows step 3's link and chooses the ATO adjustment for credit notes from a quarter start @ 1440 [T-0298] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('Credit notes: netted against sales (G1 and 1A) in the BAS period they are issued.')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('Credit notes: netted against sales (G1 and 1A) in the BAS period they are issued.') with timeout 5000ms
+      - waiting for getByText('Credit notes: netted against sales (G1 and 1A) in the BAS period they are issued.')
+
+
+      227 |         'Credit notes: netted against sales (G1 and 1A) in the BAS period they are issued.',
+      228 |       ),
+    > 229 |     ).toBeVisible();
+          |       ^
+      230 |     const group = cnbGroup(page);
+      231 |     await expect(group.getByRole('radio', { name: /^Net against sales/ })).toBeChecked();
+      232 |     await expect(group.getByRole('radio', { name: /^Net against sales/ })).toHaveAccessibleName(
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ae08c9a2d700a8792/tests/e2e/web/settings-tax-credit-note-bas.spec.ts:229:7
+
+    Error Context: test-results/web-settings-tax-credit-no-913a6--quarter-start-1440-T-0298--chromium/error-context.md
+
+    Error Context: test-results/web-settings-tax-credit-no-913a6--quarter-start-1440-T-0298--chromium/error-context.md
+
+  2) [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:217:3 › SS-PLAT-305: the Finance Admin follows step 3's link and chooses the ATO adjustment for credit notes from a quarter start @ 390 [T-0298] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('Credit notes: netted against sales (G1 and 1A) in the BAS period they are issued.')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('Credit notes: netted against sales (G1 and 1A) in the BAS period they are issued.') with timeout 5000ms
+      - waiting for getByText('Credit notes: netted against sales (G1 and 1A) in the BAS period they are issued.')
+
+
+      227 |         'Credit notes: netted against sales (G1 and 1A) in the BAS period they are issued.',
+      228 |       ),
+    > 229 |     ).toBeVisible();
+          |       ^
+      230 |     const group = cnbGroup(page);
+      231 |     await expect(group.getByRole('radio', { name: /^Net against sales/ })).toBeChecked();
+      232 |     await expect(group.getByRole('radio', { name: /^Net against sales/ })).toHaveAccessibleName(
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ae08c9a2d700a8792/tests/e2e/web/settings-tax-credit-note-bas.spec.ts:229:7
+
+    Error Context: test-results/web-settings-tax-credit-no-b25e4-a-quarter-start-390-T-0298--chromium/error-context.md
+
+    Error Context: test-results/web-settings-tax-credit-no-b25e4-a-quarter-start-390-T-0298--chromium/error-context.md
+
+  3) [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:273:1 › SS-PLAT-305: on the cash basis the ATO adjustment is disabled and the choice moves to net visibly [T-0298] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.check: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('group', { name: 'How credit notes show on the BAS' }).getByRole('radio', { name: /^ATO adjustment/ })
+
+
+      278 |   await open(page, '/settings/tax', 1440);
+      279 |   const group = cnbGroup(page);
+    > 280 |   await group.getByRole('radio', { name: /^ATO adjustment/ }).check();
+          |                                                               ^
+      281 |   await page.getByRole('radio', { name: /^Cash basis/ }).check();
+      282 |   await expect(group.getByRole('radio', { name: /^ATO adjustment/ })).toBeDisabled();
+      283 |   await expect(group.getByRole('radio', { name: /^ATO adjustment/ })).toHaveAccessibleDescription(
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ae08c9a2d700a8792/tests/e2e/web/settings-tax-credit-note-bas.spec.ts:280:63
+
+    Error Context: test-results/web-settings-tax-credit-no-bcd6e-oves-to-net-visibly-T-0298--chromium/error-context.md
+
+    Error Context: test-results/web-settings-tax-credit-no-bcd6e-oves-to-net-visibly-T-0298--chromium/error-context.md
+
+  4) [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:300:1 › SS-PLAT-305: the API refusals are said in plain words and nothing changes [T-0298] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.check: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('group', { name: 'How credit notes show on the BAS' }).getByRole('radio', { name: /^ATO adjustment/ })
+
+
+      312 |     },
+      313 |   };
+    > 314 |   await cnbGroup(page).getByRole('radio', { name: /^ATO adjustment/ }).check();
+          |                                                                        ^
+      315 |   await page.getByLabel('Applies from').fill('2027-05');
+      316 |   await page.getByRole('button', { name: 'Save tax settings' }).click();
+      317 |   const alert = page.getByRole('alert');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ae08c9a2d700a8792/tests/e2e/web/settings-tax-credit-note-bas.spec.ts:314:72
+
+    Error Context: test-results/web-settings-tax-credit-no-953c0-and-nothing-changes-T-0298--chromium/error-context.md
+
+    Error Context: test-results/web-settings-tax-credit-no-953c0-and-nothing-changes-T-0298--chromium/error-context.md
+
+  5) [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:341:1 › SS-PLAT-305: an Accountant sees the credit-note setting read-only [T-0298] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('Credit notes for sales of an earlier BAS period: ATO adjustment at 1B (G1 not changed).')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('Credit notes for sales of an earlier BAS period: ATO adjustment at 1B (G1 not changed).') with timeout 5000ms
+      - waiting for getByText('Credit notes for sales of an earlier BAS period: ATO adjustment at 1B (G1 not changed).')
+
+
+      352 |       'Credit notes for sales of an earlier BAS period: ATO adjustment at 1B (G1 not changed).',
+      353 |     ),
+    > 354 |   ).toBeVisible();
+          |     ^
+      355 |   await expect(page.getByRole('radio')).toHaveCount(0);
+      356 |   await expect(page.getByRole('button', { name: /Save/ })).toHaveCount(0);
+      357 |   await assertPage(page, 390);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ae08c9a2d700a8792/tests/e2e/web/settings-tax-credit-note-bas.spec.ts:354:5
+
+    Error Context: test-results/web-settings-tax-credit-no-89403-e-setting-read-only-T-0298--chromium/error-context.md
+
+    Error Context: test-results/web-settings-tax-credit-no-89403-e-setting-read-only-T-0298--chromium/error-context.md
+
+  5 failed
+    [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:217:3 › SS-PLAT-305: the Finance Admin follows step 3's link and chooses the ATO adjustment for credit notes from a quarter start @ 1440 [T-0298] 
+    [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:217:3 › SS-PLAT-305: the Finance Admin follows step 3's link and chooses the ATO adjustment for credit notes from a quarter start @ 390 [T-0298] 
+    [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:273:1 › SS-PLAT-305: on the cash basis the ATO adjustment is disabled and the choice moves to net visibly [T-0298] 
+    [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:300:1 › SS-PLAT-305: the API refusals are said in plain words and nothing changes [T-0298] 
+    [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:341:1 › SS-PLAT-305: an Accountant sees the credit-note setting read-only [T-0298] 

@@ -1,0 +1,166 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae08c9a2d700a8792
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37813
+ ❯ |api-db| apps/api/src/settings/credit-note-bas-settings.db.test.ts (7 tests | 7 failed) 1706ms
+     × SS-PLAT-303 a save without credit_note_bas is net; GET shows it [T-0298] 125ms
+     × SS-PLAT-303 ato_adjustment from a quarter start is saved and audited; the same values again, named or omitted, change nothing [T-0298] 29ms
+     × SS-PLAT-303 omitted keeps the value in force; a correction audits before and after [T-0298] 23ms
+     × SS-PLAT-303 any other value is 400 INVALID_TAX_SETTINGS and nothing is written [T-0298] 66ms
+     × SS-PLAT-303 permissions, key and tenant: Accountant 403, AR Clerk cannot read, no key 400, another tenant 404 [T-0298] 101ms
+     × SS-PLAT-304 ato_adjustment on cash, named or carried, is 422 CREDIT_NOTE_BAS_NEEDS_ACCRUALS [T-0298] 26ms
+     × SS-PLAT-304 a change inside a quarter is 422 CREDIT_NOTE_BAS_NOT_PERIOD_START naming the next start; at the quarter start it is saved [T-0298] 28ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/settings/credit-note-bas-settings.db.test.ts > SS-PLAT-303: credit_note_bas over GET/PUT /setup/tax > SS-PLAT-303 a save without credit_note_bas is net; GET shows it [T-0298]
+AssertionError: expected { settings: { …(3) }, changed: true } to deeply equal { settings: { …(4) }, changed: true }
+
+- Expected
++ Received
+
+  {
+    "changed": true,
+    "settings": {
+      "bas_frequency": "quarterly",
+-     "credit_note_bas": "net",
+      "effective_from": "2026-07-01",
+      "gst_basis": "accrual",
+    },
+  }
+
+ ❯ apps/api/src/settings/credit-note-bas-settings.db.test.ts:121:27
+    119|     });
+    120|     expect(r.status).toBe(200);
+    121|     expect(await json(r)).toEqual({
+       |                           ^
+    122|       settings: {
+    123|         effective_from: '2026-07-01',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |api-db| apps/api/src/settings/credit-note-bas-settings.db.test.ts > SS-PLAT-303: credit_note_bas over GET/PUT /setup/tax > SS-PLAT-303 ato_adjustment from a quarter start is saved and audited; the same values again, named or omitted, change nothing [T-0298]
+AssertionError: expected { settings: { …(3) }, changed: true } to deeply equal { settings: { …(4) }, changed: true }
+
+- Expected
++ Received
+
+  {
+    "changed": true,
+    "settings": {
+      "bas_frequency": "quarterly",
+-     "credit_note_bas": "ato_adjustment",
+      "effective_from": "2026-10-01",
+      "gst_basis": "accrual",
+    },
+  }
+
+ ❯ apps/api/src/settings/credit-note-bas-settings.db.test.ts:149:27
+    147|     const r = await put(body);
+    148|     expect(r.status).toBe(200);
+    149|     expect(await json(r)).toEqual({ settings: body, changed: true });
+       |                           ^
+    150|     const a = await audits();
+    151|     expect(a).toHaveLength(before + 1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |api-db| apps/api/src/settings/credit-note-bas-settings.db.test.ts > SS-PLAT-303: credit_note_bas over GET/PUT /setup/tax > SS-PLAT-303 omitted keeps the value in force; a correction audits before and after [T-0298]
+AssertionError: expected { effective_from: '2027-01-01', …(2) } to match object { credit_note_bas: 'ato_adjustment' }
+(3 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "credit_note_bas": "ato_adjustment",
++   "bas_frequency": "monthly",
++   "effective_from": "2027-01-01",
++   "gst_basis": "accrual",
+  }
+
+ ❯ apps/api/src/settings/credit-note-bas-settings.db.test.ts:169:41
+    167|     });
+    168|     expect(r.status).toBe(200);
+    169|     expect((await json(r))['settings']).toMatchObject({ credit_note_ba…
+       |                                         ^
+    170|     // Correct 2026-10-01 back to net: the 2027-01-01 row (ato, monthl…
+    171|     // month start, which is allowed.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |api-db| apps/api/src/settings/credit-note-bas-settings.db.test.ts > SS-PLAT-303: credit_note_bas over GET/PUT /setup/tax > SS-PLAT-303 any other value is 400 INVALID_TAX_SETTINGS and nothing is written [T-0298]
+AssertionError: expected 200 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 200
+
+ ❯ apps/api/src/settings/credit-note-bas-settings.db.test.ts:212:24
+    210|         credit_note_bas: v,
+    211|       });
+    212|       expect(r.status).toBe(400);
+       |                        ^
+    213|       expect((await json(r))['error']).toBe('INVALID_TAX_SETTINGS');
+    214|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |api-db| apps/api/src/settings/credit-note-bas-settings.db.test.ts > SS-PLAT-303: credit_note_bas over GET/PUT /setup/tax > SS-PLAT-303 permissions, key and tenant: Accountant 403, AR Clerk cannot read, no key 400, another tenant 404 [T-0298]
+AssertionError: expected [ '2026-07-01', '2026-10-01', …(2) ] to not include '2027-04-01'
+ ❯ apps/api/src/settings/credit-note-bas-settings.db.test.ts:238:61
+    236|       ).status,
+    237|     ).toBe(404);
+    238|     expect((await rows()).map((r) => r.effective_from)).not.toContain(…
+       |                                                             ^
+    239|   });
+    240| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |api-db| apps/api/src/settings/credit-note-bas-settings.db.test.ts > SS-PLAT-304: the API refuses ato_adjustment on cash and changes inside a BAS period > SS-PLAT-304 ato_adjustment on cash, named or carried, is 422 CREDIT_NOTE_BAS_NEEDS_ACCRUALS [T-0298]
+AssertionError: expected 200 to be 422 // Object.is equality
+
+- Expected
++ Received
+
+- 422
++ 200
+
+ ❯ apps/api/src/settings/credit-note-bas-settings.db.test.ts:253:24
+    251|         ...extra,
+    252|       });
+    253|       expect(r.status).toBe(422);
+       |                        ^
+    254|       const b = await json(r);
+    255|       expect(b['error']).toBe('CREDIT_NOTE_BAS_NEEDS_ACCRUALS');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |api-db| apps/api/src/settings/credit-note-bas-settings.db.test.ts > SS-PLAT-304: the API refuses ato_adjustment on cash and changes inside a BAS period > SS-PLAT-304 a change inside a quarter is 422 CREDIT_NOTE_BAS_NOT_PERIOD_START naming the next start; at the quarter start it is saved [T-0298]
+AssertionError: expected 200 to be 422 // Object.is equality
+
+- Expected
++ Received
+
+- 422
++ 200
+
+ ❯ apps/api/src/settings/credit-note-bas-settings.db.test.ts:270:22
+    268|       credit_note_bas: 'net',
+    269|     });
+    270|     expect(r.status).toBe(422);
+       |                      ^
+    271|     const b = await json(r);
+    272|     expect(b['error']).toBe('CREDIT_NOTE_BAS_NOT_PERIOD_START');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed (7)
+   Start at  00:04:41
+   Duration  7.36s (transform 2.72s, setup 0ms, import 4.46s, tests 1.71s, environment 0ms)
+

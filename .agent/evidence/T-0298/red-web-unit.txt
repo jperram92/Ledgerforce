@@ -1,0 +1,78 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae08c9a2d700a8792
+
+ ❯ |web| apps/web/src/settings/credit-note-bas-logic.test.ts (5 tests | 5 failed) 11ms
+     × SS-PLAT-305 offers net (the default, as Xero/QuickBooks) and the ATO adjustment, which is accruals-only [T-0298] 6ms
+     × SS-PLAT-305 the value sent is net on the cash basis, the choice otherwise [T-0298] 1ms
+     × SS-PLAT-305 says when a change may start for each BAS frequency, and checks a month [T-0298] 0ms
+     × SS-PLAT-305 names the setting in force in plain words [T-0298] 0ms
+     × SS-PLAT-305 says both refusals in plain words with the dates the API gave [T-0298] 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/settings/credit-note-bas-logic.test.ts > SS-PLAT-305 credit_note_bas choices on the Tax settings screen > SS-PLAT-305 offers net (the default, as Xero/QuickBooks) and the ATO adjustment, which is accruals-only [T-0298]
+TypeError: creditNoteBasChoices is not a function
+ ❯ apps/web/src/settings/credit-note-bas-logic.test.ts:19:21
+     17| describe('SS-PLAT-305 credit_note_bas choices on the Tax settings scre…
+     18|   it('SS-PLAT-305 offers net (the default, as Xero/QuickBooks) and the…
+     19|     const accrual = creditNoteBasChoices('accrual');
+       |                     ^
+     20|     expect(accrual.map((c) => [c.value, c.disabled])).toEqual([
+     21|       ['net', false],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |web| apps/web/src/settings/credit-note-bas-logic.test.ts > SS-PLAT-305 credit_note_bas choices on the Tax settings screen > SS-PLAT-305 the value sent is net on the cash basis, the choice otherwise [T-0298]
+TypeError: creditNoteBasFor is not a function
+ ❯ apps/web/src/settings/credit-note-bas-logic.test.ts:39:12
+     37|
+     38|   it('SS-PLAT-305 the value sent is net on the cash basis, the choice …
+     39|     expect(creditNoteBasFor('cash', 'ato_adjustment')).toBe('net');
+       |            ^
+     40|     expect(creditNoteBasFor('cash', 'net')).toBe('net');
+     41|     expect(creditNoteBasFor('accrual', 'ato_adjustment')).toBe('ato_ad…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |web| apps/web/src/settings/credit-note-bas-logic.test.ts > SS-PLAT-305 credit_note_bas choices on the Tax settings screen > SS-PLAT-305 says when a change may start for each BAS frequency, and checks a month [T-0298]
+TypeError: basPeriodStartHint is not a function
+ ❯ apps/web/src/settings/credit-note-bas-logic.test.ts:46:12
+     44|
+     45|   it('SS-PLAT-305 says when a change may start for each BAS frequency,…
+     46|     expect(basPeriodStartHint('monthly')).toMatch(/first day of any mo…
+       |            ^
+     47|     expect(basPeriodStartHint('quarterly')).toMatch(/1 July, 1 October…
+     48|     expect(basPeriodStartHint('annual')).toMatch(/1 July/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |web| apps/web/src/settings/credit-note-bas-logic.test.ts > SS-PLAT-305 credit_note_bas choices on the Tax settings screen > SS-PLAT-305 names the setting in force in plain words [T-0298]
+TypeError: creditNoteBasText is not a function
+ ❯ apps/web/src/settings/credit-note-bas-logic.test.ts:60:12
+     58|
+     59|   it('SS-PLAT-305 names the setting in force in plain words [T-0298]',…
+     60|     expect(creditNoteBasText('net')).toMatch(/netted against sales \(G…
+       |            ^
+     61|     expect(creditNoteBasText('ato_adjustment')).toMatch(/ATO adjustmen…
+     62|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |web| apps/web/src/settings/credit-note-bas-logic.test.ts > SS-PLAT-305 credit_note_bas choices on the Tax settings screen > SS-PLAT-305 says both refusals in plain words with the dates the API gave [T-0298]
+TypeError: .toMatch() expects to receive a string, but got object
+ ❯ apps/web/src/settings/credit-note-bas-logic.test.ts:72:7
+     70|         }),
+     71|       ),
+     72|     ).toMatch(/only on the accruals basis.*Choose “Net against sales”/…
+       |       ^
+     73|     const mid = taxRefusal(
+     74|       new AdminApiError(422, {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  00:08:57
+   Duration  1.78s (transform 119ms, setup 334ms, import 85ms, tests 11ms, environment 1.12s)
+
