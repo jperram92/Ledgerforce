@@ -337,7 +337,7 @@ export async function finaliseSingleSupply(
   if (corrected && !corrected.residue.isZero()) {
     fail(
       'GST_DRIFT',
-      `contract ${k.reference} has GST ${numeric(k.attributedTax ?? '0')} attributed while the GST on the final price ${numeric(finalNet)} is ${numeric(new Decimal(k.attributedTax ?? '0').plus(corrected.tax).plus(corrected.residue))}; record a variation that corrects the ${numeric(corrected.residue)} difference first (BAS preparation lists drifted contracts)`,
+      `contract ${k.reference} has GST ${numeric(k.attributedTax ?? '0')} attributed while the GST on the final price ${numeric(finalNet)} is ${numeric(new Decimal(k.attributedTax ?? '0').plus(corrected.tax).plus(corrected.residue))}; the ${numeric(corrected.residue)} difference is a legacy data defect (GST attributed under the superseded per-change rule), not a price change. Do not record a variation to correct it: a variation must reflect a price agreed with the customer. The contract is listed under gstDrift in BAS preparation; its GST correction is follow-up T-0375 (DL-1417)`,
     );
   }
   const deltaTax = corrected ? corrected.tax : delta.isNegative() ? onChange.neg() : onChange;

@@ -28,7 +28,9 @@
  *   dated in a locked period reports here and is coded by this period (DL-1430).
  * - `gstDrift`: open accruals contracts whose attributed GST differs from round(rate × known net)
  *   (only possible for data written under the superseded per-change rule; DL-1414), with the
- *   residue a later variation or the final invoice must correct (both refuse GST_DRIFT until then).
+ *   residue. A variation or final invoice that would leave it is refused GST_DRIFT; the residue is
+ *   a legacy data defect, never corrected by recording a variation the customer did not agree
+ *   (DL-1417); its correction is follow-up T-0375.
  *   Current state, not as at the period end.
  *
  * Every query filters on the company and runs under RLS (tenant isolation).

@@ -6726,3 +6726,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: R2-M1 asks that the preparer sees why a document dated in a locked period reports in this period and is coded by it.
 - Alternatives: one combined `moved` list of every moved document (rejected: the preparer reviews finals and cancellations for their price change and decrease, moved or not, like variations).
 - ADR: ADR-0124 · Status: accepted
+
+### DL-1433 — GST_DRIFT refusals reworded as a legacy data defect; correction carded as T-0375; drift scan unchanged
+- Date: 2026-12-07 · By: claude · Task: T-0361 · Category: accounting
+- Decision: Implements DL-1417 and DL-1418. Both GST_DRIFT messages (variation, final invoice) keep the contract and the amounts and now say the residue is a legacy data defect from the superseded per-change rule, not a price change; tell the user not to record a variation to correct it (a variation must reflect a price agreed with the customer); and point to `gstDrift` in BAS preparation and follow-up card T-0375 (a GST-only correction, to be started only if `gstDrift` ever lists a contract, with research and its own golden). SS-PLAT-317 asserts the wording for both refusals and marks its correcting −0.01 variation as exercising the mechanism only. SS-PLAT-236 r6 asserts /last variation/ only. The optional one-query drift scan is not done: the per-contract scan only visits open accruals contracts, reuses the contract view the documents use, and is a performance matter with no current data to measure.
+- Why: T-0292 re-review 2 R2-m1 and R2-m2.
+- Alternatives: rewrite the drift scan as one SQL query now (deferred: duplicating the contract-view arithmetic in SQL risks the two diverging, for no measured gain).
+- ADR: ADR-0125 · Status: accepted

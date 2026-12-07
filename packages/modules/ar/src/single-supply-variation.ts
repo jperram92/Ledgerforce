@@ -216,7 +216,7 @@ export async function recordSingleSupplyVariation(
   if (!change.residue.isZero()) {
     fail(
       'GST_DRIFT',
-      `contract ${k.reference} has GST ${numeric(k.attributedTax ?? '0')} attributed while the GST on ${numeric(variedNet)} is ${numeric(new Decimal(k.attributedTax ?? '0').plus(change.tax).plus(change.residue))}; this variation cannot correct the ${numeric(change.residue)} difference (it runs against the change); record a variation in the other direction first (BAS preparation lists drifted contracts)`,
+      `contract ${k.reference} has GST ${numeric(k.attributedTax ?? '0')} attributed while the GST on ${numeric(variedNet)} is ${numeric(new Decimal(k.attributedTax ?? '0').plus(change.tax).plus(change.residue))}; the ${numeric(change.residue)} difference is a legacy data defect (GST attributed under the superseded per-change rule), not a price change. Do not record a variation to correct it: a variation must reflect a price agreed with the customer. The contract is listed under gstDrift in BAS preparation; its GST correction is follow-up T-0375 (DL-1417)`,
     );
   }
   const signedTax = change.tax;
