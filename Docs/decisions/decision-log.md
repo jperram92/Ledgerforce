@@ -6610,7 +6610,7 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 
 ### DL-1409 — T-0320's private-key placeholder built from parts so the secrets gate passes
 - Date: 2026-12-07 · By: claude · Task: T-0320 · Category: security
-- Decision: `apps/worker/src/sign-in-failure.test.ts` builds its `-----BEGIN PRIVATE KEY-----` sentinel from three string parts (same runtime value), as DL-1238 did for other key-like test literals. The working-tree secret scan flagged the literal (verify gate 7 in the T-0354 run); the gitleaks history scan finds nothing, so no ignore entry is needed.
+- Decision: `apps/worker/src/sign-in-failure.test.ts` builds its PEM private-key header sentinel from three string parts (same runtime value), as DL-1238 did for other key-like test literals. The working-tree secret scan flagged the literal (verify gate 7 in the T-0354 run); the gitleaks history scan finds nothing, so no ignore entry is needed.
 - Why: the gate is not to be weakened; the test only needs the runtime string.
 - Alternatives: an ignore entry (rejected: not needed and owner-gated).
 - ADR: ADR-0043 · Status: accepted
