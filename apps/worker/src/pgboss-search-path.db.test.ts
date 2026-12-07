@@ -133,6 +133,47 @@ describe('SS-PLAT-291 pg-boss functions pin search_path [T-0330]', () => {
       await owner.stop({ graceful: false });
     }
   });
+  it('SS-PLAT-291 the pinned functions still work for non-partitioned queues (production shape): every policy, send, fetch, complete, delete [T-0331]', async () => {
+    // T-0330 review INFO-2: production queues are partition: false and created by create_queue's
+    // non-partitioned branch; here they are created after installQueue has pinned it.
+    expect(await unpinned()).toEqual([]);
+    const owner = new PgBoss(ownerBossOptions(tdb.url('lf_migrator'), { migrate: false }));
+    await owner.start();
+    const app = new PgBoss(runtimeBossOptions(tdb.url('lf_app')));
+    await app.start();
+    try {
+      const policies = ['standard', 'short', 'singleton', 'stately', 'exclusive'] as const;
+      for (const policy of policies) {
+        const name = `t0331-np-${policy}`;
+        await owner.createQueue(name, { policy, partition: false });
+        const id = await app.send(name, { n: 1 });
+        expect(id).toBeTruthy();
+        const [job] = await app.fetch(name);
+        expect(job?.id).toBe(id);
+        await app.complete(name, id as string);
+        const done = await tdb.admin.query<{ state: string }>(
+          `SELECT state::text AS state FROM pgboss.job WHERE name = $1 AND id = $2`,
+          [name, id],
+        );
+        expect(done.rows).toEqual([{ state: 'completed' }]);
+      }
+      await owner.createQueue('t0331-np-fifo', { policy: 'key_strict_fifo', partition: false });
+      const { rows } = await tdb.admin.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM pgboss.queue WHERE name LIKE 't0331-np-%' AND NOT partition`,
+      );
+      expect(rows).toEqual([{ n: policies.length + 1 }]);
+      for (const policy of policies) await owner.deleteQueue(`t0331-np-${policy}`);
+      await owner.deleteQueue('t0331-np-fifo');
+      expect(
+        (await tdb.admin.query(`SELECT name FROM pgboss.queue WHERE name LIKE 't0331-np-%'`)).rows,
+      ).toEqual([]);
+      expect(await unpinned()).toEqual([]);
+    } finally {
+      await app.stop({ graceful: false });
+      await owner.stop({ graceful: false });
+    }
+  });
+
   it('SS-PLAT-291 a restart of an owner instance (migrate: true, schema current) leaves the pins in place [T-0330]', async () => {
     const boss = new PgBoss(ownerBossOptions(tdb.url('lf_migrator')));
     await boss.start();
