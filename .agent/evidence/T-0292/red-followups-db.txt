@@ -1,0 +1,242 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98cf70a27119ab7e
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:46115
+ ❯ |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts (14 tests | 12 failed) 2177ms
+     × SS-PLAT-300 a variation dated after the attribution but before a later receipt is accepted and posts on its own date [T-0292] 116ms
+     × SS-PLAT-300 a variation dated before an earlier-recorded variation is accepted; each posts its own difference (decrease with adjustment-note particulars) [T-0292] 117ms
+     × SS-PLAT-300 a later (GP-040b) receipt dated before a posted variation is accepted on its own date [T-0292] 73ms
+     × SS-PLAT-300 a final invoice dated before a variation is accepted at the varied price and clears the contract [T-0292] 89ms
+     × SS-PLAT-300 a cancellation dated before a variation is accepted (GP-044a with the varied N and T) and clears the contract [T-0292] 84ms
+     × SS-PLAT-300 on the cash basis a receipt dated before a variation is accepted (GP-020, GST on the money received) [T-0292] 24ms
+     × SS-PLAT-300 a first, GST-attributing receipt dated before a variation that posted nothing is refused with nothing written; on or after it, it attributes the varied total [T-0292] 35ms
+     × SS-PLAT-300 a variation dated before the attribution date of an attributed contract is refused with nothing written; on the attribution date it posts [T-0292] 37ms
+     × SS-PLAT-301 two +0.05 variations on 10,000.00 post GP-060a (δ 0.01) and GP-060b (δ 0.00, coded line only); the final invoice is GP-060c with GST 1,000.01 [T-0292] 98ms
+     × SS-PLAT-301 a price change on the final invoice (GP-045b) carries round(10% × final net) − the attributed GST [T-0292] 115ms
+     × SS-PLAT-302 single-supply BAS preparation lists the variations dated in the period, posted or not, with the adjustment-note flag [T-0292] 10ms
+     × SS-PLAT-302 every line of a variation entry carries a "Contract variation" memo that GL detail shows [T-0292] 8ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 12 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts > SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) > SS-PLAT-300 a variation dated after the attribution but before a later receipt is accepted and posts on its own date [T-0292]
+SingleSupplyError: the variation is dated on or after the contract (2026-07-01), its last receipt (2026-07-20) and its last variation (null)
+ ❯ fail packages/modules/ar/src/single-supply-variation.ts:49:9
+     47|
+     48| const fail = (code: VariationErrorCode, message: string): never => {
+     49|   throw new SingleSupplyError(code as SingleSupplyErrorCode, message);
+       |         ^
+     50| };
+     51|
+ ❯ recordSingleSupplyVariation packages/modules/ar/src/single-supply-variation.ts:137:5
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/single-supply-variation-followups.db.test.ts:292:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/12]⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts > SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) > SS-PLAT-300 a variation dated before an earlier-recorded variation is accepted; each posts its own difference (decrease with adjustment-note particulars) [T-0292]
+SingleSupplyError: the variation is dated on or after the contract (2026-07-01), its last receipt (2026-07-02) and its last variation (2026-07-12)
+ ❯ fail packages/modules/ar/src/single-supply-variation.ts:49:9
+     47|
+     48| const fail = (code: VariationErrorCode, message: string): never => {
+     49|   throw new SingleSupplyError(code as SingleSupplyErrorCode, message);
+       |         ^
+     50| };
+     51|
+ ❯ recordSingleSupplyVariation packages/modules/ar/src/single-supply-variation.ts:137:5
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/single-supply-variation-followups.db.test.ts:305:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/12]⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts > SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) > SS-PLAT-300 a later (GP-040b) receipt dated before a posted variation is accepted on its own date [T-0292]
+SingleSupplyError: the receipt is dated on or after the last variation of FUP-3 (2026-07-15)
+ ❯ fail packages/modules/ar/src/single-supply.ts:59:9
+     57|
+     58| const fail = (code: SingleSupplyErrorCode, message: string): never => {
+     59|   throw new SingleSupplyError(code, message);
+       |         ^
+     60| };
+     61|
+ ❯ recordSingleSupplyReceipt packages/modules/ar/src/single-supply.ts:377:5
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/single-supply-variation-followups.db.test.ts:320:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/12]⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts > SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) > SS-PLAT-300 a final invoice dated before a variation is accepted at the varied price and clears the contract [T-0292]
+SingleSupplyError: the final invoice is dated on or after the last variation of FUP-4 (2026-08-28)
+ ❯ fail packages/modules/ar/src/single-supply-final.ts:76:9
+     74|
+     75| const fail = (code: FinalInvoiceErrorCode, message: string): never => {
+     76|   throw new SingleSupplyError(code as SingleSupplyErrorCode, message);
+       |         ^
+     77| };
+     78|
+ ❯ finaliseSingleSupply packages/modules/ar/src/single-supply-final.ts:259:5
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/single-supply-variation-followups.db.test.ts:333:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/12]⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts > SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) > SS-PLAT-300 a cancellation dated before a variation is accepted (GP-044a with the varied N and T) and clears the contract [T-0292]
+SingleSupplyError: the cancellation is dated on or after the last variation of FUP-5 (2026-08-15)
+ ❯ fail packages/modules/ar/src/single-supply-cancel.ts:63:9
+     61|
+     62| const fail = (code: CancellationErrorCode, message: string): never => {
+     63|   throw new SingleSupplyError(code as SingleSupplyErrorCode, message);
+       |         ^
+     64| };
+     65|
+ ❯ cancelSingleSupply packages/modules/ar/src/single-supply-cancel.ts:217:5
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/single-supply-variation-followups.db.test.ts:347:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/12]⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts > SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) > SS-PLAT-300 on the cash basis a receipt dated before a variation is accepted (GP-020, GST on the money received) [T-0292]
+SingleSupplyError: the receipt is dated on or after the last variation of FUP-6 (2027-03-10)
+ ❯ fail packages/modules/ar/src/single-supply.ts:59:9
+     57|
+     58| const fail = (code: SingleSupplyErrorCode, message: string): never => {
+     59|   throw new SingleSupplyError(code, message);
+       |         ^
+     60| };
+     61|
+ ❯ recordSingleSupplyReceipt packages/modules/ar/src/single-supply.ts:377:5
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/single-supply-variation-followups.db.test.ts:358:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/12]⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts > SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) > SS-PLAT-300 a first, GST-attributing receipt dated before a variation that posted nothing is refused with nothing written; on or after it, it attributes the varied total [T-0292]
+AssertionError: expected SingleSupplyError: the receipt is dated o… { code: '…' } to match object { code: 'INVALID_SINGLE_SUPPLY', …(1) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+- {
++ SingleSupplyError {
+    "code": "INVALID_SINGLE_SUPPLY",
+-   "message": StringMatching /attribut.*variation.*2026-09-10/,
+  }
+
+ ❯ packages/modules/ar/src/single-supply-variation-followups.db.test.ts:368:90
+    366|     expect(v.entryId).toBeNull();
+    367|     const before = await counts();
+    368|     expect(await refusal(receive(c.contractId, '2026-09-05', '3300.00'…
+       |                                                                                          ^
+    369|       code: 'INVALID_SINGLE_SUPPLY',
+    370|       message: expect.stringMatching(/attribut.*variation.*2026-09-10/…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/12]⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts > SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) > SS-PLAT-300 a variation dated before the attribution date of an attributed contract is refused with nothing written; on the attribution date it posts [T-0292]
+AssertionError: expected SingleSupplyError: the variation is dated… { code: '…' } to match object { code: 'INVALID_SINGLE_SUPPLY', …(1) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+- {
++ SingleSupplyError {
+    "code": "INVALID_SINGLE_SUPPLY",
+-   "message": StringMatching /attribut.*2026-09-15/,
+  }
+
+ ❯ packages/modules/ar/src/single-supply-variation-followups.db.test.ts:384:88
+    382|     const c = await contract('2026-09-01', [['2026-09-15', '3300.00']]…
+    383|     const before = await counts();
+    384|     expect(await refusal(vary(c.contractId, 'haz-2-early', '2026-09-10…
+       |                                                                                        ^
+    385|       code: 'INVALID_SINGLE_SUPPLY',
+    386|       message: expect.stringMatching(/attribut.*2026-09-15/),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/12]⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts > SS-PLAT-301: a variation’s GST is the corrected GST minus the GST attributed (DL-1361, GP-060) > SS-PLAT-301 two +0.05 variations on 10,000.00 post GP-060a (δ 0.01) and GP-060b (δ 0.00, coded line only); the final invoice is GP-060c with GST 1,000.01 [T-0292]
+AssertionError: expected { …(11) } to match object { changeNet: '0.0500', …(1) }
+(9 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "changeNet": "0.0500",
+-   "changeTax": "0.0000",
++   "changeTax": "0.0100",
+  }
+
+ ❯ packages/modules/ar/src/single-supply-variation-followups.db.test.ts:405:15
+    403|     await expectGolden(a.entryId ?? '', 'GP-060a', c.contractId);
+    404|     const b = await vary(c.contractId, 'gp060b', '2026-12-03', '10000.…
+    405|     expect(b).toMatchObject({ changeNet: '0.0500', changeTax: '0.0000'…
+       |               ^
+    406|     expect(b.entryId).not.toBeNull();
+    407|     await expectGolden(b.entryId ?? '', 'GP-060b', c.contractId);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/12]⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts > SS-PLAT-301: a variation’s GST is the corrected GST minus the GST attributed (DL-1361, GP-060) > SS-PLAT-301 a price change on the final invoice (GP-045b) carries round(10% × final net) − the attributed GST [T-0292]
+AssertionError: expected { …(15) } to match object { netTotal: '10000.1000', …(2) }
+(17 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "grossTotal": "11000.1100",
++   "grossTotal": "11000.1200",
+    "netTotal": "10000.1000",
+-   "taxTotal": "1000.0100",
++   "taxTotal": "1000.0200",
+  }
+
+ ❯ packages/modules/ar/src/single-supply-variation-followups.db.test.ts:467:17
+    465|       priceChange: { variationDate: '2027-02-20', reason: 'Extra agree…
+    466|     });
+    467|     expect(inv).toMatchObject({ netTotal: '10000.1000', taxTotal: '100…
+       |                 ^
+    468|     expect(await contractBalance('GST_ATTRIBUTED_UNBILLED', c.contract…
+    469|     expectLabels(await labels('2027-02-01', '2027-02-28'), { G1: '1100…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/12]⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts > SS-PLAT-302: variations in BAS preparation, journal lists and locked periods (DL-1362) > SS-PLAT-302 single-supply BAS preparation lists the variations dated in the period, posted or not, with the adjustment-note flag [T-0292]
+TypeError: Cannot read properties of undefined (reading 'filter')
+ ❯ variationsIn packages/modules/ar/src/single-supply-variation-followups.db.test.ts:242:25
+    240|     prepareSingleSupplyBas(trx, { companyId: f.companyId, from, to }),
+    241|   );
+    242|   return bas.variations.filter((v) => !contractId || v.contractId === …
+       |                         ^
+    243| };
+    244|
+ ❯ packages/modules/ar/src/single-supply-variation-followups.db.test.ts:475:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/12]⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts > SS-PLAT-302: variations in BAS preparation, journal lists and locked periods (DL-1362) > SS-PLAT-302 every line of a variation entry carries a "Contract variation" memo that GL detail shows [T-0292]
+TypeError: Cannot read properties of undefined (reading 'filter')
+ ❯ variationsIn packages/modules/ar/src/single-supply-variation-followups.db.test.ts:242:25
+    240|     prepareSingleSupplyBas(trx, { companyId: f.companyId, from, to }),
+    241|   );
+    242|   return bas.variations.filter((v) => !contractId || v.contractId === …
+       |                         ^
+    243| };
+    244|
+ ❯ packages/modules/ar/src/single-supply-variation-followups.db.test.ts:504:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/12]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  12 failed | 2 passed (14)
+   Start at  00:11:49
+   Duration  4.14s (transform 520ms, setup 0ms, import 772ms, tests 2.18s, environment 0ms)
+

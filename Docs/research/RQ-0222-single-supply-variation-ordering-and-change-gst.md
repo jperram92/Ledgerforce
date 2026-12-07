@@ -116,7 +116,7 @@ own open period).
 
 **Q4 — primary law.** Not readable (S1). The measure in Q2 rests on prior knowledge of Div 19,
 the Accepted ADR-0089 R11 invariant and the independent review; this record does not claim a
-reading. The reading stays open for T-0284 (AC-11, primary-law reading).
+reading. The reading is carded as T-0350 (with T-0284 AC-11, primary-law reading).
 
 ## Conclusion
 

@@ -1,9 +1,13 @@
 /**
- * SS-PLAT-237 / T-0232 — single-supply invariants with contract variations (ADR-0089 R11,
- * ADR-0125, GP-057), against a real PostgreSQL as lf_app. Default numRuns (100), never lowered.
- * Amounts are integer cents handled as Decimal; nothing uses floating point. Expected GST is
- * derived here independently: 10 % half-up of the known total at attribution plus, for each
- * variation, 10 % half-up of the change, signed.
+ * SS-PLAT-301 / T-0292 (supersedes SS-PLAT-237 / T-0232) — single-supply invariants with
+ * contract variations (ADR-0089 R11, ADR-0125 amendment A1, GP-057, GP-060), against a real
+ * PostgreSQL as lf_app. Default numRuns (100), never lowered. Amounts are integer cents handled as
+ * Decimal; nothing uses floating point. Expected GST is derived here independently: 10 % half-up
+ * of the known total at attribution; each later variation's GST is 10 % half-up of the varied
+ * total minus the GST attributed so far (DL-1361), so the GST reported on the contract is always
+ * 10 % half-up of its final total. SS-PLAT-237 asserted the per-change sum instead (drift of a
+ * cent per variation); that oracle is superseded, every other invariant is kept. Variations before
+ * the first receipt post nothing and the attribution uses the varied total.
  */
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { Money } from '@ledgerforce/shared/money';
@@ -58,17 +62,26 @@ afterAll(async () => {
   await (f as LedgerFixture | undefined)?.close();
 });
 
-describe('SS-PLAT-237: single-supply invariants with contract variations (ADR-0125)', () => {
-  it("SS-PLAT-237 every entry balances; GST reported on the contract = attributed GST + the variations' GST = the final invoice GST; unbilled and prepayments end at zero; AR open = invoice − received; a variation below the cash received is refused [T-0232]", async () => {
+describe('SS-PLAT-301: single-supply invariants with contract variations (ADR-0125 A1; supersedes SS-PLAT-237)', () => {
+  it('SS-PLAT-301 every entry balances; after any sequence of variations before and after attribution the GST reported on the contract = round(10% × final net) = the final invoice GST; unbilled and prepayments end at zero; AR open = invoice − received; a variation below the cash received is refused [T-0292]', async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.bigInt({ min: 2n, max: 10n ** 9n }),
         fc.array(fc.integer({ min: 1, max: 1000 }), { minLength: 1, maxLength: 3 }),
         fc.integer({ min: 1, max: 1000 }),
         fc.array(fc.integer({ min: -900, max: 1000 }), { minLength: 1, maxLength: 3 }),
-        async (netGen, weights, paidPermille, changes) => {
+        fc.array(fc.integer({ min: -900, max: 1000 }), { maxLength: 2 }),
+        async (netGen, weights, paidPermille, changes, before) => {
           run += 1;
-          const net = new Decimal(netGen.toString());
+          let current = new Decimal(netGen.toString());
+          const pre: [string, Decimal][] = [];
+          for (const [i, permille] of before.entries()) {
+            const varied = Decimal.max(1, current.plus(current.times(permille).divToInt(1000)));
+            if (varied.eq(current)) continue;
+            pre.push([`2026-11-0${String(2 + i)}`, varied]);
+            current = varied;
+          }
+          const net = current;
           let attributed = gstOf(net);
           const paid = Decimal.max(1, net.plus(attributed).times(paidPermille).divToInt(1000));
           const receipts: Decimal[] = [];
@@ -89,12 +102,30 @@ describe('SS-PLAT-237: single-supply invariants with contract variations (ADR-01
               partyId: party,
               reference: `PV-${String(run)}`,
               contractDate: '2026-11-01',
-              knownNet: dec(net),
+              knownNet: dec(new Decimal(netGen.toString())),
               confirmedBy: owner,
               idempotencyKey: `pv-contract-${String(run)}`,
             }),
           );
           const entries: string[] = [];
+          let start = new Decimal(netGen.toString());
+          for (const [i, [date, varied]] of pre.entries()) {
+            const v = await f.inTenant((trx) =>
+              recordSingleSupplyVariation(trx, {
+                companyId: f.companyId,
+                contractId: k.contractId,
+                variationDate: date,
+                variedNet: dec(varied),
+                reason: 'Agreed before any receipt',
+                idempotencyKey: `pv-pre-${String(run)}-${String(i)}`,
+                createdBy: owner,
+              }),
+            );
+            expect(v.changeNet).toBe(num(varied.minus(start)));
+            expect(v.changeTax).toBe('0.0000');
+            expect(v.entryId).toBeNull();
+            start = varied;
+          }
           for (const [i, r] of receipts.entries()) {
             const v = await f.inTenant((trx) =>
               recordSingleSupplyReceipt(trx, {
@@ -108,12 +139,12 @@ describe('SS-PLAT-237: single-supply invariants with contract variations (ADR-01
             );
             entries.push(v.entryId);
           }
-          let current = net;
           for (const [i, permille] of changes.entries()) {
             const varied = Decimal.max(1, current.plus(current.times(permille).divToInt(1000)));
             const delta = varied.minus(current);
             if (delta.isZero()) continue;
-            const tax = gstOf(delta);
+            // DL-1361: the corrected GST on the varied total minus the GST attributed so far.
+            const tax = gstOf(varied).minus(attributed);
             const attempt = f.inTenant((trx) =>
               recordSingleSupplyVariation(trx, {
                 companyId: f.companyId,
@@ -195,6 +226,8 @@ describe('SS-PLAT-237: single-supply invariants with contract variations (ADR-01
           const n4 = (s: string | undefined) => num(toCents(s));
           expect(r?.unbalanced).toBe(0);
           expect(n4(r?.gst)).toBe(num(attributed));
+          expect(attributed.eq(gstOf(current))).toBe(true);
+          expect(inv.taxTotal).toBe(num(gstOf(current)));
           expect(n4(r?.unbilled)).toBe('0.0000');
           expect(n4(r?.liability)).toBe('0.0000');
           expect(n4(r?.ar_open)).toBe(num(gross.minus(paid)));

@@ -213,12 +213,6 @@ export async function cancelSingleSupply(
       `the cancellation is dated on or after the contract (${k.contractDate}) and its last receipt (${String(last)})`,
     );
   }
-  if (k.lastVariationDate && c.cancelDate < k.lastVariationDate) {
-    fail(
-      'INVALID_SINGLE_SUPPLY',
-      `the cancellation is dated on or after the last variation of ${k.reference} (${k.lastVariationDate})`,
-    );
-  }
   await basisGuard(trx, companyId, k, c.cancelDate);
 
   const knownNet = new Decimal(k.knownNet);

@@ -16,7 +16,7 @@
  *   [increase: Cr revenue coded (change, its GST)] / Cr GST_ATTRIBUTED_UNBILLED (its actual
  *   balance, debit or credit) / [increase: Cr GST collected] / Cr AR_CONTROL (cash received)
  *   and allocates the cash-received credit item to the invoice item at once. The invoice shows
- *   the fixed GST (attributed GST + GST on the change) spread over its lines by the GP-023a
+ *   the fixed GST (attributed GST + the change's GST = the GST on the final price, DL-1361) spread over its lines by the GP-023a
  *   residual rule; a decrease returns adjustment-note particulars (AC-10), also when its GST is
  *   within the $75 threshold (s 29-80).
  * - cash basis (R8; GP-020 receipts) — GP-022a, an ordinary invoice with GST on the final price
@@ -35,7 +35,7 @@
  *
  * Refused with nothing written: a final price that differs from the (varied) contract unless the
  * change was agreed on the invoice date (VARIATION_NOT_ON_INVOICE_DATE — a variation agreed earlier
- * is recorded first by recordSingleSupplyVariation); a date before the last variation; a final invoice below the cash received (BELOW_CASH_RECEIVED, AC-8); a change
+ * is recorded first by recordSingleSupplyVariation); a final invoice below the cash received (BELOW_CASH_RECEIVED, AC-8); a change
  * larger than the revenue of the account that carries it (CHANGE_EXCEEDS_LINE, GP-045 only); a
  * customer without an active Billing To e-mail (NO_BILLING_TO); a basis in force on the invoice
  * date that differs from the contract's (BASIS_CHANGED); a contract that is not open. The same
@@ -62,6 +62,7 @@ import {
   singleSupplyContract,
   type SingleSupplyErrorCode,
 } from './single-supply.ts';
+import { changeGst } from './single-supply-change-gst.ts';
 
 type Trx = Transaction<Database>;
 
@@ -255,12 +256,6 @@ export async function finaliseSingleSupply(
       `the final invoice is dated on or after the contract (${k.contractDate}) and its last receipt (${String(last)})`,
     );
   }
-  if (k.lastVariationDate && c.invoiceDate < k.lastVariationDate) {
-    fail(
-      'INVALID_SINGLE_SUPPLY',
-      `the final invoice is dated on or after the last variation of ${k.reference} (${k.lastVariationDate})`,
-    );
-  }
   const recipients = await billingToRecipients(trx, companyId, k.partyId);
 
   const code = (
@@ -312,10 +307,23 @@ export async function finaliseSingleSupply(
       fail('INVALID_SINGLE_SUPPLY', 'the reason for the price change is 1–500 characters');
     }
   }
-  // The GST on the change itself (signed like the change; zero without one). On GP-045 it is
-  // posted; on the GP-022 paths it is only recorded with the change (DL-1040).
-  const deltaTaxAbs = delta.isZero() ? ZERO : new Decimal(gstOn([delta.abs()]).tax);
-  const deltaTax = delta.isNegative() ? deltaTaxAbs.neg() : deltaTaxAbs;
+  // The GST of the change (signed like the change; zero without one). On GP-045 it is posted and
+  // is the corrected GST on the final net minus the GST attributed (DL-1361, GP-060), so the
+  // invoice's GST is the GST on its final price; on the GP-022 paths it is only recorded with the
+  // change, as the GST on the change itself (DL-1040).
+  const onChange = delta.isZero() ? ZERO : new Decimal(gstOn([delta.abs()]).tax);
+  const deltaTax = attributed
+    ? changeGst({
+        rounding: rounding.tax_rounding,
+        rate,
+        variedNet: finalNet,
+        attributedTax: new Decimal(k.attributedTax ?? '0'),
+        delta,
+      })
+    : delta.isNegative()
+      ? onChange.neg()
+      : onChange;
+  const deltaTaxAbs = deltaTax.abs();
   let taxTotal: Decimal;
   let lineTaxes: Decimal[];
   if (attributed) {

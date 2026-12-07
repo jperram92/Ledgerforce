@@ -1,10 +1,12 @@
 /**
  * Single-supply contract variation dated at agreement (T-0232; T-0204 AC-6 rest; ADR-0125,
- * ADR-0089; RQ-0207; golden GP-057; migration 0093; DL-1150..DL-1155).
+ * ADR-0089; RQ-0207; golden GP-057; migration 0092 — DL-1363; DL-1150..DL-1155; T-0292 follow-ups:
+ * ADR-0125 amendment A1, RQ-0222, golden GP-060, DL-1360..DL-1362).
  *
  * recordSingleSupplyVariation — records that the parties agreed on `variationDate` to vary an open
- * contract's GST-exclusive total to `variedNet`. With Δ = variedNet − the current known net and δ
- * the GST on |Δ| by the company rounding rule:
+ * contract's GST-exclusive total to `variedNet`. With Δ = variedNet − the current known net, T the
+ * GST attributed so far and δ = round(rate × variedNet) − T by the company rounding rule (the
+ * corrected GST minus the GST attributed, DL-1361, GP-060; never against the sign of Δ):
  *  - accruals with the whole GST attributed (GP-040a) — posted on the variation date, so the
  *    adjustment falls in the period of agreement (s 29-20(1), review of T-0168 finding 7):
  *    increase (GP-057a, source ar_prepayment, source id the contract): Dr CUSTOMER_PREPAYMENTS
@@ -13,7 +15,8 @@
  *    decrease (GP-057b, source ar_credit_note): Dr CUSTOMER_PREPAYMENTS coded |Δ| (tax −δ) /
  *    Dr GST collected δ / Cr CUSTOMER_PREPAYMENTS uncoded |Δ| / Cr GST_ATTRIBUTED_UNBILLED δ,
  *    with adjustment-note particulars also when δ is within $75 (s 29-80).
- *    Every contract line carries the contract's dimension value.
+ *    When δ is 0.00 only the two CUSTOMER_PREPAYMENTS lines post (GP-060b). Every contract line
+ *    carries the contract's dimension value; every line has a "Contract variation: …" memo.
  *  - accruals with nothing attributed, or the cash basis — no journal (nothing was reported on the
  *    contract price); only the known total changes.
  * The contract's known net and attributed GST then include the variation (singleSupplyContract),
@@ -23,7 +26,8 @@
  * Refused with nothing written: a contract that is not open (CONTRACT_NOT_OPEN); a varied total,
  * GST included, below the cash received (BELOW_CASH_RECEIVED); no change, a varied net ≤ 0 or not
  * whole cents, a reason not 1–500 characters, a date that is not a calendar date or is before the
- * contract, its last receipt or its last variation, a tax code not in force (INVALID_SINGLE_SUPPLY);
+ * contract, a date before the attribution of an attributed contract (DL-1360: the attribution does
+ * not include it), a tax code not in force (INVALID_SINGLE_SUPPLY);
  * a basis in force that differs from the contract's (BASIS_CHANGED). The same idempotency key
  * returns the same variation. Serialised with every other contract document on the contract lock.
  */
@@ -39,6 +43,7 @@ import {
   singleSupplyContract,
   type SingleSupplyErrorCode,
 } from './single-supply.ts';
+import { changeGst } from './single-supply-change-gst.ts';
 import type { FinalInvoiceAdjustmentNote } from './single-supply-final.ts';
 
 type Trx = Transaction<Database>;
@@ -125,18 +130,19 @@ export async function recordSingleSupplyVariation(
     fail('INVALID_SINGLE_SUPPLY', 'the reason for the variation is 1–500 characters');
   }
   if (!isDate(c.variationDate)) fail('INVALID_SINGLE_SUPPLY', 'variation date is YYYY-MM-DD');
-  const lastReceipt = (
-    await sql<{ d: string | null }>`
-      SELECT to_char(max(receipt_date), 'YYYY-MM-DD') AS d FROM app.single_supply_receipt
-       WHERE company_id = ${companyId}::uuid AND contract_id = ${contractId}::uuid`.execute(trx)
-  ).rows[0]?.d;
-  const after = [k.contractDate, lastReceipt ?? '', k.lastVariationDate ?? ''].reduce((a, b) =>
-    b > a ? b : a,
-  );
-  if (c.variationDate < after) {
+  if (c.variationDate < k.contractDate) {
     fail(
       'INVALID_SINGLE_SUPPLY',
-      `the variation is dated on or after the contract (${k.contractDate}), its last receipt (${String(lastReceipt)}) and its last variation (${String(k.lastVariationDate)})`,
+      `the variation is dated on or after the contract (${k.contractDate})`,
+    );
+  }
+  const attributed = k.gstBasis === 'accrual' && k.attributedTax !== null;
+  // DL-1360: the attribution in force excludes a price agreed before it, so a variation dated
+  // before the attribution date is refused (reverse the attributing receipt first, T-0231).
+  if (attributed && k.attributionDate && c.variationDate < k.attributionDate) {
+    fail(
+      'INVALID_SINGLE_SUPPLY',
+      `the variation is dated before the GST attribution of ${k.reference} on ${k.attributionDate}; the attribution does not include it — reverse the attributing receipt, record the variation, then the receipt again`,
     );
   }
   const variedNet = new Decimal(c.variedNet);
@@ -172,22 +178,28 @@ export async function recordSingleSupplyVariation(
       .where('id', '=', companyId)
       .executeTakeFirstOrThrow()
   ).tax_rounding;
+  const rate = new Decimal(code.rate).toString();
   const gstOn = (amount: Decimal) =>
     new Decimal(
-      computeTax({
-        pricing: 'exclusive',
-        rounding,
-        lines: [{ amount: amount.toString(), rate: new Decimal(code.rate).toString() }],
-      }).tax,
+      computeTax({ pricing: 'exclusive', rounding, lines: [{ amount: amount.toString(), rate }] })
+        .tax,
     );
-  const attributed = k.gstBasis === 'accrual' && k.attributedTax !== null;
-  const deltaTaxAbs = gstOn(delta.abs());
-  // The varied total GST included: fixed GST ± the change's GST once attributed, else the GST on
-  // the varied total by the company rule (what the first receipt or the final invoice will use).
+  // DL-1361 (GP-060): the change's GST is the corrected GST on the varied total minus the GST
+  // attributed so far, so the contract's GST is always the GST on its current total.
+  const signedTax = attributed
+    ? changeGst({
+        rounding,
+        rate,
+        variedNet,
+        attributedTax: new Decimal(k.attributedTax ?? '0'),
+        delta,
+      })
+    : new Decimal(0);
+  const deltaTaxAbs = signedTax.abs();
+  // The varied total GST included: fixed GST plus the change's GST once attributed, else the GST
+  // on the varied total by the company rule (what the first receipt or the final invoice will use).
   const variedGross = attributed
-    ? variedNet
-        .plus(k.attributedTax ?? '0')
-        .plus(delta.isNegative() ? deltaTaxAbs.neg() : deltaTaxAbs)
+    ? variedNet.plus(k.attributedTax ?? '0').plus(signedTax)
     : variedNet.plus(gstOn(variedNet));
   if (variedGross.lt(k.receivedGross)) {
     fail(
@@ -199,7 +211,7 @@ export async function recordSingleSupplyVariation(
   let entryId: string | null = null;
   let changeTax = new Decimal(0);
   if (attributed) {
-    changeTax = delta.isNegative() ? deltaTaxAbs.neg() : deltaTaxAbs;
+    changeTax = signedTax;
     const onContract = { partyId: k.partyId, dimensions: [k.dimensionValueId] };
     const prepay = { role: 'CUSTOMER_PREPAYMENTS' };
     const unbilled = { role: 'GST_ATTRIBUTED_UNBILLED' };
@@ -215,19 +227,52 @@ export async function recordSingleSupplyVariation(
     const gstCoded = adj ? { taxCodeId: adj } : {};
     const withTax = (line: PostingLineInput): PostingLineInput[] =>
       deltaTaxAbs.isZero() ? [] : [line];
+    // DL-1362: every line names the contract variation, so journal lists never read it as a
+    // prepayment (the increase's source type is ar_prepayment).
+    const memo = (what: string) => ({ memo: `Contract variation: ${what}` });
     const increase = delta.gt(0);
     const lines: PostingLineInput[] = increase
       ? [
-          { account: prepay, debit: net, ...onContract },
-          ...withTax({ account: unbilled, debit: tax, ...onContract }),
-          { account: prepay, credit: net, ...coded },
-          ...withTax({ account: gst, credit: tax, ...gstCoded }),
+          {
+            account: prepay,
+            debit: net,
+            ...onContract,
+            ...memo('varied consideration not yet received'),
+          },
+          ...withTax({
+            account: unbilled,
+            debit: tax,
+            ...onContract,
+            ...memo('GST attributed, not yet received'),
+          }),
+          { account: prepay, credit: net, ...coded, ...memo('price increase attributed') },
+          ...withTax({
+            account: gst,
+            credit: tax,
+            ...gstCoded,
+            ...memo('GST on the price increase'),
+          }),
         ]
       : [
-          { account: prepay, debit: net, ...coded },
-          ...withTax({ account: gst, debit: tax, ...gstCoded }),
-          { account: prepay, credit: net, ...onContract },
-          ...withTax({ account: unbilled, credit: tax, ...onContract }),
+          { account: prepay, debit: net, ...coded, ...memo('price reduction') },
+          ...withTax({
+            account: gst,
+            debit: tax,
+            ...gstCoded,
+            ...memo('GST on the price reduction'),
+          }),
+          {
+            account: prepay,
+            credit: net,
+            ...onContract,
+            ...memo('consideration never to be received'),
+          },
+          ...withTax({
+            account: unbilled,
+            credit: tax,
+            ...onContract,
+            ...memo('attributed GST no longer to be received'),
+          }),
         ];
     const posted = await post(
       trx,

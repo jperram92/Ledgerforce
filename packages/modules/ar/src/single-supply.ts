@@ -26,7 +26,8 @@
  * Refused with nothing written: no known total (use `unknown_total` prepayments); a tax code
  * that is not taxable; no GST basis in force; a second tax code; receipts above the contract
  * total; a basis in force on the receipt date that differs from the contract's (R8); a contract
- * that is not open; a receipt dated before the contract's last variation. The deposit-invoice
+ * that is not open; a first, GST-attributing receipt dated before a variation that posted nothing
+ * (DL-1360, superseding DL-1153's wider ordering refusal). The deposit-invoice
  * refusal (R9) and the s 29-70 tax invoice are T-0206. Receipts are limited by the varied total
  * (contract variations, T-0232, ADR-0125: knownNet and attributedTax include them).
  */
@@ -373,11 +374,21 @@ export async function recordSingleSupplyReceipt(
     fail('INVALID_SINGLE_SUPPLY', 'the amount must be > 0 with ≤ 2 decimals');
   }
   if (!DATE_RE.test(c.receiptDate)) fail('INVALID_SINGLE_SUPPLY', 'receipt date is YYYY-MM-DD');
-  if (k.lastVariationDate && c.receiptDate < k.lastVariationDate) {
-    fail(
-      'INVALID_SINGLE_SUPPLY',
-      `the receipt is dated on or after the last variation of ${k.reference} (${k.lastVariationDate})`,
-    );
+  if (k.gstBasis === 'accrual' && k.attributedTax === null) {
+    // DL-1360: this receipt attributes the GST on the current (varied) total, so it may not be
+    // dated before a variation that posted nothing (the price it attributes was agreed later).
+    const unposted = (
+      await sql<{ d: string | null }>`
+        SELECT to_char(max(variation_date), 'YYYY-MM-DD') AS d FROM app.single_supply_variation
+         WHERE company_id = ${companyId}::uuid AND contract_id = ${k.contractId}::uuid
+           AND entry_id IS NULL`.execute(trx)
+    ).rows[0]?.d;
+    if (unposted && c.receiptDate < unposted) {
+      fail(
+        'INVALID_SINGLE_SUPPLY',
+        `this first receipt attributes the GST on ${k.reference}'s total including the variation agreed on ${unposted}; date it on or after that variation`,
+      );
+    }
   }
   const code = await taxCodeOn(trx, companyId, c.receiptDate, { id: k.taxCodeId });
   if (!code)

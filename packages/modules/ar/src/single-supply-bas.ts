@@ -16,12 +16,16 @@
  *   `error_correction` (reversed after the receipt's BAS period).
  * - `basisFlags`: contracts open at the period end whose recorded basis differs from the period's
  *   (flagged, not refused: RQ-0171 refuses only the contract's own documents).
+ * - `variations`: every contract variation dated in the period (T-0292, DL-1362, GP-057/GP-060),
+ *   posted or not, with the previous and varied net, the change, its GST and whether
+ *   adjustment-note particulars apply (a posted decrease), so the preparer sees why G1/1A moved.
  *
  * Every query filters on the company and runs under RLS (tenant isolation).
  */
 import type { Database } from '@ledgerforce/db';
 import { Money } from '@ledgerforce/shared/money';
 import { prepareBas, type GstBasis, type PrepareBas, type PreparedBas } from '@ledgerforce/tax';
+import { Decimal } from 'decimal.js';
 import { sql, type Transaction } from 'kysely';
 
 type Trx = Transaction<Database>;
@@ -79,11 +83,31 @@ export interface BasisFlag {
   readonly periodBasis: GstBasis;
 }
 
+export interface VariationInPeriod {
+  readonly variationId: string;
+  readonly contractId: string;
+  readonly reference: string;
+  readonly partyId: string;
+  readonly variationDate: string;
+  readonly previousNet: string;
+  readonly variedNet: string;
+  /** Signed: + increase, − decrease. */
+  readonly changeNet: string;
+  /** Signed GST posted for the change; 0 when nothing is posted. */
+  readonly changeTax: string;
+  /** The GP-057a/b or GP-060 entry; null when the variation posted nothing. */
+  readonly entryId: string | null;
+  readonly reason: string;
+  /** A posted decrease: adjustment-note particulars apply (also within $75). */
+  readonly adjustmentNote: boolean;
+}
+
 export interface SingleSupplyBasPreparation extends PreparedBas {
   readonly prepayments: readonly ContributingPrepayment[];
   readonly agedUnbilled: readonly AgedUnbilled[];
   readonly errorCorrections: readonly ErrorCorrection[];
   readonly basisFlags: readonly BasisFlag[];
+  readonly variations: readonly VariationInPeriod[];
 }
 
 const numeric = (v: string) => Money.of(v, 'AUD').toNumericString();
@@ -251,5 +275,41 @@ export async function prepareSingleSupplyBas(
     periodBasis: bas.basis,
   }));
 
-  return { ...bas, prepayments, agedUnbilled, errorCorrections, basisFlags };
+  const variations = (
+    await sql<{
+      id: string;
+      contract_id: string;
+      reference: string;
+      party_id: string;
+      variation_date: string;
+      varied_net: string;
+      change_net: string;
+      change_tax: string;
+      entry_id: string | null;
+      reason: string;
+    }>`
+      SELECT w.id::text, w.contract_id::text, c.reference, c.party_id::text,
+             to_char(w.variation_date, 'YYYY-MM-DD') AS variation_date, w.varied_net::text,
+             w.change_net::text, w.change_tax::text, w.entry_id::text, w.reason
+        FROM app.single_supply_variation w
+        JOIN app.single_supply_contract c ON c.tenant_id = w.tenant_id AND c.id = w.contract_id
+       WHERE w.company_id = ${companyId}::uuid
+         AND w.variation_date BETWEEN ${from}::date AND ${to}::date
+       ORDER BY w.variation_date, w.created_at, w.id`.execute(trx)
+  ).rows.map((r): VariationInPeriod => ({
+    variationId: r.id,
+    contractId: r.contract_id,
+    reference: r.reference,
+    partyId: r.party_id,
+    variationDate: r.variation_date,
+    previousNet: numeric(new Decimal(r.varied_net).minus(r.change_net).toString()),
+    variedNet: numeric(r.varied_net),
+    changeNet: numeric(r.change_net),
+    changeTax: numeric(r.change_tax),
+    entryId: r.entry_id,
+    reason: r.reason,
+    adjustmentNote: r.entry_id !== null && new Decimal(r.change_net).isNegative(),
+  }));
+
+  return { ...bas, prepayments, agedUnbilled, errorCorrections, basisFlags, variations };
 }
