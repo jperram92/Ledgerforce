@@ -1,0 +1,114 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae08c9a2d700a8792
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40131
+ ❯ |db| packages/modules/tax/src/credit-note-bas-settings.db.test.ts (5 tests | 5 failed) 1187ms
+     × SS-PLAT-304 ato_adjustment on the cash basis is refused, named or carried forward; net on cash is fine [T-0298] 9ms
+     × SS-PLAT-304 a change must start a BAS period of the row frequency; keeping the value never needs to [T-0298] 2ms
+     × SS-PLAT-304 the value before the first row is net, and correcting a month compares with the month before it [T-0298] 2ms
+     × SS-PLAT-304 a save may not make the next later row a mid-period change [T-0298] 2ms
+     × SS-PLAT-304 malformed requests are INVALID_TAX_SETTINGS and the check writes nothing [T-0298] 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/tax/src/credit-note-bas-settings.db.test.ts > SS-PLAT-304: credit_note_bas changes are accruals-only and start a BAS period > SS-PLAT-304 ato_adjustment on the cash basis is refused, named or carried forward; net on cash is fine [T-0298]
+AssertionError: expected undefined to be 'CREDIT_NOTE_BAS_NEEDS_ACCRUALS' // Object.is equality
+
+- Expected:
+"CREDIT_NOTE_BAS_NEEDS_ACCRUALS"
+
++ Received:
+undefined
+
+ ❯ packages/modules/tax/src/credit-note-bas-settings.db.test.ts:60:24
+     58|       }),
+     59|     );
+     60|     expect(named.code).toBe('CREDIT_NOTE_BAS_NEEDS_ACCRUALS');
+       |                        ^
+     61|     expect(named.message).toMatch(/accruals basis/);
+     62|     // Omitted: ato_adjustment in force on 2027-04-01 would be carried…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |db| packages/modules/tax/src/credit-note-bas-settings.db.test.ts > SS-PLAT-304: credit_note_bas changes are accruals-only and start a BAS period > SS-PLAT-304 a change must start a BAS period of the row frequency; keeping the value never needs to [T-0298]
+AssertionError: expected undefined to be 'CREDIT_NOTE_BAS_NOT_PERIOD_START' // Object.is equality
+
+- Expected:
+"CREDIT_NOTE_BAS_NOT_PERIOD_START"
+
++ Received:
+undefined
+
+ ❯ packages/modules/tax/src/credit-note-bas-settings.db.test.ts:89:29
+     87|       }),
+     88|     );
+     89|     expect(midQuarter.code).toBe('CREDIT_NOTE_BAS_NOT_PERIOD_START');
+       |                             ^
+     90|     expect(midQuarter.message).toMatch(/2027-04-01/);
+     91|     // Quarter start: accepted.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |db| packages/modules/tax/src/credit-note-bas-settings.db.test.ts > SS-PLAT-304: credit_note_bas changes are accruals-only and start a BAS period > SS-PLAT-304 the value before the first row is net, and correcting a month compares with the month before it [T-0298]
+AssertionError: expected undefined to be 'CREDIT_NOTE_BAS_NOT_PERIOD_START' // Object.is equality
+
+- Expected:
+"CREDIT_NOTE_BAS_NOT_PERIOD_START"
+
++ Received:
+undefined
+
+ ❯ packages/modules/tax/src/credit-note-bas-settings.db.test.ts:157:24
+    155|       ),
+    156|     );
+    157|     expect(fresh.code).toBe('CREDIT_NOTE_BAS_NOT_PERIOD_START');
+       |                        ^
+    158|     expect(fresh.message).toMatch(/2026-10-01/);
+    159|     // Correcting the 2027-01-01 row to monthly keeps a change at a pe…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |db| packages/modules/tax/src/credit-note-bas-settings.db.test.ts > SS-PLAT-304: credit_note_bas changes are accruals-only and start a BAS period > SS-PLAT-304 a save may not make the next later row a mid-period change [T-0298]
+AssertionError: expected undefined to be 'accepted' // Object.is equality
+
+- Expected:
+"accepted"
+
++ Received:
+undefined
+
+ ❯ packages/modules/tax/src/credit-note-bas-settings.db.test.ts:188:7
+    186|         )
+    187|       ).code,
+    188|     ).toBe('accepted');
+       |       ^
+    189|     // other: net quarterly from 2026-07-01, then a net row on 2026-11…
+    190|     await save({ effectiveFrom: '2026-07-01', gstBasis: 'accrual', bas…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |db| packages/modules/tax/src/credit-note-bas-settings.db.test.ts > SS-PLAT-304: credit_note_bas changes are accruals-only and start a BAS period > SS-PLAT-304 malformed requests are INVALID_TAX_SETTINGS and the check writes nothing [T-0298]
+AssertionError: expected undefined to be 'INVALID_TAX_SETTINGS' // Object.is equality
+
+- Expected:
+"INVALID_TAX_SETTINGS"
+
++ Received:
+undefined
+
+ ❯ packages/modules/tax/src/credit-note-bas-settings.db.test.ts:228:7
+    226|         )
+    227|       ).code,
+    228|     ).toBe('INVALID_TAX_SETTINGS');
+       |       ^
+    229|     expect(
+    230|       (
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  00:02:20
+   Duration  2.91s (transform 359ms, setup 0ms, import 631ms, tests 1.19s, environment 0ms)
+
