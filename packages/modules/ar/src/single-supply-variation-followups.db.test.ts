@@ -299,18 +299,27 @@ describe('SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360)', 
     });
   });
 
-  it('SS-PLAT-300 a variation dated before an earlier-recorded variation is accepted; each posts its own difference (decrease with adjustment-note particulars) [T-0292]', async () => {
+  // SS-PLAT-315 supersedes SS-PLAT-300's "variation before an earlier-recorded variation is
+  // accepted" (accounting review of T-0292 B1, DL-1406): the varied net is absolute, so a
+  // back-dated variation would rebase on a later-dated price.
+  it('SS-PLAT-315 a variation dated before the last variation is refused with nothing written; on or after it each posts its own difference (decrease with adjustment-note particulars) [T-0292]', async () => {
     const c = await contract('2026-07-01', [['2026-07-02', '3300.00']]);
     await vary(c.contractId, 'ord-2a', '2026-07-12', '10500.00');
-    const d = await vary(c.contractId, 'ord-2b', '2026-07-06', '10400.00');
+    const before = await counts();
+    expect(await refusal(vary(c.contractId, 'ord-2b', '2026-07-06', '10400.00'))).toMatchObject({
+      code: 'INVALID_SINGLE_SUPPLY',
+      message: expect.stringMatching(/last variation.*2026-07-12/),
+    });
+    expect(await counts()).toEqual(before);
+    const d = await vary(c.contractId, 'ord-2c', '2026-07-14', '10400.00');
     expect(d).toMatchObject({
-      variationDate: '2026-07-06',
+      variationDate: '2026-07-14',
       previousNet: '10500.0000',
       changeNet: '-100.0000',
       changeTax: '-10.0000',
       adjustmentNote: { decreaseTax: '10.0000', withinThreshold: true },
     });
-    expect(await entryDate(d.entryId ?? '')).toBe('2026-07-06');
+    expect(await entryDate(d.entryId ?? '')).toBe('2026-07-14');
     expect(await contractOf(c.contractId)).toMatchObject({ attributedTax: '1040.0000' });
   });
 
@@ -327,12 +336,24 @@ describe('SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360)', 
     });
   });
 
-  it('SS-PLAT-300 a final invoice dated before a variation is accepted at the varied price and clears the contract [T-0292]', async () => {
+  // SS-PLAT-315 supersedes SS-PLAT-300's "final invoice dated before a variation is accepted"
+  // (review B2, DL-1406): the invoice would carry a price not agreed on its date.
+  it('SS-PLAT-315 a final invoice dated before the last variation is refused with nothing written; on the variation date it is accepted at the varied price and clears the contract [T-0292]', async () => {
     const c = await contract('2026-08-01', [['2026-08-02', '3300.00']]);
     await vary(c.contractId, 'ord-4', '2026-08-28', '10450.00');
+    const before = await counts();
+    expect(
+      await refusal(
+        finalise(c.contractId, { key: 'ord-4-early', date: '2026-08-20', amount: '10450.00' }),
+      ),
+    ).toMatchObject({
+      code: 'INVALID_SINGLE_SUPPLY',
+      message: expect.stringMatching(/last variation.*2026-08-28/),
+    });
+    expect(await counts()).toEqual(before);
     const inv = await finalise(c.contractId, {
       key: 'ord-4-fin',
-      date: '2026-08-20',
+      date: '2026-08-28',
       amount: '10450.00',
     });
     expect(inv).toMatchObject({
@@ -345,11 +366,19 @@ describe('SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360)', 
     expect(await contractBalance('GST_ATTRIBUTED_UNBILLED', c.contractId)).toBe('0.0000');
   });
 
-  it('SS-PLAT-300 a cancellation dated before a variation is accepted (GP-044a with the varied N and T) and clears the contract [T-0292]', async () => {
+  // SS-PLAT-315 supersedes SS-PLAT-300's "cancellation dated before a variation is accepted"
+  // (review B3, DL-1406): it would remove a later-agreed GST in an earlier period.
+  it('SS-PLAT-315 a cancellation dated before the last variation is refused with nothing written; on the variation date it posts GP-044a with the varied N and T [T-0292]', async () => {
     const c = await contract('2026-08-01', [['2026-08-03', '3300.00']]);
     await vary(c.contractId, 'ord-5', '2026-08-15', '10500.00');
-    const x = await cancel(c.contractId, 'ord-5-cancel', '2026-08-10');
-    expect(await entryDate(x.entryId ?? '')).toBe('2026-08-10');
+    const before = await counts();
+    expect(await refusal(cancel(c.contractId, 'ord-5-early', '2026-08-10'))).toMatchObject({
+      code: 'INVALID_SINGLE_SUPPLY',
+      message: expect.stringMatching(/last variation.*2026-08-15/),
+    });
+    expect(await counts()).toEqual(before);
+    const x = await cancel(c.contractId, 'ord-5-cancel', '2026-08-15');
+    expect(await entryDate(x.entryId ?? '')).toBe('2026-08-15');
     expect(x.adjustmentNote).toMatchObject({ decreaseNet: '10500.0000', decreaseTax: '1050.0000' });
     expect(await contractBalance('CUSTOMER_PREPAYMENTS', c.contractId)).toBe('0.0000');
     expect(await contractBalance('GST_ATTRIBUTED_UNBILLED', c.contractId)).toBe('0.0000');
@@ -393,6 +422,12 @@ describe('SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360)', 
       code: 'INVALID_SINGLE_SUPPLY',
       message: expect.stringMatching(/attribut.*2026-09-15/),
     });
+    // Review M1 (DL-1407): the message names the remedy's dead ends.
+    const m = (await refusal(vary(c.contractId, 'haz-2-early', '2026-09-10', '10500.00'))).message;
+    expect(m).toMatch(/last in, first out/);
+    expect(m).toMatch(/PERIOD_LOCKED/);
+    expect(m).toMatch(/VARIATION_AFTER_ATTRIBUTION/);
+    expect(m).toMatch(/T-0351/);
     expect(await counts()).toEqual(before);
     const v = await vary(c.contractId, 'haz-2-ok', '2026-09-15', '10500.00');
     expect(v).toMatchObject({ changeTax: '50.0000' });
@@ -517,7 +552,7 @@ describe('SS-PLAT-302: variations in BAS preparation, journal lists and locked p
       jul
         .filter((v) => v.changeTax.startsWith('-'))
         .map((v) => [v.variationDate, v.adjustmentNote]),
-    ).toEqual([['2026-07-06', true]]);
+    ).toEqual([['2026-07-14', true]]);
   });
 
   it('SS-PLAT-302 every line of a variation entry carries a "Contract variation" memo that GL detail shows [T-0292]', async () => {
@@ -540,7 +575,7 @@ describe('SS-PLAT-302: variations in BAS preparation, journal lists and locked p
       'Contract variation: price increase attributed',
       'Contract variation: GST on the price increase',
     ]);
-    expect(await memos(dec?.entryId ?? '', '2026-07-06')).toEqual([
+    expect(await memos(dec?.entryId ?? '', '2026-07-14')).toEqual([
       'Contract variation: price reduction',
       'Contract variation: GST on the price reduction',
       'Contract variation: consideration never to be received',

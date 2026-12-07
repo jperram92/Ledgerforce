@@ -26,13 +26,20 @@
  * Refused with nothing written: a contract that is not open (CONTRACT_NOT_OPEN); a varied total,
  * GST included, below the cash received (BELOW_CASH_RECEIVED); no change, a varied net ≤ 0 or not
  * whole cents, a reason not 1–500 characters, a date that is not a calendar date or is before the
- * contract, a date before the attribution of an attributed contract (DL-1360: the attribution does
- * not include it), a tax code not in force (INVALID_SINGLE_SUPPLY);
+ * contract or before its last variation (DL-1406), a date before the attribution of an attributed
+ * contract (DL-1360, DL-1407: the attribution does not include it), a tax code not in force
+ * (INVALID_SINGLE_SUPPLY); a change that cannot correct a drifted attributed GST (GST_DRIFT,
+ * DL-1409);
  * a basis in force that differs from the contract's (BASIS_CHANGED). The same idempotency key
  * returns the same variation. Serialised with every other contract document on the contract lock.
  */
 import type { Database } from '@ledgerforce/db';
-import { post, type PostingLineInput, type PostOptions } from '@ledgerforce/ledger';
+import {
+  post,
+  resolvePostingDate,
+  type PostingLineInput,
+  type PostOptions,
+} from '@ledgerforce/ledger';
 import { Money } from '@ledgerforce/shared/money';
 import { computeTax, taxSettingsOf } from '@ledgerforce/tax';
 import { Decimal } from 'decimal.js';
@@ -48,7 +55,7 @@ import type { FinalInvoiceAdjustmentNote } from './single-supply-final.ts';
 
 type Trx = Transaction<Database>;
 
-export type VariationErrorCode = SingleSupplyErrorCode | 'BELOW_CASH_RECEIVED';
+export type VariationErrorCode = SingleSupplyErrorCode | 'BELOW_CASH_RECEIVED' | 'GST_DRIFT';
 
 const fail = (code: VariationErrorCode, message: string): never => {
   throw new SingleSupplyError(code as SingleSupplyErrorCode, message);
@@ -136,13 +143,22 @@ export async function recordSingleSupplyVariation(
       `the variation is dated on or after the contract (${k.contractDate})`,
     );
   }
+  // DL-1406 (review of T-0292 B1): the varied net is absolute, so a variation dated before the
+  // last one would rebase on a price agreed later; every document's figures are the contract's
+  // figures as at its own date.
+  if (k.lastVariationDate && c.variationDate < k.lastVariationDate) {
+    fail(
+      'INVALID_SINGLE_SUPPLY',
+      `the variation is dated on or after the last variation of ${k.reference} (${k.lastVariationDate})`,
+    );
+  }
   const attributed = k.gstBasis === 'accrual' && k.attributedTax !== null;
-  // DL-1360: the attribution in force excludes a price agreed before it, so a variation dated
-  // before the attribution date is refused (reverse the attributing receipt first, T-0231).
+  // DL-1360/DL-1407: the attribution in force excludes a price agreed before it, so a variation
+  // dated before the attribution date is refused; the message names the remedy and its dead ends.
   if (attributed && k.attributionDate && c.variationDate < k.attributionDate) {
     fail(
       'INVALID_SINGLE_SUPPLY',
-      `the variation is dated before the GST attribution of ${k.reference} on ${k.attributionDate}; the attribution does not include it — reverse the attributing receipt, record the variation, then the receipt again`,
+      `the variation is dated before the GST attribution of ${k.reference} on ${k.attributionDate}; the attribution does not include it. To record it on its date, reverse the contract's receipts back to the attributing one (last in, first out), record the variation, then record the receipts again. That is not possible when the attribution's period is locked (PERIOD_LOCKED) or a variation has been posted since (VARIATION_AFTER_ATTRIBUTION); posting it as a correction at the attribution date is not built yet (T-0351)`,
     );
   }
   const variedNet = new Decimal(c.variedNet);
@@ -186,7 +202,7 @@ export async function recordSingleSupplyVariation(
     );
   // DL-1361 (GP-060): the change's GST is the corrected GST on the varied total minus the GST
   // attributed so far, so the contract's GST is always the GST on its current total.
-  const signedTax = attributed
+  const change = attributed
     ? changeGst({
         rounding,
         rate,
@@ -194,7 +210,16 @@ export async function recordSingleSupplyVariation(
         attributedTax: new Decimal(k.attributedTax ?? '0'),
         delta,
       })
-    : new Decimal(0);
+    : { tax: new Decimal(0), residue: new Decimal(0) };
+  // DL-1409 (review m1): a residue exists only for an attributed GST that drifted under the
+  // superseded per-change rule; it is refused, never left behind silently.
+  if (!change.residue.isZero()) {
+    fail(
+      'GST_DRIFT',
+      `contract ${k.reference} has GST ${numeric(k.attributedTax ?? '0')} attributed while the GST on ${numeric(variedNet)} is ${numeric(new Decimal(k.attributedTax ?? '0').plus(change.tax).plus(change.residue))}; this variation cannot correct the ${numeric(change.residue)} difference (it runs against the change); record a variation in the other direction first (BAS preparation lists drifted contracts)`,
+    );
+  }
+  const signedTax = change.tax;
   const deltaTaxAbs = signedTax.abs();
   // The varied total GST included: fixed GST plus the change's GST once attributed, else the GST
   // on the varied total by the company rule (what the first receipt or the final invoice will use).
@@ -220,9 +245,18 @@ export async function recordSingleSupplyVariation(
     const tax = numeric(deltaTaxAbs);
     // credit_note_bas (ADR-0124, GP-058d): a change of GST attributed in an earlier BAS period
     // is coded GST-ADJ (base and GST collected lines) under ato_adjustment.
+    // DL-1408 (review M2): the engine may move the entry to the first open date
+    // (post_to_first_open_date_with_note); the coding is decided by the date it posts on.
+    const postingDate = (
+      await resolvePostingDate(trx, {
+        companyId,
+        entryDate: c.variationDate,
+        sourceType: delta.gt(0) ? 'ar_prepayment' : 'ar_credit_note',
+      })
+    ).entryDate;
     const adj = deltaTaxAbs.isZero()
       ? null
-      : await contractAdjustmentCoding(trx, companyId, k, c.variationDate);
+      : await contractAdjustmentCoding(trx, companyId, k, postingDate);
     const coded = { taxCodeId: adj ?? k.taxCodeId, taxAmount: tax, ...onContract };
     const gstCoded = adj ? { taxCodeId: adj } : {};
     const withTax = (line: PostingLineInput): PostingLineInput[] =>

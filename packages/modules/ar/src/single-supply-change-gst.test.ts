@@ -17,7 +17,15 @@ const gst = (variedNet: string, attributedTax: string, delta: string, rounding =
     variedNet: d(variedNet),
     attributedTax: d(attributedTax),
     delta: d(delta),
-  });
+  }).tax;
+const residue = (variedNet: string, attributedTax: string, delta: string) =>
+  changeGst({
+    rounding: 'total_invoice',
+    rate: '0.1',
+    variedNet: d(variedNet),
+    attributedTax: d(attributedTax),
+    delta: d(delta),
+  }).residue;
 const text = (x: Decimal) => Money.of(x, 'XXX').toNumericString();
 
 describe('SS-PLAT-301: change GST = round(rate × varied net) − attributed GST', () => {
@@ -35,11 +43,16 @@ describe('SS-PLAT-301: change GST = round(rate × varied net) − attributed GST
     expect(text(gst('10500.00', '1000.00', '500.00', 'per_line_2dp'))).toBe('50.0000');
   });
 
-  it('SS-PLAT-301 a drifted attributed GST never yields GST against the direction of the change (DL-1361) [T-0292]', () => {
+  it('SS-PLAT-301 a drifted attributed GST never yields GST against the direction of the change (DL-1361); the uncorrected residue is returned, not hidden (DL-1409) [T-0292]', () => {
     // 10,000.10 with 1,000.02 attributed under the old per-change rule; +0.01 → round(1,000.011)
     // = 1,000.01 would be −0.01 for an increase: the change posts 0.00 instead.
     expect(text(gst('10000.11', '1000.02', '0.01'))).toBe('0.0000');
     expect(text(gst('10000.00', '999.99', '-0.10'))).toBe('0.0000');
+    expect(text(residue('10000.11', '1000.02', '0.01'))).toBe('-0.0100');
+    expect(text(residue('10000.00', '999.99', '-0.10'))).toBe('0.0100');
+    expect(text(residue('10000.10', '1000.02', '0'))).toBe('-0.0100');
+    expect(text(residue('10000.09', '1000.02', '-0.01'))).toBe('0.0000');
+    expect(text(residue('10500.00', '1000.00', '500.00'))).toBe('0.0000');
   });
 
   it('SS-PLAT-301 property: after any sequence of changes the attributed GST equals round(10% × final net) and each change GST has the sign of its change [T-0292]', () => {
@@ -63,6 +76,13 @@ describe('SS-PLAT-301: change GST = round(rate × varied net) − attributed GST
               rounding,
             ).times(100);
             expect(g.isZero() || g.isNegative() === delta.isNegative()).toBe(true);
+            expect(
+              residue(
+                varied.div(100).toString(),
+                attributed.div(100).toString(),
+                delta.div(100).toString(),
+              ).isZero(),
+            ).toBe(true);
             attributed = attributed.plus(g);
             net = varied;
             expect(attributed.eq(tenth(net))).toBe(true);
