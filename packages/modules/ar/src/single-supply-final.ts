@@ -35,7 +35,8 @@
  *
  * Refused with nothing written: a final price that differs from the (varied) contract unless the
  * change was agreed on the invoice date (VARIATION_NOT_ON_INVOICE_DATE — a variation agreed earlier
- * is recorded first by recordSingleSupplyVariation); a final invoice below the cash received (BELOW_CASH_RECEIVED, AC-8); a change
+ * is recorded first by recordSingleSupplyVariation); a date before the last variation (DL-1406);
+ * a drifted attributed GST the invoice cannot correct (GST_DRIFT, DL-1414); a final invoice below the cash received (BELOW_CASH_RECEIVED, AC-8); a change
  * larger than the revenue of the account that carries it (CHANGE_EXCEEDS_LINE, GP-045 only); a
  * customer without an active Billing To e-mail (NO_BILLING_TO); a basis in force on the invoice
  * date that differs from the contract's (BASIS_CHANGED); a contract that is not open. The same
@@ -71,7 +72,8 @@ export type FinalInvoiceErrorCode =
   | 'VARIATION_NOT_ON_INVOICE_DATE'
   | 'BELOW_CASH_RECEIVED'
   | 'CHANGE_EXCEEDS_LINE'
-  | 'NO_BILLING_TO';
+  | 'NO_BILLING_TO'
+  | 'GST_DRIFT';
 
 const fail = (code: FinalInvoiceErrorCode, message: string): never => {
   throw new SingleSupplyError(code as SingleSupplyErrorCode, message);
@@ -256,6 +258,14 @@ export async function finaliseSingleSupply(
       `the final invoice is dated on or after the contract (${k.contractDate}) and its last receipt (${String(last)})`,
     );
   }
+  // DL-1406 (review of T-0292 B2): the invoice carries the contract's figures as at its date, so
+  // it may not be dated before the last variation.
+  if (k.lastVariationDate && c.invoiceDate < k.lastVariationDate) {
+    fail(
+      'INVALID_SINGLE_SUPPLY',
+      `the final invoice is dated on or after the last variation of ${k.reference} (${k.lastVariationDate})`,
+    );
+  }
   const recipients = await billingToRecipients(trx, companyId, k.partyId);
 
   const code = (
@@ -312,7 +322,7 @@ export async function finaliseSingleSupply(
   // invoice's GST is the GST on its final price; on the GP-022 paths it is only recorded with the
   // change, as the GST on the change itself (DL-1040).
   const onChange = delta.isZero() ? ZERO : new Decimal(gstOn([delta.abs()]).tax);
-  const deltaTax = attributed
+  const corrected = attributed
     ? changeGst({
         rounding: rounding.tax_rounding,
         rate,
@@ -320,9 +330,16 @@ export async function finaliseSingleSupply(
         attributedTax: new Decimal(k.attributedTax ?? '0'),
         delta,
       })
-    : delta.isNegative()
-      ? onChange.neg()
-      : onChange;
+    : null;
+  // DL-1414 (review m1): the invoice's GST is round(rate × final net); a drifted attributed GST
+  // that the change cannot correct is refused, never invoiced silently.
+  if (corrected && !corrected.residue.isZero()) {
+    fail(
+      'GST_DRIFT',
+      `contract ${k.reference} has GST ${numeric(k.attributedTax ?? '0')} attributed while the GST on the final price ${numeric(finalNet)} is ${numeric(new Decimal(k.attributedTax ?? '0').plus(corrected.tax).plus(corrected.residue))}; record a variation that corrects the ${numeric(corrected.residue)} difference first (BAS preparation lists drifted contracts)`,
+    );
+  }
+  const deltaTax = corrected ? corrected.tax : delta.isNegative() ? onChange.neg() : onChange;
   const deltaTaxAbs = deltaTax.abs();
   let taxTotal: Decimal;
   let lineTaxes: Decimal[];

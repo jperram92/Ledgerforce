@@ -6578,21 +6578,21 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Decision: Supersedes DL-1153 for event ordering only. Refused (INVALID_SINGLE_SUPPLY, nothing written): (1) a first, GST-attributing receipt (accruals, nothing attributed) dated before a variation that posted nothing — it would attribute a price agreed only later; (2) the mirror, a variation dated before the attribution date of a contract whose GST is attributed — the attribution in force excludes a price agreed before it. Everything else is allowed: a variation dated before a later receipt or before an earlier-recorded variation, a later (GP-040b) or cash-basis receipt, the final invoice and the cancellation dated before a variation. Unchanged: a date before the contract, VARIATION_AFTER_ATTRIBUTION, the final invoice on or after the last receipt, and DL-1153's other refusals.
 - Why: T-0232 accounting review finding 1 (DL-1181): refusing every back-dated document forces re-dating (wrong BAS period, broken bank reconciliation). RQ-0222 Q1 shows only the attribution order depends on the variation; the other documents report their own figures in their own periods.
 - Alternatives: keep DL-1153 (rejected: review finding 1); refuse only case (1) (rejected: case (2) reports the variation's GST before any attribution, the same hazard from the other side, and the reversal path T-0231 corrects it); re-date the attribution (rejected: posted entries are immutable).
-- ADR: ADR-0125 (amendment A1) · Status: accepted
+- ADR: ADR-0125 (amendment A1) · Status: accepted · Superseded in part by DL-1406 (a variation, final invoice or cancellation dated before the last variation is refused again)
 
 ### DL-1361 — A variation's GST, and the change GST on the final invoice, is the corrected GST minus the GST already attributed; GP-060 approved
 - Date: 2026-12-07 · By: claude · Task: T-0292 · Category: accounting
 - Decision: For an attributed accruals contract the GST of a variation is δ = round(rate × varied net) − current attributed GST (company rounding rule), and the change line of a final invoice (GP-045b/c) carries round(rate × final net) − attributed GST; after any sequence of variations the GST reported on the contract is round(rate × final net). If a contract's attributed GST drifted under the old per-change rule so that δ would have the opposite sign of the change, δ is 0.00 (the row CHECK keeps the sign; the coded line still posts). Golden GP-060 (two +0.05 variations on 10,000.00: 60a δ 0.01, 60b δ 0.00 as a two-line entry, 60c final invoice with GST 1,000.01) is added and Approved by claude under the standing delegation (DL-0263); it refines the GP-057 Generalisation and the GP-045b/c change GST without changing any Approved table; `golden-approvals.json` cites DL-1361 with every earlier id.
 - Why: T-0232 review finding 2: separately rounded changes drift (+0.05 twice → 1,000.02 vs 1,000.01). GST Act Div 19 (s 19-50/19-55, previous vs corrected GST amount; prior knowledge, unread — RQ-0222 S1/S2) and ADR-0089 R11 ("GST reported on the contract = GST on the final consideration"). GP-057 and GP-045 figures are unchanged (whole-dollar changes).
 - Alternatives: GST on |Δ| per variation (rejected: drifts, breaks R11); recompute and re-post earlier variations (rejected: immutable); refuse a variation on a drifted contract (rejected: blocks the user for a cent of pre-release data).
-- ADR: ADR-0125 (amendment A1) · Status: accepted
+- ADR: ADR-0125 (amendment A1) · Status: accepted · Superseded in part by DL-1414 (the drift fallback: the residue is refused GST_DRIFT and listed, not posted as 0.00 silently)
 
 ### DL-1362 — Variation minors: listed in single-supply BAS preparation, "Contract variation" line memos, locked periods
 - Date: 2026-12-07 · By: claude · Task: T-0292 · Category: accounting
 - Decision: `prepareSingleSupplyBas` returns `variations`: every variation dated in the period with contract, reference, party, date, previous and varied net, change, GST, entry (or null), reason and whether adjustment-note particulars apply. Every line of a variation entry carries a line memo starting "Contract variation" (the entry memo already does), so journal lists (GL detail shows the line memo) never present an increase as a prepayment. A variation that posts is refused PERIOD_LOCKED by the posting engine in a locked period with nothing written; a variation that posts nothing is accepted in a locked period (it changes no reported figure). A ±0.04 change posts its coded line with tax 0.00 and no GST lines.
 - Why: T-0232 review minors (finding 10 and the label, BAS and zero-GST notes; DL-1181); RQ-0222 Q3.
 - Alternatives: a new source type `ar.contract_variation` for the label (rejected again: engine and period-matrix change, DL-1154); refuse every variation dated in a locked period (rejected: a variation without a journal reports nothing).
-- ADR: none · Status: accepted
+- ADR: none · Status: accepted · Superseded in part by DL-1408 (BAS preparation lists a posted variation by its entry date)
 
 ### DL-1363 — The variation table is migration 0092, not 0093
 - Date: 2026-12-07 · By: claude · Task: T-0292 · Category: process
@@ -6648,4 +6648,39 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Decision: The comment in restore-drill.db.test.ts now says 11-31 bytes; a 5-10 byte prefix (archive format metadata, no tenant data) is an accepted gap, as DL-1396 and backup-leak.ts already state. Comment only.
 - Why: review LOW 1: the comment overstated coverage.
 - Alternatives: a shorter needle (rejected: bytes 0-4 are base64 letters and would match the header by chance).
+- ADR: none · Status: accepted
+
+### DL-1406 — Restore three ordering refusals that DL-1360 removed (supersedes DL-1360 in part)
+- Date: 2026-12-07 · By: claude · Task: T-0292 · Category: accounting
+- Decision: Refused again with nothing written (INVALID_SINGLE_SUPPLY): a variation dated before the contract's last variation; a final invoice dated before the last variation; a cancellation dated before the last variation. Every document's figures are the contract's figures as at its own date. Still allowed (DL-1360 stands for them): a variation dated after the attribution but before a later GP-040b receipt, and a non-attributing (GP-040b or cash-basis) receipt dated before a variation. SS-PLAT-300's acceptance of ord-2/ord-4/ord-5 is superseded by SS-PLAT-315.
+- Why: accounting review 1 of T-0292 (`.agent/evidence/T-0292/accounting-review-1.md`) B1–B3: the varied net is absolute, so a back-dated variation rebases on a later-agreed price and the final price depends on recording order; a final invoice or cancellation dated before a variation consumes N and T including a later-agreed price, misstating the BAS period and the adjustment amount (July 1A −50 instead of −1,000 in the review's example). RQ-0222 addendum A.
+- Alternatives: signed-Δ input with the previous net as at the date (rejected for now: needs re-basing rules and its own RQ); keep DL-1360 (rejected: blockers).
+- ADR: ADR-0125 (amendment A2) · Status: accepted
+
+### DL-1407 — Variation before the attribution: refusal kept, its message names the dead ends; correction at the attribution date carded (T-0351)
+- Date: 2026-12-07 · By: claude · Task: T-0292 · Category: accounting
+- Decision: The DL-1360 case-2 refusal stays. Its message now says how to record the variation on its date (reverse the contract's receipts back to the attributing one, last in, first out; record the variation; record the receipts again) and when that is impossible (the attribution's period is locked: PERIOD_LOCKED; a variation was posted since: VARIATION_AFTER_ATTRIBUTION), and names T-0351. T-0351 researches posting the GP-057a/b lines dated at the attribution date as a correction of the attribution (an error, not an adjustment; ATO correcting-GST-errors limits unread) with a new golden.
+- Why: review M1: the stated remedy has dead ends; posting δ at the variation date would report GST before the supply's GST was attributed.
+- Alternatives: allow and post at the variation date (rejected: wrong period); build the correction now (rejected: needs research and a golden).
+- ADR: ADR-0125 (amendment A2) · Status: accepted
+
+### DL-1408 — Variations under the post-to-first-open lock policy: coding and BAS preparation follow the entry's date (supersedes DL-1362 in part)
+- Date: 2026-12-07 · By: claude · Task: T-0292 · Category: accounting
+- Decision: `recordSingleSupplyVariation` resolves the posting date with the tenant lock-date policy (`resolvePostingDate`) before choosing the GST-ADJ coding (`contractAdjustmentCoding` with that date). BAS preparation lists a posted variation in the period of its entry's date (an unposted one by its variation date) and returns `entryDate` and `movedFrom` (the variation date when the entry moved). The variation row keeps the agreement date (the document date).
+- Why: review M2: under `post_to_first_open_date_with_note` the entry, BAS preparation and the coding used different dates.
+- Alternatives: refuse variations in locked periods under every policy (rejected: the tenant chose the redirect policy for all documents; s 29-20(1) period-of-awareness reporting of a late-recorded variation in the first open period is defensible).
+- ADR: ADR-0125 (amendment A2) · Status: accepted
+
+### DL-1414 — A drifted attributed GST is refused GST_DRIFT and listed in BAS preparation, not corrected silently (supersedes DL-1361 in part)
+- Date: 2026-12-07 · By: claude · Task: T-0292 · Category: accounting
+- Decision: `changeGst` returns `{ tax, residue }` (residue = corrected GST − attributed GST − δ). A variation or a final invoice with a non-zero residue is refused GST_DRIFT with nothing written; the message names the amounts and the remedy (a variation in the direction that corrects it). BAS preparation lists open accruals contracts whose attributed GST differs from round(rate × known net) (`gstDrift`). No automatic true-up line on the final invoice.
+- Why: review m1 (the 0.00 fallback was silent). The alternative the review offers is chosen because a residue cannot arise in current data: rounding is monotone, a contract keeps one tax-code row (a rate change is a new row and id; lf_app cannot UPDATE `rate`, migration 0032), so drift comes only from variations written before T-0292 (pre-release; no release or tenant data exists, phase gates are the owner's). Refusing makes any such contract visible and blocks a misstated invoice; a GST-only true-up line would be a new posting shape needing its own golden for a case that cannot occur. Proved by SS-PLAT-317 (legacy variation simulated through the posting engine).
+- Alternatives: post the residue as a correction line on the final invoice (rejected: new golden for unreachable data); keep the silent 0.00 (rejected: review m1).
+- ADR: ADR-0125 (amendment A2) · Status: accepted
+
+### DL-1415 — T-0292's drift decision renumbered DL-1409 → DL-1414 at merge
+- Date: 2026-12-07 · By: claude · Task: T-0292 · Category: process
+- Decision: T-0292's review-fix branch and the lead both used DL-1409 (drift refusal vs the T-0320 PEM sentinel). The PEM entry, merged first, keeps DL-1409; T-0292's entry and every reference to it in its code comments, tests, RQ-0222, ADR-0125, the card and the register are now DL-1414.
+- Why: decision ids must be unique.
+- Alternatives: none.
 - ADR: none · Status: accepted

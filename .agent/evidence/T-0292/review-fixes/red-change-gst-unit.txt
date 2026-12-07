@@ -1,0 +1,94 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98cf70a27119ab7e
+
+ ❯ |unit| packages/modules/ar/src/single-supply-change-gst.test.ts (4 tests | 4 failed) 65ms
+     × SS-PLAT-301 two +0.05 variations on 10,000.00 give 0.01 then 0.00 (GP-060 60a/60b), final GST 1,000.01 [T-0292] 7ms
+     × SS-PLAT-301 a ±0.04 change on 10,000.00 has GST 0.00; GP-057 and GP-045b/c figures are unchanged [T-0292] 2ms
+     × SS-PLAT-301 a drifted attributed GST never yields GST against the direction of the change (DL-1361); the uncorrected residue is returned, not hidden (DL-1409) [T-0292] 1ms
+     × SS-PLAT-301 property: after any sequence of changes the attributed GST equals round(10% × final net) and each change GST has the sign of its change [T-0292] 54ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/ar/src/single-supply-change-gst.test.ts > SS-PLAT-301: change GST = round(rate × varied net) − attributed GST > SS-PLAT-301 two +0.05 variations on 10,000.00 give 0.01 then 0.00 (GP-060 60a/60b), final GST 1,000.01 [T-0292]
+InvalidMoneyError: Money.of: unsupported input type
+ ❯ toDec packages/shared/src/money/money.ts:115:9
+    113|     return new D(decToString(value));
+    114|   }
+    115|   throw new InvalidMoneyError(`${what}: unsupported input type`);
+       |         ^
+    116| }
+    117|
+ ❯ Function.of packages/shared/src/money/money.ts:140:22
+ ❯ text packages/modules/ar/src/single-supply-change-gst.test.ts:29:36
+ ❯ packages/modules/ar/src/single-supply-change-gst.test.ts:33:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |unit| packages/modules/ar/src/single-supply-change-gst.test.ts > SS-PLAT-301: change GST = round(rate × varied net) − attributed GST > SS-PLAT-301 a ±0.04 change on 10,000.00 has GST 0.00; GP-057 and GP-045b/c figures are unchanged [T-0292]
+InvalidMoneyError: Money.of: unsupported input type
+ ❯ toDec packages/shared/src/money/money.ts:115:9
+    113|     return new D(decToString(value));
+    114|   }
+    115|   throw new InvalidMoneyError(`${what}: unsupported input type`);
+       |         ^
+    116| }
+    117|
+ ❯ Function.of packages/shared/src/money/money.ts:140:22
+ ❯ text packages/modules/ar/src/single-supply-change-gst.test.ts:29:36
+ ❯ packages/modules/ar/src/single-supply-change-gst.test.ts:38:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |unit| packages/modules/ar/src/single-supply-change-gst.test.ts > SS-PLAT-301: change GST = round(rate × varied net) − attributed GST > SS-PLAT-301 a drifted attributed GST never yields GST against the direction of the change (DL-1361); the uncorrected residue is returned, not hidden (DL-1409) [T-0292]
+InvalidMoneyError: Money.of: unsupported input type
+ ❯ toDec packages/shared/src/money/money.ts:115:9
+    113|     return new D(decToString(value));
+    114|   }
+    115|   throw new InvalidMoneyError(`${what}: unsupported input type`);
+       |         ^
+    116| }
+    117|
+ ❯ Function.of packages/shared/src/money/money.ts:140:22
+ ❯ text packages/modules/ar/src/single-supply-change-gst.test.ts:29:36
+ ❯ packages/modules/ar/src/single-supply-change-gst.test.ts:49:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |unit| packages/modules/ar/src/single-supply-change-gst.test.ts > SS-PLAT-301: change GST = round(rate × varied net) − attributed GST > SS-PLAT-301 property: after any sequence of changes the attributed GST equals round(10% × final net) and each change GST has the sign of its change [T-0292]
+Error: Property failed after 1 tests
+{ seed: 2084939990, path: "0:1:0:0:0:3:1:0:10:2:1:0:0:1:2:3:0:2:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:2:0:2:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:2:0:2:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:2:0:1:23:0:22:0:21:0:20:0:19:0:18:0:17:0:16:0:15:0:14:0:13:0:12:0:11:0:10:0:9:0:8:0:7:0:6:0:6:0:5:0:4:0:3:0:2:0:3:3", endOnFailure: true }
+Counterexample: [2n,[-1n],"total_invoice"]
+Shrunk 146 time(s)
+
+Hint: Enable verbose mode in order to have the list of all failing values encountered during the run
+ ❯ buildError node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2469:16
+ ❯ throwIfFailed node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2476:8
+ ❯ reportRunDetails node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2492:14
+ ❯ Module.assert node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2662:7
+ ❯ packages/modules/ar/src/single-supply-change-gst.test.ts:60:8
+     58|   it('SS-PLAT-301 property: after any sequence of changes the attribut…
+     59|     const tenth = (cents: Decimal) => cents.plus(5).divToInt(10); // 1…
+     60|     fc.assert(
+       |        ^
+     61|       fc.property(
+     62|         fc.bigInt({ min: 1n, max: 10n ** 11n }),
+
+Caused by: TypeError: Cannot read properties of undefined (reading 'times')
+ ❯ packages/modules/ar/src/single-supply-change-gst.test.ts:77:14
+ ❯ Property.predicate node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:1355:99
+ ❯ Property.run node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:1324:24
+ ❯ propertyExecution node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2549:23
+ ❯ run node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2639:91
+ ❯ runIt node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2542:15
+ ❯ check node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2655:14
+ ❯ Module.assert node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2660:14
+ ❯ packages/modules/ar/src/single-supply-change-gst.test.ts:60:8
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  06:39:18
+   Duration  575ms (transform 175ms, setup 0ms, import 331ms, tests 65ms, environment 0ms)
+

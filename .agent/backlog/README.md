@@ -17,9 +17,9 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 4 |
 | in_progress | 1 |
 | review | 146 |
-| todo | 31 |
+| todo | 33 |
 | verifying | 64 |
-| **total** | **253** |
+| **total** | **255** |
 
 | Phase | Cards |
 |---|---:|
@@ -319,6 +319,7 @@ graph LR
 | [T-0291](T-0291.md) | AR: fix the zero-amount customer-prepayments line on a cash-basis single-supply receipt (LINE_SIDE property counterexample) | MVP | verifying | T-0249 | UC-04 | 0 |
 | [T-0292](T-0292.md) | AR: single-supply variation follow-ups from the T-0232 accounting review — narrow the ordering refusals, measure change GST as a difference | MVP | verifying | T-0232 | UC-04, UC-11 | 0 |
 | [T-0350](T-0350.md) | Research: read GST Act s 19-50, s 19-55 and s 29-20 and confirm the single-supply variation measure and ordering (RQ-0222, DL-1360, DL-1361) | MVP | todo | T-0292 | UC-04, UC-11 | 0 |
+| [T-0351](T-0351.md) | AR: post a variation agreed before the GST attribution as a correction dated at the attribution (research + golden) | MVP | todo | T-0292, T-0350 | UC-04, UC-11 | 0 |
 | [T-0293](T-0293.md) | AR/tax: issue adjustment notes as numbered documents and flag decreases over $75 without a note in BAS preparation | MVP | todo | T-0232, T-0218 | UC-04, UC-11 | 0 |
 | [T-0300](T-0300.md) | Security follow-ups from the round-16 review: link-once receipt trigger, one inbound limits source, token test for the attention count, Salesforce link host allowlist | MVP | todo | T-0223, T-0219, T-0220 | UC-05, UC-06 | 0 |
 | [T-0301](T-0301.md) | Tax/AR: T-0283 accounting-review fixes — credit note on a single-supply final invoice dated by contract attribution (GP-058e), zero-GST guard on cancellation, mixed-month BAS test | MVP | todo | verifying | UC-04, UC-11 | 0 |

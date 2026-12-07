@@ -97,5 +97,19 @@ unread from the build environment; the AC-11 reading stays with T-0218.
 No other rule changes; the status stays Accepted. Primary law (s 19-50/19-55, s 29-20) remains
 unread from the build environment (RQ-0222 S1).
 
+## Amendment A2 (2026-12-07, T-0292 accounting review 1; DL-1406..DL-1414; RQ-0222 addendum A)
+- **Ordering (DL-1406, supersedes DL-1360 in part).** A variation, the final invoice and the
+  cancellation are again refused when dated before the contract's last variation (review B1–B3);
+  every document carries the contract's figures as at its own date. Non-attributing receipts before
+  a variation, and a variation after the attribution but before a later receipt, stay allowed.
+- **Before the attribution (DL-1407).** Refused; the message names the reversal remedy and its
+  dead ends (last-in-first-out reversals, PERIOD_LOCKED, VARIATION_AFTER_ATTRIBUTION). A correction
+  posted at the attribution date is T-0351.
+- **Lock policy (DL-1408).** The GST-ADJ coding uses the posting date resolved by the tenant
+  lock-date policy; BAS preparation lists posted variations by entry date with `movedFrom`.
+- **Drift (DL-1414).** A residue between the attributed GST and round(rate × net) that a
+  variation or final invoice cannot correct is refused GST_DRIFT and listed in BAS preparation.
+No other rule changes; the status stays Accepted.
+
 ## Links
-RQ-0207, RQ-0171, RQ-0178, RQ-0184; ADR-0089; GP-040, GP-044, GP-045, GP-057; DL-0263, DL-1150..DL-1156; amendment A1: RQ-0222, GP-060, DL-1360..DL-1363.
+RQ-0207, RQ-0171, RQ-0178, RQ-0184; ADR-0089; GP-040, GP-044, GP-045, GP-057; DL-0263, DL-1150..DL-1156; amendment A1: RQ-0222, GP-060, DL-1360..DL-1363; amendment A2: DL-1406..DL-1414, T-0351.

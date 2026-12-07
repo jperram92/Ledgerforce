@@ -126,3 +126,44 @@ contract; allow every other order (supersede DL-1153 by DL-1360). Measure a vari
 the change GST of GP-045b/c, as round(rate × varied net) − current attributed GST (DL-1361); a new
 golden GP-060 states the measure with the +0.05 worked example (the zero-GST variation is a new
 two-line table); GP-057 and GP-045 tables are unchanged. Minors as Q3 (DL-1362, DL-1363).
+
+## Addendum A (2026-12-07) — accounting review 1 of T-0292
+
+Source: `.agent/evidence/T-0292/accounting-review-1.md` (independent AI accounting review, FAIL on
+B1–B3; C1–C6 confirmed, GP-060 re-derived exactly). The body above is not edited; this addendum
+corrects it.
+
+- **Q1 items 4 and 5 are withdrawn (B1–B3, DL-1406).** The varied net is an absolute figure
+  measured against the net as recorded, so a variation dated before the last variation rebases on
+  a later-agreed price (the final price would depend on recording order; its document would show a
+  "previous net" that did not exist on its date). A final invoice or cancellation dated before a
+  variation consumes N and T that include a later-agreed price (wrong BAS period and adjustment
+  amount; e.g. a July cancellation removing GST that August reports). Restored invariant: every
+  document's figures are the contract's figures as at its own date. Items 3 and the "variation
+  after the attribution but before a later receipt" part of item 4 stand.
+- **Q1 item 2, remedy (M1, DL-1407).** The remedy "reverse the attributing receipt, record the
+  variation, re-record the receipt" needs every later receipt reversed last in, first out; it fails
+  when the attribution's period is locked (PERIOD_LOCKED) and after any posted variation
+  (VARIATION_AFTER_ATTRIBUTION). In law the attribution is then an error in its own period, not an
+  adjustment (ATO "making adjustments" page, search extract only). The refusal stays; its message
+  names these dead ends; posting the GP-057 lines dated at the attribution date as a correction is
+  carded as T-0351 (needs the ATO correcting-GST-errors guidance and a golden).
+- **Q3(e), lock policy (M2, DL-1408).** Under `post_to_first_open_date_with_note` the engine moves
+  the entry; the GST-ADJ coding and BAS preparation now follow the entry's date (`movedFrom` names
+  the variation date). Under `reject` the finding stands.
+- **Q2 edge, drift (m1, DL-1414).** The 0.00 fallback is no longer silent: the residue is refused
+  GST_DRIFT and listed in BAS preparation. A residue cannot arise in current data (monotone
+  rounding; one immutable tax-code row per contract, migration 0032), only from pre-T-0292 data.
+- **m2 (R5 limit).** A receipt dated before a later increase is limited by the total as recorded
+  (the varied total), not as at its date. Accepted: the cash is real, R5 protects against receipts
+  above the contract, and a receipt cannot be refused for a price agreed later.
+- **m4.** On the GP-022 paths the change GST recorded on the finalisation row (`price_change_tax`)
+  stays the GST on |Δ|; it is not posted or printed as the change's GST (indicative only). The
+  posted figure on the attributed path is the DL-1361 difference.
+- **m5.** The corrected GST uses the contract's tax-code row, whose rate cannot change (a rate
+  change is a new row and id; the variation then refuses "tax code not in force").
+- **m3, section numbers (note).** S2 above says s 19-50 is the decreasing and s 19-55 the
+  increasing adjustment. The reviewer recalls increasing adjustments for supplies at s 19-40 (amount
+  s 19-45) and decreasing at s 19-50 (amount s 19-55). Neither reading was verified against the
+  Act; the citations in S2 and Q2 are to be read as "Div 19 (s 19-40 to s 19-55)" until T-0350
+  reads the text. The measure (previous vs corrected GST amount) is unaffected.
