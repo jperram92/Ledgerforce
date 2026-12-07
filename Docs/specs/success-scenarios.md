@@ -1492,3 +1492,15 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-313 — The API warns at start-up about relaxed bills-inbox upload limits
 - Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0355 (ADR-0126, DL-1384, DL-1397)
 - **Given** a bills-inbox provider configured · **When** the API reads LF_INBOUND_* limits that are weaker than the defaults (e.g. `LF_INBOUND_MIN_BYTES_PER_SECOND=off`, `LF_INBOUND_MAX_BUFFERED_MIB=1024`, `LF_INBOUND_MAX_PER_CLIENT=8`) · **Then** one warning names each with its value and default; equal or stricter values, or none, give no warning
+
+| SS-PLAT-320 | Tests remove the temp folders they create: run under a private TMPDIR, the conductor suite (`node --test scripts/agent/test`), the unit/ui/web/api-unit and db/api-db vitest projects and the touched Playwright specs leave nothing behind (before 0, after 0; RED before the fix: 121 conductor, 34 unit, 8 db, 4 e2e folders), and `snapshotToRef` removes its `lf-wip-*` index folder (DL-1405, DL-1420..DL-1422) | — | MVP | unit | no | scripts/agent/test/temp-hygiene.test.ts; scripts/test/temp-leak-count.sh | T-0358 | green (local; verify.sh and cross-review pending) | [.agent/evidence/T-0358/manifest.json](../../.agent/evidence/T-0358/manifest.json) | pending (T-0358 branch) |
+
+### SS-PLAT-320 — Tests remove the temp folders they create
+- Phase: MVP · Layer: **unit** (+ db, e2e runs measured) · Screenshot evidence: no · Task(s): T-0358 (DL-1405, DL-1420..DL-1422)
+- **Given** a private, empty TMPDIR · **When** the conductor tests, the vitest projects or the touched Playwright specs run in it (`scripts/test/temp-leak-count.sh -- <command>`) · **Then** the folder holds nothing afterwards but tool caches; a conductor wip snapshot leaves no `lf-wip-*` folder
+
+| SS-PLAT-321 | A test that leaves a folder in os.tmpdir() fails the run: vitest (root globalSetup) and Playwright (globalSetup) give every run a private `lf-testrun-*` TMPDIR and fail, naming the folder, when a test left one, removing it either way; a clean test passes; conductor tests may not call mkdtemp outside helpers.tempDir(), whose folders are gone at process exit, and verify.sh runs them under temp-leak-count.sh (DL-1420, DL-1421) | — | MVP | unit | no | packages/testing/src/temp-guard/temp-guard.test.ts; scripts/agent/test/temp-hygiene.test.ts | T-0358 | green (local; verify.sh and cross-review pending) | [.agent/evidence/T-0358/manifest.json](../../.agent/evidence/T-0358/manifest.json) | pending (T-0358 branch) |
+
+### SS-PLAT-321 — A test that leaks a temp folder fails the run
+- Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0358 (DL-1420, DL-1421)
+- **Given** the repository's vitest.config.ts or playwright.config.ts global setup · **When** a probe test creates `lf-guard-probe-*` under os.tmpdir() and does not remove it · **Then** the run exits non-zero naming the folder and nothing is left; when the probe removes its folder the run passes; a conductor test file calling mkdtemp directly fails temp-hygiene.test.ts

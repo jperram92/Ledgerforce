@@ -396,6 +396,7 @@ describe('SS-PLAT-86 generated secrets stay out of git', () => {
     const script = read('infra/compose/init-secrets.sh').replaceAll('\r\n', '\n');
     const fixture = `set -euo pipefail
 work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 cat > "$work/init-secrets.sh" <<'LF_INSTALL_SCRIPT'
 ${script}
 LF_INSTALL_SCRIPT

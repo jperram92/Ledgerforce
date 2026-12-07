@@ -5,13 +5,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeFileAtomic } from '../lib/util.ts';
+import { tempDir } from './helpers.ts';
 
 test('writeFileAtomic replaces content and leaves no temp files behind', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'lf-atomic-'));
+  const dir = tempDir('lf-atomic-');
   const f = join(dir, 'T-0001.md');
   writeFileSync(f, 'old');
   writeFileAtomic(f, '---\nid: T-0001\n---\nnew');
@@ -20,7 +20,7 @@ test('writeFileAtomic replaces content and leaves no temp files behind', () => {
 });
 
 test('a concurrent reader never sees a partial or empty file while writes are in progress', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'lf-atomic-'));
+  const dir = tempDir('lf-atomic-');
   const f = join(dir, 'T-0002.md');
   const body = `---\nid: T-0002\nstatus: in_progress\n---\n${'x'.repeat(200_000)}\n`;
   writeFileAtomic(f, body);

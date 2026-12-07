@@ -1,13 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, cpSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadCards, topoOrder, nextClaimable, lintBacklog, isLeaseActive, unmetDeps } from '../lib/backlog.ts';
-import { FIXTURES } from './helpers.ts';
+import { FIXTURES, tempDir } from './helpers.ts';
 
 function fixtureCopy(): string {
-  const root = mkdtempSync(join(tmpdir(), 'lf-backlog-'));
+  const root = tempDir('lf-backlog-');
   cpSync(join(FIXTURES, 'repo'), root, { recursive: true });
   return root;
 }
@@ -75,7 +74,7 @@ test('lintBacklog skips the scenario check when the register does not exist', ()
   const root2 = fixtureCopy();
   writeFileSync(join(root2, 'Docs/specs/success-scenarios.md'), '');
   cpSync(join(root2, 'Docs/specs/success-scenarios.md'), join(root2, 'Docs/specs/x.md'));
-  const r3 = mkdtempSync(join(tmpdir(), 'lf-backlog-'));
+  const r3 = tempDir('lf-backlog-');
   cpSync(join(FIXTURES, 'repo/.agent'), join(r3, '.agent'), { recursive: true });
   assert.deepEqual(lintBacklog(r3, '.agent/backlog'), []);
 });

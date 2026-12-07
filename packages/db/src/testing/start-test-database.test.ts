@@ -1,7 +1,7 @@
-import { mkdtemp, mkdir, writeFile, chmod } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile, chmod } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { chooseMode, findPgBinDir } from './start-test-database.ts';
 
 describe('chooseMode', () => {
@@ -35,14 +35,21 @@ describe('findPgBinDir', () => {
     return bin;
   }
 
-  it('honours LF_PG_BINDIR', async () => {
+  // T-0358: each fake installation folder is removed after its test (DL-1420).
+  async function fakeRoot(): Promise<string> {
     const root = await mkdtemp(join(tmpdir(), 'lf-pgbin-'));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    return root;
+  }
+
+  it('honours LF_PG_BINDIR', async () => {
+    const root = await fakeRoot();
     const bin = await fakeBin(root, '15');
     expect(findPgBinDir({ LF_PG_BINDIR: bin }, [])).toBe(bin);
   });
 
   it('picks the highest version among candidate roots', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'lf-pgbin-'));
+    const root = await fakeRoot();
     await fakeBin(root, '9.6');
     await fakeBin(root, '16');
     const bin17 = await fakeBin(root, '17');

@@ -6684,3 +6684,38 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: decision ids must be unique.
 - Alternatives: none.
 - ADR: none · Status: accepted
+
+### DL-1420 — Test runs get a private os.tmpdir() and fail when a test leaves a folder in it (T-0358)
+- Date: 2026-12-07 · By: claude · Task: T-0358 · Category: tooling
+- Decision: `startTempGuard()` (packages/testing/src/temp-guard/guard.ts) creates `<tmp>/lf-testrun-XXXXXX` (mode 0755 so a local test PostgreSQL run as `postgres` can still reach its folder), points TMPDIR/TMP/TEMP at it and, on stop, restores them, removes the folder and throws naming what a test left. It runs as the root `test.globalSetup` of vitest.config.ts (Vitest always runs the root project's global setup, after the selected projects' own, before workers start; its teardown sets `process.exitCode = 1` because Vitest 4 only logs a teardown error) and as the `globalSetup` of playwright.config.ts. Allowed names: Node's `node-compile-cache`; for Playwright also `playwright-transform-cache-*` and `lf-evidence-gate` (T-0109's shared folder for other tasks' screenshots under `verify.sh --task`). Every leaking test found is fixed with afterEach/onTestFinished/afterAll `rm(..., { recursive: true, force: true })` (transit-kms, envelope, migrate, migrate.db, start-test-database, manifest, record-tests, install-contract's init-secrets fixture, ui-system and settings-bank-accounts-edit Vite caches, setup-wait). `scripts/test/temp-leak-count.sh -- <cmd>` measures a command the same way from outside (before/after counts by prefix). SS-PLAT-320/321.
+- Why: about 21,600 /tmp/lf-* folders filled the disk on 2026-12-07 (DL-1405) after DL-0820 had fixed only lf-web-*; per-file fixes recur without a check. A private folder per run makes the check exact under concurrent agents (nothing outside the run is listed or removed) and cleans up even when a test leaks.
+- Alternatives: count /tmp/lf-* before and after (rejected: other agents' concurrent runs change the count, and deleting by prefix would remove their folders); a per-file setupFile check (rejected: parallel files share the folder, so a leak cannot be attributed and a running file's folders would look leaked); a lint rule requiring rmSync next to mkdtemp (rejected: syntactic, misses helpers and shell `mktemp`, as the install-contract leak shows).
+- ADR: none · Status: accepted
+
+### DL-1421 — Conductor tests make temp folders only through helpers.tempDir(), removed at process exit (T-0358)
+- Date: 2026-12-07 · By: claude · Task: T-0358 · Category: tooling
+- Decision: `tempDir(prefix)` in scripts/agent/test/helpers.ts records each folder and removes all at `process.exit` (node --test runs every file in its own process), and `makeRepo()` uses it; atomic-write, backlog, run and scripts tests call it instead of mkdtempSync. temp-hygiene.test.ts fails when any other file under scripts/agent/test mentions mkdtemp, and checks that tempDir()/makeRepo() folders are gone after the process exits. verify.sh gate 2a runs `node --test scripts/agent/test` through `scripts/test/temp-leak-count.sh`, so a leak fails the gate.
+- Why: node:test has no global teardown on Node 22 (`--test-global-setup` is Node 24); per-process exit cleanup covers passing and failing tests without touching each of the ~100 tests that call makeRepo().
+- Alternatives: `t.after` in every test (rejected: 80+ call sites, easy to forget); node:test `after()` at module level in helpers (rejected: registers on whichever file imports first, ordering-dependent).
+- ADR: none · Status: accepted
+
+### DL-1422 — snapshotToRef removes its temporary git index folder (T-0358)
+- Date: 2026-12-07 · By: claude · Task: T-0358 · Category: tooling
+- Decision: scripts/agent/lib/git.ts `snapshotToRef` creates the `lf-wip-*` folder for GIT_INDEX_FILE and removes it in `finally`, whatever the git commands do.
+- Why: every conductor wip snapshot (and every test of it) left one folder behind for good (10 per conductor test run). Proved by temp-hygiene.test.ts (SS-PLAT-320).
+- Alternatives: none; the index is not needed after commit-tree.
+- ADR: none · Status: accepted
+
+### DL-1423 — Security contract tests' temp folders carded, not changed here (T-0370)
+- Date: 2026-12-07 · By: claude · Task: T-0358 · Category: scope
+- Decision: `tests/security/dast.contract.test.mjs` (lf-dast-*) and `scanners.contract.test.mjs` (lf-security-fixture-*) also never remove their folders; they run only in the security workflow (node --test, outside vitest/Playwright/verify.sh) and are the contract of CI security gates, so the fix goes to T-0370 with a security review. `scripts/security/scan.mjs` already removes its scratch folder. `lf-pg-*` (start-test-database) is removed by `stop()` and an exit hook and stays under the real tmp because the db project's global setup starts before the guard.
+- Why: AGENTS.md §5 keeps CI security gates out of incidental edits; the leak is small (a few folders per CI run on throw-away runners).
+- Alternatives: fix them here (rejected: scope and gate ownership).
+- ADR: none · Status: accepted
+
+### DL-1424 — Browser scratch folders are not counted as a spec's leak (T-0358)
+- Date: 2026-12-07 · By: claude · Task: T-0358 · Category: tooling
+- Decision: the Playwright temp guard (and temp-leak-count.sh) does not report `.org.chromium.Chromium.*` or `playwright_chromiumdev_profile-*`; like every other entry they are removed with the run's private folder.
+- Why: a 21-test e2e run failed the guard on one `.org.chromium.Chromium.XXXXXX` folder that Chromium itself left at exit; no spec creates it and no spec can remove it. Removing the run folder still keeps them off the shared disk.
+- Alternatives: a retry/settle wait before listing (rejected: Chromium leaves them after it has exited, so waiting does not help); failing on them (rejected: fails clean specs at random).
+- ADR: none · Status: accepted

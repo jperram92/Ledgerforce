@@ -25,14 +25,22 @@ trap cleanup EXIT
 # tests run as root, start-test-database.ts) reach its own folder inside, as it can under /tmp.
 chmod 0755 "$work"
 
-before=$(find "$work" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')
-TMPDIR="$work" "$@"
+# Tool caches, not test output: Node's module compile cache, Playwright's transform cache and
+# browser profiles, Chromium's scratch folders
+# (all removed with the private folder; see TOOL_TEMP_ENTRIES and PLAYWRIGHT_TEMP_ALLOW in
+# packages/testing/src/temp-guard/).
+entries() {
+  find "$work" -mindepth 1 -maxdepth 1 -printf '%f\n' |
+    grep -vxE 'node-compile-cache|playwright-transform-cache(-[0-9]+)?|playwright_chromiumdev_profile-.*|\.org\.chromium\.Chromium\..*' || true
+}
+before=$(entries | grep -c . || true)
+TMPDIR="$work" TMP="$work" TEMP="$work" "$@"
 status=$?
-after=$(find "$work" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')
+after=$(entries | grep -c . || true)
 
 echo "temp-leak-count: before=$before after=$after (command exit $status)"
 if [ "$after" -gt 0 ]; then
-  find "$work" -mindepth 1 -maxdepth 1 -printf '%f\n' | sed -E 's/-[^-]*$//' | sort | uniq -c |
+  entries | sed -E 's/-[^-]*$//' | sort | uniq -c |
     sed 's/^/  leaked /'
 fi
 [ "$status" -ne 0 ] && exit 2

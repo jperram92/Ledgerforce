@@ -1,17 +1,16 @@
 // End-to-end proof of the failover loop (design §10.4) using fake provider CLIs in temp git repos.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { makeRepo, runCli, git, cardField, readState, readText, configWith, fake, AGENT_DIR, BIN } from './helpers.ts';
+import { makeRepo, tempDir, runCli, git, cardField, readState, readText, configWith, fake, AGENT_DIR, BIN } from './helpers.ts';
 import { loadConfig } from '../lib/config.ts';
 import { quotaMatch, classifyOutput } from '../lib/run.ts';
 
 const FAST = { LF_POLL_MS: '100' };
 
 function fakeLog(): string {
-  return join(mkdtempSync(join(tmpdir(), 'lf-fakelog-')), 'calls.log');
+  return join(tempDir('lf-fakelog-'), 'calls.log');
 }
 function calls(path: string): string[] {
   try { return readFileSync(path, 'utf8').trim().split('\n').filter(Boolean); } catch { return []; }
