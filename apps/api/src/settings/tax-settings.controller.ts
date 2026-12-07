@@ -10,6 +10,9 @@
  *   is in the settings view; omitted keeps the value in force. Before saving, the tax module's
  *   creditNoteBasRefusal refuses 422 `CREDIT_NOTE_BAS_NEEDS_ACCRUALS` (ato_adjustment on cash)
  *   and `CREDIT_NOTE_BAS_NOT_PERIOD_START` (a change inside a BAS period).
+ * - T-0357 (DL-1400): the PUT first takes the company's tax-settings lock (a transaction-scoped
+ *   advisory lock), so concurrent PUTs of one company run one after the other and the refusal
+ *   check always sees the other's committed row.
  * - `POST /setup/tax/codes/standard {company_id}` (settings.tax.manage, Idempotency-Key,
  *   audited) adds the standard Australian codes the company lacks (seedTaxCodes): 201 when some
  *   were added, 200 `{inserted:0}` otherwise.
@@ -31,6 +34,7 @@ import {
 import {
   CREDIT_NOTE_BAS,
   creditNoteBasRefusal,
+  lockTaxSettings,
   seedTaxCodes,
   setTaxSettings,
   TaxSettingsError,
@@ -131,6 +135,7 @@ export class TaxSettingsController {
     const companyId = uuid(b['company_id'], 'company_id');
     const trx = this.tx.get();
     await companyOf(trx, companyId);
+    await lockTaxSettings(trx, companyId);
     const effectiveFrom = typeof b['effective_from'] === 'string' ? b['effective_from'] : '';
     const creditNoteBas = creditNoteBasOf(b['credit_note_bas']);
     const current = /^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom)

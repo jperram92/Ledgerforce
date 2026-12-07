@@ -107,6 +107,22 @@ export function assertTaxSettingsShape(s: SetTaxSettings): void {
     throw invalid('creditNoteBas must be net or ato_adjustment');
 }
 
+/**
+ * Serialise tax-settings saves of one company until the transaction ends (T-0357, DL-1400,
+ * security review F3 of T-0298). The credit_note_bas rules read the rows around a save; under READ
+ * COMMITTED two concurrent saves on different dates could each miss the other's row and together
+ * store a mid-period change. A transaction-scoped advisory lock (the repo's per-company pattern,
+ * e.g. `lf.fiscal_calendar:`, `remittance:`) needs no grant (EXECUTE is PUBLIC) and, unlike
+ * `SELECT … FOR UPDATE` on app.company, does not block foreign-key checks of other writes to the
+ * company. Re-entrant within one transaction.
+ */
+export async function lockTaxSettings(trx: Trx, companyId: string): Promise<void> {
+  if (!UUID.test(companyId)) throw invalid('companyId must be a UUID');
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`lf.tax_settings:${companyId.toLowerCase()}`}, 0))`.execute(
+    trx,
+  );
+}
+
 /** Save the company's GST basis and BAS frequency from a month start. */
 export async function setTaxSettings(trx: Trx, s: SetTaxSettings): Promise<TaxSettings> {
   assertTaxSettingsShape(s);
@@ -116,6 +132,7 @@ export async function setTaxSettings(trx: Trx, s: SetTaxSettings): Promise<TaxSe
     .where('id', '=', s.companyId)
     .executeTakeFirst();
   if (!company) throw new TaxSettingsError('UNKNOWN_COMPANY', 'company not found');
+  await lockTaxSettings(trx, s.companyId);
   const creditNoteBas =
     s.creditNoteBas ??
     (await taxSettingsOf(trx, s.companyId, s.effectiveFrom))?.creditNoteBas ??
