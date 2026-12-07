@@ -1,0 +1,26 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a4d392170d486f1ae
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40783
+[31m[Nest] 18406  - [39m12/07/2026, 6:59:27 PM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39mError: step-up condition failed
+    at stepUpWhen [90m(/home/user/Ledgerforce/.claude/worktrees/agent-a4d392170d486f1ae/[39mapps/api/src/ar/refunds-stripe.db.test.ts:608:29[90m)[39m
+    at TenantInterceptor.authorize [90m(/home/user/Ledgerforce/.claude/worktrees/agent-a4d392170d486f1ae/[39mapps/api/src/tenancy/tenant.interceptor.ts:243:38[90m)[39m
+[90m    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)[39m
+    at [90m/home/user/Ledgerforce/.claude/worktrees/agent-a4d392170d486f1ae/[39mapps/api/src/tenancy/tenant.interceptor.ts:148:68
+    at async [90mfile:///home/user/Ledgerforce/.claude/worktrees/agent-a4d392170d486f1ae/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/kysely.js:690:32
+    at async DefaultConnectionProvider.provideConnection [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-a4d392170d486f1ae/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/driver/default-connection-provider.js:10:20[90m)[39m
+[31m[Nest] 18406  - [39m12/07/2026, 6:59:27 PM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39mError: step-up condition failed
+    at stepUpWhen [90m(/home/user/Ledgerforce/.claude/worktrees/agent-a4d392170d486f1ae/[39mapps/api/src/ar/refunds-stripe.db.test.ts:608:29[90m)[39m
+    at TenantInterceptor.authorize [90m(/home/user/Ledgerforce/.claude/worktrees/agent-a4d392170d486f1ae/[39mapps/api/src/tenancy/tenant.interceptor.ts:243:38[90m)[39m
+[90m    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)[39m
+    at [90m/home/user/Ledgerforce/.claude/worktrees/agent-a4d392170d486f1ae/[39mapps/api/src/tenancy/tenant.interceptor.ts:148:68
+    at async [90mfile:///home/user/Ledgerforce/.claude/worktrees/agent-a4d392170d486f1ae/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/kysely.js:690:32
+    at async DefaultConnectionProvider.provideConnection [90m(file:///home/user/Ledgerforce/.claude/worktrees/agent-a4d392170d486f1ae/[39mnode_modules/[4m.pnpm[24m/kysely@0.29.7/node_modules/[4mkysely[24m/dist/driver/default-connection-provider.js:10:20[90m)[39m
+(node:18480) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+ Test Files  5 passed (5)
+      Tests  40 passed (40)
+   Start at  18:59:19
+   Duration  23.46s (transform 2.10s, setup 0ms, import 7.68s, tests 14.09s, environment 0ms)
+
