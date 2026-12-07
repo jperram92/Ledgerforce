@@ -1465,3 +1465,15 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-306 — No plaintext of the dump is ever in the backup file
 - Phase: MVP · Layer: **unit** + db-integration · Screenshot evidence: no · Task(s): T-0305 (RQ-0224, DL-1370..DL-1371)
 - **Given** an encrypted backup and its decrypted pg_dump archive · **When** every 32-byte slice of the archive at a fixed step (offset 0 first) is searched for in the file · **Then** none is found; and when a plaintext chunk, the archive signature or a 4,127-byte plaintext run is spliced into the file, the check reports it
+
+| SS-PLAT-312 | The backup leak check also searches the whole encrypted file for the dump's first 11 bytes (`PGDMP`, binary version, int/offset sizes, format): a 16-byte prefix of the dump spliced into the header is found though no 32-byte window covers it, a 10-byte splice is below the needle and is not, and bytes 5-10 are not base64 characters so it never matches the header by chance; the restore drill asserts the 11-byte signature is absent from a real backup (DL-1383, DL-1396) | — | MVP | unit + db-integration | no | packages/db/src/ops/backup-format.test.ts; packages/ledger/src/ops/restore-drill.db.test.ts | T-0354 | green (local; verify.sh and cross-review pending) | [.agent/evidence/T-0354/manifest.json](../../.agent/evidence/T-0354/manifest.json) | pending (T-0354 branch) |
+
+### SS-PLAT-312 — The backup leak check catches a short prefix leak of the dump
+- Phase: MVP · Layer: **unit** + db-integration · Screenshot evidence: no · Task(s): T-0354 (RQ-0224, DL-1383, DL-1396)
+- **Given** an encrypted backup and its decrypted pg_dump archive · **When** the archive's first 11 bytes are searched for anywhere in the file · **Then** they are not found in a real backup; and when a 16-byte prefix of the dump is spliced into the header the check reports offset 0, while a 10-byte splice is below the needle and is not reported
+
+| SS-PLAT-313 | At start-up the API logs one warning line naming each `LF_INBOUND_*` limit set weaker than its default (higher counts, buffer, timeouts or grace; a lower or `off` rate floor) as `NAME=value (default d)` in the variable's unit; values equal to or stricter than the defaults, or none set, log nothing; the values are still accepted (DL-1384, DL-1397) | UC-05 | MVP | unit | no | apps/api/src/config.test.ts | T-0355 | green (local; verify.sh and cross-review pending) | [.agent/evidence/T-0355/manifest.json](../../.agent/evidence/T-0355/manifest.json) | pending (T-0355 branch) |
+
+### SS-PLAT-313 — The API warns at start-up about relaxed bills-inbox upload limits
+- Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0355 (ADR-0126, DL-1384, DL-1397)
+- **Given** a bills-inbox provider configured · **When** the API reads LF_INBOUND_* limits that are weaker than the defaults (e.g. `LF_INBOUND_MIN_BYTES_PER_SECOND=off`, `LF_INBOUND_MAX_BUFFERED_MIB=1024`, `LF_INBOUND_MAX_PER_CLIENT=8`) · **Then** one warning names each with its value and default; equal or stricter values, or none, give no warning

@@ -139,7 +139,8 @@ After the Owner's first sign-in, setup refuses to reissue.
   | `LF_INBOUND_MIN_RATE_GRACE_MS` | 5000 | 1000–60000 | time before the rate rule applies; less than the whole-body time |
 
   Raising the caps or lowering the rate floor makes the slow-upload attack above cheaper; prefer
-  the allow-list below. Two optional measures close the many-addresses gap:
+  the allow-list below. The API logs one warning at start-up naming each limit set weaker than
+  its default, with the value and the default (T-0355). Two optional measures close the many-addresses gap:
   - **Allow only Mailgun** to reach that path in your TLS proxy (Mailgun publishes the addresses
     it sends webhooks from; keep the list current). Other clients then never take a slot.
   - **Alert on busy answers**: in the `web` (nginx) access log, alert when 503 or 408 answers on

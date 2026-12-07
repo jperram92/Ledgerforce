@@ -6,7 +6,7 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { ConfigError } from '@ledgerforce/db';
-import { apiOptionsFromEnv } from './config.ts';
+import { apiOptionsFromEnv, inboundLimitsWarning } from './config.ts';
 import { sharedInboundLimits } from './security/inbound-body.ts';
 import { DEFAULT_RATE_LIMITS } from './security/rate-limit.ts';
 
@@ -538,5 +538,74 @@ describe('SS-PLAT-307 bills-inbox webhook upload limits from the environment (T-
 
   it('SS-PLAT-307 a limit set with no inbound provider configured is refused (nothing would use it) [T-0235]', () => {
     refused({ ...base, LF_INBOUND_MAX_IN_FLIGHT: '8' }, 'LF_INBOUND_MAX_IN_FLIGHT');
+  });
+});
+
+describe('SS-PLAT-313 start-up warns when bills-inbox upload limits are weaker than the defaults (T-0355, DL-1384)', () => {
+  const mailgunEnv = {
+    ...base,
+    LF_MAILGUN_SIGNING_KEY: 'k',
+    LF_INBOUND_EMAIL_DOMAIN: 'inbound.example',
+  };
+  const warning = (env: Record<string, string>): string | undefined =>
+    inboundLimitsWarning(apiOptionsFromEnv({ ...mailgunEnv, ...env }, readFile));
+  const PREFIX = 'bills-inbox upload limits are weaker than the defaults: ';
+
+  it('SS-PLAT-313 defaults, values equal to the defaults and stricter values: no warning [T-0355]', () => {
+    expect(warning({})).toBeUndefined();
+    expect(inboundLimitsWarning(apiOptionsFromEnv(base, readFile))).toBeUndefined();
+    expect(
+      warning({
+        LF_INBOUND_MAX_IN_FLIGHT: '4',
+        LF_INBOUND_MAX_PER_CLIENT: '1',
+        LF_INBOUND_MAX_BUFFERED_MIB: '64',
+        LF_INBOUND_TIMEOUT_MS: '60000',
+        LF_INBOUND_FIRST_BYTE_TIMEOUT_MS: '3000',
+        LF_INBOUND_MIN_BYTES_PER_SECOND: '65536',
+        LF_INBOUND_MIN_RATE_GRACE_MS: '5000',
+      }),
+    ).toBeUndefined();
+    expect(
+      warning({
+        LF_INBOUND_MAX_IN_FLIGHT: '2',
+        LF_INBOUND_MAX_BUFFERED_MIB: '52',
+        LF_INBOUND_TIMEOUT_MS: '30000',
+        LF_INBOUND_FIRST_BYTE_TIMEOUT_MS: '1000',
+        LF_INBOUND_MIN_BYTES_PER_SECOND: '131072',
+        LF_INBOUND_MIN_RATE_GRACE_MS: '2000',
+      }),
+    ).toBeUndefined();
+  });
+
+  it('SS-PLAT-313 every limit set weaker than its default is named once, with its value and default, in one line [T-0355]', () => {
+    const w = warning({
+      LF_INBOUND_MAX_IN_FLIGHT: '8',
+      LF_INBOUND_MAX_PER_CLIENT: '8',
+      LF_INBOUND_MAX_BUFFERED_MIB: '1024',
+      LF_INBOUND_TIMEOUT_MS: '120000',
+      LF_INBOUND_FIRST_BYTE_TIMEOUT_MS: '5000',
+      LF_INBOUND_MIN_BYTES_PER_SECOND: 'off',
+      LF_INBOUND_MIN_RATE_GRACE_MS: '10000',
+    });
+    expect(w).toBe(
+      PREFIX +
+        'LF_INBOUND_MAX_IN_FLIGHT=8 (default 4), ' +
+        'LF_INBOUND_MAX_PER_CLIENT=8 (default 1), ' +
+        'LF_INBOUND_MAX_BUFFERED_MIB=1024 (default 64), ' +
+        'LF_INBOUND_TIMEOUT_MS=120000 (default 60000), ' +
+        'LF_INBOUND_FIRST_BYTE_TIMEOUT_MS=5000 (default 3000), ' +
+        'LF_INBOUND_MIN_BYTES_PER_SECOND=off (default 65536), ' +
+        'LF_INBOUND_MIN_RATE_GRACE_MS=10000 (default 5000)',
+    );
+    expect(w).not.toContain('\n');
+  });
+
+  it('SS-PLAT-313 a lower rate floor is weaker; a mix names only the weaker limits [T-0355]', () => {
+    expect(
+      warning({ LF_INBOUND_MAX_IN_FLIGHT: '2', LF_INBOUND_MIN_BYTES_PER_SECOND: '4096' }),
+    ).toBe(PREFIX + 'LF_INBOUND_MIN_BYTES_PER_SECOND=4096 (default 65536)');
+    expect(warning({ LF_INBOUND_MAX_PER_CLIENT: '3', LF_INBOUND_MAX_IN_FLIGHT: '4' })).toBe(
+      PREFIX + 'LF_INBOUND_MAX_PER_CLIENT=3 (default 1)',
+    );
   });
 });

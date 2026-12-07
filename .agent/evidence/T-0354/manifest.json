@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0354",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-312",
+      "file": ".agent/evidence/T-0354/red-unit.txt",
+      "test": "RED: packages/db/src/ops/backup-format.test.ts › SS-PLAT-312 spliced 16-byte prefix — expected [0], got [] before the prefix needle existed",
+      "commit": "3c0a2f6",
+      "provider": "claude",
+      "timestamp": "2026-12-07T00:31:59.000Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-312",
+      "file": ".agent/evidence/T-0354/green-unit.txt",
+      "test": "GREEN: packages/db/src/ops/backup-format.test.ts 16/16",
+      "commit": "3c0a2f6",
+      "provider": "claude",
+      "timestamp": "2026-12-07T00:32:17.000Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-312",
+      "file": ".agent/evidence/T-0354/green-db.txt",
+      "test": "GREEN: packages/ledger/src/ops/restore-drill.db.test.ts 10/10 (rerun after the ENOSPC cleanup; the first run failed with ECONNRESET when the disk filled)",
+      "commit": "3c0a2f6",
+      "provider": "claude",
+      "timestamp": "2026-12-07T06:06:00.000Z",
+      "result": "passed"
+    }
+  ]
+}

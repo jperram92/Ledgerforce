@@ -1,0 +1,35 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aa25ce19b8a4b4e53
+
+ ❯ |unit| packages/db/src/ops/backup-format.test.ts (16 tests | 1 failed | 15 skipped) 144ms
+     × SS-PLAT-312 a 16-byte prefix of the dump spliced into the header is found by the 11-byte signature needle, which the 32-byte windows alone miss [T-0354] 139ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/db/src/ops/backup-format.test.ts > SS-PLAT-306 no plaintext of the dump is ever in the backup file (T-0305, DL-1370) > SS-PLAT-312 a 16-byte prefix of the dump spliced into the header is found by the 11-byte signature needle, which the 32-byte windows alone miss [T-0354]
+AssertionError: expected [] to deeply equal [ +0 ]
+
+- Expected
++ Received
+
+- [
+-   0,
+- ]
++ []
+
+ ❯ packages/db/src/ops/backup-format.test.ts:217:48
+    215|     plain.copy(spliced, 12 + 20, 0, 16);
+    216|     expect(plaintextWindowsIn(spliced, plain, { prefix: 0 })).toEqual(…
+    217|     expect(plaintextWindowsIn(spliced, plain)).toEqual([0]);
+       |                                                ^
+    218|     expect(plaintextWindowsIn(spliced, plain, { stride: 64 })).toEqual…
+    219|     // Ten bytes are below the needle: the check is the whole 11-byte …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 15 skipped (16)
+   Start at  00:31:59
+   Duration  697ms (transform 256ms, setup 0ms, import 308ms, tests 144ms, environment 0ms)
+
