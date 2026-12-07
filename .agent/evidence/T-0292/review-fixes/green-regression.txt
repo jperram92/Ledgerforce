@@ -1,0 +1,9 @@
+T-0292 review fixes, regression at 1f87af7/569065b (2026-12-07), exit codes checked:
+- VITEST_MAX_WORKERS=1 pnpm exec vitest run --project db      -> exit 0, Test Files 173 passed (173), Tests 2185 passed (2185), 0 skipped
+- VITEST_MAX_WORKERS=1 pnpm exec vitest run --project api-db  -> exit 0, Test Files 65 passed (65), Tests 526 passed (526), 0 skipped
+- pnpm exec vitest run --project unit                         -> exit 0, Test Files 90 passed, Tests 1084 passed
+- golden runner (unit, packages/ledger/src/golden/)           -> exit 0, 16/16 (GP-060 unchanged)
+- evidence:tests --project db (followups, review, variation)  -> exit 0, SS-PLAT-300/302/315/316/317 passed
+- evidence:tests --project unit (change-gst)                  -> exit 0, SS-PLAT-301 passed
+- pnpm typecheck 0; pnpm -s lint 0; pnpm -s format:check 0; conductor lint-backlog 0
+- Not run: web, Playwright (no UI change), verify.sh (lead).
