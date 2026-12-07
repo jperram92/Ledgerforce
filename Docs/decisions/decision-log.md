@@ -6538,3 +6538,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: round-22 security review F1 (DL-1383): the 32-byte windows miss a 5-31 byte prefix leak, which the old bare 'PGDMP' needle caught. Bytes 5-10 of a real archive are not base64 characters, so the needle cannot match the header's base64 by chance (RQ-0224 finding 6); in ciphertext the chance is 256^-11 per position.
 - Alternatives: bring back the bare 5-byte 'PGDMP' needle (rejected: matched the base64 header about once per 138,000 backups, RQ-0224); shorter windows everywhere (rejected: more chance matches, no gain over one anchored prefix needle).
 - ADR: ADR-0101 · Status: accepted
+
+### DL-1397 — API start-up warns, in one line, about bills-inbox limits set weaker than the defaults (T-0355)
+- Date: 2026-12-07 · By: claude · Task: T-0355 · Category: security
+- Decision: `inboundLimitsWarning` (apps/api/src/config.ts) names each LF_INBOUND_* variable whose value is weaker than DEFAULT_INBOUND_BODY_LIMITS — higher for the counts, buffer, timeouts and grace, lower (or `off`) for the rate floor — as `NAME=value (default d)` in the variable's own unit; `main.ts` logs it once with `console.warn` before start. Equal or stricter values are silent; the values stay accepted.
+- Why: round-22 security review F2 (DL-1384): `off`, a 1 GiB buffer or a high per-client count were accepted silently. Each direction is recorded on the variable table itself, so a new limit cannot be added without saying which way is weaker.
+- Alternatives: refuse weakened limits (rejected: T-0235 deliberately lets an operator relax them for a slow relay or a single egress address); one warning per variable (rejected: the card asks for one line, easier to alert on); a warning only for extreme values (rejected: any loosening widens the slow-upload budget, RQ-0186 F2).
+- ADR: ADR-0126 · Status: accepted

@@ -1,0 +1,53 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aa25ce19b8a4b4e53
+
+ ❯ |api-unit| apps/api/src/config.test.ts (34 tests | 2 failed | 31 skipped) 32ms
+     × SS-PLAT-313 every limit set weaker than its default is named once, with its value and default, in one line [T-0355] 18ms
+     × SS-PLAT-313 a lower rate floor is weaker; a mix names only the weaker limits [T-0355] 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-unit| apps/api/src/config.test.ts > SS-PLAT-313 start-up warns when bills-inbox upload limits are weaker than the defaults (T-0355, DL-1384) > SS-PLAT-313 every limit set weaker than its default is named once, with its value and default, in one line [T-0355]
+AssertionError: expected undefined to be 'bills-inbox upload limits are weaker …' // Object.is equality
+
+- Expected:
+"bills-inbox upload limits are weaker than the defaults: LF_INBOUND_MAX_IN_FLIGHT=8 (default 4), LF_INBOUND_MAX_PER_CLIENT=8 (default 1), LF_INBOUND_MAX_BUFFERED_MIB=1024 (default 64), LF_INBOUND_TIMEOUT_MS=120000 (default 60000), LF_INBOUND_FIRST_BYTE_TIMEOUT_MS=5000 (default 3000), LF_INBOUND_MIN_BYTES_PER_SECOND=off (default 65536), LF_INBOUND_MIN_RATE_GRACE_MS=10000 (default 5000)"
+
++ Received:
+undefined
+
+ ❯ apps/api/src/config.test.ts:590:15
+    588|       LF_INBOUND_MIN_RATE_GRACE_MS: '10000',
+    589|     });
+    590|     expect(w).toBe(
+       |               ^
+    591|       PREFIX +
+    592|         'LF_INBOUND_MAX_IN_FLIGHT=8 (default 4), ' +
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |api-unit| apps/api/src/config.test.ts > SS-PLAT-313 start-up warns when bills-inbox upload limits are weaker than the defaults (T-0355, DL-1384) > SS-PLAT-313 a lower rate floor is weaker; a mix names only the weaker limits [T-0355]
+AssertionError: expected undefined to be 'bills-inbox upload limits are weaker …' // Object.is equality
+
+- Expected:
+"bills-inbox upload limits are weaker than the defaults: LF_INBOUND_MIN_BYTES_PER_SECOND=4096 (default 65536)"
+
++ Received:
+undefined
+
+ ❯ apps/api/src/config.test.ts:606:7
+    604|     expect(
+    605|       warning({ LF_INBOUND_MAX_IN_FLIGHT: '2', LF_INBOUND_MIN_BYTES_PE…
+    606|     ).toBe(PREFIX + 'LF_INBOUND_MIN_BYTES_PER_SECOND=4096 (default 655…
+       |       ^
+    607|     expect(warning({ LF_INBOUND_MAX_PER_CLIENT: '3', LF_INBOUND_MAX_IN…
+    608|       PREFIX + 'LF_INBOUND_MAX_PER_CLIENT=3 (default 1)',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed | 31 skipped (34)
+   Start at  06:11:28
+   Duration  7.00s (transform 4.35s, setup 0ms, import 6.39s, tests 32ms, environment 0ms)
+

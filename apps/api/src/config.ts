@@ -204,8 +204,22 @@ function inboundDomain(env: Env, keySet: boolean, keyName: string): string {
  * into its unit (MiB into bytes). Bounds are inclusive.
  */
 const INBOUND_LIMIT_VARS = [
-  { name: 'LF_INBOUND_MAX_IN_FLIGHT', limit: 'maxInFlight', min: 1, max: 64, scale: 1 },
-  { name: 'LF_INBOUND_MAX_PER_CLIENT', limit: 'maxInFlightPerClient', min: 1, max: 64, scale: 1 },
+  {
+    name: 'LF_INBOUND_MAX_IN_FLIGHT',
+    limit: 'maxInFlight',
+    min: 1,
+    max: 64,
+    scale: 1,
+    weaker: 'higher',
+  },
+  {
+    name: 'LF_INBOUND_MAX_PER_CLIENT',
+    limit: 'maxInFlightPerClient',
+    min: 1,
+    max: 64,
+    scale: 1,
+    weaker: 'higher',
+  },
   // At least two whole messages: a chunked body is reserved at twice its size (inbound-body.ts).
   {
     name: 'LF_INBOUND_MAX_BUFFERED_MIB',
@@ -213,15 +227,24 @@ const INBOUND_LIMIT_VARS = [
     min: (2 * INBOUND_BODY_LIMIT) / MIB,
     max: 1024,
     scale: MIB,
+    weaker: 'higher',
   },
   // Node's own requestTimeout (300 s by default) would end a longer upload first.
-  { name: 'LF_INBOUND_TIMEOUT_MS', limit: 'timeoutMs', min: 5_000, max: 300_000, scale: 1 },
+  {
+    name: 'LF_INBOUND_TIMEOUT_MS',
+    limit: 'timeoutMs',
+    min: 5_000,
+    max: 300_000,
+    scale: 1,
+    weaker: 'higher',
+  },
   {
     name: 'LF_INBOUND_FIRST_BYTE_TIMEOUT_MS',
     limit: 'firstByteTimeoutMs',
     min: 1_000,
     max: 60_000,
     scale: 1,
+    weaker: 'higher',
   },
   {
     name: 'LF_INBOUND_MIN_BYTES_PER_SECOND',
@@ -229,6 +252,7 @@ const INBOUND_LIMIT_VARS = [
     min: 4 * 1024,
     max: MIB,
     scale: 1,
+    weaker: 'lower',
   },
   {
     name: 'LF_INBOUND_MIN_RATE_GRACE_MS',
@@ -236,6 +260,7 @@ const INBOUND_LIMIT_VARS = [
     min: 1_000,
     max: 60_000,
     scale: 1,
+    weaker: 'higher',
   },
 ] as const satisfies readonly {
   name: string;
@@ -243,6 +268,8 @@ const INBOUND_LIMIT_VARS = [
   min: number;
   max: number;
   scale: number;
+  /** Which direction loosens the limit (T-0355): more room for a sender, or a lower rate floor. */
+  weaker: 'higher' | 'lower';
 }[];
 
 function inboundLimits(
@@ -288,6 +315,29 @@ function inboundLimits(
     );
   }
   return limits;
+}
+
+/**
+ * One start-up warning line naming each LF_INBOUND_* limit set weaker than its default, with the
+ * value as written and the default in the same unit (T-0355, DL-1384, DL-1397): higher counts,
+ * buffer and timeouts, or a lower (or `off`) rate floor, widen what a slow or noisy sender can
+ * hold. Accepted on purpose (an operator may need them), but never silently. Undefined when none.
+ */
+export function inboundLimitsWarning(opts: ApiRuntimeOptions): string | undefined {
+  const limits = opts.mailgunInbound?.limits ?? opts.sendgridInbound?.limits;
+  if (!limits) return undefined;
+  const weaker: string[] = [];
+  for (const v of INBOUND_LIMIT_VARS) {
+    const value = limits[v.limit];
+    if (value === undefined) continue;
+    const def = DEFAULT_INBOUND_BODY_LIMITS[v.limit];
+    if (v.weaker === 'higher' ? value <= def : value >= def) continue;
+    const shown = v.limit === 'minBytesPerSecond' && value === 0 ? 'off' : String(value / v.scale);
+    weaker.push(`${v.name}=${shown} (default ${def / v.scale})`);
+  }
+  return weaker.length === 0
+    ? undefined
+    : `bills-inbox upload limits are weaker than the defaults: ${weaker.join(', ')}`;
 }
 
 /** Whether NAME or NAME_FILE is set to a non-empty value (the value itself is not read here). */

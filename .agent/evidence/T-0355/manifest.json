@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0355",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-313",
+      "file": ".agent/evidence/T-0355/red-unit.txt",
+      "test": "RED: apps/api/src/config.test.ts › SS-PLAT-313 — 2 failed (expected the warning line, got undefined from a stub), 1 passed (no warning for defaults/stricter values)",
+      "commit": "f5b9953",
+      "provider": "claude",
+      "timestamp": "2026-12-07T06:15:00.000Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-313",
+      "file": ".agent/evidence/T-0355/green-unit.txt",
+      "test": "GREEN: apps/api/src/config.test.ts 34/34 (3 new SS-PLAT-313 tests)",
+      "commit": "f5b9953",
+      "provider": "claude",
+      "timestamp": "2026-12-07T06:20:00.000Z",
+      "result": "passed"
+    }
+  ]
+}

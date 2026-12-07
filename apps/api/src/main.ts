@@ -2,7 +2,7 @@ import { StripeClient } from '@ledgerforce/connector-stripe';
 import { bossRequeue, enqueue, ledgerOutbox, runtimeBossOptions } from '@ledgerforce/outbox';
 import { PgBoss } from 'pg-boss';
 import { createApi } from './app.ts';
-import { apiOptionsFromEnv } from './config.ts';
+import { apiOptionsFromEnv, inboundLimitsWarning } from './config.ts';
 
 /**
  * Entrypoint for `pnpm --filter @ledgerforce/api start` (after `build`) and the `api` image
@@ -17,6 +17,9 @@ try {
   console.error(`LedgerForce API: ${(error as Error).message}`);
   process.exit(1);
 }
+// Relaxed bills-inbox upload limits are allowed, but never silently (T-0355, DL-1384).
+const inboundWarning = inboundLimitsWarning(options);
+if (inboundWarning) console.warn(`LedgerForce API: warning: ${inboundWarning}`);
 const boss = new PgBoss(runtimeBossOptions(options.databaseUrl));
 boss.on('error', (error: Error) => console.error(`pg-boss: ${error.message}`));
 await boss.start();
