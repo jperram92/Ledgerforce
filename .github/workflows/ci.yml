@@ -139,7 +139,7 @@ jobs:
     name: definition of done (scripts/agent/verify.sh)
     needs: [static, db, e2e]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:17

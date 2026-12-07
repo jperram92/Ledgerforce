@@ -6705,3 +6705,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: re-review R2-m2: the alternation would also pass on the superseded wording.
 - Alternatives: none.
 - ADR: none · Status: accepted
+
+### DL-1419 — CI verify job timeout raised from 30 to 45 minutes (owner OK)
+- Date: 2026-12-07 · By: claude · Task: — · Category: process
+- Decision: `.github/workflows/ci.yml` job `verify` (definition of done, scripts/agent/verify.sh) gets `timeout-minutes: 45` instead of 30. No gate, step or command changes. The product owner approved this in the session on 2026-12-07.
+- Why: verify.sh re-runs every suite (unit, db, coverage, e2e) and has grown to about 30 minutes; on PR #9 consecutive runs took 29m44s and 30m16s, and the second was cancelled by the limit.
+- Alternatives: keep 30 and re-run (rejected: recurs); split verify into parallel jobs (possible later; a larger change to a human-owned workflow).
+- ADR: none · Status: accepted
