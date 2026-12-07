@@ -1,0 +1,40 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-adf2f338f8f8cb9a0
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:38869
+ ❯ |db| apps/worker/src/pgboss-pins.db.test.ts (9 tests | 1 failed | 7 skipped) 1536ms
+     × SS-PLAT-322 functions and arguments named with mixed case, spaces and double quotes are reported quoted and pinned by the pin loop [T-0359] 37ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/pgboss-pins.db.test.ts > SS-PLAT-322 the bounded check on a real server, and names that need quoting [T-0359] > SS-PLAT-322 functions and arguments named with mixed case, spaces and double quotes are reported quoted and pinned by the pin loop [T-0359]
+AssertionError: expected [ …(3) ] to deeply equal [ …(3) ]
+
+- Expected
++ Received
+
+  [
+-   "pgboss.\"T0359 Mixed Case\"(\"Arg One\" text, \"it\"\"s\" integer)",
+-   "pgboss.\"T0359Proc\"(IN \"x Y\" text)",
+-   "pgboss.\"t0359\"\"quote\"()",
++   "pgboss.T0359 Mixed Case(\"Arg One\" text, \"it\"\"s\" integer)",
++   "pgboss.T0359Proc(IN \"x Y\" text)",
++   "pgboss.t0359\"quote()",
+  ]
+
+ ❯ apps/worker/src/pgboss-pins.db.test.ts:258:23
+    256|       try {
+    257|         const found = (await findUnpinnedPgBossFunctions(probe)).map((…
+    258|         expect(found).toEqual(expected);
+       |                       ^
+    259|         // The names are usable as written: the pin loop below runs AL…
+    260|         // and exactly these three routines end up pinned.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed | 7 skipped (9)
+   Start at  13:03:29
+   Duration  5.51s (transform 1.04s, setup 0ms, import 2.28s, tests 1.54s, environment 0ms)
+

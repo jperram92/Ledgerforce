@@ -31,6 +31,29 @@ export interface UnpinnedPgBossFunction {
 
 type Queryable = Pick<pg.ClientBase, 'query'>;
 
+/** How long the check waits for the TCP connect and the startup handshake (T-0359, DL-1425). */
+export const PIN_CHECK_CONNECT_TIMEOUT_MS = 5_000;
+/** The server-side bound on the catalog query, sent as the startup parameter statement_timeout. */
+export const PIN_CHECK_STATEMENT_TIMEOUT_MS = 5_000;
+/** The client-side bound on the query (a half-open socket gets no server error); just above the
+ * server's, so a live server's own statement_timeout error is the one logged. */
+export const PIN_CHECK_QUERY_TIMEOUT_MS = 6_000;
+
+/**
+ * The check's client settings (T-0331 security review LOW 2, DL-1425). statement_timeout is a
+ * client config key, not `options: '-c statement_timeout=…'`: node-pg lets a connection string's
+ * own `options` replace the config's, and this way a URL that sets options keeps them.
+ */
+export function pinCheckClientConfig(url: string): pg.ClientConfig {
+  return {
+    connectionString: url,
+    connectionTimeoutMillis: PIN_CHECK_CONNECT_TIMEOUT_MS,
+    statement_timeout: PIN_CHECK_STATEMENT_TIMEOUT_MS,
+    query_timeout: PIN_CHECK_QUERY_TIMEOUT_MS,
+    keepAlive: true,
+  };
+}
+
 /** Every pgboss function installQueue pins, in name order. Read-only. */
 export async function findUnpinnedPgBossFunctions(
   client: Queryable,
@@ -57,12 +80,17 @@ export async function findUnpinnedPgBossFunctions(
 /**
  * The start-up check: logs every function installQueue would pin and returns them; [] when all
  * are pinned; null (after one log line) when the check itself could not run. Never throws.
+ * Bounded (T-0359): a database that does not answer the connect, the handshake or the query
+ * within PIN_CHECK_CONNECT_TIMEOUT_MS / PIN_CHECK_QUERY_TIMEOUT_MS is logged and start goes on.
  */
 export async function checkPgBossPins(
   url: string,
   log: (line: string) => void = console.error,
 ): Promise<UnpinnedPgBossFunction[] | null> {
-  const client = new pg.Client({ connectionString: url });
+  const client = new pg.Client(pinCheckClientConfig(url));
+  // A socket error between calls must not become an uncaught 'error' event: the awaited connect
+  // or query reports it, and the check never stops the process.
+  client.on('error', () => undefined);
   try {
     await client.connect();
     const found = await findUnpinnedPgBossFunctions(client);

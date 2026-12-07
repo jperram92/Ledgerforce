@@ -17,9 +17,9 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 4 |
 | in_progress | 1 |
 | review | 146 |
-| todo | 33 |
-| verifying | 64 |
-| **total** | **255** |
+| todo | 34 |
+| verifying | 65 |
+| **total** | **257** |
 
 | Phase | Cards |
 |---|---:|
@@ -348,6 +348,7 @@ graph LR
 | [T-0359](T-0359.md) | Worker: bound the start-up pg-boss pin check with connect and statement timeouts; test names that need quoting | MVP | todo | T-0331 | — | 0 |
 | [T-0360](T-0360.md) | Tax/AR: GST-ADJ coding follows the resolved posting date for final invoices, cancellations, refunds and credit notes (before production) | MVP | todo | T-0292 | UC-04, UC-11 | 0 |
 | [T-0361](T-0361.md) | AR: GST_DRIFT messages must not suggest a price variation; tighten SS-PLAT-236 r6 assertion | MVP | todo | T-0292 | UC-04, UC-11 | 0 |
+| [T-0359](T-0359.md) | Worker: bound the start-up pg-boss pin check with connect and statement timeouts; test names that need quoting | MVP | verifying | T-0331 | — | 0 |
 | [T-0334](T-0334.md) | Security notices: pin the accepted time-rule cases and add a seeded SQL-vs-TypeScript fuzz to the note-filter parity test | MVP | verifying | T-0322 | UC-06 | 0 |
 | [T-0322](T-0322.md) | Security notices: note filter also catches combining marks, : and | separators, spaced commas and non-decimal numerals (or document the limit) | MVP | todo | T-0315 | UC-06 | 0 |
 | [T-0323](T-0323.md) | Database: pin search_path on app.sod_is_superuser() and the 0100 receipt trigger function; test that lf_app has no TEMP privilege | MVP | verifying | T-0315 | claude | 0 |
