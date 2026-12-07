@@ -6715,7 +6715,7 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 
 ### DL-1424 — Browser scratch folders are not counted as a spec's leak (T-0358)
 - Date: 2026-12-07 · By: claude · Task: T-0358 · Category: tooling
-- Decision: the Playwright temp guard (and temp-leak-count.sh) does not report `.org.chromium.Chromium.*` or `playwright_chromiumdev_profile-*`; like every other entry they are removed with the run's private folder.
-- Why: a 21-test e2e run failed the guard on one `.org.chromium.Chromium.XXXXXX` folder that Chromium itself left at exit; no spec creates it and no spec can remove it. Removing the run folder still keeps them off the shared disk.
+- Decision: the temp guard (`TOOL_TEMP_ENTRIES`, both vitest and Playwright) and temp-leak-count.sh do not report `.org.chromium.Chromium.*` or `playwright_chromiumdev_profile-*`; like every other entry they are removed with the run's private folder.
+- Why: a 21-test e2e run failed the guard on one `.org.chromium.Chromium.XXXXXX` folder, and the full db + api-db run (238 files, 2,711 tests passing) on three, all left by headless Chromium itself at exit (Playwright specs; db tests that render PDFs); no test creates them and none can remove them. Removing the run folder still keeps them off the shared disk.
 - Alternatives: a retry/settle wait before listing (rejected: Chromium leaves them after it has exited, so waiting does not help); failing on them (rejected: fails clean specs at random).
 - ADR: none · Status: accepted

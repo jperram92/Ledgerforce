@@ -18,9 +18,16 @@ const VARS = ['TMPDIR', 'TMP', 'TEMP'] as const;
 /**
  * Names a run may leave because a tool, not a test, puts them there; they are removed with the
  * run folder. `node-compile-cache`: Node's module compile cache (module.enableCompileCache,
- * default os.tmpdir()/node-compile-cache).
+ * default os.tmpdir()/node-compile-cache). `.org.chromium.Chromium.*` and
+ * `playwright_chromiumdev_profile-*`: scratch folders a headless Chromium (Playwright specs, and
+ * db tests that render PDFs) itself sometimes leaves at exit; no test creates or can remove them
+ * (DL-1424).
  */
-export const TOOL_TEMP_ENTRIES: readonly (string | RegExp)[] = ['node-compile-cache'];
+export const TOOL_TEMP_ENTRIES: readonly (string | RegExp)[] = [
+  'node-compile-cache',
+  /^\.org\.chromium\.Chromium\./,
+  /^playwright_chromiumdev_profile-/,
+];
 
 export interface TempGuardOptions {
   /** Further names (exact or pattern) that are expected and not a leak. */
