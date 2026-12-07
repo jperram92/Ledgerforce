@@ -6510,3 +6510,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the check is pure (unit) and must also hold for the real pg_dump path (db).
 - Alternatives: commit the 20,000-backup loop as a test (rejected: minutes of CPU for a statistical result already recorded).
 - ADR: none · Status: accepted
+
+### DL-1383 — T-0305 security review passes; short prefix-leak needle carded (T-0354)
+- Date: 2026-12-07 · By: claude · Task: T-0305 · Category: security
+- Decision: The independent review found the new decrypted-window check stronger than the bare needle for whole-dump and chunk leaks, not circular (an identity cipher or a non-backup file fails it), and RQ-0224's chance-match evidence sound (about 1 in 138,000 backups; the same CI file restored and authenticated). F1, a 5-31 byte prefix leak no longer caught, goes to T-0354 (whole-file 11-byte signature needle).
+- Why: no blocker; closes the one regression the change introduced.
+- Alternatives: none.
+- ADR: ADR-0101 · Status: accepted
+
+### DL-1384 — T-0235 security review passes; start-up warning for relaxed limits carded (T-0355)
+- Date: 2026-12-07 · By: claude · Task: T-0235 · Category: security
+- Decision: The review confirmed strict parsing, bounds, cross-field rules, one shared limits source and api-only compose wiring. F2 (weakened limits accepted silently) goes to T-0355.
+- Why: no blocker.
+- Alternatives: none.
+- ADR: ADR-0126 · Status: accepted
+
+### DL-1385 — T-0298 security review passes; per-company serialisation of tax-settings PUT carded (T-0357)
+- Date: 2026-12-07 · By: claude · Task: T-0298 · Category: security
+- Decision: The review confirmed permissions, idempotency, audit, strict input validation and that the controller is the only caller of setTaxSettings. F3 (check-then-write race between concurrent PUTs) goes to T-0357; impact is presentation only. pnpm audit --prod is clean at aae6dc6.
+- Why: no blocker.
+- Alternatives: none.
+- ADR: ADR-0131 · Status: accepted
