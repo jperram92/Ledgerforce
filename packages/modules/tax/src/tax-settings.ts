@@ -28,7 +28,12 @@ export const CREDIT_NOTE_BAS = ['net', 'ato_adjustment'] as const;
 export type CreditNoteBas = (typeof CREDIT_NOTE_BAS)[number];
 
 export type TaxSettingsErrorCode =
-  'INVALID_TAX_SETTINGS' | 'UNKNOWN_COMPANY' | 'ADJUSTMENT_CODE_NOT_IN_FORCE';
+  | 'INVALID_TAX_SETTINGS'
+  | 'UNKNOWN_COMPANY'
+  | 'ADJUSTMENT_CODE_NOT_IN_FORCE'
+  // T-0298 (DL-1226, RQ-0223): the interface rules of credit_note_bas (creditNoteBasRefusal).
+  | 'CREDIT_NOTE_BAS_NEEDS_ACCRUALS'
+  | 'CREDIT_NOTE_BAS_NOT_PERIOD_START';
 
 /** A tax-settings request refused; nothing was written. */
 export class TaxSettingsError extends DomainError {
@@ -90,8 +95,8 @@ const toView = (r: {
   setAt: r.set_at,
 });
 
-/** Save the company's GST basis and BAS frequency from a month start. */
-export async function setTaxSettings(trx: Trx, s: SetTaxSettings): Promise<TaxSettings> {
+/** The shape checks of a tax-settings request (INVALID_TAX_SETTINGS); reads nothing. */
+export function assertTaxSettingsShape(s: SetTaxSettings): void {
   if (!UUID.test(s.companyId)) throw invalid('companyId must be a UUID');
   if (!MONTH_START.test(s.effectiveFrom))
     throw invalid('effectiveFrom must be the 1st of a month (YYYY-MM-01)');
@@ -100,6 +105,11 @@ export async function setTaxSettings(trx: Trx, s: SetTaxSettings): Promise<TaxSe
     throw invalid('basFrequency must be monthly, quarterly or annual');
   if (s.creditNoteBas !== undefined && !CREDIT_NOTE_BAS.includes(s.creditNoteBas))
     throw invalid('creditNoteBas must be net or ato_adjustment');
+}
+
+/** Save the company's GST basis and BAS frequency from a month start. */
+export async function setTaxSettings(trx: Trx, s: SetTaxSettings): Promise<TaxSettings> {
+  assertTaxSettingsShape(s);
   const company = await trx
     .selectFrom('app.company')
     .select('id')

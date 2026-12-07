@@ -102,7 +102,12 @@ interface Fake {
     fiscal_years: FiscalYear[];
   };
   tax: {
-    settings: { effective_from: string; gst_basis: string; bas_frequency: string } | null;
+    settings: {
+      effective_from: string;
+      gst_basis: string;
+      bas_frequency: string;
+      credit_note_bas: string;
+    } | null;
     codes: typeof STANDARD_CODES;
   };
   /** One-off refusals by path, used before the fake's own rules. */
@@ -259,6 +264,8 @@ async function fakeApi(page: Page, who: keyof typeof ME): Promise<Fake> {
           effective_from: body['effective_from'] ?? '',
           gst_basis: body['gst_basis'] ?? '',
           bas_frequency: body['bas_frequency'] ?? '',
+          // T-0298 (ADR-0131): the view names credit_note_bas; the screen always sends it.
+          credit_note_bas: body['credit_note_bas'] ?? 'net',
         };
         return send(route, 200, { settings: f.tax.settings, changed: true });
       }
@@ -425,6 +432,7 @@ for (const width of [1440, 390]) {
           effective_from: '2026-07-01',
           gst_basis: 'accrual',
           bas_frequency: 'quarterly',
+          credit_note_bas: 'net',
         },
       ],
       ['POST', '/setup/tax/codes/standard', { company_id: CO }],
@@ -532,7 +540,12 @@ test('SS-PLAT-129: an Accountant sees Company details read-only [T-0176]', async
 
 test('SS-PLAT-129: an Accountant sees Tax settings read-only [T-0176]', async ({ page }) => {
   const f = await fakeApi(page, 'accountant');
-  f.tax.settings = { effective_from: '2026-07-01', gst_basis: 'cash', bas_frequency: 'monthly' };
+  f.tax.settings = {
+    effective_from: '2026-07-01',
+    gst_basis: 'cash',
+    bas_frequency: 'monthly',
+    credit_note_bas: 'net',
+  };
   f.tax.codes = [...STANDARD_CODES];
   await open(page, '/settings/tax', 1440);
   await expect(

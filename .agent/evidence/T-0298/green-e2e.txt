@@ -1,0 +1,10 @@
+
+Running 5 tests using 2 workers
+
+  ✓  2 [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:300:1 › SS-PLAT-305: the API refusals are said in plain words and nothing changes [T-0298] (6.7s)
+  ✓  1 [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:217:3 › SS-PLAT-305: the Finance Admin follows step 3's link and chooses the ATO adjustment for credit notes from a quarter start @ 1440 [T-0298] (8.1s)
+  ✓  3 [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:341:1 › SS-PLAT-305: an Accountant sees the credit-note setting read-only [T-0298] (3.0s)
+  ✓  4 [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:217:3 › SS-PLAT-305: the Finance Admin follows step 3's link and chooses the ATO adjustment for credit notes from a quarter start @ 390 [T-0298] (4.7s)
+  ✓  5 [chromium] › tests/e2e/web/settings-tax-credit-note-bas.spec.ts:273:1 › SS-PLAT-305: on the cash basis the ATO adjustment is disabled and the choice moves to net visibly [T-0298] (3.0s)
+
+  5 passed (19.2s)

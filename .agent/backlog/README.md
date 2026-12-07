@@ -17,8 +17,8 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 4 |
 | in_progress | 1 |
 | review | 146 |
-| todo | 33 |
-| verifying | 57 |
+| todo | 32 |
+| verifying | 58 |
 | **total** | **248** |
 
 | Phase | Cards |
@@ -347,7 +347,7 @@ graph LR
 | [T-0315](T-0315.md) | Security notices and receipts: hardening from the T-0300/T-0304 review — note filter removes Unicode format characters, insert-time receipt guard, opt-in performedBy | MVP | verifying | T-0300, T-0304 | UC-05, UC-06 | 0 |
 | [T-0316](T-0316.md) | Dependencies: resolve the 5 moderate pnpm audit advisories (nodemailer x3, seroval x2 via @tanstack/react-router) | MVP | todo | — |  | 0 |
 | [T-0294](T-0294.md) | Tax/AR: report on the cash-basis BAS the GST of a prepaid single-supply contract that no receipt carried (GST-only rounding residue) | MVP | todo | T-0291 | UC-04, UC-11 | 0 |
-| [T-0298](T-0298.md) | Settings API and setup wizard step 3: expose the credit_note_bas setting (net \| ato_adjustment) | MVP | todo | T-0283 | UC-04, UC-11 | 0 |
+| [T-0298](T-0298.md) | Settings API and setup wizard step 3: expose the credit_note_bas setting (net \| ato_adjustment) | MVP | verifying | T-0283 | UC-04, UC-11 | 0 |
 | [T-0299](T-0299.md) | credit_note_bas follow-ups: a GP-019 void in a later BAS period follows the setting; worksheet G7/G18 amounts for code-driven adjustments | MVP | todo | T-0283 | UC-10, UC-11 | 0 |
 | [T-0266](T-0266.md) | Payment batches: database requires a cancelled status once a cancellation row exists; inserts start as draft only | MVP | todo | T-0241 | UC-06 | 0 |
 | [T-0275](T-0275.md) | API and scheduler pg pools: drain on shutdown and decide what an idle connection terminated by the server does | MVP | verifying | T-0247 | — | 0 |

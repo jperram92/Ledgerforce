@@ -4,6 +4,7 @@
  * formats what they answer and says their refusals in words.
  */
 import { AdminApiError } from '../admin/client.ts';
+import type { BasFrequency, CreditNoteBas, GstBasis } from './client.ts';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const MONTH_NAMES = [
@@ -74,9 +75,22 @@ export function companyRefusal(error: unknown): string | null {
   }
 }
 
+/** The last `YYYY-MM-DD` in an API message, said as a day (`1 Jul 2027`), or empty. */
+const lastDayIn = (message: string) => {
+  const all = message.match(/\d{4}-\d{2}-\d{2}/g) ?? [];
+  const last = all.at(-1);
+  return last ? dayText(last) : '';
+};
+
 /** A tax-settings refusal in plain words; null for anything else. */
 export function taxRefusal(error: unknown): string | null {
   if (!(error instanceof AdminApiError)) return null;
+  if (error.code === 'CREDIT_NOTE_BAS_NEEDS_ACCRUALS')
+    return 'The ATO adjustment for credit notes applies only on the accruals basis. Choose “Net against sales” for the cash basis.';
+  if (error.code === 'CREDIT_NOTE_BAS_NOT_PERIOD_START') {
+    const next = lastDayIn(messageOf(error));
+    return `A change to how credit notes show on the BAS must start at the beginning of a BAS period, so one BAS never mixes both ways.${next ? ` The next BAS period starts ${next}.` : ''}`;
+  }
   if (error.code === 'INVALID_TAX_SETTINGS')
     return `Choose the month the settings apply from, how you account for GST and how often you lodge the BAS. (${messageOf(error)})`;
   if (error.code === 'invalid_request') return sentence(messageOf(error));
@@ -178,4 +192,70 @@ export function bankRefusal(error: unknown): string | null {
     default:
       return null;
   }
+}
+
+/**
+ * T-0298 (ADR-0131, ADR-0124, GP-029, DL-1226): the credit-note BAS choices of the Tax settings
+ * screen. `ato_adjustment` is offered only on the accruals basis; the API refuses it on cash.
+ */
+export interface CreditNoteBasChoice {
+  value: CreditNoteBas;
+  name: string;
+  gloss: string;
+  disabled: boolean;
+  /** Why the choice is disabled; '' when it is not. */
+  why: string;
+}
+
+export function creditNoteBasChoices(basis: GstBasis | ''): CreditNoteBasChoice[] {
+  const cash = basis === 'cash';
+  return [
+    {
+      value: 'net',
+      name: 'Net against sales',
+      gloss:
+        'A credit note lowers G1 and 1A in the BAS period it is issued, as Xero and QuickBooks do. The default.',
+      disabled: false,
+      why: '',
+    },
+    {
+      value: 'ato_adjustment',
+      name: 'ATO adjustment',
+      gloss:
+        'A credit for a sale reported in an earlier BAS period is reported at 1B (worksheet G18); G1 is not changed.',
+      disabled: cash,
+      why: cash ? 'Only on the accruals basis: with the cash basis, credit notes are netted.' : '',
+    },
+  ];
+}
+
+/** The value the form sends: `net` on the cash basis, the choice otherwise. */
+export const creditNoteBasFor = (basis: GstBasis | '', chosen: CreditNoteBas): CreditNoteBas =>
+  basis === 'cash' ? 'net' : chosen;
+
+/** The setting in force in words, for the "in force today" lines. */
+export const creditNoteBasText = (v: CreditNoteBas): string =>
+  v === 'ato_adjustment'
+    ? 'Credit notes for sales of an earlier BAS period: ATO adjustment at 1B (G1 not changed).'
+    : 'Credit notes: netted against sales (G1 and 1A) in the BAS period they are issued.';
+
+/** When a change of the credit-note choice may start, for a BAS frequency. */
+export function basPeriodStartHint(freq: BasFrequency | ''): string {
+  if (freq === 'monthly')
+    return 'A change to this choice applies from the first day of any month (each month is a BAS period).';
+  if (freq === 'quarterly')
+    return 'A change to this choice must start a BAS quarter: 1 July, 1 October, 1 January or 1 April.';
+  if (freq === 'annual')
+    return 'A change to this choice must start the annual GST period on 1 July.';
+  return 'A change to this choice must start at the start of a BAS period.';
+}
+
+/** Whether a month (`YYYY-MM`) starts a BAS period of the frequency; true when not yet known. */
+export function isBasPeriodStart(month: string, freq: BasFrequency | ''): boolean {
+  const m = /^\d{4}-(\d{2})$/.exec(month);
+  if (!m || freq === '') return true;
+  const mm = m[1] ?? '';
+  if (freq === 'quarterly') return ['01', '04', '07', '10'].includes(mm);
+  if (freq === 'annual') return mm === '07';
+  return true;
 }

@@ -163,6 +163,87 @@
       "provider": "unknown",
       "timestamp": "2026-11-15T20:06:45.781Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-129",
+      "file": ".agent/evidence/T-0176/20261207-001251-SS-PLAT-129-company-read-only-1440.png",
+      "test": "web/settings-company-tax.spec.ts › SS-PLAT-129: an Accountant sees Company details read-only [T-0176]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:12:51.269Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-129",
+      "file": ".agent/evidence/T-0176/20261207-001251-SS-PLAT-129-company-empty-1440.png",
+      "test": "web/settings-company-tax.spec.ts › SS-PLAT-129: Company details: the Finance Admin follows step 1's link, saves the details and adds the first financial year @ 1440 [T-0176]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:12:51.668Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-129",
+      "file": ".agent/evidence/T-0176/20261207-001253-SS-PLAT-129-company-saved-1440.png",
+      "test": "web/settings-company-tax.spec.ts › SS-PLAT-129: Company details: the Finance Admin follows step 1's link, saves the details and adds the first financial year @ 1440 [T-0176]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:12:53.966Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-129",
+      "file": ".agent/evidence/T-0176/20261207-001300-SS-PLAT-129-tax-empty-1440.png",
+      "test": "web/settings-company-tax.spec.ts › SS-PLAT-129: Tax settings: the Finance Admin follows step 3's link, chooses the GST basis and BAS frequency and adds the standard codes @ 1440 [T-0176]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:13:00.591Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-129",
+      "file": ".agent/evidence/T-0176/20261207-001304-SS-PLAT-129-tax-saved-1440.png",
+      "test": "web/settings-company-tax.spec.ts › SS-PLAT-129: Tax settings: the Finance Admin follows step 3's link, chooses the GST basis and BAS frequency and adds the standard codes @ 1440 [T-0176]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:13:04.339Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-129",
+      "file": ".agent/evidence/T-0176/20261207-001310-SS-PLAT-129-company-empty-390.png",
+      "test": "web/settings-company-tax.spec.ts › SS-PLAT-129: Company details: the Finance Admin follows step 1's link, saves the details and adds the first financial year @ 390 [T-0176]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:13:10.801Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-129",
+      "file": ".agent/evidence/T-0176/20261207-001312-SS-PLAT-129-company-saved-390.png",
+      "test": "web/settings-company-tax.spec.ts › SS-PLAT-129: Company details: the Finance Admin follows step 1's link, saves the details and adds the first financial year @ 390 [T-0176]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:13:12.674Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-129",
+      "file": ".agent/evidence/T-0176/20261207-001321-SS-PLAT-129-tax-empty-390.png",
+      "test": "web/settings-company-tax.spec.ts › SS-PLAT-129: Tax settings: the Finance Admin follows step 3's link, chooses the GST basis and BAS frequency and adds the standard codes @ 390 [T-0176]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:13:21.035Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-129",
+      "file": ".agent/evidence/T-0176/20261207-001322-SS-PLAT-129-tax-saved-390.png",
+      "test": "web/settings-company-tax.spec.ts › SS-PLAT-129: Tax settings: the Finance Admin follows step 3's link, chooses the GST basis and BAS frequency and adds the standard codes @ 390 [T-0176]",
+      "commit": "4148d563b57a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T00:13:22.719Z",
+      "result": "passed"
     }
   ]
 }
