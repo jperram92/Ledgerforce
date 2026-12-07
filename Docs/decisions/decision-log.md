@@ -6705,3 +6705,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: re-review R2-m2: the alternation would also pass on the superseded wording.
 - Alternatives: none.
 - ADR: none · Status: accepted
+
+### DL-1430 — Adjustment documents choose GST-ADJ coding by the date the posting engine resolves (`commandPostingDate`)
+- Date: 2026-12-07 · By: claude · Task: T-0360 · Category: accounting
+- Decision: The ledger exports `commandPostingDate(trx, command)`: `resolvePostingDate` with the command's company, date, source type and override flag (`periodOverride` present). `post()` and `preview()` use it themselves, so a caller asking it with the date fields of the command it will post gets exactly the entry's date. The final invoice (ar_invoice), the cancellation (ar_credit_note), the post-cancellation refund (ar_refund), ordinary AR credit notes (ar_credit_note, approval and preview) and — refactored — the variation (DL-1408) build those date fields once, spread them into the command and pass the resolved date to `adjustmentCoding` / `contractAdjustmentCoding`. Every document keeps its own date.
+- Why: T-0292 re-review 2 R2-M1 (DL-1416): under `post_to_first_open_date_with_note` a document dated in a locked period posts on the first open date, but its coding (and the tax settings and GST-ADJ code looked up) used the document date, so an adjustment of GST attributed in the locked month was coded plain GST (G1/1A) instead of GST-ADJ (1B), contradicting the tenant's `ato_adjustment` election (ADR-0124). Net GST was unchanged. One shared helper instead of five copies of the resolution means the coding date cannot drift from the engine's. No golden changes: GP-058 already defines the coding; only the date fed to it changes (golden runner green). Proved by SS-PLAT-323..326.
+- Alternatives: call `resolvePostingDate` at each site (rejected: five copies of the override flag and source type to keep in step with `post()`); refuse adjustment documents in locked periods (rejected: the tenant chose the redirect policy for all documents, DL-1408).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1431 — A moved final invoice or credit note is allocated on its entry's date
+- Date: 2026-12-07 · By: claude · Task: T-0360 · Category: accounting
+- Decision: The final invoice allocates its receipts on the later of the invoice entry's and the application entry's dates, and an approved credit note is applied to its invoice on its entry's date, instead of on the document date.
+- Why: found by the T-0360 RED tests: under the redirect policy both documents failed outright with `DATE_BEFORE_DOCUMENT` (allocation 2026-10-20 before the open item's date 2026-11-01), so a final invoice or credit note dated in a locked period could not be issued at all. The open items carry the entry date, and the redirect only moves an entry later, so the entry date is the first date the allocation is valid; unmoved documents allocate on the same date as before.
+- Alternatives: keep the document date and refuse moved documents (rejected: contradicts the tenant's lock policy). The same pattern in other `allocate` callers (receipts, prepayment application, write-off, customer refunds, AP payment confirmation) is carded as T-0374, not changed here.
+- ADR: none · Status: accepted
+
+### DL-1432 — Single-supply BAS preparation lists final invoices and cancellations with `movedFrom`
+- Date: 2026-12-07 · By: claude · Task: T-0360 · Category: accounting
+- Decision: `prepareSingleSupplyBas` returns `finalInvoices` (contract, invoice, invoice date, final net, signed price change and its GST, entry, entry date, `movedFrom`) and `cancellations` (contract, cancellation date, refund decision, decrease and its GST, entry or null, entry date, `movedFrom`) of the period, each in the period of its entry's date (a cancellation that posted nothing by its own date), as variations are listed since DL-1408. `movedFrom` is the document date when the lock-date policy moved the entry, else null.
+- Why: R2-M1 asks that the preparer sees why a document dated in a locked period reports in this period and is coded by it.
+- Alternatives: one combined `moved` list of every moved document (rejected: the preparer reviews finals and cancellations for their price change and decrease, moved or not, like variations).
+- ADR: ADR-0124 · Status: accepted

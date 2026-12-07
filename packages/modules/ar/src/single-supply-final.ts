@@ -45,6 +45,7 @@
 import type { Database } from '@ledgerforce/db';
 import {
   allocate,
+  commandPostingDate,
   nextNumber,
   post,
   subledgerEntriesOf,
@@ -462,13 +463,22 @@ export async function finaliseSingleSupply(
     dueDate,
   };
   let lines: PostingLineInput[];
+  // The posting command's date fields, shared by post() and the coding date (DL-1430).
+  const at = { companyId, entryDate: c.invoiceDate, sourceType: 'ar_invoice' } as const;
   if (attributed) {
     // credit_note_bas (ADR-0124, GP-058c / GP-045b): a price change of GST attributed in an
-    // earlier BAS period is coded GST-ADJ under ato_adjustment.
+    // earlier BAS period is coded GST-ADJ under ato_adjustment. DL-1430 (T-0360, review R2-M1):
+    // decided by the date the entry posts on (the lock-date policy may move it to the first open
+    // date); the invoice keeps its own date.
     const adj =
       delta.isZero() || deltaTaxAbs.isZero()
         ? null
-        : await contractAdjustmentCoding(trx, companyId, k, c.invoiceDate);
+        : await contractAdjustmentCoding(
+            trx,
+            companyId,
+            k,
+            (await commandPostingDate(trx, at)).entryDate,
+          );
     const gstExtra = adj ? { taxCodeId: adj } : {};
     const change = (side: 'debit' | 'credit'): PostingLineInput[] => [
       {
@@ -514,10 +524,8 @@ export async function finaliseSingleSupply(
   const posted = await post(
     trx,
     {
-      companyId,
+      ...at,
       idempotencyKey: `ar-single-supply-final:${contractId}`,
-      entryDate: c.invoiceDate,
-      sourceType: 'ar_invoice',
       sourceId: invoice.id,
       memo: `Invoice ${invoiceNo} — final tax invoice for single supply ${k.reference} (${golden})`,
       ...(c.createdBy ? { createdBy: c.createdBy } : {}),
@@ -529,6 +537,7 @@ export async function finaliseSingleSupply(
     new Decimal(i.originalAmount).gt(0),
   );
   let creditEntryId = posted.entryId;
+  let creditEntryDate = posted.entryDate;
   if (!attributed && received.gt(0)) {
     // GP-022b: apply the non-reversed cash-basis receipts with the GST each reported (DL-1044).
     const appliedTax = new Decimal(k.receivedTax);
@@ -557,6 +566,7 @@ export async function finaliseSingleSupply(
       opts,
     );
     creditEntryId = application.entryId;
+    creditEntryDate = application.entryDate;
   }
   if (received.gt(0)) {
     const [credit] = (await subledgerEntriesOf(trx, creditEntryId)).filter((i) =>
@@ -568,7 +578,8 @@ export async function finaliseSingleSupply(
       fromEntryId: credit?.id ?? '',
       toEntryId: invoiceItem?.id ?? '',
       amount: numeric(received),
-      allocationDate: c.invoiceDate,
+      // DL-1431: on the later entry's date; the lock-date policy may have moved both entries.
+      allocationDate: creditEntryDate > posted.entryDate ? creditEntryDate : posted.entryDate,
     });
   }
   await trx
