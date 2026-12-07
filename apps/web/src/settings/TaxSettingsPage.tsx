@@ -4,6 +4,9 @@
  * from a month, and the tax codes. Someone with settings.tax.manage changes them; others with
  * settings.read see them read-only. The ATO conditions are shown as guidance only: LedgerForce
  * holds no turnover or ATO direction, so it refuses no lawful choice (RQ-0153).
+ * T-0298 (ADR-0131, ADR-0124, GP-029, DL-1226, DL-1367): how credit notes show on the BAS — net
+ * (default) or the ATO adjustment, which is offered only on the accruals basis; a change must start
+ * a BAS period. The API decides both rules; the screen states them and says its refusals.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -22,10 +25,20 @@ import { useCompany } from '../sales/InvoicesPage.tsx';
 import {
   createSettingsClient,
   type BasFrequency,
+  type CreditNoteBas,
   type GstBasis,
   type TaxSettingsView,
 } from './client.ts';
-import { dayText, percentOf, taxRefusal } from './settings-logic.ts';
+import {
+  basPeriodStartHint,
+  creditNoteBasChoices,
+  creditNoteBasFor,
+  creditNoteBasText,
+  dayText,
+  isBasPeriodStart,
+  percentOf,
+  taxRefusal,
+} from './settings-logic.ts';
 
 const TITLE = 'Tax settings';
 const GLOSS =
@@ -70,10 +83,13 @@ function InForce({ t }: { t: TaxSettingsView }) {
   if (!t.settings) return <p className="admin-note">Not set yet.</p>;
   const s = t.settings;
   return (
-    <p className="admin-note">
-      In force today: {BASIS_WORD[s.gst_basis]}, {FREQ_WORD[s.bas_frequency]}, from{' '}
-      {dayText(s.effective_from)}.
-    </p>
+    <>
+      <p className="admin-note">
+        In force today: {BASIS_WORD[s.gst_basis]}, {FREQ_WORD[s.bas_frequency]}, from{' '}
+        {dayText(s.effective_from)}.
+      </p>
+      <p className="admin-note">{creditNoteBasText(s.credit_note_bas)}</p>
+    </>
   );
 }
 
@@ -133,15 +149,31 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
   const [basis, setBasis] = useState<GstBasis | ''>(t.settings?.gst_basis ?? '');
   const [freq, setFreq] = useState<BasFrequency | ''>(t.settings?.bas_frequency ?? '');
   const [from, setFrom] = useState(t.settings?.effective_from.slice(0, 7) ?? '');
+  const inForce: CreditNoteBas = t.settings?.credit_note_bas ?? 'net';
+  const [cnb, setCnb] = useState<CreditNoteBas>(inForce);
+  const [cnbMoved, setCnbMoved] = useState(false);
   const [missing, setMissing] = useState(false);
   const [key, setKey] = useState(newKey);
   const [codesKey, setCodesKey] = useState(newKey);
-  const ids = { from: useId(), err: useId(), h: useId(), c: useId() };
+  const ids = {
+    from: useId(),
+    err: useId(),
+    h: useId(),
+    c: useId(),
+    cnbWhy: useId(),
+    cnbHint: useId(),
+  };
+  const sendCnb = creditNoteBasFor(basis, cnb);
+  const offPeriod = sendCnb !== inForce && !isBasPeriodStart(from, freq);
   const taxKey = ['setup', 'tax', companyId] as const;
 
   const save = useMutation({
-    mutationFn: (v: { gst_basis: GstBasis; bas_frequency: BasFrequency; effective_from: string }) =>
-      client.saveTax(companyId, v, key),
+    mutationFn: (v: {
+      gst_basis: GstBasis;
+      bas_frequency: BasFrequency;
+      effective_from: string;
+      credit_note_bas: CreditNoteBas;
+    }) => client.saveTax(companyId, v, key),
     onSettled: async () => {
       setKey(newKey());
       await queryClient.invalidateQueries({ queryKey: taxKey });
@@ -170,7 +202,12 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
               return;
             }
             setMissing(false);
-            save.mutate({ gst_basis: basis, bas_frequency: freq, effective_from: `${from}-01` });
+            save.mutate({
+              gst_basis: basis,
+              bas_frequency: freq,
+              effective_from: `${from}-01`,
+              credit_note_bas: creditNoteBasFor(basis, cnb),
+            });
           }}
         >
           <fieldset className="settings-choices">
@@ -182,7 +219,12 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
                   name="gst_basis"
                   value={b.value}
                   checked={basis === b.value}
-                  onChange={() => setBasis(b.value)}
+                  onChange={() => {
+                    setBasis(b.value);
+                    const moved = b.value === 'cash' && cnb === 'ato_adjustment';
+                    if (moved) setCnb('net');
+                    setCnbMoved(moved);
+                  }}
                 />
                 <span>
                   {b.name}. <span className="admin-note">{b.gloss}</span>
@@ -207,6 +249,43 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
               </label>
             ))}
           </fieldset>
+          <fieldset className="settings-choices" aria-describedby={ids.cnbHint}>
+            <legend>How credit notes show on the BAS</legend>
+            {creditNoteBasChoices(basis).map((c) => (
+              <label key={c.value} className="check">
+                <input
+                  type="radio"
+                  name="credit_note_bas"
+                  value={c.value}
+                  checked={sendCnb === c.value}
+                  disabled={c.disabled}
+                  aria-describedby={c.why ? ids.cnbWhy : undefined}
+                  onChange={() => {
+                    setCnb(c.value);
+                    setCnbMoved(false);
+                  }}
+                />
+                <span>
+                  {c.name}. <span className="admin-note">{c.gloss}</span>
+                </span>
+              </label>
+            ))}
+            {creditNoteBasChoices(basis).some((c) => c.why) ? (
+              <p className="admin-note" id={ids.cnbWhy}>
+                {creditNoteBasChoices(basis).find((c) => c.why)?.why}
+              </p>
+            ) : null}
+            <p className="admin-note" id={ids.cnbHint}>
+              A credit note in the same BAS period as its invoice is netted either way.{' '}
+              {basPeriodStartHint(freq)}
+            </p>
+          </fieldset>
+          {cnbMoved ? (
+            <p className="done" role="status">
+              Credit notes set to “Net against sales”: the ATO adjustment applies only on the
+              accruals basis.
+            </p>
+          ) : null}
           <label htmlFor={ids.from}>Applies from</label>
           <input
             id={ids.from}
@@ -225,6 +304,12 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
           <p className="admin-note">
             A change applies from the first day of that month; earlier months keep their settings.
           </p>
+          {offPeriod ? (
+            <p className="admin-note">
+              That month is inside a BAS period, so the new credit-note choice will be refused.
+              Choose the month a BAS period starts.
+            </p>
+          ) : null}
           <button type="submit" className="primary" disabled={save.isPending}>
             Save tax settings
           </button>

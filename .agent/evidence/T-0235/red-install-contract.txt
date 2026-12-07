@@ -1,0 +1,33 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a609c5641769f993f
+
+ ❯ |unit| infra/test/install-contract.test.ts (32 tests | 1 failed) 347ms
+     × SS-PLAT-308 the bills-inbox upload limits reach the api only, unset by default, with their defaults commented and in the runbook [T-0235] 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| infra/test/install-contract.test.ts > SS-PLAT-86 compose stack > SS-PLAT-308 the bills-inbox upload limits reach the api only, unset by default, with their defaults commented and in the runbook [T-0235]
+AssertionError: expected undefined to be '${LF_INBOUND_MAX_IN_FLIGHT:-}' // Object.is equality
+
+- Expected:
+"${LF_INBOUND_MAX_IN_FLIGHT:-}"
+
++ Received:
+undefined
+
+ ❯ infra/test/install-contract.test.ts:263:43
+    261|     for (const n of names) {
+    262|       // Empty unless the operator sets it; the API then applies the c…
+    263|       expect(svc('api').environment?.[n]).toBe(`\${${n}:-}`);
+       |                                           ^
+    264|       for (const other of Object.keys(compose.services).filter((s) => …
+    265|         expect(svc(other).environment?.[n]).toBeUndefined();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 31 passed (32)
+   Start at  00:02:27
+   Duration  691ms (transform 91ms, setup 0ms, import 200ms, tests 347ms, environment 0ms)
+

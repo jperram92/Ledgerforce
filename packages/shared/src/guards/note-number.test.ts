@@ -14,6 +14,7 @@ import {
   NOTE_DASHES,
   NOTE_DIGIT_FORMS,
   NOTE_DOTS,
+  NOTE_ACCEPTED_ENCODING_CASES,
   NOTE_GROUP_SEPARATORS,
   NOTE_NUMBER_CASES,
   NOTE_REMOVED_RANGES,
@@ -263,6 +264,25 @@ describe('SS-PLAT-286 the note filter catches combining marks, : and | separator
       'Account ⅠⅡⅢⅣⅤⅥ confirmed.',
     ]) {
       expect(noteHoldsNumber(note), JSON.stringify(note)).toBe(false);
+    }
+  });
+});
+
+describe('SS-PLAT-292 the documented accidental-paste scope is pinned [T-0334]', () => {
+  it('SS-PLAT-292 time-shaped groups next to digits and unfolded colon look-alikes are accepted, and are in the shared case list [T-0334]', () => {
+    expect(NOTE_ACCEPTED_ENCODING_CASES.map(([note]) => note)).toEqual(
+      expect.arrayContaining([
+        '12:34 56:78',
+        'Acct 12345 1:23',
+        'Account 12ː34ː56ː78 confirmed.',
+        'Account 12˸34˸56˸78 confirmed.',
+        'Account 12׃34׃56׃78 confirmed.',
+        'Account 12⁚34⁚56⁚78 confirmed.',
+      ]),
+    );
+    for (const pinned of NOTE_ACCEPTED_ENCODING_CASES) {
+      expect(NOTE_NUMBER_CASES, pinned[0]).toContainEqual(pinned);
+      expect(noteHoldsNumber(pinned[0]), pinned[0]).toBe(false);
     }
   });
 });

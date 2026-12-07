@@ -1,0 +1,150 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a609c5641769f993f
+
+ ❯ |api-unit| apps/api/src/config.test.ts (31 tests | 7 failed) 44ms
+     × SS-PLAT-307 every variable maps to its limit, and both providers get the one same limits object [T-0235] 10ms
+     × SS-PLAT-307 only the variables set are overridden; surrounding spaces are ignored [T-0235] 1ms
+     × SS-PLAT-307 the rate floor is off only with the explicit word off; 0 is refused [T-0235] 1ms
+     × SS-PLAT-307 the bounds are inclusive at both ends [T-0235] 2ms
+     × SS-PLAT-307 not a positive integer, or outside its bounds: a ConfigError naming the variable [T-0235] 1ms
+     × SS-PLAT-307 per-client above the effective global cap, or timeouts not inside the whole-body timeout, are refused [T-0235] 1ms
+     × SS-PLAT-307 a limit set with no inbound provider configured is refused (nothing would use it) [T-0235] 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-unit| apps/api/src/config.test.ts > SS-PLAT-307 bills-inbox webhook upload limits from the environment (T-0235, RQ-0186 F2, DL-1375) > SS-PLAT-307 every variable maps to its limit, and both providers get the one same limits object [T-0235]
+AssertionError: expected undefined to deeply equal { maxInFlight: 8, …(6) }
+
+- Expected:
+{
+  "firstByteTimeoutMs": 5000,
+  "maxBufferedBytes": 134217728,
+  "maxInFlight": 8,
+  "maxInFlightPerClient": 2,
+  "minBytesPerSecond": 32768,
+  "minRateGraceMs": 10000,
+  "timeoutMs": 120000,
+}
+
++ Received:
+undefined
+
+ ❯ apps/api/src/config.test.ts:432:38
+    430|       minRateGraceMs: 10_000,
+    431|     };
+    432|     expect(o.mailgunInbound?.limits).toEqual(expected);
+       |                                      ^
+    433|     // One limits source (T-0300): the shared reader starts because bo…
+    434|     expect(o.sendgridInbound?.limits).toBe(o.mailgunInbound?.limits);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |api-unit| apps/api/src/config.test.ts > SS-PLAT-307 bills-inbox webhook upload limits from the environment (T-0235, RQ-0186 F2, DL-1375) > SS-PLAT-307 only the variables set are overridden; surrounding spaces are ignored [T-0235]
+AssertionError: expected undefined to deeply equal { firstByteTimeoutMs: 1500 }
+
+- Expected:
+{
+  "firstByteTimeoutMs": 1500,
+}
+
++ Received:
+undefined
+
+ ❯ apps/api/src/config.test.ts:440:38
+    438|   it('SS-PLAT-307 only the variables set are overridden; surrounding s…
+    439|     const o = apiOptionsFromEnv({ ...mailgunEnv, LF_INBOUND_FIRST_BYTE…
+    440|     expect(o.mailgunInbound?.limits).toEqual({ firstByteTimeoutMs: 1_5…
+       |                                      ^
+    441|   });
+    442|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |api-unit| apps/api/src/config.test.ts > SS-PLAT-307 bills-inbox webhook upload limits from the environment (T-0235, RQ-0186 F2, DL-1375) > SS-PLAT-307 the rate floor is off only with the explicit word off; 0 is refused [T-0235]
+AssertionError: expected undefined to deeply equal { minBytesPerSecond: +0 }
+
+- Expected:
+{
+  "minBytesPerSecond": 0,
+}
+
++ Received:
+undefined
+
+ ❯ apps/api/src/config.test.ts:445:38
+    443|   it('SS-PLAT-307 the rate floor is off only with the explicit word of…
+    444|     const o = apiOptionsFromEnv({ ...mailgunEnv, LF_INBOUND_MIN_BYTES_…
+    445|     expect(o.mailgunInbound?.limits).toEqual({ minBytesPerSecond: 0 });
+       |                                      ^
+    446|     refused(
+    447|       { ...mailgunEnv, LF_INBOUND_MIN_BYTES_PER_SECOND: '0' },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |api-unit| apps/api/src/config.test.ts > SS-PLAT-307 bills-inbox webhook upload limits from the environment (T-0235, RQ-0186 F2, DL-1375) > SS-PLAT-307 the bounds are inclusive at both ends [T-0235]
+AssertionError: expected undefined to match object { maxInFlight: 1, …(1) }
+
+- Expected:
+{
+  "maxBufferedBytes": 54525952,
+  "maxInFlight": 1,
+}
+
++ Received:
+undefined
+
+ ❯ apps/api/src/config.test.ts:466:39
+    464|       readFile,
+    465|     );
+    466|     expect(lo.mailgunInbound?.limits).toMatchObject({ maxInFlight: 1, …
+       |                                       ^
+    467|     const hi = apiOptionsFromEnv(
+    468|       {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |api-unit| apps/api/src/config.test.ts > SS-PLAT-307 bills-inbox webhook upload limits from the environment (T-0235, RQ-0186 F2, DL-1375) > SS-PLAT-307 not a positive integer, or outside its bounds: a ConfigError naming the variable [T-0235]
+AssertionError: LF_INBOUND_MAX_IN_FLIGHT in {"LF_DB_HOST":"postgres","LF_DB_NAME":"ledgerforce","LF_APP_DB_PASSWORD_FILE":"/run/secrets/lf_app_password","LF_PUBLIC_URL":"http://ledgerforce.localhost:8080","LF_OIDC_ISSUER":"http://ledgerforce.localhost:8080/realms/ledgerforce","LF_OIDC_CLIENT_ID":"ledgerforce","LF_OIDC_CLIENT_SECRET_FILE":"/run/secrets/oidc_client_secret","LF_MAILGUN_SIGNING_KEY":"k","LF_INBOUND_EMAIL_DOMAIN":"inbound.example","LF_INBOUND_MAX_IN_FLIGHT":"0"}: expected undefined to be an instance of ConfigError
+ ❯ refused apps/api/src/config.test.ts:404:56
+    402|       error = e;
+    403|     }
+    404|     expect(error, `${name} in ${JSON.stringify(env)}`).toBeInstanceOf(…
+       |                                                        ^
+    405|     expect((error as Error).message).toContain(name);
+    406|   };
+ ❯ apps/api/src/config.test.ts:494:31
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |api-unit| apps/api/src/config.test.ts > SS-PLAT-307 bills-inbox webhook upload limits from the environment (T-0235, RQ-0186 F2, DL-1375) > SS-PLAT-307 per-client above the effective global cap, or timeouts not inside the whole-body timeout, are refused [T-0235]
+AssertionError: LF_INBOUND_MAX_PER_CLIENT in {"LF_DB_HOST":"postgres","LF_DB_NAME":"ledgerforce","LF_APP_DB_PASSWORD_FILE":"/run/secrets/lf_app_password","LF_PUBLIC_URL":"http://ledgerforce.localhost:8080","LF_OIDC_ISSUER":"http://ledgerforce.localhost:8080/realms/ledgerforce","LF_OIDC_CLIENT_ID":"ledgerforce","LF_OIDC_CLIENT_SECRET_FILE":"/run/secrets/oidc_client_secret","LF_MAILGUN_SIGNING_KEY":"k","LF_INBOUND_EMAIL_DOMAIN":"inbound.example","LF_INBOUND_MAX_PER_CLIENT":"5"}: expected undefined to be an instance of ConfigError
+ ❯ refused apps/api/src/config.test.ts:404:56
+    402|       error = e;
+    403|     }
+    404|     expect(error, `${name} in ${JSON.stringify(env)}`).toBeInstanceOf(…
+       |                                                        ^
+    405|     expect((error as Error).message).toContain(name);
+    406|   };
+ ❯ apps/api/src/config.test.ts:500:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |api-unit| apps/api/src/config.test.ts > SS-PLAT-307 bills-inbox webhook upload limits from the environment (T-0235, RQ-0186 F2, DL-1375) > SS-PLAT-307 a limit set with no inbound provider configured is refused (nothing would use it) [T-0235]
+AssertionError: LF_INBOUND_MAX_IN_FLIGHT in {"LF_DB_HOST":"postgres","LF_DB_NAME":"ledgerforce","LF_APP_DB_PASSWORD_FILE":"/run/secrets/lf_app_password","LF_PUBLIC_URL":"http://ledgerforce.localhost:8080","LF_OIDC_ISSUER":"http://ledgerforce.localhost:8080/realms/ledgerforce","LF_OIDC_CLIENT_ID":"ledgerforce","LF_OIDC_CLIENT_SECRET_FILE":"/run/secrets/oidc_client_secret","LF_INBOUND_MAX_IN_FLIGHT":"8"}: expected undefined to be an instance of ConfigError
+ ❯ refused apps/api/src/config.test.ts:404:56
+    402|       error = e;
+    403|     }
+    404|     expect(error, `${name} in ${JSON.stringify(env)}`).toBeInstanceOf(…
+       |                                                        ^
+    405|     expect((error as Error).message).toContain(name);
+    406|   };
+ ❯ apps/api/src/config.test.ts:524:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 24 passed (31)
+   Start at  00:02:21
+   Duration  2.63s (transform 1.30s, setup 0ms, import 2.35s, tests 44ms, environment 0ms)
+

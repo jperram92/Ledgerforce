@@ -140,6 +140,116 @@ const CODES = {
 
 export const SYNC_ERROR_CODES = Object.keys(CODES) as (keyof typeof CODES)[];
 
+const ADMIN = 'your Salesforce admin';
+const OPERATOR = 'whoever runs your LedgerForce server';
+
+/**
+ * Salesforce sign-in failures (`SalesforceAuthError`, T-0320, RQ-0221, DL-1350/1351): what
+ * happened, and who fixes it where — the Salesforce admin in Setup, or whoever runs the LedgerForce
+ * server (there is no LedgerForce screen for the connection yet).
+ */
+const SIGN_IN = {
+  not_preauthorized: {
+    heading: 'Salesforce has not approved LedgerForce for the integration user',
+    next: "Your Salesforce admin: in Setup, set the LedgerForce External Client App to admin-approved users and give the integration user the app's permission set. Then retry.",
+  },
+  invalid_audience: {
+    heading: 'The Salesforce login address does not match your org',
+    next: `Production and Developer Edition orgs sign in at login.salesforce.com, sandboxes at test.salesforce.com. Ask ${OPERATOR} to correct the Salesforce connection, then retry.`,
+  },
+  invalid_assertion: {
+    heading: "Salesforce did not accept LedgerForce's signed sign-in",
+    next: `Usually the certificate in the External Client App does not match LedgerForce's key, has expired, or the server clock is wrong. Ask ${ADMIN} to check the certificate and ${OPERATOR} to check the key and the clock, then retry.`,
+  },
+  invalid_user: {
+    heading: 'Salesforce does not know the integration user, or it is inactive or frozen',
+    next: `Ask ${ADMIN} to check in Setup, under Users, that the integration user exists with the username LedgerForce uses, is active and is not frozen. Then retry.`,
+  },
+  ip_restricted: {
+    heading: "Salesforce refused the sign-in from this server's address or at this time",
+    next: `Ask ${ADMIN} to allow the LedgerForce server's IP address and login hours for the integration user's profile, or to relax the app's IP restrictions. Then retry.`,
+  },
+  invalid_grant: {
+    heading: 'Salesforce refused the sign-in',
+    next: `Read the message below. Ask ${ADMIN} to check the LedgerForce External Client App and the integration user in Setup, then retry.`,
+  },
+  invalid_client: {
+    heading: "Salesforce does not recognise LedgerForce's consumer key",
+    next: `The key must be the one of the External Client App in this org (a sandbox has its own). Ask ${ADMIN} to copy it from Setup and ${OPERATOR} to update the Salesforce connection, then retry.`,
+  },
+  unsupported_grant_type: {
+    heading: 'The LedgerForce app in Salesforce does not allow certificate sign-in',
+    next: `Ask ${ADMIN} to turn on the JWT bearer flow in the External Client App's OAuth settings and upload LedgerForce's certificate. Then retry.`,
+  },
+  token_endpoint_unavailable: {
+    heading: "Salesforce's sign-in service could not be reached",
+    next: 'This is usually Salesforce maintenance or a network fault. Retry once Salesforce is back.',
+  },
+  malformed_response: {
+    heading: "Salesforce's sign-in answer could not be read",
+    next: 'Retry once. If it happens again, report it with the message below.',
+  },
+  untrusted_instance_url: {
+    heading: "Salesforce named an address that is not your org's My Domain",
+    next: `LedgerForce sent nothing to that address. Whoever runs your LedgerForce server checks that the Salesforce connection is for your org and saves it again; ${ADMIN} checks the org's My Domain in Setup (it ends in .my.salesforce.com). Then retry.`,
+  },
+} as const;
+
+export const SIGN_IN_CODES = Object.keys(SIGN_IN) as (keyof typeof SIGN_IN)[];
+
+const SIGN_IN_OTHER = {
+  heading: "Salesforce refused LedgerForce's sign-in",
+  next: 'Read the message below. Your Salesforce admin checks the LedgerForce External Client App and the integration user in Setup. Then retry.',
+};
+
+/** The code a stored `SalesforceAuthError` names: its own field, else the message's prefix. */
+function signInCode(e: Pick<SyncIssueError, 'code' | 'message'>): string | null {
+  if (e.code) return e.code;
+  return /^salesforce auth failed \(([a-z_]+)\)/.exec(e.message)?.[1] ?? null;
+}
+
+const SETTINGS_FIX = `Ask ${OPERATOR} to correct the Salesforce connection, then retry.`;
+const NEW_KEY = `Ask ${OPERATOR} to replace it with an RSA key of at least 2048 bits, and ${ADMIN} to upload the matching certificate to the External Client App. Then retry.`;
+
+/** `SalesforceConfigError` messages are fixed sentences (RQ-0221 S1); first match wins. */
+const SETTINGS: readonly { test: RegExp; heading: string; next: string }[] = [
+  {
+    test: /^connection has no JWT bearer key/,
+    heading: 'The Salesforce connection has no signing key',
+    next: `Ask ${OPERATOR} to set up the Salesforce connection again with its private key and certificate, then retry.`,
+  },
+  {
+    test: /^audience must be/,
+    heading: 'The Salesforce login address is not one LedgerForce accepts',
+    next: `It must be login.salesforce.com or test.salesforce.com. ${SETTINGS_FIX}`,
+  },
+  {
+    test: /^(private key is not|private key must be|RSA key must be)/,
+    heading: "LedgerForce's Salesforce signing key cannot be used",
+    next: NEW_KEY,
+  },
+  {
+    test: /^(consumer key|integration username)/,
+    heading: 'The Salesforce connection is missing its details',
+    next: `The consumer key and the integration username must both be filled in. ${SETTINGS_FIX}`,
+  },
+  {
+    test: /^(private key does not match the certificate|certificate )/,
+    heading: 'The Salesforce certificate cannot be used',
+    next: `It has expired, cannot be read, or does not match the key. ${NEW_KEY}`,
+  },
+];
+
+const SETTINGS_OTHER = {
+  heading: "LedgerForce's Salesforce settings are not valid",
+  next: `Read the message below. ${SETTINGS_FIX}`,
+};
+
+const SWITCHED_OFF = {
+  heading: 'The Salesforce connection was switched off',
+  next: `It was turned off while this record was being sent. If Salesforce should still be connected, ask ${OPERATOR} to turn it back on, then retry; otherwise ignore this issue.`,
+};
+
 function knownCode(e: Pick<SyncIssueError, 'code' | 'message'>): keyof typeof CODES | null {
   if (e.code && e.code in CODES) return e.code as keyof typeof CODES;
   return SYNC_ERROR_CODES.find((c) => new RegExp(`\\b${c}\\b`).test(e.message)) ?? null;
@@ -156,6 +266,16 @@ export function explainError(
   e: Pick<SyncIssueError, 'name' | 'kind' | 'code' | 'message' | 'retryable'> &
     Partial<SyncIssueError>,
 ): Explained {
+  if (e.name === 'SalesforceAuthError') {
+    const c = signInCode(e);
+    if (c !== null && c in SIGN_IN) return { ...SIGN_IN[c as keyof typeof SIGN_IN], code: c };
+    return { ...SIGN_IN_OTHER, code: null };
+  }
+  if (e.name === 'SalesforceConfigError') {
+    const s = SETTINGS.find((x) => x.test.test(e.message)) ?? SETTINGS_OTHER;
+    return { heading: s.heading, next: s.next, code: null };
+  }
+  if (e.name === 'SalesforceConnectionNotFound') return { ...SWITCHED_OFF, code: null };
   const base =
     e.kind !== null && e.kind in KINDS
       ? KINDS[e.kind as keyof typeof KINDS]

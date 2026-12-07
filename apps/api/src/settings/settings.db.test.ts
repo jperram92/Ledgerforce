@@ -275,7 +275,13 @@ describe('SS-PLAT-129: tax settings and the standard tax codes over HTTP (wizard
     const r = await call('PUT', '/setup/tax', 'fa', { body });
     expect(r.status).toBe(200);
     expect(await json(r)).toEqual({
-      settings: { effective_from: '2026-07-01', gst_basis: 'accrual', bas_frequency: 'quarterly' },
+      // T-0298 (ADR-0131): the view also names credit_note_bas, `net` when not chosen.
+      settings: {
+        effective_from: '2026-07-01',
+        gst_basis: 'accrual',
+        bas_frequency: 'quarterly',
+        credit_note_bas: 'net',
+      },
       changed: true,
     });
     expect(await audits('tax_settings')).toBe(before + 1);
@@ -302,6 +308,7 @@ describe('SS-PLAT-129: tax settings and the standard tax codes over HTTP (wizard
       effective_from: '2026-07-01',
       gst_basis: 'accrual',
       bas_frequency: 'quarterly',
+      credit_note_bas: 'net',
     });
     const codes = view['codes'] as { code: string; rate: string; status: string }[];
     expect(codes).toHaveLength(inserted as number);

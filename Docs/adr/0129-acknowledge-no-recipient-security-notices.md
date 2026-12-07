@@ -33,6 +33,8 @@ until T-0289" and "only failed notices are counted" now read with this ADR.
   in "Amendment after security review 1" below (migration 0096 locally, DL-1221..DL-1223).
 - 2026-12-06: amended for T-0322 (note-filter scope after the T-0315 review LOW-2; RQ-0219,
   DL-1320, DL-1321). Status unchanged; an independent security review of T-0322 follows.
+- 2026-12-06: amended for T-0334 (T-0322 security review LOW-3, INFO-4, INFO-5; DL-1327,
+  DL-1345, DL-1346). Status unchanged; the filter's behaviour is unchanged.
 
 ## Context and problem statement
 
@@ -172,6 +174,33 @@ decision):
   from a time;
 - script-specific combining marks between digits, look-alike letters (`O`, `l`) and other
   punctuation (`·`, `×`), as already recorded in RQ-0216.
+
+### Amendment for T-0334: accepted time-shaped and colon look-alike encodings; seeded parity fuzz (2026-12-06, DL-1345, DL-1346)
+
+The T-0322 security review (`.agent/evidence/T-0322/security-review-1.md`, DL-1327) accepted two
+more encodings under this ADR's accidental-paste scope. Neither is an accidental paste: both need
+the writer to type the number in a shape no bank, phone or accounting system prints. They are
+pinned as `false` (accepted) in `NOTE_NUMBER_CASES`, so the unit test and the PostgreSQL parity
+test fail if either copy of the filter starts refusing them, and tightening becomes a visible
+decision with its own record.
+
+- **Time-shaped digit groups next to other digits (LOW-3).** A clock time `H:MM` or `HH:MM:SS`
+  becomes part of a number only when a digit touches it through `:`, `|` or `.`. Through a space,
+  `-` or `/` it stays a time, so `'12:34 56:78'` and `'Acct 12345 1:23'` (an 8-digit account
+  written as 5 digits and a time) are accepted, like `'12:34 12:34 12:34'`. Making the rule
+  stricter would refuse ordinary prose such as "30/11/2026 10:30" again (the reason for the T-0322
+  time rule).
+- **Colon look-alikes that are not folded (INFO-4).** Only `：﹕∶꞉` fold to `:`. U+02D0 `ː`
+  (modifier letter triangular colon), U+02F8 `˸` (modifier letter raised colon), U+05C3 `׃`
+  (Hebrew punctuation sof pasuq) and U+205A `⁚` (two dot punctuation) do not, so
+  `'Account 12ː34ː56ː78 confirmed.'` is accepted, in the same class as `12;34;56` and `12~34~56`.
+
+The PostgreSQL and TypeScript copies agree because, at every position, only one alternative of
+the group-join and time patterns satisfies its lookarounds, so PostgreSQL's longest match and
+JavaScript's first match pick the same text (INFO-5). To keep that true, the db parity test now
+also runs a seeded fast-check comparison of `app.note_holds_number` and `noteHoldsNumber` over
+random strings of digits, separators, look-alikes, combining marks and spaces (fixed seed, a
+few hundred runs, SS-PLAT-293); an edit to one copy that changes what either matches fails CI.
 
 ### Consequences
 

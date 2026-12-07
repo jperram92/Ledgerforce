@@ -1,0 +1,44 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aae6c4e12aa93788b
+
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > covers the 11 codes the Salesforce token client produces (RQ-0221 S1) 10ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > SS-PLAT-294 not_preauthorized: plain heading, next step, code kept as secondary 1ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > SS-PLAT-294 invalid_audience: plain heading, next step, code kept as secondary 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > SS-PLAT-294 invalid_assertion: plain heading, next step, code kept as secondary 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > SS-PLAT-294 invalid_user: plain heading, next step, code kept as secondary 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > SS-PLAT-294 ip_restricted: plain heading, next step, code kept as secondary 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > SS-PLAT-294 invalid_grant: plain heading, next step, code kept as secondary 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > SS-PLAT-294 invalid_client: plain heading, next step, code kept as secondary 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > SS-PLAT-294 unsupported_grant_type: plain heading, next step, code kept as secondary 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > SS-PLAT-294 token_endpoint_unavailable: plain heading, next step, code kept as secondary 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > SS-PLAT-294 malformed_response: plain heading, next step, code kept as secondary 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > SS-PLAT-294 untrusted_instance_url: plain heading, next step, code kept as secondary 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > SS-PLAT-294 no two codes share a heading 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > SS-PLAT-294 a code someone must fix names who: the Salesforce admin or the server operator 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > SS-PLAT-294 untrusted_instance_url: says nothing was sent, who checks what, no Settings screen 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > SS-PLAT-294 not_preauthorized: the Salesforce admin approves the app for the integration user 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > SS-PLAT-294 a stored code field wins over the message; the message prefix is anchored 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > SS-PLAT-294 an unknown code is a generic sign-in failure, not "Something went wrong" 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: every sign-in failure code has its own heading and next step > SS-PLAT-294 only SalesforceAuthError is read as a sign-in failure 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: connection-setting failures say what to correct > SS-PLAT-294 "connection has no JWT bearer key" 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: connection-setting failures say what to correct > SS-PLAT-294 "audience must be https://login.salesforce.com or https://test.salesforce.com, got "https://x"" 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: connection-setting failures say what to correct > SS-PLAT-294 "private key is not a readable PEM key" 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: connection-setting failures say what to correct > SS-PLAT-294 "private key must be RSA (got ec)" 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: connection-setting failures say what to correct > SS-PLAT-294 "RSA key must be at least 2048 bits (got 1024)" 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: connection-setting failures say what to correct > SS-PLAT-294 "consumer key is required" 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: connection-setting failures say what to correct > SS-PLAT-294 "integration username is required" 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: connection-setting failures say what to correct > SS-PLAT-294 "consumer key is invalid" 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: connection-setting failures say what to correct > SS-PLAT-294 "integration username must look like user@domain" 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: connection-setting failures say what to correct > SS-PLAT-294 "private key does not match the certificate" 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: connection-setting failures say what to correct > SS-PLAT-294 "certificate expired on 2026-01-01T00:00:00.000Z" 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: connection-setting failures say what to correct > SS-PLAT-294 "certificate is not a readable X.509 PEM certificate" 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: connection-setting failures say what to correct > SS-PLAT-294 "assertion lifetime must be 1–180 seconds" 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: connection-setting failures say what to correct > SS-PLAT-294 "pubsub: the endpoint must be one of …" 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: connection-setting failures say what to correct > SS-PLAT-294 a key or certificate change also asks the Salesforce admin for the certificate 0ms
+ ✓ |web| apps/web/src/sync/sign-in-logic.test.ts > SS-PLAT-294: connection-setting failures say what to correct > SS-PLAT-294 a connection switched off mid-send 0ms
+
+ Test Files  1 passed (1)
+      Tests  35 passed (35)
+   Start at  19:34:30
+   Duration  1.54s (transform 224ms, setup 225ms, import 228ms, tests 19ms, environment 880ms)
+

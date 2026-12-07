@@ -1,0 +1,76 @@
+# T-0334 RED (SS-PLAT-292): temporary tightening mutant NOTE_COLONS += 'ː' (U+02D0) in packages/shared/src/guards/note-number.ts; the pinned accepted case fails. Mutant reverted afterwards.
+# Command: npx vitest run --project unit packages/shared/src/guards/note-number.test.ts (exit 1)
+
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-afaf249c50de61a2d
+
+ ❯ |unit| packages/shared/src/guards/note-number.test.ts (16 tests | 3 failed) 422ms
+     × SS-PLAT-264 the shared case list agrees with the function (the db parity test uses it) [T-0304] 9ms
+     × SS-PLAT-286 colon and bar look-alikes fold to : and | [T-0322] 2ms
+     × SS-PLAT-292 time-shaped groups next to digits and unfolded colon look-alikes are accepted, and are in the shared case list [T-0334] 4ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/shared/src/guards/note-number.test.ts > SS-PLAT-264 the note number filter [T-0304] > SS-PLAT-264 the shared case list agrees with the function (the db parity test uses it) [T-0304]
+AssertionError: Account 12ː34ː56ː78 confirmed.: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ packages/shared/src/guards/note-number.test.ts:69:88
+     67|   it('SS-PLAT-264 the shared case list agrees with the function (the d…
+     68|     expect(NOTE_NUMBER_CASES.length).toBeGreaterThan(20);
+     69|     for (const [note, holds] of NOTE_NUMBER_CASES) expect(noteHoldsNum…
+       |                                                                                        ^
+     70|   });
+     71|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |unit| packages/shared/src/guards/note-number.test.ts > SS-PLAT-286 the note filter catches combining marks, : and | separators, space runs and spaced commas [T-0322] > SS-PLAT-286 colon and bar look-alikes fold to : and | [T-0322]
+AssertionError: expected 5 to be 4 // Object.is equality
+
+- Expected
++ Received
+
+- 4
++ 5
+
+ ❯ packages/shared/src/guards/note-number.test.ts:250:37
+    248|     for (const c of NOTE_COLONS) expect(foldNote(`1${c}2`), JSON.strin…
+    249|     for (const c of NOTE_BARS) expect(foldNote(`1${c}2`), JSON.stringi…
+    250|     expect([...NOTE_COLONS].length).toBe(4);
+       |                                     ^
+    251|     expect([...NOTE_BARS].length).toBe(5);
+    252|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |unit| packages/shared/src/guards/note-number.test.ts > SS-PLAT-292 the documented accidental-paste scope is pinned [T-0334] > SS-PLAT-292 time-shaped groups next to digits and unfolded colon look-alikes are accepted, and are in the shared case list [T-0334]
+AssertionError: Account 12ː34ː56ː78 confirmed.: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ packages/shared/src/guards/note-number.test.ts:285:53
+    283|     for (const pinned of NOTE_ACCEPTED_ENCODING_CASES) {
+    284|       expect(NOTE_NUMBER_CASES, pinned[0]).toContainEqual(pinned);
+    285|       expect(noteHoldsNumber(pinned[0]), pinned[0]).toBe(false);
+       |                                                     ^
+    286|     }
+    287|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 13 passed (16)
+   Start at  19:27:21
+   Duration  655ms (transform 59ms, setup 0ms, import 78ms, tests 422ms, environment 0ms)
+

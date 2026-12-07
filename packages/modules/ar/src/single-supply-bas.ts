@@ -16,13 +16,30 @@
  *   `error_correction` (reversed after the receipt's BAS period).
  * - `basisFlags`: contracts open at the period end whose recorded basis differs from the period's
  *   (flagged, not refused: RQ-0171 refuses only the contract's own documents).
+ * - `variations`: the contract variations of the period (T-0292, DL-1362, GP-057/GP-060) with the
+ *   previous and varied net, the change, its GST and whether adjustment-note particulars apply (a
+ *   posted decrease), so the preparer sees why G1/1A moved. A posted variation belongs to the
+ *   period of its entry's date (the lock-date policy may move it to the first open date; then
+ *   `movedFrom` is the variation date, DL-1408); one that posted nothing to its variation date.
+ * - `gstDrift`: open accruals contracts whose attributed GST differs from round(rate × known net)
+ *   (only possible for data written under the superseded per-change rule; DL-1414), with the
+ *   residue a later variation or the final invoice must correct (both refuse GST_DRIFT until then).
+ *   Current state, not as at the period end.
  *
  * Every query filters on the company and runs under RLS (tenant isolation).
  */
 import type { Database } from '@ledgerforce/db';
 import { Money } from '@ledgerforce/shared/money';
-import { prepareBas, type GstBasis, type PrepareBas, type PreparedBas } from '@ledgerforce/tax';
+import {
+  computeTax,
+  prepareBas,
+  type GstBasis,
+  type PrepareBas,
+  type PreparedBas,
+} from '@ledgerforce/tax';
+import { Decimal } from 'decimal.js';
 import { sql, type Transaction } from 'kysely';
+import { singleSupplyContract } from './single-supply.ts';
 
 type Trx = Transaction<Database>;
 
@@ -79,11 +96,47 @@ export interface BasisFlag {
   readonly periodBasis: GstBasis;
 }
 
+export interface VariationInPeriod {
+  readonly variationId: string;
+  readonly contractId: string;
+  readonly reference: string;
+  readonly partyId: string;
+  readonly variationDate: string;
+  readonly previousNet: string;
+  readonly variedNet: string;
+  /** Signed: + increase, − decrease. */
+  readonly changeNet: string;
+  /** Signed GST posted for the change; 0 when nothing is posted. */
+  readonly changeTax: string;
+  /** The GP-057a/b or GP-060 entry; null when the variation posted nothing. */
+  readonly entryId: string | null;
+  readonly reason: string;
+  /** A posted decrease: adjustment-note particulars apply (also within $75). */
+  readonly adjustmentNote: boolean;
+  /** The entry's date; null when nothing was posted. */
+  readonly entryDate: string | null;
+  /** The variation date when the entry was moved to another date by the lock-date policy. */
+  readonly movedFrom: string | null;
+}
+
+export interface GstDrift {
+  readonly contractId: string;
+  readonly reference: string;
+  readonly knownNet: string;
+  readonly attributedTax: string;
+  /** round(rate × known net) by the company rule. */
+  readonly correctedTax: string;
+  /** correctedTax − attributedTax. */
+  readonly residue: string;
+}
+
 export interface SingleSupplyBasPreparation extends PreparedBas {
   readonly prepayments: readonly ContributingPrepayment[];
   readonly agedUnbilled: readonly AgedUnbilled[];
   readonly errorCorrections: readonly ErrorCorrection[];
   readonly basisFlags: readonly BasisFlag[];
+  readonly variations: readonly VariationInPeriod[];
+  readonly gstDrift: readonly GstDrift[];
 }
 
 const numeric = (v: string) => Money.of(v, 'AUD').toNumericString();
@@ -251,5 +304,96 @@ export async function prepareSingleSupplyBas(
     periodBasis: bas.basis,
   }));
 
-  return { ...bas, prepayments, agedUnbilled, errorCorrections, basisFlags };
+  const variations = (
+    await sql<{
+      id: string;
+      contract_id: string;
+      reference: string;
+      party_id: string;
+      variation_date: string;
+      varied_net: string;
+      change_net: string;
+      change_tax: string;
+      entry_id: string | null;
+      reason: string;
+      entry_date: string | null;
+    }>`
+      SELECT w.id::text, w.contract_id::text, c.reference, c.party_id::text,
+             to_char(w.variation_date, 'YYYY-MM-DD') AS variation_date, w.varied_net::text,
+             w.change_net::text, w.change_tax::text, w.entry_id::text, w.reason,
+             to_char(e.entry_date, 'YYYY-MM-DD') AS entry_date
+        FROM app.single_supply_variation w
+        JOIN app.single_supply_contract c ON c.tenant_id = w.tenant_id AND c.id = w.contract_id
+        LEFT JOIN app.journal_entry e ON e.tenant_id = w.tenant_id AND e.id = w.entry_id
+       WHERE w.company_id = ${companyId}::uuid
+         AND coalesce(e.entry_date, w.variation_date) BETWEEN ${from}::date AND ${to}::date
+       ORDER BY coalesce(e.entry_date, w.variation_date), w.created_at, w.id`.execute(trx)
+  ).rows.map((r): VariationInPeriod => ({
+    variationId: r.id,
+    contractId: r.contract_id,
+    reference: r.reference,
+    partyId: r.party_id,
+    variationDate: r.variation_date,
+    previousNet: numeric(new Decimal(r.varied_net).minus(r.change_net).toString()),
+    variedNet: numeric(r.varied_net),
+    changeNet: numeric(r.change_net),
+    changeTax: numeric(r.change_tax),
+    entryId: r.entry_id,
+    reason: r.reason,
+    adjustmentNote: r.entry_id !== null && new Decimal(r.change_net).isNegative(),
+    entryDate: r.entry_date,
+    movedFrom: r.entry_date !== null && r.entry_date !== r.variation_date ? r.variation_date : null,
+  }));
+
+  const gstDrift: GstDrift[] = [];
+  const candidates = await sql<{ id: string; rate: string }>`
+    SELECT c.id::text, t.rate::text
+      FROM app.single_supply_contract c
+      JOIN app.tax_code t ON t.tenant_id = c.tenant_id AND t.id = c.tax_code_id
+     WHERE c.company_id = ${companyId}::uuid AND c.gst_basis = 'accrual'
+       AND NOT EXISTS (SELECT 1 FROM app.single_supply_contract_status s
+                        WHERE s.tenant_id = c.tenant_id AND s.contract_id = c.id)
+     ORDER BY c.contract_date, c.reference, c.id`.execute(trx);
+  if (candidates.rows.length > 0) {
+    const rounding = (
+      await trx
+        .selectFrom('app.company')
+        .select('tax_rounding')
+        .where('id', '=', companyId)
+        .executeTakeFirstOrThrow()
+    ).tax_rounding;
+    for (const row of candidates.rows) {
+      const k = await singleSupplyContract(trx, companyId, row.id);
+      if (k.attributedTax === null) continue;
+      const corrected = new Decimal(
+        computeTax({
+          pricing: 'exclusive',
+          rounding,
+          lines: [
+            { amount: new Decimal(k.knownNet).toString(), rate: new Decimal(row.rate).toString() },
+          ],
+        }).tax,
+      );
+      const residue = corrected.minus(k.attributedTax);
+      if (residue.isZero()) continue;
+      gstDrift.push({
+        contractId: k.contractId,
+        reference: k.reference,
+        knownNet: numeric(k.knownNet),
+        attributedTax: numeric(k.attributedTax),
+        correctedTax: numeric(corrected.toString()),
+        residue: numeric(residue.toString()),
+      });
+    }
+  }
+
+  return {
+    ...bas,
+    prepayments,
+    agedUnbilled,
+    errorCorrections,
+    basisFlags,
+    variations,
+    gstDrift,
+  };
 }

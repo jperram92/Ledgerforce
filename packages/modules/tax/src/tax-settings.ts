@@ -28,7 +28,12 @@ export const CREDIT_NOTE_BAS = ['net', 'ato_adjustment'] as const;
 export type CreditNoteBas = (typeof CREDIT_NOTE_BAS)[number];
 
 export type TaxSettingsErrorCode =
-  'INVALID_TAX_SETTINGS' | 'UNKNOWN_COMPANY' | 'ADJUSTMENT_CODE_NOT_IN_FORCE';
+  | 'INVALID_TAX_SETTINGS'
+  | 'UNKNOWN_COMPANY'
+  | 'ADJUSTMENT_CODE_NOT_IN_FORCE'
+  // T-0298 (DL-1226, RQ-0223): the interface rules of credit_note_bas (creditNoteBasRefusal).
+  | 'CREDIT_NOTE_BAS_NEEDS_ACCRUALS'
+  | 'CREDIT_NOTE_BAS_NOT_PERIOD_START';
 
 /** A tax-settings request refused; nothing was written. */
 export class TaxSettingsError extends DomainError {
@@ -90,8 +95,8 @@ const toView = (r: {
   setAt: r.set_at,
 });
 
-/** Save the company's GST basis and BAS frequency from a month start. */
-export async function setTaxSettings(trx: Trx, s: SetTaxSettings): Promise<TaxSettings> {
+/** The shape checks of a tax-settings request (INVALID_TAX_SETTINGS); reads nothing. */
+export function assertTaxSettingsShape(s: SetTaxSettings): void {
   if (!UUID.test(s.companyId)) throw invalid('companyId must be a UUID');
   if (!MONTH_START.test(s.effectiveFrom))
     throw invalid('effectiveFrom must be the 1st of a month (YYYY-MM-01)');
@@ -100,12 +105,34 @@ export async function setTaxSettings(trx: Trx, s: SetTaxSettings): Promise<TaxSe
     throw invalid('basFrequency must be monthly, quarterly or annual');
   if (s.creditNoteBas !== undefined && !CREDIT_NOTE_BAS.includes(s.creditNoteBas))
     throw invalid('creditNoteBas must be net or ato_adjustment');
+}
+
+/**
+ * Serialise tax-settings saves of one company until the transaction ends (T-0357, DL-1400,
+ * security review F3 of T-0298). The credit_note_bas rules read the rows around a save; under READ
+ * COMMITTED two concurrent saves on different dates could each miss the other's row and together
+ * store a mid-period change. A transaction-scoped advisory lock (the repo's per-company pattern,
+ * e.g. `lf.fiscal_calendar:`, `remittance:`) needs no grant (EXECUTE is PUBLIC) and, unlike
+ * `SELECT … FOR UPDATE` on app.company, does not block foreign-key checks of other writes to the
+ * company. Re-entrant within one transaction.
+ */
+export async function lockTaxSettings(trx: Trx, companyId: string): Promise<void> {
+  if (!UUID.test(companyId)) throw invalid('companyId must be a UUID');
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`lf.tax_settings:${companyId.toLowerCase()}`}, 0))`.execute(
+    trx,
+  );
+}
+
+/** Save the company's GST basis and BAS frequency from a month start. */
+export async function setTaxSettings(trx: Trx, s: SetTaxSettings): Promise<TaxSettings> {
+  assertTaxSettingsShape(s);
   const company = await trx
     .selectFrom('app.company')
     .select('id')
     .where('id', '=', s.companyId)
     .executeTakeFirst();
   if (!company) throw new TaxSettingsError('UNKNOWN_COMPANY', 'company not found');
+  await lockTaxSettings(trx, s.companyId);
   const creditNoteBas =
     s.creditNoteBas ??
     (await taxSettingsOf(trx, s.companyId, s.effectiveFrom))?.creditNoteBas ??

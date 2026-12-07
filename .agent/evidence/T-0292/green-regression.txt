@@ -1,0 +1,10 @@
+T-0292 regression at f9b103f (2026-12-07), exit codes checked:
+- VITEST_MAX_WORKERS=1 pnpm exec vitest run --project db      -> exit 0, Test Files 169 passed (169), Tests 2166 passed (2166), 0 skipped
+- VITEST_MAX_WORKERS=1 pnpm exec vitest run --project api-db  -> exit 0, Test Files 63 passed (63), Tests 516 passed (516), 0 skipped
+  (an earlier api-db run failed during the host's disk-full event; rerun after cleanup is green)
+- pnpm exec vitest run --project api-unit                     -> exit 0, Test Files 12 passed, Tests 268 passed
+- pnpm exec vitest run --project unit (at ed3a9ab, unchanged sources since apart from db tests) -> exit 0, 90 files, 1080 tests
+- pnpm typecheck -> exit 0; pnpm -s lint -> exit 0; pnpm -s format:check -> exit 0; conductor lint-backlog -> exit 0
+- conductor gate golden -> exit 1 "changes a file with Approved golden postings": expected until the
+  approval record (golden-approvals.json -> 4dfa99f, DL-1361) is on main (ADR-0047 trust anchor).
+- Not run: web project and Playwright (no web/UI change), verify.sh (the lead runs it).

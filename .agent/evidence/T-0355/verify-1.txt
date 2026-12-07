@@ -1,0 +1,44 @@
+LedgerForce verify — 2026-12-07T06:13:28Z — task T-0354
+GATE 1 typecheck: PASS (pnpm typecheck)
+GATE 1 lint: PASS (pnpm lint)
+GATE 1 format: PASS (pnpm format:check)
+GATE 2a unit-tests: PASS (pnpm test + node --test scripts/agent/test)
+GATE 2b db-tests: PASS (pnpm test:db)
+GATE 2c coverage: PASS (unit+db lines 94.4% vs main 93.65%)
+GATE 3 accounting-invariants: PASS (2 property test file(s) ran in gate 2a)
+GATE 4 golden-postings: PASS (2 golden test file(s) ran in gate 2a; Docs/accounting unchanged vs 625b371)
+GATE 5 cross-tenant-rls: PASS (1 cross-tenant RLS test file(s) ran in gate 2b)
+GATE 6 migrations-forward: PASS (applied in 2b; 0 new/changed .sql file(s); no DROP/RENAME/TRUNCATE/DISABLE TRIGGER)
+----- possible secrets (file:line) -----
+apps/worker/src/sign-in-failure.test.ts:86
+GATE 7 security: FAIL (possible secrets found; pnpm audit --prod clean; SAST skipped locally (no semgrep — runs in CI))
+GATE 8 cross-review: NOT YET AVAILABLE (no review report by a provider other than the builder (claude) in .agent/evidence/T-0354/review-*.md)
+GATE 9 e2e-evidence: PASS (pnpm test:e2e; 1 scenario(s) with passed evidence)
+GATE 10 no-shortcuts: PASS (437 test file(s) scanned; diff vs 625b371 clean)
+GATE 11 no-delete: PASS (vs merge-base 625b371, staged + working tree)
+GATE 12 memory: FAIL (T-0354: status "in_progress" (expected verifying, review or done when verifying))
+  T-0354: unticked step: - [ ] 3. verify.sh [phase: verify]
+  T-0354: unticked step: - [ ] 4. cross-review [phase: review]
+  T-0354: unticked step: - [ ] 5. finish [phase: finish]
+
+=== SUMMARY ===
+ #   | gate                  | result
+ 1   | typecheck             | PASS (pnpm typecheck)
+ 1   | lint                  | PASS (pnpm lint)
+ 1   | format                | PASS (pnpm format:check)
+ 2a  | unit-tests            | PASS (pnpm test + node --test scripts/agent/test)
+ 2b  | db-tests              | PASS (pnpm test:db)
+ 2c  | coverage              | PASS (unit+db lines 94.4% vs main 93.65%)
+ 3   | accounting-invariants | PASS (2 property test file(s) ran in gate 2a)
+ 4   | golden-postings       | PASS (2 golden test file(s) ran in gate 2a; Docs/accounting unchanged vs 625b371)
+ 5   | cross-tenant-rls      | PASS (1 cross-tenant RLS test file(s) ran in gate 2b)
+ 6   | migrations-forward    | PASS (applied in 2b; 0 new/changed .sql file(s); no DROP/RENAME/TRUNCATE/DISABLE TRIGGER)
+ 7   | security              | FAIL (possible secrets found; pnpm audit --prod clean; SAST skipped locally (no semgrep — runs in CI))
+ 8   | cross-review          | PENDING (no review report by a provider other than the builder (claude) in .agent/evidence/T-0354/review-*.md)
+ 9   | e2e-evidence          | PASS (pnpm test:e2e; 1 scenario(s) with passed evidence)
+ 10  | no-shortcuts          | PASS (437 test file(s) scanned; diff vs 625b371 clean)
+ 11  | no-delete             | PASS (vs merge-base 625b371, staged + working tree)
+ 12  | memory                | FAIL (T-0354: status "in_progress" (expected verifying, review or done when verifying))
+PASS: 13   FAIL: 2   PENDING: 1
+!!! 1 gate(s) PENDING — not yet verifiable. PENDING is NOT a pass: a task cannot be 'done' on a gate that applies to it and is pending. !!!
+VERIFY: FAIL

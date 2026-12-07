@@ -29,6 +29,12 @@
  *   `:` and `|` (and look-alikes) separate, space runs count once and ` , ` joins digits, while
  *   clock times stay prose (migration 0101): every new table entry runs through both copies, and
  *   the guard refuses the review's strings and accepts a note with a date, times and a list.
+ * SS-PLAT-292 (db, T-0334, T-0322 review LOW-3/INFO-4, DL-1345) — the documented accidental-paste
+ *   scope (a clock time next to other digits through a space; colon look-alikes that are not
+ *   folded) is accepted by `app.note_holds_number` exactly as by `noteHoldsNumber`.
+ * SS-PLAT-293 (db, T-0334, T-0322 review INFO-5, DL-1346) — a seeded fast-check comparison of
+ *   both copies over random digits, separators, look-alikes, combining marks and spaces finds no
+ *   difference, so an edit that changes what one copy matches at some position fails CI.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { approveRemittanceAccountChange, requestRemittanceAccountChange } from '@ledgerforce/ar';
@@ -36,7 +42,9 @@ import { withTenant, type Database } from '@ledgerforce/db';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { createParty, requestBankDetailChange, verifyBankDetailChange } from '@ledgerforce/parties';
 import { LocalKeyringKms } from '@ledgerforce/shared/crypto';
+import fc from 'fast-check';
 import {
+  NOTE_ACCEPTED_ENCODING_CASES,
   NOTE_BARS,
   NOTE_COLONS,
   NOTE_COMBINING_RANGES,
@@ -635,5 +643,136 @@ describe('SS-PLAT-286: combining marks, : and | separators, space runs and space
       'Phoned Jo on 30/11/2026 10:30, again 14:00-14:20; ext 204, 205 confirmed.',
     );
     expect(ok.created).toBe(true);
+  });
+});
+
+describe('SS-PLAT-292: the accepted time-shaped and colon look-alike encodings, in the database (T-0334)', () => {
+  it('SS-PLAT-292 app.note_holds_number accepts every pinned encoding, like the shared function [T-0334]', async () => {
+    expect(NOTE_ACCEPTED_ENCODING_CASES.length).toBeGreaterThanOrEqual(6);
+    for (const [note, holds] of NOTE_ACCEPTED_ENCODING_CASES) {
+      const { rows } = await f.admin.query<{ holds: boolean }>(
+        'SELECT app.note_holds_number($1) AS holds',
+        [note],
+      );
+      expect(rows[0]?.holds, note).toBe(holds);
+      expect(noteHoldsNumber(note), note).toBe(holds);
+    }
+  });
+});
+
+/**
+ * SS-PLAT-293 generator (T-0322 security review INFO-5, DL-1346). Parity of the two copies rests
+ * on each pattern having one alternative that fits at every position, so PostgreSQL's longest
+ * match and JavaScript's first match pick the same text. A note is up to three digit groups (1-4
+ * ASCII digits, clock-time shapes with hours 0-29 and minutes or seconds 00-69, date shapes,
+ * other-script digits and digit forms), each followed by up to three joining characters (the
+ * separators the patterns know, look-alikes that fold to them, group separators, look-alikes that
+ * do not fold, combining and format marks, Unicode spaces and letters). Short notes keep the
+ * answer on the boundary the patterns decide. The seed and run count are fixed, so the test is
+ * deterministic; a failure prints the shrunk note and the seed.
+ */
+const FUZZ_SEED = 20_261_206;
+const FUZZ_RUNS = 500;
+const cp = (...points: number[]): string[] => points.map((p) => String.fromCodePoint(p));
+const twoDigits = (max: number) =>
+  fc.integer({ min: 0, max }).map((n) => String(n).padStart(2, '0'));
+const fuzzGroup = fc.oneof(
+  { arbitrary: fc.stringMatching(/^[0-9]{1,4}$/), weight: 6 },
+  {
+    arbitrary: fc
+      .tuple(
+        fc.integer({ min: 0, max: 29 }),
+        fc.boolean(),
+        twoDigits(69),
+        fc.option(twoDigits(69), { nil: undefined }),
+      )
+      .map(
+        ([h, pad, m, s]) =>
+          `${pad ? String(h).padStart(2, '0') : String(h)}:${m}${s === undefined ? '' : `:${s}`}`,
+      ),
+    weight: 3,
+  },
+  {
+    arbitrary: fc
+      .tuple(
+        fc.integer({ min: 0, max: 35 }),
+        fc.integer({ min: 0, max: 35 }),
+        fc.constantFrom('2026', '1999', '26', '2126'),
+        fc.constantFrom('-', '/', '.'),
+        fc.boolean(),
+      )
+      .map(([d, m, y, s, iso]) =>
+        iso ? `${y}${s}${String(m)}${s}${String(d)}` : `${String(d)}${s}${String(m)}${s}${y}`,
+      ),
+    weight: 1,
+  },
+  {
+    // Fullwidth, Arabic-Indic, Extended Arabic-Indic, Devanagari and mathematical digits;
+    // superscript, subscript, circled and dingbat digit forms; CJK one and Roman twelve.
+    arbitrary: fc.constantFrom(
+      ...cp(0xff13, 0x663, 0x6f7, 0x96f, 0x1d7ce, 0xb2, 0x2085, 0x2460, 0x2469, 0x2776),
+      ...cp(0x4e00, 0x216b),
+    ),
+    weight: 1,
+  },
+);
+const fuzzJoinChar = fc.oneof(
+  { arbitrary: fc.constantFrom(':', '|', '.', '-', '/', ' ', ','), weight: 8 },
+  {
+    // Look-alikes that fold: fullwidth, small, ratio and modifier colons; fullwidth, broken and
+    // box bars, divides; en dash, minus; fullwidth full stop; fullwidth, fraction slash; group
+    // separators (underscore, apostrophes, Arabic decimal and thousands, fullwidth comma).
+    arbitrary: fc.constantFrom(
+      ...cp(0xff1a, 0xfe55, 0x2236, 0xa789, 0xff5c, 0xa6, 0x2502, 0x2223, 0x2013, 0x2212),
+      ...cp(0xff0e, 0xff0f, 0x2044, 0x5f, 0x27, 0x2019, 0x66b, 0x66c, 0xff0c),
+    ),
+    weight: 2,
+  },
+  {
+    // Look-alikes that do not fold (ADR-0129 amendment for T-0334): triangular, raised, Hebrew
+    // and two-dot colons; middle dot, semicolon, tilde, multiplication sign.
+    arbitrary: fc.constantFrom(...cp(0x2d0, 0x2f8, 0x5c3, 0x205a, 0xb7, 0x3b, 0x7e, 0xd7)),
+    weight: 1,
+  },
+  {
+    // Combining low line and acute, combining symbol mark, keycap, zero-width space, LRM,
+    // variation selector 16, soft hyphen.
+    arbitrary: fc.constantFrom(...cp(0x332, 0x301, 0x20d0, 0x20e3, 0x200b, 0x200e, 0xfe0f, 0xad)),
+    weight: 1,
+  },
+  // Tab, line feed, no-break space, ideographic space.
+  { arbitrary: fc.constantFrom(...cp(0x9, 0xa, 0xa0, 0x3000)), weight: 1 },
+  { arbitrary: fc.constantFrom('a', 'x', 'O', 'l', 'pm '), weight: 1 },
+);
+const fuzzJoin = fc
+  .array(fuzzJoinChar, { minLength: 0, maxLength: 3 })
+  .map((chars) => chars.join(''));
+const fuzzNote = fc
+  .tuple(fuzzJoin, fc.array(fc.tuple(fuzzGroup, fuzzJoin), { minLength: 1, maxLength: 3 }))
+  .map(([lead, parts]) => lead + parts.map(([group, join]) => group + join).join(''));
+
+describe('SS-PLAT-293: a seeded random comparison of the SQL and TypeScript note filters (T-0334)', () => {
+  it('SS-PLAT-293 the seeded notes include refused and accepted ones, times and colon look-alikes [T-0334]', () => {
+    const notes = fc.sample(fuzzNote, { seed: FUZZ_SEED, numRuns: FUZZ_RUNS });
+    const refused = notes.filter((n) => noteHoldsNumber(n)).length;
+    expect(refused).toBeGreaterThan(FUZZ_RUNS / 5);
+    expect(FUZZ_RUNS - refused).toBeGreaterThan(FUZZ_RUNS / 5);
+    expect(
+      notes.filter((n) => /(?:^|[^0-9])[0-9]{1,2}:[0-5][0-9](?![0-9])/.test(n)).length,
+    ).toBeGreaterThan(FUZZ_RUNS / 10);
+    expect(notes.some((n) => /[：﹕∶꞉ː˸׃⁚]/u.test(n))).toBe(true);
+  });
+
+  it('SS-PLAT-293 app.note_holds_number and noteHoldsNumber agree on every seeded random note [T-0334]', async () => {
+    await fc.assert(
+      fc.asyncProperty(fuzzNote, async (note) => {
+        const { rows } = await f.admin.query<{ holds: boolean }>(
+          'SELECT app.note_holds_number($1) AS holds',
+          [note],
+        );
+        expect(rows[0]?.holds, JSON.stringify(note)).toBe(noteHoldsNumber(note));
+      }),
+      { seed: FUZZ_SEED, numRuns: FUZZ_RUNS },
+    );
   });
 });

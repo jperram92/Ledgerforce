@@ -1,0 +1,70 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae76bd7bbacdaed05
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34053
+ ❯ |db| packages/modules/tax/src/tax-settings-lock.db.test.ts (4 tests | 2 failed) 938ms
+     × SS-PLAT-314 a save racing an uncommitted period-start change cannot add a mid-period change [T-0357] 56ms
+     × SS-PLAT-314 the other order: a period-start change racing an uncommitted later row is refused for that row [T-0357] 57ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/tax/src/tax-settings-lock.db.test.ts > SS-PLAT-314: concurrent tax-settings saves of one company are serialised > SS-PLAT-314 a save racing an uncommitted period-start change cannot add a mid-period change [T-0357]
+AssertionError: expected [ { …(2) }, { …(2) } ] to deeply equal [ { …(2) } ]
+
+- Expected
++ Received
+
+  [
+    {
+      "credit_note_bas": "ato_adjustment",
+      "effective_from": "2026-07-01",
+    },
++   {
++     "credit_note_bas": "net",
++     "effective_from": "2026-08-01",
++   },
+  ]
+
+ ❯ packages/modules/tax/src/tax-settings-lock.db.test.ts:126:39
+    124|     expect(r.first.code).toBe('accepted');
+    125|     // Without serialisation both rows are stored: a change on 1 Aug i…
+    126|     expect(await storedRows(company)).toEqual([
+       |                                       ^
+    127|       { effective_from: '2026-07-01', credit_note_bas: 'ato_adjustment…
+    128|     ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/modules/tax/src/tax-settings-lock.db.test.ts > SS-PLAT-314: concurrent tax-settings saves of one company are serialised > SS-PLAT-314 the other order: a period-start change racing an uncommitted later row is refused for that row [T-0357]
+AssertionError: expected [ { …(2) }, { …(2) } ] to deeply equal [ { …(2) } ]
+
+- Expected
++ Received
+
+  [
+    {
++     "credit_note_bas": "ato_adjustment",
++     "effective_from": "2026-07-01",
++   },
++   {
+      "credit_note_bas": "net",
+      "effective_from": "2026-08-01",
+    },
+  ]
+
+ ❯ packages/modules/tax/src/tax-settings-lock.db.test.ts:140:39
+    138|     );
+    139|     expect(r.first.code).toBe('accepted');
+    140|     expect(await storedRows(company)).toEqual([
+       |                                       ^
+    141|       { effective_from: '2026-08-01', credit_note_bas: 'net' },
+    142|     ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed (4)
+   Start at  06:06:52
+   Duration  2.59s (transform 234ms, setup 0ms, import 414ms, tests 938ms, environment 0ms)
+

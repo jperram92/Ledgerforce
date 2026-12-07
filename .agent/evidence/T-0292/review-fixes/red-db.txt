@@ -1,0 +1,218 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98cf70a27119ab7e
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:38657
+ ❯ |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts (14 tests | 6 failed) 2194ms
+     × SS-PLAT-315 a variation dated before the last variation is refused with nothing written; on or after it each posts its own difference (decrease with adjustment-note particulars) [T-0292] 117ms
+     × SS-PLAT-315 a final invoice dated before the last variation is refused with nothing written; on the variation date it is accepted at the varied price and clears the contract [T-0292] 132ms
+     × SS-PLAT-315 a cancellation dated before the last variation is refused with nothing written; on the variation date it posts GP-044a with the varied N and T [T-0292] 65ms
+     × SS-PLAT-300 a variation dated before the attribution date of an attributed contract is refused with nothing written; on the attribution date it posts [T-0292] 38ms
+     × SS-PLAT-302 single-supply BAS preparation lists the variations dated in the period, posted or not, with the adjustment-note flag [T-0292] 52ms
+     × SS-PLAT-302 every line of a variation entry carries a "Contract variation" memo that GL detail shows [T-0292] 48ms
+ ❯ |db| packages/modules/ar/src/single-supply-variation-review.db.test.ts (2 tests | 2 failed) 1290ms
+     × SS-PLAT-316 a variation dated in an AR-locked month posts on the first open date, is coded GST-ADJ by that date (ato_adjustment) and is listed by BAS preparation in the period of its entry with the date it moved from [T-0292] 80ms
+     × SS-PLAT-317 BAS preparation lists the drift; a variation or a final invoice that would leave it is refused GST_DRIFT with nothing written; a variation in the change direction corrects it and the final invoice then reports round(10% × final net) [T-0292] 145ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts > SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) > SS-PLAT-315 a variation dated before the last variation is refused with nothing written; on or after it each posts its own difference (decrease with adjustment-note particulars) [T-0292]
+AssertionError: expected { code: 'accepted', message: '' } to match object { code: 'INVALID_SINGLE_SUPPLY', …(1) }
+
+- Expected
++ Received
+
+  {
+-   "code": "INVALID_SINGLE_SUPPLY",
+-   "message": StringMatching /last variation.*2026-07-12/,
++   "code": "accepted",
++   "message": "",
+  }
+
+ ❯ packages/modules/ar/src/single-supply-variation-followups.db.test.ts:309:83
+    307|     await vary(c.contractId, 'ord-2a', '2026-07-12', '10500.00');
+    308|     const before = await counts();
+    309|     expect(await refusal(vary(c.contractId, 'ord-2b', '2026-07-06', '1…
+       |                                                                                   ^
+    310|       code: 'INVALID_SINGLE_SUPPLY',
+    311|       message: expect.stringMatching(/last variation.*2026-07-12/),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts > SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) > SS-PLAT-315 a final invoice dated before the last variation is refused with nothing written; on the variation date it is accepted at the varied price and clears the contract [T-0292]
+AssertionError: expected { code: 'accepted', message: '' } to match object { code: 'INVALID_SINGLE_SUPPLY', …(1) }
+
+- Expected
++ Received
+
+  {
+-   "code": "INVALID_SINGLE_SUPPLY",
+-   "message": StringMatching /last variation.*2026-08-28/,
++   "code": "accepted",
++   "message": "",
+  }
+
+ ❯ packages/modules/ar/src/single-supply-variation-followups.db.test.ts:349:7
+    347|         finalise(c.contractId, { key: 'ord-4-early', date: '2026-08-20…
+    348|       ),
+    349|     ).toMatchObject({
+       |       ^
+    350|       code: 'INVALID_SINGLE_SUPPLY',
+    351|       message: expect.stringMatching(/last variation.*2026-08-28/),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts > SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) > SS-PLAT-315 a cancellation dated before the last variation is refused with nothing written; on the variation date it posts GP-044a with the varied N and T [T-0292]
+AssertionError: expected { code: 'accepted', message: '' } to match object { code: 'INVALID_SINGLE_SUPPLY', …(1) }
+
+- Expected
++ Received
+
+  {
+-   "code": "INVALID_SINGLE_SUPPLY",
+-   "message": StringMatching /last variation.*2026-08-15/,
++   "code": "accepted",
++   "message": "",
+  }
+
+ ❯ packages/modules/ar/src/single-supply-variation-followups.db.test.ts:375:78
+    373|     await vary(c.contractId, 'ord-5', '2026-08-15', '10500.00');
+    374|     const before = await counts();
+    375|     expect(await refusal(cancel(c.contractId, 'ord-5-early', '2026-08-…
+       |                                                                              ^
+    376|       code: 'INVALID_SINGLE_SUPPLY',
+    377|       message: expect.stringMatching(/last variation.*2026-08-15/),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts > SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) > SS-PLAT-300 a variation dated before the attribution date of an attributed contract is refused with nothing written; on the attribution date it posts [T-0292]
+AssertionError: expected 'the variation is dated before the GST…' to match /last in, first out/
+
+- Expected:
+/last in, first out/
+
++ Received:
+"the variation is dated before the GST attribution of FUP-8 on 2026-09-15; the attribution does not include it — reverse the attributing receipt, record the variation, then the receipt again"
+
+ ❯ packages/modules/ar/src/single-supply-variation-followups.db.test.ts:427:15
+    425|     // Review M1 (DL-1407): the message names the remedy's dead ends.
+    426|     const m = (await refusal(vary(c.contractId, 'haz-2-early', '2026-0…
+    427|     expect(m).toMatch(/last in, first out/);
+       |               ^
+    428|     expect(m).toMatch(/PERIOD_LOCKED/);
+    429|     expect(m).toMatch(/VARIATION_AFTER_ATTRIBUTION/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts > SS-PLAT-302: variations in BAS preparation, journal lists and locked periods (DL-1362) > SS-PLAT-302 single-supply BAS preparation lists the variations dated in the period, posted or not, with the adjustment-note flag [T-0292]
+AssertionError: expected [ [ '2026-09-10', '2000.0000', …(2) ] ] to deeply equal [ [ '2026-09-10', …(3) ], …(1) ]
+
+- Expected
++ Received
+
+@@ -3,12 +3,6 @@
+      "2026-09-10",
+      "2000.0000",
+      "0.0000",
+      true,
+    ],
+-   [
+-     "2026-09-15",
+-     "500.0000",
+-     "50.0000",
+-     false,
+-   ],
+  ]
+
+ ❯ packages/modules/ar/src/single-supply-variation-followups.db.test.ts:543:93
+    541|     ]);
+    542|     const sep = await variationsIn('2026-09-01', '2026-09-30');
+    543|     expect(sep.map((v) => [v.variationDate, v.changeNet, v.changeTax, …
+       |                                                                                             ^
+    544|       [
+    545|         ['2026-09-10', '2000.0000', '0.0000', true],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-followups.db.test.ts > SS-PLAT-302: variations in BAS preparation, journal lists and locked periods (DL-1362) > SS-PLAT-302 every line of a variation entry carries a "Contract variation" memo that GL detail shows [T-0292]
+AssertionError: expected [] to deeply equal [ …(4) ]
+
+- Expected
++ Received
+
+- [
+-   "Contract variation: price reduction",
+-   "Contract variation: GST on the price reduction",
+-   "Contract variation: consideration never to be received",
+-   "Contract variation: attributed GST no longer to be received",
+- ]
++ []
+
+ ❯ packages/modules/ar/src/single-supply-variation-followups.db.test.ts:578:59
+    576|       'Contract variation: GST on the price increase',
+    577|     ]);
+    578|     expect(await memos(dec?.entryId ?? '', '2026-07-14')).toEqual([
+       |                                                           ^
+    579|       'Contract variation: price reduction',
+    580|       'Contract variation: GST on the price reduction',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-review.db.test.ts > SS-PLAT-316: a variation under post_to_first_open_date_with_note (review M2, DL-1408) > SS-PLAT-316 a variation dated in an AR-locked month posts on the first open date, is coded GST-ADJ by that date (ato_adjustment) and is listed by BAS preparation in the period of its entry with the date it moved from [T-0292]
+AssertionError: expected [ null, null, 'GST', null ] to deeply equal [ null, null, 'GST-ADJ', 'GST-ADJ' ]
+
+- Expected
++ Received
+
+  [
+    null,
+    null,
+-   "GST-ADJ",
+-   "GST-ADJ",
++   "GST",
++   null,
+  ]
+
+ ❯ packages/modules/ar/src/single-supply-variation-review.db.test.ts:200:38
+    198|     // The coded CUSTOMER_PREPAYMENTS line and the GST collected line …
+    199|     // adjusts was attributed in October, an earlier BAS period than t…
+    200|     expect(lines.map((l) => l.code)).toEqual([null, null, 'GST-ADJ', '…
+       |                                      ^
+    201|     const nov = await prepare(b, '2026-11-01', '2026-11-30');
+    202|     expect(nov.variations).toEqual([
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-variation-review.db.test.ts > SS-PLAT-317: a drifted attributed GST is listed and never left behind (review m1, DL-1409) > SS-PLAT-317 BAS preparation lists the drift; a variation or a final invoice that would leave it is refused GST_DRIFT with nothing written; a variation in the change direction corrects it and the final invoice then reports round(10% × final net) [T-0292]
+AssertionError: expected undefined to deeply equal [ { …(6) } ]
+
+- Expected:
+[
+  {
+    "attributedTax": "1000.0200",
+    "contractId": "12ae5c09-0b20-4d25-87ca-141e1c5216ff",
+    "correctedTax": "1000.0100",
+    "knownNet": "10000.1000",
+    "reference": "REV-2",
+    "residue": "-0.0100",
+  },
+]
+
++ Received:
+undefined
+
+ ❯ packages/modules/ar/src/single-supply-variation-review.db.test.ts:263:26
+    261|     });
+    262|     const nov = await prepare(a, '2026-11-01', '2026-11-30');
+    263|     expect(nov.gstDrift).toEqual([
+       |                          ^
+    264|       {
+    265|         contractId: c.contractId,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  8 failed | 8 passed (16)
+   Start at  06:39:22
+   Duration  5.76s (transform 632ms, setup 0ms, import 1.15s, tests 3.48s, environment 0ms)
+

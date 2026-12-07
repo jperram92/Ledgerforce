@@ -11,10 +11,19 @@
  *   2. every function in a LedgerForce schema pins `search_path` with pg_catalog first and
  *      pg_temp last (migration 0102), so even a session with TEMP is not fooled.
  * Layer 2 is tested by granting TEMPORARY to lf_app in this throw-away database only.
+ *
+ * SS-PLAT-290 (T-0330, RQ-0220): only app and audit may stand between pg_catalog and pg_temp.
+ * The pgboss functions are not in this database (pg-boss is installed by apps/worker after the
+ * migrations); apps/worker/src/pgboss-search-path.db.test.ts checks them after a real install.
  */
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  PINNED_SEARCH_PATH_SQL,
+  SEARCH_PATH_MIDDLE_SCHEMAS,
+  unsafeSearchPath,
+} from './testing/search-path.ts';
 import { createTestDatabase, type TestDatabase } from './testing/test-db.ts';
 
 let tdb: TestDatabase;
@@ -108,8 +117,7 @@ describe('SS-PLAT-281 every function pins search_path; temp shadows do not fool 
   it('SS-PLAT-281 every function in a LedgerForce schema sets search_path with pg_catalog first and pg_temp last [T-0323]', async () => {
     const { rows } = await tdb.admin.query<{ fn: string; path: string | null }>(
       `SELECT n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' AS fn,
-              (SELECT substr(c, length('search_path=') + 1)
-                 FROM unnest(p.proconfig) AS c WHERE c LIKE 'search\\_path=%') AS path
+              ${PINNED_SEARCH_PATH_SQL} AS path
          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%'
         ORDER BY 1`,
@@ -117,13 +125,60 @@ describe('SS-PLAT-281 every function pins search_path; temp shadows do not fool 
     // The audit covers the whole migrated schema (154 functions after 0102), not a sample.
     expect(rows.length).toBeGreaterThan(150);
     const unsafe = rows
-      .filter((r) => {
-        if (r.path === null) return true;
-        const parts = r.path.split(',').map((s) => s.trim());
-        return parts[0] !== 'pg_catalog' || parts.at(-1) !== 'pg_temp';
-      })
+      .filter((r) => unsafeSearchPath(r.path))
       .map((r) => `${r.fn} search_path=${r.path ?? '(caller)'}`);
     expect(unsafe).toEqual([]);
+  });
+
+  it('SS-PLAT-290 the catalog check refuses any schema other than app and audit between pg_catalog and pg_temp [T-0330]', async () => {
+    // Temporary functions in this session's pg_temp schema: real pg_proc rows with a stored
+    // proconfig, gone when the session ends, and outside the schemas the scan above covers.
+    const probes: { path: string; unsafe: boolean }[] = [
+      { path: 'pg_catalog, pg_temp', unsafe: false },
+      { path: 'pg_catalog, app, pg_temp', unsafe: false },
+      { path: 'pg_catalog, app, audit, pg_temp', unsafe: false },
+      { path: 'pg_catalog, public, pg_temp', unsafe: true },
+      { path: 'pg_catalog, "$user", pg_temp', unsafe: true },
+      { path: 'pg_catalog, app, public, pg_temp', unsafe: true },
+      { path: 'pg_catalog, pgboss, pg_temp', unsafe: true },
+      { path: 'pg_catalog, pg_temp, app', unsafe: true },
+      { path: 'app, pg_catalog, pg_temp', unsafe: true },
+      { path: 'pg_catalog', unsafe: true },
+    ];
+    const c = await tdb.admin.connect();
+    try {
+      const seen: { path: string; unsafe: boolean }[] = [];
+      for (const [i, probe] of probes.entries()) {
+        await c.query(
+          `CREATE FUNCTION pg_temp.t0330_probe_${String(i)}() RETURNS int LANGUAGE sql
+             SET search_path = ${probe.path} AS 'SELECT 1'`,
+        );
+        const stored = only(
+          (
+            await c.query<{ path: string }>(
+              `SELECT ${PINNED_SEARCH_PATH_SQL} AS path FROM pg_proc p WHERE p.oid = $1::regprocedure`,
+              [`pg_temp.t0330_probe_${String(i)}()`],
+            )
+          ).rows,
+        ).path;
+        seen.push({ path: probe.path, unsafe: unsafeSearchPath(stored) });
+      }
+      expect(seen).toEqual(probes);
+      expect(unsafeSearchPath(null)).toBe(true);
+    } finally {
+      c.release(true);
+    }
+  });
+
+  it('SS-PLAT-290 lf_app cannot create objects in any schema a pinned search_path may list [T-0330]', async () => {
+    const { rows } = await tdb.admin.query<{ schema: string; create: boolean }>(
+      `SELECT s AS schema, has_schema_privilege('lf_app', s, 'CREATE') AS create
+         FROM unnest($1::text[]) AS s ORDER BY s`,
+      [['pg_catalog', ...SEARCH_PATH_MIDDLE_SCHEMAS]],
+    );
+    expect(rows).toEqual(
+      ['app', 'audit', 'pg_catalog'].map((schema) => ({ schema, create: false })),
+    );
   });
 
   it('SS-PLAT-281 app.sod_is_superuser() names pg_catalog.pg_roles [T-0323]', async () => {

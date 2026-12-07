@@ -145,6 +145,22 @@ services:
       # Proxies whose X-Forwarded-For the API trusts for rate limits (ADR-0054): nginx = 1; set 2
       # when your TLS proxy in front of `web` appends X-Forwarded-For (Docs/ops/install.md).
       LF_TRUST_PROXY_HOPS: ${LF_TRUST_PROXY_HOPS:-1}
+      # Bills-inbox webhook upload limits (T-0235, Docs/ops/install.md), shared by Mailgun and
+      # SendGrid. Empty = the built-in default shown; set one in ledgerforce.env to change it:
+      #   LF_INBOUND_MAX_IN_FLIGHT=4            uploads at once (1–64)
+      #   LF_INBOUND_MAX_PER_CLIENT=1           uploads at once per client address (1–max in flight)
+      #   LF_INBOUND_MAX_BUFFERED_MIB=64        memory reserved across uploads (52–1024)
+      #   LF_INBOUND_TIMEOUT_MS=60000           whole body (5000–300000)
+      #   LF_INBOUND_FIRST_BYTE_TIMEOUT_MS=3000 first body byte (1000–60000)
+      #   LF_INBOUND_MIN_BYTES_PER_SECOND=65536 average rate floor (4096–1048576, or off)
+      #   LF_INBOUND_MIN_RATE_GRACE_MS=5000     before the rate floor applies (1000–60000)
+      LF_INBOUND_MAX_IN_FLIGHT: ${LF_INBOUND_MAX_IN_FLIGHT:-}
+      LF_INBOUND_MAX_PER_CLIENT: ${LF_INBOUND_MAX_PER_CLIENT:-}
+      LF_INBOUND_MAX_BUFFERED_MIB: ${LF_INBOUND_MAX_BUFFERED_MIB:-}
+      LF_INBOUND_TIMEOUT_MS: ${LF_INBOUND_TIMEOUT_MS:-}
+      LF_INBOUND_FIRST_BYTE_TIMEOUT_MS: ${LF_INBOUND_FIRST_BYTE_TIMEOUT_MS:-}
+      LF_INBOUND_MIN_BYTES_PER_SECOND: ${LF_INBOUND_MIN_BYTES_PER_SECOND:-}
+      LF_INBOUND_MIN_RATE_GRACE_MS: ${LF_INBOUND_MIN_RATE_GRACE_MS:-}
     secrets: [lf_app_password, oidc_client_secret]
     depends_on:
       setup: { condition: service_completed_successfully }

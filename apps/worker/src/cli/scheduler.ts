@@ -14,10 +14,13 @@
  * Health: every 10 s it runs `SELECT 1` and touches LF_SCHEDULER_HEARTBEAT_FILE
  * (default /tmp/lf-scheduler-heartbeat). A connection the server drops is logged and replaced,
  * never an uncaught exception (heartbeat.ts, T-0275).
+ *
+ * At start it reports pgboss functions whose search_path pin was lost (pgboss-pins.ts, T-0331).
  */
 import { databaseUrlFromEnv } from '@ledgerforce/db';
 import { installDailySchedules, startFanOutWorker } from '../daily-jobs.ts';
 import { beat, heartbeatPool } from '../heartbeat.ts';
+import { checkPgBossPins } from '../pgboss-pins.ts';
 import { installInboxPollSchedule, startInboxFanOutWorker } from '../inbox-poll-jobs.ts';
 import { startMaintenance } from '../queue-admin.ts';
 import {
@@ -38,6 +41,9 @@ try {
 }
 const heartbeat = process.env['LF_SCHEDULER_HEARTBEAT_FILE'] ?? '/tmp/lf-scheduler-heartbeat';
 
+// Read-only: logs any pgboss function whose search_path pin was lost since the last
+// install-queue; it does not pin and never stops the scheduler (T-0331, DL-1390).
+await checkPgBossPins(url);
 const owner = await startMaintenance(url, { schedule: true });
 owner.on('error', (error: Error) => console.error(`pg-boss: ${error.message}`));
 await installDailySchedules(owner);

@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0292",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-12",
+      "file": ".agent/evidence/T-0292/20261207-003053-tests-unit.json",
+      "test": "7 test(s): packages/ledger/src/golden/golden-postings.golden.test.ts › SS-PLAT-12: Every Approved golden posting is reproduced exactly — parser and commands › parses GP-001…GP-037 with their statuses; superseded entries point forward | packages/ledger/src/golden/golden-postings.golden.test.ts › SS-PLAT-12: Every Approved golden posting is reproduced exactly — parser and commands › runs on Approved entries only and refuses a file that still has Draft entries | packages/ledger/src/golden/golden-postings.golden.test.ts › SS-PLAT-12: Every Approved golden posting is reproduced exactly — parser and commands › every Approved journal table balances and equals its Total row | packages/ledger/src/golden/golden-postings.golden.test.ts › SS-PLAT-12: Every Approved golden posting is reproduced exactly — parser and commands › GP-053 reverses its own 53a only: the original table is not a reversal, 53b mirrors it [T-0229] | packages/ledger/src/golden/golden-postings.golden.test.ts › SS-PLAT-12: Every Approved golden posting is reproduced exactly — parser and commands › a declared reversal_of_id needs a reversal table and an original with exactly one non-reversal table [T-0229 review r13 L6] | packages/ledger/src/golden/golden-postings.golden.test.ts › SS-PLAT-12: Every Approved golden posting is reproduced exactly — parser and commands › GP-027 reuses the journal of GP-004 (identical lines, new evidence status) | packages/ledger/src/golden/golden-postings.golden.test.ts › SS-PLAT-12: Every Approved golden posting is reproduced exactly — parser and commands › every table becomes a raw command the engine check accepts (known source types)",
+      "commit": "ed3a9ab9aae7-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-07T00:30:53.414Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-301",
+      "file": ".agent/evidence/T-0292/20261207-003053-tests-unit.json",
+      "test": "4 test(s): packages/modules/ar/src/single-supply-change-gst.test.ts › SS-PLAT-301: change GST = round(rate × varied net) − attributed GST › SS-PLAT-301 two +0.05 variations on 10,000.00 give 0.01 then 0.00 (GP-060 60a/60b), final GST 1,000.01 [T-0292] | packages/modules/ar/src/single-supply-change-gst.test.ts › SS-PLAT-301: change GST = round(rate × varied net) − attributed GST › SS-PLAT-301 a ±0.04 change on 10,000.00 has GST 0.00; GP-057 and GP-045b/c figures are unchanged [T-0292] | packages/modules/ar/src/single-supply-change-gst.test.ts › SS-PLAT-301: change GST = round(rate × varied net) − attributed GST › SS-PLAT-301 a drifted attributed GST never yields GST against the direction of the change (DL-1361) [T-0292] | packages/modules/ar/src/single-supply-change-gst.test.ts › SS-PLAT-301: change GST = round(rate × varied net) − attributed GST › SS-PLAT-301 property: after any sequence of changes the attributed GST equals round(10% × final net) and each change GST has the sign of its change [T-0292]",
+      "commit": "ed3a9ab9aae7-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-07T00:30:53.414Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-12",
+      "file": ".agent/evidence/T-0292/20261207-003102-tests-db.json",
+      "test": "2 test(s): packages/ledger/src/golden/golden-engine.db.test.ts › SS-PLAT-12: Every Approved golden posting is reproduced exactly — engine replay › the tables that cannot be replayed yet are exactly the pinned PENDING list | packages/ledger/src/golden/golden-engine.db.test.ts › SS-PLAT-12: Every Approved golden posting is reproduced exactly — engine replay › preview() reproduces every other Approved table line for line",
+      "commit": "ed3a9ab9aae7-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-07T00:31:02.123Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-301",
+      "file": ".agent/evidence/T-0292/20261207-003102-tests-db.json",
+      "test": "5 test(s): packages/modules/ar/src/single-supply-final.prop.db.test.ts › SS-PLAT-301: single-supply invariants after the final tax invoice (ADR-0089 R11; supersedes the per-change GST oracle, DL-1364) › SS-PLAT-301 every entry balances; GST reported on the contract = round(10% × final price) (fixed GST + the corrected change GST); unbilled and prepayments end at zero; AR open = invoice − received; a final invoice below the cash received is refused [T-0204, T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-301: a variation’s GST is the corrected GST minus the GST attributed (DL-1361, GP-060) › SS-PLAT-301 two +0.05 variations on 10,000.00 post GP-060a (δ 0.01) and GP-060b (δ 0.00, coded line only); the final invoice is GP-060c with GST 1,000.01 [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-301: a variation’s GST is the corrected GST minus the GST attributed (DL-1361, GP-060) › SS-PLAT-301 a ±0.04 change posts its coded line with tax 0.00 and no GST lines; BAS nets to the attribution [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-301: a variation’s GST is the corrected GST minus the GST attributed (DL-1361, GP-060) › SS-PLAT-301 a price change on the final invoice (GP-045b) carries round(10% × final net) − the attributed GST [T-0292] | packages/modules/ar/src/single-supply-variation.prop.db.test.ts › SS-PLAT-301: single-supply invariants with contract variations (ADR-0125 A1; supersedes the drifted per-change sum, DL-1364) › SS-PLAT-301 every entry balances; after any sequence of variations before and after attribution the GST reported on the contract = round(10% × final net) = the final invoice GST; unbilled and prepayments end at zero; AR open = invoice − received; a variation below the cash received is refused [T-0292]",
+      "commit": "ed3a9ab9aae7-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-07T00:31:02.123Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-300",
+      "file": ".agent/evidence/T-0292/20261207-003102-tests-db.json",
+      "test": "9 test(s): packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-300 a variation dated after the attribution but before a later receipt is accepted and posts on its own date [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-300 a variation dated before an earlier-recorded variation is accepted; each posts its own difference (decrease with adjustment-note particulars) [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-300 a later (GP-040b) receipt dated before a posted variation is accepted on its own date [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-300 a final invoice dated before a variation is accepted at the varied price and clears the contract [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-300 a cancellation dated before a variation is accepted (GP-044a with the varied N and T) and clears the contract [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-300 on the cash basis a receipt dated before a variation is accepted (GP-020, GST on the money received) [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-300 a first, GST-attributing receipt dated before a variation that posted nothing is refused with nothing written; on or after it, it attributes the varied total [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-300 a variation dated before the attribution date of an attributed contract is refused with nothing written; on the attribution date it posts [T-0292] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-236: variations no golden covers are refused with nothing written › SS-PLAT-236 the attributing receipt cannot be reversed after a posted variation; an unrecorded variation off the invoice date is still VARIATION_NOT_ON_INVOICE_DATE (documents dated before a variation: superseded by SS-PLAT-300, DL-1360) [T-0232]",
+      "commit": "ed3a9ab9aae7-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-07T00:31:02.123Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-302",
+      "file": ".agent/evidence/T-0292/20261207-003102-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-302: variations in BAS preparation, journal lists and locked periods (DL-1362) › SS-PLAT-302 single-supply BAS preparation lists the variations dated in the period, posted or not, with the adjustment-note flag [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-302: variations in BAS preparation, journal lists and locked periods (DL-1362) › SS-PLAT-302 every line of a variation entry carries a \"Contract variation\" memo that GL detail shows [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-302: variations in BAS preparation, journal lists and locked periods (DL-1362) › SS-PLAT-302 in an AR-locked period a variation that posts is refused PERIOD_LOCKED with nothing written; one that posts nothing is accepted [T-0292]",
+      "commit": "ed3a9ab9aae7-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-07T00:31:02.123Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-234",
+      "file": ".agent/evidence/T-0292/20261207-003102-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-234: a contract variation is posted at agreement (GP-057a/b) › SS-PLAT-234 an increase agreed on 2026-11-30 posts GP-057a line for line in November (G1 +550.00, 1A +50.00), varies the contract to 10,500.00 / GST 1,050.00 and replays by key [T-0232] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-234: a contract variation is posted at agreement (GP-057a/b) › SS-PLAT-234 a decrease agreed on 2026-08-31 posts GP-057b (source ar_credit_note) with adjustment-note particulars within $75, reported in August (G1 −550.00, 1A −50.00); the final invoice at 9,500.00 posts GP-057d [T-0232]",
+      "commit": "ed3a9ab9aae7-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-07T00:31:02.123Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-235",
+      "file": ".agent/evidence/T-0292/20261207-003102-tests-db.json",
+      "test": "4 test(s): packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-235: after a variation the contract runs on the varied total › SS-PLAT-235 a cancellation with the refund agreed after an increase posts GP-044a with the varied N and T and nets October to zero [T-0232] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-235: after a variation the contract runs on the varied total › SS-PLAT-235 a variation before any receipt posts nothing; the first receipt attributes GST on the varied total, receipts are limited by it, the last takes the remaining GST and the final invoice is GP-045a at the varied price [T-0232] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-235: after a variation the contract runs on the varied total › SS-PLAT-235 on the cash basis a variation posts nothing and the GP-022a final invoice uses the varied total [T-0232] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-235: after a variation the contract runs on the varied total › SS-PLAT-235 variations stack: an increase then a decrease leave the contract at the last varied total with the GST of both [T-0232]",
+      "commit": "ed3a9ab9aae7-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-07T00:31:02.123Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-236",
+      "file": ".agent/evidence/T-0292/20261207-003102-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-236: variations no golden covers are refused with nothing written › SS-PLAT-236 refusals of the variation itself: not open, below the cash received, no change, invalid amount, reason or dates, basis change, unknown contract [T-0232] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-236: variations no golden covers are refused with nothing written › SS-PLAT-236 the attributing receipt cannot be reversed after a posted variation; an unrecorded variation off the invoice date is still VARIATION_NOT_ON_INVOICE_DATE (documents dated before a variation: superseded by SS-PLAT-300, DL-1360) [T-0232] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-236: variations no golden covers are refused with nothing written › SS-PLAT-236 a variation on a finalised or cancelled contract is refused CONTRACT_NOT_OPEN; the variation row is immutable [T-0232]",
+      "commit": "ed3a9ab9aae7-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-07T00:31:02.123Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-300",
+      "file": ".agent/evidence/T-0292/20261207-065943-tests-db.json",
+      "test": "9 test(s): packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-300 a variation dated after the attribution but before a later receipt is accepted and posts on its own date [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-315 a variation dated before the last variation is refused with nothing written; on or after it each posts its own difference (decrease with adjustment-note particulars) [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-300 a later (GP-040b) receipt dated before a posted variation is accepted on its own date [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-315 a final invoice dated before the last variation is refused with nothing written; on the variation date it is accepted at the varied price and clears the contract [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-315 a cancellation dated before the last variation is refused with nothing written; on the variation date it posts GP-044a with the varied N and T [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-300 on the cash basis a receipt dated before a variation is accepted (GP-020, GST on the money received) [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-300 a first, GST-attributing receipt dated before a variation that posted nothing is refused with nothing written; on or after it, it attributes the varied total [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-300 a variation dated before the attribution date of an attributed contract is refused with nothing written; on the attribution date it posts [T-0292] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-236: variations no golden covers are refused with nothing written › SS-PLAT-236 the attributing receipt cannot be reversed after a posted variation; an unrecorded variation off the invoice date is still VARIATION_NOT_ON_INVOICE_DATE (documents dated before a variation: superseded by SS-PLAT-300, DL-1360) [T-0232]",
+      "commit": "569065b38986",
+      "provider": "claude",
+      "timestamp": "2026-12-07T06:59:43.195Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-315",
+      "file": ".agent/evidence/T-0292/20261207-065943-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-315 a variation dated before the last variation is refused with nothing written; on or after it each posts its own difference (decrease with adjustment-note particulars) [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-315 a final invoice dated before the last variation is refused with nothing written; on the variation date it is accepted at the varied price and clears the contract [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-300: ordering refuses only the attribution hazard (DL-1360) › SS-PLAT-315 a cancellation dated before the last variation is refused with nothing written; on the variation date it posts GP-044a with the varied N and T [T-0292]",
+      "commit": "569065b38986",
+      "provider": "claude",
+      "timestamp": "2026-12-07T06:59:43.195Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-301",
+      "file": ".agent/evidence/T-0292/20261207-065943-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-301: a variation’s GST is the corrected GST minus the GST attributed (DL-1361, GP-060) › SS-PLAT-301 two +0.05 variations on 10,000.00 post GP-060a (δ 0.01) and GP-060b (δ 0.00, coded line only); the final invoice is GP-060c with GST 1,000.01 [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-301: a variation’s GST is the corrected GST minus the GST attributed (DL-1361, GP-060) › SS-PLAT-301 a ±0.04 change posts its coded line with tax 0.00 and no GST lines; BAS nets to the attribution [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-301: a variation’s GST is the corrected GST minus the GST attributed (DL-1361, GP-060) › SS-PLAT-301 a price change on the final invoice (GP-045b) carries round(10% × final net) − the attributed GST [T-0292]",
+      "commit": "569065b38986",
+      "provider": "claude",
+      "timestamp": "2026-12-07T06:59:43.195Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-302",
+      "file": ".agent/evidence/T-0292/20261207-065943-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-302: variations in BAS preparation, journal lists and locked periods (DL-1362) › SS-PLAT-302 single-supply BAS preparation lists the variations dated in the period, posted or not, with the adjustment-note flag [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-302: variations in BAS preparation, journal lists and locked periods (DL-1362) › SS-PLAT-302 every line of a variation entry carries a \"Contract variation\" memo that GL detail shows [T-0292] | packages/modules/ar/src/single-supply-variation-followups.db.test.ts › SS-PLAT-302: variations in BAS preparation, journal lists and locked periods (DL-1362) › SS-PLAT-302 in an AR-locked period a variation that posts is refused PERIOD_LOCKED with nothing written; one that posts nothing is accepted [T-0292]",
+      "commit": "569065b38986",
+      "provider": "claude",
+      "timestamp": "2026-12-07T06:59:43.195Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-316",
+      "file": ".agent/evidence/T-0292/20261207-065943-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/single-supply-variation-review.db.test.ts › SS-PLAT-316: a variation under post_to_first_open_date_with_note (review M2, DL-1408) › SS-PLAT-316 a variation dated in an AR-locked month posts on the first open date, is coded GST-ADJ by that date (ato_adjustment) and is listed by BAS preparation in the period of its entry with the date it moved from [T-0292]",
+      "commit": "569065b38986",
+      "provider": "claude",
+      "timestamp": "2026-12-07T06:59:43.195Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-317",
+      "file": ".agent/evidence/T-0292/20261207-065943-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/single-supply-variation-review.db.test.ts › SS-PLAT-317: a drifted attributed GST is listed and never left behind (review m1, DL-1409) › SS-PLAT-317 BAS preparation lists the drift; a variation or a final invoice that would leave it is refused GST_DRIFT with nothing written; a variation in the change direction corrects it and the final invoice then reports round(10% × final net) [T-0292]",
+      "commit": "569065b38986",
+      "provider": "claude",
+      "timestamp": "2026-12-07T06:59:43.195Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-234",
+      "file": ".agent/evidence/T-0292/20261207-065943-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-234: a contract variation is posted at agreement (GP-057a/b) › SS-PLAT-234 an increase agreed on 2026-11-30 posts GP-057a line for line in November (G1 +550.00, 1A +50.00), varies the contract to 10,500.00 / GST 1,050.00 and replays by key [T-0232] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-234: a contract variation is posted at agreement (GP-057a/b) › SS-PLAT-234 a decrease agreed on 2026-08-31 posts GP-057b (source ar_credit_note) with adjustment-note particulars within $75, reported in August (G1 −550.00, 1A −50.00); the final invoice at 9,500.00 posts GP-057d [T-0232]",
+      "commit": "569065b38986",
+      "provider": "claude",
+      "timestamp": "2026-12-07T06:59:43.195Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-235",
+      "file": ".agent/evidence/T-0292/20261207-065943-tests-db.json",
+      "test": "4 test(s): packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-235: after a variation the contract runs on the varied total › SS-PLAT-235 a cancellation with the refund agreed after an increase posts GP-044a with the varied N and T and nets October to zero [T-0232] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-235: after a variation the contract runs on the varied total › SS-PLAT-235 a variation before any receipt posts nothing; the first receipt attributes GST on the varied total, receipts are limited by it, the last takes the remaining GST and the final invoice is GP-045a at the varied price [T-0232] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-235: after a variation the contract runs on the varied total › SS-PLAT-235 on the cash basis a variation posts nothing and the GP-022a final invoice uses the varied total [T-0232] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-235: after a variation the contract runs on the varied total › SS-PLAT-235 variations stack: an increase then a decrease leave the contract at the last varied total with the GST of both [T-0232]",
+      "commit": "569065b38986",
+      "provider": "claude",
+      "timestamp": "2026-12-07T06:59:43.195Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-236",
+      "file": ".agent/evidence/T-0292/20261207-065943-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-236: variations no golden covers are refused with nothing written › SS-PLAT-236 refusals of the variation itself: not open, below the cash received, no change, invalid amount, reason or dates, basis change, unknown contract [T-0232] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-236: variations no golden covers are refused with nothing written › SS-PLAT-236 the attributing receipt cannot be reversed after a posted variation; an unrecorded variation off the invoice date is still VARIATION_NOT_ON_INVOICE_DATE (documents dated before a variation: superseded by SS-PLAT-300, DL-1360) [T-0232] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-236: variations no golden covers are refused with nothing written › SS-PLAT-236 a variation on a finalised or cancelled contract is refused CONTRACT_NOT_OPEN; the variation row is immutable [T-0232]",
+      "commit": "569065b38986",
+      "provider": "claude",
+      "timestamp": "2026-12-07T06:59:43.195Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-301",
+      "file": ".agent/evidence/T-0292/20261207-065952-tests-unit.json",
+      "test": "4 test(s): packages/modules/ar/src/single-supply-change-gst.test.ts › SS-PLAT-301: change GST = round(rate × varied net) − attributed GST › SS-PLAT-301 two +0.05 variations on 10,000.00 give 0.01 then 0.00 (GP-060 60a/60b), final GST 1,000.01 [T-0292] | packages/modules/ar/src/single-supply-change-gst.test.ts › SS-PLAT-301: change GST = round(rate × varied net) − attributed GST › SS-PLAT-301 a ±0.04 change on 10,000.00 has GST 0.00; GP-057 and GP-045b/c figures are unchanged [T-0292] | packages/modules/ar/src/single-supply-change-gst.test.ts › SS-PLAT-301: change GST = round(rate × varied net) − attributed GST › SS-PLAT-301 a drifted attributed GST never yields GST against the direction of the change (DL-1361); the uncorrected residue is returned, not hidden (DL-1409) [T-0292] | packages/modules/ar/src/single-supply-change-gst.test.ts › SS-PLAT-301: change GST = round(rate × varied net) − attributed GST › SS-PLAT-301 property: after any sequence of changes the attributed GST equals round(10% × final net) and each change GST has the sign of its change [T-0292]",
+      "commit": "569065b38986-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-07T06:59:52.543Z",
+      "result": "passed"
+    }
+  ]
+}

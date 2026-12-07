@@ -536,6 +536,8 @@ describe('SS-PLAT-236: variations no golden covers are refused with nothing writ
         { key: 'r5', date: '2027-02-09', variedNet: '10200.00', reason: ' ' },
         'INVALID_SINGLE_SUPPLY',
       ],
+      // DL-1406 (T-0292 review B1) restores the T-0232 case: a date before the last variation
+      // (02-08) is refused; a date before a later receipt alone is accepted (SS-PLAT-300).
       [
         { key: 'r6', date: '2027-02-07', variedNet: '10200.00' },
         'INVALID_SINGLE_SUPPLY',
@@ -567,36 +569,16 @@ describe('SS-PLAT-236: variations no golden covers are refused with nothing writ
     expect(await counts()).toEqual(before);
   });
 
-  it('SS-PLAT-236 documents dated before the last variation are refused: receipt, final invoice, cancellation; the attributing receipt cannot be reversed after a posted variation; an unrecorded variation off the invoice date is still VARIATION_NOT_ON_INVOICE_DATE [T-0232]', async () => {
+  it('SS-PLAT-236 the attributing receipt cannot be reversed after a posted variation; an unrecorded variation off the invoice date is still VARIATION_NOT_ON_INVOICE_DATE (documents dated before a variation: superseded by SS-PLAT-300, DL-1360) [T-0232]', async () => {
     const c = await contractWithReceipts({
       date: '2027-02-10',
       receipts: [['2027-02-11', '3300.00']],
     });
     await vary(c.contractId, { key: 'order-var', date: '2027-02-15', variedNet: '10500.00' });
     const before = await counts();
-    expect(await refusal(receive(c.contractId, '2027-02-14', '100.00', 'order-r'))).toMatchObject({
-      code: 'INVALID_SINGLE_SUPPLY',
-      message: expect.stringMatching(/variation/),
-    });
-    expect(
-      await refusal(
-        finalise(c.contractId, { key: 'order-fin', date: '2027-02-14', amount: '10500.00' }),
-      ),
-    ).toMatchObject({ code: 'INVALID_SINGLE_SUPPLY', message: expect.stringMatching(/variation/) });
-    expect(
-      await refusal(
-        f.inTenant((trx) =>
-          cancelSingleSupply(trx, {
-            companyId: f.companyId,
-            contractId: c.contractId,
-            cancelDate: '2027-02-14',
-            refund: 'agreed',
-            reason: 'x',
-            idempotencyKey: 'order-cancel',
-          }),
-        ),
-      ),
-    ).toMatchObject({ code: 'INVALID_SINGLE_SUPPLY', message: expect.stringMatching(/variation/) });
+    // DL-1360 (T-0292): a non-attributing receipt dated before the variation is accepted
+    // (SS-PLAT-300); DL-1406 (T-0292 review B2/B3) restores the refusal of a final invoice or
+    // cancellation dated before it (SS-PLAT-315), both in single-supply-variation-followups.db.test.ts.
     expect(
       await refusal(
         f.inTenant((trx) =>

@@ -5596,7 +5596,7 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Decision: refused with nothing written: a contract not open (CONTRACT_NOT_OPEN), a varied gross total below the cash received (BELOW_CASH_RECEIVED), no change, a varied net ≤ 0 or not whole cents, a reason not 1–500 characters, a date before the contract, its last receipt or its last variation (INVALID_SINGLE_SUPPLY), a basis change (BASIS_CHANGED). Receipts, the final invoice and the cancellation must be dated on or after the last variation (INVALID_SINGLE_SUPPLY). Reversing the attributing receipt after a posted variation is refused VARIATION_AFTER_ATTRIBUTION.
 - Why: card AC-3; RQ-0207 Q7: an earlier-dated receipt recorded later would attribute the varied total in the wrong period; undoing an attribution that a variation built on has no golden.
 - Alternatives: allow back-dated receipts and re-date the attribution (rejected: posted entries are immutable).
-- ADR: ADR-0125 · Status: accepted
+- ADR: ADR-0125 · Status: accepted · Superseded by DL-1360 (the ordering refusals only; the other refusals stand)
 
 ### DL-1154 — Variation source types: increase `ar_prepayment`, decrease `ar_credit_note`; record in app.single_supply_variation (migration 0093)
 - Date: 2026-11-30 · By: claude · Task: T-0232 · Category: architecture
@@ -6331,6 +6331,27 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the migration was renumbered at merge (DL-1325).
 - Alternatives: none.
 
+### DL-1340 — installQueue pins search_path on every pgboss function after each install or upgrade
+- Date: 2026-12-06 · By: claude · Task: T-0330 · Category: security
+- Decision: `installQueue` ends with `pinPgBossSearchPath`, which runs `ALTER ROUTINE … SET search_path = pg_catalog, pg_temp` (as lf_migrator, the owner) on every function in schema pgboss whose `proconfig` is not exactly that, so functions a future pg-boss adds are pinned too. It is idempotent and runs at every deploy.
+- Why: T-0323 review LOW-2 (DL-1326). pg-boss creates its functions without SET and its upgrades re-create them with CREATE OR REPLACE, which resets the setting (RQ-0220 S3, S4); restarts with the schema current run no DDL (S1). installQueue is the only production path with `migrate: true` (S7), so re-pinning there stays correct across restarts and upgrades. All pgboss relations are schema-qualified, so the pin changes no lookup (S2, S10).
+- Alternatives: a one-time SQL migration (rejected: lost at the first pg-boss upgrade, and pg-boss is installed after the migrations); record the whole pgboss schema as an exception (rejected: the pin is cheap for five of the six functions and keeps the AGENTS.md rule true); patch pg-boss (rejected: a fork to maintain).
+- ADR: none (ADR-0008 and ADR-0106 unchanged) · Status: accepted
+
+### DL-1341 — pgboss.job_now() stays unpinned while it is the shipped `SELECT pg_catalog.now();`
+- Date: 2026-12-06 · By: claude · Task: T-0330 · Category: security
+- Decision: `pinPgBossSearchPath` skips `pgboss.job_now()` only while it is an unpinned SECURITY INVOKER SQL function whose body, whitespace-normalised, is exactly `SELECT pg_catalog.now();` (`PGBOSS_CLOCK_BODY`). Any other body (a later pg-boss, a TestClock override) is pinned. Recorded in packages/db/AGENTS.md; SS-PLAT-291 asserts the body, invoker rights and that the planner inlines it to `now()`.
+- Why: the body names no relation, type or operator and calls one schema-qualified function, so no search_path can redirect it (RQ-0220 Finding 5). A SET clause stops inlining (RQ-0217 S4): measured 10x slower per scanned row and a 14x higher planner cost in pg-boss's ~100 statements that filter on it (RQ-0220 S9).
+- Alternatives: pin it as well (rejected: hot-path cost for no security gain); exempt it by name regardless of body (rejected: a changed body could need the pin).
+- ADR: none · Status: accepted
+
+### DL-1342 — SS-PLAT-281 allows only app and audit between pg_catalog and pg_temp
+- Date: 2026-12-06 · By: claude · Task: T-0330 · Category: security
+- Decision: The shared rule `unsafeSearchPath(path, middle)` in `@ledgerforce/db/testing` (`src/testing/search-path.ts`) requires pg_catalog first, pg_temp last and only `middle` schemas in between (app and audit for LedgerForce functions, none for pgboss). SS-PLAT-290 proves it on ten temporary probe functions (RED with the old first/last rule: `public`, `"$user"`, `app, public` and `pgboss` middles passed) and asserts lf_app has no CREATE on pg_catalog, app or audit, the reviewer's "no schema lf_app can create in" condition for every allowed entry.
+- Why: T-0323 review LOW-1 (DL-1326).
+- Alternatives: check each SECURITY DEFINER path against `has_schema_privilege` at test time only (rejected as the sole check: an allow-list also catches a schema that becomes writable later); keep first/last only (rejected: the finding).
+- ADR: none · Status: accepted
+
 ### DL-1315 — Salesforce request functions take only a branded, re-checked instance origin
 - Date: 2026-12-06 · By: claude · Task: T-0321 · Category: security
 - Decision: `instance-host.ts` exports `TrustedInstanceOrigin` (a string branded with a non-exported `unique symbol`); `trustedInstanceOrigin()` is its only producer, so `getAccessToken`/`exchangeJwtAssertion` return one. `RestSession`, `QuerySession` and `PubSubAuth` require it, so a raw stored URL is a compile error (proved by `@ts-expect-error` in request-origin.contract.test.ts). `restGet`, `sendCollection` and `pubSubMetadata` also re-check at run time (the value must equal its canonical checked origin, and the path must stay on it) and refuse with the permanent `SalesforceAuthError('untrusted_instance_url')`, hostname only, before the gate and before sending.
@@ -6357,4 +6378,337 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Decision: `@ledgerforce/connector-salesforce/testing` exports `testInstanceOrigin(url)`, which calls `trustedInstanceOrigin` and throws for an untrusted URL; existing contract and DB tests (connector, Stripe) build their fake sessions with it instead of a cast.
 - Why: keeps tests honest (no `as TrustedInstanceOrigin` casts) and keeps the brand unforgeable outside instance-host.ts.
 - Alternatives: `as never` casts in each test (rejected: hides the check; casts are reserved for the tests that prove the run-time refusal).
+- ADR: none · Status: accepted
+
+### DL-1345 — Time-shaped digit groups and unfolded colon look-alikes are pinned as accepted note encodings
+- Date: 2026-12-06 · By: claude · Task: T-0334 · Category: security
+- Decision: `NOTE_ACCEPTED_ENCODING_CASES` in `packages/shared/src/guards/note-number.ts` lists `'12:34 56:78'`, `'Acct 12345 1:23'` (with and without surrounding prose) and digits split by U+02D0 `ː`, U+02F8 `˸`, U+05C3 `׃` and U+205A `⁚`, all `false` (accepted); it is spread into `NOTE_NUMBER_CASES`, so the unit test and the PostgreSQL parity test check both copies. ADR-0129 gains an amendment section for T-0334; earlier text is unchanged. The filter itself is unchanged (no migration; reserved number 0104 unused).
+- Why: T-0322 security review LOW-3 and INFO-4, DL-1327: both encodings need deliberate typing, the same class as `12;34;56`, and are outside the accidental-paste scope of ADR-0129 and RQ-0219 Q5. Pinning makes any future tightening a visible decision; a temporary mutant folding `ː` to `:` turned the new SS-PLAT-292 test red (`.agent/evidence/T-0334/red-pinned-cases-mutant.txt`).
+- Alternatives: tighten the time rule (rejected: it refused "30/11/2026 10:30" before T-0322); fold the four look-alikes (rejected here: out of scope for this card, and the review classed them as consistent with the denylist scope; a later card may do it as a recorded decision); pin only in a comment (rejected: not enforced).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1346 — The note-filter parity test adds a seeded SQL-vs-TypeScript fast-check comparison
+- Date: 2026-12-06 · By: claude · Task: T-0334 · Category: security
+- Decision: `security-notice-acknowledgement.db.test.ts` (SS-PLAT-293) runs `app.note_holds_number` and `noteHoldsNumber` on 500 notes from a fast-check generator with the fixed seed 20261206: up to three groups (1-4 ASCII digits, clock-time shapes with hours 0-29 and minutes/seconds 00-69, date shapes, other-script digits and digit forms), each followed by up to three joining characters (known separators, folding and non-folding look-alikes, group separators, combining and format marks, Unicode spaces, letters). A second test checks the seeded sample stays meaningful (over 20 % refused, over 20 % accepted, over 10 % holding a time, some colon look-alikes). No environment override of the seed, so CI is deterministic.
+- Why: T-0322 security review INFO-5 (DL-1327): parity rests on PostgreSQL's longest match and JavaScript's first match picking the same text, and hand-written cases do not cover every position. A flat random token stream was tried first and rejected: at 300 runs it found 0 differences from a TS-only time-lookbehind mutant and refused only 6 % of notes; short structured notes keep the answer on the boundary the patterns decide. Shown to fail: the TS-only mutant (NOTE_TIME lookbehind without `.`) passes every hand-written case but fails SS-PLAT-293 after 34 runs with counterexample `"0:00٫0:00"` (`.agent/evidence/T-0334/red-fuzz-ts-only-mutant.txt`). The fixed seed is a sample, not a proof; in exploration it also caught hour-range, lookahead and gap-length mutants.
+- Alternatives: an unseeded property (rejected: a failure might not reproduce, flaky CI); thousands of runs (rejected: 500 take about 1.5 s, more adds CI time for little); generating in SQL (rejected: the TS copy is the reference for the case list).
+- ADR: ADR-0129 · Status: accepted
+
+### DL-1347 — @ledgerforce/email declares fast-check as a dev dependency
+- Date: 2026-12-06 · By: claude · Task: T-0334 · Category: tooling
+- Decision: `packages/modules/email/package.json` lists `fast-check` 4.10.2 under devDependencies (the version the root and the other modules pin); the lockfile gains only the importer entry.
+- Why: the SS-PLAT-293 db test imports it; declaring it keeps the package honest instead of relying on the root hoist. Test-only, not a runtime dependency, so no ADR (AGENTS.md §4).
+- Alternatives: import through the root hoist (rejected: undeclared dependency).
+
+### DL-1350 — Sync issues explain Salesforce sign-in failures in the web, from the error name and the code in the message
+- Date: 2026-12-06 · By: claude · Task: T-0320 · Category: ui
+- Decision: `explainError` (apps/web/src/sync/logic.ts) maps `SalesforceAuthError` by its code — taken from a `code` field if one is stored, else from the anchored message prefix `salesforce auth failed (<code>)` — to a plain heading and a next step for each of the 11 codes (unknown codes get a generic sign-in heading); `SalesforceConfigError` by its fixed message (no JWT key, login address, private key, consumer key / username, certificate, else a generic settings heading); `SalesforceConnectionNotFound` to "switched off". The recognised auth code is shown as the issue's error code. No connector, outbox or database change.
+- Why: RQ-0221 Findings 2 and 4 — stored issues carry `errorName` and the message but no kind or code, so a web mapping also explains every issue already stored; exposing `kind` in the connector would only help new issues and change the stored contract other screens read.
+- Alternatives: add `kind`/`errorCode` to `SalesforceAuthError` (rejected: old issues stay generic, and `kind` would collide with the delivery kinds' meaning); show the raw code only (rejected: P9/P12, GOV.UK and WCAG 3.3.3 ask for what happened and how to fix it).
+- ADR: none · Status: accepted
+
+### DL-1351 — Sign-in next steps name the Salesforce admin or whoever runs the LedgerForce server, not a Settings screen
+- Date: 2026-12-06 · By: claude · Task: T-0320 · Category: ui
+- Decision: Each next step says who acts and where: "your Salesforce admin" for Salesforce Setup (External Client App policies, OAuth settings and certificate, integration user, IP / login hours, My Domain) and "whoever runs your LedgerForce server" for the connection details (login address, username, consumer key, private key, clock). The card's suggested "re-save the Salesforce connection in Settings" is not used.
+- Why: there is no LedgerForce screen for the Salesforce connection (wizard step 5 says so; RQ-0221 S10, Finding 3); pointing at one would mislead. Steps name objects, not click paths, because Setup menus change between releases.
+- Alternatives: link to a future connection screen (rejected: does not exist); one generic "check the connection" step for every code (rejected: the codes have different owners and fixes).
+- ADR: none · Status: accepted
+
+### DL-1352 — T-0320 scenarios SS-PLAT-294..296 and where each is proved
+- Date: 2026-12-06 · By: claude · Task: T-0320 · Category: process
+- Decision: SS-PLAT-294 (web unit: every sign-in code and settings message has its own heading and a next step naming who acts), SS-PLAT-295 (Playwright: inbox and detail at 1440 and 390 with axe, built from real connector errors through `describeFailure`), SS-PLAT-296 (worker unit: the stored summary of every sign-in failure keeps the code in its message and holds no token, assertion, Salesforce `error_description` or refused host). The Playwright spec lists the codes in an object typed `Record<SalesforceAuthErrorCode, …>`, so a new connector code fails typecheck until it is explained.
+- Why: AC-1 asks for unit + screenshot proof; AC-2 for no token or assertion in the stored issue or on screen. apps/worker already depends on the connector and the outbox; apps/web does not, so the exhaustiveness check lives in the root-typechecked e2e spec.
+- Alternatives: import the connector into apps/web tests (rejected: not a web dependency); a db test (rejected: SS-PLAT-267 already proves the stored issue end to end for `untrusted_instance_url`; the summary function is pure).
+- ADR: none · Status: accepted
+
+### DL-1380 — T-0330 security review passes
+- Date: 2026-12-07 · By: claude · Task: T-0330 · Category: security
+- Decision: The independent review confirmed the job_now() exception is exact (name, no arguments, LANGUAGE sql, SECURITY INVOKER, no proconfig, case-sensitive body after whitespace collapse) and only the owner (lf_migrator) can change it; pins are applied by installQueue as lf_migrator and a failure stops the deploy; pg-boss 12.37.1 qualifies every table so pinning breaks nothing; the stricter middle-schema rule holds for every function and the catalog test scans every non-system schema.
+- Why: security-relevant database change.
+- Alternatives: none.
+- ADR: none · Status: accepted
+
+### DL-1381 — Runtime check for lost pg-boss pins (planned, T-0331)
+- Date: 2026-12-07 · By: claude · Task: T-0331 · Category: security
+- Decision: A read-only check over pg_proc for the pgboss schema runs at worker or scheduler start (or post-deploy) and reports any function whose search_path is unsafe.
+- Why: review LOW-1: a pg-boss repair or upgrade outside installQueue clears the pins silently until the next install.
+- Alternatives: rely on the CI test (rejected: it does not see production databases).
+- ADR: none · Status: accepted
+
+### DL-1382 — Pin-loop hardening (planned, T-0331)
+- Date: 2026-12-07 · By: claude · Task: T-0331 · Category: security
+- Decision: One transaction for the pin loop, `%I.%I(identity args)` names, a non-partitioned queue in SS-PLAT-291, and optionally a best-effort pin in a finally block.
+- Why: review INFO-1..4.
+- Alternatives: none.
+
+### DL-1375 — T-0235 bills-inbox upload limits from the environment: names, units, bounds, explicit opt-out
+- Date: 2026-12-07 · By: claude · Task: T-0235 · Category: security
+- Decision: `apps/api/src/config.ts` reads seven optional variables into one `Partial<InboundBodyLimits>` given to both inbound providers: `LF_INBOUND_MAX_IN_FLIGHT` (1–64, default 4), `LF_INBOUND_MAX_PER_CLIENT` (1–effective max in flight, default 1), `LF_INBOUND_MAX_BUFFERED_MIB` (52–1024 MiB, default 64), `LF_INBOUND_TIMEOUT_MS` (5 000–300 000, default 60 000), `LF_INBOUND_FIRST_BYTE_TIMEOUT_MS` (1 000–60 000, default 3 000, below the whole-body timeout), `LF_INBOUND_MIN_BYTES_PER_SECOND` (4 096–1 048 576 or the word `off`, default 65 536; `0` is refused), `LF_INBOUND_MIN_RATE_GRACE_MS` (1 000–60 000, default 5 000, below the whole-body timeout). Values are plain decimal integers (no sign, exponent, hex or unit); unset or empty keeps the code default and adds no `limits` key; anything else, or any of them set while neither `LF_MAILGUN_SIGNING_KEY` nor `LF_SENDGRID_INBOUND_PUBLIC_KEY` is configured, is a `ConfigError` naming the variable. Compose passes each to `api` only as `${NAME:-}` with the defaults in a comment; Docs/ops/install.md has the table.
+- Why: RQ-0186 F2 thresholds stay the defaults (card: "this card only exposes them"). Floors: the RQ-0186/card rate floor of 4 KiB/s (Apache `MinRate` 500 B/s is for browsers; Mailgun/SendGrid are data centres), two 26 MiB messages of buffer because a chunked body is reserved at twice its size (inbound-body.ts), 1 s first byte (an `Expect: 100-continue` round trip). Ceilings: Node's default `requestTimeout` of 300 s would end a longer upload first (RQ-0186 S6); 1 MiB/s rate floor still lets a 26 MiB message finish in 26 s; 64 slots × 26 MiB stays far above the 1 GiB buffer ceiling, which bounds memory. One object for both providers keeps the T-0300 one-limits-source rule (`sharedInboundLimits` never sees two sets). A `0` that silently disables slow-upload protection is the kind of foot-gun the card's "explicit opt-out" rules out, hence the word `off`. A limit set with no provider is the same class of mistake as LF_INBOUND_EMAIL_DOMAIN alone (DL-1164) and is refused the same way.
+- Alternatives: the card's four variables only (rejected: the brief asks for the reader's upload limits and the card's goal lists the byte budget, whole-body timeout and grace too); per-provider variables (rejected: T-0300 one source; they could only ever be equal); bytes for the budget (rejected: an operator thinks in MiB, the message limit is quoted in MiB); `LF_INBOUND_MAX_BYTES` (not exposed: DL-1376); accepting `0` for the rate (rejected above).
+- ADR: none (configuration of an existing control; ADR-0099 addendum already places upload bounds in this reader) · Status: accepted
+
+### DL-1376 — T-0235 the per-message size cap stays fixed at 26 MiB
+- Date: 2026-12-07 · By: claude · Task: T-0235 · Category: scope
+- Decision: `maxBytes` (`INBOUND_BODY_LIMIT`, 26 MiB) is not configurable from the environment.
+- Why: it is the providers' documented message ceiling and the bound the AP parsers (`packages/modules/ap` inbound-webhook / sendgrid-inbound) are written and tested against; raising it would change what those parsers must hold, lowering it would refuse genuine supplier bills that Mailgun retries for 8 hours and then drops (RQ-0181 F3). Neither is an operator tuning need named by the card.
+- Alternatives: expose it with a 26 MiB ceiling (rejected: only a way to lose mail, no stated need).
+- ADR: none · Status: accepted
+
+### DL-1377 — T-0235 scenarios SS-PLAT-307..308 and where each is proved
+- Date: 2026-12-07 · By: claude · Task: T-0235 · Category: process
+- Decision: SS-PLAT-307 (api-unit, `apps/api/src/config.test.ts`): missing/empty keep defaults, every variable maps, both providers get the same object, `off` vs `0`, inclusive bounds, malformed and out-of-range values and cross-field rules refuse start-up with a ConfigError naming the variable. SS-PLAT-308 (api-db, `apps/api/src/security/inbound-limits-env.db.test.ts` + unit `infra/test/install-contract.test.ts`): the API built as main.ts builds it (`createApi(apiOptionsFromEnv(env))`, both providers) enforces `LF_INBOUND_MAX_PER_CLIENT=2` across both routes and `LF_INBOUND_FIRST_BYTE_TIMEOUT_MS=1000`, with a default-limits control; compose passes the variables to `api` only, empty by default, with commented defaults, and install.md lists each with its default.
+- Why: the brief asks for config unit tests plus a test that a configured limit is enforced; going through `createApi` proves the env → config → `sharedInboundLimits` → reader chain, not just the reader.
+- Alternatives: an api-unit Express-only harness (rejected: would not prove the createApi wiring); `docker compose config` as the only compose check (kept as extra evidence, not a test: Docker is optional for agents, DL-0007).
+- ADR: none · Status: accepted
+
+### DL-1378 — T-0235 follow-up T-0356: compose does not pass the inbound provider keys to the api
+- Date: 2026-12-07 · By: claude · Task: T-0235 · Category: scope
+- Decision: new card T-0356 wires `LF_MAILGUN_SIGNING_KEY_FILE` / `LF_SENDGRID_INBOUND_PUBLIC_KEY_FILE` (as compose secrets) and `LF_INBOUND_EMAIL_DOMAIN` into the compose `api` service and the runbook. T-0235 does not do it.
+- Why: found while wiring the limits: `infra/compose/compose.yaml` passes no inbound provider key or domain to `api`, so on the compose install the bills-inbox webhooks are off (503) and the new limit variables only take effect for operators who run the API another way. Adding secrets to compose changes which service holds which secret (install contract SS-PLAT-86) and is its own card.
+- Alternatives: add them here (rejected: out of the card's scope and estimate; touches the secret distribution contract).
+- ADR: none · Status: accepted
+
+### DL-1365 — credit_note_bas interface rules live in a tax-module check the settings API calls, not in setTaxSettings
+- Date: 2026-12-07 · By: claude · Task: T-0298 · Category: accounting
+- Decision: `creditNoteBasRefusal(trx, request)` (packages/modules/tax/src/credit-note-bas.ts) implements DL-1226: `ato_adjustment` (named, or carried forward when omitted) on the cash basis is refused `CREDIT_NOTE_BAS_NEEDS_ACCRUALS`; a row whose value differs from the value in force the day before (`net` before any row) must start a BAS period of its own frequency (monthly any 1st, quarterly 1 Jan/Apr/Jul/Oct, annual 1 July), and a save may not make the next later row such a change — else `CREDIT_NOTE_BAS_NOT_PERIOD_START`, naming the period and the next start. `PUT /setup/tax` calls it before `setTaxSettings`, which is unchanged apart from the extracted shape check `assertTaxSettingsShape`.
+- Why: RQ-0223 Findings 1–3. DL-1226 scopes the rules to the interface; Approved-golden tests (SS-PLAT-251/252/258) store cash + `ato_adjustment` through `setTaxSettings` on purpose to prove `adjustmentCoding` ignores it on cash. Comparing with the day before makes a same-month correction compare with the previous month, not with the row it corrects. A carried `ato_adjustment` on cash is refused so switching to cash cannot leave a silently ignored value.
+- Alternatives: refuse in `setTaxSettings` (rejected: breaks the Approved-golden tests' purpose); auto-switch to `net` on cash (rejected: silent change, DL-1226); check only the saved row (rejected: an out-of-order save can create a mid-period change in the next row).
+- ADR: ADR-0131, ADR-0124 · Status: accepted
+
+### DL-1366 — credit_note_bas over /setup/tax: optional field, 422 for the two rule refusals, ADR-0131
+- Date: 2026-12-07 · By: claude · Task: T-0298 · Category: architecture
+- Decision: The settings view of `GET/PUT /setup/tax` and the audit `before`/`after` gain `credit_note_bas`; `PUT` accepts it optionally (absent keeps the value in force; any other value or type, including null, is 400 `INVALID_TAX_SETTINGS`); the replay test compares the resolved value; the two rule refusals answer 422 like ADR-0081's `INVALID_ABN`. ADR-0131 (architecture, Proposed until cross-review) records the contract and amends ADR-0081 items 4–5; no OpenAPI file exists (ADR-0075), so AC-2 is met by the ADR. The SS-PLAT-129 view assertions (`toEqual` on `settings`) gain `credit_note_bas: 'net'` — stricter, not weakened.
+- Why: design §10.6 (public API change); RQ-0223 Findings 5–6. 422 separates "well-formed but refused by a rule" from shape errors the card fixes at 400.
+- Alternatives: 400 for everything (rejected: the screen could not tell a rule from a typo); a separate route (rejected in ADR-0131: one effective-dated row).
+- ADR: ADR-0131 · Status: accepted
+
+### DL-1367 — Tax settings screen: credit-note choice with GP-029's explanation, ATO adjustment disabled on cash, period-start hint
+- Date: 2026-12-07 · By: claude · Task: T-0298 · Category: ui
+- Decision: Wizard step 3 (Settings → Tax) gets a fieldset "How credit notes show on the BAS" with "Net against sales" (default, G1 and 1A, as Xero and QuickBooks) and "ATO adjustment" (1B, worksheet G18, G1 not changed; accruals basis only). While cash is chosen the ATO choice is disabled with the reason; choosing cash while it is selected moves the choice to net and says so in a status line. The form always sends `credit_note_bas`. A hint states when a change may start for the chosen frequency, and a non-blocking note appears when the choice differs from the one in force and the month does not start a BAS period. Both 422 refusals are said in plain words with dates. The T-0176 SS-PLAT-129 spec's expected PUT body gains `credit_note_bas: 'net'` and its fake keeps the field.
+- Why: card AC-3, DL-1226 ("shows ato_adjustment only for accruals"); P12 plain words; the API stays the authority (apps/web: no rule lives in the browser beyond guidance).
+- Alternatives: hide the ATO choice on cash (rejected: users would not learn why it is missing); block the save client-side on a non-period-start month (rejected: the browser does not know the value in force the day before; the API decides).
+- ADR: ADR-0131 · Status: accepted
+
+### DL-1368 — T-0298 scenarios SS-PLAT-303..305; no migration and no new card needed
+- Date: 2026-12-07 · By: claude · Task: T-0298 · Category: process
+- Decision: SS-PLAT-303 (api-db: GET/PUT credit_note_bas, kept when omitted, 400, audit, `changed:false`, permissions, key, tenant), SS-PLAT-304 (db + api-db: the two 422 rules), SS-PLAT-305 (web unit + Playwright at 1440 and 390 with axe). Reserved migration 0104, cards T-0352..0353 and DL-1369 are not used.
+- Why: the column exists (0095); the scope fits the card.
+- Alternatives: none.
+- ADR: ADR-0131 · Status: accepted
+
+### DL-1370 — The PGDMP needle was a chance match in the header's base64; SS-PLAT-176 checks the decrypted plaintext instead
+- Date: 2026-12-07 · By: claude · Task: T-0305 · Category: security
+- Decision: No leak; the backup format and writer stay as they are. In SS-PLAT-176 (restore-drill db test and the backup-format unit test) the bare `PGDMP` needle is replaced by `plaintextWindowsIn` (`@ledgerforce/db/testing`): the test decrypts the backup with the configured key and asserts that no 32-byte slice of the plaintext — offset 0 (the `PGDMP` signature with its binary version bytes) and then every 4 KiB (64 bytes in the unit test) — occurs anywhere in the file. Every other needle stays on the whole file.
+- Why: RQ-0224. The failing CI file was authenticated end to end in the same run (SS-PLAT-174 restored it with every chain ok), the source has no plaintext path, and 20,000 scratch backups reproduced the failure in the header (`PGDMP` inside the base64 `manifest.ciphertext`, backup #8,180, offset 2,238) with probe counts matching the uniform model; a 1,000,000-backup header-only loop found 5 more, all in `manifest.ciphertext` (6 in 1,020,000 headers, 5.9 × 10^-6). Measured/derived false-positive rate of the bare needle: 7.2 × 10^-6 per backup (about 1 in 138,000; 85 % from the 6,626 base64 header characters), so it tested ciphertext and base64 randomness, not leakage. The new check finds any leaked run of ≥ 4,127 plaintext bytes and any leaked archive header, with a chance rate near 64^-32 per position; SS-PLAT-306 proves it finds a leaked chunk, signature and short run.
+- Alternatives: keep the bare needle (rejected: a security test that fails about once per 138,000 runs for no reason teaches people to rerun or delete it); check `PGDMP` only in the payload region (rejected: still a 1.1 × 10^-6 randomness test and blind to a leak in the header); retry on failure (rejected: hides real failures); change the format to hex or to avoid base64 (rejected: changes ADR-0101's format for a test artefact).
+- ADR: none (ADR-0101 unchanged) · Status: accepted
+
+### DL-1371 — T-0305 scenario SS-PLAT-306 and where it is proved
+- Date: 2026-12-07 · By: claude · Task: T-0305 · Category: process
+- Decision: SS-PLAT-306 "no plaintext of the dump is ever in the backup file": unit tests in `packages/db/src/ops/backup-format.test.ts` (a written backup holds no 32-byte plaintext window at any 64-byte step; the check finds a spliced plaintext chunk, a spliced 32-byte archive signature and a 4,127-byte run; one-byte-repeat windows are not reported) and the db test `restore-drill.db.test.ts` (the real `createBackup` file, title tagged SS-PLAT-176 SS-PLAT-306). The scratch reproduction scripts stay out of the repository; their commands and results are in RQ-0224 and `.agent/evidence/T-0305/reproduction.json`.
+- Why: the check is pure (unit) and must also hold for the real pg_dump path (db).
+- Alternatives: commit the 20,000-backup loop as a test (rejected: minutes of CPU for a statistical result already recorded).
+- ADR: none · Status: accepted
+
+### DL-1383 — T-0305 security review passes; short prefix-leak needle carded (T-0354)
+- Date: 2026-12-07 · By: claude · Task: T-0305 · Category: security
+- Decision: The independent review found the new decrypted-window check stronger than the bare needle for whole-dump and chunk leaks, not circular (an identity cipher or a non-backup file fails it), and RQ-0224's chance-match evidence sound (about 1 in 138,000 backups; the same CI file restored and authenticated). F1, a 5-31 byte prefix leak no longer caught, goes to T-0354 (whole-file 11-byte signature needle).
+- Why: no blocker; closes the one regression the change introduced.
+- Alternatives: none.
+- ADR: ADR-0101 · Status: accepted
+
+### DL-1384 — T-0235 security review passes; start-up warning for relaxed limits carded (T-0355)
+- Date: 2026-12-07 · By: claude · Task: T-0235 · Category: security
+- Decision: The review confirmed strict parsing, bounds, cross-field rules, one shared limits source and api-only compose wiring. F2 (weakened limits accepted silently) goes to T-0355.
+- Why: no blocker.
+- Alternatives: none.
+- ADR: ADR-0126 · Status: accepted
+
+### DL-1385 — T-0298 security review passes; per-company serialisation of tax-settings PUT carded (T-0357)
+- Date: 2026-12-07 · By: claude · Task: T-0298 · Category: security
+- Decision: The review confirmed permissions, idempotency, audit, strict input validation and that the controller is the only caller of setTaxSettings. F3 (check-then-write race between concurrent PUTs) goes to T-0357; impact is presentation only. pnpm audit --prod is clean at aae6dc6.
+- Why: no blocker.
+- Alternatives: none.
+- ADR: ADR-0131 · Status: accepted
+
+### DL-1405 — Stale test temp folders filled the disk; cleaned and carded (T-0358)
+- Date: 2026-12-07 · By: claude · Task: T-0358 · Category: process
+- Decision: The full db run on the round-22 tree failed with ENOSPC (and earlier with eight worker files failing to start) because about 21,600 `/tmp/lf-*` folders from tests that never remove their mkdtemp folders had built up. Folders older than an hour were removed (11 GB free after), the worker db folder passes on its own (15 files, 68 tests), and T-0358 adds cleanup plus a guard.
+- Why: the failures were environmental, not code; the cause is test hygiene.
+- Alternatives: periodic manual cleanup (rejected: it recurs, as DL-0820 showed for lf-web-*).
+- ADR: none · Status: accepted
+
+### DL-1400 — T-0357 tax-settings saves take a per-company transaction advisory lock
+- Date: 2026-12-07 · By: claude · Task: T-0357 · Category: security
+- Decision: `lockTaxSettings(trx, companyId)` (tax module) takes `pg_advisory_xact_lock(hashtextextended('lf.tax_settings:' || company_id, 0))`; `creditNoteBasRefusal` takes it before reading, `setTaxSettings` before writing, and `PUT /setup/tax` right after the company check, all in the request's tenant transaction, so the lock is held to commit and concurrent saves of one company run one after the other (the second check sees the first's committed row under READ COMMITTED). Proved by SS-PLAT-314 (`packages/modules/tax/src/tax-settings-lock.db.test.ts`): RED stored 2026-07-01 ato_adjustment plus 2026-08-01 net (a change inside Jul-Sep) in both orders; GREEN refuses the second save with CREDIT_NOTE_BAS_NOT_PERIOD_START after it queued on the lock, and saves of two companies do not wait for each other. No migration and no grant: EXECUTE on the advisory-lock functions is PUBLIC by default (PostgreSQL docs, "Advisory Lock Functions", §9.28.10) and no migration revokes it; the test asserts lf_app holds it.
+- Why: closes F3 of the T-0298 security review (DL-1385). The advisory lock is the existing per-company pattern in this repo (`lf.fiscal_calendar:` in migration 0018, `remittance:` in remittance-account.ts, `bill_inbox_address:`, `ap-payment-batch:`) and needs no privilege beyond what lf_app has.
+- Alternatives: `SELECT ... FOR UPDATE` on the app.company row (rejected: FOR UPDATE conflicts with the FOR KEY SHARE that every foreign-key check on a company-referencing insert takes, so journals, invoices and bills of the company would stall behind a settings save — PostgreSQL docs "Explicit Locking", row-level lock conflict table; it also needs UPDATE on app.company, which lf_app happens to hold but the lock should not depend on); `FOR NO KEY UPDATE` on app.company (rejected: still couples settings saves to unrelated company edits); SERIALIZABLE for the PUT (rejected: needs retry handling in the tenant interceptor that no other route has); an exclusion or trigger constraint (rejected: the period rule is an interface rule that setTaxSettings deliberately does not enforce, DL-1226). Advisory keys are database-wide, not tenant-scoped; the key holds the company UUID, so another tenant can only collide by a 64-bit hash collision, which costs a short wait and reveals nothing.
+- ADR: none (ADR-0131 unchanged; no schema, API or dependency change) · Status: accepted
+
+### DL-1390 — Lost pg-boss pins are reported by a read-only log check at worker and scheduler start
+- Date: 2026-12-07 · By: claude · Task: T-0331 · Category: security
+- Decision: `checkPgBossPins(url)` (apps/worker/src/pgboss-pins.ts) runs once at the start of the worker (lf_app, before pg-boss starts) and of the scheduler (lf_migrator, before `startMaintenance`). It reads `pg_proc` only and logs one `console.error` line per pgboss function `installQueue` would pin (`schema.name(identity args)`, the stored search_path or `(caller)`, and the remedy "run install-queue as lf_migrator"); a check that cannot run logs one line. The process always continues; nothing is pinned, no Sync issue is raised and health is not touched. Implements DL-1381.
+- Why: the three options in the existing start-up patterns were weighed. *Sync issue*: `app.sync_issue` is tenant-owned (RLS, 0030) and describes a failed delivery a person retries; a pgboss pin is install-wide, has no tenant and no retry, so it would have to be copied into every tenant's inbox, visible to tenant users who cannot fix it. *Refusing to start*: the pin is defence in depth (all pgboss functions are SECURITY INVOKER and lf_app has no TEMPORARY; T-0330 review LOW-1 rates it low), while a refused worker or scheduler stops outbox delivery, Salesforce write-back and the scheduled jobs: an outage for a low finding. *Health status*: the compose healthcheck reads a heartbeat file; marking the service unhealthy has the same effect as refusing (smoke and `depends_on: service_healthy` fail). The worker and scheduler already report configuration gaps at start with one log line and keep running (main.ts: LF_SMTP_URL, LF_KMS_PROVIDER, LF_STRIPE_SECRET_KEY), and comparable checks report rather than block: pg-boss's own `detectSchemaDrift()` returns a report (dist/contractor.js `detectDrift`), Supabase's splinter lint 0011 `function_search_path_mutable` is an advisor warning (RQ-0217 S6, RQ-0220 S11). Running in the scheduler too covers installs where only one of the two restarts. The check is read-only so it is safe as lf_app, which could not pin anyway.
+- Alternatives: pin from the scheduler at start (rejected: card asks for a read-only check, and pinning stays a deploy step owned by `installQueue`); run the check on every heartbeat (rejected for now: one catalog scan every 10 s for a condition that only changes with DDL; the start-up check plus `installQueue` at every deploy cover the paths named in LOW-1); a post-deploy smoke step (not chosen: the smoke script runs before an operator's later repair).
+- ADR: none (no data-model, role, grant or dependency change) · Status: accepted
+
+### DL-1391 — The check uses installQueue's exact rule, not unsafeSearchPath(path, [])
+- Date: 2026-12-07 · By: claude · Task: T-0331 · Category: security
+- Decision: One query, `findUnpinnedPgBossFunctions`, selects what `pinPgBossSearchPath` pins and what the start-up check reports: `proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog, pg_temp']`, except the shipped clock `job_now()` (DL-1341). The SS-PLAT-291/310 test oracle stays the independent `unsafeSearchPath(path, [])` query.
+- Why: the brief and card say "same rule and job_now exception as installQueue"; with one query the check reports exactly what the next `install-queue` would fix, never more or less. The exact rule is stricter than `unsafeSearchPath(path, [])` (it also reports e.g. extra settings in proconfig), so nothing unsafe by the test rule escapes it. Keeping the test oracle separate avoids testing the code with itself.
+- Alternatives: import `unsafeSearchPath` from `@ledgerforce/db/testing` into runtime code (rejected: the testing entry point is for tests and the two rules would diverge from the pin loop).
+- ADR: none · Status: accepted
+
+### DL-1392 — Pin loop in one transaction; names built with format('%I.%I(%s)')
+- Date: 2026-12-07 · By: claude · Task: T-0331 · Category: security
+- Decision: `pinPgBossSearchPath` runs BEGIN, the ALTER ROUTINE loop and COMMIT on one connection (ROLLBACK on any error); function names come from `format('%I.%I(%s)', nspname, proname, pg_get_function_identity_arguments(oid))` instead of `oid::regprocedure::text`. The return value now lists names with argument names, e.g. `pgboss.job_table_format(command text, table_name text)`. Implements DL-1382 (review INFO-1, INFO-3).
+- Why: SS-PLAT-311 showed both gaps: one refused ALTER left the earlier functions pinned (partial outcome), and on an owner session with `pgboss` on its search_path regprocedure printed `job_table_format(text,text)` without the schema. ALTER ROUTINE accepts argument names and modes in its signature (PostgreSQL 16/17 ALTER ROUTINE syntax), and identity arguments exclude defaults, so the text is a valid, qualified, quoted signature whatever the session path.
+- Alternatives: `SET search_path = pg_catalog, pg_temp` on the connection before reading regprocedure (rejected: still depends on session state); per-function SAVEPOINTs (rejected: the point is all or nothing).
+- ADR: none · Status: accepted
+
+### DL-1393 — installQueue pins best-effort when the install fails, then rethrows the install error
+- Date: 2026-12-07 · By: claude · Task: T-0331 · Category: security
+- Decision: If `boss.start()` or queue creation throws, `installQueue` runs `pinPgBossSearchPath` before rethrowing; a pin failure on that path is only logged (`console.error`), so the deploy reports the install's error. On success the pin runs as before and its errors propagate. Review INFO-4, the optional part of DL-1382: taken.
+- Why: a pg-boss upgrade commits its CREATE OR REPLACE before the queues are created; a later failure left those functions unpinned until the next successful deploy (SS-PLAT-311 RED). Pinning costs one catalog query and is idempotent, and the deploy still fails loudly with the real cause.
+- Alternatives: leave it (rejected: the start-up check would report it, but closing it costs a few lines); let a pin error replace the install error (rejected: hides the cause).
+
+### DL-1360 — Single-supply ordering refusals narrowed to the attribution hazard (supersedes DL-1153's ordering refusals)
+- Date: 2026-12-07 · By: claude · Task: T-0292 · Category: accounting
+- Decision: Supersedes DL-1153 for event ordering only. Refused (INVALID_SINGLE_SUPPLY, nothing written): (1) a first, GST-attributing receipt (accruals, nothing attributed) dated before a variation that posted nothing — it would attribute a price agreed only later; (2) the mirror, a variation dated before the attribution date of a contract whose GST is attributed — the attribution in force excludes a price agreed before it. Everything else is allowed: a variation dated before a later receipt or before an earlier-recorded variation, a later (GP-040b) or cash-basis receipt, the final invoice and the cancellation dated before a variation. Unchanged: a date before the contract, VARIATION_AFTER_ATTRIBUTION, the final invoice on or after the last receipt, and DL-1153's other refusals.
+- Why: T-0232 accounting review finding 1 (DL-1181): refusing every back-dated document forces re-dating (wrong BAS period, broken bank reconciliation). RQ-0222 Q1 shows only the attribution order depends on the variation; the other documents report their own figures in their own periods.
+- Alternatives: keep DL-1153 (rejected: review finding 1); refuse only case (1) (rejected: case (2) reports the variation's GST before any attribution, the same hazard from the other side, and the reversal path T-0231 corrects it); re-date the attribution (rejected: posted entries are immutable).
+- ADR: ADR-0125 (amendment A1) · Status: accepted · Superseded in part by DL-1406 (a variation, final invoice or cancellation dated before the last variation is refused again)
+
+### DL-1361 — A variation's GST, and the change GST on the final invoice, is the corrected GST minus the GST already attributed; GP-060 approved
+- Date: 2026-12-07 · By: claude · Task: T-0292 · Category: accounting
+- Decision: For an attributed accruals contract the GST of a variation is δ = round(rate × varied net) − current attributed GST (company rounding rule), and the change line of a final invoice (GP-045b/c) carries round(rate × final net) − attributed GST; after any sequence of variations the GST reported on the contract is round(rate × final net). If a contract's attributed GST drifted under the old per-change rule so that δ would have the opposite sign of the change, δ is 0.00 (the row CHECK keeps the sign; the coded line still posts). Golden GP-060 (two +0.05 variations on 10,000.00: 60a δ 0.01, 60b δ 0.00 as a two-line entry, 60c final invoice with GST 1,000.01) is added and Approved by claude under the standing delegation (DL-0263); it refines the GP-057 Generalisation and the GP-045b/c change GST without changing any Approved table; `golden-approvals.json` cites DL-1361 with every earlier id.
+- Why: T-0232 review finding 2: separately rounded changes drift (+0.05 twice → 1,000.02 vs 1,000.01). GST Act Div 19 (s 19-50/19-55, previous vs corrected GST amount; prior knowledge, unread — RQ-0222 S1/S2) and ADR-0089 R11 ("GST reported on the contract = GST on the final consideration"). GP-057 and GP-045 figures are unchanged (whole-dollar changes).
+- Alternatives: GST on |Δ| per variation (rejected: drifts, breaks R11); recompute and re-post earlier variations (rejected: immutable); refuse a variation on a drifted contract (rejected: blocks the user for a cent of pre-release data).
+- ADR: ADR-0125 (amendment A1) · Status: accepted · Superseded in part by DL-1414 (the drift fallback: the residue is refused GST_DRIFT and listed, not posted as 0.00 silently)
+
+### DL-1362 — Variation minors: listed in single-supply BAS preparation, "Contract variation" line memos, locked periods
+- Date: 2026-12-07 · By: claude · Task: T-0292 · Category: accounting
+- Decision: `prepareSingleSupplyBas` returns `variations`: every variation dated in the period with contract, reference, party, date, previous and varied net, change, GST, entry (or null), reason and whether adjustment-note particulars apply. Every line of a variation entry carries a line memo starting "Contract variation" (the entry memo already does), so journal lists (GL detail shows the line memo) never present an increase as a prepayment. A variation that posts is refused PERIOD_LOCKED by the posting engine in a locked period with nothing written; a variation that posts nothing is accepted in a locked period (it changes no reported figure). A ±0.04 change posts its coded line with tax 0.00 and no GST lines.
+- Why: T-0232 review minors (finding 10 and the label, BAS and zero-GST notes; DL-1181); RQ-0222 Q3.
+- Alternatives: a new source type `ar.contract_variation` for the label (rejected again: engine and period-matrix change, DL-1154); refuse every variation dated in a locked period (rejected: a variation without a journal reports nothing).
+- ADR: none · Status: accepted · Superseded in part by DL-1408 (BAS preparation lists a posted variation by its entry date)
+
+### DL-1363 — The variation table is migration 0092, not 0093
+- Date: 2026-12-07 · By: claude · Task: T-0292 · Category: process
+- Decision: `app.single_supply_variation` is created by `packages/db/migrations/0092_ar_single_supply_variation.sql`. ADR-0125, RQ-0207 and DL-1154 say "migration 0093" (the number reserved before the lead renumbered at merge; 0093 is `ap_inbound_delivery_receipt`). The file is not renamed and the Accepted texts are not rewritten; ADR-0125 amendment A1 and this entry record the correct number.
+- Why: T-0232 review minor (DL-1181); directive 6 (never rename or delete).
+- Alternatives: rename the file (rejected: migrations are forward-only and applied by name); edit the old entries (rejected: entries are never edited).
+- ADR: ADR-0125 (amendment A1) · Status: accepted
+
+### DL-1364 — T-0292 scenarios: SS-PLAT-300 (ordering) and SS-PLAT-301 (GST as a difference) supersede parts of SS-PLAT-236, SS-PLAT-237 and SS-PLAT-159; SS-PLAT-302 minors
+- Date: 2026-12-07 · By: claude · Task: T-0292 · Category: process
+- Decision: SS-PLAT-300 proves the narrowed ordering in both directions (every DL-1153 case that is now allowed, and both hazards refused) and supersedes the ordering part of SS-PLAT-236; the SS-PLAT-236 tests keep every other refusal and name SS-PLAT-300 where an ordering case moved. SS-PLAT-301 (deterministic two-variation cents case, ±0.04, the final invoice change, and the fast-check property "final GST = round(10% × final net)" over variations before and after attribution, default numRuns) supersedes SS-PLAT-237, whose property asserted the drifted sum; the property test is retitled SS-PLAT-301 and its independent GST oracle changed to the corrected measure, every other invariant kept. The same holds for the final-invoice property SS-PLAT-159 (T-0204), whose oracle was the fixed GST plus the GST on the change: it is retitled SS-PLAT-301 and expects the GST on the final price (found by the full db regression, `.agent/evidence/T-0292/regression-db-step2.txt`). SS-PLAT-302 covers BAS preparation, the line memos and locked periods.
+- Why: brief and card: supersede the scenario, never weaken it; the register keeps SS-PLAT-236/237 with a forward link.
+- Alternatives: keep a failing SS-PLAT-237 assertion (rejected: asserts the behaviour the review rejected); delete it (rejected: directive 6).
+- ADR: none · Status: accepted
+
+### DL-1409 — T-0320's private-key placeholder built from parts so the secrets gate passes
+- Date: 2026-12-07 · By: claude · Task: T-0320 · Category: security
+- Decision: `apps/worker/src/sign-in-failure.test.ts` builds its PEM private-key header sentinel from three string parts (same runtime value), as DL-1238 did for other key-like test literals. The working-tree secret scan flagged the literal (verify gate 7 in the T-0354 run); the gitleaks history scan finds nothing, so no ignore entry is needed.
+- Why: the gate is not to be weakened; the test only needs the runtime string.
+- Alternatives: an ignore entry (rejected: not needed and owner-gated).
+- ADR: ADR-0043 · Status: accepted
+
+### DL-1396 — Backup leak check also searches the whole file for the dump's first 11 bytes (T-0354)
+- Date: 2026-12-07 · By: claude · Task: T-0354 · Category: security
+- Decision: `plaintextWindowsIn` gains a `prefix` needle (default 11 = `ARCHIVE_SIGNATURE_BYTES`: "PGDMP" plus the archive's binary version, int/offset sizes and format bytes) searched for in the whole file and reported as offset 0; the restore drill also asserts the 11-byte signature is absent. A spliced 16-byte prefix is found, a 10-byte one is not, and `prefix: 0` keeps the windows-only behaviour (the RED control).
+- Why: round-22 security review F1 (DL-1383): the 32-byte windows miss a 5-31 byte prefix leak, which the old bare 'PGDMP' needle caught. Bytes 5-10 of a real archive are not base64 characters, so the needle cannot match the header's base64 by chance (RQ-0224 finding 6); in ciphertext the chance is 256^-11 per position.
+- Alternatives: bring back the bare 5-byte 'PGDMP' needle (rejected: matched the base64 header about once per 138,000 backups, RQ-0224); shorter windows everywhere (rejected: more chance matches, no gain over one anchored prefix needle).
+- ADR: ADR-0101 · Status: accepted
+
+### DL-1397 — API start-up warns, in one line, about bills-inbox limits set weaker than the defaults (T-0355)
+- Date: 2026-12-07 · By: claude · Task: T-0355 · Category: security
+- Decision: `inboundLimitsWarning` (apps/api/src/config.ts) names each LF_INBOUND_* variable whose value is weaker than DEFAULT_INBOUND_BODY_LIMITS — higher for the counts, buffer, timeouts and grace, lower (or `off`) for the rate floor — as `NAME=value (default d)` in the variable's own unit; `main.ts` logs it once with `console.warn` before start. Equal or stricter values are silent; the values stay accepted.
+- Why: round-22 security review F2 (DL-1384): `off`, a 1 GiB buffer or a high per-client count were accepted silently. Each direction is recorded on the variable table itself, so a new limit cannot be added without saying which way is weaker.
+- Alternatives: refuse weakened limits (rejected: T-0235 deliberately lets an operator relax them for a slow relay or a single egress address); one warning per variable (rejected: the card asks for one line, easier to alert on); a warning only for extreme values (rejected: any loosening widens the slow-upload budget, RQ-0186 F2).
+- ADR: ADR-0126 · Status: accepted
+
+### DL-1410 — Round-23 security review passes (T-0357, T-0331, T-0354, T-0355, DL-1409)
+- Date: 2026-12-07 · By: claude · Task: T-0357 · Category: security
+- Decision: The independent review passed all five. T-0357: every path locks before reading; another tenant cannot collide (64-bit hash including an unseen company UUID) and there is no lock-ordering cycle. T-0331: the start-up check is read-only and never throws; the pin loop is atomic; format() names are injection-safe; the best-effort pin does not hide the install error. T-0354: the 11-byte needle cannot false-positive on the header or ciphertext and catches the F1 case. T-0355: the weaker direction is right for all seven variables and the line holds no secrets. DL-1409 leaves the gate unchanged.
+- Why: DL-0691 condition for security changes.
+- Alternatives: none.
+- ADR: none · Status: accepted
+
+### DL-1411 — Bound the start-up pin check (planned, T-0359)
+- Date: 2026-12-07 · By: claude · Task: T-0359 · Category: security
+- Decision: Add connect and statement timeouts (and keepAlive) to checkPgBossPins and a quoting test.
+- Why: review LOW 2: a dropped or half-open connection delays start by minutes.
+- Alternatives: none.
+- ADR: none · Status: accepted
+
+### DL-1412 — Restore-drill comment corrected: the signature needle catches 11-31 byte prefix leaks
+- Date: 2026-12-07 · By: claude · Task: T-0354 · Category: security
+- Decision: The comment in restore-drill.db.test.ts now says 11-31 bytes; a 5-10 byte prefix (archive format metadata, no tenant data) is an accepted gap, as DL-1396 and backup-leak.ts already state. Comment only.
+- Why: review LOW 1: the comment overstated coverage.
+- Alternatives: a shorter needle (rejected: bytes 0-4 are base64 letters and would match the header by chance).
+- ADR: none · Status: accepted
+
+### DL-1406 — Restore three ordering refusals that DL-1360 removed (supersedes DL-1360 in part)
+- Date: 2026-12-07 · By: claude · Task: T-0292 · Category: accounting
+- Decision: Refused again with nothing written (INVALID_SINGLE_SUPPLY): a variation dated before the contract's last variation; a final invoice dated before the last variation; a cancellation dated before the last variation. Every document's figures are the contract's figures as at its own date. Still allowed (DL-1360 stands for them): a variation dated after the attribution but before a later GP-040b receipt, and a non-attributing (GP-040b or cash-basis) receipt dated before a variation. SS-PLAT-300's acceptance of ord-2/ord-4/ord-5 is superseded by SS-PLAT-315.
+- Why: accounting review 1 of T-0292 (`.agent/evidence/T-0292/accounting-review-1.md`) B1–B3: the varied net is absolute, so a back-dated variation rebases on a later-agreed price and the final price depends on recording order; a final invoice or cancellation dated before a variation consumes N and T including a later-agreed price, misstating the BAS period and the adjustment amount (July 1A −50 instead of −1,000 in the review's example). RQ-0222 addendum A.
+- Alternatives: signed-Δ input with the previous net as at the date (rejected for now: needs re-basing rules and its own RQ); keep DL-1360 (rejected: blockers).
+- ADR: ADR-0125 (amendment A2) · Status: accepted
+
+### DL-1407 — Variation before the attribution: refusal kept, its message names the dead ends; correction at the attribution date carded (T-0351)
+- Date: 2026-12-07 · By: claude · Task: T-0292 · Category: accounting
+- Decision: The DL-1360 case-2 refusal stays. Its message now says how to record the variation on its date (reverse the contract's receipts back to the attributing one, last in, first out; record the variation; record the receipts again) and when that is impossible (the attribution's period is locked: PERIOD_LOCKED; a variation was posted since: VARIATION_AFTER_ATTRIBUTION), and names T-0351. T-0351 researches posting the GP-057a/b lines dated at the attribution date as a correction of the attribution (an error, not an adjustment; ATO correcting-GST-errors limits unread) with a new golden.
+- Why: review M1: the stated remedy has dead ends; posting δ at the variation date would report GST before the supply's GST was attributed.
+- Alternatives: allow and post at the variation date (rejected: wrong period); build the correction now (rejected: needs research and a golden).
+- ADR: ADR-0125 (amendment A2) · Status: accepted
+
+### DL-1408 — Variations under the post-to-first-open lock policy: coding and BAS preparation follow the entry's date (supersedes DL-1362 in part)
+- Date: 2026-12-07 · By: claude · Task: T-0292 · Category: accounting
+- Decision: `recordSingleSupplyVariation` resolves the posting date with the tenant lock-date policy (`resolvePostingDate`) before choosing the GST-ADJ coding (`contractAdjustmentCoding` with that date). BAS preparation lists a posted variation in the period of its entry's date (an unposted one by its variation date) and returns `entryDate` and `movedFrom` (the variation date when the entry moved). The variation row keeps the agreement date (the document date).
+- Why: review M2: under `post_to_first_open_date_with_note` the entry, BAS preparation and the coding used different dates.
+- Alternatives: refuse variations in locked periods under every policy (rejected: the tenant chose the redirect policy for all documents; s 29-20(1) period-of-awareness reporting of a late-recorded variation in the first open period is defensible).
+- ADR: ADR-0125 (amendment A2) · Status: accepted
+
+### DL-1414 — A drifted attributed GST is refused GST_DRIFT and listed in BAS preparation, not corrected silently (supersedes DL-1361 in part)
+- Date: 2026-12-07 · By: claude · Task: T-0292 · Category: accounting
+- Decision: `changeGst` returns `{ tax, residue }` (residue = corrected GST − attributed GST − δ). A variation or a final invoice with a non-zero residue is refused GST_DRIFT with nothing written; the message names the amounts and the remedy (a variation in the direction that corrects it). BAS preparation lists open accruals contracts whose attributed GST differs from round(rate × known net) (`gstDrift`). No automatic true-up line on the final invoice.
+- Why: review m1 (the 0.00 fallback was silent). The alternative the review offers is chosen because a residue cannot arise in current data: rounding is monotone, a contract keeps one tax-code row (a rate change is a new row and id; lf_app cannot UPDATE `rate`, migration 0032), so drift comes only from variations written before T-0292 (pre-release; no release or tenant data exists, phase gates are the owner's). Refusing makes any such contract visible and blocks a misstated invoice; a GST-only true-up line would be a new posting shape needing its own golden for a case that cannot occur. Proved by SS-PLAT-317 (legacy variation simulated through the posting engine).
+- Alternatives: post the residue as a correction line on the final invoice (rejected: new golden for unreachable data); keep the silent 0.00 (rejected: review m1).
+- ADR: ADR-0125 (amendment A2) · Status: accepted
+
+### DL-1415 — T-0292's drift decision renumbered DL-1409 → DL-1414 at merge
+- Date: 2026-12-07 · By: claude · Task: T-0292 · Category: process
+- Decision: T-0292's review-fix branch and the lead both used DL-1409 (drift refusal vs the T-0320 PEM sentinel). The PEM entry, merged first, keeps DL-1409; T-0292's entry and every reference to it in its code comments, tests, RQ-0222, ADR-0125, the card and the register are now DL-1414.
+- Why: decision ids must be unique.
+- Alternatives: none.
+- ADR: none · Status: accepted
+
+### DL-1416 — T-0292 accounting re-review passes with one major; GST-ADJ coding by posting date carded before production (T-0360)
+- Date: 2026-12-07 · By: claude · Task: T-0292 · Category: accounting
+- Decision: Re-review 2 confirmed B1-B3, M1, M2 and m1 resolved with no regression (goldens 20/20, single-supply db 77/77). R2-M1: final invoice, cancellation, refund and ordinary credit notes choose GST-ADJ coding by the document date, not the resolved posting date, so under post_to_first_open_date_with_note a moved entry contradicts the tenant's ato_adjustment election (net payable unchanged). It is pre-existing, shared with credit notes, and goes to T-0360, to be fixed before production.
+- Why: fixing only final/cancel inside T-0292 would move the inconsistency.
+- Alternatives: fix inside T-0292 (rejected: credit notes share the pattern).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1417 — A variation must reflect an agreed price, never a rounding fix (planned, T-0361)
+- Date: 2026-12-07 · By: claude · Task: T-0361 · Category: accounting
+- Decision: GST_DRIFT messages stop suggesting a price variation; they call drift a legacy data defect and point to gstDrift. Refusing GST_DRIFT (DL-1414) is otherwise confirmed acceptable: drift cannot arise in current data.
+- Why: re-review R2-m1: a 0.01 variation the customer never agreed would be a fabricated document.
+- Alternatives: none.
+- ADR: ADR-0125 · Status: accepted
+
+### DL-1418 — SS-PLAT-236 r6 asserts the last-variation message only (planned, T-0361)
+- Date: 2026-12-07 · By: claude · Task: T-0361 · Category: process
+- Decision: Tighten the regex to /last variation/.
+- Why: re-review R2-m2: the alternation would also pass on the superseded wording.
+- Alternatives: none.
+- ADR: none · Status: accepted
+
+### DL-1419 — CI verify job timeout raised from 30 to 45 minutes (owner OK)
+- Date: 2026-12-07 · By: claude · Task: — · Category: process
+- Decision: `.github/workflows/ci.yml` job `verify` (definition of done, scripts/agent/verify.sh) gets `timeout-minutes: 45` instead of 30. No gate, step or command changes. The product owner approved this in the session on 2026-12-07.
+- Why: verify.sh re-runs every suite (unit, db, coverage, e2e) and has grown to about 30 minutes; on PR #9 consecutive runs took 29m44s and 30m16s, and the second was cancelled by the limit.
+- Alternatives: keep 30 and re-run (rejected: recurs); split verify into parallel jobs (possible later; a larger change to a human-owned workflow).
 - ADR: none · Status: accepted

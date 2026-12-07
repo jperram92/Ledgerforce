@@ -932,6 +932,7 @@ above has been changed.
 | 2026-11-30 | claude (T-0232) | GP-057 contract variation of a GP-040 single supply agreed before the final invoice (57a increase, 57b decrease with adjustment note, 57c/57d final invoice at the varied price) added and approved under the standing delegation (DL-0263); basis RQ-0207, ADR-0125; DL-1151. No existing entry changed. |
 | 2026-11-30 | claude (T-0283) | GP-058 `credit_note_bas = ato_adjustment` coding (58a credit note, 58b cancellation, 58c final-invoice reduction, 58d variation increase; base and GST collected lines GST-ADJ when the adjusted GST was reported in an earlier BAS period) added and approved under the standing delegation (DL-0263); basis RQ-0212, ADR-0124; DL-1202. No existing entry changed. |
 | 2026-12-06 | claude (T-0301) | GP-059 credit note on the final invoice of a GP-040 single supply under `credit_note_bas = ato_adjustment`, attributed date = the earlier of the invoice entry date and the contract's attribution (the T-0283 review's GP-058e) added and approved under the standing delegation (DL-0263); basis RQ-0213, ADR-0124; DL-1255. No existing entry changed. |
+| 2026-12-07 | claude (T-0292) | GP-060 GST of a contract variation measured as corrected GST minus the GST already attributed (60a δ 0.01, 60b δ 0.00 two-line entry, 60c final invoice with GST 1,000.01; refines the GP-057 Generalisation and the GP-045b/c change GST) added and approved under the standing delegation (DL-0263); basis RQ-0222, ADR-0125 amendment A1; DL-1361. No existing entry changed. |
 
 ## GP-038 — Gross expected-credit-loss allowance and subsequent release
 
@@ -1401,3 +1402,45 @@ Allowance zero; net impairment expense 1,250.00. No GST on remeasurement; no aut
 - **Subledger:** as GP-005: credit item −550.00 against INV-000171 (open 4,400.00 → 3,850.00).
 - **Documents:** the credit note is an adjustment note (GP-005); it names INV-000171 and the contract's GST attribution of 2026-11-10 it adjusts.
 - **Tax/BAS (accruals):** December 2026 1B +50.00, G1 and 1A unchanged; worksheet G18 550.00 (T-0299). Under `net`: G1 −550.00, 1A −50.00 (GP-005). 1A − 1B is identical. **Same BAS period** as the attribution (e.g. a quarterly lodger, Oct–Dec 2026): the GP-005 coding applies. **Cash basis:** GP-005 applies.
+
+## GP-060 — GST of a contract variation measured as corrected GST minus the GST already attributed (refines GP-057 and GP-045b/c; their tables unchanged)
+
+- **Status: Approved (claude under the owner's standing accounting delegation, DL-0263, DL-1361, 2026-12-07; RQ-0222, ADR-0125 amendment A1, T-0232 accounting review finding 2 / DL-1181)** · Phase: MVP · Source type: `ar.prepayment`, `ar.prepayment`, `ar.invoice` · Use cases: UC-04 · Design: §4.3
+- **Why a new entry:** GP-057's Generalisation computes the change's GST δ as the GST on |Δ| by the company rounding rule, and GP-045b/c post the GST of the change. Rounded change by change, the GST drifts: two +0.05 variations on 10,000.00 give 0.01 + 0.01 = 1,000.02, while the GST on the final consideration of 10,000.10 is 1,000.01. An adjustment for a change in consideration is the difference between the GST previously attributed and the GST on the corrected consideration (GST Act s 19-50/19-55, prior knowledge — the text was unreachable, RQ-0222), and ADR-0089 R11 requires the GST reported on a contract to equal the GST on its final consideration. GP-060 states the measure and adds the two tables the Approved entries do not show: a variation whose δ is 0.00 and the final invoice after it. Every Approved table keeps its figures (whole-dollar changes: round(1,050.00) − 1,000.00 = 50.00, round(950.00) − 1,000.00 = −50.00). GP-060 supersedes no entry.
+- **Measure (replaces "δ the GST on |Δ|" in GP-057's Generalisation and the GST of the change in GP-045b/c):** with N + Δ the varied (or final) net and T the GST attributed on the contract so far (attribution plus posted variations), **δ = round(rate × (N + Δ)) − T** by the company rounding rule. δ has the sign of Δ or is 0.00; a change whose δ is 0.00 posts its coded CUSTOMER_PREPAYMENTS line with tax 0.00 and no GST lines, so G1 carries the change. On the final invoice the change line carries round(rate × final net) − T and the invoice's fixed GST is round(rate × final net).
+- **Scenario:** after GP-040a/b (contract 10,000.00, 6,600.00 received, GST 1,000.00 attributed, 400.00 unbilled), Acme and Demo Co agree two small increases: **60a** on 2026-11-30 to 10,000.05 (round(1,000.005) = 1,000.01, δ 0.01) and **60b** on 2026-12-03 to 10,000.10 (round(1,000.010) = 1,000.01, δ 0.00). **60c:** INV-000171 is issued on 2026-12-15 at 10,000.10 with GST 1,000.01.
+
+### 60a — First variation, price increased by 0.05 (2026-11-30)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:CUSTOMER_PREPAYMENTS (varied consideration not yet received) | 2400 | 0.05 | | — | Acme |
+| 2 | system:GST_ATTRIBUTED_UNBILLED | 1230 | 0.01 | | — | Acme |
+| 3 | system:CUSTOMER_PREPAYMENTS (price increase attributed) | 2400 | | 0.05 | GST (tax 0.01) | Acme |
+| 4 | tax:GST.collected | 2200 | | 0.01 | GST | — |
+| | **Total** | | **0.06** | **0.06** | | |
+
+### 60b — Second variation, price increased by 0.05, corrected GST unchanged (2026-12-03)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:CUSTOMER_PREPAYMENTS (varied consideration not yet received) | 2400 | 0.05 | | — | Acme |
+| 2 | system:CUSTOMER_PREPAYMENTS (price increase attributed) | 2400 | | 0.05 | GST (tax 0.00) | Acme |
+| | **Total** | | **0.05** | **0.05** | | |
+
+### 60c — Final tax invoice at 10,000.10, GST 1,000.01 (2026-12-15)
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | system:AR_CONTROL (tax invoice) | 1200 | 11,000.11 | | — | Acme |
+| 2 | system:CUSTOMER_PREPAYMENTS | 2400 | 6,000.00 | | — | Acme |
+| 3 | product:PROFESSIONAL_SERVICES.revenue | 4000 | | 10,000.10 | — | Acme |
+| 4 | system:GST_ATTRIBUTED_UNBILLED | 1230 | | 400.01 | — | Acme |
+| 5 | system:AR_CONTROL (received before invoice) | 1200 | | 6,600.00 | — | Acme |
+| | **Total** | | **17,000.11** | **17,000.11** | | |
+
+- **Check:** 60a 0.05 + 0.01 = 0.06 = 0.05 + 0.01 ✓ · 60b 0.05 = 0.05 ✓ · 60c 11,000.11 + 6,000.00 = 17,000.11 = 10,000.10 + 400.01 + 6,600.00 ✓
+- **Balances:** after 40a/40b + 60a + 60b: CUSTOMER_PREPAYMENTS Cr 6,000.00 (= net received), GST_ATTRIBUTED_UNBILLED Dr 400.01, GST collected Cr 1,000.01 (= round(10% × 10,000.10)); after 60c every contract balance is 0.00, revenue 10,000.10. Under the superseded per-change measure GST collected would have been 1,000.02.
+- **Subledger:** 60a/60b none (no AR line). 60c as GP-045a: invoice debit item 11,000.11, credit item −6,600.00 allocated at once → open 4,400.11.
+- **Tax/BAS (accruals):** 60a (2026-11) G1 +0.06, 1A +0.01; 60b (2026-12) G1 +0.05, 1A 0.00; 60c none. Under `credit_note_bas = ato_adjustment` a variation with δ ≠ 0.00 dated in a later BAS period than the attribution is coded as GP-058d; 60a is in the attribution's month and 60b has no GST line, so both keep GST.
+- **Decreases** use the same measure with the GP-057b shape (e.g. 10,000.10 → 10,000.05: round(1,000.005) − 1,000.01 = 0.00, coded line only); the final-invoice change of GP-045b/c likewise (10,000.00 → 10,500.00 on the invoice date: round(1,050.00) − 1,000.00 = 50.00, the 45b figures).

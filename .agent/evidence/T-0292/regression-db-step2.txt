@@ -1,0 +1,17 @@
+Full db regression after step 2 (commit ed3a9ab): VITEST_MAX_WORKERS=1 pnpm exec vitest run --project db -> exit 1
+ Test Files  1 failed | 168 passed (169)
+      Tests  1 failed | 2165 passed (2166)
+
+The one failure is SS-PLAT-159 (packages/modules/ar/src/single-supply-final.prop.db.test.ts), whose
+independent oracle is the per-change GST of GP-045b/c that DL-1361 / GP-060 replace:
+
+ FAIL  |db| packages/modules/ar/src/single-supply-final.prop.db.test.ts > SS-PLAT-159 ... (fixed GST + GST on the change) ...
+Error: Property failed after 1 tests
+{ seed: -412585729, path: "0:3:0:3:2:4:1:0:1:2:3:1:1:9:1:0:12:3:3:7:1:1:0:7:7:1:1:1:2:0:0", endOnFailure: true }
+Counterexample: [298558141n,[1],1,643]
+Caused by: AssertionError: expected '490531.0300' to be '490531.0200'
+Expected: "490531.0200"   (old oracle: 298,558.14 + GST on the change 191,972.88)
+Received: "490531.0300"   (new code: round(10% x 4,905,310.25) = 490,531.03, the GST on the final price)
+
+Disposition (DL-1364): the oracle is superseded, not weakened - the property is retitled SS-PLAT-301
+and expects round(10% x final net), which ADR-0089 R11 states; every other invariant is unchanged.

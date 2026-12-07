@@ -1,0 +1,10 @@
+
+Running 5 tests using 2 workers
+
+  ✓  1 [chromium] › tests/e2e/web/sync-issues-sign-in.spec.ts:290:5 › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: the inbox names every sign-in failure in plain words @ 1440 [T-0320] (4.1s)
+  ✓  2 [chromium] › tests/e2e/web/sync-issues-sign-in.spec.ts:313:5 › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: an untrusted instance address says who checks what @ 390 [T-0320] (4.4s)
+  ✓  3 [chromium] › tests/e2e/web/sync-issues-sign-in.spec.ts:313:5 › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: an untrusted instance address says who checks what @ 1440 [T-0320] (2.8s)
+  ✓  5 [chromium] › tests/e2e/web/sync-issues-sign-in.spec.ts:290:5 › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: the inbox names every sign-in failure in plain words @ 390 [T-0320] (2.6s)
+  ✓  4 [chromium] › tests/e2e/web/sync-issues-sign-in.spec.ts:340:3 › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: not pre-authorised and a missing key name the Salesforce admin and the server operator [T-0320] (5.4s)
+
+  5 passed (12.9s)

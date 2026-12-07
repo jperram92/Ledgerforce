@@ -1,0 +1,21 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aae6c4e12aa93788b
+
+ ✓ |unit| apps/worker/src/sign-in-failure.test.ts > SS-PLAT-296: a stored sign-in failure names its code and holds no secret > SS-PLAT-296 not_preauthorized 3ms
+ ✓ |unit| apps/worker/src/sign-in-failure.test.ts > SS-PLAT-296: a stored sign-in failure names its code and holds no secret > SS-PLAT-296 invalid_audience 1ms
+ ✓ |unit| apps/worker/src/sign-in-failure.test.ts > SS-PLAT-296: a stored sign-in failure names its code and holds no secret > SS-PLAT-296 invalid_assertion 0ms
+ ✓ |unit| apps/worker/src/sign-in-failure.test.ts > SS-PLAT-296: a stored sign-in failure names its code and holds no secret > SS-PLAT-296 invalid_user 0ms
+ ✓ |unit| apps/worker/src/sign-in-failure.test.ts > SS-PLAT-296: a stored sign-in failure names its code and holds no secret > SS-PLAT-296 ip_restricted 0ms
+ ✓ |unit| apps/worker/src/sign-in-failure.test.ts > SS-PLAT-296: a stored sign-in failure names its code and holds no secret > SS-PLAT-296 invalid_grant 0ms
+ ✓ |unit| apps/worker/src/sign-in-failure.test.ts > SS-PLAT-296: a stored sign-in failure names its code and holds no secret > SS-PLAT-296 invalid_client 0ms
+ ✓ |unit| apps/worker/src/sign-in-failure.test.ts > SS-PLAT-296: a stored sign-in failure names its code and holds no secret > SS-PLAT-296 unsupported_grant_type 0ms
+ ✓ |unit| apps/worker/src/sign-in-failure.test.ts > SS-PLAT-296: a stored sign-in failure names its code and holds no secret > SS-PLAT-296 token_endpoint_unavailable 1ms
+ ✓ |unit| apps/worker/src/sign-in-failure.test.ts > SS-PLAT-296: a stored sign-in failure names its code and holds no secret > SS-PLAT-296 malformed_response 0ms
+ ✓ |unit| apps/worker/src/sign-in-failure.test.ts > SS-PLAT-296: a stored sign-in failure names its code and holds no secret > SS-PLAT-296 untrusted_instance_url 1ms
+ ✓ |unit| apps/worker/src/sign-in-failure.test.ts > SS-PLAT-296: a stored sign-in failure names its code and holds no secret > SS-PLAT-296 a connection-settings failure stores its fixed message and no key material 3ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  19:32:01
+   Duration  1.28s (transform 735ms, setup 0ms, import 1.13s, tests 11ms, environment 0ms)
+

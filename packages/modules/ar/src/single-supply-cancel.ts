@@ -213,6 +213,8 @@ export async function cancelSingleSupply(
       `the cancellation is dated on or after the contract (${k.contractDate}) and its last receipt (${String(last)})`,
     );
   }
+  // DL-1406 (review of T-0292 B3): the cancellation removes N and T as at its date, so it may not
+  // be dated before the last variation.
   if (k.lastVariationDate && c.cancelDate < k.lastVariationDate) {
     fail(
       'INVALID_SINGLE_SUPPLY',

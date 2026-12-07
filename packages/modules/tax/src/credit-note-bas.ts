@@ -15,9 +15,17 @@
  * Reads only; posts nothing.
  */
 import type { Database } from '@ledgerforce/db';
-import type { Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import { taxCodeIdOn } from './tax-codes.ts';
-import { TaxSettingsError, taxSettingsOf, type BasFrequency } from './tax-settings.ts';
+import {
+  assertTaxSettingsShape,
+  lockTaxSettings,
+  TaxSettingsError,
+  taxSettingsOf,
+  type BasFrequency,
+  type CreditNoteBas,
+  type SetTaxSettings,
+} from './tax-settings.ts';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -89,4 +97,87 @@ export async function adjustmentCoding(
     );
   }
   return id;
+}
+
+/** The day after `date` (YYYY-MM-DD), by calendar arithmetic in UTC. */
+const dayAfter = (date: string) => {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
+
+/** The day before `date` (YYYY-MM-DD). */
+const dayBefore = (date: string) => {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
+
+/** A change of credit_note_bas on `from` that does not start a BAS period of `frequency`. */
+function midPeriod(
+  from: string,
+  frequency: BasFrequency,
+  value: CreditNoteBas,
+): TaxSettingsError | null {
+  const period = basPeriodOf(from, frequency);
+  if (period.from === from) return null;
+  return new TaxSettingsError(
+    'CREDIT_NOTE_BAS_NOT_PERIOD_START',
+    `credit_note_bas would change to ${value} on ${from}, inside the ${frequency} BAS period ${period.from} to ${period.to}; a change must start a BAS period, so one BAS never mixes both presentations (the next period starts ${dayAfter(period.to)})`,
+  );
+}
+
+/**
+ * The interface rules of `credit_note_bas` (T-0298, DL-1226, RQ-0223, ADR-0131), checked by the
+ * settings API before `setTaxSettings`. Throws, writes nothing:
+ * - INVALID_TAX_SETTINGS for a malformed request (the same checks as setTaxSettings);
+ * - CREDIT_NOTE_BAS_NEEDS_ACCRUALS when the value the row would hold (named, or kept from the one
+ *   in force on effectiveFrom) is `ato_adjustment` on the cash basis, where adjustmentCoding
+ *   ignores it;
+ * - CREDIT_NOTE_BAS_NOT_PERIOD_START when the row changes the value in force the day before (`net`
+ *   before any row) but does not start a BAS period of its own frequency, or when it would make
+ *   the next later row such a change.
+ * `setTaxSettings` itself keeps accepting these rows (the coding rule makes them harmless; the
+ * Approved-golden tests store them on purpose).
+ * It first takes the company's tax-settings lock (lockTaxSettings, T-0357), held to the end of the
+ * transaction, so a concurrent save of the same company cannot slip in between this check and the
+ * caller's setTaxSettings.
+ */
+export async function creditNoteBasRefusal(
+  trx: Transaction<Database>,
+  s: SetTaxSettings,
+): Promise<void> {
+  assertTaxSettingsShape(s);
+  await lockTaxSettings(trx, s.companyId);
+  const value: CreditNoteBas =
+    s.creditNoteBas ??
+    (await taxSettingsOf(trx, s.companyId, s.effectiveFrom))?.creditNoteBas ??
+    'net';
+  if (value === 'ato_adjustment' && s.gstBasis !== 'accrual')
+    throw new TaxSettingsError(
+      'CREDIT_NOTE_BAS_NEEDS_ACCRUALS',
+      `credit_note_bas = ato_adjustment applies only on the accruals basis; on the cash basis choose net (from ${s.effectiveFrom})`,
+    );
+  const before =
+    (await taxSettingsOf(trx, s.companyId, dayBefore(s.effectiveFrom)))?.creditNoteBas ?? 'net';
+  if (value !== before) {
+    const e = midPeriod(s.effectiveFrom, s.basFrequency, value);
+    if (e) throw e;
+  }
+  const next = await trx
+    .selectFrom('app.tax_settings')
+    .select([
+      sql<string>`to_char(effective_from, 'YYYY-MM-DD')`.as('effective_from'),
+      'bas_frequency',
+      'credit_note_bas',
+    ])
+    .where('company_id', '=', s.companyId)
+    .where('effective_from', '>', sql<Date>`${s.effectiveFrom}::date`)
+    .orderBy('effective_from')
+    .limit(1)
+    .executeTakeFirst();
+  if (next && next.credit_note_bas !== value) {
+    const e = midPeriod(next.effective_from, next.bas_frequency, next.credit_note_bas);
+    if (e) throw e;
+  }
 }
