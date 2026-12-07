@@ -5,7 +5,9 @@
  */
 import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { ConfigError } from '@ledgerforce/db';
 import { apiOptionsFromEnv } from './config.ts';
+import { sharedInboundLimits } from './security/inbound-body.ts';
 import { DEFAULT_RATE_LIMITS } from './security/rate-limit.ts';
 
 const files: Record<string, string> = {
@@ -369,5 +371,172 @@ describe('T-0237 bills mailbox install switch for private mail servers (ADR-0111
         apiOptionsFromEnv({ ...base, LF_MAILBOX_ALLOW_PRIVATE_HOSTS: bad }, readFile),
       ).toThrow(/LF_MAILBOX_ALLOW_PRIVATE_HOSTS/);
     }
+  });
+});
+
+describe('SS-PLAT-307 bills-inbox webhook upload limits from the environment (T-0235, RQ-0186 F2, DL-1375)', () => {
+  const MiB = 1024 * 1024;
+  const mailgunEnv = {
+    ...base,
+    LF_MAILGUN_SIGNING_KEY: 'k',
+    LF_INBOUND_EMAIL_DOMAIN: 'inbound.example',
+  };
+  const sendgridKey = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+    .publicKey.export({ type: 'spki', format: 'der' })
+    .toString('base64');
+  const bothEnv = { ...mailgunEnv, LF_SENDGRID_INBOUND_PUBLIC_KEY: sendgridKey };
+  const all = {
+    LF_INBOUND_MAX_IN_FLIGHT: '8',
+    LF_INBOUND_MAX_PER_CLIENT: '2',
+    LF_INBOUND_MAX_BUFFERED_MIB: '128',
+    LF_INBOUND_TIMEOUT_MS: '120000',
+    LF_INBOUND_FIRST_BYTE_TIMEOUT_MS: '5000',
+    LF_INBOUND_MIN_BYTES_PER_SECOND: '32768',
+    LF_INBOUND_MIN_RATE_GRACE_MS: '10000',
+  };
+  const refused = (env: Record<string, string>, name: string): void => {
+    let error: unknown;
+    try {
+      apiOptionsFromEnv(env, readFile);
+    } catch (e) {
+      error = e;
+    }
+    expect(error, `${name} in ${JSON.stringify(env)}`).toBeInstanceOf(ConfigError);
+    expect((error as Error).message).toContain(name);
+  };
+
+  it('SS-PLAT-307 missing or empty (compose passes unset ones as empty): no limits key, the defaults apply unchanged [T-0235]', () => {
+    expect(apiOptionsFromEnv(mailgunEnv, readFile).mailgunInbound).toEqual({
+      signingKeys: ['k'],
+      inboundDomain: 'inbound.example',
+    });
+    const empty = Object.fromEntries(Object.keys(all).map((k) => [k, '']));
+    const o = apiOptionsFromEnv({ ...bothEnv, ...empty }, readFile);
+    expect(o.mailgunInbound).not.toHaveProperty('limits');
+    expect(o.sendgridInbound).not.toHaveProperty('limits');
+    // Empty values with no provider configured are not a limit set alone.
+    expect(() => apiOptionsFromEnv({ ...base, ...empty }, readFile)).not.toThrow();
+  });
+
+  it('SS-PLAT-307 every variable maps to its limit, and both providers get the one same limits object [T-0235]', () => {
+    const o = apiOptionsFromEnv({ ...bothEnv, ...all }, readFile);
+    const expected = {
+      maxInFlight: 8,
+      maxInFlightPerClient: 2,
+      maxBufferedBytes: 128 * MiB,
+      timeoutMs: 120_000,
+      firstByteTimeoutMs: 5_000,
+      minBytesPerSecond: 32_768,
+      minRateGraceMs: 10_000,
+    };
+    expect(o.mailgunInbound?.limits).toEqual(expected);
+    // One limits source (T-0300): the shared reader starts because both carry the same object.
+    expect(o.sendgridInbound?.limits).toBe(o.mailgunInbound?.limits);
+    expect(sharedInboundLimits(o.mailgunInbound, o.sendgridInbound)).toEqual(expected);
+  });
+
+  it('SS-PLAT-307 only the variables set are overridden; surrounding spaces are ignored [T-0235]', () => {
+    const o = apiOptionsFromEnv(
+      { ...mailgunEnv, LF_INBOUND_FIRST_BYTE_TIMEOUT_MS: ' 1500 ' },
+      readFile,
+    );
+    expect(o.mailgunInbound?.limits).toEqual({ firstByteTimeoutMs: 1_500 });
+  });
+
+  it('SS-PLAT-307 the rate floor is off only with the explicit word off; 0 is refused [T-0235]', () => {
+    const o = apiOptionsFromEnv(
+      { ...mailgunEnv, LF_INBOUND_MIN_BYTES_PER_SECOND: 'off' },
+      readFile,
+    );
+    expect(o.mailgunInbound?.limits).toEqual({ minBytesPerSecond: 0 });
+    refused(
+      { ...mailgunEnv, LF_INBOUND_MIN_BYTES_PER_SECOND: '0' },
+      'LF_INBOUND_MIN_BYTES_PER_SECOND',
+    );
+  });
+
+  it('SS-PLAT-307 the bounds are inclusive at both ends [T-0235]', () => {
+    const lo = apiOptionsFromEnv(
+      {
+        ...mailgunEnv,
+        LF_INBOUND_MAX_IN_FLIGHT: '1',
+        LF_INBOUND_MAX_PER_CLIENT: '1',
+        LF_INBOUND_MAX_BUFFERED_MIB: '52',
+        LF_INBOUND_TIMEOUT_MS: '5000',
+        LF_INBOUND_FIRST_BYTE_TIMEOUT_MS: '1000',
+        LF_INBOUND_MIN_BYTES_PER_SECOND: '4096',
+        LF_INBOUND_MIN_RATE_GRACE_MS: '1000',
+      },
+      readFile,
+    );
+    expect(lo.mailgunInbound?.limits).toMatchObject({ maxInFlight: 1, maxBufferedBytes: 52 * MiB });
+    const hi = apiOptionsFromEnv(
+      {
+        ...mailgunEnv,
+        LF_INBOUND_MAX_IN_FLIGHT: '64',
+        LF_INBOUND_MAX_PER_CLIENT: '64',
+        LF_INBOUND_MAX_BUFFERED_MIB: '1024',
+        LF_INBOUND_TIMEOUT_MS: '300000',
+        LF_INBOUND_FIRST_BYTE_TIMEOUT_MS: '60000',
+        LF_INBOUND_MIN_BYTES_PER_SECOND: '1048576',
+        LF_INBOUND_MIN_RATE_GRACE_MS: '60000',
+      },
+      readFile,
+    );
+    expect(hi.mailgunInbound?.limits).toMatchObject({ maxInFlight: 64, timeoutMs: 300_000 });
+  });
+
+  it('SS-PLAT-307 not a positive integer, or outside its bounds: a ConfigError naming the variable [T-0235]', () => {
+    const bad: Record<string, string[]> = {
+      LF_INBOUND_MAX_IN_FLIGHT: [
+        '0',
+        '65',
+        '-1',
+        '4.5',
+        'four',
+        '1e2',
+        '0x10',
+        '+4',
+        '99999999999',
+      ],
+      LF_INBOUND_MAX_PER_CLIENT: ['0', '65', 'x'],
+      LF_INBOUND_MAX_BUFFERED_MIB: ['51', '1025', '64MiB'],
+      LF_INBOUND_TIMEOUT_MS: ['4999', '300001', '60s'],
+      LF_INBOUND_FIRST_BYTE_TIMEOUT_MS: ['999', '60001'],
+      LF_INBOUND_MIN_BYTES_PER_SECOND: ['4095', '1048577', 'OFF', 'none'],
+      LF_INBOUND_MIN_RATE_GRACE_MS: ['999', '60001'],
+    };
+    for (const [name, values] of Object.entries(bad)) {
+      for (const v of values) refused({ ...mailgunEnv, [name]: v }, name);
+    }
+  });
+
+  it('SS-PLAT-307 per-client above the effective global cap, or timeouts not inside the whole-body timeout, are refused [T-0235]', () => {
+    // Against the default global cap of 4 …
+    refused({ ...mailgunEnv, LF_INBOUND_MAX_PER_CLIENT: '5' }, 'LF_INBOUND_MAX_PER_CLIENT');
+    // … and against a configured one.
+    refused(
+      { ...mailgunEnv, LF_INBOUND_MAX_IN_FLIGHT: '2', LF_INBOUND_MAX_PER_CLIENT: '3' },
+      'LF_INBOUND_MAX_PER_CLIENT',
+    );
+    // Grace (default 5 s) and first byte must end before the whole-body timeout.
+    refused({ ...mailgunEnv, LF_INBOUND_TIMEOUT_MS: '5000' }, 'LF_INBOUND_MIN_RATE_GRACE_MS');
+    refused(
+      { ...mailgunEnv, LF_INBOUND_TIMEOUT_MS: '10000', LF_INBOUND_MIN_RATE_GRACE_MS: '10000' },
+      'LF_INBOUND_MIN_RATE_GRACE_MS',
+    );
+    refused(
+      {
+        ...mailgunEnv,
+        LF_INBOUND_TIMEOUT_MS: '10000',
+        LF_INBOUND_FIRST_BYTE_TIMEOUT_MS: '10000',
+        LF_INBOUND_MIN_RATE_GRACE_MS: '2000',
+      },
+      'LF_INBOUND_FIRST_BYTE_TIMEOUT_MS',
+    );
+  });
+
+  it('SS-PLAT-307 a limit set with no inbound provider configured is refused (nothing would use it) [T-0235]', () => {
+    refused({ ...base, LF_INBOUND_MAX_IN_FLIGHT: '8' }, 'LF_INBOUND_MAX_IN_FLIGHT');
   });
 });

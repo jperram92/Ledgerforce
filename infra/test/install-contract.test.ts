@@ -237,6 +237,38 @@ describe('SS-PLAT-86 compose stack', () => {
     }
   });
 
+  it('SS-PLAT-308 the bills-inbox upload limits reach the api only, unset by default, with their defaults commented and in the runbook [T-0235]', () => {
+    const names = [
+      'LF_INBOUND_MAX_IN_FLIGHT',
+      'LF_INBOUND_MAX_PER_CLIENT',
+      'LF_INBOUND_MAX_BUFFERED_MIB',
+      'LF_INBOUND_TIMEOUT_MS',
+      'LF_INBOUND_FIRST_BYTE_TIMEOUT_MS',
+      'LF_INBOUND_MIN_BYTES_PER_SECOND',
+      'LF_INBOUND_MIN_RATE_GRACE_MS',
+    ];
+    const defaults: Record<string, string> = {
+      LF_INBOUND_MAX_IN_FLIGHT: '4',
+      LF_INBOUND_MAX_PER_CLIENT: '1',
+      LF_INBOUND_MAX_BUFFERED_MIB: '64',
+      LF_INBOUND_TIMEOUT_MS: '60000',
+      LF_INBOUND_FIRST_BYTE_TIMEOUT_MS: '3000',
+      LF_INBOUND_MIN_BYTES_PER_SECOND: '65536',
+      LF_INBOUND_MIN_RATE_GRACE_MS: '5000',
+    };
+    const text = read('infra/compose/compose.yaml');
+    const runbook = read('Docs/ops/install.md');
+    for (const n of names) {
+      // Empty unless the operator sets it; the API then applies the code default.
+      expect(svc('api').environment?.[n]).toBe(`\${${n}:-}`);
+      for (const other of Object.keys(compose.services).filter((s) => s !== 'api')) {
+        expect(svc(other).environment?.[n]).toBeUndefined();
+      }
+      expect(text).toMatch(new RegExp(`#.*\\b${n}=${defaults[n] ?? '?'}\\b`));
+      expect(runbook).toMatch(new RegExp(`\`${n}\`[^\\n]*\\b${defaults[n] ?? '?'}\\b`));
+    }
+  });
+
   it('SS-PLAT-86 the runtime connects as lf_app; only setup and the scheduler hold the migrator password', () => {
     for (const n of ['api', 'worker']) {
       const env = svc(n).environment ?? {};

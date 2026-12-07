@@ -122,7 +122,24 @@ After the Owner's first sign-in, setup refuses to reissue.
   is cut off with 408 (`first_byte_timeout` / `upload_too_slow`). The per-address rule uses the
   same address as the rate limits above, so `LF_TRUST_PROXY_HOPS` must be right: too low and every
   delivery shares the proxy's address and waits its turn. These limits make an attack from one
-  address harmless but not one from many addresses. Two optional measures close that gap:
+  address harmless but not one from many addresses. The SendGrid route
+  (`POST /webhooks/sendgrid/inbound`) shares the same reader, slots and limits.
+  **Tuning the limits** (T-0235): each is an optional variable for the `api` service; leave it
+  unset for the default. Set it in `infra/compose/ledgerforce.env` (compose passes it to `api`
+  only). A value that is not a whole number inside its range, or any of them set while neither
+  inbound provider key is configured, stops the API at start-up with an error naming the variable.
+  | Variable | Default | Range | Meaning |
+  |---|---|---|---|
+  | `LF_INBOUND_MAX_IN_FLIGHT` | 4 | 1–64 | uploads read at once |
+  | `LF_INBOUND_MAX_PER_CLIENT` | 1 | 1–max in flight | uploads at once from one client address; raise it if your provider delivers from one egress address or your relay sends in parallel |
+  | `LF_INBOUND_MAX_BUFFERED_MIB` | 64 | 52–1024 | memory reserved across uploads, in MiB (at least two 26 MiB messages) |
+  | `LF_INBOUND_TIMEOUT_MS` | 60000 | 5000–300000 | time to receive the whole body |
+  | `LF_INBOUND_FIRST_BYTE_TIMEOUT_MS` | 3000 | 1000–60000 | time to the first body byte; less than the whole-body time |
+  | `LF_INBOUND_MIN_BYTES_PER_SECOND` | 65536 | 4096–1048576, or `off` | average rate required after the grace period; lower it for a slow relay; `off` (not 0) turns the check off |
+  | `LF_INBOUND_MIN_RATE_GRACE_MS` | 5000 | 1000–60000 | time before the rate rule applies; less than the whole-body time |
+
+  Raising the caps or lowering the rate floor makes the slow-upload attack above cheaper; prefer
+  the allow-list below. Two optional measures close the many-addresses gap:
   - **Allow only Mailgun** to reach that path in your TLS proxy (Mailgun publishes the addresses
     it sends webhooks from; keep the list current). Other clients then never take a slot.
   - **Alert on busy answers**: in the `web` (nginx) access log, alert when 503 or 408 answers on
