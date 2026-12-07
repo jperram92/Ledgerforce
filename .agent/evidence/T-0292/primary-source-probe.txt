@@ -1,0 +1,12 @@
+Primary-source probe, 2026-12-07T00:04:07Z (T-0292, RQ-0222), curl -m 25 through the agent proxy:
+https://www.legislation.gov.au/C2004A00446/latest/text -> HTTP 000 (curl exit 56)
+https://www.austlii.edu.au/cgi-bin/viewdoc/au/legis/cth/consol_act/antsta1999402/s19.50.html -> HTTP 000 (curl exit 56)
+https://www.austlii.edu.au/au/legis/cth/consol_act/antsta1999402/s19.55.html -> HTTP 000 (curl exit 56)
+https://classic.austlii.edu.au/au/legis/cth/consol_act/antsta1999402/s29.20.html -> HTTP 000 (curl exit 56)
+https://www.ato.gov.au/law/view/document?docid=PAC/19990055/19-50 -> HTTP 403 (curl exit 0)
+https://www.ato.gov.au/law/view/document?docid=PAC/19990055/19-55 -> HTTP 403 (curl exit 0)
+https://jade.io/ -> HTTP 000 (curl exit 56)
+https://huggingface.co/datasets/umarbutler/open-australian-legal-corpus -> HTTP 000 (curl exit 56)
+https://www.odoo.com/documentation/17.0/ -> HTTP 000 (curl exit 56)
+https://central.xero.com/ -> HTTP 000 (curl exit 56)
+000 = no response (proxy refused CONNECT or timed out); 403 from ato.gov.au is a refusal page, no law text. Nothing was read from these hosts.
