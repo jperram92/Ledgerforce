@@ -6628,3 +6628,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: round-22 security review F2 (DL-1384): `off`, a 1 GiB buffer or a high per-client count were accepted silently. Each direction is recorded on the variable table itself, so a new limit cannot be added without saying which way is weaker.
 - Alternatives: refuse weakened limits (rejected: T-0235 deliberately lets an operator relax them for a slow relay or a single egress address); one warning per variable (rejected: the card asks for one line, easier to alert on); a warning only for extreme values (rejected: any loosening widens the slow-upload budget, RQ-0186 F2).
 - ADR: ADR-0126 · Status: accepted
+
+### DL-1410 — Round-23 security review passes (T-0357, T-0331, T-0354, T-0355, DL-1409)
+- Date: 2026-12-07 · By: claude · Task: T-0357 · Category: security
+- Decision: The independent review passed all five. T-0357: every path locks before reading; another tenant cannot collide (64-bit hash including an unseen company UUID) and there is no lock-ordering cycle. T-0331: the start-up check is read-only and never throws; the pin loop is atomic; format() names are injection-safe; the best-effort pin does not hide the install error. T-0354: the 11-byte needle cannot false-positive on the header or ciphertext and catches the F1 case. T-0355: the weaker direction is right for all seven variables and the line holds no secrets. DL-1409 leaves the gate unchanged.
+- Why: DL-0691 condition for security changes.
+- Alternatives: none.
+- ADR: none · Status: accepted
+
+### DL-1411 — Bound the start-up pin check (planned, T-0359)
+- Date: 2026-12-07 · By: claude · Task: T-0359 · Category: security
+- Decision: Add connect and statement timeouts (and keepAlive) to checkPgBossPins and a quoting test.
+- Why: review LOW 2: a dropped or half-open connection delays start by minutes.
+- Alternatives: none.
+- ADR: none · Status: accepted
+
+### DL-1412 — Restore-drill comment corrected: the signature needle catches 11-31 byte prefix leaks
+- Date: 2026-12-07 · By: claude · Task: T-0354 · Category: security
+- Decision: The comment in restore-drill.db.test.ts now says 11-31 bytes; a 5-10 byte prefix (archive format metadata, no tenant data) is an accepted gap, as DL-1396 and backup-leak.ts already state. Comment only.
+- Why: review LOW 1: the comment overstated coverage.
+- Alternatives: a shorter needle (rejected: bytes 0-4 are base64 letters and would match the header by chance).
+- ADR: none · Status: accepted
