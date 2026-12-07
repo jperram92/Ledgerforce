@@ -6420,3 +6420,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: AC-1 asks for unit + screenshot proof; AC-2 for no token or assertion in the stored issue or on screen. apps/worker already depends on the connector and the outbox; apps/web does not, so the exhaustiveness check lives in the root-typechecked e2e spec.
 - Alternatives: import the connector into apps/web tests (rejected: not a web dependency); a db test (rejected: SS-PLAT-267 already proves the stored issue end to end for `untrusted_instance_url`; the summary function is pure).
 - ADR: none · Status: accepted
+
+### DL-1380 — T-0330 security review passes
+- Date: 2026-12-07 · By: claude · Task: T-0330 · Category: security
+- Decision: The independent review confirmed the job_now() exception is exact (name, no arguments, LANGUAGE sql, SECURITY INVOKER, no proconfig, case-sensitive body after whitespace collapse) and only the owner (lf_migrator) can change it; pins are applied by installQueue as lf_migrator and a failure stops the deploy; pg-boss 12.37.1 qualifies every table so pinning breaks nothing; the stricter middle-schema rule holds for every function and the catalog test scans every non-system schema.
+- Why: security-relevant database change.
+- Alternatives: none.
+- ADR: none · Status: accepted
+
+### DL-1381 — Runtime check for lost pg-boss pins (planned, T-0331)
+- Date: 2026-12-07 · By: claude · Task: T-0331 · Category: security
+- Decision: A read-only check over pg_proc for the pgboss schema runs at worker or scheduler start (or post-deploy) and reports any function whose search_path is unsafe.
+- Why: review LOW-1: a pg-boss repair or upgrade outside installQueue clears the pins silently until the next install.
+- Alternatives: rely on the CI test (rejected: it does not see production databases).
+- ADR: none · Status: accepted
+
+### DL-1382 — Pin-loop hardening (planned, T-0331)
+- Date: 2026-12-07 · By: claude · Task: T-0331 · Category: security
+- Decision: One transaction for the pin loop, `%I.%I(identity args)` names, a non-partitioned queue in SS-PLAT-291, and optionally a best-effort pin in a finally block.
+- Why: review INFO-1..4.
+- Alternatives: none.
+- ADR: none · Status: accepted
