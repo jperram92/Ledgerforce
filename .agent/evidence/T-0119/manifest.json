@@ -73,6 +73,24 @@
       "provider": "claude",
       "timestamp": "2026-12-08T05:41:46.861Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-350",
+      "file": ".agent/evidence/T-0119/20261208-054229-tests-db.json",
+      "test": "1 test(s): apps/worker/src/invoice-pdf-job.db.test.ts › SS-PLAT-350 invoice PDF job failures [T-0119] › SS-PLAT-350 a Chromium failure retries with backoff and stores nothing; a permanent failure becomes a Sync issue whose retry stores the PDF",
+      "commit": "50b0c35fa0c3",
+      "provider": "claude",
+      "timestamp": "2026-12-08T05:42:29.242Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-349",
+      "file": ".agent/evidence/T-0119/20261208-054229-tests-db.json",
+      "test": "7 test(s): apps/worker/src/invoice-pdf-job.db.test.ts › SS-PLAT-349 invoice PDF job [T-0119] › SS-PLAT-349 the delivery stores the PDF once; redelivery and a second event for the invoice render nothing | apps/worker/src/invoice-pdf-job.db.test.ts › SS-PLAT-349 invoice PDF job [T-0119] › SS-PLAT-349 an event without a company is refused permanently (dead letter, no render) | packages/modules/documents/src/invoice-rendition.db.test.ts › SS-PLAT-349 stored invoice PDF [T-0119] › SS-PLAT-349 stores the posted invoice PDF once; a second request renders and stores nothing | packages/modules/documents/src/invoice-rendition.db.test.ts › SS-PLAT-349 stored invoice PDF [T-0119] › SS-PLAT-349 another tenant's invoice is not found (permanent) and its PDF is invisible | packages/modules/documents/src/invoice-rendition.db.test.ts › SS-PLAT-349 stored invoice PDF [T-0119] › SS-PLAT-349 a draft invoice gets no stored PDF (permanent failure, nothing rendered) | packages/modules/documents/src/invoice-rendition.db.test.ts › SS-PLAT-349 stored invoice PDF [T-0119] › SS-PLAT-349 stored PDFs are append-only for the app and one per document | packages/modules/documents/src/invoice-rendition.db.test.ts › SS-PLAT-349 stored invoice PDF [T-0119] › SS-PLAT-349 real Chromium: the stored GP-001 PDF has the invoice number, GST 125.00 and total 1,375.00",
+      "commit": "50b0c35fa0c3",
+      "provider": "claude",
+      "timestamp": "2026-12-08T05:42:29.242Z",
+      "result": "passed"
     }
   ]
 }
