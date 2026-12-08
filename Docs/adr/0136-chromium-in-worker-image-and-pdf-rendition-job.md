@@ -1,0 +1,116 @@
+---
+adr: 0136
+title: "Ship Alpine's Chromium in the worker image (no sandbox, compensating controls) and store each posted invoice's PDF once from an outbox handler"
+status: Proposed
+date: 2026-12-07
+author: claude
+category: security
+human_gate: yes (delegated, DL-0691) — accepted after the independent security review of T-0119 and a green worker image scan in CI
+supersedes: none
+superseded_by: none
+---
+
+# ADR-0136: Chromium in the worker image; the invoice PDF as a stored rendition
+
+## Status
+
+Proposed 2026-12-07 by the building agent under the product owner's standing delegation (DL-0691,
+AGENTS.md §6): research RQ-0234, decisions DL-1465..DL-1469, tests below. It changes what a shipped
+image contains and runs a browser without its sandbox, so it is a security record. It moves to
+Accepted when (1) the independent security review of T-0119 passes with no blocker or major and
+(2) CI shows the worker image builds (its build-time assertions) and its ADR-0043 scan is green.
+Completes ADR-0045 rule 5. No new npm runtime dependency (playwright-core is already one, ADR-0045).
+
+## Context and problem statement
+
+ADR-0045 renders PDFs with playwright-core but left "Chromium in the worker image" to T-0119. The
+worker image is Alpine with no package manager and no OS OpenSSL (DL-1240), and the image gate
+fails on any High/Critical finding (ADR-0043). Posted invoices also need their PDF kept for email
+(T-0042) and the Salesforce PDF link (design §5), produced by a retried, idempotent, tenant-scoped
+job.
+
+## Decision drivers
+
+- Image gate stays as strict as it is; findings are remediated, never excused.
+- No package manager or OS OpenSSL left in the worker image.
+- Chromium itself must be visible to the SBOM/scan and kept current.
+- No new shipped image unless needed (the security workflow is human-owned).
+- One PDF per posted invoice, whatever the number of deliveries or retries.
+
+## Considered options
+
+1. Alpine `chromium` package in the `worker` target, installed with the static apk and apk removed.
+2. Debian-slim worker stage with Playwright's pinned Chrome for Testing build.
+3. A separate pdf-worker image from a vendor Chromium image.
+4. Keep rendering where a Playwright browser happens to exist (status quo; not shippable).
+
+## Decision outcome
+
+Option 1 (RQ-0234 findings 1-4).
+
+Rules:
+1. The `worker` stage (FROM node-runtime) copies `apk.static` from the `apk-static` stage, runs
+   `apk add --no-cache chromium font-liberation`, then deletes the apk binary. The installed-package
+   database stays so syft inventories Chromium and grype matches its CVEs.
+2. The build fails unless: no `apk` binary and no `libssl.so*`/`libcrypto.so*` remain (DL-1240
+   holds for the worker too), a Chromium binary exists and is linked as
+   `/usr/local/bin/lf-chromium`, and `node apps/worker/src/cli/pdf-smoke.ts` (as the `node` user)
+   renders a real PDF through playwright-core.
+3. `LF_CHROMIUM_EXECUTABLE_PATH=/usr/local/bin/lf-chromium` is set in the image; the worker's
+   PdfRenderer launches it. It must be an absolute path; unset means Playwright's own browser
+   (development, CI db tests).
+4. Sandbox: Playwright's default `--no-sandbox` is kept. Enabling the sandbox would need user
+   namespaces (a custom seccomp profile or CAP_SYS_ADMIN) for the whole worker. Compensating
+   controls (all already enforced and tested): ADR-0045 rules 1-3 (escaped templates, JavaScript
+   off, every request aborted, inline images only), non-root user, `cap_drop: [ALL]`,
+   `no-new-privileges`, read-only root, Docker's default seccomp. If a template ever accepts tenant
+   HTML/CSS, rendering must move to a separate container without secrets first (option 3).
+5. Rendering job: outbox handler `documents.invoice_pdf` on `ar.invoice.posted`, registered before
+   `email.invoice_posted`. Its pg-boss job is the outbox delivery job: exactly-once per (event,
+   handler) by the inbox row; retries 1 min → 6 h; dead letter → Sync issue with one-click retry.
+   Chromium errors and timeouts retry; a missing invoice, non-PDF output or a file over 10 MB is
+   permanent (`retryable: false`).
+6. Storage: append-only `app.document_rendition` (bytea ≤ 10 MB, sha256, `application/pdf`,
+   immutable, RLS ENABLE + FORCE, SELECT/INSERT for lf_app), `UNIQUE (tenant_id, company_id,
+   document_type, document_id)` — one PDF per posted invoice. `app.document_attachment` is not
+   reused because its owner_type CHECK cannot be widened without `DROP CONSTRAINT`.
+7. ADR-0079 control 4: the stored PDF is the customer-facing document and may print the designated
+   remittance account; the row's metadata never contains it.
+
+## Consequences
+
+### Good
+- One worker image; Chromium tracked by the SBOM and kept current by Alpine; no gate change.
+- A broken Chromium/Playwright pairing fails the image build, not production.
+- Posted invoices get one durable PDF; failures surface as Sync issues.
+
+### Bad / accepted trade-offs
+- No Chromium sandbox (rule 4 controls). Image grows by Chromium (~200-300 MB); the scheduler,
+  which reuses the worker image, carries it too.
+- playwright-core is only guaranteed against its pinned build; Alpine's Chromium is newer. The
+  build-time render and the install smoke catch a break.
+- A Chromium CVE published before Alpine's update turns the worker scan red until the next build —
+  intended: the gate reports real exposure.
+- Rendering holds the delivery transaction open for up to the render timeout (30 s), as the email
+  handler already does.
+
+### Follow-ups
+- T-0390 email attaches the stored rendition; T-0391 authorised download and Salesforce PDF link.
+
+## Compliance and verification
+
+| Check | Where | Gate |
+|---|---|---|
+| Worker stage installs chromium through the static apk, removes apk, asserts no OS OpenSSL, renders at build | `infra/test/install-contract.test.ts` (T-0119 tests) | infra contract tests; CI image build |
+| Worker image scan green | `.github/workflows/security.yml` images job (unchanged) | ADR-0043 gate |
+| A PDF renders inside the running worker container | `infra/compose/smoke.sh` | install smoke (CI) |
+| Stored once per invoice; replay and second event render nothing; tenant-scoped; permanent errors dead-letter into a Sync issue | `apps/worker/src/invoice-pdf-job.db.test.ts`, `packages/modules/documents/src/invoice-rendition.db.test.ts` | db tests |
+| Orchestration (PDF check, size, error classes, executable path) | `packages/modules/documents/src/invoice-rendition.test.ts`, `pdf-options.test.ts` | unit |
+| Cross-tenant isolation of `app.document_rendition` | `packages/db/src/rls.db.test.ts` (generated suite) | db tests |
+
+## Links
+
+- Research: RQ-0234 (supersedes RQ-0135's open checks)
+- Decision log: DL-1465..DL-1469
+- Related ADRs: ADR-0045, ADR-0043, ADR-0079, ADR-0008
+- Task: T-0119
