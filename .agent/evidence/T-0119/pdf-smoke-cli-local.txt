@@ -1,0 +1,1 @@
+pdf-smoke: rendered GP-001 invoice PDF, 23667 bytes, sha256 9050c50d06542bfdb330438d9dabe01bfdb4e57f95a854a9e19a6a2bc3ab1140

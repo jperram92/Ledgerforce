@@ -628,3 +628,68 @@ describe('SS-PLAT-200 the runbook names the backup start-up errors (T-0244, ADR-
     }
   });
 });
+
+describe('SS-PLAT-351 headless Chromium in the worker image (T-0119, ADR-0136)', () => {
+  const app = () => stages(read('infra/docker/Dockerfile'));
+  const body = (name: string) =>
+    app()
+      .find((x) => x.name === name)
+      ?.lines.join('\n') ?? '';
+
+  it('SS-PLAT-351 the worker stage installs Alpine chromium through the static apk, then removes apk', () => {
+    const all = app();
+    const s = all.find((x) => x.name === 'worker');
+    expect(s?.from).toBe('node-runtime');
+    const w = body('worker');
+    expect(w).toMatch(/^USER root$/m);
+    expect(w).toMatch(/^COPY --from=apk-static \/sbin\/apk\.static \/sbin\/apk$/m);
+    expect(w).toMatch(/apk add --no-cache chromium font-liberation/);
+    // The package manager is gone again; the installed-package database stays for the SBOM.
+    expect(w).toMatch(/rm -f \/sbin\/apk\b/);
+    expect(w).not.toMatch(/rm[^\n]*\/lib\/apk\/db/);
+    // DL-1240 holds for the worker: the build fails if apk or the OS OpenSSL is present.
+    expect(w).toContain(
+      '! ls /lib/libssl.so* /lib/libcrypto.so* /usr/lib/libssl.so* /usr/lib/libcrypto.so* /sbin/apk',
+    );
+    // One stable path whatever the package calls its binary; the renderer reads it from the env.
+    expect(w).toMatch(/ln -s "\$chromium" \/usr\/local\/bin\/lf-chromium/);
+    expect(w).toMatch(/^ENV LF_CHROMIUM_EXECUTABLE_PATH=\/usr\/local\/bin\/lf-chromium$/m);
+    // A real render at build time, as the runtime user: a broken Chromium fails the build.
+    const userNode = w.search(/^USER node$/m);
+    const smoke = w.search(/^RUN node apps\/worker\/src\/cli\/pdf-smoke\.ts\b/m);
+    expect(userNode).toBeGreaterThan(w.search(/apk add --no-cache chromium/));
+    expect(smoke).toBeGreaterThan(userNode);
+    expect(s ? effectiveUser(all, s) : undefined).toBe('node');
+    expect(w).toMatch(/^CMD \["node", "apps\/worker\/src\/main\.ts"\]$/m);
+  });
+
+  it('SS-PLAT-351 only the worker image carries Chromium; no privilege is added to re-enable the sandbox', () => {
+    for (const t of ['node-runtime', 'api', 'setup', 'backup']) {
+      expect(body(t), t).not.toMatch(/chromium/);
+    }
+    for (const n of ['worker', 'scheduler']) {
+      const s = svc(n) as Record<string, unknown>;
+      expect(s['cap_add'], n).toBeUndefined();
+      expect(s['privileged'], n).toBeUndefined();
+      expect(JSON.stringify(s['security_opt'] ?? []), n).not.toMatch(/seccomp|unconfined/);
+      expect(s['cap_drop'], n).toEqual(['ALL']);
+    }
+  });
+
+  it('SS-PLAT-351 the install smoke renders a PDF inside the running worker container', () => {
+    const smoke = read('infra/compose/smoke.sh');
+    const healthy = smoke.indexOf('echo "$svc healthy"');
+    const render = smoke.search(/exec -T worker node apps\/worker\/src\/cli\/pdf-smoke\.ts/);
+    expect(healthy).toBeGreaterThan(0);
+    expect(render).toBeGreaterThan(healthy);
+  });
+
+  it('SS-PLAT-351 the worker builds its renderer from the env and registers the PDF job before email', () => {
+    const main = read('apps/worker/src/main.ts');
+    expect(main).toContain('new PdfRenderer(pdfRendererOptionsFromEnv(process.env))');
+    const pdf = main.indexOf('registry.register(invoicePdfHandler(');
+    const email = main.indexOf('registry.register(invoiceEmailHandler(');
+    expect(pdf).toBeGreaterThan(0);
+    expect(email).toBeGreaterThan(pdf);
+  });
+});

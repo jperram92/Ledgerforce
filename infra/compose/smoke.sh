@@ -97,6 +97,11 @@ for svc in api worker web; do
   echo "$svc healthy"
 done
 
+# SS-PLAT-351 (T-0119, ADR-0136): the running worker (read-only root, no capabilities) renders the
+# GP-001 invoice PDF with the image's Chromium.
+echo "--- the worker renders a PDF with its Chromium"
+"${compose[@]}" exec -T worker node apps/worker/src/cli/pdf-smoke.ts
+
 echo "--- setup output (one-time password redacted)"
 sed -E 's/(One-time password: ).*/\1[redacted]/' "$work/setup.log"
 
