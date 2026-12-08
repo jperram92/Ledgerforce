@@ -1533,3 +1533,21 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-321 — A test that leaks a temp folder fails the run
 - Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0358 (DL-1420, DL-1421)
 - **Given** the repository's vitest.config.ts or playwright.config.ts global setup · **When** a probe test creates `lf-guard-probe-*` under os.tmpdir() and does not remove it · **Then** the run exits non-zero naming the folder and nothing is left; when the probe removes its folder the run passes; a conductor test file calling mkdtemp directly fails temp-hygiene.test.ts
+
+| SS-PLAT-349 | The PDF of a posted invoice is stored once in app.document_rendition by the worker job on `ar.invoice.posted`: a redelivery and a second event for the same invoice render and store nothing; another tenant's invoice is not found and its PDF invisible; a draft gets none; rows are append-only and unique per document; a real Chromium render of GP-001 shows number, ABN, GST $125.00 and total $1,375.00 (ADR-0136, DL-1467, DL-1468) | UC-01, UC-02 | MVP | db-integration | no | packages/modules/documents/src/invoice-rendition.db.test.ts; apps/worker/src/invoice-pdf-job.db.test.ts; packages/modules/documents/src/invoice-rendition.test.ts | T-0119 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0119/manifest.json](../../.agent/evidence/T-0119/manifest.json) (red-*.txt, green-*.txt) | pending (T-0119 branch) |
+
+### SS-PLAT-349 — A posted invoice's PDF is stored once
+- Phase: MVP · Layer: **db-integration** (+ unit) · Screenshot evidence: no · Task(s): T-0119 (DL-1467, DL-1468)
+- **Given** a posted GP-001 invoice · **When** `ar.invoice.posted` is delivered, redelivered and published again · **Then** exactly one `customer_invoice` rendition exists, named `<invoice no>.pdf`, with the sha256 of its bytes and the first event's id, and the renderer ran once
+
+| SS-PLAT-350 | A failing invoice PDF render retries with the outbox backoff and stores nothing; a permanent failure (output not a PDF, over 10 MB, missing or draft invoice) dead-letters at once into a Sync issue of handler `documents.invoice_pdf`, whose one-click retry stores the PDF and resolves the issue (ADR-0136 rule 5, DL-1468) | UC-01, UC-02 | MVP | db-integration | no | apps/worker/src/invoice-pdf-job.db.test.ts | T-0119 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0119/manifest.json](../../.agent/evidence/T-0119/manifest.json) | pending (T-0119 branch) |
+
+### SS-PLAT-350 — A failing PDF render retries, then lands in Sync issues
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0119 (DL-1468)
+- **Given** a posted invoice and a renderer that times out, then returns HTML · **When** the outbox worker delivers the event twice · **Then** the first attempt is retried, the second is dead-lettered, the Sync issue shows 2 attempts and "no PDF", and its retry stores the PDF and resolves the issue
+
+| SS-PLAT-351 | The worker image carries headless Chromium (Alpine `chromium` through the static apk, apk removed, no OS OpenSSL, `LF_CHROMIUM_EXECUTABLE_PATH=/usr/local/bin/lf-chromium`), renders the GP-001 smoke invoice at build time and inside the running worker container; no other image carries Chromium and no privilege is added for its sandbox (ADR-0136, DL-1465, DL-1466) | UC-01 | MVP | unit (contract) + CI image build/scan + install smoke | no | infra/test/install-contract.test.ts; apps/worker/src/pdf-smoke.test.ts; packages/modules/documents/src/invoice-rendition.test.ts | T-0119 | green (contract, local); image build, scan and install smoke pending CI | [.agent/evidence/T-0119/manifest.json](../../.agent/evidence/T-0119/manifest.json) | pending (T-0119 branch) |
+
+### SS-PLAT-351 — Chromium in the worker image
+- Phase: MVP · Layer: **unit** contract (+ CI image build, ADR-0043 scan, install smoke) · Screenshot evidence: no · Task(s): T-0119 (DL-1465, DL-1466)
+- **Given** infra/docker/Dockerfile · **When** the worker target is built and the stack started (`infra/compose/smoke.sh`) · **Then** the build fails if apk or the OS OpenSSL remains or Chromium cannot render; `node apps/worker/src/cli/pdf-smoke.ts` prints a GP-001 PDF's size and sha256 in the running worker

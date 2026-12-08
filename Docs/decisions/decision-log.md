@@ -6788,3 +6788,38 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: a 21-test e2e run failed the guard on one `.org.chromium.Chromium.XXXXXX` folder, and the full db + api-db run (238 files, 2,711 tests passing) on three, all left by headless Chromium itself at exit (Playwright specs; db tests that render PDFs); no test creates them and none can remove them. Removing the run folder still keeps them off the shared disk.
 - Alternatives: a retry/settle wait before listing (rejected: Chromium leaves them after it has exited, so waiting does not help); failing on them (rejected: fails clean specs at random).
 - ADR: none · Status: accepted
+
+### DL-1465 — The worker image ships Alpine's Chromium through the static apk (T-0119)
+- Date: 2026-12-08 · By: claude · Task: T-0119 · Category: security
+- Decision: the `worker` target installs `chromium` and `font-liberation` with the static apk (backup-stage pattern), removes apk again, fails the build if apk or the OS OpenSSL remains, links the binary as `/usr/local/bin/lf-chromium` (`LF_CHROMIUM_EXECUTABLE_PATH`) and renders a real PDF as the `node` user at build time. No new shipped target; the security workflow is unchanged.
+- Why: RQ-0234 — Playwright's pinned build is glibc-only; a Debian stage would carry unfixable High CVEs into a gate with no `--only-fixed`; Alpine's package is musl-native, current, and inventoried by the SBOM so the gate scans Chromium itself.
+- Alternatives: Debian-slim stage with the pinned Chrome for Testing (rejected: unremediable gate failures, browser invisible to the SBOM); a separate pdf-worker image (kept as the fallback if CI shows chromium needs the OS OpenSSL or its scan cannot be remediated).
+- ADR: ADR-0136 · Status: proposed (accepted after the independent security review and a green worker scan, DL-0691)
+
+### DL-1466 — Chromium runs without its sandbox, with compensating controls (T-0119)
+- Date: 2026-12-08 · By: claude · Task: T-0119 · Category: security
+- Decision: keep playwright-core's default `--no-sandbox` (chromiumSandbox false); do not add capabilities or a custom seccomp profile to the worker. Controls: escaped templates, JavaScript off, every request aborted, inline images only (ADR-0045), non-root, `cap_drop: [ALL]`, `no-new-privileges`, read-only root, default seccomp; the contract test fails if worker/scheduler gain privileges. Rendering tenant HTML would first require a separate container without secrets.
+- Why: RQ-0234 Q2 — the sandbox needs user namespaces, which the hardened service denies; widening the whole worker for it costs more than it protects for content with no active parts.
+- Alternatives: `chromiumSandbox: true` with CAP_SYS_ADMIN or an unconfined/custom seccomp profile (rejected: wider attack surface for every job in the worker).
+- ADR: ADR-0136 · Status: proposed (as DL-1465)
+
+### DL-1467 — Posted invoice PDFs are stored once in app.document_rendition (T-0119)
+- Date: 2026-12-08 · By: claude · Task: T-0119 · Category: architecture
+- Decision: new append-only, tenant-owned table `app.document_rendition` (migration 0103 locally; lead renumbers to 0107 at merge) mirroring `app.document_attachment`, with `UNIQUE (tenant_id, company_id, document_type, document_id)`; `document_type` checked by format so further document types need no DROP CONSTRAINT; code accepts `customer_invoice` only. The PDF may print the designated remittance account; the row's metadata never does (ADR-0079 control 4).
+- Why: `document_attachment`'s owner_type CHECK cannot be widened without DROP CONSTRAINT (forbidden); bytea is the existing self-hosted storage (no object store in compose).
+- Alternatives: widen document_attachment (rejected: forward-only rule); object storage (rejected: not in the self-hosted stack).
+- ADR: ADR-0136 · Status: accepted
+
+### DL-1468 — The PDF job is an outbox handler on ar.invoice.posted (T-0119)
+- Date: 2026-12-08 · By: claude · Task: T-0119 · Category: architecture
+- Decision: `documents.invoice_pdf` is an outbox handler registered before `email.invoice_posted`; its pg-boss job is the outbox delivery job (inbox row = once per event and handler; backoff 1 min → 6 h; dead letter → Sync issue with one-click retry). Chromium errors and timeouts retry; a missing/draft invoice, non-PDF output or a file over 10 MB is a `RenditionError` with `retryable: false` (Sync issue at once).
+- Why: apps/worker AGENTS.md (outbox, idempotent handlers, Sync issues); a dedicated queue would need its own dead-letter path to reach the same Sync issues inbox.
+- Alternatives: a dedicated `documents.pdf.render` queue fed by the outbox (rejected for now: duplicates retry/dead-letter plumbing; reconsider if rendering must move to a separate container).
+- ADR: ADR-0136 · Status: accepted
+
+### DL-1469 — T-0119 scope: email reuse, SMTP compose secret and PDF download carded (T-0390, T-0391)
+- Date: 2026-12-08 · By: claude · Task: T-0119 · Category: scope
+- Decision: T-0119 ships the image, the job and the store. AC-3 (SMTP settings in the compose environment) moves to T-0390 together with "the invoice email attaches the stored rendition": LF_SMTP_URL may carry credentials, so it needs a compose secret (`*_FILE`) rather than a plain variable. The authorised download and the Salesforce PDF link (RQ-0135 check 4) go to T-0391. The worker already registers invoiceEmailHandler when LF_SMTP_URL/LF_SMTP_FROM are set.
+- Why: keep the card within its estimate; the SMTP secret is an install security change of its own.
+- Alternatives: pass LF_SMTP_URL as a plain compose variable now (rejected: a credential in the environment file and `docker inspect`).
+- ADR: none · Status: accepted
