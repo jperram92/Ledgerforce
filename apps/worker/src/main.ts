@@ -12,7 +12,7 @@
 import { writeFileSync } from 'node:fs';
 import { allowPrivateMailHostsFromEnv, mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
 import { createDb, databaseUrlFromEnv } from '@ledgerforce/db';
-import { PdfRenderer } from '@ledgerforce/documents';
+import { PdfRenderer, pdfRendererOptionsFromEnv } from '@ledgerforce/documents';
 import { invoiceEmailHandler, reminderEmailHandler, SmtpSender } from '@ledgerforce/email';
 import { StripeClient } from '@ledgerforce/connector-stripe';
 import { enqueue, HandlerRegistry, ledgerOutbox, runtimeBossOptions } from '@ledgerforce/outbox';
@@ -22,6 +22,7 @@ import { PgBoss } from 'pg-boss';
 import { batchApprovedHandler, startBatchWorker } from './batch-jobs.ts';
 import { startReminderWorker } from './daily-jobs.ts';
 import { startInboxPollWorker } from './inbox-poll-jobs.ts';
+import { invoicePdfHandler } from './invoice-pdf-job.ts';
 import { startOutboxWorker } from './outbox-worker.ts';
 import { checkPgBossPins } from './pgboss-pins.ts';
 import { startSecurityNoticeWorker } from './security-notices.ts';
@@ -73,12 +74,16 @@ const registry = new HandlerRegistry();
 registry.register(batchApprovedHandler({ boss }));
 // Emails (T-0042 invoices, T-0068 reminders) need SMTP. Without LF_SMTP_URL / LF_SMTP_FROM the events
 // are delivered to no email handler and recorded as such, and the gap is logged at start.
-// Invoice PDFs are rendered with Chromium (T-0119 adds it to the worker image).
-const renderer = new PdfRenderer();
+// Invoice PDFs are rendered with Chromium: in the worker image Alpine's, named by
+// LF_CHROMIUM_EXECUTABLE_PATH (T-0119, ADR-0136); elsewhere Playwright's own browser.
+const renderer = new PdfRenderer(pdfRendererOptionsFromEnv(process.env));
 // The KMS (ADR-0018) lets invoices print the company's designated remittance account (ADR-0079).
 // Without LF_KMS_PROVIDER they say the bank details are available on request.
 const kms = await kmsFromEnv(process.env);
 if (!kms) console.warn('LF_KMS_PROVIDER not set: invoices print no remittance bank account');
+// Each posted invoice's PDF is stored once (T-0119, ADR-0136 rule 5), with or without SMTP;
+// registered before the invoice email so the stored PDF exists when email runs.
+registry.register(invoicePdfHandler({ renderer, kms }));
 // Security notices (T-0197, ADR-0092) use the same sender; without it they stay pending.
 let sender: SmtpSender | null = null;
 if (process.env['LF_SMTP_URL'] && process.env['LF_SMTP_FROM']) {
