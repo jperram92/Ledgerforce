@@ -1,0 +1,343 @@
+/**
+ * AWS SES (S3 action) + SNS primitives (T-0224, ADR-0139 rule 4, RQ-0242 F4–F6, X2): the SNS
+ * string to sign, SignatureVersion 1 and 2 with a run-time certificate, the pinned topic and
+ * certificate URL (nothing fetched for an unknown topic), CR/LF injection, the timestamp window,
+ * SubscribeURL pinning, the certificate fetcher's bounds, and the SES notification checks. Pure;
+ * certificate fetches are injected.
+ */
+import { X509Certificate } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { InboundWebhookError } from './inbound-webhook.ts';
+import {
+  parseSnsMessage,
+  sesReceipt,
+  SES_MAX_AGE_SECONDS,
+  snsCertificateFetcher,
+  snsStringToSign,
+  snsSubscribeUrl,
+  verifySnsMessage,
+  type SnsMessage,
+} from './ses-inbound.ts';
+import {
+  SES_TEST_BUCKET,
+  SES_TEST_CERT_URL,
+  SES_TEST_PREFIX,
+  SES_TEST_REGION,
+  SES_TEST_TOPIC,
+  sesReceivedMessage,
+  snsBody,
+  snsNotification,
+  snsSign,
+  snsSubscriptionConfirmation,
+  snsTestSigner,
+} from './testing/ses-sns.ts';
+
+const SIGNER = snsTestSigner();
+const OTHER_SIGNER = snsTestSigner();
+const NOW = Math.floor(Date.parse('2026-12-13T01:02:03Z') / 1000);
+const CERT = new X509Certificate(SIGNER.certificatePem);
+
+const reasonOf = async (p: Promise<unknown> | (() => unknown)): Promise<string> => {
+  try {
+    await (typeof p === 'function' ? p() : p);
+    return 'accepted';
+  } catch (e) {
+    if (e instanceof InboundWebhookError) return e.reason;
+    throw e;
+  }
+};
+
+function verifier(cert: X509Certificate = CERT) {
+  const fetched: string[] = [];
+  return {
+    fetched,
+    run: (m: Record<string, string>, now = NOW, topics: readonly string[] = [SES_TEST_TOPIC]) =>
+      reasonOf(
+        verifySnsMessage(parseSnsMessage(snsBody(m)), {
+          topicArns: topics,
+          certificate: async (url) => {
+            fetched.push(url);
+            return cert;
+          },
+          nowSeconds: now,
+        }),
+      ),
+  };
+}
+
+const message = sesReceivedMessage({
+  recipients: ['bills-abc@in.example'],
+  objectKey: `${SES_TEST_PREFIX}m-1`,
+});
+
+describe('SNS string to sign (RQ-0242 F4, S5)', () => {
+  it('Notification: Message, MessageId, Subject only if present, Timestamp, TopicArn, Type', () => {
+    const m = {
+      Type: 'Notification',
+      MessageId: 'id-1',
+      TopicArn: 'arn:t',
+      Message: 'hello',
+      Timestamp: '2026-12-13T01:02:03.000Z',
+    } as SnsMessage;
+    expect(snsStringToSign(m)).toBe(
+      'Message\nhello\nMessageId\nid-1\nTimestamp\n2026-12-13T01:02:03.000Z\nTopicArn\narn:t\nType\nNotification\n',
+    );
+    expect(snsStringToSign({ ...m, Subject: 'S' })).toBe(
+      'Message\nhello\nMessageId\nid-1\nSubject\nS\nTimestamp\n2026-12-13T01:02:03.000Z\nTopicArn\narn:t\nType\nNotification\n',
+    );
+  });
+
+  it('SubscriptionConfirmation: Message, MessageId, SubscribeURL, Timestamp, Token, TopicArn, Type', () => {
+    const m = {
+      Type: 'SubscriptionConfirmation',
+      MessageId: 'id-2',
+      TopicArn: 'arn:t',
+      Message: 'm',
+      Timestamp: 't',
+      Token: 'tok',
+      SubscribeURL: 'u',
+    } as SnsMessage;
+    expect(snsStringToSign(m)).toBe(
+      'Message\nm\nMessageId\nid-2\nSubscribeURL\nu\nTimestamp\nt\nToken\ntok\nTopicArn\narn:t\nType\nSubscriptionConfirmation\n',
+    );
+  });
+});
+
+describe('parseSnsMessage', () => {
+  it('refuses non-JSON, non-objects, non-string fields, unknown types and a type-header mismatch', async () => {
+    const bad = (b: string, h?: string) => reasonOf(() => parseSnsMessage(Buffer.from(b), h));
+    expect(await bad('nope')).toBe('malformed_payload');
+    expect(await bad('[]')).toBe('malformed_payload');
+    expect(await bad(JSON.stringify({ Type: 'Notification', Message: 7 }))).toBe(
+      'malformed_payload',
+    );
+    expect(await bad(JSON.stringify({ Type: 'Other' }))).toBe('malformed_payload');
+    const ok = snsBody(snsNotification(SIGNER, message, { timestampSeconds: NOW }));
+    expect(await reasonOf(() => parseSnsMessage(ok, 'Notification'))).toBe('accepted');
+    expect(await reasonOf(() => parseSnsMessage(ok, 'SubscriptionConfirmation'))).toBe(
+      'malformed_payload',
+    );
+  });
+});
+
+describe('verifySnsMessage (ADR-0139 rule 4)', () => {
+  it('SignatureVersion 2 and 1 verify with the certificate from the pinned URL', async () => {
+    for (const version of ['1', '2'] as const) {
+      const v = verifier();
+      expect(
+        await v.run(snsNotification(SIGNER, message, { timestampSeconds: NOW, version })),
+      ).toBe('accepted');
+      expect(v.fetched).toEqual([SES_TEST_CERT_URL]);
+    }
+    const sub = verifier();
+    expect(await sub.run(snsSubscriptionConfirmation(SIGNER, { timestampSeconds: NOW }))).toBe(
+      'accepted',
+    );
+    expect(
+      await verifier().run(
+        snsNotification(SIGNER, message, { timestampSeconds: NOW, subject: 'Amazon SES' }),
+      ),
+    ).toBe('accepted');
+  });
+
+  it('a changed field, another key or a malformed signature is bad_signature', async () => {
+    const m = snsNotification(SIGNER, message, { timestampSeconds: NOW });
+    const v = verifier();
+    expect(await v.run({ ...m, Message: message.replace('m-1', 'm-2') })).toBe('bad_signature');
+    expect(await v.run({ ...m, MessageId: 'other' })).toBe('bad_signature');
+    expect(await v.run({ ...m, Subject: 'added' })).toBe('bad_signature');
+    expect(await v.run({ ...m, Signature: 'not base64 !' })).toBe('bad_signature');
+    expect(await v.run({ ...m, SignatureVersion: '3' })).toBe('bad_signature');
+    expect(await v.run({ ...m, SignatureVersion: '1' })).toBe('bad_signature');
+    expect(await v.run(snsNotification(OTHER_SIGNER, message, { timestampSeconds: NOW }))).toBe(
+      'bad_signature',
+    );
+  });
+
+  it('an unknown topic is refused before any certificate is fetched', async () => {
+    const v = verifier();
+    const other = SES_TEST_TOPIC.replace('lf-bills-inbound', 'someone-else');
+    expect(
+      await v.run(snsNotification(SIGNER, message, { timestampSeconds: NOW, topicArn: other })),
+    ).toBe('bad_signature');
+    expect(v.fetched).toEqual([]);
+  });
+
+  it('a certificate URL off sns.<topic region>.amazonaws.com is refused, nothing fetched', async () => {
+    const good = new URL(SES_TEST_CERT_URL);
+    const path = good.pathname;
+    for (const url of [
+      `https://sns.us-east-1.amazonaws.com${path}`,
+      `https://sns.${SES_TEST_REGION}.amazonaws.com.evil.example${path}`,
+      `https://evil.example/sns.${SES_TEST_REGION}.amazonaws.com${path}`,
+      `http://sns.${SES_TEST_REGION}.amazonaws.com${path}`,
+      `https://sns.${SES_TEST_REGION}.amazonaws.com:8443${path}`,
+      `https://user@sns.${SES_TEST_REGION}.amazonaws.com${path}`,
+      `https://sns.${SES_TEST_REGION}.amazonaws.com${path}?x=1`,
+      `https://sns.${SES_TEST_REGION}.amazonaws.com${path}#f`,
+      `https://sns.${SES_TEST_REGION}.amazonaws.com/other.pem`,
+      `https://sns.${SES_TEST_REGION}.amazonaws.com/a/../SimpleNotificationService-0123.pem`,
+      `https://s3.${SES_TEST_REGION}.amazonaws.com${path}`,
+      'not a url',
+    ]) {
+      const v = verifier();
+      expect(
+        await v.run(snsNotification(SIGNER, message, { timestampSeconds: NOW, certUrl: url })),
+        url,
+      ).toBe('bad_signature');
+      expect(v.fetched, url).toEqual([]);
+    }
+  });
+
+  it('CR or LF inside a signed value other than Message/Subject is refused', async () => {
+    const m = snsSign(SIGNER, {
+      Type: 'Notification',
+      MessageId: 'id\nTimestamp',
+      TopicArn: SES_TEST_TOPIC,
+      Message: message,
+      Timestamp: new Date(NOW * 1000).toISOString(),
+    });
+    expect(await verifier().run(m)).toBe('bad_signature');
+  });
+
+  it('a certificate outside its validity or without an RSA key is refused', async () => {
+    const expired = snsTestSigner(
+      new Date('2020-01-01T00:00:00Z'),
+      new Date('2021-01-01T00:00:00Z'),
+    );
+    const m = snsNotification(expired, message, { timestampSeconds: NOW });
+    expect(await verifier(new X509Certificate(expired.certificatePem)).run(m)).toBe(
+      'bad_signature',
+    );
+  });
+
+  it('Timestamp older than the SNS retry window or ahead of the clock is stale_timestamp', async () => {
+    const at = (t: number) =>
+      verifier().run(snsNotification(SIGNER, message, { timestampSeconds: t }));
+    expect(await at(NOW - SES_MAX_AGE_SECONDS)).toBe('accepted');
+    expect(await at(NOW - SES_MAX_AGE_SECONDS - 1)).toBe('stale_timestamp');
+    expect(await at(NOW + 300)).toBe('accepted');
+    expect(await at(NOW + 301)).toBe('stale_timestamp');
+    // A forgery is bad_signature whatever its age.
+    const old = snsNotification(SIGNER, message, { timestampSeconds: NOW - 99_999 });
+    expect(await verifier().run({ ...old, MessageId: 'x' })).toBe('bad_signature');
+  });
+});
+
+describe('SubscribeURL pinning (ADR-0139 rule 4)', () => {
+  it('only the ConfirmSubscription URL of the same region and topic is followed', async () => {
+    const ok = parseSnsMessage(
+      snsBody(snsSubscriptionConfirmation(SIGNER, { timestampSeconds: NOW })),
+    );
+    expect(snsSubscribeUrl(ok)).toMatch(
+      new RegExp(
+        `^https://sns\\.${SES_TEST_REGION}\\.amazonaws\\.com/\\?Action=ConfirmSubscription&`,
+      ),
+    );
+    const topic = encodeURIComponent(SES_TEST_TOPIC);
+    for (const url of [
+      `https://evil.example/?Action=ConfirmSubscription&TopicArn=${topic}&Token=t`,
+      `https://sns.us-east-1.amazonaws.com/?Action=ConfirmSubscription&TopicArn=${topic}&Token=t`,
+      `https://sns.${SES_TEST_REGION}.amazonaws.com/?Action=Unsubscribe&TopicArn=${topic}&Token=t`,
+      `https://sns.${SES_TEST_REGION}.amazonaws.com/?Action=ConfirmSubscription&TopicArn=${encodeURIComponent(SES_TEST_TOPIC + 'x')}&Token=t`,
+      `https://sns.${SES_TEST_REGION}.amazonaws.com/path?Action=ConfirmSubscription&TopicArn=${topic}&Token=t`,
+      `http://sns.${SES_TEST_REGION}.amazonaws.com/?Action=ConfirmSubscription&TopicArn=${topic}&Token=t`,
+    ]) {
+      const m = parseSnsMessage(
+        snsBody(snsSubscriptionConfirmation(SIGNER, { timestampSeconds: NOW, subscribeUrl: url })),
+      );
+      expect(await reasonOf(() => snsSubscribeUrl(m)), url).toBe('bad_signature');
+    }
+  });
+});
+
+describe('certificate fetcher', () => {
+  const pemResponse = () => new Response(SIGNER.certificatePem, { status: 200 });
+
+  it('fetches once per URL (cached) and parses the certificate', async () => {
+    let calls = 0;
+    const get = snsCertificateFetcher({
+      fetchFn: (async () => {
+        calls += 1;
+        return pemResponse();
+      }) as typeof fetch,
+    });
+    const a = await get(SES_TEST_CERT_URL);
+    const b = await get(SES_TEST_CERT_URL);
+    expect(a.fingerprint256).toBe(CERT.fingerprint256);
+    expect(b).toBe(a);
+    expect(calls).toBe(1);
+  });
+
+  it('a non-200, an oversize body, junk or a network failure is upstream_unavailable / bad_signature', async () => {
+    const fetcher = (r: () => Response) =>
+      snsCertificateFetcher({ fetchFn: (async () => r()) as typeof fetch });
+    expect(
+      await reasonOf(fetcher(() => new Response('x', { status: 404 }))(SES_TEST_CERT_URL)),
+    ).toBe('upstream_unavailable');
+    expect(await reasonOf(fetcher(() => new Response('x'.repeat(70_000)))(SES_TEST_CERT_URL))).toBe(
+      'upstream_unavailable',
+    );
+    expect(
+      await reasonOf(fetcher(() => new Response('not a certificate'))(SES_TEST_CERT_URL)),
+    ).toBe('bad_signature');
+    const down = snsCertificateFetcher({
+      fetchFn: (async () => {
+        throw new TypeError('fetch failed');
+      }) as typeof fetch,
+    });
+    expect(await reasonOf(down(SES_TEST_CERT_URL))).toBe('upstream_unavailable');
+  });
+});
+
+describe('sesReceipt (ADR-0139 rule 4)', () => {
+  const opts = { topicArn: SES_TEST_TOPIC, bucket: SES_TEST_BUCKET, prefix: SES_TEST_PREFIX };
+  const run = (msg: string) => reasonOf(() => sesReceipt(msg, opts));
+
+  it('reads the bucket, key and recipients of a Received S3 notification', () => {
+    expect(sesReceipt(message, opts)).toEqual({
+      kind: 'received',
+      bucket: SES_TEST_BUCKET,
+      key: `${SES_TEST_PREFIX}m-1`,
+      recipients: ['bills-abc@in.example'],
+    });
+  });
+
+  it('the SES setup notification is ignored', () => {
+    expect(
+      sesReceipt(JSON.stringify({ notificationType: 'AMAZON_SES_SETUP_NOTIFICATION' }), opts),
+    ).toEqual({ kind: 'ignored' });
+  });
+
+  it('another action, topic, bucket or prefix, or an unsafe key, is misconfigured_route', async () => {
+    const parsed = JSON.parse(message) as { receipt: { action: Record<string, string> } };
+    const withAction = (a: Record<string, string>) =>
+      JSON.stringify({
+        ...parsed,
+        receipt: { ...parsed.receipt, action: { ...parsed.receipt.action, ...a } },
+      });
+    expect(await run(withAction({ type: 'SNS' }))).toBe('misconfigured_route');
+    expect(await run(withAction({ topicArn: `${SES_TEST_TOPIC}x` }))).toBe('misconfigured_route');
+    expect(await run(withAction({ bucketName: 'other-bucket' }))).toBe('misconfigured_route');
+    expect(await run(withAction({ objectKey: 'elsewhere/m-1' }))).toBe('misconfigured_route');
+    expect(await run(withAction({ objectKey: `${SES_TEST_PREFIX}../x` }))).toBe(
+      'misconfigured_route',
+    );
+    expect(await run(withAction({ objectKey: `${SES_TEST_PREFIX}${'a'.repeat(1100)}` }))).toBe(
+      'misconfigured_route',
+    );
+    expect(await run(JSON.stringify({ notificationType: 'Bounce' }))).toBe('misconfigured_route');
+  });
+
+  it('a Message that is not JSON, or recipients that are not 1–50 strings, is malformed_payload', async () => {
+    expect(await run('nope')).toBe('malformed_payload');
+    const parsed = JSON.parse(message) as { receipt: Record<string, unknown> };
+    const withRecipients = (r: unknown) =>
+      JSON.stringify({ ...parsed, receipt: { ...parsed.receipt, recipients: r } });
+    expect(await run(withRecipients([]))).toBe('malformed_payload');
+    expect(await run(withRecipients([7]))).toBe('malformed_payload');
+    expect(await run(withRecipients(Array.from({ length: 51 }, (_, i) => `a${i}@b.c`)))).toBe(
+      'malformed_payload',
+    );
+  });
+});

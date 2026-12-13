@@ -161,7 +161,30 @@ services:
       LF_INBOUND_FIRST_BYTE_TIMEOUT_MS: ${LF_INBOUND_FIRST_BYTE_TIMEOUT_MS:-}
       LF_INBOUND_MIN_BYTES_PER_SECOND: ${LF_INBOUND_MIN_BYTES_PER_SECOND:-}
       LF_INBOUND_MIN_RATE_GRACE_MS: ${LF_INBOUND_MIN_RATE_GRACE_MS:-}
-    secrets: [lf_app_password, oidc_client_secret]
+      # Bills-inbox providers (T-0356, ADR-0139, Docs/ops/install.md). Each key is an optional file
+      # secret below: with nothing set it is the tracked empty secrets/none and the route answers
+      # 503. Enable a provider by writing its key into a file under infra/compose/secrets/ and
+      # naming it in ledgerforce.env (LF_<NAME>_SECRET), together with LF_INBOUND_EMAIL_DOMAIN.
+      LF_MAILGUN_SIGNING_KEY_FILE: /run/secrets/mailgun_signing_key
+      LF_SENDGRID_INBOUND_PUBLIC_KEY_FILE: /run/secrets/sendgrid_inbound_public_key
+      LF_POSTMARK_INBOUND_CREDENTIALS_FILE: /run/secrets/postmark_inbound_credentials
+      LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY_FILE: /run/secrets/ses_inbound_aws_secret_access_key
+      LF_INBOUND_EMAIL_DOMAIN: ${LF_INBOUND_EMAIL_DOMAIN:-}
+      LF_POSTMARK_INBOUND_ALLOWED_IPS: ${LF_POSTMARK_INBOUND_ALLOWED_IPS:-}
+      LF_SES_INBOUND_TOPIC_ARNS: ${LF_SES_INBOUND_TOPIC_ARNS:-}
+      LF_SES_INBOUND_S3_BUCKET: ${LF_SES_INBOUND_S3_BUCKET:-}
+      LF_SES_INBOUND_S3_PREFIX: ${LF_SES_INBOUND_S3_PREFIX:-}
+      LF_SES_INBOUND_S3_REGION: ${LF_SES_INBOUND_S3_REGION:-}
+      LF_SES_INBOUND_AWS_ACCESS_KEY_ID: ${LF_SES_INBOUND_AWS_ACCESS_KEY_ID:-}
+    secrets:
+      [
+        lf_app_password,
+        oidc_client_secret,
+        mailgun_signing_key,
+        sendgrid_inbound_public_key,
+        postmark_inbound_credentials,
+        ses_inbound_aws_secret_access_key,
+      ]
     depends_on:
       setup: { condition: service_completed_successfully }
     healthcheck:
@@ -299,6 +322,15 @@ secrets:
   oidc_client_secret: { file: ./secrets/oidc_client_secret }
   keycloak_admin_client_secret: { file: ./secrets/keycloak_admin_client_secret }
   backup_keyring: { file: ./secrets/backup_keyring }
+  # Optional bills-inbox provider keys, api only (T-0356, ADR-0139 rule 8). A missing secret file
+  # would stop `docker compose up`, so each defaults to the tracked empty secrets/none (= provider
+  # off); set LF_<NAME>_SECRET in ledgerforce.env to the file that holds the key.
+  mailgun_signing_key: { file: '${LF_MAILGUN_SIGNING_KEY_SECRET:-./secrets/none}' }
+  sendgrid_inbound_public_key: { file: '${LF_SENDGRID_INBOUND_PUBLIC_KEY_SECRET:-./secrets/none}' }
+  postmark_inbound_credentials:
+    { file: '${LF_POSTMARK_INBOUND_CREDENTIALS_SECRET:-./secrets/none}' }
+  ses_inbound_aws_secret_access_key:
+    { file: '${LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY_SECRET:-./secrets/none}' }
 
 networks:
   # Only postgres and backup (ADR-0106). Change LF_BACKUP_SUBNET if it collides with a local network.

@@ -1,0 +1,11 @@
+MUTATION [packages/modules/ap/src/postmark-inbound.ts] '  checkPostmarkAuthorization(req.authorization, opts.credentials);' -> '': ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  5 failed | 5 passed (10)
+MUTATION [packages/modules/ap/src/postmark-inbound.ts] 'deliverOnce(db, targets, 'postmark', postmarkReplayKey(p.messageId), p.raw)' -> 'deliverOnce(db, targets, 'postmark', postmarkReplayKey(randomUUID()), p.raw)': ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  4 failed | 6 passed (10)
+MUTATION [packages/modules/ap/src/ses-inbound.ts] '    a['bucketName'] !== o.bucket ||' -> '': ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 10 passed (11)
+MUTATION [packages/modules/ap/src/ses-inbound.ts] '  const targets = await routeRecipients(db, r.recipients, opts.inboundDomain);
+  // Fetched' -> '  const raw0 = await opts.fetchObject(r.bucket, r.key); void raw0;
+  const targets = await routeRecipients(db, r.recipients, opts.inboundDomain);
+  // Fetched': ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 9 passed (11)

@@ -36,8 +36,9 @@ export type Hit = { allowed: true } | { allowed: false; retryAfterSeconds: numbe
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 const AUTH = /^\/(?:t\/[^/]+\/auth\/login|auth\/(?:callback|step-up))$/;
 const WEBHOOK = /^\/webhooks(?:\/|$)/;
-// Mailgun (ADR-0099) and SendGrid Inbound Parse (ADR-0126) share the inbound_email class.
-const INBOUND_EMAIL = /^\/webhooks\/(?:mailgun|sendgrid)(?:\/|$)/;
+// Mailgun (ADR-0099), SendGrid Inbound Parse (ADR-0126), Postmark and SES (ADR-0139) share the
+// inbound_email class.
+const INBOUND_EMAIL = /^\/webhooks\/(?:mailgun|sendgrid|postmark|ses)(?:\/|$)/;
 
 /**
  * The class a request counts against, or null when it is not limited. The path is normalised the

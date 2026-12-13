@@ -33,7 +33,13 @@ export type InboundRefusalReason =
   | 'misconfigured_route'
   | 'unknown_recipient'
   | 'replayed'
-  | 'message_refused';
+  | 'message_refused'
+  // Postmark and SES (T-0224, ADR-0139 rule 6).
+  | 'missing_credentials'
+  | 'bad_credentials'
+  | 'forbidden_source'
+  | 'malformed_payload'
+  | 'upstream_unavailable';
 
 const STATUS: Record<InboundRefusalReason, number> = {
   not_configured: 503,
@@ -47,6 +53,12 @@ const STATUS: Record<InboundRefusalReason, number> = {
   unknown_recipient: 406,
   replayed: 406,
   message_refused: 406,
+  missing_credentials: 401,
+  bad_credentials: 401,
+  forbidden_source: 403,
+  malformed_payload: 400,
+  // A provider dependency (S3, the SNS certificate) failed: SNS retries 5xx (RQ-0242 F6).
+  upstream_unavailable: 502,
 };
 
 export class InboundWebhookError extends Error {

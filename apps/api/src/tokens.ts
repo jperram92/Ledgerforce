@@ -20,6 +20,10 @@ export const STRIPE_REFUNDS = Symbol('STRIPE_REFUNDS');
 export const MAILGUN_INBOUND = Symbol('MAILGUN_INBOUND');
 /** SendGrid Inbound Parse (ADR-0126); null makes POST /webhooks/sendgrid/inbound answer 503. */
 export const SENDGRID_INBOUND = Symbol('SENDGRID_INBOUND');
+/** Postmark inbound (ADR-0139); null makes POST /webhooks/postmark/inbound answer 503. */
+export const POSTMARK_INBOUND = Symbol('POSTMARK_INBOUND');
+/** SES via S3 + SNS (ADR-0139); null makes POST /webhooks/ses/inbound answer 503. */
+export const SES_INBOUND = Symbol('SES_INBOUND');
 /** Bills mailbox OAuth (ADR-0105): install client configuration; null makes the connect routes answer 503. */
 export const MAILBOX_OAUTH = Symbol('MAILBOX_OAUTH');
 /** Bills mailbox connection options (ADR-0111 rule 2): install switch and test hooks; may be null. */
