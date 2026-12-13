@@ -6829,3 +6829,17 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: keep the card within its estimate; the SMTP secret is an install security change of its own.
 - Alternatives: pass LF_SMTP_URL as a plain compose variable now (rejected: a credential in the environment file and `docker inspect`).
 - ADR: none · Status: accepted
+
+### DL-1474 — Chromium leaves the worker image again; PDF rendering waits for a separate image (owner decision)
+- Date: 2026-12-13 · By: claude · Task: T-0392 · Category: security
+- Decision: The CI image scan of the worker on d348170 failed: Alpine's chromium brings ffmpeg, sqlite-libs and cups-libs with many High CVEs that have no fix, and the gate has no exception. The product owner chose to revert (2026-12-13): T-0392 restores the worker image without Chromium and keeps the PDF job and app.document_rendition with the handler registered only when a renderer is configured; T-0393 researches a separate, locked-down PDF image under a new ADR, and adding it to the scan workflow needs the owner's OK. ADR-0136 is superseded in part (Chromium in the worker image).
+- Why: the worker image must pass the scan; the fallback was foreseen in RQ-0234.
+- Alternatives: a separate PDF image now (deferred to T-0393); leave the scan red (rejected by the owner).
+- ADR: ADR-0136 · Status: accepted
+
+### DL-1475 — Four builds lost to a container change are restarted; builders push every checkpoint
+- Date: 2026-12-13 · By: claude · Task: — · Category: process
+- Decision: The session moved to a new container; unpushed work for T-0182, T-0130, T-0224/T-0356 and T-0293 was lost. The owner chose to restart all four (2026-12-13). From now on every builder pushes its feature branch after each checkpoint commit.
+- Why: the repository (remote) is the only memory.
+- Alternatives: none.
+- ADR: none · Status: accepted
