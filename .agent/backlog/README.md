@@ -279,7 +279,7 @@ graph LR
 | [T-0227](T-0227.md) | Ops - least-privilege lf_backup role for the nightly backup (replace the superuser) | MVP | todo | T-0143 |
 | [T-0228](T-0228.md) | Ops - point-in-time recovery (WAL archiving) for the hosted RPO 15 min and optional self-host PITR | Phase 1 | todo | T-0143 |
 | [T-0223](T-0223.md) | Bills inbox transport: SendGrid Inbound Parse (signed security policy, send_raw) | MVP | verifying | T-0215 |
-| [T-0224](T-0224.md) | Bills inbox transport: Postmark inbound (Basic credentials) and AWS SES via S3 + SNS | MVP | in_progress | T-0215 |
+| [T-0224](T-0224.md) | Bills inbox transport: Postmark inbound (Basic credentials) and AWS SES via S3 + SNS | MVP | verifying | T-0215 |
 | [T-0128](T-0128.md) | Restore the unit-coverage gate after the Line A integration | MVP | verifying | — | — | 0 |
 | [T-0129](T-0129.md) | Per-party overdue-reminder pause (audited); daily job split to T-0147 | MVP | review | T-0068 | UC-04 | 0 |
 | [T-0130](T-0130.md) | Stripe payouts: fetch from the API, payout.paid webhook, bank line match | MVP | todo | T-0075, T-0060 | UC-03, UC-08 | 0 |
@@ -374,7 +374,7 @@ graph LR
 | [T-0244](T-0244.md) | Backup role hardening: detect missing lf_backup on upgrade, large-object refusal, pg_hba script robustness, /32 rule | MVP | verifying | T-0227 | — | 3 |
 | [T-0247](T-0247.md) | Restore-drill db test: intermittent unhandled 57P01 (terminating connection due to administrator command) after the run | MVP | todo | T-0143 | — | 1 |
 | [T-0235](T-0235.md) | Bills inbox webhook: upload limits configurable from the environment (compose + config.ts) | MVP | verifying | T-0230 | UC-05 | 0 |
-| [T-0356](T-0356.md) | Compose install: pass the bills-inbox webhook keys (as secrets) and inbound domain to the api | MVP | in_progress | T-0235 | UC-05 | 0 |
+| [T-0356](T-0356.md) | Compose install: pass the bills-inbox webhook keys (as secrets) and inbound domain to the api | MVP | verifying | T-0235 | UC-05 | 0 |
 | [T-0241](T-0241.md) | AP: cancel an unreleased payment batch so its bills and refunds can be re-batched or cancelled | MVP | verifying | T-0207 | UC-06, UC-11 | 1 |
 | [T-0230](T-0230.md) | Bills inbox webhook: slow-upload protection (per-client in-flight cap, minimum transfer rate, first-byte timeout) | MVP | todo | T-0215 | UC-05 | 0 |
 | [T-0231](T-0231.md) | Single-supply receipt reversal and its BAS label, cash-basis final invoice (GP-022), nothing-attributed final invoice decision and final-invoice delivery event | MVP | verifying | T-0217 | UC-04 | 0 |
