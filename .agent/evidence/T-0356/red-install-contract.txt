@@ -1,0 +1,7 @@
+     × SS-PLAT-86 each secret reaches only the services that need it 21ms
+     × SS-PLAT-371 the bills-inbox provider keys reach the api as optional file secrets; the inbound domain and provider settings reach the api only, empty by default [T-0356] 1ms
+     × SS-PLAT-371 with nothing enabled the placeholder is a tracked empty file, so compose starts as before (no missing secret file) [T-0356] 1ms
+     × SS-PLAT-371 the env example and the runbook show how to enable each provider [T-0356] 3ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  4 failed | 36 passed (40)
