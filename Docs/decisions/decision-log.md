@@ -6969,3 +6969,17 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: keep the card within its estimate; vendor pages were unreachable (RQ-0242 network note).
 - Alternatives: build the worker fetch now (rejected: new job type and secret placement for a durability gain SNS retries mostly cover).
 - ADR: ADR-0139 · Status: accepted
+
+### DL-1518 — T-0293 accounting review 1: pass with majors; fixes carded as T-0414
+- Date: 2026-12-13 · By: claude · Task: T-0293 · Category: accounting
+- Decision: Record the independent accounting review (PASS WITH MAJORS, no blockers). Note contents, the $75 test on GST, gapless idempotent numbering and RLS are confirmed. M1 (BAS totals still include flagged decreases), M2 (future-dated notes clear the flag) and M3 (no supplier ABN) go to T-0414; the deferral question stays with T-0407. Primary law was not readable (sites refused), so findings rest on ATO and Determination extracts.
+- Why: DL-0263 conditions for delegated accounting decisions.
+- Alternatives: Block the merge — rejected: nothing posts differently and the flag is advisory; fixes precede production.
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1519 — Card the Mailgun inbound db timing flake as T-0415
+- Date: 2026-12-13 · By: claude · Task: T-0224 · Category: process
+- Decision: Card the intermittent gate 2b failure rather than retrying it away.
+- Why: directive 3: no hidden flakes.
+- Alternatives: none.
+- ADR: — · Status: accepted
