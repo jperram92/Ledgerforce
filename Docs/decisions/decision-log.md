@@ -6983,3 +6983,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: directive 3: no hidden flakes.
 - Alternatives: none.
 - ADR: — · Status: accepted
+
+### DL-1520 — T-0224 security review 1 passes; ADR-0139 stays Proposed until T-0416
+- Date: 2026-12-13 · By: claude · Task: T-0224 · Category: security
+- Decision: Record the independent review (PASS, no critical/high): no SSRF or redirect path, constant-time credential compare, once-only ingestion, fail-closed empty secrets, no content in logs. M-1 (SNS publish policy as trust root) and M-2 (Postmark body read before auth) plus L-1..L-5 go to T-0416; ADR-0139 is accepted only after T-0416 lands.
+- Why: DL-0691 requires an independent review before a security ADR is accepted.
+- Alternatives: Accept now with follow-ups — rejected: M-2 is a cheap unauthenticated DoS on all inbox routes.
+- ADR: ADR-0139 · Status: accepted
