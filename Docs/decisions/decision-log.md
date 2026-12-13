@@ -6843,3 +6843,17 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the repository (remote) is the only memory.
 - Alternatives: none.
 - ADR: none · Status: accepted
+
+### DL-1480 — T-0182 proves the setup journey against one stateful route fake; the real-stack run is T-0400
+- Date: 2026-12-13 · By: claude · Task: T-0182 · Category: testing
+- Decision: AC-1 is proven by `tests/e2e/web/setup-journey.spec.ts`: the Owner of a fresh AU company enters every setting on its own screen and completes all ten steps (1440 and 390, axe on every page). The API is one stateful `page.route` fake: every write the screens send changes its company, and GET /setup/wizard derives each step's missing list from that state with the wording of wizard-validators.ts and status/lock as `wizardOf` does; the chart and posting profiles are the real AU template file, the tax codes the AU_TAX_CODES catalogue. Running the same journey against `createApi` and a migrated PostgreSQL is carded as T-0400 (RQ-0240 F1).
+- Why: no Playwright harness starts the API or a database (RQ-0240 S3-S5); building one is larger than the card. The round brief asked for the existing faking pattern. The API half is already proven against PostgreSQL (SS-PLAT-118..121).
+- Alternatives: build the real-stack harness here (rejected: scope, T-0400); keep per-screen specs only (rejected: they never share state, so no spec showed the screens produce what the validators read).
+- ADR: none · Status: accepted
+
+### DL-1481 — Chart of accounts and Salesforce sync issues lead back to the setup steps while setup is open
+- Date: 2026-12-13 · By: claude · Task: T-0182 · Category: ui
+- Decision: A shared `SetupBackLink` shows "Back to the setup steps" on the two everyday screens the wizard links to (step 2 Chart of accounts, step 6 Salesforce sync issues) while the company's setup is not complete; it reads the wizard with the wizard screen's own query key (so a visit from the wizard costs no new request), only for people with settings.read, and shows nothing while loading, on error or once setup is complete. The setup screens keep their permanent back links.
+- Why: the journey found no way back from those two screens (RQ-0240 F4); a permanent link on everyday screens would be noise after setup (comparable checklists stop prompting once finished, RQ-0240 S9).
+- Alternatives: a permanent link (rejected: noise); a `?from=setup` search parameter (rejected: lost on reload and needs typed search on two routes); browser Back only (rejected: not discoverable, fails after a reload).
+- ADR: none · Status: accepted

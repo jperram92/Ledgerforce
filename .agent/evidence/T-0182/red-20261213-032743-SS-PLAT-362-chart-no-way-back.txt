@@ -1,0 +1,25 @@
+Running 1 test using 1 worker
+[1/1] [chromium] › tests/e2e/web/setup-journey.spec.ts:911:3 › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]
+  1) [chromium] › tests/e2e/web/setup-journey.spec.ts:911:3 › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182] 
+    Test timeout of 240000ms exceeded.
+    Error: locator.click: Test timeout of 240000ms exceeded.
+    Call log:
+      - waiting for getByRole('link', { name: /^Back to (Set up your company|the setup steps)$/ })
+      891 | /** From any settings screen back to the wizard, by its link or, if it has none, by the menu. */
+      892 | async function backToWizard(page: Page) {
+    > 893 |   await page.getByRole('link', { name: /^Back to (Set up your company|the setup steps)$/ }).click();
+          |                                                                                             ^
+      894 |   await expect(page).toHaveURL(/\/settings\/setup$/);
+      895 |   await expect(page.getByRole('heading', { level: 1, name: 'Set up your company' })).toBeVisible();
+      896 | }
+        at backToWizard (/home/user/Ledgerforce/.claude/worktrees/agent-acb4452f29c035e2d/tests/e2e/web/setup-journey.spec.ts:893:93)
+        at /home/user/Ledgerforce/.claude/worktrees/agent-acb4452f29c035e2d/tests/e2e/web/setup-journey.spec.ts:960:11
+    attachment #1: SS-PLAT-360-wizard-fresh-company-1440 (image/png) ───────────────────────────────
+    test-results/web-setup-journey-SS-PLAT--cd674-ttings-screens-1440-T-0182--chromium/attachments/SS-PLAT-360-wizard-fresh-company-1440-639440e9f98d2662dc11257c6239ff88f3881da4.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+    attachment #2: SS-PLAT-360-step-1-company-details-1440 (image/png) ─────────────────────────────
+    test-results/web-setup-journey-SS-PLAT--cd674-ttings-screens-1440-T-0182--chromium/attachments/SS-PLAT-360-step-1-company-details-1440-2836922373a519b61b44586e19029edd23a2b363.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+    attachment #3: SS-PLAT-360-step-2-chart-of-accounts-1440 (image/png) ───────────────────────────
+    test-results/web-setup-journey-SS-PLAT--cd674-ttings-screens-1440-T-0182--chromium/attachments/SS-PLAT-360-step-2-chart-of-accounts-1440-a5f5efd8602a6882d45e08dcbc355ee502362d97.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
