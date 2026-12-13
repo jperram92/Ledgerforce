@@ -6800,14 +6800,14 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Decision: the `worker` target installs `chromium` and `font-liberation` with the static apk (backup-stage pattern), removes apk again, fails the build if apk or the OS OpenSSL remains, links the binary as `/usr/local/bin/lf-chromium` (`LF_CHROMIUM_EXECUTABLE_PATH`) and renders a real PDF as the `node` user at build time. No new shipped target; the security workflow is unchanged.
 - Why: RQ-0234 — Playwright's pinned build is glibc-only; a Debian stage would carry unfixable High CVEs into a gate with no `--only-fixed`; Alpine's package is musl-native, current, and inventoried by the SBOM so the gate scans Chromium itself.
 - Alternatives: Debian-slim stage with the pinned Chrome for Testing (rejected: unremediable gate failures, browser invisible to the SBOM); a separate pdf-worker image (kept as the fallback if CI shows chromium needs the OS OpenSSL or its scan cannot be remediated).
-- ADR: ADR-0136 · Status: proposed (accepted after the independent security review and a green worker scan, DL-0691)
+- ADR: ADR-0136 · Status: proposed (accepted after the independent security review and a green worker scan, DL-0691) · Superseded by DL-1474 / DL-1500 (T-0392)
 
 ### DL-1466 — Chromium runs without its sandbox, with compensating controls (T-0119)
 - Date: 2026-12-08 · By: claude · Task: T-0119 · Category: security
 - Decision: keep playwright-core's default `--no-sandbox` (chromiumSandbox false); do not add capabilities or a custom seccomp profile to the worker. Controls: escaped templates, JavaScript off, every request aborted, inline images only (ADR-0045), non-root, `cap_drop: [ALL]`, `no-new-privileges`, read-only root, default seccomp; the contract test fails if worker/scheduler gain privileges. Rendering tenant HTML would first require a separate container without secrets.
 - Why: RQ-0234 Q2 — the sandbox needs user namespaces, which the hardened service denies; widening the whole worker for it costs more than it protects for content with no active parts.
 - Alternatives: `chromiumSandbox: true` with CAP_SYS_ADMIN or an unconfined/custom seccomp profile (rejected: wider attack surface for every job in the worker).
-- ADR: ADR-0136 · Status: proposed (as DL-1465)
+- ADR: ADR-0136 · Status: proposed (as DL-1465) · Superseded by DL-1474 / DL-1500 (T-0392: no Chromium in the worker image, so no sandbox question there)
 
 ### DL-1467 — Posted invoice PDFs are stored once in app.document_rendition (T-0119)
 - Date: 2026-12-08 · By: claude · Task: T-0119 · Category: architecture
@@ -6843,3 +6843,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the repository (remote) is the only memory.
 - Alternatives: none.
 - ADR: none · Status: accepted
+
+### DL-1500 — T-0392: worker image restored without Chromium; the invoice PDF handler is registered only with a configured renderer (ADR-0136 amendment 1)
+- Date: 2026-12-13 · By: claude · Task: T-0392 · Category: security
+- Decision: Carries out DL-1474. The `worker` target is again `FROM node-runtime` plus its CMD (as at d348170^1): no static apk, no `chromium`/`font-liberation`, no `LF_CHROMIUM_EXECUTABLE_PATH`, no build-time `pdf-smoke` render; the install smoke no longer renders a PDF in the worker. DL-1240 holds by inheritance (node-runtime still fails the build on apk or the OS OpenSSL; the static apk is copied into the backup image only). `app.document_rendition`, `storeInvoiceRendition`, the `documents.invoice_pdf` handler and the `pdf-smoke` CLI stay; `apps/worker` registers the handler through `invoicePdfHandlerFromEnv`, i.e. only when `LF_CHROMIUM_EXECUTABLE_PATH` is set (a malformed path still stops the worker at start), and warns otherwise, so `ar.invoice.posted` deliveries record no PDF handler instead of dead-lettering into Sync issues. Contract tests SS-PLAT-376/377 supersede SS-PLAT-351. ADR-0136 gains an amendment section (rules 1-4 superseded; rules 5-7 kept, rule 5 conditional).
+- Why: the CI worker-image scan on d348170 failed on Alpine chromium's unfixed High CVEs (ffmpeg, sqlite-libs, cups-libs) and the ADR-0043 gate has no exceptions; the owner chose the revert (DL-1474). Registering a handler with no renderer would fail every posted invoice into a Sync issue. Keying the switch on the renderer path (not a new flag) means the separate PDF image of T-0393 turns rendering on by setting the one variable it needs anyway.
+- Alternatives: keep the handler registered and let deliveries dead-letter (rejected: noise in Sync issues for every invoice); a new `LF_PDF_RENDERING` flag (rejected: a second switch that can disagree with the renderer path); delete the handler and table until T-0393 (rejected: directive 6 and the forward-only migration rule; the code is tested and reusable).
+- ADR: ADR-0136 (amendment 1) · Status: accepted
