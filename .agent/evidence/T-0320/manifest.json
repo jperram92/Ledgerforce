@@ -181,6 +181,114 @@
       "provider": "unknown",
       "timestamp": "2026-12-06T19:40:20.722Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-295",
+      "file": ".agent/evidence/T-0320/20261213-034000-SS-PLAT-295-inbox-sign-in-failures-1440.png",
+      "test": "web/sync-issues-sign-in.spec.ts › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: the inbox names every sign-in failure in plain words @ 1440 [T-0320]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:40:00.862Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-295",
+      "file": ".agent/evidence/T-0320/20261213-034014-SS-PLAT-295-untrusted-instance-detail-1440.png",
+      "test": "web/sync-issues-sign-in.spec.ts › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: an untrusted instance address says who checks what @ 1440 [T-0320]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:40:14.384Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-295",
+      "file": ".agent/evidence/T-0320/20261213-034026-SS-PLAT-295-inbox-sign-in-failures-390.png",
+      "test": "web/sync-issues-sign-in.spec.ts › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: the inbox names every sign-in failure in plain words @ 390 [T-0320]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:40:26.425Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-295",
+      "file": ".agent/evidence/T-0320/20261213-034027-SS-PLAT-295-untrusted-instance-detail-390.png",
+      "test": "web/sync-issues-sign-in.spec.ts › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: an untrusted instance address says who checks what @ 390 [T-0320]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:40:27.122Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-295",
+      "file": ".agent/evidence/T-0320/20261213-034039-SS-PLAT-295-not-preauthorised-detail-1440.png",
+      "test": "web/sync-issues-sign-in.spec.ts › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: not pre-authorised and a missing key name the Salesforce admin and the server operator [T-0320]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:40:39.571Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-295",
+      "file": ".agent/evidence/T-0320/20261213-034044-SS-PLAT-295-missing-signing-key-detail-390.png",
+      "test": "web/sync-issues-sign-in.spec.ts › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: not pre-authorised and a missing key name the Salesforce admin and the server operator [T-0320]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:40:44.267Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-295",
+      "file": ".agent/evidence/T-0320/20261213-034205-SS-PLAT-295-untrusted-instance-detail-390.png",
+      "test": "web/sync-issues-sign-in.spec.ts › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: an untrusted instance address says who checks what @ 390 [T-0320]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:42:05.158Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-295",
+      "file": ".agent/evidence/T-0320/20261213-034206-SS-PLAT-295-inbox-sign-in-failures-1440.png",
+      "test": "web/sync-issues-sign-in.spec.ts › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: the inbox names every sign-in failure in plain words @ 1440 [T-0320]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:42:06.069Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-295",
+      "file": ".agent/evidence/T-0320/20261213-034211-SS-PLAT-295-untrusted-instance-detail-1440.png",
+      "test": "web/sync-issues-sign-in.spec.ts › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: an untrusted instance address says who checks what @ 1440 [T-0320]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:42:11.108Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-295",
+      "file": ".agent/evidence/T-0320/20261213-034209-SS-PLAT-295-not-preauthorised-detail-1440.png",
+      "test": "web/sync-issues-sign-in.spec.ts › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: not pre-authorised and a missing key name the Salesforce admin and the server operator [T-0320]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:42:09.152Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-295",
+      "file": ".agent/evidence/T-0320/20261213-034213-SS-PLAT-295-missing-signing-key-detail-390.png",
+      "test": "web/sync-issues-sign-in.spec.ts › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: not pre-authorised and a missing key name the Salesforce admin and the server operator [T-0320]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:42:13.162Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-295",
+      "file": ".agent/evidence/T-0320/20261213-034215-SS-PLAT-295-inbox-sign-in-failures-390.png",
+      "test": "web/sync-issues-sign-in.spec.ts › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: the inbox names every sign-in failure in plain words @ 390 [T-0320]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:42:15.464Z",
+      "result": "passed"
     }
   ]
 }

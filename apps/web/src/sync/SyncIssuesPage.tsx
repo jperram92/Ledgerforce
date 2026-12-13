@@ -16,6 +16,7 @@ import {
   useFailureRouting,
 } from '../admin/common.tsx';
 import { timeLabel } from '../admin/dates.ts';
+import { SetupBackLink } from '../setup/SetupBackLink.tsx';
 import type { InboxQuery } from './client.ts';
 import { NOT_AFFECTED, SYNC_KEY, SYNC_READERS, useSyncClient } from './common.tsx';
 import { explainError, recordLabel, STATUS_FILTERS, STATUS_WORD } from './logic.ts';
@@ -153,6 +154,7 @@ export function SyncIssuesPage({ search }: { search: InboxQuery }) {
   return (
     <>
       <PageHead title={TITLE} gloss={GLOSS} />
+      <SetupBackLink />
       {body}
     </>
   );

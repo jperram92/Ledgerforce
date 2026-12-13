@@ -1639,6 +1639,249 @@
       "provider": "unknown",
       "timestamp": "2026-11-13T09:44:06.662Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-93",
+      "file": ".agent/evidence/T-0082/20261213-033816-SS-PLAT-93-chart-of-accounts-1440.png",
+      "test": "web/gl.spec.ts › SS-PLAT-93 chart of accounts › SS-PLAT-93: an Accountant reads the chart by type @ 1440 [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:16.717Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-94",
+      "file": ".agent/evidence/T-0082/20261213-033816-SS-PLAT-94-journal-approver-1440.png",
+      "test": "web/gl.spec.ts › SS-PLAT-94 manual journals › SS-PLAT-94: an Approver approves, then the Accountant posts @ 1440 [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:16.403Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-94",
+      "file": ".agent/evidence/T-0082/20261213-033820-SS-PLAT-94-journal-posted-1440.png",
+      "test": "web/gl.spec.ts › SS-PLAT-94 manual journals › SS-PLAT-94: an Approver approves, then the Accountant posts @ 1440 [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:20.962Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-93",
+      "file": ".agent/evidence/T-0082/20261213-033821-SS-PLAT-93-chart-of-accounts-390.png",
+      "test": "web/gl.spec.ts › SS-PLAT-93 chart of accounts › SS-PLAT-93: an Accountant reads the chart by type @ 390 [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:21.977Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-94",
+      "file": ".agent/evidence/T-0082/20261213-033825-SS-PLAT-94-journal-approver-390.png",
+      "test": "web/gl.spec.ts › SS-PLAT-94 manual journals › SS-PLAT-94: an Approver approves, then the Accountant posts @ 390 [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:25.465Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-94",
+      "file": ".agent/evidence/T-0082/20261213-033830-SS-PLAT-94-journal-posted-390.png",
+      "test": "web/gl.spec.ts › SS-PLAT-94 manual journals › SS-PLAT-94: an Approver approves, then the Accountant posts @ 390 [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:30.576Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-93",
+      "file": ".agent/evidence/T-0082/20261213-033824-SS-PLAT-93-chart-loading-1440.png",
+      "test": "web/gl.spec.ts › SS-PLAT-93 chart of accounts › SS-PLAT-93: loading, error, empty and forbidden states [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:24.711Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-93",
+      "file": ".agent/evidence/T-0082/20261213-033828-SS-PLAT-93-chart-error-390.png",
+      "test": "web/gl.spec.ts › SS-PLAT-93 chart of accounts › SS-PLAT-93: loading, error, empty and forbidden states [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:28.541Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-93",
+      "file": ".agent/evidence/T-0082/20261213-033832-SS-PLAT-93-chart-empty-1440.png",
+      "test": "web/gl.spec.ts › SS-PLAT-93 chart of accounts › SS-PLAT-93: loading, error, empty and forbidden states [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:32.156Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-93",
+      "file": ".agent/evidence/T-0082/20261213-033836-SS-PLAT-93-chart-forbidden-1440.png",
+      "test": "web/gl.spec.ts › SS-PLAT-93 chart of accounts › SS-PLAT-93: loading, error, empty and forbidden states [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:36.373Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-93",
+      "file": ".agent/evidence/T-0082/20261213-033839-SS-PLAT-93-chart-forbidden-390.png",
+      "test": "web/gl.spec.ts › SS-PLAT-93 chart of accounts › SS-PLAT-93: loading, error, empty and forbidden states [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:39.909Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-94",
+      "file": ".agent/evidence/T-0082/20261213-033847-SS-PLAT-94-journal-list-1440.png",
+      "test": "web/gl.spec.ts › SS-PLAT-94 manual journals › SS-PLAT-94: the journal list, newest first @ 1440 [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:47.969Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-94",
+      "file": ".agent/evidence/T-0082/20261213-033834-SS-PLAT-94-journal-list-auditor-1440-dark.png",
+      "test": "web/gl.spec.ts › SS-PLAT-94 manual journals › SS-PLAT-94: an Auditor reads but cannot act; loading, empty, error and forbidden [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:34.634Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-94",
+      "file": ".agent/evidence/T-0082/20261213-033838-SS-PLAT-94-journal-auditor-390.png",
+      "test": "web/gl.spec.ts › SS-PLAT-94 manual journals › SS-PLAT-94: an Auditor reads but cannot act; loading, empty, error and forbidden [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:38.948Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-94",
+      "file": ".agent/evidence/T-0082/20261213-033841-SS-PLAT-94-journal-list-loading-1440.png",
+      "test": "web/gl.spec.ts › SS-PLAT-94 manual journals › SS-PLAT-94: an Auditor reads but cannot act; loading, empty, error and forbidden [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:41.700Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-94",
+      "file": ".agent/evidence/T-0082/20261213-033845-SS-PLAT-94-journal-list-error-390.png",
+      "test": "web/gl.spec.ts › SS-PLAT-94 manual journals › SS-PLAT-94: an Auditor reads but cannot act; loading, empty, error and forbidden [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:45.075Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-94",
+      "file": ".agent/evidence/T-0082/20261213-033848-SS-PLAT-94-journal-list-empty-1440.png",
+      "test": "web/gl.spec.ts › SS-PLAT-94 manual journals › SS-PLAT-94: an Auditor reads but cannot act; loading, empty, error and forbidden [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:48.397Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-94",
+      "file": ".agent/evidence/T-0082/20261213-033851-SS-PLAT-94-journal-list-forbidden-390.png",
+      "test": "web/gl.spec.ts › SS-PLAT-94 manual journals › SS-PLAT-94: an Auditor reads but cannot act; loading, empty, error and forbidden [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:51.737Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-94",
+      "file": ".agent/evidence/T-0082/20261213-033852-SS-PLAT-94-journal-list-390.png",
+      "test": "web/gl.spec.ts › SS-PLAT-94 manual journals › SS-PLAT-94: the journal list, newest first @ 390 [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:52.148Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-95",
+      "file": ".agent/evidence/T-0082/20261213-033855-SS-PLAT-95-journal-preview-1440.png",
+      "test": "web/gl.spec.ts › SS-PLAT-95 show me the journal › SS-PLAT-95: the draft's journal from the engine, before submitting @ 1440 [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:55.703Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-95",
+      "file": ".agent/evidence/T-0082/20261213-033900-SS-PLAT-95-journal-refused-control-account-1440.png",
+      "test": "web/gl.spec.ts › SS-PLAT-95 show me the journal › SS-PLAT-95: a control-account line is refused with the reason @ 1440 [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:00.134Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-94",
+      "file": ".agent/evidence/T-0082/20261213-033858-SS-PLAT-94-journal-form-filled-1440.png",
+      "test": "web/gl.spec.ts › SS-PLAT-94 manual journals › SS-PLAT-94: an Accountant writes a draft by keyboard and sees its journal [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:38:58.826Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-94",
+      "file": ".agent/evidence/T-0082/20261213-033901-SS-PLAT-94-journal-submitted-waiting-1440.png",
+      "test": "web/gl.spec.ts › SS-PLAT-94 manual journals › SS-PLAT-94: an Accountant writes a draft by keyboard and sees its journal [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:01.444Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-95",
+      "file": ".agent/evidence/T-0082/20261213-033904-SS-PLAT-95-journal-preview-390.png",
+      "test": "web/gl.spec.ts › SS-PLAT-95 show me the journal › SS-PLAT-95: the draft's journal from the engine, before submitting @ 390 [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:04.904Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-94",
+      "file": ".agent/evidence/T-0082/20261213-033906-SS-PLAT-94-journal-form-problems-390.png",
+      "test": "web/gl.spec.ts › SS-PLAT-94 manual journals › SS-PLAT-94: the draft form at 390, with the problems shown before saving [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:06.970Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-95",
+      "file": ".agent/evidence/T-0082/20261213-033909-SS-PLAT-95-journal-refused-control-account-390.png",
+      "test": "web/gl.spec.ts › SS-PLAT-95 show me the journal › SS-PLAT-95: a control-account line is refused with the reason @ 390 [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:09.499Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-95",
+      "file": ".agent/evidence/T-0082/20261213-033914-SS-PLAT-95-journal-posted-entry-1440.png",
+      "test": "web/gl.spec.ts › SS-PLAT-95 show me the journal › SS-PLAT-95: a posted journal shows the entry it posted [T-0082]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:14.620Z",
+      "result": "passed"
     }
   ]
 }

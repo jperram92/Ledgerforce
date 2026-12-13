@@ -217,6 +217,8 @@ const view = (i: Issue) => {
   return rest;
 };
 
+const CO_ID = '01900000-0000-7000-8000-000000032c01';
+
 async function fakeApi(page: Page): Promise<{ errors: string[] }> {
   const issues = await seed();
   const errors: string[] = [];
@@ -231,7 +233,9 @@ async function fakeApi(page: Page): Promise<{ errors: string[] }> {
     ...new Set(roles.flatMap((r) => ROLE_TEMPLATES[r as keyof typeof ROLE_TEMPLATES].permissions)),
   ].sort();
   await page.route(
-    (url) => url.origin === origin && /^\/(auth|users|sync-issues)(\/|$)/.test(url.pathname),
+    (url) =>
+      url.origin === origin &&
+      /^\/(auth|users|sync-issues|companies|setup)(\/|$)/.test(url.pathname),
     async (route) => {
       const url = new URL(route.request().url());
       const path = url.pathname;
@@ -243,6 +247,16 @@ async function fakeApi(page: Page): Promise<{ errors: string[] }> {
         });
       if (path === '/auth/me/access') return send(route, 200, { roles, permissions });
       if (path === '/users') return send(route, 200, []);
+      // T-0182 (DL-1481): the screen asks whether setup is still open; this company's is complete.
+      if (path === '/companies')
+        return send(route, 200, [{ id: CO_ID, name: 'Harbour & Co', base_currency: 'AUD' }]);
+      if (path === '/setup/wizard')
+        return send(route, 200, {
+          company_id: CO_ID,
+          as_of: '2026-12-01',
+          complete: true,
+          steps: [],
+        });
       if (path === '/sync-issues') {
         return send(route, 200, { issues: issues.map(view), next_after: null });
       }
