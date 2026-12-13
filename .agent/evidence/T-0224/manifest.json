@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0224",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-368",
+      "file": ".agent/evidence/T-0224/20261213-091734-tests-api-db.json",
+      "test": "10 test(s): apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 a Postmark inbound POST with the right Basic credentials delivers one inbox item; the same MessageID adds nothing › SS-PLAT-368 the recorded supplier email lands in the company of OriginalRecipient with its PDF; the receipt is recorded | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 a Postmark inbound POST with the right Basic credentials delivers one inbox item; the same MessageID adds nothing › SS-PLAT-368 a Postmark retry (same MessageID) answers duplicate and stores nothing | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 a Postmark inbound POST with the right Basic credentials delivers one inbox item; the same MessageID adds nothing › SS-PLAT-368 the old credential of a roll still delivers; header To is ignored for routing | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 a Postmark inbound POST with the right Basic credentials delivers one inbox item; the same MessageID adds nothing › SS-PLAT-368 another tenant routes by its own address only | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 refusals come before parsing or storage; terminal ones answer 403 without tenant detail › SS-PLAT-368 missing or wrong credentials: 401 before the JSON is read (a non-JSON body is not even parsed) | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 refusals come before parsing or storage; terminal ones answer 403 without tenant detail › SS-PLAT-368 a source outside the allow-list: 403 forbidden_source, even with the right credentials | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 refusals come before parsing or storage; terminal ones answer 403 without tenant detail › SS-PLAT-368 a non-JSON media type is 415; malformed JSON 400; no RawEmail 403 misconfigured_route | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 refusals come before parsing or storage; terminal ones answer 403 without tenant detail › SS-PLAT-368 unknown, superseded, foreign-domain or malformed recipients answer the same 403 unknown_recipient | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 configuration and shared bounds › SS-PLAT-368 unconfigured: 503 and nothing read | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 configuration and shared bounds › SS-PLAT-368 the inbound_email rate class applies (429 after the class limit)",
+      "commit": "76d52e6b4eb2",
+      "provider": "claude",
+      "timestamp": "2026-12-13T09:17:34.621Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-369",
+      "file": ".agent/evidence/T-0224/20261213-091734-tests-api-db.json",
+      "test": "11 test(s): apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 a signed SES notification fetches the stored message once and delivers one inbox item per company › SS-PLAT-369 the S3 object is fetched with SigV4 and lands in the addressed company; the receipt is recorded | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 a signed SES notification fetches the stored message once and delivers one inbox item per company › SS-PLAT-369 the SNS retry of the same notification answers duplicate and stores nothing | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 a signed SES notification fetches the stored message once and delivers one inbox item per company › SS-PLAT-369 one message to two tenants' addresses delivers once to each | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 a signed SES notification fetches the stored message once and delivers one inbox item per company › SS-PLAT-369 S3 unavailable: 502 upstream_unavailable, nothing stored; the SNS retry then delivers | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 a signed SES notification fetches the stored message once and delivers one inbox item per company › SS-PLAT-369 a SubscriptionConfirmation is confirmed through its pinned SubscribeURL | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 forged, foreign, stale or misdirected notifications are refused before anything is fetched or stored › SS-PLAT-369 a forged signature, an unknown topic, a foreign certificate URL or a stale timestamp: 401, no S3 fetch | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 forged, foreign, stale or misdirected notifications are refused before anything is fetched or stored › SS-PLAT-369 a signed notification whose action names another bucket: 406 misconfigured_route, no fetch | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 forged, foreign, stale or misdirected notifications are refused before anything is fetched or stored › SS-PLAT-369 unknown or foreign recipients: the same 406 unknown_recipient, no fetch | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 forged, foreign, stale or misdirected notifications are refused before anything is fetched or stored › SS-PLAT-369 a type header that disagrees with the body, a form body or more than 1 MiB is refused | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 configuration and shared bounds › SS-PLAT-369 unconfigured: 503 | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 configuration and shared bounds › SS-PLAT-369 the inbound_email rate class applies",
+      "commit": "76d52e6b4eb2",
+      "provider": "claude",
+      "timestamp": "2026-12-13T09:17:34.621Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-371",
+      "file": ".agent/evidence/T-0224/20261213-091742-tests-api-unit.json",
+      "test": "4 test(s): apps/api/src/config.inbound-providers.test.ts › SS-PLAT-371 optional inbound provider secrets (T-0356, ADR-0139 rule 8) › SS-PLAT-371 compose defaults (empty secret files, empty settings): the stack starts, every inbound route off | apps/api/src/config.inbound-providers.test.ts › SS-PLAT-371 optional inbound provider secrets (T-0356, ADR-0139 rule 8) › SS-PLAT-371 the inbound domain with every provider secret empty is still refused at start-up | apps/api/src/config.inbound-providers.test.ts › SS-PLAT-371 optional inbound provider secrets (T-0356, ADR-0139 rule 8) › SS-PLAT-371 one provider enabled through its secret file next to the empty others | apps/api/src/config.inbound-providers.test.ts › SS-PLAT-371 optional inbound provider secrets (T-0356, ADR-0139 rule 8) › SS-PLAT-371 a provider secret file that cannot be read is still a start-up error",
+      "commit": "76d52e6b4eb2",
+      "provider": "claude",
+      "timestamp": "2026-12-13T09:17:42.343Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-370",
+      "file": ".agent/evidence/T-0224/20261213-091742-tests-api-unit.json",
+      "test": "2 test(s): apps/api/src/config.inbound-providers.test.ts › SS-PLAT-370 Postmark inbound from the environment (ADR-0139 rule 1) › SS-PLAT-370 credentials (several during a roll) and an optional allow-list | apps/api/src/config.inbound-providers.test.ts › SS-PLAT-370 Postmark inbound from the environment (ADR-0139 rule 1) › SS-PLAT-370 weak credentials, a bad allow-list, a missing domain or an allow-list alone are refused, naming no value",
+      "commit": "76d52e6b4eb2",
+      "provider": "claude",
+      "timestamp": "2026-12-13T09:17:42.343Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-369",
+      "file": ".agent/evidence/T-0224/20261213-091742-tests-api-unit.json",
+      "test": "3 test(s): apps/api/src/config.inbound-providers.test.ts › SS-PLAT-369 SES inbound from the environment (ADR-0139 rule 1) › SS-PLAT-369 topics, bucket, prefix and region (default: the first topic region), key from a file | apps/api/src/config.inbound-providers.test.ts › SS-PLAT-369 SES inbound from the environment (ADR-0139 rule 1) › SS-PLAT-369 any missing or malformed SES setting is refused at start-up, naming the variable and no secret | apps/api/src/config.inbound-providers.test.ts › SS-PLAT-369 SES inbound from the environment (ADR-0139 rule 1) › SS-PLAT-369 the upload limits apply to every configured provider alike",
+      "commit": "76d52e6b4eb2",
+      "provider": "claude",
+      "timestamp": "2026-12-13T09:17:42.343Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-368",
+      "file": ".agent/evidence/T-0224/20261213-091742-tests-api-unit.json",
+      "test": "11 test(s): apps/api/src/security/inbound-routes.test.ts › SS-PLAT-368 rate class (ADR-0139 rule 2) › POST /webhooks/postmark/inbound → inbound_email | apps/api/src/security/inbound-routes.test.ts › SS-PLAT-368 rate class (ADR-0139 rule 2) › POST /Webhooks/Postmark/inbound/ → inbound_email | apps/api/src/security/inbound-routes.test.ts › SS-PLAT-368 rate class (ADR-0139 rule 2) › POST /webhooks/ses/inbound → inbound_email | apps/api/src/security/inbound-routes.test.ts › SS-PLAT-368 rate class (ADR-0139 rule 2) › POST /WEBHOOKS//SES/inbound → inbound_email | apps/api/src/security/inbound-routes.test.ts › SS-PLAT-368 rate class (ADR-0139 rule 2) › POST /webhooks/postmarkx/inbound → webhook | apps/api/src/security/inbound-routes.test.ts › SS-PLAT-368 rate class (ADR-0139 rule 2) › POST /webhooks/sesx/inbound → webhook | apps/api/src/security/inbound-routes.test.ts › SS-PLAT-368 per-route media types and ceilings (ADR-0139 rule 2) › Postmark reads application/json only | apps/api/src/security/inbound-routes.test.ts › SS-PLAT-368 per-route media types and ceilings (ADR-0139 rule 2) › SES reads text/plain (what SNS sends) or application/json, up to 1 MiB | apps/api/src/security/inbound-routes.test.ts › SS-PLAT-368 per-route media types and ceilings (ADR-0139 rule 2) › Mailgun and SendGrid still read multipart only | apps/api/src/security/inbound-routes.test.ts › SS-PLAT-368 per-route media types and ceilings (ADR-0139 rule 2) › an unconfigured route is not read (the controller answers 503) | apps/api/src/security/inbound-routes.test.ts › SS-PLAT-368 one limits source for all four providers (ADR-0139 rule 2) › equal limits are shared; differing ones refuse to start, naming the setting",
+      "commit": "76d52e6b4eb2",
+      "provider": "claude",
+      "timestamp": "2026-12-13T09:17:42.343Z",
+      "result": "passed"
+    }
+  ]
+}
