@@ -1165,6 +1165,7 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole('heading', { level: 1, name: 'Chart of accounts' })).toBeVisible();
     await expect(page.getByRole('row', { name: /Trade debtors/ })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Back to the setup steps' })).toHaveCount(0);
+    await shot('SS-PLAT-362', 'chart-after-setup-no-back-link', true);
 
     expect(f.completions).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect([...f.done.values()].every((d) => d.outcome === 'validated')).toBe(true);

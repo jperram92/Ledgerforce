@@ -6857,3 +6857,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the journey found no way back from those two screens (RQ-0240 F4); a permanent link on everyday screens would be noise after setup (comparable checklists stop prompting once finished, RQ-0240 S9).
 - Alternatives: a permanent link (rejected: noise); a `?from=setup` search parameter (rejected: lost on reload and needs typed search on two routes); browser Back only (rejected: not discoverable, fails after a reload).
 - ADR: none · Status: accepted
+
+### DL-1482 — The SS-PLAT-53 keyboard-path failure is pre-existing and carded as T-0401
+- Date: 2026-12-13 · By: claude · Task: T-0182 · Category: process
+- Decision: verify.sh gate 9 on the T-0182 branch failed on one test outside this card: shell.spec.ts "SS-PLAT-53: keyboard path" (the first Tab does not focus the skip link). It fails the same way with T-0182's UI change reverted (ChartPage and SyncIssuesPage at the base versions), so it is not caused by this card; it is recorded as T-0401 and left red, not skipped or loosened. T-0182 goes to verifying with gate 9 reported as failing for that reason.
+- Why: AGENTS.md §0.3 (no shortcuts); the fix belongs to the shell, not to this card.
+- Alternatives: fix it inside T-0182 (rejected: unrelated scope, cause unknown); skip it (forbidden).
+- ADR: none · Status: accepted
