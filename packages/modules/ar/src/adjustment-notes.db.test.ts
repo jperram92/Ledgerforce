@@ -140,7 +140,9 @@ const series = () =>
       (
         await sql<{ n: string }>`
           SELECT next_value::text AS n FROM app.number_series
-           WHERE company_id = ${f.companyId}::uuid AND code = 'ar_credit_note_document'`.execute(trx)
+           WHERE company_id = ${f.companyId}::uuid AND code = 'ar_credit_note_document'`.execute(
+          trx,
+        )
       ).rows[0]?.n,
   );
 const noteCount = () =>
@@ -216,7 +218,9 @@ beforeAll(async () => {
         companyId: f.companyId,
         contractId: finalised,
         invoiceDate: '2026-11-26',
-        lines: [{ description: 'Fit-out, reduced scope', productProfileId: services, amount: '9000.00' }],
+        lines: [
+          { description: 'Fit-out, reduced scope', productProfileId: services, amount: '9000.00' },
+        ],
         priceChange: { variationDate: '2026-11-26', reason: 'Price reduced for a late finish' },
         idempotencyKey: `adj-final-${finalised}`,
         createdBy: owner,
@@ -259,7 +263,9 @@ describe('SS-PLAT-372: BAS preparation flags decreases over $75 without an issue
   it('an issued note clears the flag for its decrease only; October has none', async () => {
     await issue('single_supply_variation', varied);
     await issue('single_supply_refund', undecided);
-    const left = (await november()).missingAdjustmentNotes.map((m) => `${m.sourceType}:${m.sourceId}`);
+    const left = (await november()).missingAdjustmentNotes.map(
+      (m) => `${m.sourceType}:${m.sourceId}`,
+    );
     expect(left).not.toContain(`single_supply_variation:${varied}`);
     expect(left).not.toContain(`single_supply_refund:${undecided}`);
     expect(left).toContain(`single_supply_cancellation:${undecided}`);
@@ -291,7 +297,7 @@ describe('SS-PLAT-373: the adjustment note is numbered from the credit-note seri
     const n = await issue('single_supply_variation', boundary, { issueDate: '2026-12-02' });
     expect(n.replayed).toBe(false);
     expect(n.adjustmentNoteNo).toMatch(/^CN-\d+$/);
-    expect(Number(await series())).toBe(Number(before) + 1);
+    expect(BigInt((await series()) ?? '0')).toBe(BigInt(before ?? '0') + 1n);
     expect(n).toMatchObject({
       issueDate: '2026-12-02',
       sourceType: 'single_supply_variation',
@@ -340,7 +346,9 @@ describe('SS-PLAT-373: the adjustment note is numbered from the credit-note seri
     expect(first?.issue_date).toBe('2026-11-26');
     const before = await series();
     events.length = 0;
-    const again = await issue('single_supply_final_invoice', finalised, { issueDate: '2026-12-20' });
+    const again = await issue('single_supply_final_invoice', finalised, {
+      issueDate: '2026-12-20',
+    });
     expect(again.replayed).toBe(true);
     expect(again.adjustmentNoteNo).toBe(first?.adjustment_note_no);
     expect(again.issueDate).toBe('2026-11-26');
@@ -348,16 +356,17 @@ describe('SS-PLAT-373: the adjustment note is numbered from the credit-note seri
     expect(events).toEqual([]);
   });
 
-  it('notes and credit notes share one gapless series: consecutive numbers', async () => {
-    const nos = await f.inTenant(
-      async (trx) =>
-        (
-          await sql<{ no: string }>`
-            SELECT adjustment_note_no AS no FROM app.adjustment_note ORDER BY created_at`.execute(trx)
-        ).rows.map((r) => Number(r.no.replace(/\D/g, ''))),
+  it('issued notes take consecutive numbers from the gapless credit-note series', async () => {
+    const nos = await f.inTenant(async (trx) =>
+      (
+        await sql<{ no: string }>`
+            SELECT adjustment_note_no AS no FROM app.adjustment_note ORDER BY created_at`.execute(
+          trx,
+        )
+      ).rows.map((r) => BigInt(r.no.replace(/\D/g, ''))),
     );
     expect(nos).toHaveLength(6);
-    nos.forEach((n, i) => expect(n).toBe((nos[0] ?? 0) + i));
+    nos.forEach((n, i) => expect(n).toBe((nos[0] ?? 0n) + BigInt(i)));
   });
 });
 
@@ -367,12 +376,13 @@ describe('SS-PLAT-374: refusals write nothing and burn no number; issued notes a
     const notes = await noteCount();
     expect((await refusal(issue('single_supply_variation', increased))).code).toBe('NO_DECREASE');
     expect(
-      (await refusal(issue('single_supply_variation', '01900000-0000-7000-8000-00000000dead'))).code,
+      (await refusal(issue('single_supply_variation', '01900000-0000-7000-8000-00000000dead')))
+        .code,
     ).toBe('UNKNOWN_SOURCE');
     expect((await refusal(issue('single_supply_refund', agreed))).code).toBe('UNKNOWN_SOURCE');
-    expect(
-      (await refusal(issue('bogus' as AdjustmentNoteSource, varied))).code,
-    ).toBe('INVALID_ADJUSTMENT_NOTE');
+    expect((await refusal(issue('bogus' as AdjustmentNoteSource, varied))).code).toBe(
+      'INVALID_ADJUSTMENT_NOTE',
+    );
     const c = await contract();
     const v = (await vary(c, '8000.00', '2026-11-29')).variationId;
     expect(
