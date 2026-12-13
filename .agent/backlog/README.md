@@ -282,7 +282,7 @@ graph LR
 | [T-0224](T-0224.md) | Bills inbox transport: Postmark inbound (Basic credentials) and AWS SES via S3 + SNS | MVP | todo | T-0215 |
 | [T-0128](T-0128.md) | Restore the unit-coverage gate after the Line A integration | MVP | verifying | — | — | 0 |
 | [T-0129](T-0129.md) | Per-party overdue-reminder pause (audited); daily job split to T-0147 | MVP | review | T-0068 | UC-04 | 0 |
-| [T-0130](T-0130.md) | Stripe payouts: fetch from the API, payout.paid webhook, bank line match | MVP | in_progress | T-0075, T-0060 | UC-03, UC-08 | 0 |
+| [T-0130](T-0130.md) | Stripe payouts: fetch from the API, payout.paid webhook, bank line match | MVP | verifying | T-0075, T-0060 | UC-03, UC-08 | 0 |
 | [T-0131](T-0131.md) | AR invoices read and journal-preview API (list, detail, Show me the journal, approve) | MVP | review | T-0040, T-0041 | UC-01 | 0 |
 | [T-0132](T-0132.md) | Approve one invoice over HTTP: permission, SoD and idempotent POST /ar/invoices/:id/approve | MVP | review | T-0131 | UC-01 | 0 |
 | [T-0136](T-0136.md) | Bills inbox: HTTP routes and screen (list emailed bills, view PDF, code into a draft) | MVP | review | T-0051, T-0086 | UC-05 | 1 |

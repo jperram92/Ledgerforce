@@ -295,9 +295,12 @@ describe('SS-PLAT-364: a signed payout.paid posts GP-027 once; replays post noth
       'payout.paid',
       payoutObject({ id: 'po_1T0130PagedPayout1' }),
     );
-    await expect(
-      handleStripeWebhook(f.db, Buffer.from(body), sign(body).replace(/v1=./, 'v1=0'), cfg),
-    ).rejects.toMatchObject({ name: 'WebhookSignatureError' });
+    // Change the first hex digit of the signature to a different one (never a no-op).
+    const forged = sign(body).replace(/v1=(.)/, (_m, c: string) => `v1=${c === '0' ? '1' : '0'}`);
+    expect(forged).not.toBe(sign(body));
+    await expect(handleStripeWebhook(f.db, Buffer.from(body), forged, cfg)).rejects.toMatchObject({
+      name: 'WebhookSignatureError',
+    });
     expect(stub.received).toHaveLength(1);
   });
 });
