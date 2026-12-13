@@ -6843,3 +6843,17 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the repository (remote) is the only memory.
 - Alternatives: none.
 - ADR: none · Status: accepted
+
+### DL-1495 — ADR-0140 accepted: adjustment notes are issued documents; BAS preparation flags decreases over $75 without one
+- Date: 2026-12-13 · By: claude · Task: T-0293 · Category: accounting
+- Decision: Accept ADR-0140 under DL-0263: a deliberate, idempotent `issueAdjustmentNote` step numbers each decreasing adjustment (single-supply cancellation, contract refund, final-invoice price reduction, decreasing variation) from `ar_credit_note_document`, stores the particulars on an immutable `app.adjustment_note` row and publishes `ar.adjustment_note.issued`; `prepareSingleSupplyBas` lists `missingAdjustmentNotes` (GST > $75.00, no issued note). No golden changes.
+- Why: T-0232 finding 3 (DL-1181); RQ-0243 (ATO guidance extracts: note needed before a decreasing adjustment above $75 GST; content list). Primary law unreachable (proxy 403), so the build flags instead of refusing or re-attributing.
+- Alternatives: auto-issue in every posting path (rejected: forced dates, fixture churn, numbers for within-$75 decreases); refuse/move decreases without a note (rejected: changes Approved goldens on an unverified reading); a separate series (rejected: the CREDIT_NOTE format already names the credit-note series).
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1496 — RQ-0243 answered with medium confidence; primary law unread
+- Date: 2026-12-13 · By: claude · Task: T-0293 · Category: accounting
+- Decision: RQ-0243 is answered from ATO guidance extracts already in the repository and the code; legislation.gov.au and AustLII were refused by the proxy and ato.gov.au answered 403 on 2026-12-13. Reading s 29-20(3), 29-75, 29-80 and GSTR 2013/2 is follow-up T-0407; AC-1's "read from primary law" is recorded as not met.
+- Why: research gate; directive 4 (say why and how, with sources) and honesty about what was not read.
+- Alternatives: block the card until the hosts are reachable (rejected: the build hedges with a flag and changes no golden).
+- ADR: ADR-0140 · Status: accepted
