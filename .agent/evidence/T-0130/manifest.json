@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0130",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-367",
+      "file": ".agent/evidence/T-0130/20261213-033228-tests-db.json",
+      "test": "1 test(s): packages/connectors/stripe/src/stripe-payout-webhook.contract.db.test.ts › SS-PLAT-367: payout events that must not post yet post nothing [T-0130] › SS-PLAT-367 reconciliation still in progress, a manual payout, an unpaid payout, the other mode and no configured owner are ignored without an API call",
+      "commit": "72e966da8b6c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-13T03:32:28.191Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-364",
+      "file": ".agent/evidence/T-0130/20261213-033228-tests-db.json",
+      "test": "3 test(s): packages/connectors/stripe/src/stripe-payout-webhook.contract.db.test.ts › SS-PLAT-364: a signed payout.paid posts GP-027 once; replays post nothing [T-0130] › SS-PLAT-364 AC-1 the recorded payout.paid and its recorded balance transactions post exactly GP-027 in the configured company | packages/connectors/stripe/src/stripe-payout-webhook.contract.db.test.ts › SS-PLAT-364: a signed payout.paid posts GP-027 once; replays post nothing [T-0130] › SS-PLAT-364 AC-1 a redelivery and the later payout.reconciliation_completed post nothing and call Stripe no more | packages/connectors/stripe/src/stripe-payout-webhook.contract.db.test.ts › SS-PLAT-364: a signed payout.paid posts GP-027 once; replays post nothing [T-0130] › a bad signature is refused before anything is read",
+      "commit": "72e966da8b6c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-13T03:32:28.191Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-365",
+      "file": ".agent/evidence/T-0130/20261213-033228-tests-db.json",
+      "test": "2 test(s): packages/modules/bank/src/stripe-payout-match.db.test.ts › SS-PLAT-365: the bank line of a Stripe payout auto-matches its GP-027 entry [T-0130] › SS-PLAT-365 AC-2 a line of 1,351.32 carrying the payout id and a line of 490.00 carrying the bank trace id are matched to their payout entries | packages/modules/bank/src/stripe-payout-match.db.test.ts › SS-PLAT-365: the bank line of a Stripe payout auto-matches its GP-027 entry [T-0130] › a line two payouts could both explain stays unmatched and nothing is applied; a re-run adds nothing",
+      "commit": "72e966da8b6c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-13T03:32:28.191Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-366",
+      "file": ".agent/evidence/T-0130/20261213-033232-tests-unit.json",
+      "test": "4 test(s): packages/connectors/stripe/src/payout-fetch.contract.test.ts › SS-PLAT-366: a payout with more than 100 balance transactions is read over every page [T-0130] › SS-PLAT-366 AC-3 follows has_more with starting_after and returns all 102 transactions in order | packages/connectors/stripe/src/payout-fetch.contract.test.ts › SS-PLAT-366: a payout with more than 100 balance transactions is read over every page [T-0130] › reads a one-page payout (the GP-027 fixture) with a single request | packages/connectors/stripe/src/payout-fetch.contract.test.ts › SS-PLAT-366: a payout with more than 100 balance transactions is read over every page [T-0130] › refuses a fractional amount as a malformed response | packages/connectors/stripe/src/payout-fetch.contract.test.ts › SS-PLAT-366: a payout with more than 100 balance transactions is read over every page [T-0130] › refuses something that is not a payout id before any request",
+      "commit": "72e966da8b6c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-13T03:32:32.010Z",
+      "result": "passed"
+    }
+  ]
+}

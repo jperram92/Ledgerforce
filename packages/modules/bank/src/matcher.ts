@@ -3,7 +3,7 @@
  *
  * Two outcomes, never mixed up:
  * - **auto**: an exact match — the statement line and a book transaction (customer receipt,
- *   confirmed supplier payment batch) have the same signed amount, the transaction's reference
+ *   confirmed supplier payment batch, posted Stripe payout — T-0130) have the same signed amount, the transaction's reference
  *   appears in the line as a whole token, the dates are at most MATCH_WINDOW_DAYS apart, and the
  *   pairing is unique both ways (one candidate for the line, one line for the candidate). This
  *   mirrors NetSuite's system rules (exact number + amount, no auto-match when two candidates
@@ -36,7 +36,8 @@ export interface MatchLine {
   readonly postedOn: string;
 }
 
-export type CandidateKind = 'customer_receipt' | 'supplier_payment';
+/** `stripe_payout` (T-0130, RQ-0241): a posted GP-027 payout entry; matched as a journal entry. */
+export type CandidateKind = 'customer_receipt' | 'supplier_payment' | 'stripe_payout';
 
 export interface MatchCandidate {
   readonly kind: CandidateKind;

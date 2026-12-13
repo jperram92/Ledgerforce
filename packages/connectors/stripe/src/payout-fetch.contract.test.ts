@@ -30,12 +30,21 @@ describe('SS-PLAT-366: a payout with more than 100 balance transactions is read 
     expect(txns).toHaveLength(102);
     expect(txns[0]?.id).toBe('txn_1T0130Paged0001');
     expect(txns[100]?.id).toBe('txn_1T0130Paged0101');
-    expect(txns[101]).toMatchObject({ id: 'txn_1T0130PagedPayout', type: 'payout', amount: -95041 });
+    expect(txns[101]).toMatchObject({
+      id: 'txn_1T0130PagedPayout',
+      type: 'payout',
+      amount: -95041,
+    });
     expect(stub.received.map((r) => r.matched)).toEqual(['list-paged-1', 'list-paged-2']);
     expect(stub.mismatches).toEqual([]);
     // The figures net to the payout only when every page was read.
     const fig = payoutFigures(
-      { id: 'po_1T0130PagedPayout1', amountCents: 95041, currency: 'aud', arrivalDate: '2026-11-17' },
+      {
+        id: 'po_1T0130PagedPayout1',
+        amountCents: 95041,
+        currency: 'aud',
+        arrivalDate: '2026-11-17',
+      },
       txns,
     );
     expect(fig.gross.toFixed(2)).toBe('1010.00');
@@ -48,20 +57,28 @@ describe('SS-PLAT-366: a payout with more than 100 balance transactions is read 
     const txns = await client.listPayoutBalanceTransactions('po_1T0130Gp027Payout1');
     expect(txns.map((t) => t.id)).toEqual(['txn_1T0130Gp027Charge', 'txn_1T0130Gp027Payout']);
     expect(txns[0]?.fee_details).toEqual([
-      { amount: 2153, currency: 'aud', description: 'Stripe processing fees', type: 'stripe_fee', application: null },
+      {
+        amount: 2153,
+        currency: 'aud',
+        description: 'Stripe processing fees',
+        type: 'stripe_fee',
+        application: null,
+      },
       { amount: 215, currency: 'aud', description: 'GST', type: 'tax', application: null },
     ]);
     expect(stub.received.length - before).toBe(1);
   });
 
   it('refuses a fractional amount as a malformed response', async () => {
-    await expect(client.listPayoutBalanceTransactions('po_1T0130Malformed01')).rejects.toMatchObject({
+    await expect(
+      client.listPayoutBalanceTransactions('po_1T0130Malformed01'),
+    ).rejects.toMatchObject({
       name: 'StripeApiError',
       stripeCode: 'malformed_response',
     });
-    await expect(client.listPayoutBalanceTransactions('po_1T0130Malformed01')).rejects.toBeInstanceOf(
-      StripeApiError,
-    );
+    await expect(
+      client.listPayoutBalanceTransactions('po_1T0130Malformed01'),
+    ).rejects.toBeInstanceOf(StripeApiError);
   });
 
   it('refuses something that is not a payout id before any request', async () => {

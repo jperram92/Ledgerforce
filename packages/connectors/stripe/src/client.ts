@@ -6,6 +6,7 @@
  * prefix must match the mode, and every returned object's `livemode` must match too.
  * The key comes from the runtime environment (LF_STRIPE_SECRET_KEY) and never appears in errors.
  */
+import type { StripeBalanceTransaction, StripeFeeDetail } from './payout.ts';
 
 export const STRIPE_API_VERSION = '2026-10-28.endive';
 export const STRIPE_API_BASE = 'https://api.stripe.com';
@@ -181,6 +182,56 @@ export interface StripeListedEvent {
   readonly created: number;
   readonly livemode: boolean;
   readonly data: { readonly object: Record<string, unknown> };
+}
+
+/** Balance-transaction pages read for one payout (100 a page) before giving up (RQ-0241). */
+const MAX_PAYOUT_TXN_PAGES = 100;
+
+const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v);
+
+/** A fee_details item, or null when it is not one. */
+function feeDetailOf(raw: unknown): StripeFeeDetail | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const o = raw as Record<string, unknown>;
+  const { amount, currency, description, type, application } = o;
+  if (
+    !isInt(amount) ||
+    typeof currency !== 'string' ||
+    typeof type !== 'string' ||
+    (description !== null && typeof description !== 'string') ||
+    (application !== null && application !== undefined && typeof application !== 'string')
+  ) {
+    return null;
+  }
+  return { amount, currency, description, type, application: application ?? null };
+}
+
+/** A List Balance Transactions item (RQ-0241 S3), or null when it is not one. */
+function balanceTransactionOf(raw: unknown): StripeBalanceTransaction | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const o = raw as Record<string, unknown>;
+  const { id, type, amount, fee, net, currency } = o;
+  const details = o['fee_details'];
+  if (
+    o['object'] !== 'balance_transaction' ||
+    typeof id !== 'string' ||
+    !/^txn_[A-Za-z0-9]{1,250}$/.test(id) ||
+    typeof type !== 'string' ||
+    !isInt(amount) ||
+    !isInt(fee) ||
+    !isInt(net) ||
+    typeof currency !== 'string' ||
+    !Array.isArray(details)
+  ) {
+    return null;
+  }
+  const fee_details: StripeFeeDetail[] = [];
+  for (const d of details as unknown[]) {
+    const x = feeDetailOf(d);
+    if (!x) return null;
+    fee_details.push(x);
+  }
+  return { id, type, amount, fee, net, currency, fee_details };
 }
 
 /** A List Events item, or null when it is not an Event with a refund object. */
@@ -443,6 +494,50 @@ export class StripeClient {
       null,
       'too_many_events',
       `more than ${String(MAX_LIST_PAGES * 100)} refund events since ${String(sinceEpoch)}; check Stripe by hand`,
+    );
+  }
+
+  /**
+   * T-0130 (RQ-0241): every balance transaction paid out in an automatic payout, in Stripe's
+   * order: `GET /v1/balance_transactions?payout=…&limit=100`, following `starting_after` while
+   * `has_more`. Read-only. Complete only once the payout's reconciliation_status is `completed`;
+   * more than MAX_PAYOUT_TXN_PAGES pages is refused (a partial payout must never post).
+   */
+  async listPayoutBalanceTransactions(payoutId: string): Promise<StripeBalanceTransaction[]> {
+    if (!/^po_[A-Za-z0-9]{8,64}$/.test(payoutId)) throw new StripeConfigError('not a Payout id');
+    const found: StripeBalanceTransaction[] = [];
+    let after: string | undefined;
+    for (let page = 0; page < MAX_PAYOUT_TXN_PAGES; page++) {
+      const { status, body } = await this.#get('/v1/balance_transactions', {
+        payout: payoutId,
+        limit: '100',
+        ...(after ? { starting_after: after } : {}),
+      });
+      const data = body['data'];
+      const more = body['has_more'];
+      if (body['object'] !== 'list' || !Array.isArray(data) || typeof more !== 'boolean') {
+        throw new StripeApiError(
+          status,
+          'malformed_response',
+          'not a list of balance transactions',
+        );
+      }
+      for (const raw of data as unknown[]) {
+        const t = balanceTransactionOf(raw);
+        if (!t) throw new StripeApiError(status, 'malformed_response', 'not a balance transaction');
+        found.push(t);
+      }
+      if (!more) return found;
+      const last = found.at(-1);
+      if (data.length === 0 || !last) {
+        throw new StripeApiError(status, 'malformed_response', 'an empty page with more');
+      }
+      after = last.id;
+    }
+    throw new StripeApiError(
+      null,
+      'too_many_balance_transactions',
+      `more than ${String(MAX_PAYOUT_TXN_PAGES * 100)} balance transactions in ${payoutId}; check Stripe by hand`,
     );
   }
 

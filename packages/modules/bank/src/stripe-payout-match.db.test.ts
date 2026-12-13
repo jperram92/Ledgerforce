@@ -44,11 +44,25 @@ function txns(id: string, gross: number, fee: number, gst: number): StripeBalanc
       net: gross - fee,
       currency: 'aud',
       fee_details: [
-        { amount: fee - gst, currency: 'aud', description: 'Stripe processing fees', type: 'stripe_fee', application: null },
+        {
+          amount: fee - gst,
+          currency: 'aud',
+          description: 'Stripe processing fees',
+          type: 'stripe_fee',
+          application: null,
+        },
         { amount: gst, currency: 'aud', description: 'GST', type: 'tax', application: null },
       ],
     },
-    { id: `txn_${id}P`, type: 'payout', amount: fee - gross, fee: 0, net: fee - gross, currency: 'aud', fee_details: [] },
+    {
+      id: `txn_${id}P`,
+      type: 'payout',
+      amount: fee - gross,
+      fee: 0,
+      net: fee - gross,
+      currency: 'aud',
+      fee_details: [],
+    },
   ];
 }
 
@@ -87,7 +101,11 @@ beforeAll(async () => {
   bankAccountId = await f.inTenant(async (trx) => {
     const p = await trx
       .insertInto('app.party')
-      .values({ company_id: f.companyId, legal_name: 'Stripe Payments Australia Pty Ltd', status: 'active' })
+      .values({
+        company_id: f.companyId,
+        legal_name: 'Stripe Payments Australia Pty Ltd',
+        status: 'active',
+      })
       .returning('id')
       .executeTakeFirstOrThrow();
     await trx

@@ -84,7 +84,9 @@ function event(id: string, type: string, object: Record<string, unknown>, livemo
 }
 
 const sign = (body: string, t = NOW) =>
-  `t=${String(t)},v1=${createHmac('sha256', secret).update(`${String(t)}.${body}`).digest('hex')}`;
+  `t=${String(t)},v1=${createHmac('sha256', secret)
+    .update(`${String(t)}.${body}`)
+    .digest('hex')}`;
 
 let cfg: StripeWebhookConfig;
 const deliver = (body: string, c: StripeWebhookConfig = cfg) =>
@@ -113,7 +115,11 @@ beforeAll(async () => {
   await f.inTenant(async (trx) => {
     const p = await trx
       .insertInto('app.party')
-      .values({ company_id: f.companyId, legal_name: 'Stripe Payments Australia Pty Ltd', status: 'active' })
+      .values({
+        company_id: f.companyId,
+        legal_name: 'Stripe Payments Australia Pty Ltd',
+        status: 'active',
+      })
       .returning('id')
       .executeTakeFirstOrThrow();
     await trx
@@ -155,17 +161,43 @@ afterAll(async () => {
 
 describe('SS-PLAT-367: payout events that must not post yet post nothing [T-0130]', () => {
   it('SS-PLAT-367 reconciliation still in progress, a manual payout, an unpaid payout, the other mode and no configured owner are ignored without an API call', async () => {
+    const { payouts: _owner, ...noOwner } = cfg;
     const cases: [string, string, Record<string, unknown>, string, StripeWebhookConfig?][] = [
-      ['evt_1T0130Pending01', 'payout.paid', payoutObject({ reconciliation_status: 'in_progress' }), 'payout_reconciliation_pending'],
+      [
+        'evt_1T0130Pending01',
+        'payout.paid',
+        payoutObject({ reconciliation_status: 'in_progress' }),
+        'payout_reconciliation_pending',
+      ],
       ['evt_1T0130Manual001', 'payout.paid', payoutObject({ automatic: false }), 'manual_payout'],
-      ['evt_1T0130Transit01', 'payout.reconciliation_completed', payoutObject({ status: 'in_transit' }), 'payout_not_paid'],
+      [
+        'evt_1T0130Transit01',
+        'payout.reconciliation_completed',
+        payoutObject({ status: 'in_transit' }),
+        'payout_not_paid',
+      ],
       ['evt_1T0130Badid0001', 'payout.paid', payoutObject({ id: 'po_x' }), 'malformed_payout'],
-      ['evt_1T0130NoOwner01', 'payout.paid', payoutObject(), 'payout_owner_not_configured', { ...cfg, payouts: undefined }],
+      [
+        'evt_1T0130NoOwner01',
+        'payout.paid',
+        payoutObject(),
+        'payout_owner_not_configured',
+        noOwner,
+      ],
     ];
     for (const [id, type, obj, reason, c] of cases) {
-      expect(await deliver(event(id, type, obj), c), id).toEqual({ kind: 'ignored', eventId: id, reason });
+      expect(await deliver(event(id, type, obj), c), id).toEqual({
+        kind: 'ignored',
+        eventId: id,
+        reason,
+      });
     }
-    const live = event('evt_1T0130Live00001', 'payout.paid', payoutObject({ livemode: true }), true);
+    const live = event(
+      'evt_1T0130Live00001',
+      'payout.paid',
+      payoutObject({ livemode: true }),
+      true,
+    );
     expect(await deliver(live)).toEqual({
       kind: 'ignored',
       eventId: 'evt_1T0130Live00001',
@@ -180,12 +212,23 @@ describe('SS-PLAT-367: payout events that must not post yet post nothing [T-0130
 describe('SS-PLAT-364: a signed payout.paid posts GP-027 once; replays post nothing [T-0130]', () => {
   it('SS-PLAT-364 AC-1 the recorded payout.paid and its recorded balance transactions post exactly GP-027 in the configured company', async () => {
     const out = await deliver(event('evt_1T0130Paid00001', 'payout.paid', payoutObject()));
-    expect(out).toMatchObject({ kind: 'payout_posted', eventId: 'evt_1T0130Paid00001', stripePayoutId: PAYOUT });
+    expect(out).toMatchObject({
+      kind: 'payout_posted',
+      eventId: 'evt_1T0130Paid00001',
+      stripePayoutId: PAYOUT,
+    });
     const entryId = out.kind === 'payout_posted' ? out.entryId : '';
     const rows = await f.inTenant(
       async (trx) =>
         (
-          await sql<{ code: string; debit: string; credit: string; party_id: string | null; source_type: string; entry_date: string }>`
+          await sql<{
+            code: string;
+            debit: string;
+            credit: string;
+            party_id: string | null;
+            source_type: string;
+            entry_date: string;
+          }>`
             SELECT a.code, l.debit::text, l.credit::text, l.party_id::text, e.source_type,
                    to_char(e.entry_date, 'YYYY-MM-DD') AS entry_date
               FROM app.journal_line l JOIN app.account a ON a.id = l.account_id
@@ -201,7 +244,11 @@ describe('SS-PLAT-364: a signed payout.paid posts GP-027 once; replays post noth
       expect(rows[i]?.credit, at).toBe(money(g.credit));
       expect(rows[i]?.party_id ?? null, at).toBe(g.party ? stripeParty : null);
     });
-    expect(rows.every((r) => r.source_type === 'payments_stripe_payout' && r.entry_date === '2026-11-17')).toBe(true);
+    expect(
+      rows.every(
+        (r) => r.source_type === 'payments_stripe_payout' && r.entry_date === '2026-11-17',
+      ),
+    ).toBe(true);
     expect(await payoutRows()).toEqual([
       {
         stripe_payout_id: PAYOUT,
@@ -212,14 +259,15 @@ describe('SS-PLAT-364: a signed payout.paid posts GP-027 once; replays post noth
       },
     ]);
     expect(stub.received.map((r) => r.matched)).toEqual(['list-gp027']);
-    const audit = await f.inTenant(
-      async (trx) =>
-        (
-          await sql<{ n: number }>`SELECT count(*)::int AS n FROM audit.audit_log
-                                    WHERE action = 'stripe.payout_posted' AND entity_id = ${entryId}::uuid`.execute(trx)
-        ).rows[0]?.n,
-    );
-    expect(audit).toBe(1);
+    // The audit log is not readable by lf_app; read it as the admin.
+    const audit = (
+      await f.admin.query(
+        `SELECT count(*)::int AS n FROM audit.audit_log
+          WHERE action = 'stripe.payout_posted' AND entity_id = $1`,
+        [entryId],
+      )
+    ).rows[0] as { n: number };
+    expect(audit.n).toBe(1);
   });
 
   it('SS-PLAT-364 AC-1 a redelivery and the later payout.reconciliation_completed post nothing and call Stripe no more', async () => {
@@ -230,7 +278,11 @@ describe('SS-PLAT-364: a signed payout.paid posts GP-027 once; replays post noth
       event('evt_1T0130Recon0001', 'payout.reconciliation_completed', payoutObject()),
     );
     for (const o of [again, later]) {
-      expect(o).toMatchObject({ kind: 'payout_duplicate', stripePayoutId: PAYOUT, entryId: first?.entry_id });
+      expect(o).toMatchObject({
+        kind: 'payout_duplicate',
+        stripePayoutId: PAYOUT,
+        entryId: first?.entry_id,
+      });
     }
     expect(await f.countEntries()).toBe(entries);
     expect(await payoutRows()).toHaveLength(1);
@@ -238,7 +290,11 @@ describe('SS-PLAT-364: a signed payout.paid posts GP-027 once; replays post noth
   });
 
   it('a bad signature is refused before anything is read', async () => {
-    const body = event('evt_1T0130Forged001', 'payout.paid', payoutObject({ id: 'po_1T0130PagedPayout1' }));
+    const body = event(
+      'evt_1T0130Forged001',
+      'payout.paid',
+      payoutObject({ id: 'po_1T0130PagedPayout1' }),
+    );
     await expect(
       handleStripeWebhook(f.db, Buffer.from(body), sign(body).replace(/v1=./, 'v1=0'), cfg),
     ).rejects.toMatchObject({ name: 'WebhookSignatureError' });
