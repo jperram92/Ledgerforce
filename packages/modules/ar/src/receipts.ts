@@ -241,7 +241,8 @@ export async function recordReceipt(
       receiptEntryId: posted.entryId,
       invoiceId: a.invoiceId,
       amount: a.amount,
-      date: c.receiptDate,
+      // DL-1455: on the entry's date; the lock-date policy may have moved it past the receipt date.
+      date: posted.entryDate,
       key: `ar-receipt-alloc:${row.id}:${String(i + 1)}`,
     });
   }

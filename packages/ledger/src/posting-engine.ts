@@ -31,7 +31,12 @@ import { Money } from '@ledgerforce/shared/money';
 import { dimensionSetId, missingRequiredDimensions } from './dimension-set.ts';
 import { nextNumber } from './numbering.ts';
 import { sourceClassOf } from './period-matrix.ts';
-import { recordPeriodOverride, resolvePostingDate, toPeriodError } from './period.ts';
+import {
+  recordPeriodOverride,
+  resolvePostingDate,
+  toPeriodError,
+  type ResolvedPostingDate,
+} from './period.ts';
 import {
   PostingError,
   checkCommand,
@@ -421,12 +426,7 @@ async function validateAndBuild(trx: Trx, checked: CheckedCommand): Promise<Buil
     fail('NO_NUMBER_SERIES', `no active number series ${numberSeries} for ${c.sourceType} entries`);
   }
 
-  const date = await resolvePostingDate(trx, {
-    companyId,
-    entryDate: c.entryDate,
-    sourceType: c.sourceType,
-    withOverride: c.periodOverride !== undefined,
-  });
+  const date = await commandPostingDate(trx, { ...c, companyId });
   if (date.needsOverride) {
     // The period_override_check trigger's rule, checked before the write (T-0026).
     const r = await sql<{ ok: boolean }>`
@@ -674,6 +674,27 @@ async function write(
     }
     throw toPeriodError(error) ?? error;
   }
+}
+
+/**
+ * The posting date post() and preview() resolve for this command: resolvePostingDate with the
+ * command's company, date, source type and override flag (`periodOverride` present). Under the
+ * lock-date policy `post_to_first_open_date_with_note` it is the first open date after a locked
+ * period. A caller that decides something by the date the entry will carry — the credit_note_bas
+ * coding of an adjustment document (DL-1408, DL-1430) — asks this with the command it will post,
+ * so the two can never disagree; the document keeps its own date. Reads only. Throws the same
+ * PeriodLockedError (NO_PERIOD, PERIOD_LOCKED) post() would.
+ */
+export async function commandPostingDate(
+  trx: Trx,
+  c: Pick<PostingCommand, 'companyId' | 'entryDate' | 'sourceType' | 'periodOverride'>,
+): Promise<ResolvedPostingDate> {
+  return resolvePostingDate(trx, {
+    companyId: lc(c.companyId),
+    entryDate: c.entryDate,
+    sourceType: c.sourceType,
+    withOverride: c.periodOverride !== undefined,
+  });
 }
 
 /**

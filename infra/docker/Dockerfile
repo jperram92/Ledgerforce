@@ -86,6 +86,8 @@ EXPOSE 3000
 CMD ["node", "apps/api/dist/main.js"]
 
 FROM node-runtime AS worker
+# No Chromium here (T-0392, DL-1474, ADR-0136 amendment 1): Alpine's chromium failed the image scan
+# with High CVEs that have no fix. PDF rendering waits for a separate image (T-0393).
 CMD ["node", "apps/worker/src/main.ts"]
 
 FROM node-runtime AS setup

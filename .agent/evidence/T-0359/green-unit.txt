@@ -1,0 +1,12 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-adf2f338f8f8cb9a0
+
+ ✓ |unit| apps/worker/src/pgboss-pins.test.ts > SS-PLAT-322 the start-up pg-boss pin check gives up within its bound [T-0359] > SS-PLAT-322 the bounds are about five seconds, and the client keeps the socket alive [T-0359] 2ms
+ ✓ |unit| apps/worker/src/pgboss-pins.test.ts > SS-PLAT-322 the start-up pg-boss pin check gives up within its bound [T-0359] > SS-PLAT-322 a server that accepts and never replies: still waiting 1 ms before the connect bound, then one line and null [T-0359] 522ms
+ ✓ |unit| apps/worker/src/pgboss-pins.test.ts > SS-PLAT-322 the start-up pg-boss pin check gives up within its bound [T-0359] > SS-PLAT-322 a server that completes the handshake and never answers the query: still waiting 1 ms before the query bound, then one line and null; statement_timeout was sent [T-0359] 1008ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  13:02:34
+   Duration  2.38s (transform 266ms, setup 0ms, import 518ms, tests 1.53s, environment 0ms)
+

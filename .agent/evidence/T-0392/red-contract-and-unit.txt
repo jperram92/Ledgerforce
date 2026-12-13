@@ -1,0 +1,495 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-acd7c71ec9f0fb926
+
+ ❯ |unit| infra/test/install-contract.test.ts (37 tests | 5 failed) 318ms
+     × SS-PLAT-376 the worker stage is node-runtime plus its CMD only: no apk, no Chromium, no root step, no build-time render 10ms
+     × SS-PLAT-376 DL-1240 holds for the worker by inheritance: node-runtime still fails the build on apk or the OS OpenSSL 2ms
+     × SS-PLAT-376 no image carries Chromium; no privilege is added to worker or scheduler 2ms
+     × SS-PLAT-376 the install smoke no longer renders a PDF inside the worker 1ms
+     × SS-PLAT-377 the worker registers documents.invoice_pdf only through the renderer-configured factory, before email 10ms
+ ❯ |unit| apps/worker/src/invoice-pdf-job.test.ts (3 tests | 3 failed) 8ms
+     × SS-PLAT-377 no LF_CHROMIUM_EXECUTABLE_PATH (unset or empty): no handler 3ms
+     × SS-PLAT-377 a configured renderer: the handler on ar.invoice.posted 1ms
+     × SS-PLAT-377 a malformed path is refused at start, as the renderer does 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| infra/test/install-contract.test.ts > SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1) > SS-PLAT-376 the worker stage is node-runtime plus its CMD only: no apk, no Chromium, no root step, no build-time render
+AssertionError: expected [ 'USER root', …(11) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+  [
++   "USER root",
++   "COPY --from=apk-static /sbin/apk.static /sbin/apk",
++   "RUN apk add --no-cache chromium font-liberation \\",
++   "&& chromium=\"$(command -v chromium-browser || command -v chromium)\" \\",
++   "&& test -x \"$chromium\" \\",
++   "&& ln -s \"$chromium\" /usr/local/bin/lf-chromium \\",
++   "&& rm -f /sbin/apk \\",
++   "&& ! ls /lib/libssl.so* /lib/libcrypto.so* /usr/lib/libssl.so* /usr/lib/libcrypto.so* /sbin/apk 2>/dev/null",
++   "ENV LF_CHROMIUM_EXECUTABLE_PATH=/usr/local/bin/lf-chromium",
++   "USER node",
++   "RUN node apps/worker/src/cli/pdf-smoke.ts && rm -rf /tmp/.org.chromium.* /tmp/playwright*",
+    "CMD [\"node\", \"apps/worker/src/main.ts\"]",
+  ]
+
+ ❯ infra/test/install-contract.test.ts:648:36
+    646|     const s = all.find((x) => x.name === 'worker');
+    647|     expect(s?.from).toBe('node-runtime');
+    648|     expect(instructions('worker')).toEqual(['CMD ["node", "apps/worker…
+       |                                    ^
+    649|     const w = instructions('worker').join('\n');
+    650|     expect(w).not.toMatch(/apk|chromium|lf-chromium|LF_CHROMIUM|pdf-sm…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  |unit| infra/test/install-contract.test.ts > SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1) > SS-PLAT-376 DL-1240 holds for the worker by inheritance: node-runtime still fails the build on apk or the OS OpenSSL
+AssertionError: worker: expected '# Headless Chromium for invoice PDFs …' not to match /COPY --from=apk-static/
+
+- Expected:
+/COPY --from=apk-static/
+
++ Received:
+"# Headless Chromium for invoice PDFs (T-0119, ADR-0136, RQ-0234): Alpine's chromium (musl-native,
+# kept current by Alpine, inventoried by the SBOM so the image gate scans it) through the static apk,
+# which is removed again: like node-runtime, the worker ships no package manager and no OS OpenSSL
+# (DL-1240) and the build fails otherwise. lf-chromium is one stable path whatever the package names
+# its binary. Playwright launches it with --no-sandbox (ADR-0136 rule 4: compensating controls). The
+# build renders a real PDF as the runtime user, so a Chromium that playwright-core cannot drive fails
+# here, not in production. The scheduler reuses this image.
+USER root
+COPY --from=apk-static /sbin/apk.static /sbin/apk
+RUN apk add --no-cache chromium font-liberation \\
+&& chromium=\"$(command -v chromium-browser || command -v chromium)\" \\
+&& test -x \"$chromium\" \\
+&& ln -s \"$chromium\" /usr/local/bin/lf-chromium \\
+&& rm -f /sbin/apk \\
+&& ! ls /lib/libssl.so* /lib/libcrypto.so* /usr/lib/libssl.so* /usr/lib/libcrypto.so* /sbin/apk 2>/dev/null
+ENV LF_CHROMIUM_EXECUTABLE_PATH=/usr/local/bin/lf-chromium
+USER node
+RUN node apps/worker/src/cli/pdf-smoke.ts && rm -rf /tmp/.org.chromium.* /tmp/playwright*
+CMD [\"node\", \"apps/worker/src/main.ts\"]
+"
+
+ ❯ infra/test/install-contract.test.ts:666:40
+    664|     for (const s of app()) {
+    665|       if (s.name === 'backup') continue;
+    666|       expect(body(s.name), s.name).not.toMatch(/COPY --from=apk-static…
+       |                                        ^
+    667|     }
+    668|     expect(body('backup')).toMatch(/COPY --from=apk-static \/sbin\/apk…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  |unit| infra/test/install-contract.test.ts > SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1) > SS-PLAT-376 no image carries Chromium; no privilege is added to worker or scheduler
+AssertionError: worker: expected 'USER root\nCOPY --from=apk-static /sb…' not to match /chromium/i
+
+- Expected:
+/chromium/i
+
++ Received:
+"USER root
+COPY --from=apk-static /sbin/apk.static /sbin/apk
+RUN apk add --no-cache chromium font-liberation \\
+&& chromium=\"$(command -v chromium-browser || command -v chromium)\" \\
+&& test -x \"$chromium\" \\
+&& ln -s \"$chromium\" /usr/local/bin/lf-chromium \\
+&& rm -f /sbin/apk \\
+&& ! ls /lib/libssl.so* /lib/libcrypto.so* /usr/lib/libssl.so* /usr/lib/libcrypto.so* /sbin/apk 2>/dev/null
+ENV LF_CHROMIUM_EXECUTABLE_PATH=/usr/local/bin/lf-chromium
+USER node
+RUN node apps/worker/src/cli/pdf-smoke.ts && rm -rf /tmp/.org.chromium.* /tmp/playwright*
+CMD [\"node\", \"apps/worker/src/main.ts\"]"
+
+ ❯ infra/test/install-contract.test.ts:673:59
+    671|   it('SS-PLAT-376 no image carries Chromium; no privilege is added to …
+    672|     for (const s of app()) {
+    673|       expect(instructions(s.name).join('\n'), s.name).not.toMatch(/chr…
+       |                                                           ^
+    674|     }
+    675|     for (const n of ['worker', 'scheduler']) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  |unit| infra/test/install-contract.test.ts > SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1) > SS-PLAT-376 the install smoke no longer renders a PDF inside the worker
+AssertionError: expected '#!/usr/bin/env bash\n# SS-PLAT-23 ins…' not to match /pdf-smoke/
+
+- Expected:
+/pdf-smoke/
+
++ Received:
+"#!/usr/bin/env bash
+# SS-PLAT-23 install smoke test (T-0094): build and start the self-hosted stack exactly as an
+# operator would, run tests/install/install.smoke.spec.ts against it, then remove it.
+#
+#   bash infra/compose/smoke.sh
+#
+# Needs Docker with compose v2, pnpm dependencies installed and Playwright's Chromium.
+# Environment: LF_SMOKE_PROJECT (default lf-smoke), LF_SMOKE_PORT (default 18080),
+# LF_SMOKE_KEEP=1 keeps the stack running afterwards; LF_SMOKE_SPEC=0 only starts the stack and
+# skips the browser spec (the DAST job, ADR-0044, scans the running stack instead); LF_BUILD_CA_FILE names a CA certificate for
+# networks that inspect TLS (passed to the image builds as a build secret, never stored). Secrets are generated into
+# infra/compose/secrets (git-ignored) if missing. The stack's volumes are removed at the end.
+set -euo pipefail
+
+root=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")/../..\" && pwd)\"
+project=\"${LF_SMOKE_PROJECT:-lf-smoke}\"
+port=\"${LF_SMOKE_PORT:-18080}\"
+public_url=\"http://ledgerforce.localhost:${port}\"
+work=\"$(mktemp -d)\"
+owner_email='owner@example.test'
+owner_name='Olivia Owner'
+
+cat >\"$work/ledgerforce.env\" <<EOF
+LF_PUBLIC_URL=${public_url}
+LF_HTTP_PORT=${port}
+LF_HTTP_BIND=127.0.0.1
+LF_TENANT_SLUG=harbour-co
+LF_TENANT_NAME=Harbour Co
+LF_OWNER_EMAIL=${owner_email}
+LF_OWNER_NAME=${owner_name}
+LF_SETUP_REISSUE=0
+EOF
+
+compose=(docker compose -p \"$project\" -f \"$root/infra/compose/compose.yaml\" --env-file \"$work/ledgerforce.env\")
+
+cleanup() {
+  local status=$?
+  if [[ $status -ne 0 ]]; then
+    echo \"--- smoke failed (exit $status): service status and recent logs ---\" >&2
+    \"${compose[@]}\" ps -a >&2 || true
+    \"${compose[@]}\" logs --no-color --tail 80 2>&1 | sed -E 's/(One-time password: ).*/\\1[redacted]/' >&2 || true
+  fi
+  if [[ \"${LF_SMOKE_KEEP:-0}\" != 1 ]]; then
+    \"${compose[@]}\" down -v --remove-orphans >/dev/null 2>&1 || true
+    rm -rf \"$work\"
+  fi
+  exit \"$status\"
+}
+trap cleanup EXIT
+
+bash \"$root/infra/compose/init-secrets.sh\"
+\"${compose[@]}\" config -q
+
+echo \"--- building images (tagged as compose names them: <project>-<service>)\"
+ca=()
+if [[ -n \"${LF_BUILD_CA_FILE:-}\" ]]; then ca=(--secret \"id=extra_ca,src=${LF_BUILD_CA_FILE}\"); fi
+for target in setup api worker web backup; do
+  docker build \"${ca[@]}\" -f \"$root/infra/docker/Dockerfile\" --target \"$target\" -t \"${project}-${target}\" \"$root\"
+done
+docker build -f \"$root/infra/docker/keycloak.Dockerfile\" -t \"${project}-keycloak\" \"$root\"
+# The scheduler (T-0147, ADR-0062) runs the worker image with another command.
+docker tag \"${project}-worker\" \"${project}-scheduler\"
+echo \"--- starting the stack\"
+\"${compose[@]}\" up -d --no-build
+
+# setup is one-shot: include containers that stopped before service startup completed.
+setup_id=\"$(\"${compose[@]}\" ps --all --quiet setup)\"
+if [[ ! \"$setup_id\" =~ ^[a-f0-9]{12,64}$ ]]; then
+  echo \"expected exactly one setup container\" >&2
+  exit 1
+fi
+# docker wait prints the container exit code; its own exit status describes the API call.
+if ! setup_status=\"$(docker wait \"$setup_id\")\"; then
+  echo \"could not wait for setup container\" >&2
+  exit 1
+fi
+\"${compose[@]}\" logs --no-color --no-log-prefix setup >\"$work/setup.log\"
+if [[ \"$setup_status\" != 0 ]]; then
+  sed -E 's/(One-time password: ).*/\\1[redacted]/' \"$work/setup.log\" >&2
+  echo \"setup exited with $setup_status\" >&2
+  exit 1
+fi
+
+echo \"--- waiting for api, worker and web to be healthy\"
+deadline=$((SECONDS + 300))
+for svc in api worker web; do
+  while true; do
+    cid=\"$(\"${compose[@]}\" ps -q \"$svc\")\"
+    health=\"$(docker inspect -f '{{.State.Health.Status}}' \"$cid\" 2>/dev/null || echo starting)\"
+    [[ \"$health\" == healthy ]] && break
+    if ((SECONDS > deadline)); then
+      echo \"$svc is not healthy ($health)\" >&2
+      exit 1
+    fi
+    sleep 3
+  done
+  echo \"$svc healthy\"
+done
+
+# SS-PLAT-351 (T-0119, ADR-0136): the running worker (read-only root, no capabilities) renders the
+# GP-001 invoice PDF with the image's Chromium.
+echo \"--- the worker renders a PDF with its Chromium\"
+\"${compose[@]}\" exec -T worker node apps/worker/src/cli/pdf-smoke.ts
+
+echo \"--- setup output (one-time password redacted)\"
+sed -E 's/(One-time password: ).*/\\1[redacted]/' \"$work/setup.log\"
+
+if [[ \"${LF_SMOKE_SPEC:-1}\" == 0 ]]; then
+  echo \"--- stack is up at ${public_url} (LF_SMOKE_SPEC=0: install spec skipped)\"
+  exit 0
+fi
+
+echo \"--- SS-PLAT-23 install smoke spec\"
+compose_json=\"$(node -e 'console.log(JSON.stringify(process.argv.slice(1)))' \"${compose[@]}\")\"
+(
+  cd \"$root\"
+  LF_INSTALL_PUBLIC_URL=\"$public_url\" \\
+    LF_INSTALL_SETUP_LOG=\"$work/setup.log\" \\
+    LF_INSTALL_COMPOSE=\"$compose_json\" \\
+    LF_INSTALL_OWNER_EMAIL=\"$owner_email\" \\
+    LF_INSTALL_OWNER_NAME=\"$owner_name\" \\
+    pnpm exec playwright test -c tests/install/playwright.config.ts
+)
+"
+
+ ❯ infra/test/install-contract.test.ts:689:23
+    687|     const smoke = read('infra/compose/smoke.sh');
+    688|     expect(smoke).toContain('echo "$svc healthy"');
+    689|     expect(smoke).not.toMatch(/pdf-smoke/);
+       |                       ^
+    690|   });
+    691|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  |unit| infra/test/install-contract.test.ts > SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1) > SS-PLAT-377 the worker registers documents.invoice_pdf only through the renderer-configured factory, before email
+AssertionError: expected '/**\n * The worker process of the sel…' not to contain 'registry.register(invoicePdfHandler('
+
+- Expected
++ Received
+
+- registry.register(invoicePdfHandler(
++ /**
++  * The worker process of the self-hosted install (`worker` service, T-0094): an lf_app pg-boss
++  * instance consuming the outbox (ADR-0008). It never installs, supervises or schedules — those
++  * run as lf_migrator (queue-admin.ts; supervision is an open question, ADR-0029).
++  *
++  * Health: every 10 s the worker runs `SELECT 1` through its pool and, on success, touches
++  * LF_WORKER_HEARTBEAT_FILE (default /tmp/lf-worker-heartbeat); the compose healthcheck checks
++  * that the file is fresh.
++  *
++  * At start it reports pgboss functions whose search_path pin was lost (pgboss-pins.ts, T-0331).
++  */
++ import { writeFileSync } from 'node:fs';
++ import { allowPrivateMailHostsFromEnv, mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
++ import { createDb, databaseUrlFromEnv } from '@ledgerforce/db';
++ import { PdfRenderer, pdfRendererOptionsFromEnv } from '@ledgerforce/documents';
++ import { invoiceEmailHandler, reminderEmailHandler, SmtpSender } from '@ledgerforce/email';
++ import { StripeClient } from '@ledgerforce/connector-stripe';
++ import { enqueue, HandlerRegistry, ledgerOutbox, runtimeBossOptions } from '@ledgerforce/outbox';
++ import { kmsFromEnv } from '@ledgerforce/shared/crypto';
++ import { sql } from 'kysely';
++ import { PgBoss } from 'pg-boss';
++ import { batchApprovedHandler, startBatchWorker } from './batch-jobs.ts';
++ import { startReminderWorker } from './daily-jobs.ts';
++ import { startInboxPollWorker } from './inbox-poll-jobs.ts';
++ import { invoicePdfHandler } from './invoice-pdf-job.ts';
++ import { startOutboxWorker } from './outbox-worker.ts';
++ import { checkPgBossPins } from './pgboss-pins.ts';
++ import { startSecurityNoticeWorker } from './security-notices.ts';
++ import { startStripeRefundSweepWorker, stripeRefundHandlers } from './stripe-refund-sweep.ts';
++ import { startSyncIssueWorker } from './sync-issue-worker.ts';
++
++ let url: string;
++ try {
++   url = databaseUrlFromEnv(process.env, 'lf_app');
++ } catch (error) {
++   console.error(`LedgerForce worker: ${(error as Error).message}`);
++   process.exit(1);
++ }
++ const heartbeat = process.env['LF_WORKER_HEARTBEAT_FILE'] ?? '/tmp/lf-worker-heartbeat';
++ // Read-only: logs any pgboss function whose search_path pin was lost since the last
++ // install-queue (a pg-boss repair or upgrade outside it); never stops the worker (T-0331, DL-1390).
++ await checkPgBossPins(url);
++
++ const db = createDb(url, 4);
++ const boss = new PgBoss(runtimeBossOptions(url));
++ boss.on('error', (error: Error) => console.error(`pg-boss: ${error.message}`));
++ await boss.start();
++ const documentOutbox = {
++   publish: async (
++     trx: Parameters<typeof enqueue>[0],
++     e: {
++       companyId: string;
++       topic: string;
++       aggregateType: string;
++       aggregateId: string;
++       payload: Record<string, unknown>;
++       deliverAfterSeconds?: number;
++     },
++   ) => {
++     await enqueue(trx, boss, {
++       companyId: e.companyId,
++       topic: e.topic,
++       aggregateType: e.aggregateType,
++       aggregateId: e.aggregateId,
++       payload: e.payload,
++       ...(e.deliverAfterSeconds === undefined
++         ? {}
++         : { deliverAfterSeconds: e.deliverAfterSeconds }),
++     });
++   },
++ };
++ const registry = new HandlerRegistry();
++ // An approved batch becomes one ar.batch.run job (T-0120).
++ registry.register(batchApprovedHandler({ boss }));
++ // Emails (T-0042 invoices, T-0068 reminders) need SMTP. Without LF_SMTP_URL / LF_SMTP_FROM the events
++ // are delivered to no email handler and recorded as such, and the gap is logged at start.
++ // Invoice PDFs are rendered with Chromium: in the worker image Alpine's, named by
++ // LF_CHROMIUM_EXECUTABLE_PATH (T-0119, ADR-0136); elsewhere Playwright's own browser.
++ const renderer = new PdfRenderer(pdfRendererOptionsFromEnv(process.env));
++ // The KMS (ADR-0018) lets invoices print the company's designated remittance account (ADR-0079).
++ // Without LF_KMS_PROVIDER they say the bank details are available on request.
++ const kms = await kmsFromEnv(process.env);
++ if (!kms) console.warn('LF_KMS_PROVIDER not set: invoices print no remittance bank account');
++ // Each posted invoice's PDF is stored once (T-0119, ADR-0136 rule 5), with or without SMTP;
++ // registered before the invoice email so the stored PDF exists when email runs.
++ registry.register(invoicePdfHandler({ renderer, kms }));
++ // Security notices (T-0197, ADR-0092) use the same sender; without it they stay pending.
++ let sender: SmtpSender | null = null;
++ if (process.env['LF_SMTP_URL'] && process.env['LF_SMTP_FROM']) {
++   sender = SmtpSender.fromEnv(process.env);
++   registry.register(invoiceEmailHandler({ sender, renderer, kms }));
++   registry.register(reminderEmailHandler({ sender }));
++ } else {
++   console.warn(
++     'LF_SMTP_URL / LF_SMTP_FROM not set: invoice, reminder and security notice emails are not sent',
++   );
++ }
++ // Stripe refunds (security review r14 M1, ADR-0113). The read-only checks and notices are
++ // registered with or without LF_STRIPE_SECRET_KEY: a recorded refund that failed (T-0229), a
++ // refused reversal (review r13 M2), the nightly sweep's reports and the re-check after a withdrawal
++ // (T-0208, T-0255), and the failure sweep (T-0253). Without the key the checks fail permanently
++ // (STRIPE_NOT_CONFIGURED), so each report becomes a Sync issue a person retries once the key is set
++ // or ignores with a note. Approved Stripe refunds whose send failed at approval are retried by the
++ // send handler, registered with or without the key too (T-0257): without it such an approval fails
++ // permanently (STRIPE_NOT_CONFIGURED) into a Sync issue, retried once the key is set; nothing is sent.
++ const stripeClient = process.env['LF_STRIPE_SECRET_KEY'] ? StripeClient.fromEnv(process.env) : null;
++ for (const handler of stripeRefundHandlers({
++   client: stripeClient,
++   outbox: documentOutbox,
++   posting: { outbox: ledgerOutbox(boss) },
++ })) {
++   registry.register(handler);
++ }
++ if (!stripeClient) {
++   console.warn(
++     'LF_STRIPE_SECRET_KEY not set: approved Stripe refunds are not sent or swept nightly; their send retries and Stripe re-checks become Sync issues (STRIPE_NOT_CONFIGURED)',
++   );
++ }
++ await startOutboxWorker({ boss, db, registry });
++ // Approved billing batches, one job per batch (T-0120).
++ await startBatchWorker({ boss, db, outbox: documentOutbox });
++ // The daily overdue-reminder run, one job per tenant fanned out by the scheduler (ADR-0062).
++ await startReminderWorker({ boss, db, outbox: documentOutbox });
++ // Security notices of bank-detail and remittance account changes, one job per tenant a minute.
++ await startSecurityNoticeWorker({ boss, db, sender });
++ // Bills inbox IMAP polling, one job per tenant every 5 minutes (T-0127, ADR-0095). Mailbox
++ // passwords are sealed, so polling needs the KMS; without it no mailbox is read.
++ // OAuth mailboxes (Microsoft 365, Google; ADR-0105) refresh with the install's client
++ // configuration (LF_MAILBOX_OAUTH_*); without it they are recorded as connect_failed.
++ // Every connection goes through the destination guard (port 993, public addresses only; ADR-0111,
++ // security review r13 F2); LF_MAILBOX_ALLOW_PRIVATE_HOSTS=true (single-tenant installs) lifts it.
++ const mailboxOAuth = mailboxOAuthConfigFromEnv(process.env);
++ const allowPrivateHosts = allowPrivateMailHostsFromEnv(process.env);
++ if (kms)
++   await startInboxPollWorker({
++     boss,
++     db,
++     deps: { kms, oauth: mailboxOAuth, allowPrivateHosts },
++   });
++ else console.warn('LF_KMS_PROVIDER not set: bills mailboxes are not polled');
++ // The nightly sweep for Stripe refunds no document records, one job per tenant (T-0208): it only
++ // looks and reports; it records nothing and creates nothing at Stripe.
++ if (stripeClient) {
++   await startStripeRefundSweepWorker({ boss, db, client: stripeClient, outbox: documentOutbox });
++ }
++ // Dead-lettered deliveries become Sync issues (design §5.6 rule 2, T-0071).
++ await startSyncIssueWorker({ boss, db });
++
++ async function beat(): Promise<void> {
++   try {
++     await sql`SELECT 1`.execute(db);
++     writeFileSync(heartbeat, new Date().toISOString());
++   } catch (error) {
++     console.error(`worker health check failed: ${(error as Error).message}`);
++   }
++ }
++ await beat();
++ const timer = setInterval(() => void beat(), 10_000);
++ console.log('LedgerForce worker started (outbox consumer, lf_app)');
++
++ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
++   process.once(signal, () => {
++     clearInterval(timer);
++     void boss
++       .stop({ graceful: true, timeout: 10_000 })
++       .then(() => renderer.close())
++       .then(() => db.destroy())
++       .then(() => process.exit(0));
++   });
++ }
++
+
+ ❯ infra/test/install-contract.test.ts:695:22
+    693|     const main = read('apps/worker/src/main.ts');
+    694|     expect(main).toContain('new PdfRenderer(pdfRendererOptionsFromEnv(…
+    695|     expect(main).not.toContain('registry.register(invoicePdfHandler(');
+       |                      ^
+    696|     const pdf = main.indexOf('invoicePdfHandlerFromEnv(process.env,');
+    697|     const email = main.indexOf('registry.register(invoiceEmailHandler(…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  |unit| apps/worker/src/invoice-pdf-job.test.ts > SS-PLAT-377 documents.invoice_pdf only with a configured renderer [T-0392] > SS-PLAT-377 no LF_CHROMIUM_EXECUTABLE_PATH (unset or empty): no handler
+TypeError: invoicePdfHandlerFromEnv is not a function
+ ❯ apps/worker/src/invoice-pdf-job.test.ts:18:12
+     16| describe('SS-PLAT-377 documents.invoice_pdf only with a configured ren…
+     17|   it('SS-PLAT-377 no LF_CHROMIUM_EXECUTABLE_PATH (unset or empty): no …
+     18|     expect(invoicePdfHandlerFromEnv({}, { renderer })).toBeNull();
+       |            ^
+     19|     expect(invoicePdfHandlerFromEnv({ LF_CHROMIUM_EXECUTABLE_PATH: '' …
+     20|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  |unit| apps/worker/src/invoice-pdf-job.test.ts > SS-PLAT-377 documents.invoice_pdf only with a configured renderer [T-0392] > SS-PLAT-377 a configured renderer: the handler on ar.invoice.posted
+TypeError: invoicePdfHandlerFromEnv is not a function
+ ❯ apps/worker/src/invoice-pdf-job.test.ts:23:21
+     21|
+     22|   it('SS-PLAT-377 a configured renderer: the handler on ar.invoice.pos…
+     23|     const handler = invoicePdfHandlerFromEnv(
+       |                     ^
+     24|       { LF_CHROMIUM_EXECUTABLE_PATH: '/usr/lib/chromium/chromium' },
+     25|       { renderer },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  |unit| apps/worker/src/invoice-pdf-job.test.ts > SS-PLAT-377 documents.invoice_pdf only with a configured renderer [T-0392] > SS-PLAT-377 a malformed path is refused at start, as the renderer does
+AssertionError: expected [Function] to throw error matching /LF_CHROMIUM_EXECUTABLE_PATH/ but got '(0 , __vite_ssr_import_2__.invoicePdf…'
+
+- Expected:
+/LF_CHROMIUM_EXECUTABLE_PATH/
+
++ Received:
+"(0 , __vite_ssr_import_2__.invoicePdfHandlerFromEnv) is not a function"
+
+ ❯ apps/worker/src/invoice-pdf-job.test.ts:34:7
+     32|     expect(() =>
+     33|       invoicePdfHandlerFromEnv({ LF_CHROMIUM_EXECUTABLE_PATH: 'chromiu…
+     34|     ).toThrow(/LF_CHROMIUM_EXECUTABLE_PATH/);
+       |       ^
+     35|   });
+     36| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  8 failed | 32 passed (40)
+   Start at  03:18:22
+   Duration  1.44s (transform 755ms, setup 0ms, import 1.40s, tests 327ms, environment 0ms)
+

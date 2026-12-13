@@ -275,6 +275,13 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     size_bytes: () => '1',
     sha256: () => randomBytes(32).toString('hex'),
   },
+  // T-0119: stored document renditions (PDF only, size = octet_length(content)).
+  'app.document_rendition': {
+    document_type: () => 'customer_invoice',
+    content_type: () => 'application/pdf',
+    size_bytes: () => '1',
+    sha256: () => randomBytes(32).toString('hex'),
+  },
   // T-0050: supplier bills (draft so lines may be inserted; totals CHECKs).
   'app.supplier_bill': {
     status: () => 'draft',
@@ -342,6 +349,17 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     reason: () => 'Varied',
   },
   'app.sales_invoice_deposit': { net: () => '1', tax: () => '0' },
+  // T-0293: adjustment note (known source type; gross = net + tax; issued on the source date).
+  'app.adjustment_note': {
+    source_type: () => 'single_supply_variation',
+    decrease_net: () => '1',
+    decrease_tax: () => '0',
+    decrease_gross: () => '1',
+    issue_date: () => '2026-11-01',
+    source_date: () => '2026-11-01',
+    reason: () => 'Decrease',
+    adjusts: () => 'GST attributed',
+  },
   // T-0046: customer receipts (method CHECK, amount > 0).
   'app.customer_receipt': { method: () => 'eft', amount: () => '1' },
   // T-0045: credit notes (reason CHECK; gross > 0; draft so lines may be inserted).

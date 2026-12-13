@@ -1,0 +1,25 @@
+
+Running 15 tests using 2 workers
+
+  ✓   1 [chromium] › tests/e2e/documents/invoice-pdf.spec.ts:62:1 › SS-PLAT-104 the rendered GP-001 invoice PDF shows number, ABN, GST 125.00 and total 1,375.00 on one A4 page [T-0041] (1.4s)
+  ✓   2 [chromium] › tests/e2e/documents/invoice-branding.spec.ts:72:1 › SS-UC01-15 the branded invoice PDF shows the logo, brand colour and both payment methods on one A4 page [T-0165] (1.5s)
+  ✓   3 [chromium] › tests/e2e/evidence-harness.spec.ts:18:1 › SS-PLAT-19: Evidence harness captures screenshots (348ms)
+  ✓   4 [chromium] › tests/e2e/ui-system.spec.ts:233:7 › SS-PLAT-29 Timeline components honour P3, P13, P15 and the genericness probes › SS-PLAT-29: fixture page @ 1440 light [T-0106] (4.1s)
+  ✓   5 [chromium] › tests/e2e/ui-system.spec.ts:247:5 › SS-PLAT-29 Timeline components honour P3, P13, P15 and the genericness probes › SS-PLAT-29: Quarter scale aggregates and stays honest @ 1440 [T-0106] (4.4s)
+  ✓   6 [chromium] › tests/e2e/ui-system.spec.ts:233:7 › SS-PLAT-29 Timeline components honour P3, P13, P15 and the genericness probes › SS-PLAT-29: fixture page @ 1440 dark [T-0106] (4.2s)
+  ✓   7 [chromium] › tests/e2e/ui-system.spec.ts:247:5 › SS-PLAT-29 Timeline components honour P3, P13, P15 and the genericness probes › SS-PLAT-29: Year scale aggregates and stays honest @ 1440 [T-0106] (4.2s)
+  ✓   9 [chromium] › tests/e2e/ui-system.spec.ts:265:3 › SS-PLAT-29 Timeline components honour P3, P13, P15 and the genericness probes › SS-PLAT-29: turn queue works from the keyboard with a visible focus ring [T-0106] (2.2s)
+  ✓   8 [chromium] › tests/e2e/ui-system.spec.ts:233:7 › SS-PLAT-29 Timeline components honour P3, P13, P15 and the genericness probes › SS-PLAT-29: fixture page @ 390 light [T-0106] (3.7s)
+  ✓  11 [chromium] › tests/e2e/ui-system.spec.ts:233:7 › SS-PLAT-29 Timeline components honour P3, P13, P15 and the genericness probes › SS-PLAT-29: fixture page @ 390 dark [T-0106] (3.1s)
+  ✓  10 [chromium] › tests/e2e/web/settings-bank-accounts-edit.spec.ts:251:3 › SS-PLAT-153: the Finance Admin sets the payroll account's ABA details, then archives the operating account after a confirmation @ 1440 [T-0193] (7.7s)
+  ✓  12 [chromium] › tests/e2e/web/settings-bank-accounts-edit.spec.ts:384:1 › SS-PLAT-153: refusals are said in plain words and nothing changes [T-0193] (3.7s)
+  ✓  14 [chromium] › tests/e2e/web/settings-bank-accounts-edit.spec.ts:422:1 › SS-PLAT-153: an Accountant sees no way to change or archive an account [T-0193] (1.7s)
+  ✓  13 [chromium] › tests/e2e/web/settings-bank-accounts-edit.spec.ts:251:3 › SS-PLAT-153: the Finance Admin sets the payroll account's ABA details, then archives the operating account after a confirmation @ 390 [T-0193] (6.3s)
+  ✓  15 [chromium] › tests/e2e/web/settings-bank-accounts-edit.spec.ts:348:1 › SS-PLAT-153: changing or archiving asks for a fresh sign-in first; "Keep it" archives nothing [T-0193] (3.5s)
+
+  15 passed (35.7s)
+temp-leak-count: before=0 after=6 (command exit 0)
+  leaked       2 lf-ui-harness
+  leaked       2 lf-web
+  leaked       1 node-compile
+  leaked       1 playwright-transform-cache

@@ -1,10 +1,9 @@
 // Tests for the shell entry points: resume.sh, verify.sh, checkpoint.sh, handover.sh.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { makeRepo, runBash, runCli, git, readText, cardField } from './helpers.ts';
+import { makeRepo, tempDir, runBash, runCli, git, readText, cardField } from './helpers.ts';
 
 test('resume.sh prints every section of the context pack', () => {
   const root = makeRepo();
@@ -29,7 +28,7 @@ test('resume.sh prints every section of the context pack', () => {
 });
 
 test('resume.sh survives an empty directory that is not a git repo', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'lf-empty-'));
+  const dir = tempDir('lf-empty-');
   const r = runBash(dir, 'resume.sh');
   assert.equal(r.code, 0, r.stderr);
   assert.match(r.stdout, /=== HANDOVER[\s\S]*\(missing\)/);
@@ -282,7 +281,7 @@ function coverageRepo(mainBaseline: object | null, pct: number, branchBaseline?:
     git(root, 'add', '-A');
     git(root, 'commit', '-q', '-m', 'baseline on branch');
   }
-  const bin = mkdtempSync(join(tmpdir(), 'lf-fakebin-'));
+  const bin = tempDir('lf-fakebin-');
   const log = join(bin, 'pnpm.log');
   writeFileSync(join(bin, 'pnpm'), [
     '#!/usr/bin/env bash',

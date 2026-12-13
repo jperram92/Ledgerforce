@@ -1,0 +1,47 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac7180d94b1ea1b2f
+
+ ❯ |unit| infra/test/install-contract.test.ts (36 tests | 2 failed) 1477ms
+     × SS-PLAT-351 the worker stage installs Alpine chromium through the static apk, then removes apk 16ms
+     × SS-PLAT-351 the install smoke renders a PDF inside the running worker container 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| infra/test/install-contract.test.ts > SS-PLAT-351 headless Chromium in the worker image (T-0119, ADR-0136) > SS-PLAT-351 the worker stage installs Alpine chromium through the static apk, then removes apk
+AssertionError: expected 'CMD ["node", "apps/worker/src/main.ts…' to match /^USER root$/m
+
+- Expected:
+/^USER root$/m
+
++ Received:
+"CMD [\"node\", \"apps/worker/src/main.ts\"]
+"
+
+ ❯ infra/test/install-contract.test.ts:641:15
+    639|     expect(s?.from).toBe('node-runtime');
+    640|     const w = body('worker');
+    641|     expect(w).toMatch(/^USER root$/m);
+       |               ^
+    642|     expect(w).toMatch(/^COPY --from=apk-static \/sbin\/apk\.static \/s…
+    643|     expect(w).toMatch(/apk add --no-cache chromium font-liberation/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |unit| infra/test/install-contract.test.ts > SS-PLAT-351 headless Chromium in the worker image (T-0119, ADR-0136) > SS-PLAT-351 the install smoke renders a PDF inside the running worker container
+AssertionError: expected -1 to be greater than 3785
+ ❯ infra/test/install-contract.test.ts:681:20
+    679|     const render = smoke.search(/exec -T worker node apps\/worker\/src…
+    680|     expect(healthy).toBeGreaterThan(0);
+    681|     expect(render).toBeGreaterThan(healthy);
+       |                    ^
+    682|   });
+    683|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 34 passed (36)
+   Start at  05:35:11
+   Duration  2.98s (transform 255ms, setup 0ms, import 557ms, tests 1.48s, environment 0ms)
+

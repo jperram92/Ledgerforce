@@ -396,6 +396,7 @@ describe('SS-PLAT-86 generated secrets stay out of git', () => {
     const script = read('infra/compose/init-secrets.sh').replaceAll('\r\n', '\n');
     const fixture = `set -euo pipefail
 work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 cat > "$work/init-secrets.sh" <<'LF_INSTALL_SCRIPT'
 ${script}
 LF_INSTALL_SCRIPT
@@ -625,5 +626,76 @@ describe('SS-PLAT-200 the runbook names the backup start-up errors (T-0244, ADR-
     ]) {
       expect(doc, code).toContain(code);
     }
+  });
+});
+
+// SS-PLAT-351 (T-0119: Chromium in the worker image) is superseded by SS-PLAT-376 (T-0392, DL-1474,
+// ADR-0136 amendment 1): Alpine's chromium brought High CVEs with no fix and failed the image scan.
+describe('SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1)', () => {
+  const app = () => stages(read('infra/docker/Dockerfile'));
+  const body = (name: string) =>
+    app()
+      .find((x) => x.name === name)
+      ?.lines.join('\n') ?? '';
+  /** Dockerfile instructions of a stage, without comments and blank lines. */
+  const instructions = (name: string) =>
+    (app().find((x) => x.name === name)?.lines ?? []).filter((l) => l !== '' && !l.startsWith('#'));
+
+  it('SS-PLAT-376 the worker stage is node-runtime plus its CMD only: no apk, no Chromium, no root step, no build-time render', () => {
+    const all = app();
+    const s = all.find((x) => x.name === 'worker');
+    expect(s?.from).toBe('node-runtime');
+    expect(instructions('worker')).toEqual(['CMD ["node", "apps/worker/src/main.ts"]']);
+    const w = instructions('worker').join('\n');
+    expect(w).not.toMatch(/apk|chromium|lf-chromium|LF_CHROMIUM|pdf-smoke|font-liberation/i);
+    expect(w).not.toMatch(/^USER root$/m);
+    expect(s ? effectiveUser(all, s) : undefined).toBe('node');
+  });
+
+  it('SS-PLAT-376 DL-1240 holds for the worker by inheritance: node-runtime still fails the build on apk or the OS OpenSSL', () => {
+    const runtime = body('node-runtime');
+    expect(runtime).toContain(
+      '! ls /lib/libssl.so* /lib/libcrypto.so* /usr/lib/libssl.so* /usr/lib/libcrypto.so* /sbin/apk 2>/dev/null',
+    );
+    expect(runtime).toMatch(
+      /apk del --no-cache --purge \$\(for p in ssl_client apk-tools libapk libssl3 libcrypto3;/,
+    );
+    // The static apk is copied into the backup image only (as before T-0119).
+    for (const s of app()) {
+      if (s.name === 'backup') continue;
+      expect(body(s.name), s.name).not.toMatch(/COPY --from=apk-static/);
+    }
+    expect(body('backup')).toMatch(/COPY --from=apk-static \/sbin\/apk\.static/);
+  });
+
+  it('SS-PLAT-376 no image carries Chromium; no privilege is added to worker or scheduler', () => {
+    for (const s of app()) {
+      expect(instructions(s.name).join('\n'), s.name).not.toMatch(/chromium/i);
+    }
+    for (const n of ['worker', 'scheduler']) {
+      const s = svc(n) as Record<string, unknown>;
+      expect(s['cap_add'], n).toBeUndefined();
+      expect(s['privileged'], n).toBeUndefined();
+      expect(JSON.stringify(s['security_opt'] ?? []), n).not.toMatch(/seccomp|unconfined/);
+      expect(s['cap_drop'], n).toEqual(['ALL']);
+      // No renderer is configured in the install, so the PDF handler stays unregistered.
+      expect(JSON.stringify(s['environment'] ?? {}), n).not.toMatch(/LF_CHROMIUM_EXECUTABLE_PATH/);
+    }
+  });
+
+  it('SS-PLAT-376 the install smoke no longer renders a PDF inside the worker', () => {
+    const smoke = read('infra/compose/smoke.sh');
+    expect(smoke).toContain('echo "$svc healthy"');
+    expect(smoke).not.toMatch(/pdf-smoke/);
+  });
+
+  it('SS-PLAT-377 the worker registers documents.invoice_pdf only through the renderer-configured factory, before email', () => {
+    const main = read('apps/worker/src/main.ts');
+    expect(main).toContain('new PdfRenderer(pdfRendererOptionsFromEnv(process.env))');
+    expect(main).not.toContain('registry.register(invoicePdfHandler(');
+    const pdf = main.indexOf('invoicePdfHandlerFromEnv(process.env,');
+    const email = main.indexOf('registry.register(invoiceEmailHandler(');
+    expect(pdf).toBeGreaterThan(0);
+    expect(email).toBeGreaterThan(pdf);
   });
 });

@@ -1,0 +1,26 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac7180d94b1ea1b2f
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37955
+ ❯ |db| apps/worker/src/invoice-pdf-job.db.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-job.db.test.ts [ apps/worker/src/invoice-pdf-job.db.test.ts ]
+Error: Cannot find module './invoice-pdf-job.ts' imported from /home/user/Ledgerforce/.claude/worktrees/agent-ac7180d94b1ea1b2f/apps/worker/src/invoice-pdf-job.db.test.ts
+ ❯ apps/worker/src/invoice-pdf-job.db.test.ts:33:1
+     31| import type { JobResult, PgBoss } from 'pg-boss';
+     32| import { afterAll, afterEach, beforeAll, describe, expect, it } from '…
+     33| import { INVOICE_PDF_HANDLER, invoicePdfHandler } from './invoice-pdf-…
+       | ^
+     34| import { startOutboxWorker } from './outbox-worker.ts';
+     35| import { startSyncIssueWorker } from './sync-issue-worker.ts';
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  19:01:10
+   Duration  2.84s (transform 975ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

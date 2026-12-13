@@ -5,8 +5,30 @@
  * to); JavaScript is disabled and every network request is aborted, so a template can neither
  * run code nor fetch anything; one browser per renderer, one page per document, a timeout per
  * render. A4 with printed backgrounds.
+ *
+ * The worker image ships Alpine's Chromium (T-0119, ADR-0136): `LF_CHROMIUM_EXECUTABLE_PATH` names
+ * it and the renderer launches it with Playwright's usual switches (`--no-sandbox` by default; see
+ * ADR-0136 rule 4 for the compensating controls). Unset, Playwright's own browser is used.
  */
 import { chromium, type Browser, type BrowserContext } from 'playwright-core';
+
+export interface PdfRendererOptions {
+  /** Absolute path of the Chromium binary to launch; unset uses Playwright's browser. */
+  readonly executablePath?: string;
+}
+
+/** Renderer options from the environment: `LF_CHROMIUM_EXECUTABLE_PATH` (absolute, normalised). */
+export function pdfRendererOptionsFromEnv(env: NodeJS.ProcessEnv): PdfRendererOptions {
+  const path = env['LF_CHROMIUM_EXECUTABLE_PATH'];
+  if (path === undefined || path === '') return {};
+  if (
+    !/^(\/[A-Za-z0-9._+-]+)+$/.test(path) ||
+    path.split('/').some((p) => p === '.' || p === '..')
+  ) {
+    throw new Error('LF_CHROMIUM_EXECUTABLE_PATH must be an absolute, normalised file path');
+  }
+  return { executablePath: path };
+}
 
 export interface RenderOptions {
   /** Upper bound for one document, default 30 s. */
@@ -50,10 +72,19 @@ function closeQuietly(context: BrowserContext): void {
 
 export class PdfRenderer {
   #browser: Promise<Browser> | null = null;
+  readonly #options: PdfRendererOptions;
+
+  constructor(options: PdfRendererOptions = {}) {
+    this.#options = options;
+  }
 
   private browser(): Promise<Browser> {
     if (!this.#browser) {
-      const pending = chromium.launch({ headless: true });
+      const pending = chromium.launch(
+        this.#options.executablePath
+          ? { headless: true, executablePath: this.#options.executablePath }
+          : { headless: true },
+      );
       this.#browser = pending;
       void pending.catch(() => {
         if (this.#browser === pending) this.#browser = null;

@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import type { EvidenceManifest } from './manifest.ts';
 
 const root = resolve(import.meta.dirname, '../../../..');
@@ -12,6 +12,7 @@ function runRecorder(
   options: { failing?: boolean; missing?: boolean; invalidConfig?: boolean } = {},
 ) {
   const fixture = mkdtempSync(join(tmpdir(), 'lf recorder & literal-'));
+  onTestFinished(() => rmSync(fixture, { recursive: true, force: true })); // T-0358 (DL-1420)
   const config = join(fixture, 'vitest.config.mjs');
   writeFileSync(
     config,

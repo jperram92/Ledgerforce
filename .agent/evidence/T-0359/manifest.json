@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0359",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-310",
+      "file": ".agent/evidence/T-0359/20261207-130438-tests-db.json",
+      "test": "4 test(s): apps/worker/src/pgboss-pins.db.test.ts › SS-PLAT-310 lost pg-boss pins are detected at worker and scheduler start [T-0331] › SS-PLAT-310 the check reports nothing after installQueue, as lf_app and as lf_migrator [T-0331] | apps/worker/src/pgboss-pins.db.test.ts › SS-PLAT-310 lost pg-boss pins are detected at worker and scheduler start [T-0331] › SS-PLAT-310 a cleared pin, a wrong pin and a changed clock body are reported, read-only, until installQueue pins them again [T-0331] | apps/worker/src/pgboss-pins.db.test.ts › SS-PLAT-310 lost pg-boss pins are detected at worker and scheduler start [T-0331] › SS-PLAT-310 a check that cannot run is logged and does not throw [T-0331] | apps/worker/src/pgboss-pins.db.test.ts › SS-PLAT-310 lost pg-boss pins are detected at worker and scheduler start [T-0331] › SS-PLAT-310 the worker and the scheduler run the check at start [T-0331]",
+      "commit": "dfbca1b7195e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T13:04:38.689Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-311",
+      "file": ".agent/evidence/T-0359/20261207-130438-tests-db.json",
+      "test": "3 test(s): apps/worker/src/pgboss-pins.db.test.ts › SS-PLAT-311 the pin loop is atomic, schema-qualified and runs after a failed install [T-0331] › SS-PLAT-311 one ALTER failing pins nothing (one transaction) [T-0331] | apps/worker/src/pgboss-pins.db.test.ts › SS-PLAT-311 the pin loop is atomic, schema-qualified and runs after a failed install [T-0331] › SS-PLAT-311 names are schema-qualified with identity arguments even when pgboss is on the owner session search_path [T-0331] | apps/worker/src/pgboss-pins.db.test.ts › SS-PLAT-311 the pin loop is atomic, schema-qualified and runs after a failed install [T-0331] › SS-PLAT-311 an install that fails after pg-boss re-created functions still pins them, and the install error is the one thrown [T-0331]",
+      "commit": "dfbca1b7195e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T13:04:38.689Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-322",
+      "file": ".agent/evidence/T-0359/20261207-130438-tests-db.json",
+      "test": "2 test(s): apps/worker/src/pgboss-pins.db.test.ts › SS-PLAT-322 the bounded check on a real server, and names that need quoting [T-0359] › SS-PLAT-322 the check client runs with statement_timeout 5s on a real server [T-0359] | apps/worker/src/pgboss-pins.db.test.ts › SS-PLAT-322 the bounded check on a real server, and names that need quoting [T-0359] › SS-PLAT-322 functions and arguments named with mixed case, spaces and double quotes are reported quoted and pinned by the pin loop [T-0359]",
+      "commit": "dfbca1b7195e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T13:04:38.689Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-322",
+      "file": ".agent/evidence/T-0359/20261207-130449-tests-unit.json",
+      "test": "3 test(s): apps/worker/src/pgboss-pins.test.ts › SS-PLAT-322 the start-up pg-boss pin check gives up within its bound [T-0359] › SS-PLAT-322 the bounds are about five seconds, and the client keeps the socket alive [T-0359] | apps/worker/src/pgboss-pins.test.ts › SS-PLAT-322 the start-up pg-boss pin check gives up within its bound [T-0359] › SS-PLAT-322 a server that accepts and never replies: still waiting 1 ms before the connect bound, then one line and null [T-0359] | apps/worker/src/pgboss-pins.test.ts › SS-PLAT-322 the start-up pg-boss pin check gives up within its bound [T-0359] › SS-PLAT-322 a server that completes the handshake and never answers the query: still waiting 1 ms before the query bound, then one line and null; statement_timeout was sent [T-0359]",
+      "commit": "dfbca1b7195e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T13:04:49.617Z",
+      "result": "passed"
+    }
+  ]
+}

@@ -196,7 +196,8 @@ export async function writeOffInvoice(
     fromEntryId: credit?.id ?? '',
     toEntryId: item.id,
     amount: numeric(open),
-    allocationDate: c.writeOffDate,
+    // DL-1455: on the entry's date; the lock-date policy may have moved it past the write-off date.
+    allocationDate: posted.entryDate,
   });
   const row = await trx
     .insertInto('app.bad_debt_write_off')

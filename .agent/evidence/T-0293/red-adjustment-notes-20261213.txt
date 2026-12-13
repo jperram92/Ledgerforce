@@ -1,0 +1,183 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aaa2c7ca6da299478
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:32927
+ ❯ |db| packages/modules/ar/src/adjustment-notes.db.test.ts (7 tests | 7 failed) 1532ms
+     × lists every November decrease with GST over $75 and no note; $75.00 and increases are not listed 26ms
+     × an issued note clears the flag for its decrease only; October has none 3ms
+     × a within-$75 decrease may be issued: next CN number, particulars of the posted decrease, outbox event 3ms
+     × defaults the issue date to the source document date; a repeat returns the same note and burns no number 3ms
+     × notes and credit notes share one gapless series: consecutive numbers 2ms
+     × refuses an increase, an unknown source and an issue date before the source document 2ms
+     × UPDATE and DELETE of an issued note raise, also for its own tenant 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes.db.test.ts > SS-PLAT-372: BAS preparation flags decreases over $75 without an issued adjustment note [T-0293] > lists every November decrease with GST over $75 and no note; $75.00 and increases are not listed
+TypeError: Cannot read properties of undefined (reading 'map')
+ ❯ packages/modules/ar/src/adjustment-notes.db.test.ts:236:48
+    234|   it('lists every November decrease with GST over $75 and no note; $75…
+    235|     const bas = await november();
+    236|     const flagged = bas.missingAdjustmentNotes.map((m) => [
+       |                                                ^
+    237|       m.sourceType,
+    238|       m.sourceId,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes.db.test.ts > SS-PLAT-372: BAS preparation flags decreases over $75 without an issued adjustment note [T-0293] > an issued note clears the flag for its decrease only; October has none
+Error: T-0293: issueAdjustmentNote is not built yet
+ ❯ issueAdjustmentNote packages/modules/ar/src/adjustment-notes.ts:41:9
+     39|   _deps: { outbox?: DocumentOutbox } = {},
+     40| ): Promise<AdjustmentNoteView> {
+     41|   throw new Error('T-0293: issueAdjustmentNote is not built yet');
+       |         ^
+     42| }
+     43|
+ ❯ packages/modules/ar/src/adjustment-notes.db.test.ts:108:5
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/adjustment-notes.db.test.ts:260:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes.db.test.ts > SS-PLAT-373: the adjustment note is numbered from the credit-note series, dated and published [T-0293] > a within-$75 decrease may be issued: next CN number, particulars of the posted decrease, outbox event
+Error: T-0293: issueAdjustmentNote is not built yet
+ ❯ issueAdjustmentNote packages/modules/ar/src/adjustment-notes.ts:41:9
+     39|   _deps: { outbox?: DocumentOutbox } = {},
+     40| ): Promise<AdjustmentNoteView> {
+     41|   throw new Error('T-0293: issueAdjustmentNote is not built yet');
+       |         ^
+     42| }
+     43|
+ ❯ packages/modules/ar/src/adjustment-notes.db.test.ts:108:5
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/adjustment-notes.db.test.ts:291:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes.db.test.ts > SS-PLAT-373: the adjustment note is numbered from the credit-note series, dated and published [T-0293] > defaults the issue date to the source document date; a repeat returns the same note and burns no number
+error: relation "app.adjustment_note" does not exist
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ packages/modules/ar/src/adjustment-notes.db.test.ts:334:17
+    332|   it('defaults the issue date to the source document date; a repeat re…
+    333|     const first = await f.inTenant(async (trx) => {
+    334|       const r = await sql<{ adjustment_note_no: string; issue_date: st…
+       |                 ^
+    335|         SELECT adjustment_note_no, to_char(issue_date, 'YYYY-MM-DD') A…
+    336|           FROM app.adjustment_note WHERE source_type = 'single_supply_…
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ packages/modules/ar/src/adjustment-notes.db.test.ts:334:17
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/adjustment-notes.db.test.ts:333:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes.db.test.ts > SS-PLAT-373: the adjustment note is numbered from the credit-note series, dated and published [T-0293] > notes and credit notes share one gapless series: consecutive numbers
+error: relation "app.adjustment_note" does not exist
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ packages/modules/ar/src/adjustment-notes.db.test.ts:355:11
+    353|       async (trx) =>
+    354|         (
+    355|           await sql<{ no: string }>`
+       |           ^
+    356|             SELECT adjustment_note_no AS no FROM app.adjustment_note O…
+    357|         ).rows.map((r) => Number(r.no.replace(/\D/g, ''))),
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ packages/modules/ar/src/adjustment-notes.db.test.ts:355:11
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/adjustment-notes.db.test.ts:352:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes.db.test.ts > SS-PLAT-374: refusals write nothing and burn no number; issued notes are immutable [T-0293] > refuses an increase, an unknown source and an issue date before the source document
+error: relation "app.adjustment_note" does not exist
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ packages/modules/ar/src/adjustment-notes.db.test.ts:149:8
+    147|   f.inTenant(
+    148|     async (trx) =>
+    149|       (await sql<{ c: number }>`SELECT count(*)::int AS c FROM app.adj…
+       |        ^
+    150|         .rows[0]?.c,
+    151|   );
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ packages/modules/ar/src/adjustment-notes.db.test.ts:149:8
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/adjustment-notes.db.test.ts:367:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes.db.test.ts > SS-PLAT-374: refusals write nothing and burn no number; issued notes are immutable [T-0293] > UPDATE and DELETE of an issued note raise, also for its own tenant
+error: relation "app.adjustment_note" does not exist
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ packages/modules/ar/src/adjustment-notes.db.test.ts:149:8
+    147|   f.inTenant(
+    148|     async (trx) =>
+    149|       (await sql<{ c: number }>`SELECT count(*)::int AS c FROM app.adj…
+       |        ^
+    150|         .rows[0]?.c,
+    151|   );
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ packages/modules/ar/src/adjustment-notes.db.test.ts:149:8
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/adjustment-notes.db.test.ts:397:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed (7)
+   Start at  03:23:33
+   Duration  3.21s (transform 579ms, setup 0ms, import 804ms, tests 1.53s, environment 0ms)
+

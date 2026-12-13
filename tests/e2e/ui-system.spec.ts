@@ -16,7 +16,7 @@
  *    all-caps labels, no purple/indigo, no middle-dot meta strings, no arrows.
  * Screenshots go to .agent/evidence/T-0106/ through the evidence fixture.
  */
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -28,6 +28,7 @@ const HARNESS = resolve(import.meta.dirname, '..', '..', 'packages', 'ui', 'harn
 
 let server: Awaited<ReturnType<typeof createViteServer>> | undefined;
 let origin = '';
+let cacheDir = '';
 
 test.use({ evidenceTaskId: 'T-0106' });
 
@@ -36,7 +37,7 @@ test.beforeAll(async () => {
     root: HARNESS,
     configFile: false,
     // One dependency cache per worker: parallel workers must not race on a shared .vite folder.
-    cacheDir: mkdtempSync(join(tmpdir(), 'lf-ui-harness-')),
+    cacheDir: (cacheDir = mkdtempSync(join(tmpdir(), 'lf-ui-harness-'))),
     logLevel: 'error',
     server: { host: '127.0.0.1', port: 0, strictPort: false, hmr: false },
   });
@@ -48,6 +49,8 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await server?.close();
+  // T-0358 (DL-1420): the cache folder goes once the server is closed, as DL-0820 did for lf-web-*.
+  if (cacheDir) rmSync(cacheDir, { recursive: true, force: true });
 });
 
 interface Probe {

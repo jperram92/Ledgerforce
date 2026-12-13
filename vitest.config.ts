@@ -16,6 +16,9 @@ import { defineConfig } from 'vitest/config';
  */
 export default defineConfig({
   test: {
+    // T-0358 (DL-1420): every run gets a private os.tmpdir(); the run fails if a test leaves a
+    // folder in it (21,600 /tmp/lf-* folders filled the disk on 2026-12-07).
+    globalSetup: ['packages/testing/src/temp-guard/vitest-global-setup.ts'],
     projects: [
       {
         test: {

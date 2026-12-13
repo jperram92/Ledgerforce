@@ -19,6 +19,7 @@
 import type { Database } from '@ledgerforce/db';
 import {
   allocate,
+  commandPostingDate,
   nextNumber,
   post,
   preview,
@@ -347,6 +348,13 @@ interface ApprovalHeader {
 }
 
 /**
+ * The date fields of the credit note's posting command (approval and preview): the engine resolves
+ * the posting date from them, and the GST-ADJ coding asks the same (DL-1430).
+ */
+const creditNoteCommandAt = (companyId: string, h: { issue_date: string }) =>
+  ({ companyId, entryDate: h.issue_date, sourceType: 'ar_credit_note' }) as const;
+
+/**
  * The draft credit note approval would post and its GP-005 journal. Shared by approveCreditNote
  * and previewCreditNoteJournal (T-0151) so the preview cannot drift from the posting. Refuses as
  * approval does: unknown note, not a draft, credit beyond the invoice.
@@ -414,13 +422,18 @@ async function creditNoteJournal(
       attributedOn = contract.attributionDate;
     }
   }
-  const adj = new Decimal(h.tax_total).isZero()
-    ? null
-    : await adjustmentCoding(trx, {
-        companyId,
-        eventDate: h.issue_date,
-        attributedOn: attributedOn <= h.issue_date ? attributedOn : h.issue_date,
-      });
+  // DL-1430 (T-0360, review R2-M1): the coding follows the date the entry posts on — the command
+  // approveCreditNote and the preview post (creditNoteCommandAt) — not the issue date, which the
+  // credit note keeps.
+  let adj: string | null = null;
+  if (!new Decimal(h.tax_total).isZero()) {
+    const eventDate = (await commandPostingDate(trx, creditNoteCommandAt(companyId, h))).entryDate;
+    adj = await adjustmentCoding(trx, {
+      companyId,
+      eventDate,
+      attributedOn: attributedOn <= eventDate ? attributedOn : eventDate,
+    });
+  }
   const journal: PostingLineInput[] = [
     ...[...revenue.values()]
       .filter((r) => !r.net.isZero())
@@ -480,10 +493,8 @@ export async function previewCreditNoteJournal(
   const companyId = q.companyId.toLowerCase();
   const { h, journal } = await creditNoteJournal(trx, companyId, q.creditNoteId, false);
   const built = await preview(trx, {
-    companyId,
+    ...creditNoteCommandAt(companyId, h),
     idempotencyKey: `ar-credit-note:${h.id}`,
-    entryDate: h.issue_date,
-    sourceType: 'ar_credit_note',
     sourceId: h.id,
     memo: 'Credit note (draft preview)',
     lines: journal,
@@ -528,10 +539,8 @@ export async function approveCreditNote(
   const posted = await post(
     trx,
     {
-      companyId,
+      ...creditNoteCommandAt(companyId, h),
       idempotencyKey: `ar-credit-note:${h.id}`,
-      entryDate: h.issue_date,
-      sourceType: 'ar_credit_note',
       sourceId: h.id,
       memo: `Credit note ${creditNoteNo}`,
       ...(h.created_by ? { createdBy: h.created_by } : {}),
@@ -551,7 +560,8 @@ export async function approveCreditNote(
       fromEntryId: credit.id,
       toEntryId: invoiceItem.id,
       amount: numeric(amount),
-      allocationDate: h.issue_date,
+      // DL-1431: on the entry's date; the lock-date policy may have moved it past the issue date.
+      allocationDate: posted.entryDate,
       memo: `Credit note ${creditNoteNo}`,
     });
   }

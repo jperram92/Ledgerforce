@@ -17,9 +17,9 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 4 |
 | in_progress | 1 |
 | review | 146 |
-| todo | 33 |
-| verifying | 64 |
-| **total** | **255** |
+| todo | 38 |
+| verifying | 73 |
+| **total** | **269** |
 
 | Phase | Cards |
 |---|---:|
@@ -270,7 +270,7 @@ graph LR
 | [T-0116](T-0116.md) | Template roles, accounts and source types for the AASB/GST golden postings | MVP | review | T-0031 |
 | [T-0117](T-0117.md) | Promote period-end accounts to system roles (additive role binding) | Phase 1 | review | T-0116 |
 | [T-0118](T-0118.md) | Tax codes in the database: effective-dated tax_code table, company rounding setting, line wiring | MVP | review | T-0034 |
-| [T-0119](T-0119.md) | Chromium in the worker image and PDF rendering as a worker job | MVP | todo | T-0041 |
+| [T-0119](T-0119.md) | Chromium in the worker image and PDF rendering as a worker job | MVP | verifying | T-0041 |
 | [T-0120](T-0120.md) | Worker: run approved billing batches and deliver document email as jobs | MVP | review | T-0044, T-0042 |
 | [T-0121](T-0121.md) | Reconcile verification coverage and golden approval evidence | MVP | review | — | — | 0 |
 | [T-0127](T-0127.md) | Bills inbox transports: IMAP polling (self-host) and provider inbound webhooks (SaaS) | MVP | verifying | T-0051 |
@@ -320,7 +320,7 @@ graph LR
 | [T-0292](T-0292.md) | AR: single-supply variation follow-ups from the T-0232 accounting review — narrow the ordering refusals, measure change GST as a difference | MVP | verifying | T-0232 | UC-04, UC-11 | 0 |
 | [T-0350](T-0350.md) | Research: read GST Act s 19-50, s 19-55 and s 29-20 and confirm the single-supply variation measure and ordering (RQ-0222, DL-1360, DL-1361) | MVP | todo | T-0292 | UC-04, UC-11 | 0 |
 | [T-0351](T-0351.md) | AR: post a variation agreed before the GST attribution as a correction dated at the attribution (research + golden) | MVP | todo | T-0292, T-0350 | UC-04, UC-11 | 0 |
-| [T-0293](T-0293.md) | AR/tax: issue adjustment notes as numbered documents and flag decreases over $75 without a note in BAS preparation | MVP | todo | T-0232, T-0218 | UC-04, UC-11 | 0 |
+| [T-0293](T-0293.md) | AR/tax: issue adjustment notes as numbered documents and flag decreases over $75 without a note in BAS preparation | MVP | verifying | T-0232, T-0218 | UC-04, UC-11 | 0 |
 | [T-0300](T-0300.md) | Security follow-ups from the round-16 review: link-once receipt trigger, one inbound limits source, token test for the attention count, Salesforce link host allowlist | MVP | todo | T-0223, T-0219, T-0220 | UC-05, UC-06 | 0 |
 | [T-0301](T-0301.md) | Tax/AR: T-0283 accounting-review fixes — credit note on a single-supply final invoice dated by contract attribution (GP-058e), zero-GST guard on cancellation, mixed-month BAS test | MVP | todo | verifying | UC-04, UC-11 | 0 |
 | [T-0304](T-0304.md) | Security notices: acknowledgement follow-ups from re-review 2 — no second SoD exception on a replay, note-filter separators and Unicode digits, case-insensitive notice id | MVP | todo | T-0289 | UC-06 | 0 |
@@ -344,10 +344,25 @@ graph LR
 | [T-0354](T-0354.md) | Backup leak check: also search the whole file for the dump's first 11 bytes (signature + binary version) | MVP | todo | T-0305 | — | 0 |
 | [T-0355](T-0355.md) | API start-up warns when inbound upload limits are weaker than the defaults | MVP | todo | T-0235 | — | 0 |
 | [T-0357](T-0357.md) | Tax settings: serialise PUT /setup/tax per company so the credit_note_bas period-start rule cannot race | MVP | todo | T-0298 | — | 0 |
-| [T-0358](T-0358.md) | Tests: remove the temp folders they create (lf-conductor, lf-evidence, lf-mig, lf-kmscfg, lf-fakelog, lf-backlog) so runs do not fill the disk | MVP | todo | — | — | 0 |
+| [T-0358](T-0358.md) | Tests: remove the temp folders they create (lf-conductor, lf-evidence, lf-mig, lf-kmscfg, lf-fakelog, lf-backlog) so runs do not fill the disk | MVP | verifying | — | — | 0 |
+| [T-0370](T-0370.md) | Security contract tests: remove their lf-dast-* and lf-security-fixture-* temp folders | MVP | todo | T-0358 | — | 0 |
 | [T-0359](T-0359.md) | Worker: bound the start-up pg-boss pin check with connect and statement timeouts; test names that need quoting | MVP | todo | T-0331 | — | 0 |
 | [T-0360](T-0360.md) | Tax/AR: GST-ADJ coding follows the resolved posting date for final invoices, cancellations, refunds and credit notes (before production) | MVP | todo | T-0292 | UC-04, UC-11 | 0 |
 | [T-0361](T-0361.md) | AR: GST_DRIFT messages must not suggest a price variation; tighten SS-PLAT-236 r6 assertion | MVP | todo | T-0292 | UC-04, UC-11 | 0 |
+| [T-0359](T-0359.md) | Worker: bound the start-up pg-boss pin check with connect and statement timeouts; test names that need quoting | MVP | verifying | T-0331 | — | 0 |
+| [T-0360](T-0360.md) | Tax/AR: GST-ADJ coding follows the resolved posting date for final invoices, cancellations, refunds and credit notes (before production) | MVP | verifying | T-0292 | UC-04, UC-11 | 0 |
+| [T-0361](T-0361.md) | AR: GST_DRIFT messages must not suggest a price variation; tighten SS-PLAT-236 r6 assertion | MVP | verifying | T-0292 | UC-04, UC-11 | 0 |
+| [T-0374](T-0374.md) | AR/AP: allocations of documents moved by the redirect lock policy use the entry's date | MVP | verifying | T-0360 | UC-04, UC-05, UC-11 | 0 |
+| [T-0375](T-0375.md) | Single supply: GST correction for a drifted attributed GST (start only if gstDrift ever lists a contract) | MVP | todo | T-0361 | UC-04, UC-11 | 0 |
+| [T-0390](T-0390.md) | Invoice email in the self-hosted stack: SMTP settings as a compose secret; the email attaches the stored PDF | MVP | todo | T-0119 | UC-01, UC-02 | 0 |
+| [T-0391](T-0391.md) | Stored document PDFs: authorised download through the API and the Salesforce PDF link | MVP | todo | T-0119 | UC-01, UC-02 | 0 |
+| [T-0392](T-0392.md) | Worker image: remove Chromium again (image scan Highs with no fix); keep the PDF job and table with rendering off until a separate PDF image exists | MVP | verifying | T-0119 | UC-01 | 1 |
+| [T-0393](T-0393.md) | PDF rendering: a separate locked-down PDF-renderer image (research base images whose Chromium passes the scan; new ADR; owner OK to add it to the scan workflow) | MVP | todo | T-0392 | UC-01 | 0 |
+| [T-0408](T-0408.md) | PDF renderer hardening before any renderer is enabled: relaunch after a disconnect, gate the invoice email like the PDF job, no browser under a writable /tmp, wording and docs fixes | MVP | todo | T-0392 | UC-01 | 0 |
+| [T-0406](T-0406.md) | Documents: email delivery and stored PDF of credit notes and adjustment notes (ar.credit_note.posted, ar.adjustment_note.issued) | MVP | todo | T-0293, T-0393 | UC-11 | 0 |
+| [T-0407](T-0407.md) | Tax research: read GST Act s 29-20(3), 29-75, 29-80 and GSTR 2013/2 from primary text; decide whether the supplier's decrease must wait for an issued note | MVP | todo | T-0293 | UC-04, UC-11 | 0 |
+| [T-0400](T-0400.md) | Setup journey against the real stack: Playwright drives the web app on createApi and a migrated PostgreSQL (follow-up of T-0182, DL-1480) | MVP | todo | T-0182 | UC-SETUP | 0 |
+| [T-0401](T-0401.md) | Shell keyboard-path spec (SS-PLAT-53) fails on the base branch: the first Tab does not focus the skip link | MVP | todo | — | — | 0 |
 | [T-0334](T-0334.md) | Security notices: pin the accepted time-rule cases and add a seeded SQL-vs-TypeScript fuzz to the note-filter parity test | MVP | verifying | T-0322 | UC-06 | 0 |
 | [T-0322](T-0322.md) | Security notices: note filter also catches combining marks, : and | separators, spaced commas and non-decimal numerals (or document the limit) | MVP | todo | T-0315 | UC-06 | 0 |
 | [T-0323](T-0323.md) | Database: pin search_path on app.sod_is_superuser() and the 0100 receipt trigger function; test that lf_app has no TEMP privilege | MVP | verifying | T-0315 | claude | 0 |
@@ -380,7 +395,7 @@ graph LR
 | [T-0148](T-0148.md) | Close checklist and period list over HTTP (for the close screen) | MVP | review | T-0078, T-0079 | UC-10 | 0 |
 | [T-0159](T-0159.md) | Mark ar_settings.ecl_allowance_account_id deprecated (column comment) and drop the template suggestion | MVP | review | T-0145 | UC-03 | 0 |
 | [T-0169](T-0169.md) | RBAC: ar.invoice.approve, ar.refund.create/approve, settings.setup.manage (DL-0477) | MVP | review | — | UC-01, UC-11 | 1 |
-| [T-0182](T-0182.md) | Setup wizard end to end: a fresh tenant completes setup through the UI (T-0091 AC-1) | MVP | todo | T-0091, T-0176, T-0177, T-0188 | UC-SETUP | 0 |
+| [T-0182](T-0182.md) | Setup wizard end to end: a fresh tenant completes setup through the UI (T-0091 AC-1) | MVP | verifying | T-0091, T-0176, T-0177, T-0188 | UC-SETUP | 0 |
 | [T-0287](T-0287.md) | Inbound transports: live confirmation of SendGrid signed Parse and Mailgun retry facts | MVP | todo | T-0223 |
 
 ## Latest update — 2026-11-01

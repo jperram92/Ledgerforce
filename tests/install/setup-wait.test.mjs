@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -54,7 +54,11 @@ for (const scenario of [
         assert.match(result.stderr, /setup exited with 7/, 'report actual container exit');
     } finally {
       // Only this uniquely named disposable project; no user volumes or existing services.
-      docker(...compose, 'down');
+      try {
+        docker(...compose, 'down');
+      } finally {
+        rmSync(work, { recursive: true, force: true }); // T-0358 (DL-1420)
+      }
     }
   });
 }

@@ -656,6 +656,32 @@ export interface SingleSupplyCancellationTable {
   created_at: Timestamp;
 }
 
+/** Adjustment note issued for a decreasing adjustment (migration 0104, T-0293, ADR-0140); immutable. */
+export interface AdjustmentNoteTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  adjustment_note_no: string;
+  issue_date: ColumnType<Date, string, never>;
+  source_type:
+    | 'single_supply_cancellation'
+    | 'single_supply_refund'
+    | 'single_supply_final_invoice'
+    | 'single_supply_variation';
+  source_id: string;
+  source_date: ColumnType<Date, string, never>;
+  contract_id: string;
+  party_id: string;
+  entry_id: string;
+  reason: string;
+  decrease_net: string;
+  decrease_tax: string;
+  decrease_gross: string;
+  adjusts: string;
+  issued_by: string | null;
+  created_at: Timestamp;
+}
+
 export interface SingleSupplyRefundTable {
   tenant_id: TenantId;
   company_id: string;
@@ -1275,6 +1301,22 @@ export interface DocumentAttachmentTable {
   created_at: Timestamp;
 }
 
+/** Migration 0103 (T-0119, ADR-0136): stored renditions (PDF) of issued documents; append-only. */
+export interface DocumentRenditionTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  document_type: string;
+  document_id: string;
+  file_name: string;
+  content_type: 'application/pdf';
+  size_bytes: number;
+  sha256: string;
+  content: Buffer;
+  source_event_id: string | null;
+  created_at: Timestamp;
+}
+
 /** Migration 0044 (T-0050): supplier bill; frozen once posted. */
 export interface SupplierBillTable {
   id: Generated<string>;
@@ -1777,6 +1819,7 @@ export interface Database {
   'app.inbound_webhook_receipt': InboundWebhookReceiptTable;
   'app.inbound_delivery_receipt': InboundDeliveryReceiptTable;
   'app.document_attachment': DocumentAttachmentTable;
+  'app.document_rendition': DocumentRenditionTable;
   'app.customer_prepayment': CustomerPrepaymentTable;
   'app.prepayment_application': PrepaymentApplicationTable;
   'app.sales_invoice_deposit': SalesInvoiceDepositTable;
@@ -1787,6 +1830,7 @@ export interface Database {
   'app.single_supply_finalisation': SingleSupplyFinalisationTable;
   'app.single_supply_cancellation': SingleSupplyCancellationTable;
   'app.single_supply_refund': SingleSupplyRefundTable;
+  'app.adjustment_note': AdjustmentNoteTable;
   'app.single_supply_receipt_reversal': SingleSupplyReceiptReversalTable;
   'app.single_supply_attribution_renewal': SingleSupplyAttributionRenewalTable;
   'app.single_supply_variation': SingleSupplyVariationTable;

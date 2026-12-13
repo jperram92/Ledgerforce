@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0358",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-321",
+      "file": ".agent/evidence/T-0358/20261207-132744-tests-unit.json",
+      "test": "4 test(s): packages/testing/src/temp-guard/temp-guard.test.ts › SS-PLAT-321 the vitest temp guard [T-0358] › SS-PLAT-321 AC-2 fails a run whose test leaves a folder in os.tmpdir(), names it, and still removes it [T-0358] | packages/testing/src/temp-guard/temp-guard.test.ts › SS-PLAT-321 the vitest temp guard [T-0358] › SS-PLAT-321 AC-2 passes a run whose test removes what it creates, and leaves nothing [T-0358] | packages/testing/src/temp-guard/temp-guard.test.ts › SS-PLAT-321 the playwright temp guard [T-0358] › SS-PLAT-321 AC-2 fails a run whose test leaves a folder in os.tmpdir(), names it, and still removes it [T-0358] | packages/testing/src/temp-guard/temp-guard.test.ts › SS-PLAT-321 the playwright temp guard [T-0358] › SS-PLAT-321 AC-2 passes a run whose test removes what it creates, and leaves nothing [T-0358]",
+      "commit": "cbd75a4ea16b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-07T13:27:44.731Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-320",
+      "file": ".agent/evidence/T-0358/20261207-132744-tests-unit.json",
+      "test": "2 test(s): packages/testing/src/temp-guard/temp-leak-count.test.ts › SS-PLAT-320 temp folders are removed by the tests that create them [T-0358] › SS-PLAT-320 AC-1 temp-leak-count.sh reports a command that leaves a folder, and removes it [T-0358] | packages/testing/src/temp-guard/temp-leak-count.test.ts › SS-PLAT-320 temp folders are removed by the tests that create them [T-0358] › SS-PLAT-320 AC-1 the unit test files that leaked on 2026-12-07 leave nothing behind [T-0358]",
+      "commit": "cbd75a4ea16b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-07T13:27:44.731Z",
+      "result": "passed"
+    }
+  ]
+}

@@ -4,10 +4,10 @@
  * record; the DEK is wrapped by the key-encryption key (KEK) from the KMS.
  */
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { DecryptionError, LocalKeyringKms, openField, sealField } from './envelope.ts';
 
 const key = () => randomBytes(32).toString('base64');
@@ -83,6 +83,7 @@ describe('SS-PLAT-38: Envelope encryption fails closed and survives key rotation
 
   it('loads from a key file (Docker secret), and its errors never echo key material', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'lf-kms-'));
+    onTestFinished(() => rm(dir, { recursive: true, force: true })); // T-0358 (DL-1420)
     const k = key();
     const file = join(dir, 'keyring.json');
     await writeFile(file, JSON.stringify({ active: 'k1', keys: { k1: k } }), { mode: 0o600 });

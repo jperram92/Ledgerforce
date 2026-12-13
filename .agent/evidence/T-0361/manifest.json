@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0361",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-316",
+      "file": ".agent/evidence/T-0361/20261207-132427-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/single-supply-variation-review.db.test.ts › SS-PLAT-316: a variation under post_to_first_open_date_with_note (review M2, DL-1408) › SS-PLAT-316 a variation dated in an AR-locked month posts on the first open date, is coded GST-ADJ by that date (ato_adjustment) and is listed by BAS preparation in the period of its entry with the date it moved from [T-0292]",
+      "commit": "4a4bc5822739-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T13:24:27.783Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-317",
+      "file": ".agent/evidence/T-0361/20261207-132427-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/single-supply-variation-review.db.test.ts › SS-PLAT-317: a drifted attributed GST is listed and never left behind (review m1, DL-1414) › SS-PLAT-317 BAS preparation lists the drift; a variation or a final invoice that would leave it is refused GST_DRIFT with nothing written; a variation in the change direction corrects it and the final invoice then reports round(10% × final net) [T-0292]",
+      "commit": "4a4bc5822739-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T13:24:27.783Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-234",
+      "file": ".agent/evidence/T-0361/20261207-132427-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-234: a contract variation is posted at agreement (GP-057a/b) › SS-PLAT-234 an increase agreed on 2026-11-30 posts GP-057a line for line in November (G1 +550.00, 1A +50.00), varies the contract to 10,500.00 / GST 1,050.00 and replays by key [T-0232] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-234: a contract variation is posted at agreement (GP-057a/b) › SS-PLAT-234 a decrease agreed on 2026-08-31 posts GP-057b (source ar_credit_note) with adjustment-note particulars within $75, reported in August (G1 −550.00, 1A −50.00); the final invoice at 9,500.00 posts GP-057d [T-0232]",
+      "commit": "4a4bc5822739-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T13:24:27.783Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-235",
+      "file": ".agent/evidence/T-0361/20261207-132427-tests-db.json",
+      "test": "4 test(s): packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-235: after a variation the contract runs on the varied total › SS-PLAT-235 a cancellation with the refund agreed after an increase posts GP-044a with the varied N and T and nets October to zero [T-0232] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-235: after a variation the contract runs on the varied total › SS-PLAT-235 a variation before any receipt posts nothing; the first receipt attributes GST on the varied total, receipts are limited by it, the last takes the remaining GST and the final invoice is GP-045a at the varied price [T-0232] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-235: after a variation the contract runs on the varied total › SS-PLAT-235 on the cash basis a variation posts nothing and the GP-022a final invoice uses the varied total [T-0232] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-235: after a variation the contract runs on the varied total › SS-PLAT-235 variations stack: an increase then a decrease leave the contract at the last varied total with the GST of both [T-0232]",
+      "commit": "4a4bc5822739-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T13:24:27.783Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-236",
+      "file": ".agent/evidence/T-0361/20261207-132427-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-236: variations no golden covers are refused with nothing written › SS-PLAT-236 refusals of the variation itself: not open, below the cash received, no change, invalid amount, reason or dates, basis change, unknown contract [T-0232] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-236: variations no golden covers are refused with nothing written › SS-PLAT-236 the attributing receipt cannot be reversed after a posted variation; an unrecorded variation off the invoice date is still VARIATION_NOT_ON_INVOICE_DATE (documents dated before a variation: superseded by SS-PLAT-300, DL-1360) [T-0232] | packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-236: variations no golden covers are refused with nothing written › SS-PLAT-236 a variation on a finalised or cancelled contract is refused CONTRACT_NOT_OPEN; the variation row is immutable [T-0232]",
+      "commit": "4a4bc5822739-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T13:24:27.783Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-300",
+      "file": ".agent/evidence/T-0361/20261207-132427-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/single-supply-variation.db.test.ts › SS-PLAT-236: variations no golden covers are refused with nothing written › SS-PLAT-236 the attributing receipt cannot be reversed after a posted variation; an unrecorded variation off the invoice date is still VARIATION_NOT_ON_INVOICE_DATE (documents dated before a variation: superseded by SS-PLAT-300, DL-1360) [T-0232]",
+      "commit": "4a4bc5822739-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T13:24:27.783Z",
+      "result": "passed"
+    }
+  ]
+}

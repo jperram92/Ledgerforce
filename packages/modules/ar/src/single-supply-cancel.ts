@@ -33,7 +33,12 @@
  * received (NOTHING_TO_REFUND); a second refund (ALREADY_REFUNDED). The same key replays.
  */
 import type { Database } from '@ledgerforce/db';
-import { post, type PostingLineInput, type PostOptions } from '@ledgerforce/ledger';
+import {
+  commandPostingDate,
+  post,
+  type PostingLineInput,
+  type PostOptions,
+} from '@ledgerforce/ledger';
 import { Money } from '@ledgerforce/shared/money';
 import { taxSettingsOf } from '@ledgerforce/tax';
 import { Decimal } from 'decimal.js';
@@ -231,6 +236,11 @@ export async function cancelSingleSupply(
   let lines: PostingLineInput[] = [];
   let decreaseNet = ZERO;
   let decreaseTax = ZERO;
+  // The posting command's date fields, shared by post() and the GST-ADJ coding date: DL-1430
+  // (T-0360, review R2-M1) — the coding follows the date the entry posts on (the lock-date policy
+  // may move it to the first open date); the cancellation keeps its own date.
+  const at = { companyId, entryDate: c.cancelDate, sourceType: 'ar_credit_note' } as const;
+  const codingDate = async () => (await commandPostingDate(trx, at)).entryDate;
   if (k.gstBasis === 'accrual' && k.attributedTax !== null) {
     const attributed = new Decimal(k.attributedTax);
     const notReceived = knownNet.minus(receivedNet);
@@ -240,7 +250,7 @@ export async function cancelSingleSupply(
       // A decrease whose GST rounds to 0.00 adjusts no GST: taxable coding (DL-1207, DL-1256).
       const adj = attributed.isZero()
         ? null
-        : await contractAdjustmentCoding(trx, companyId, k, c.cancelDate);
+        : await contractAdjustmentCoding(trx, companyId, k, await codingDate());
       lines = [
         {
           account: prepay,
@@ -270,7 +280,7 @@ export async function cancelSingleSupply(
       decreaseTax = unbilled;
       const adj = unbilled.isZero()
         ? null
-        : await contractAdjustmentCoding(trx, companyId, k, c.cancelDate);
+        : await contractAdjustmentCoding(trx, companyId, k, await codingDate());
       lines = [
         {
           account: prepay,
@@ -291,10 +301,8 @@ export async function cancelSingleSupply(
     const posted = await post(
       trx,
       {
-        companyId,
+        ...at,
         idempotencyKey: `ar-single-supply-cancel:${contractId}`,
-        entryDate: c.cancelDate,
-        sourceType: 'ar_credit_note',
         sourceId: contractId,
         memo: `Adjustment note — single supply ${k.reference} cancelled, refund ${decision} (${golden})`,
         ...(c.createdBy ? { createdBy: c.createdBy } : {}),
@@ -456,14 +464,21 @@ export async function refundCancelledSingleSupply(
 
   const net = new Decimal(k.receivedNet);
   const tax = new Decimal(k.receivedTax);
-  const adj = tax.isZero() ? null : await contractAdjustmentCoding(trx, companyId, k, c.refundDate);
+  // DL-1430 (T-0360, review R2-M1): the GST-ADJ coding follows the date the entry posts on.
+  const at = { companyId, entryDate: c.refundDate, sourceType: 'ar_refund' } as const;
+  const adj = tax.isZero()
+    ? null
+    : await contractAdjustmentCoding(
+        trx,
+        companyId,
+        k,
+        (await commandPostingDate(trx, at)).entryDate,
+      );
   const posted = await post(
     trx,
     {
-      companyId,
+      ...at,
       idempotencyKey: `ar-single-supply-refund:${contractId}`,
-      entryDate: c.refundDate,
-      sourceType: 'ar_refund',
       sourceId: contractId,
       memo: `Refund and adjustment note — cancelled single supply ${k.reference} (GP-044d)`,
       createdBy: c.createdBy,

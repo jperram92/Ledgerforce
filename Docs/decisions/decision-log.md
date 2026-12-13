@@ -6711,4 +6711,226 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Decision: `.github/workflows/ci.yml` job `verify` (definition of done, scripts/agent/verify.sh) gets `timeout-minutes: 45` instead of 30. No gate, step or command changes. The product owner approved this in the session on 2026-12-07.
 - Why: verify.sh re-runs every suite (unit, db, coverage, e2e) and has grown to about 30 minutes; on PR #9 consecutive runs took 29m44s and 30m16s, and the second was cancelled by the limit.
 - Alternatives: keep 30 and re-run (rejected: recurs); split verify into parallel jobs (possible later; a larger change to a human-owned workflow).
+
+### DL-1425 — The start-up pg-boss pin check is bounded: connect 5 s, statement 5 s, client read 6 s, keepAlive
+- Date: 2026-12-07 · By: claude · Task: T-0359 · Category: security
+- Decision: `checkPgBossPins` builds its client from `pinCheckClientConfig(url)`: `connectionTimeoutMillis: 5000` (TCP connect and startup handshake), `statement_timeout: 5000` (startup parameter, enforced by the server), `query_timeout: 6000` (client-side read bound, for a half-open socket that never returns an error; just above the server's so a live server's own error is logged), `keepAlive: true`, and a no-op `'error'` listener so a socket error between calls is never an uncaught event. On any timeout it logs one `pg-boss search_path check failed: …` line, returns null and start continues (unchanged contract). Implements DL-1411.
+- Why: T-0331 security review LOW 2 (`.agent/evidence/T-0331/security-review-1.md`): a dropped or half-open connection delayed worker/scheduler start by about 2 min (kernel connect) or about 15 min (retransmission). `statement_timeout` is passed as the node-pg config key rather than the suggested `options: '-c statement_timeout=5000'` because node-pg 8.23.1 merges a connection string's parsed parameters over the config (`connection-parameters.js:59-60`), so a URL that carries its own `options` would have silently dropped the bound, while the key is sent as its own startup parameter (`client.js:558`). `statement_timeout` alone cannot help when the server never answers, hence `query_timeout`; on a read timeout node-pg destroys the socket in `end()` (`client.js:822-824`), so cleanup cannot hang either. Tests drive time with fake timers against local TCP listeners (one that never replies, one that completes the handshake and never answers the query) instead of a blackhole address, whose behaviour depends on the host's routing (often an immediate EHOSTUNREACH in sandboxes).
+- Alternatives: `options: '-c statement_timeout=5000'` (rejected: clobbered by a URL's own options); a `Promise.race` wrapper around the whole check (rejected: leaves the socket open, needs its own cleanup); fail start on timeout (rejected: DL-1390, the check never stops the process); add `lock_timeout` (rejected: the catalog read takes only AccessShareLock and statement_timeout already bounds any wait).
+- ADR: none · Status: accepted
+
+### DL-1426 — Names that need quoting are covered by a test of findUnpinnedPgBossFunctions, the check and the pin loop
+- Date: 2026-12-07 · By: claude · Task: T-0359 · Category: security
+- Decision: SS-PLAT-322's db test creates (as lf_migrator, the pgboss owner) a function `"T0359 Mixed Case"("Arg One" text, "it""s" integer)`, a function `"t0359""quote"()` and a procedure `"T0359Proc"("x Y" text)`; asserts they are reported as `pgboss."T0359 Mixed Case"("Arg One" text, "it""s" integer)`, `pgboss."T0359Proc"(IN "x Y" text)` and `pgboss."t0359""quote"()`, that the pin loop's `ALTER ROUTINE <name>` pins exactly those three, and that the check then reports nothing. A mutation run with `format('%s.%s(%s)')` fails the test (`.agent/evidence/T-0359/mutation-unquoted-db.txt`). The fixtures are deliberately unpinned (that is what is tested) and dropped in `finally`.
+- Why: T-0331 security review INFO 4: safety rested on `%I` and `pg_get_function_identity_arguments` with no test. `to_regprocedure` was not used to validate the names because it rejects argument names (42601, invalid type name); the ALTER itself is the validation.
+- Alternatives: unit-test the SQL text only (rejected: proves nothing about PostgreSQL's quoting).
+- ADR: none · Status: accepted
+
+### DL-1430 — Adjustment documents choose GST-ADJ coding by the date the posting engine resolves (`commandPostingDate`)
+- Date: 2026-12-07 · By: claude · Task: T-0360 · Category: accounting
+- Decision: The ledger exports `commandPostingDate(trx, command)`: `resolvePostingDate` with the command's company, date, source type and override flag (`periodOverride` present). `post()` and `preview()` use it themselves, so a caller asking it with the date fields of the command it will post gets exactly the entry's date. The final invoice (ar_invoice), the cancellation (ar_credit_note), the post-cancellation refund (ar_refund), ordinary AR credit notes (ar_credit_note, approval and preview) and — refactored — the variation (DL-1408) build those date fields once, spread them into the command and pass the resolved date to `adjustmentCoding` / `contractAdjustmentCoding`. Every document keeps its own date.
+- Why: T-0292 re-review 2 R2-M1 (DL-1416): under `post_to_first_open_date_with_note` a document dated in a locked period posts on the first open date, but its coding (and the tax settings and GST-ADJ code looked up) used the document date, so an adjustment of GST attributed in the locked month was coded plain GST (G1/1A) instead of GST-ADJ (1B), contradicting the tenant's `ato_adjustment` election (ADR-0124). Net GST was unchanged. One shared helper instead of five copies of the resolution means the coding date cannot drift from the engine's. No golden changes: GP-058 already defines the coding; only the date fed to it changes (golden runner green). Proved by SS-PLAT-323..326.
+- Alternatives: call `resolvePostingDate` at each site (rejected: five copies of the override flag and source type to keep in step with `post()`); refuse adjustment documents in locked periods (rejected: the tenant chose the redirect policy for all documents, DL-1408).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1431 — A moved final invoice or credit note is allocated on its entry's date
+- Date: 2026-12-07 · By: claude · Task: T-0360 · Category: accounting
+- Decision: The final invoice allocates its receipts on the later of the invoice entry's and the application entry's dates, and an approved credit note is applied to its invoice on its entry's date, instead of on the document date.
+- Why: found by the T-0360 RED tests: under the redirect policy both documents failed outright with `DATE_BEFORE_DOCUMENT` (allocation 2026-10-20 before the open item's date 2026-11-01), so a final invoice or credit note dated in a locked period could not be issued at all. The open items carry the entry date, and the redirect only moves an entry later, so the entry date is the first date the allocation is valid; unmoved documents allocate on the same date as before.
+- Alternatives: keep the document date and refuse moved documents (rejected: contradicts the tenant's lock policy). The same pattern in other `allocate` callers (receipts, prepayment application, write-off, customer refunds, AP payment confirmation) is carded as T-0374, not changed here.
+- ADR: none · Status: accepted
+
+### DL-1432 — Single-supply BAS preparation lists final invoices and cancellations with `movedFrom`
+- Date: 2026-12-07 · By: claude · Task: T-0360 · Category: accounting
+- Decision: `prepareSingleSupplyBas` returns `finalInvoices` (contract, invoice, invoice date, final net, signed price change and its GST, entry, entry date, `movedFrom`) and `cancellations` (contract, cancellation date, refund decision, decrease and its GST, entry or null, entry date, `movedFrom`) of the period, each in the period of its entry's date (a cancellation that posted nothing by its own date), as variations are listed since DL-1408. `movedFrom` is the document date when the lock-date policy moved the entry, else null.
+- Why: R2-M1 asks that the preparer sees why a document dated in a locked period reports in this period and is coded by it.
+- Alternatives: one combined `moved` list of every moved document (rejected: the preparer reviews finals and cancellations for their price change and decrease, moved or not, like variations).
+- ADR: ADR-0124 · Status: accepted
+
+### DL-1433 — GST_DRIFT refusals reworded as a legacy data defect; correction carded as T-0375; drift scan unchanged
+- Date: 2026-12-07 · By: claude · Task: T-0361 · Category: accounting
+- Decision: Implements DL-1417 and DL-1418. Both GST_DRIFT messages (variation, final invoice) keep the contract and the amounts and now say the residue is a legacy data defect from the superseded per-change rule, not a price change; tell the user not to record a variation to correct it (a variation must reflect a price agreed with the customer); and point to `gstDrift` in BAS preparation and follow-up card T-0375 (a GST-only correction, to be started only if `gstDrift` ever lists a contract, with research and its own golden). SS-PLAT-317 asserts the wording for both refusals and marks its correcting −0.01 variation as exercising the mechanism only. SS-PLAT-236 r6 asserts /last variation/ only. The optional one-query drift scan is not done: the per-contract scan only visits open accruals contracts, reuses the contract view the documents use, and is a performance matter with no current data to measure.
+- Why: T-0292 re-review 2 R2-m1 and R2-m2.
+- Alternatives: rewrite the drift scan as one SQL query now (deferred: duplicating the contract-view arithmetic in SQL risks the two diverging, for no measured gain).
+- ADR: ADR-0125 · Status: accepted
+
+### DL-1420 — Test runs get a private os.tmpdir() and fail when a test leaves a folder in it (T-0358)
+- Date: 2026-12-07 · By: claude · Task: T-0358 · Category: tooling
+- Decision: `startTempGuard()` (packages/testing/src/temp-guard/guard.ts) creates `<tmp>/lf-testrun-XXXXXX` (mode 0755 so a local test PostgreSQL run as `postgres` can still reach its folder), points TMPDIR/TMP/TEMP at it and, on stop, restores them, removes the folder and throws naming what a test left. It runs as the root `test.globalSetup` of vitest.config.ts (Vitest always runs the root project's global setup, after the selected projects' own, before workers start; its teardown sets `process.exitCode = 1` because Vitest 4 only logs a teardown error) and as the `globalSetup` of playwright.config.ts. Allowed names: Node's `node-compile-cache`; for Playwright also `playwright-transform-cache-*` and `lf-evidence-gate` (T-0109's shared folder for other tasks' screenshots under `verify.sh --task`). Every leaking test found is fixed with afterEach/onTestFinished/afterAll `rm(..., { recursive: true, force: true })` (transit-kms, envelope, migrate, migrate.db, start-test-database, manifest, record-tests, install-contract's init-secrets fixture, ui-system and settings-bank-accounts-edit Vite caches, setup-wait). `scripts/test/temp-leak-count.sh -- <cmd>` measures a command the same way from outside (before/after counts by prefix). SS-PLAT-320/321.
+- Why: about 21,600 /tmp/lf-* folders filled the disk on 2026-12-07 (DL-1405) after DL-0820 had fixed only lf-web-*; per-file fixes recur without a check. A private folder per run makes the check exact under concurrent agents (nothing outside the run is listed or removed) and cleans up even when a test leaks.
+- Alternatives: count /tmp/lf-* before and after (rejected: other agents' concurrent runs change the count, and deleting by prefix would remove their folders); a per-file setupFile check (rejected: parallel files share the folder, so a leak cannot be attributed and a running file's folders would look leaked); a lint rule requiring rmSync next to mkdtemp (rejected: syntactic, misses helpers and shell `mktemp`, as the install-contract leak shows).
+- ADR: none · Status: accepted
+
+### DL-1421 — Conductor tests make temp folders only through helpers.tempDir(), removed at process exit (T-0358)
+- Date: 2026-12-07 · By: claude · Task: T-0358 · Category: tooling
+- Decision: `tempDir(prefix)` in scripts/agent/test/helpers.ts records each folder and removes all at `process.exit` (node --test runs every file in its own process), and `makeRepo()` uses it; atomic-write, backlog, run and scripts tests call it instead of mkdtempSync. temp-hygiene.test.ts fails when any other file under scripts/agent/test mentions mkdtemp, and checks that tempDir()/makeRepo() folders are gone after the process exits. verify.sh gate 2a runs `node --test scripts/agent/test` through `scripts/test/temp-leak-count.sh`, so a leak fails the gate.
+- Why: node:test has no global teardown on Node 22 (`--test-global-setup` is Node 24); per-process exit cleanup covers passing and failing tests without touching each of the ~100 tests that call makeRepo().
+- Alternatives: `t.after` in every test (rejected: 80+ call sites, easy to forget); node:test `after()` at module level in helpers (rejected: registers on whichever file imports first, ordering-dependent).
+- ADR: none · Status: accepted
+
+### DL-1422 — snapshotToRef removes its temporary git index folder (T-0358)
+- Date: 2026-12-07 · By: claude · Task: T-0358 · Category: tooling
+- Decision: scripts/agent/lib/git.ts `snapshotToRef` creates the `lf-wip-*` folder for GIT_INDEX_FILE and removes it in `finally`, whatever the git commands do.
+- Why: every conductor wip snapshot (and every test of it) left one folder behind for good (10 per conductor test run). Proved by temp-hygiene.test.ts (SS-PLAT-320).
+- Alternatives: none; the index is not needed after commit-tree.
+- ADR: none · Status: accepted
+
+### DL-1423 — Security contract tests' temp folders carded, not changed here (T-0370)
+- Date: 2026-12-07 · By: claude · Task: T-0358 · Category: scope
+- Decision: `tests/security/dast.contract.test.mjs` (lf-dast-*) and `scanners.contract.test.mjs` (lf-security-fixture-*) also never remove their folders; they run only in the security workflow (node --test, outside vitest/Playwright/verify.sh) and are the contract of CI security gates, so the fix goes to T-0370 with a security review. `scripts/security/scan.mjs` already removes its scratch folder. `lf-pg-*` (start-test-database) is removed by `stop()` and an exit hook and stays under the real tmp because the db project's global setup starts before the guard.
+- Why: AGENTS.md §5 keeps CI security gates out of incidental edits; the leak is small (a few folders per CI run on throw-away runners).
+- Alternatives: fix them here (rejected: scope and gate ownership).
+- ADR: none · Status: accepted
+
+### DL-1424 — Browser scratch folders are not counted as a spec's leak (T-0358)
+- Date: 2026-12-07 · By: claude · Task: T-0358 · Category: tooling
+- Decision: the temp guard (`TOOL_TEMP_ENTRIES`, both vitest and Playwright) and temp-leak-count.sh do not report `.org.chromium.Chromium.*` or `playwright_chromiumdev_profile-*`; like every other entry they are removed with the run's private folder.
+- Why: a 21-test e2e run failed the guard on one `.org.chromium.Chromium.XXXXXX` folder, and the full db + api-db run (238 files, 2,711 tests passing) on three, all left by headless Chromium itself at exit (Playwright specs; db tests that render PDFs); no test creates them and none can remove them. Removing the run folder still keeps them off the shared disk.
+- Alternatives: a retry/settle wait before listing (rejected: Chromium leaves them after it has exited, so waiting does not help); failing on them (rejected: fails clean specs at random).
+- ADR: none · Status: accepted
+
+### DL-1455 — Moved receipts, prepayment applications, write-offs, refunds and AP payments allocate on their entry's date
+- Date: 2026-12-07 · By: claude · Task: T-0374 · Category: accounting
+- Decision: The allocations a document makes when it posts use the posted entry's date (`PostResult.entryDate`) instead of the document date: `recordReceipt` (its allocations to invoices), `applyPrepayment`, `writeOffInvoice`, `payCustomerRefund` (and the credits it may clear: `document_date <=` the entry date) and `confirmPaymentBatch` (each payment against its bill). The document keeps its own date (receipt date, application date, write-off date, paid-on date, confirmation date). `allocateReceipt` (a later, user-dated allocation of an existing receipt) is unchanged: its date is the user's input, and the ledger still refuses a date before either open item.
+- Why: the same defect as DL-1431, proved by the T-0374 RED tests (SS-PLAT-342, SS-PLAT-343): under `post_to_first_open_date_with_note` each of these documents dated in a locked October failed outright with `DATE_BEFORE_DOCUMENT` (allocation 2026-10-20 before the open item's 2026-11-01), so it could not be recorded. The open item carries the entry date and the redirect only moves an entry later, so the entry date is the first valid allocation date; without a redirect it equals the document date, so unmoved documents allocate exactly as before (SS-PLAT-344, regressions). Allocations are not journal lines, so no golden posting changes (golden runner re-run). The Stripe connector's refund (`refund.ts`) already allocates on its resolved posting date.
+- Alternatives: keep the document date and refuse moved documents (rejected: contradicts the tenant's lock policy, as DL-1431); move the allocation into the posting engine (rejected: allocation pairs are chosen by the module; out of scope).
+
+### DL-1465 — The worker image ships Alpine's Chromium through the static apk (T-0119)
+- Date: 2026-12-08 · By: claude · Task: T-0119 · Category: security
+- Decision: the `worker` target installs `chromium` and `font-liberation` with the static apk (backup-stage pattern), removes apk again, fails the build if apk or the OS OpenSSL remains, links the binary as `/usr/local/bin/lf-chromium` (`LF_CHROMIUM_EXECUTABLE_PATH`) and renders a real PDF as the `node` user at build time. No new shipped target; the security workflow is unchanged.
+- Why: RQ-0234 — Playwright's pinned build is glibc-only; a Debian stage would carry unfixable High CVEs into a gate with no `--only-fixed`; Alpine's package is musl-native, current, and inventoried by the SBOM so the gate scans Chromium itself.
+- Alternatives: Debian-slim stage with the pinned Chrome for Testing (rejected: unremediable gate failures, browser invisible to the SBOM); a separate pdf-worker image (kept as the fallback if CI shows chromium needs the OS OpenSSL or its scan cannot be remediated).
+- ADR: ADR-0136 · Status: proposed (accepted after the independent security review and a green worker scan, DL-0691) · Superseded by DL-1474 / DL-1500 (T-0392)
+
+### DL-1466 — Chromium runs without its sandbox, with compensating controls (T-0119)
+- Date: 2026-12-08 · By: claude · Task: T-0119 · Category: security
+- Decision: keep playwright-core's default `--no-sandbox` (chromiumSandbox false); do not add capabilities or a custom seccomp profile to the worker. Controls: escaped templates, JavaScript off, every request aborted, inline images only (ADR-0045), non-root, `cap_drop: [ALL]`, `no-new-privileges`, read-only root, default seccomp; the contract test fails if worker/scheduler gain privileges. Rendering tenant HTML would first require a separate container without secrets.
+- Why: RQ-0234 Q2 — the sandbox needs user namespaces, which the hardened service denies; widening the whole worker for it costs more than it protects for content with no active parts.
+- Alternatives: `chromiumSandbox: true` with CAP_SYS_ADMIN or an unconfined/custom seccomp profile (rejected: wider attack surface for every job in the worker).
+- ADR: ADR-0136 · Status: proposed (as DL-1465) · Superseded by DL-1474 / DL-1500 (T-0392: no Chromium in the worker image, so no sandbox question there)
+
+### DL-1467 — Posted invoice PDFs are stored once in app.document_rendition (T-0119)
+- Date: 2026-12-08 · By: claude · Task: T-0119 · Category: architecture
+- Decision: new append-only, tenant-owned table `app.document_rendition` (migration 0103 locally; lead renumbers to 0107 at merge) mirroring `app.document_attachment`, with `UNIQUE (tenant_id, company_id, document_type, document_id)`; `document_type` checked by format so further document types need no DROP CONSTRAINT; code accepts `customer_invoice` only. The PDF may print the designated remittance account; the row's metadata never does (ADR-0079 control 4).
+- Why: `document_attachment`'s owner_type CHECK cannot be widened without DROP CONSTRAINT (forbidden); bytea is the existing self-hosted storage (no object store in compose).
+- Alternatives: widen document_attachment (rejected: forward-only rule); object storage (rejected: not in the self-hosted stack).
+- ADR: ADR-0136 · Status: accepted
+
+### DL-1468 — The PDF job is an outbox handler on ar.invoice.posted (T-0119)
+- Date: 2026-12-08 · By: claude · Task: T-0119 · Category: architecture
+- Decision: `documents.invoice_pdf` is an outbox handler registered before `email.invoice_posted`; its pg-boss job is the outbox delivery job (inbox row = once per event and handler; backoff 1 min → 6 h; dead letter → Sync issue with one-click retry). Chromium errors and timeouts retry; a missing/draft invoice, non-PDF output or a file over 10 MB is a `RenditionError` with `retryable: false` (Sync issue at once).
+- Why: apps/worker AGENTS.md (outbox, idempotent handlers, Sync issues); a dedicated queue would need its own dead-letter path to reach the same Sync issues inbox.
+- Alternatives: a dedicated `documents.pdf.render` queue fed by the outbox (rejected for now: duplicates retry/dead-letter plumbing; reconsider if rendering must move to a separate container).
+- ADR: ADR-0136 · Status: accepted
+
+### DL-1469 — T-0119 scope: email reuse, SMTP compose secret and PDF download carded (T-0390, T-0391)
+- Date: 2026-12-08 · By: claude · Task: T-0119 · Category: scope
+- Decision: T-0119 ships the image, the job and the store. AC-3 (SMTP settings in the compose environment) moves to T-0390 together with "the invoice email attaches the stored rendition": LF_SMTP_URL may carry credentials, so it needs a compose secret (`*_FILE`) rather than a plain variable. The authorised download and the Salesforce PDF link (RQ-0135 check 4) go to T-0391. The worker already registers invoiceEmailHandler when LF_SMTP_URL/LF_SMTP_FROM are set.
+- Why: keep the card within its estimate; the SMTP secret is an install security change of its own.
+- Alternatives: pass LF_SMTP_URL as a plain compose variable now (rejected: a credential in the environment file and `docker inspect`).
+- ADR: none · Status: accepted
+
+### DL-1474 — Chromium leaves the worker image again; PDF rendering waits for a separate image (owner decision)
+- Date: 2026-12-13 · By: claude · Task: T-0392 · Category: security
+- Decision: The CI image scan of the worker on d348170 failed: Alpine's chromium brings ffmpeg, sqlite-libs and cups-libs with many High CVEs that have no fix, and the gate has no exception. The product owner chose to revert (2026-12-13): T-0392 restores the worker image without Chromium and keeps the PDF job and app.document_rendition with the handler registered only when a renderer is configured; T-0393 researches a separate, locked-down PDF image under a new ADR, and adding it to the scan workflow needs the owner's OK. ADR-0136 is superseded in part (Chromium in the worker image).
+- Why: the worker image must pass the scan; the fallback was foreseen in RQ-0234.
+- Alternatives: a separate PDF image now (deferred to T-0393); leave the scan red (rejected by the owner).
+- ADR: ADR-0136 · Status: accepted
+
+### DL-1475 — Four builds lost to a container change are restarted; builders push every checkpoint
+- Date: 2026-12-13 · By: claude · Task: — · Category: process
+- Decision: The session moved to a new container; unpushed work for T-0182, T-0130, T-0224/T-0356 and T-0293 was lost. The owner chose to restart all four (2026-12-13). From now on every builder pushes its feature branch after each checkpoint commit.
+- Why: the repository (remote) is the only memory.
+- Alternatives: none.
+- ADR: none · Status: accepted
+
+### DL-1500 — T-0392: worker image restored without Chromium; the invoice PDF handler is registered only with a configured renderer (ADR-0136 amendment 1)
+- Date: 2026-12-13 · By: claude · Task: T-0392 · Category: security
+- Decision: Carries out DL-1474. The `worker` target is again `FROM node-runtime` plus its CMD (as at d348170^1): no static apk, no `chromium`/`font-liberation`, no `LF_CHROMIUM_EXECUTABLE_PATH`, no build-time `pdf-smoke` render; the install smoke no longer renders a PDF in the worker. DL-1240 holds by inheritance (node-runtime still fails the build on apk or the OS OpenSSL; the static apk is copied into the backup image only). `app.document_rendition`, `storeInvoiceRendition`, the `documents.invoice_pdf` handler and the `pdf-smoke` CLI stay; `apps/worker` registers the handler through `invoicePdfHandlerFromEnv`, i.e. only when `LF_CHROMIUM_EXECUTABLE_PATH` is set (a malformed path still stops the worker at start), and warns otherwise, so `ar.invoice.posted` deliveries record no PDF handler instead of dead-lettering into Sync issues. Contract tests SS-PLAT-376/377 supersede SS-PLAT-351. ADR-0136 gains an amendment section (rules 1-4 superseded; rules 5-7 kept, rule 5 conditional).
+- Why: the CI worker-image scan on d348170 failed on Alpine chromium's unfixed High CVEs (ffmpeg, sqlite-libs, cups-libs) and the ADR-0043 gate has no exceptions; the owner chose the revert (DL-1474). Registering a handler with no renderer would fail every posted invoice into a Sync issue. Keying the switch on the renderer path (not a new flag) means the separate PDF image of T-0393 turns rendering on by setting the one variable it needs anyway.
+- Alternatives: keep the handler registered and let deliveries dead-letter (rejected: noise in Sync issues for every invoice); a new `LF_PDF_RENDERING` flag (rejected: a second switch that can disagree with the renderer path); delete the handler and table until T-0393 (rejected: directive 6 and the forward-only migration rule; the code is tested and reusable).
+- ADR: ADR-0136 (amendment 1) · Status: accepted
+
+### DL-1495 — ADR-0140 accepted: adjustment notes are issued documents; BAS preparation flags decreases over $75 without one
+- Date: 2026-12-13 · By: claude · Task: T-0293 · Category: accounting
+- Decision: Accept ADR-0140 under DL-0263: a deliberate, idempotent `issueAdjustmentNote` step numbers each decreasing adjustment (single-supply cancellation, contract refund, final-invoice price reduction, decreasing variation) from `ar_credit_note_document`, stores the particulars on an immutable `app.adjustment_note` row and publishes `ar.adjustment_note.issued`; `prepareSingleSupplyBas` lists `missingAdjustmentNotes` (GST > $75.00, no issued note). No golden changes.
+- Why: T-0232 finding 3 (DL-1181); RQ-0243 (ATO guidance extracts: note needed before a decreasing adjustment above $75 GST; content list). Primary law unreachable (proxy 403), so the build flags instead of refusing or re-attributing.
+- Alternatives: auto-issue in every posting path (rejected: forced dates, fixture churn, numbers for within-$75 decreases); refuse/move decreases without a note (rejected: changes Approved goldens on an unverified reading); a separate series (rejected: the CREDIT_NOTE format already names the credit-note series).
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1496 — RQ-0243 answered with medium confidence; primary law unread
+- Date: 2026-12-13 · By: claude · Task: T-0293 · Category: accounting
+- Decision: RQ-0243 is answered from ATO guidance extracts already in the repository and the code; legislation.gov.au and AustLII were refused by the proxy and ato.gov.au answered 403 on 2026-12-13. Reading s 29-20(3), 29-75, 29-80 and GSTR 2013/2 is follow-up T-0407; AC-1's "read from primary law" is recorded as not met.
+- Why: research gate; directive 4 (say why and how, with sources) and honesty about what was not read.
+- Alternatives: block the card until the hosts are reachable (rejected: the build hedges with a flag and changes no golden).
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1497 — T-0293 scope: email delivery and stored PDF of credit and adjustment notes carded as T-0406; primary-law reading as T-0407
+- Date: 2026-12-13 · By: claude · Task: T-0293 · Category: scope
+- Decision: T-0293 issues the note through the credit-note path as it exists — number from `ar_credit_note_document` and an outbox event (`ar.adjustment_note.issued`) in the same transaction — plus a printable template rendered by the existing PdfRenderer. Emailing and storing the PDF go to T-0406 (credit notes have neither today); reading s 29-20(3)/29-75/29-80 and GSTR 2013/2 goes to T-0407.
+- Why: RQ-0243 Finding 5: no credit-note email handler or rendition exists, `app.email_delivery.purpose` cannot be widened without dropping its CHECK (forward-only rule), and PDF rendering in the worker is off until T-0393 (DL-1474).
+- Alternatives: reuse purpose `invoice` for note emails (rejected: mislabels the delivery record); add a second email table inside this card (rejected: beyond the 250-line estimate and needs its own research).
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1498 — Adjustment-note issue date defaults to the source document date and may be later, never earlier; a repeat ignores the asked date
+- Date: 2026-12-13 · By: claude · Task: T-0293 · Category: accounting
+- Decision: `issueAdjustmentNote` dates the note on `issueDate` (default the cancellation, refund, final-invoice or variation date), refuses a date before the source (INVALID_ADJUSTMENT_NOTE, also enforced by a CHECK), and returns the issued note unchanged on a repeat. The particulars are copied from the source view onto the row; supplier and customer names are read at render, as for invoices.
+- Why: RQ-0243 Finding 5 (the date of issue is when the note is issued; the supplier may issue on request after the change); idempotency like every other document command; an issued document never changes.
+- Alternatives: always the source date (rejected: misstates late-issued notes); snapshot supplier/customer names on the row (deferred: invoices read them at render; T-0406 can revisit with the stored PDF).
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1499 — Migration 0104 for app.adjustment_note; T-0206 points at issueAdjustmentNote
+- Date: 2026-12-13 · By: claude · Task: T-0293 · Category: architecture
+- Decision: The table is migration `0104_ar_adjustment_note.sql` locally (the next free number after 0103; the lead renumbers at merge). T-0293's finding-9 duty (variations after a tax invoice need a note, T-0206) is already on T-0206; a note added there says decreasing variations issue through `issueAdjustmentNote` and increases after a tax invoice extend the table additively.
+- Why: round-26 brief (migrations run to 0103); DL-1181 finding 9.
+- Alternatives: none.
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1505 — PDF job security review passes; worker image posture confirmed
+- Date: 2026-12-13 · By: claude · Task: T-0392 · Category: security
+- Decision: The independent review of T-0119 + T-0392 passed: app.document_rendition has RLS ENABLE+FORCE, composite tenant keys, SELECT/INSERT only and pinned functions (8 cross-tenant cases); storeInvoiceRendition is idempotent with the right error split; templates escape every value, allow only #RRGGBB colours and PNG/JPEG logos, and a probe made 0 network hits and read no planted file; the worker image is back to its pre-T-0119 state with the DL-1240 checks intact. Findings are latent until a renderer is enabled.
+- Why: DL-0691 condition for security changes.
+- Alternatives: none.
+- ADR: ADR-0136 · Status: accepted
+
+### DL-1506 — Relaunch the renderer after a disconnect; gate the invoice email; no browser under writable /tmp (planned, T-0408)
+- Date: 2026-12-13 · By: claude · Task: T-0408 · Category: security
+- Decision: Before any renderer is enabled: reset the cached browser on disconnect (M-1), gate the invoice email handler like the PDF job (L-2), mount /tmp noexec and pin the browser path (L-1), and fix the data:/blob: wording and stale docs (I-1, I-2).
+- Why: review M-1, L-1, L-2.
+- Alternatives: none.
+- ADR: ADR-0136 · Status: accepted
+
+### DL-1507 — Rendering moves off the single outbox consumer; invoice size cap; email uses the stored PDF (planned, T-0390)
+- Date: 2026-12-13 · By: claude · Task: T-0390 · Category: security
+- Decision: A dedicated render queue with per-tenant fairness, a permanent TOO_LARGE cap, and the email attaching the stored rendition.
+- Why: review M-2: one tenant's huge invoices would delay every tenant's outbox.
+- Alternatives: none.
+- ADR: ADR-0136 · Status: accepted
+
+### DL-1508 — Renderer isolation requirements for the separate PDF image (planned, T-0393, T-0391)
+- Date: 2026-12-13 · By: claude · Task: T-0393 · Category: security
+- Decision: The PDF renderer runs in its own container with no secrets and init: true, reached over CDP/WebSocket (ADR-0136 amendment 1's 'no code change' is corrected); download headers encode the file name per RFC 6266/5987 (T-0391).
+- Why: review I-4 and L-3.
+- Alternatives: none.
+- ADR: ADR-0136 · Status: accepted
+
+### DL-1480 — T-0182 proves the setup journey against one stateful route fake; the real-stack run is T-0400
+- Date: 2026-12-13 · By: claude · Task: T-0182 · Category: testing
+- Decision: AC-1 is proven by `tests/e2e/web/setup-journey.spec.ts`: the Owner of a fresh AU company enters every setting on its own screen and completes all ten steps (1440 and 390, axe on every page). The API is one stateful `page.route` fake: every write the screens send changes its company, and GET /setup/wizard derives each step's missing list from that state with the wording of wizard-validators.ts and status/lock as `wizardOf` does; the chart and posting profiles are the real AU template file, the tax codes the AU_TAX_CODES catalogue. Running the same journey against `createApi` and a migrated PostgreSQL is carded as T-0400 (RQ-0240 F1).
+- Why: no Playwright harness starts the API or a database (RQ-0240 S3-S5); building one is larger than the card. The round brief asked for the existing faking pattern. The API half is already proven against PostgreSQL (SS-PLAT-118..121).
+- Alternatives: build the real-stack harness here (rejected: scope, T-0400); keep per-screen specs only (rejected: they never share state, so no spec showed the screens produce what the validators read).
+- ADR: none · Status: accepted
+
+### DL-1481 — Chart of accounts and Salesforce sync issues lead back to the setup steps while setup is open
+- Date: 2026-12-13 · By: claude · Task: T-0182 · Category: ui
+- Decision: A shared `SetupBackLink` shows "Back to the setup steps" on the two everyday screens the wizard links to (step 2 Chart of accounts, step 6 Salesforce sync issues) while the company's setup is not complete; it reads the wizard with the wizard screen's own query key (so after a visit to the wizard it shows at once from the cache), only for people with settings.read, and shows nothing while loading, on error or once setup is complete. The setup screens keep their permanent back links.
+- Why: the journey found no way back from those two screens (RQ-0240 F4); a permanent link on everyday screens would be noise after setup (comparable checklists stop prompting once finished, RQ-0240 S9).
+- Alternatives: a permanent link (rejected: noise); a `?from=setup` search parameter (rejected: lost on reload and needs typed search on two routes); browser Back only (rejected: not discoverable, fails after a reload).
+- ADR: none · Status: accepted
+
+### DL-1482 — The SS-PLAT-53 keyboard-path failure is pre-existing and carded as T-0401
+- Date: 2026-12-13 · By: claude · Task: T-0182 · Category: process
+- Decision: verify.sh gate 9 on the T-0182 branch failed on one test outside this card: shell.spec.ts "SS-PLAT-53: keyboard path" (the first Tab does not focus the skip link). It fails the same way with T-0182's UI change reverted (ChartPage and SyncIssuesPage at the base versions), so it is not caused by this card; it is recorded as T-0401 and left red, not skipped or loosened. T-0182 goes to verifying with gate 9 reported as failing for that reason.
+- Why: AGENTS.md §0.3 (no shortcuts); the fix belongs to the shell, not to this card.
+- Alternatives: fix it inside T-0182 (rejected: unrelated scope, cause unknown); skip it (forbidden).
 - ADR: none · Status: accepted

@@ -11,6 +11,11 @@
  * `schema.name(identity args)` whatever the session search_path, and installQueue pins on a
  * best-effort basis when the install itself fails after pg-boss has re-created functions.
  *
+ * SS-PLAT-322 (T-0359; T-0331 security review LOW 2 and INFO 4, DL-1425, DL-1426): the check's
+ * client really carries statement_timeout on a real server, and functions whose names or argument
+ * names need quoting (mixed case, spaces, double quotes) are found, reported and pinned, quoted.
+ * The timeout behaviour against servers that never answer is in pgboss-pins.test.ts.
+ *
  * The oracle `unpinned()` is independent of the code under test (the T-0330 query with
  * unsafeSearchPath from @ledgerforce/db/testing).
  */
@@ -26,7 +31,11 @@ import pg from 'pg';
 import { PgBoss } from 'pg-boss';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BATCH_RUN_QUEUE } from './batch-jobs.ts';
-import { checkPgBossPins } from './pgboss-pins.ts';
+import {
+  checkPgBossPins,
+  findUnpinnedPgBossFunctions,
+  pinCheckClientConfig,
+} from './pgboss-pins.ts';
 import { installQueue, pinPgBossSearchPath } from './queue-admin.ts';
 
 let tdb: TestDatabase;
@@ -215,5 +224,69 @@ describe('SS-PLAT-311 the pin loop is atomic, schema-qualified and runs after a 
       [BATCH_RUN_QUEUE],
     );
     expect(rows).toEqual([{ n: 1 }]);
+  });
+});
+
+describe('SS-PLAT-322 the bounded check on a real server, and names that need quoting [T-0359]', () => {
+  it('SS-PLAT-322 the check client runs with statement_timeout 5s on a real server [T-0359]', async () => {
+    const c = new pg.Client(pinCheckClientConfig(tdb.url('lf_app')));
+    await c.connect();
+    try {
+      const { rows } = await c.query<{ statement_timeout: string }>('SHOW statement_timeout');
+      expect(rows).toEqual([{ statement_timeout: '5s' }]);
+    } finally {
+      await c.end();
+    }
+  });
+
+  it('SS-PLAT-322 functions and arguments named with mixed case, spaces and double quotes are reported quoted and pinned by the pin loop [T-0359]', async () => {
+    await asMigrator(`
+      CREATE FUNCTION pgboss."T0359 Mixed Case"("Arg One" text, "it""s" integer)
+        RETURNS int LANGUAGE sql AS 'SELECT 1';
+      CREATE FUNCTION pgboss."t0359""quote"() RETURNS int LANGUAGE sql AS 'SELECT 2';
+      CREATE PROCEDURE pgboss."T0359Proc"("x Y" text) LANGUAGE sql AS 'SELECT 3'`);
+    const expected = [
+      'pgboss."T0359 Mixed Case"("Arg One" text, "it""s" integer)',
+      'pgboss."T0359Proc"(IN "x Y" text)',
+      'pgboss."t0359""quote"()',
+    ];
+    try {
+      const probe = new pg.Client({ connectionString: tdb.url('lf_app') });
+      await probe.connect();
+      try {
+        const found = (await findUnpinnedPgBossFunctions(probe)).map((f) => f.name).sort();
+        expect(found).toEqual(expected);
+        // The names are usable as written: the pin loop below runs ALTER ROUTINE <name> on each,
+        // and exactly these three routines end up pinned.
+      } finally {
+        await probe.end();
+      }
+      const lines: string[] = [];
+      expect(
+        (await checkPgBossPins(tdb.url('lf_app'), (l) => lines.push(l)))?.map((f) => f.name).sort(),
+      ).toEqual(expected);
+      expect(lines).toHaveLength(3);
+      expect(lines).toContain(
+        'pg-boss function pgboss."t0359""quote"() has search_path=(caller), not pg_catalog, pg_temp: run install-queue as lf_migrator to pin it again (T-0331, RQ-0220)',
+      );
+
+      expect((await pinPgBossSearchPath(tdb.url('lf_migrator'))).sort()).toEqual(expected);
+      expect(await unpinned()).toEqual([]);
+      expect(await checkPgBossPins(tdb.url('lf_app'), () => undefined)).toEqual([]);
+      const { rows } = await tdb.admin.query<{ fn: string; cfg: string[] }>(
+        `SELECT p.oid::regprocedure::text AS fn, p.proconfig AS cfg
+           FROM pg_proc p WHERE p.pronamespace = 'pgboss'::regnamespace
+            AND p.proname IN ('T0359 Mixed Case', 't0359"quote', 'T0359Proc') ORDER BY 1`,
+      );
+      expect(rows.map((r) => r.cfg)).toEqual([
+        ['search_path=pg_catalog, pg_temp'],
+        ['search_path=pg_catalog, pg_temp'],
+        ['search_path=pg_catalog, pg_temp'],
+      ]);
+    } finally {
+      await tdb.admin.query(`DROP FUNCTION IF EXISTS pgboss."T0359 Mixed Case"(text, integer);
+        DROP FUNCTION IF EXISTS pgboss."t0359""quote"();
+        DROP PROCEDURE IF EXISTS pgboss."T0359Proc"(text)`);
+    }
   });
 });

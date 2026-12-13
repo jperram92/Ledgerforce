@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0360",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-323",
+      "file": ".agent/evidence/T-0360/20261207-132142-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/adjustment-posting-date.db.test.ts › SS-PLAT-323: a final invoice moved by the redirect policy is coded by its posting date (R2-M1) › SS-PLAT-323 a price-reducing final invoice dated in a locked October posts on 1 November coded GST-ADJ (GP-058c coding) and is listed in November BAS preparation with movedFrom [T-0360]",
+      "commit": "b333c0ba6e18-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T13:21:42.012Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-324",
+      "file": ".agent/evidence/T-0360/20261207-132142-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/adjustment-posting-date.db.test.ts › SS-PLAT-324: a cancellation moved by the redirect policy is coded by its posting date (R2-M1) › SS-PLAT-324 cancellations dated in a locked October, refund agreed (GP-058b coding) and undecided (GP-044c lines), post on 1 November coded GST-ADJ and are listed in November BAS preparation with movedFrom [T-0360]",
+      "commit": "b333c0ba6e18-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T13:21:42.012Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-325",
+      "file": ".agent/evidence/T-0360/20261207-132142-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/adjustment-posting-date.db.test.ts › SS-PLAT-325: a refund moved by the redirect policy is coded by its posting date (R2-M1) › SS-PLAT-325 the refund after an undecided cancellation, dated in a locked October, posts on 1 November with its prepayment and GST collected lines coded GST-ADJ (GP-044d) [T-0360]",
+      "commit": "b333c0ba6e18-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T13:21:42.012Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-326",
+      "file": ".agent/evidence/T-0360/20261207-132142-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/adjustment-posting-date.db.test.ts › SS-PLAT-326: a credit note moved by the redirect policy is coded by its posting date (R2-M1) › SS-PLAT-326 a credit note dated in a locked October on an October invoice posts on 1 November with its revenue and GST collected lines coded GST-ADJ (GP-058a coding); the credit note keeps its own date [T-0360]",
+      "commit": "b333c0ba6e18-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-07T13:21:42.012Z",
+      "result": "passed"
+    }
+  ]
+}

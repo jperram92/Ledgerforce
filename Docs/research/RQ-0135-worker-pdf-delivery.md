@@ -1,16 +1,19 @@
 ---
 id: RQ-0135
 title: Complete canonical invoice PDF worker delivery
-status: open
+status: superseded
 opened: 2026-11-11
 resolved:
 opened_by: codex
 linked_tasks: [T-0119]
 linked_adrs: [ADR-0045, ADR-0053]
-superseded_by:
+superseded_by: RQ-0234
 ---
 
 # RQ-0135 — Worker PDF delivery
+
+Superseded by RQ-0234 (2026-12-07, T-0119): checks 1-3 and 5 are answered there; check 4 (retrieval
+authorisation, Salesforce PDF link) is carded as T-0391.
 
 ## Question
 

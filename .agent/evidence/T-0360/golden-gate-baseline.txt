@@ -1,0 +1,9 @@
+# node scripts/agent/conductor.ts gate golden -> exit 1
+FAIL: Docs/accounting/postings.md: changes a file with Approved golden postings (human-owned)
+
+# Explanation: the guard compares Docs/accounting/postings.md with main. The integration branch
+# claude/loving-lovelace-nozqpk already carries approved goldens that are not on main yet
+# (git diff --stat origin/main -- Docs/accounting/postings.md: 1 file changed, 43 insertions(+)).
+# This branch does not touch Docs/accounting:
+# git diff --stat claude/loving-lovelace-nozqpk -- Docs/accounting -> (empty)
+# The golden runner itself (packages/ledger/src/golden, unit) passes: see green-golden-runner.txt.

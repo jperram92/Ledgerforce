@@ -556,7 +556,8 @@ export async function payCustomerRefund(
     await sql<{ id: string; open: string }>`
       SELECT id::text, (-open_amount)::text AS open FROM app.subledger_entry
        WHERE company_id = ${companyId} AND party_id = ${r.partyId}::uuid
-         AND control_role = 'AR_CONTROL' AND open_amount < 0 AND document_date <= ${c.paidOn}::date
+         AND control_role = 'AR_CONTROL' AND open_amount < 0
+         AND document_date <= ${posted.entryDate}::date
        ORDER BY document_date, created_at, id`.execute(trx)
   ).rows;
   let left = new Decimal(r.amount);
@@ -569,7 +570,8 @@ export async function payCustomerRefund(
       fromEntryId: refundItem.id,
       toEntryId: item.id,
       amount: numeric(amount),
-      allocationDate: c.paidOn,
+      // DL-1455: on the entry's date; the lock-date policy may have moved it past the paid date.
+      allocationDate: posted.entryDate,
       ...(c.createdBy ? { createdBy: c.createdBy } : {}),
     });
     left = left.minus(amount);

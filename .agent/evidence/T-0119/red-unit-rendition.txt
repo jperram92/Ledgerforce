@@ -1,0 +1,25 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac7180d94b1ea1b2f
+
+ ❯ |unit| packages/modules/documents/src/invoice-rendition.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/documents/src/invoice-rendition.test.ts [ packages/modules/documents/src/invoice-rendition.test.ts ]
+Error: Cannot find module './invoice-rendition.ts' imported from /home/user/Ledgerforce/.claude/worktrees/agent-ac7180d94b1ea1b2f/packages/modules/documents/src/invoice-rendition.test.ts
+ ❯ packages/modules/documents/src/invoice-rendition.test.ts:9:1
+      7| import { chromium, type Browser } from 'playwright-core';
+      8| import { afterEach, describe, expect, it, vi } from 'vitest';
+      9| import {
+       | ^
+     10|   DOCUMENT_RENDITION_MAX_BYTES,
+     11|   renderCheckedPdf,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  18:57:29
+   Duration  786ms (transform 23ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

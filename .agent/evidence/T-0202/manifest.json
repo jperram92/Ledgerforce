@@ -91,6 +91,51 @@
       "provider": "unknown",
       "timestamp": "2026-11-22T03:10:40.756Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-164",
+      "file": ".agent/evidence/T-0202/20261213-033921-SS-PLAT-164-opening-balances-fx-preview-1440.png",
+      "test": "web/opening-balances.spec.ts › foreign-currency open items [T-0202] › SS-PLAT-164: a USD item shows its currency amount and rate beside its AUD amount, in the preview and once posted; base lines show no rate @ 1440 [T-0202]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:21.898Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-164",
+      "file": ".agent/evidence/T-0202/20261213-033923-SS-PLAT-164-opening-balances-fx-posted-1440.png",
+      "test": "web/opening-balances.spec.ts › foreign-currency open items [T-0202] › SS-PLAT-164: a USD item shows its currency amount and rate beside its AUD amount, in the preview and once posted; base lines show no rate @ 1440 [T-0202]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:23.870Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-164",
+      "file": ".agent/evidence/T-0202/20261213-033928-SS-PLAT-164-opening-balances-fx-preview-390.png",
+      "test": "web/opening-balances.spec.ts › foreign-currency open items [T-0202] › SS-PLAT-164: a USD item shows its currency amount and rate beside its AUD amount, in the preview and once posted; base lines show no rate @ 390 [T-0202]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:28.907Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-164",
+      "file": ".agent/evidence/T-0202/20261213-033930-SS-PLAT-164-opening-balances-fx-posted-390.png",
+      "test": "web/opening-balances.spec.ts › foreign-currency open items [T-0202] › SS-PLAT-164: a USD item shows its currency amount and rate beside its AUD amount, in the preview and once posted; base lines show no rate @ 390 [T-0202]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:30.725Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-165",
+      "file": ".agent/evidence/T-0202/20261213-033935-SS-PLAT-165-opening-balances-fx-mismatch-1440.png",
+      "test": "web/opening-balances.spec.ts › foreign-currency open items [T-0202] › SS-PLAT-165: an FX_MISMATCH refusal names the CSV line in plain words, and nothing is posted [T-0202]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:35.577Z",
+      "result": "passed"
     }
   ]
 }

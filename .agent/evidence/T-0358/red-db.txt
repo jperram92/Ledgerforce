@@ -1,0 +1,13 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-acb99e3bcf52135f3
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44385
+
+ Test Files  5 passed (5)
+      Tests  39 passed (39)
+   Start at  13:01:42
+   Duration  27.15s (transform 451ms, setup 0ms, import 1.34s, tests 24.07s, environment 0ms)
+
+temp-leak-count: before=0 after=9 (command exit 0)
+  leaked       8 lf-mig
+  leaked       1 node-compile

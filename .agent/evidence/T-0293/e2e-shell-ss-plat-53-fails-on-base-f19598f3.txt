@@ -1,0 +1,45 @@
+
+Running 1 test using 1 worker
+
+  ✘  1 [chromium] › tests/e2e/web/shell.spec.ts:298:3 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: keyboard path: skip link, navigation and focus on the new heading [T-0081] (7.5s)
+
+
+  1) [chromium] › tests/e2e/web/shell.spec.ts:298:3 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: keyboard path: skip link, navigation and focus on the new heading [T-0081] 
+
+    Error: expect(locator).toBeFocused() failed
+
+    Locator:  getByRole('link', { name: 'Skip to main content' })
+    Expected: focused
+    Received: inactive
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toBeFocused" getByRole('link', { name: 'Skip to main content' }) with timeout 5000ms
+      - waiting for getByRole('link', { name: 'Skip to main content' })
+        14 × locator resolved to <a class="skip" href="#main">Skip to main content</a>
+           - unexpected value "inactive"
+
+
+      304 |     await page.keyboard.press('Tab');
+      305 |     const skip = page.getByRole('link', { name: 'Skip to main content' });
+    > 306 |     await expect(skip).toBeFocused();
+          |                        ^
+      307 |     await expect(skip).toBeVisible();
+      308 |     expect(await focusRing(page)).toEqual({ style: 'solid', width: 2 });
+      309 |     // Tab on through the navigation to Purchases and follow it with Enter.
+        at /tmp/claude-0/s/154804194945/scratchpad/base-wt/tests/e2e/web/shell.spec.ts:306:24
+
+    Error Context: test-results/web-shell-SS-PLAT-53-authe-2eb10--on-the-new-heading-T-0081--chromium/error-context.md
+
+    Error Context: test-results/web-shell-SS-PLAT-53-authe-2eb10--on-the-new-heading-T-0081--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-shell-SS-PLAT-53-authe-2eb10--on-the-new-heading-T-0081--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-shell-SS-PLAT-53-authe-2eb10--on-the-new-heading-T-0081--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › tests/e2e/web/shell.spec.ts:298:3 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: keyboard path: skip link, navigation and focus on the new heading [T-0081] 

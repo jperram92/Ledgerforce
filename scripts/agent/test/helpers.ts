@@ -1,6 +1,6 @@
 // Shared helpers for the conductor test-suite. Every git-based test works in a fresh
 // temp directory (mkdtemp) — the real repository's git state is never touched.
-import { cpSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -14,9 +14,28 @@ export function git(root: string, ...args: string[]): string {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
+// T-0358 (DL-1420): every temp folder a conductor test makes is removed when its test process
+// exits (node --test runs each file in its own process), pass or fail. Tests never call mkdtemp
+// themselves (temp-hygiene.test.ts checks); 21,600 leaked /tmp/lf-* folders filled the disk.
+const madeTempDirs: string[] = [];
+let exitHookInstalled = false;
+
+/** A fresh folder under os.tmpdir() named `<prefix>XXXXXX`, removed when the test process exits. */
+export function tempDir(prefix: string): string {
+  if (!exitHookInstalled) {
+    exitHookInstalled = true;
+    process.once('exit', () => {
+      for (const dir of madeTempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+    });
+  }
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  madeTempDirs.push(dir);
+  return dir;
+}
+
 /** Copy the fixture repo into a temp dir, git init it and make an initial commit. */
 export function makeRepo(opts: { config?: string } = {}): string {
-  const root = mkdtempSync(join(tmpdir(), 'lf-conductor-')).replaceAll('\\', '/');
+  const root = tempDir('lf-conductor-').replaceAll('\\', '/');
   cpSync(join(FIXTURES, 'repo'), root, { recursive: true });
   if (opts.config !== undefined) writeFileSync(join(root, '.agent/config.yaml'), opts.config);
   git(root, 'init', '-q', '-b', 'main');

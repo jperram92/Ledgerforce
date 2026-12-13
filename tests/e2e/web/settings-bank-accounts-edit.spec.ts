@@ -6,7 +6,7 @@
  * invoices). Vite serves the app; each test fakes the API with `page.route`, using the shapes of
  * GET /companies and the ADR-0084/ADR-0094 routes under /setup/bank-accounts.
  */
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -25,6 +25,7 @@ const OPERATING = id(0x19381);
 const PAYROLL = id(0x19382);
 
 let server: Awaited<ReturnType<typeof createViteServer>> | undefined;
+let cacheDir = '';
 let origin = '';
 
 test.use({ evidenceTaskId: 'T-0193', timezoneId: 'Australia/Sydney', locale: 'en-AU' });
@@ -33,7 +34,7 @@ test.beforeAll(async () => {
   server = await createViteServer({
     root: WEB,
     configFile: false,
-    cacheDir: mkdtempSync(join(tmpdir(), 'lf-web-')),
+    cacheDir: (cacheDir = mkdtempSync(join(tmpdir(), 'lf-web-'))),
     logLevel: 'error',
     server: { host: '127.0.0.1', port: 0, strictPort: false, hmr: false },
   });
@@ -45,6 +46,8 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await server?.close();
+  // T-0358 (DL-1420): the cache folder goes once the server is closed, as DL-0820 did for lf-web-*.
+  if (cacheDir) rmSync(cacheDir, { recursive: true, force: true });
 });
 
 const ME = {

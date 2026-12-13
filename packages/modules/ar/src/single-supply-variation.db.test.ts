@@ -541,7 +541,8 @@ describe('SS-PLAT-236: variations no golden covers are refused with nothing writ
       [
         { key: 'r6', date: '2027-02-07', variedNet: '10200.00' },
         'INVALID_SINGLE_SUPPLY',
-        /last variation|last receipt/,
+        // DL-1418 (T-0361, re-review R2-m2): the last-variation message only.
+        /last variation/,
       ],
       [{ key: 'r7', date: '2027-02-04', variedNet: '10200.00' }, 'INVALID_SINGLE_SUPPLY'],
       [{ key: 'r8', date: '2027-02-30', variedNet: '10200.00' }, 'INVALID_SINGLE_SUPPLY'],

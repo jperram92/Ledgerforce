@@ -649,6 +649,87 @@
       "provider": "unknown",
       "timestamp": "2026-11-22T03:10:44.226Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-132",
+      "file": ".agent/evidence/T-0177/20261213-033913-SS-PLAT-132-opening-balances-empty-1440.png",
+      "test": "web/opening-balances.spec.ts › SS-PLAT-132: Opening balances screen previews the engine's journal, posts it once, and step 9 becomes completable @ 1440 [T-0177]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:13.177Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-132",
+      "file": ".agent/evidence/T-0177/20261213-033915-SS-PLAT-132-opening-balances-journal-preview-1440.png",
+      "test": "web/opening-balances.spec.ts › SS-PLAT-132: Opening balances screen previews the engine's journal, posts it once, and step 9 becomes completable @ 1440 [T-0177]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:15.649Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-132",
+      "file": ".agent/evidence/T-0177/20261213-033917-SS-PLAT-132-opening-balances-posted-1440.png",
+      "test": "web/opening-balances.spec.ts › SS-PLAT-132: Opening balances screen previews the engine's journal, posts it once, and step 9 becomes completable @ 1440 [T-0177]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:17.687Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-132",
+      "file": ".agent/evidence/T-0177/20261213-033919-SS-PLAT-132-wizard-step-9-ready-1440.png",
+      "test": "web/opening-balances.spec.ts › SS-PLAT-132: Opening balances screen previews the engine's journal, posts it once, and step 9 becomes completable @ 1440 [T-0177]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:19.619Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-132",
+      "file": ".agent/evidence/T-0177/20261213-033924-SS-PLAT-132-opening-balances-empty-390.png",
+      "test": "web/opening-balances.spec.ts › SS-PLAT-132: Opening balances screen previews the engine's journal, posts it once, and step 9 becomes completable @ 390 [T-0177]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:24.523Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-132",
+      "file": ".agent/evidence/T-0177/20261213-033926-SS-PLAT-132-opening-balances-journal-preview-390.png",
+      "test": "web/opening-balances.spec.ts › SS-PLAT-132: Opening balances screen previews the engine's journal, posts it once, and step 9 becomes completable @ 390 [T-0177]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:26.873Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-132",
+      "file": ".agent/evidence/T-0177/20261213-033928-SS-PLAT-132-opening-balances-posted-390.png",
+      "test": "web/opening-balances.spec.ts › SS-PLAT-132: Opening balances screen previews the engine's journal, posts it once, and step 9 becomes completable @ 390 [T-0177]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:28.498Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-132",
+      "file": ".agent/evidence/T-0177/20261213-033930-SS-PLAT-132-wizard-step-9-ready-390.png",
+      "test": "web/opening-balances.spec.ts › SS-PLAT-132: Opening balances screen previews the engine's journal, posts it once, and step 9 becomes completable @ 390 [T-0177]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:30.224Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-132",
+      "file": ".agent/evidence/T-0177/20261213-033934-SS-PLAT-132-opening-balances-refused-line-1440.png",
+      "test": "web/opening-balances.spec.ts › SS-PLAT-132: a refused file is explained with its line, and nothing is posted [T-0177]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:34.818Z",
+      "result": "passed"
     }
   ]
 }
