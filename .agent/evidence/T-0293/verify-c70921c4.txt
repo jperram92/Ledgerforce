@@ -1,0 +1,82 @@
+LedgerForce verify — 2026-12-13T09:17:56Z — task T-0293
+GATE 1 typecheck: PASS (pnpm typecheck)
+GATE 1 lint: PASS (pnpm lint)
+GATE 1 format: PASS (pnpm format:check)
+GATE 2a unit-tests: PASS (pnpm test + node --test scripts/agent/test)
+GATE 2b db-tests: PASS (pnpm test:db)
+GATE 2c coverage: PASS (unit+db lines 94.48% vs main 93.65%)
+GATE 3 accounting-invariants: PASS (2 property test file(s) ran in gate 2a)
+GATE 4 golden-postings: PASS (2 golden test file(s) ran in gate 2a; Docs/accounting unchanged vs 96eaa9e)
+GATE 5 cross-tenant-rls: PASS (1 cross-tenant RLS test file(s) ran in gate 2b)
+GATE 6 migrations-forward: PASS (applied in 2b; 2 new/changed .sql file(s); no DROP/RENAME/TRUNCATE/DISABLE TRIGGER)
+GATE 7 security: PASS (secrets scan clean; pnpm audit --prod clean; SAST skipped locally (no semgrep — runs in CI))
+GATE 8 cross-review: NOT YET AVAILABLE (no review report by a provider other than the builder (claude) in .agent/evidence/T-0293/review-*.md)
+----- output (last 40 lines) -----
+  1) [chromium] › tests/e2e/web/shell.spec.ts:298:3 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: keyboard path: skip link, navigation and focus on the new heading [T-0081] 
+
+    Error: expect(locator).toBeFocused() failed
+
+    Locator:  getByRole('link', { name: 'Skip to main content' })
+    Expected: focused
+    Received: inactive
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toBeFocused" getByRole('link', { name: 'Skip to main content' }) with timeout 5000ms
+      - waiting for getByRole('link', { name: 'Skip to main content' })
+        14 × locator resolved to <a class="skip" href="#main">Skip to main content</a>
+           - unexpected value "inactive"
+
+
+      304 |     await page.keyboard.press('Tab');
+      305 |     const skip = page.getByRole('link', { name: 'Skip to main content' });
+    > 306 |     await expect(skip).toBeFocused();
+          |                        ^
+      307 |     await expect(skip).toBeVisible();
+      308 |     expect(await focusRing(page)).toEqual({ style: 'solid', width: 2 });
+      309 |     // Tab on through the navigation to Purchases and follow it with Enter.
+        at /home/user/Ledgerforce/.claude/worktrees/agent-aaa2c7ca6da299478/tests/e2e/web/shell.spec.ts:306:24
+
+    Error Context: test-results/web-shell-SS-PLAT-53-authe-2eb10--on-the-new-heading-T-0081--chromium/error-context.md
+
+    Error Context: test-results/web-shell-SS-PLAT-53-authe-2eb10--on-the-new-heading-T-0081--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-shell-SS-PLAT-53-authe-2eb10--on-the-new-heading-T-0081--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-shell-SS-PLAT-53-authe-2eb10--on-the-new-heading-T-0081--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › tests/e2e/web/shell.spec.ts:298:3 › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: keyboard path: skip link, navigation and focus on the new heading [T-0081] 
+  343 passed (18.9m)
+----------------------------------
+GATE 9 e2e-evidence: FAIL (pnpm test:e2e failed; 4 scenario(s) with passed evidence)
+GATE 10 no-shortcuts: PASS (456 test file(s) scanned; diff vs 96eaa9e clean)
+GATE 11 no-delete: PASS (vs merge-base 96eaa9e, staged + working tree)
+GATE 12 memory: PASS (T-0293: required steps ticked for status verifying, 1 linked RQ(s) resolved, HANDOVER present)
+
+=== SUMMARY ===
+ #   | gate                  | result
+ 1   | typecheck             | PASS (pnpm typecheck)
+ 1   | lint                  | PASS (pnpm lint)
+ 1   | format                | PASS (pnpm format:check)
+ 2a  | unit-tests            | PASS (pnpm test + node --test scripts/agent/test)
+ 2b  | db-tests              | PASS (pnpm test:db)
+ 2c  | coverage              | PASS (unit+db lines 94.48% vs main 93.65%)
+ 3   | accounting-invariants | PASS (2 property test file(s) ran in gate 2a)
+ 4   | golden-postings       | PASS (2 golden test file(s) ran in gate 2a; Docs/accounting unchanged vs 96eaa9e)
+ 5   | cross-tenant-rls      | PASS (1 cross-tenant RLS test file(s) ran in gate 2b)
+ 6   | migrations-forward    | PASS (applied in 2b; 2 new/changed .sql file(s); no DROP/RENAME/TRUNCATE/DISABLE TRIGGER)
+ 7   | security              | PASS (secrets scan clean; pnpm audit --prod clean; SAST skipped locally (no semgrep — runs in CI))
+ 8   | cross-review          | PENDING (no review report by a provider other than the builder (claude) in .agent/evidence/T-0293/review-*.md)
+ 9   | e2e-evidence          | FAIL (pnpm test:e2e failed; 4 scenario(s) with passed evidence)
+ 10  | no-shortcuts          | PASS (456 test file(s) scanned; diff vs 96eaa9e clean)
+ 11  | no-delete             | PASS (vs merge-base 96eaa9e, staged + working tree)
+ 12  | memory                | PASS (T-0293: required steps ticked for status verifying, 1 linked RQ(s) resolved, HANDOVER present)
+PASS: 14   FAIL: 1   PENDING: 1
+!!! 1 gate(s) PENDING — not yet verifiable. PENDING is NOT a pass: a task cannot be 'done' on a gate that applies to it and is pending. !!!
+VERIFY: FAIL
+exit=1
