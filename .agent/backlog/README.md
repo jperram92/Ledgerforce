@@ -358,6 +358,7 @@ graph LR
 | [T-0391](T-0391.md) | Stored document PDFs: authorised download through the API and the Salesforce PDF link | MVP | todo | T-0119 | UC-01, UC-02 | 0 |
 | [T-0392](T-0392.md) | Worker image: remove Chromium again (image scan Highs with no fix); keep the PDF job and table with rendering off until a separate PDF image exists | MVP | todo | T-0119 | UC-01 | 0 |
 | [T-0393](T-0393.md) | PDF rendering: a separate locked-down PDF-renderer image (research base images whose Chromium passes the scan; new ADR; owner OK to add it to the scan workflow) | MVP | todo | T-0392 | UC-01 | 0 |
+| [T-0400](T-0400.md) | Setup journey against the real stack: Playwright drives the web app on createApi and a migrated PostgreSQL (follow-up of T-0182, DL-1480) | MVP | todo | T-0182 | UC-SETUP | 0 |
 | [T-0334](T-0334.md) | Security notices: pin the accepted time-rule cases and add a seeded SQL-vs-TypeScript fuzz to the note-filter parity test | MVP | verifying | T-0322 | UC-06 | 0 |
 | [T-0322](T-0322.md) | Security notices: note filter also catches combining marks, : and | separators, spaced commas and non-decimal numerals (or document the limit) | MVP | todo | T-0315 | UC-06 | 0 |
 | [T-0323](T-0323.md) | Database: pin search_path on app.sod_is_superuser() and the 0100 receipt trigger function; test that lf_app has no TEMP privilege | MVP | verifying | T-0315 | claude | 0 |
@@ -390,7 +391,7 @@ graph LR
 | [T-0148](T-0148.md) | Close checklist and period list over HTTP (for the close screen) | MVP | review | T-0078, T-0079 | UC-10 | 0 |
 | [T-0159](T-0159.md) | Mark ar_settings.ecl_allowance_account_id deprecated (column comment) and drop the template suggestion | MVP | review | T-0145 | UC-03 | 0 |
 | [T-0169](T-0169.md) | RBAC: ar.invoice.approve, ar.refund.create/approve, settings.setup.manage (DL-0477) | MVP | review | — | UC-01, UC-11 | 1 |
-| [T-0182](T-0182.md) | Setup wizard end to end: a fresh tenant completes setup through the UI (T-0091 AC-1) | MVP | todo | T-0091, T-0176, T-0177, T-0188 | UC-SETUP | 0 |
+| [T-0182](T-0182.md) | Setup wizard end to end: a fresh tenant completes setup through the UI (T-0091 AC-1) | MVP | verifying | T-0091, T-0176, T-0177, T-0188 | UC-SETUP | 0 |
 | [T-0287](T-0287.md) | Inbound transports: live confirmation of SendGrid signed Parse and Mailgun retry facts | MVP | todo | T-0223 |
 
 ## Latest update — 2026-11-01
