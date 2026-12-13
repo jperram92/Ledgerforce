@@ -579,6 +579,9 @@ importers:
       '@ledgerforce/ar':
         specifier: workspace:*
         version: link:../ar
+      '@ledgerforce/connector-stripe':
+        specifier: workspace:*
+        version: link:../../connectors/stripe
       '@ledgerforce/gl':
         specifier: workspace:*
         version: link:../gl
