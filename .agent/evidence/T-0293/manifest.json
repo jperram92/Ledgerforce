@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0293",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-375",
+      "file": ".agent/evidence/T-0293/20261213-032833-SS-PLAT-375-adjustment-note-html-1440.png",
+      "test": "documents/adjustment-note-pdf.spec.ts › SS-PLAT-375 the adjustment note HTML at 1440 has no horizontal scroll and no axe violations [T-0293]",
+      "commit": "e6b125458609-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:28:33.845Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-375",
+      "file": ".agent/evidence/T-0293/20261213-032834-SS-PLAT-375-adjustment-note-pdf-page-1.png",
+      "test": "documents/adjustment-note-pdf.spec.ts › SS-PLAT-375 the issued adjustment note PDF shows title, number, date, ABN, reason, document adjusted and the decrease on one A4 page [T-0293]",
+      "commit": "e6b125458609-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:28:34.032Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-375",
+      "file": ".agent/evidence/T-0293/20261213-032834-SS-PLAT-375-adjustment-note-html-390.png",
+      "test": "documents/adjustment-note-pdf.spec.ts › SS-PLAT-375 the adjustment note HTML at 390 has no horizontal scroll and no axe violations [T-0293]",
+      "commit": "e6b125458609-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:28:34.715Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-372",
+      "file": ".agent/evidence/T-0293/20261213-032843-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/adjustment-notes.db.test.ts › SS-PLAT-372: BAS preparation flags decreases over $75 without an issued adjustment note [T-0293] › lists every November decrease with GST over $75 and no note; $75.00 and increases are not listed | packages/modules/ar/src/adjustment-notes.db.test.ts › SS-PLAT-372: BAS preparation flags decreases over $75 without an issued adjustment note [T-0293] › an issued note clears the flag for its decrease only; October has none",
+      "commit": "e6b125458609-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-13T03:28:43.457Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-373",
+      "file": ".agent/evidence/T-0293/20261213-032843-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/adjustment-notes.db.test.ts › SS-PLAT-373: the adjustment note is numbered from the credit-note series, dated and published [T-0293] › a within-$75 decrease may be issued: next CN number, particulars of the posted decrease, outbox event | packages/modules/ar/src/adjustment-notes.db.test.ts › SS-PLAT-373: the adjustment note is numbered from the credit-note series, dated and published [T-0293] › defaults the issue date to the source document date; a repeat returns the same note and burns no number | packages/modules/ar/src/adjustment-notes.db.test.ts › SS-PLAT-373: the adjustment note is numbered from the credit-note series, dated and published [T-0293] › issued notes take consecutive numbers from the gapless credit-note series",
+      "commit": "e6b125458609-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-13T03:28:43.457Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-374",
+      "file": ".agent/evidence/T-0293/20261213-032843-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/adjustment-notes.db.test.ts › SS-PLAT-374: refusals write nothing and burn no number; issued notes are immutable [T-0293] › refuses an increase, an unknown source and an issue date before the source document | packages/modules/ar/src/adjustment-notes.db.test.ts › SS-PLAT-374: refusals write nothing and burn no number; issued notes are immutable [T-0293] › UPDATE and DELETE of an issued note raise, also for its own tenant",
+      "commit": "e6b125458609-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-13T03:28:43.457Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-375",
+      "file": ".agent/evidence/T-0293/20261213-032847-tests-unit.json",
+      "test": "1 test(s): packages/modules/documents/src/adjustment-note-html.test.ts › Adjustment note HTML [T-0293] › SS-PLAT-375 prints every particular of the issued note",
+      "commit": "e6b125458609-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-13T03:28:47.808Z",
+      "result": "passed"
+    }
+  ]
+}

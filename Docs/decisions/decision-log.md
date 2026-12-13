@@ -6857,3 +6857,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: research gate; directive 4 (say why and how, with sources) and honesty about what was not read.
 - Alternatives: block the card until the hosts are reachable (rejected: the build hedges with a flag and changes no golden).
 - ADR: ADR-0140 · Status: accepted
+
+### DL-1497 — T-0293 scope: email delivery and stored PDF of credit and adjustment notes carded as T-0406; primary-law reading as T-0407
+- Date: 2026-12-13 · By: claude · Task: T-0293 · Category: scope
+- Decision: T-0293 issues the note through the credit-note path as it exists — number from `ar_credit_note_document` and an outbox event (`ar.adjustment_note.issued`) in the same transaction — plus a printable template rendered by the existing PdfRenderer. Emailing and storing the PDF go to T-0406 (credit notes have neither today); reading s 29-20(3)/29-75/29-80 and GSTR 2013/2 goes to T-0407.
+- Why: RQ-0243 Finding 5: no credit-note email handler or rendition exists, `app.email_delivery.purpose` cannot be widened without dropping its CHECK (forward-only rule), and PDF rendering in the worker is off until T-0393 (DL-1474).
+- Alternatives: reuse purpose `invoice` for note emails (rejected: mislabels the delivery record); add a second email table inside this card (rejected: beyond the 250-line estimate and needs its own research).
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1498 — Adjustment-note issue date defaults to the source document date and may be later, never earlier; a repeat ignores the asked date
+- Date: 2026-12-13 · By: claude · Task: T-0293 · Category: accounting
+- Decision: `issueAdjustmentNote` dates the note on `issueDate` (default the cancellation, refund, final-invoice or variation date), refuses a date before the source (INVALID_ADJUSTMENT_NOTE, also enforced by a CHECK), and returns the issued note unchanged on a repeat. The particulars are copied from the source view onto the row; supplier and customer names are read at render, as for invoices.
+- Why: RQ-0243 Finding 5 (the date of issue is when the note is issued; the supplier may issue on request after the change); idempotency like every other document command; an issued document never changes.
+- Alternatives: always the source date (rejected: misstates late-issued notes); snapshot supplier/customer names on the row (deferred: invoices read them at render; T-0406 can revisit with the stored PDF).
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1499 — Migration 0104 for app.adjustment_note; T-0206 points at issueAdjustmentNote
+- Date: 2026-12-13 · By: claude · Task: T-0293 · Category: architecture
+- Decision: The table is migration `0104_ar_adjustment_note.sql` locally (the next free number after 0103; the lead renumbers at merge). T-0293's finding-9 duty (variations after a tax invoice need a note, T-0206) is already on T-0206; a note added there says decreasing variations issue through `issueAdjustmentNote` and increases after a tax invoice extend the table additively.
+- Why: round-26 brief (migrations run to 0103); DL-1181 finding 9.
+- Alternatives: none.
+- ADR: ADR-0140 · Status: accepted

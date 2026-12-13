@@ -1568,3 +1568,24 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-351 — Chromium in the worker image
 - Phase: MVP · Layer: **unit** contract (+ CI image build, ADR-0043 scan, install smoke) · Screenshot evidence: no · Task(s): T-0119 (DL-1465, DL-1466)
 - **Given** infra/docker/Dockerfile · **When** the worker target is built and the stack started (`infra/compose/smoke.sh`) · **Then** the build fails if apk or the OS OpenSSL remains or Chromium cannot render; `node apps/worker/src/cli/pdf-smoke.ts` prints a GP-001 PDF's size and sha256 in the running worker
+
+| SS-PLAT-372 | Single-supply BAS preparation lists every decrease of the period (cancellation GP-044a/c, contract refund GP-044d, final-invoice price reduction GP-045c, decreasing variation GP-057b) whose GST exceeds $75.00 and has no issued adjustment note; exactly $75.00 and increases are not listed; an issued note clears its decrease (ADR-0140 R5, DL-1495) | UC-04, UC-11 | MVP | db | no | packages/modules/ar/src/adjustment-notes.db.test.ts | T-0293 | green (local) | [.agent/evidence/T-0293/manifest.json](../../.agent/evidence/T-0293/manifest.json) | pending (T-0293 branch) |
+| SS-PLAT-373 | An adjustment note is issued as a numbered, dated document: number from the credit-note series `ar_credit_note_document`, issue date (default the source document date), the particulars of the posted decrease, `ar.adjustment_note.issued` on the document outbox; a repeat returns the same note and burns no number (ADR-0140 R1–R3) | UC-04, UC-11 | MVP | db | no | packages/modules/ar/src/adjustment-notes.db.test.ts | T-0293 | green (local) | [.agent/evidence/T-0293/manifest.json](../../.agent/evidence/T-0293/manifest.json) | pending (T-0293 branch) |
+| SS-PLAT-374 | Issuing a note for a source without a posted decrease (NO_DECREASE), an unknown source (UNKNOWN_SOURCE) or with an issue date before the source document (INVALID_ADJUSTMENT_NOTE) writes nothing and burns no number; an issued note cannot be updated or deleted (ADR-0140 R1–R2) | UC-04, UC-11 | MVP | db | no | packages/modules/ar/src/adjustment-notes.db.test.ts | T-0293 | green (local) | [.agent/evidence/T-0293/manifest.json](../../.agent/evidence/T-0293/manifest.json) | pending (T-0293 branch) |
+| SS-PLAT-375 | The adjustment note document prints every particular (title, number, date of issue, supplier and ABN, customer, reason, the earlier document adjusted, decrease net / GST / total) and renders to a one-page A4 PDF; HTML at 1440 and 390 without axe violations (ADR-0140 R4) | UC-11 | MVP | unit + e2e (screenshot) | yes | packages/modules/documents/src/adjustment-note-html.test.ts; tests/e2e/documents/adjustment-note-pdf.spec.ts | T-0293 | green (local) | [.agent/evidence/T-0293/manifest.json](../../.agent/evidence/T-0293/manifest.json) | pending (T-0293 branch) |
+
+### SS-PLAT-372 — Decreases over $75 without an adjustment note are flagged in BAS preparation
+- Phase: MVP · Layer: **db** · Screenshot evidence: no · Task(s): T-0293 (ADR-0140, DL-1495)
+- **Given** an accruals company with November decreases: variation −100.00 GST, variation −75.00 GST, a variation increase, cancellations (agreed 1,000.00 GST; undecided 700.00 GST), a contract refund (300.00 GST) and a final-invoice price reduction (100.00 GST) · **When** November single-supply BAS preparation runs · **Then** `missingAdjustmentNotes` lists the five decreases over $75 and not the $75.00 one or the increase; after notes are issued it is empty.
+
+### SS-PLAT-373 — Adjustment notes are numbered from the credit-note series, dated and published
+- Phase: MVP · Layer: **db** · Screenshot evidence: no · Task(s): T-0293
+- **Given** a posted decrease · **When** `issueAdjustmentNote` runs · **Then** the note takes the next `ar_credit_note_document` number, carries the posted particulars and is published as `ar.adjustment_note.issued`; a repeat returns it (`replayed`) without a new number or event.
+
+### SS-PLAT-374 — Refused adjustment notes write nothing; issued notes are immutable
+- Phase: MVP · Layer: **db** · Screenshot evidence: no · Task(s): T-0293
+- **Given** an increase, an unknown source, an issue date before the variation · **When** a note is requested · **Then** NO_DECREASE / UNKNOWN_SOURCE / INVALID_ADJUSTMENT_NOTE, the series is unchanged; UPDATE and DELETE on `app.adjustment_note` raise.
+
+### SS-PLAT-375 — The adjustment note document
+- Phase: MVP · Layer: **unit** + e2e screenshot · Screenshot evidence: yes · Task(s): T-0293
+- **Given** an issued note (1,000.00 + GST 100.00) · **When** it is rendered by `renderAdjustmentNoteHtml` and `PdfRenderer` · **Then** one A4 page shows every particular; the HTML has no horizontal scroll at 390 and no axe WCAG 2.2 AA violations.

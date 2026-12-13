@@ -1,0 +1,33 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-aaa2c7ca6da299478
+
+ ❯ |unit| packages/modules/documents/src/adjustment-note-html.test.ts (2 tests | 1 failed) 6ms
+     × SS-PLAT-375 prints every particular of the issued note 4ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/documents/src/adjustment-note-html.test.ts > Adjustment note HTML [T-0293] > SS-PLAT-375 prints every particular of the issued note
+AssertionError: expected '' to match /<h1>Adjustment note<\/h1>/h1>
+
+- Expected:
+/<h1>Adjustment note<\/h1>/
+
++ Received:
+""
+
+ ❯ packages/modules/documents/src/adjustment-note-html.test.ts:26:18
+     24|   it('SS-PLAT-375 prints every particular of the issued note', () => {
+     25|     const html = renderAdjustmentNoteHtml(NOTE);
+     26|     expect(html).toMatch(/<h1>Adjustment note<\/h1>/);
+       |                  ^
+     27|     expect(html).toContain('CN-000007');
+     28|     expect(html).toMatch(/Date of issue<\/th><td>20 Nov 2026/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  03:27:35
+   Duration  189ms (transform 17ms, setup 0ms, import 28ms, tests 6ms, environment 0ms)
+
