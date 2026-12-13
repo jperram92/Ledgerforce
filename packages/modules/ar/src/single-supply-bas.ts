@@ -32,6 +32,11 @@
  *   a legacy data defect, never corrected by recording a variation the customer did not agree
  *   (DL-1417); its correction is follow-up T-0375.
  *   Current state, not as at the period end.
+ * - `missingAdjustmentNotes` (T-0293, ADR-0140 R5, RQ-0243): each decrease whose entry is dated in
+ *   the period — cancellation (GP-044a/c), contract refund (GP-044d), final-invoice price
+ *   reduction (GP-045c, only where the view returns adjustment-note particulars) and decreasing
+ *   variation (GP-057b) — with GST over $75.00 and no issued adjustment note (current state, like
+ *   `gstDrift`). Exactly $75.00 is within s 29-80 and not listed. Advisory: nothing is blocked.
  *
  * Every query filters on the company and runs under RLS (tenant isolation).
  */
@@ -47,6 +52,7 @@ import {
 import { Decimal } from 'decimal.js';
 import { sql, type Transaction } from 'kysely';
 import { singleSupplyContract } from './single-supply.ts';
+import { finalInvoiceOf } from './single-supply-final.ts';
 
 type Trx = Transaction<Database>;
 
@@ -168,6 +174,31 @@ export interface GstDrift {
   readonly residue: string;
 }
 
+export type DecreaseSource =
+  | 'single_supply_cancellation'
+  | 'single_supply_refund'
+  | 'single_supply_final_invoice'
+  | 'single_supply_variation';
+
+/** A decrease with GST over $75 and no issued adjustment note (ADR-0140 R5). */
+export interface MissingAdjustmentNote {
+  readonly sourceType: DecreaseSource;
+  /** The contract (cancellation, refund, final invoice) or the variation. */
+  readonly sourceId: string;
+  readonly contractId: string;
+  readonly reference: string;
+  readonly partyId: string;
+  /** The source document date. */
+  readonly documentDate: string;
+  readonly entryId: string;
+  readonly entryDate: string;
+  readonly decreaseNet: string;
+  readonly decreaseTax: string;
+}
+
+/** GST decrease above which a decrease needs an issued adjustment note (s 29-80, RQ-0243). */
+export const ADJUSTMENT_NOTE_REQUIRED_OVER = '75.00';
+
 export interface SingleSupplyBasPreparation extends PreparedBas {
   readonly prepayments: readonly ContributingPrepayment[];
   readonly agedUnbilled: readonly AgedUnbilled[];
@@ -177,6 +208,7 @@ export interface SingleSupplyBasPreparation extends PreparedBas {
   readonly finalInvoices: readonly FinalInvoiceInPeriod[];
   readonly cancellations: readonly CancellationInPeriod[];
   readonly gstDrift: readonly GstDrift[];
+  readonly missingAdjustmentNotes: readonly MissingAdjustmentNote[];
 }
 
 const numeric = (v: string) => Money.of(v, 'AUD').toNumericString();
@@ -499,6 +531,77 @@ export async function prepareSingleSupplyBas(
     }
   }
 
+  const decreases = (
+    await sql<{
+      source_type: DecreaseSource;
+      source_id: string;
+      contract_id: string;
+      reference: string;
+      party_id: string;
+      document_date: string;
+      entry_id: string;
+      entry_date: string;
+      net: string;
+      tax: string;
+    }>`
+      WITH decreases AS (
+        SELECT 'single_supply_cancellation'::text AS source_type, x.contract_id AS source_id,
+               x.contract_id, x.cancel_date AS document_date, x.entry_id,
+               x.decrease_net AS net, x.decrease_tax AS tax
+          FROM app.single_supply_cancellation x
+         WHERE x.company_id = ${companyId}::uuid AND x.entry_id IS NOT NULL
+        UNION ALL
+        SELECT 'single_supply_refund', r.contract_id, r.contract_id, r.refund_date, r.entry_id,
+               r.net, r.tax
+          FROM app.single_supply_refund r
+         WHERE r.company_id = ${companyId}::uuid
+        UNION ALL
+        SELECT 'single_supply_final_invoice', z.contract_id, z.contract_id, z.invoice_date,
+               z.entry_id, -z.price_change_net, -z.price_change_tax
+          FROM app.single_supply_finalisation z
+         WHERE z.company_id = ${companyId}::uuid AND z.price_change_net < 0
+        UNION ALL
+        SELECT 'single_supply_variation', w.id, w.contract_id, w.variation_date, w.entry_id,
+               -w.change_net, -w.change_tax
+          FROM app.single_supply_variation w
+         WHERE w.company_id = ${companyId}::uuid AND w.entry_id IS NOT NULL AND w.change_net < 0)
+      SELECT d.source_type, d.source_id::text, d.contract_id::text, c.reference,
+             c.party_id::text, to_char(d.document_date, 'YYYY-MM-DD') AS document_date,
+             d.entry_id::text, to_char(e.entry_date, 'YYYY-MM-DD') AS entry_date,
+             d.net::text, d.tax::text
+        FROM decreases d
+        JOIN app.single_supply_contract c ON c.company_id = ${companyId}::uuid AND c.id = d.contract_id
+        JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
+       WHERE e.entry_date BETWEEN ${from}::date AND ${to}::date
+         AND d.tax > ${ADJUSTMENT_NOTE_REQUIRED_OVER}::numeric
+         AND NOT EXISTS (SELECT 1 FROM app.adjustment_note n
+                          WHERE n.company_id = ${companyId}::uuid
+                            AND n.source_type = d.source_type AND n.source_id = d.source_id)
+       ORDER BY e.entry_date, d.document_date, c.reference, d.source_type, d.source_id`.execute(trx)
+  ).rows;
+  const missingAdjustmentNotes: MissingAdjustmentNote[] = [];
+  for (const r of decreases) {
+    // A final-invoice price change is an adjustment only where GST was attributed (GP-045c).
+    if (
+      r.source_type === 'single_supply_final_invoice' &&
+      (await finalInvoiceOf(trx, companyId, r.contract_id)).priceChange?.adjustmentNote == null
+    ) {
+      continue;
+    }
+    missingAdjustmentNotes.push({
+      sourceType: r.source_type,
+      sourceId: r.source_id,
+      contractId: r.contract_id,
+      reference: r.reference,
+      partyId: r.party_id,
+      documentDate: r.document_date,
+      entryId: r.entry_id,
+      entryDate: r.entry_date,
+      decreaseNet: numeric(r.net),
+      decreaseTax: numeric(r.tax),
+    });
+  }
+
   return {
     ...bas,
     prepayments,
@@ -509,5 +612,6 @@ export async function prepareSingleSupplyBas(
     finalInvoices,
     cancellations,
     gstDrift,
+    missingAdjustmentNotes,
   };
 }

@@ -1,0 +1,126 @@
+---
+adr: 0140
+title: "Adjustment notes are issued as numbered, dated, immutable documents from the credit-note series; single-supply BAS preparation flags every decrease with GST over $75 that has no issued note"
+status: Accepted
+date: 2026-12-13
+author: claude
+category: accounting
+human_gate: yes
+supersedes: none
+superseded_by: none
+---
+
+# ADR-0140: Adjustment notes as issued documents; the over-$75 BAS-preparation flag
+
+## Status
+Accepted by claude under the product owner's standing accounting delegation (DL-0263, gate 1).
+Research: RQ-0243. Decisions DL-1495 to DL-1499. It changes the data model (one table, migration
+0104 locally; the lead renumbers at merge) and what BAS preparation reports (design §10.6). It
+extends ADR-0089 (single-supply lifecycle), ADR-0125 (variations) and ADR-0124 (credit-note BAS
+presentation); it supersedes nothing and changes no golden posting. An independent accounting
+review follows the build.
+
+## Context and problem statement
+T-0232 review finding 3 (DL-1181): GP-044a/c (cancellation), GP-044d (contract refund), GP-045c
+(final-invoice price reduction) and GP-057b (decreasing variation) reduce 1A on the document date,
+and the module views return the *particulars* of an adjustment note, but nothing issues a numbered,
+dated document to the customer. ATO guidance (RQ-0243 S3/S4) says a decreasing adjustment needs a
+valid adjustment note before it is claimed unless the GST is $75 or less, and lists the content:
+"adjustment note", supplier identity and ABN, date of issue, reason, the adjustment and its GST,
+and the earlier document adjusted. The Act and GSTR 2013/2 were unreachable (RQ-0243 S1/S2).
+
+## Decision drivers
+- The customer must receive a document that carries every particular, and the supplier must be
+  able to show which note supports which decrease.
+- Approved goldens stay as they are: no change to when or how a decrease posts.
+- One gapless sales-credit series, as every comparable system and our CREDIT_NOTE billing format.
+- Issued documents are immutable (directive 6; the ledger's own posted-is-immutable rule).
+- When the primary text is unread, prefer a reversible flag over a refusal.
+
+## Considered options
+1. **Separate issue step, credit-note series, immutable row; BAS preparation flags > $75 without a
+   note** — chosen.
+2. Issue the note automatically inside every decreasing posting.
+3. Refuse to post (or move to a later period) any decrease over $75 until a note is issued.
+4. A separate `ar_adjustment_note_document` number series.
+
+### Option 1
+- Good: mirrors credit notes (draft → approve → number) and comparable systems; the issue date is
+  the real date of issue; nothing about the postings changes; the flag shows exactly what is open.
+- Bad: a user can forget to issue — which is why BAS preparation flags it.
+
+### Option 2
+- Good: no forgotten notes.
+- Bad: every existing posting path and its fixtures need a number series; the note date would be
+  forced to the posting date; a decrease within $75 would always consume a number.
+
+### Option 3
+- Bad: changes the Approved goldens' attribution (needs superseding goldens) on a reading of
+  s 29-20(3) that is unverified for the supplier side (RQ-0243 Finding 3).
+
+### Option 4
+- Bad: two series for one kind of document; the billing format already names the credit-note series.
+
+## Decision outcome
+Chosen option 1.
+
+R1. `app.adjustment_note` holds one row per decreasing-adjustment source:
+`(source_type, source_id)` unique per company, where source_type ∈ {`single_supply_cancellation`,
+`single_supply_refund`, `single_supply_final_invoice`} (source_id = the contract) or
+`single_supply_variation` (source_id = the variation). The row stores the note number, issue date,
+source document date (issue date ≥ source date), contract, customer, the decrease entry, reason,
+decrease net, GST and gross (gross = net + GST, net > 0, GST ≥ 0, whole cents) and the text of the
+earlier document adjusted. It is immutable (UPDATE/DELETE raise), tenant-owned (RLS ENABLE + FORCE),
+and `lf_app` may only SELECT and INSERT. It is not a ledger table and nothing posts.
+
+R2. `issueAdjustmentNote` takes the particulars from the source's own view (the code that already
+builds them), so the issued figures equal what was posted. It is refused NO_DECREASE when the source
+has no posted decrease (cancellation without an entry, an increase, a final invoice without a price
+decrease on an attributed accruals contract) and UNKNOWN_SOURCE when the source does not exist. A
+repeat for the same source returns the issued note (`replayed`), whatever date is asked. It runs
+under the contract's advisory lock, then draws the number from `ar_credit_note_document`
+(`nextNumber`, gapless row lock), so a refused or replayed call burns no number.
+
+R3. Issue publishes `ar.adjustment_note.issued` (aggregate `adjustment_note`) on the document outbox
+in the same transaction — the credit-note path. Email delivery and a stored PDF are follow-up T-0406.
+
+R4. `renderAdjustmentNoteHtml` prints: the title "Adjustment note"; note number; date of issue;
+supplier legal name and ABN; customer name (and ABN when held); reason; the earlier document
+adjusted; decrease net, GST and total; and the sentence that the GST is a decreasing adjustment.
+
+R5. `prepareSingleSupplyBas` returns `missingAdjustmentNotes`: each decrease whose entry is dated in
+the period (the four sources, same period rule as `variations`, `finalInvoices`, `cancellations`)
+with GST greater than $75.00 and no `app.adjustment_note` row, as at preparation time. Exactly
+$75.00 is not flagged (s 29-80 "or less"). Notes may still be issued for decreases within $75.
+
+## Consequences
+
+### Good
+- Each decrease can be supported by a numbered, dated, immutable note; BAS preparation shows the
+  ones that are not.
+- No golden, posting path or existing fixture changes.
+
+### Bad / accepted trade-offs
+- The flag is advisory; lodging with an open flag is the preparer's call until primary law is read.
+- The supplier and customer details are read at render time, as for invoices.
+
+### Follow-ups
+- T-0406: email delivery and stored PDF rendition of credit and adjustment notes.
+- T-0407: read s 29-20(3)/29-75/29-80 and GSTR 2013/2; decide whether the supplier's own decrease
+  must wait for the note.
+- T-0206 already carries the variation-after-tax-invoice duty; it issues through `issueAdjustmentNote`.
+
+## Compliance and verification
+
+| Check | Where | Gate |
+|---|---|---|
+| Decrease > $75 without a note is flagged; with a note, or ≤ $75, it is not (all four sources) | `packages/modules/ar/src/adjustment-notes.db.test.ts` | `pnpm test:db` |
+| Number from the credit-note series, idempotent, NO_DECREASE refusals burn no number, outbox event | same file | `pnpm test:db` |
+| Row immutable, RLS forced, cross-tenant isolation | same file + `packages/db/src/testing/cross-tenant.ts` suite | `pnpm test:db` |
+| Rendered note carries every particular | `packages/modules/documents/src/adjustment-note-html.test.ts`, `tests/e2e/documents/adjustment-note-pdf.spec.ts` | `pnpm test`, Playwright |
+
+## Links
+- Design: §3.8 row 4, §4.6, UC-04, UC-11
+- Research: RQ-0243 (and RQ-0178 Q4, RQ-0184 Q5)
+- Decision log: DL-1495 … DL-1499
+- Related ADRs: ADR-0089, ADR-0124, ADR-0125, ADR-0136

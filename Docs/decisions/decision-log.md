@@ -6850,3 +6850,38 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the CI worker-image scan on d348170 failed on Alpine chromium's unfixed High CVEs (ffmpeg, sqlite-libs, cups-libs) and the ADR-0043 gate has no exceptions; the owner chose the revert (DL-1474). Registering a handler with no renderer would fail every posted invoice into a Sync issue. Keying the switch on the renderer path (not a new flag) means the separate PDF image of T-0393 turns rendering on by setting the one variable it needs anyway.
 - Alternatives: keep the handler registered and let deliveries dead-letter (rejected: noise in Sync issues for every invoice); a new `LF_PDF_RENDERING` flag (rejected: a second switch that can disagree with the renderer path); delete the handler and table until T-0393 (rejected: directive 6 and the forward-only migration rule; the code is tested and reusable).
 - ADR: ADR-0136 (amendment 1) · Status: accepted
+
+### DL-1495 — ADR-0140 accepted: adjustment notes are issued documents; BAS preparation flags decreases over $75 without one
+- Date: 2026-12-13 · By: claude · Task: T-0293 · Category: accounting
+- Decision: Accept ADR-0140 under DL-0263: a deliberate, idempotent `issueAdjustmentNote` step numbers each decreasing adjustment (single-supply cancellation, contract refund, final-invoice price reduction, decreasing variation) from `ar_credit_note_document`, stores the particulars on an immutable `app.adjustment_note` row and publishes `ar.adjustment_note.issued`; `prepareSingleSupplyBas` lists `missingAdjustmentNotes` (GST > $75.00, no issued note). No golden changes.
+- Why: T-0232 finding 3 (DL-1181); RQ-0243 (ATO guidance extracts: note needed before a decreasing adjustment above $75 GST; content list). Primary law unreachable (proxy 403), so the build flags instead of refusing or re-attributing.
+- Alternatives: auto-issue in every posting path (rejected: forced dates, fixture churn, numbers for within-$75 decreases); refuse/move decreases without a note (rejected: changes Approved goldens on an unverified reading); a separate series (rejected: the CREDIT_NOTE format already names the credit-note series).
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1496 — RQ-0243 answered with medium confidence; primary law unread
+- Date: 2026-12-13 · By: claude · Task: T-0293 · Category: accounting
+- Decision: RQ-0243 is answered from ATO guidance extracts already in the repository and the code; legislation.gov.au and AustLII were refused by the proxy and ato.gov.au answered 403 on 2026-12-13. Reading s 29-20(3), 29-75, 29-80 and GSTR 2013/2 is follow-up T-0407; AC-1's "read from primary law" is recorded as not met.
+- Why: research gate; directive 4 (say why and how, with sources) and honesty about what was not read.
+- Alternatives: block the card until the hosts are reachable (rejected: the build hedges with a flag and changes no golden).
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1497 — T-0293 scope: email delivery and stored PDF of credit and adjustment notes carded as T-0406; primary-law reading as T-0407
+- Date: 2026-12-13 · By: claude · Task: T-0293 · Category: scope
+- Decision: T-0293 issues the note through the credit-note path as it exists — number from `ar_credit_note_document` and an outbox event (`ar.adjustment_note.issued`) in the same transaction — plus a printable template rendered by the existing PdfRenderer. Emailing and storing the PDF go to T-0406 (credit notes have neither today); reading s 29-20(3)/29-75/29-80 and GSTR 2013/2 goes to T-0407.
+- Why: RQ-0243 Finding 5: no credit-note email handler or rendition exists, `app.email_delivery.purpose` cannot be widened without dropping its CHECK (forward-only rule), and PDF rendering in the worker is off until T-0393 (DL-1474).
+- Alternatives: reuse purpose `invoice` for note emails (rejected: mislabels the delivery record); add a second email table inside this card (rejected: beyond the 250-line estimate and needs its own research).
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1498 — Adjustment-note issue date defaults to the source document date and may be later, never earlier; a repeat ignores the asked date
+- Date: 2026-12-13 · By: claude · Task: T-0293 · Category: accounting
+- Decision: `issueAdjustmentNote` dates the note on `issueDate` (default the cancellation, refund, final-invoice or variation date), refuses a date before the source (INVALID_ADJUSTMENT_NOTE, also enforced by a CHECK), and returns the issued note unchanged on a repeat. The particulars are copied from the source view onto the row; supplier and customer names are read at render, as for invoices.
+- Why: RQ-0243 Finding 5 (the date of issue is when the note is issued; the supplier may issue on request after the change); idempotency like every other document command; an issued document never changes.
+- Alternatives: always the source date (rejected: misstates late-issued notes); snapshot supplier/customer names on the row (deferred: invoices read them at render; T-0406 can revisit with the stored PDF).
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1499 — Migration 0104 for app.adjustment_note; T-0206 points at issueAdjustmentNote
+- Date: 2026-12-13 · By: claude · Task: T-0293 · Category: architecture
+- Decision: The table is migration `0104_ar_adjustment_note.sql` locally (the next free number after 0103; the lead renumbers at merge). T-0293's finding-9 duty (variations after a tax invoice need a note, T-0206) is already on T-0206; a note added there says decreasing variations issue through `issueAdjustmentNote` and increases after a tax invoice extend the table additively.
+- Why: round-26 brief (migrations run to 0103); DL-1181 finding 9.
+- Alternatives: none.
+- ADR: ADR-0140 · Status: accepted
