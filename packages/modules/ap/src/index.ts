@@ -6,6 +6,10 @@ export * from './mailbox-oauth.ts';
 export * from './mailbox-oauth-connect.ts';
 export * from './inbound-webhook.ts';
 export * from './sendgrid-inbound.ts';
+export * from './inbound-delivery.ts';
+export * from './postmark-inbound.ts';
+export * from './ses-inbound.ts';
+export * from './aws-sigv4.ts';
 export * from './mailbox-destination.ts';
 export {
   ImapClient,
