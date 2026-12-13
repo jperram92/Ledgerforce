@@ -8,9 +8,14 @@
  * - dead-lettered: a permanent failure (`RenditionError`, retryable false) or exhausted retries
  *   become a Sync issue (sync-issue-worker.ts) with one-click retry.
  * Registered before `email.invoice_posted` so the stored PDF exists by the time email runs.
+ *
+ * The worker image ships no Chromium (T-0392, DL-1474, ADR-0136 amendment 1), so main.ts registers
+ * the handler only through `invoicePdfHandlerFromEnv`, i.e. when LF_CHROMIUM_EXECUTABLE_PATH names a
+ * renderer; otherwise posted invoices are delivered to no PDF handler instead of dead-lettering.
  */
 import { INVOICE_POSTED } from '@ledgerforce/ar';
 import {
+  pdfRendererOptionsFromEnv,
   RenditionError,
   storeInvoiceRendition,
   type InvoiceDocumentOptions,
@@ -41,4 +46,16 @@ export function invoicePdfHandler(deps: {
       });
     },
   };
+}
+
+/**
+ * The PDF handler when a renderer is configured (LF_CHROMIUM_EXECUTABLE_PATH set; a malformed
+ * path throws, as PdfRenderer's options do), else null (T-0392, DL-1474).
+ */
+export function invoicePdfHandlerFromEnv(
+  env: NodeJS.ProcessEnv,
+  deps: Parameters<typeof invoicePdfHandler>[0],
+): OutboxHandler | null {
+  if (pdfRendererOptionsFromEnv(env).executablePath === undefined) return null;
+  return invoicePdfHandler(deps);
 }

@@ -1,7 +1,7 @@
 # LedgerForce application images for the self-hosted install (T-0094, RQ-0041, DL-0196).
 # One multi-stage build, five targets:
 #   api     NestJS API (SWC build), runs as lf_app
-#   worker  pg-boss outbox consumer with headless Chromium for PDFs (ADR-0136), runs as lf_app
+#   worker  pg-boss outbox consumer, runs as lf_app
 #   setup   one-shot first start: migrations + queue as lf_migrator, first Owner (ADR-0037)
 #   web     the SPA served by nginx (unprivileged), with the same-origin proxy to api and Keycloak
 #   backup  nightly encrypted pg_dump with retention (T-0143, ADR-0101)
@@ -86,24 +86,8 @@ EXPOSE 3000
 CMD ["node", "apps/api/dist/main.js"]
 
 FROM node-runtime AS worker
-# Headless Chromium for invoice PDFs (T-0119, ADR-0136, RQ-0234): Alpine's chromium (musl-native,
-# kept current by Alpine, inventoried by the SBOM so the image gate scans it) through the static apk,
-# which is removed again: like node-runtime, the worker ships no package manager and no OS OpenSSL
-# (DL-1240) and the build fails otherwise. lf-chromium is one stable path whatever the package names
-# its binary. Playwright launches it with --no-sandbox (ADR-0136 rule 4: compensating controls). The
-# build renders a real PDF as the runtime user, so a Chromium that playwright-core cannot drive fails
-# here, not in production. The scheduler reuses this image.
-USER root
-COPY --from=apk-static /sbin/apk.static /sbin/apk
-RUN apk add --no-cache chromium font-liberation \
- && chromium="$(command -v chromium-browser || command -v chromium)" \
- && test -x "$chromium" \
- && ln -s "$chromium" /usr/local/bin/lf-chromium \
- && rm -f /sbin/apk \
- && ! ls /lib/libssl.so* /lib/libcrypto.so* /usr/lib/libssl.so* /usr/lib/libcrypto.so* /sbin/apk 2>/dev/null
-ENV LF_CHROMIUM_EXECUTABLE_PATH=/usr/local/bin/lf-chromium
-USER node
-RUN node apps/worker/src/cli/pdf-smoke.ts && rm -rf /tmp/.org.chromium.* /tmp/playwright*
+# No Chromium here (T-0392, DL-1474, ADR-0136 amendment 1): Alpine's chromium failed the image scan
+# with High CVEs that have no fix. PDF rendering waits for a separate image (T-0393).
 CMD ["node", "apps/worker/src/main.ts"]
 
 FROM node-runtime AS setup
