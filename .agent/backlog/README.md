@@ -358,6 +358,7 @@ graph LR
 | [T-0391](T-0391.md) | Stored document PDFs: authorised download through the API and the Salesforce PDF link | MVP | todo | T-0119 | UC-01, UC-02 | 0 |
 | [T-0392](T-0392.md) | Worker image: remove Chromium again (image scan Highs with no fix); keep the PDF job and table with rendering off until a separate PDF image exists | MVP | verifying | T-0119 | UC-01 | 1 |
 | [T-0393](T-0393.md) | PDF rendering: a separate locked-down PDF-renderer image (research base images whose Chromium passes the scan; new ADR; owner OK to add it to the scan workflow) | MVP | todo | T-0392 | UC-01 | 0 |
+| [T-0408](T-0408.md) | PDF renderer hardening before any renderer is enabled: relaunch after a disconnect, gate the invoice email like the PDF job, no browser under a writable /tmp, wording and docs fixes | MVP | todo | T-0392 | UC-01 | 0 |
 | [T-0406](T-0406.md) | Documents: email delivery and stored PDF of credit notes and adjustment notes (ar.credit_note.posted, ar.adjustment_note.issued) | MVP | todo | T-0293, T-0393 | UC-11 | 0 |
 | [T-0407](T-0407.md) | Tax research: read GST Act s 29-20(3), 29-75, 29-80 and GSTR 2013/2 from primary text; decide whether the supplier's decrease must wait for an issued note | MVP | todo | T-0293 | UC-04, UC-11 | 0 |
 | [T-0334](T-0334.md) | Security notices: pin the accepted time-rule cases and add a seeded SQL-vs-TypeScript fuzz to the note-filter parity test | MVP | verifying | T-0322 | UC-06 | 0 |

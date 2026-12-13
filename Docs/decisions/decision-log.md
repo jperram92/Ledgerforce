@@ -6885,3 +6885,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: round-26 brief (migrations run to 0103); DL-1181 finding 9.
 - Alternatives: none.
 - ADR: ADR-0140 · Status: accepted
+
+### DL-1505 — PDF job security review passes; worker image posture confirmed
+- Date: 2026-12-13 · By: claude · Task: T-0392 · Category: security
+- Decision: The independent review of T-0119 + T-0392 passed: app.document_rendition has RLS ENABLE+FORCE, composite tenant keys, SELECT/INSERT only and pinned functions (8 cross-tenant cases); storeInvoiceRendition is idempotent with the right error split; templates escape every value, allow only #RRGGBB colours and PNG/JPEG logos, and a probe made 0 network hits and read no planted file; the worker image is back to its pre-T-0119 state with the DL-1240 checks intact. Findings are latent until a renderer is enabled.
+- Why: DL-0691 condition for security changes.
+- Alternatives: none.
+- ADR: ADR-0136 · Status: accepted
+
+### DL-1506 — Relaunch the renderer after a disconnect; gate the invoice email; no browser under writable /tmp (planned, T-0408)
+- Date: 2026-12-13 · By: claude · Task: T-0408 · Category: security
+- Decision: Before any renderer is enabled: reset the cached browser on disconnect (M-1), gate the invoice email handler like the PDF job (L-2), mount /tmp noexec and pin the browser path (L-1), and fix the data:/blob: wording and stale docs (I-1, I-2).
+- Why: review M-1, L-1, L-2.
+- Alternatives: none.
+- ADR: ADR-0136 · Status: accepted
+
+### DL-1507 — Rendering moves off the single outbox consumer; invoice size cap; email uses the stored PDF (planned, T-0390)
+- Date: 2026-12-13 · By: claude · Task: T-0390 · Category: security
+- Decision: A dedicated render queue with per-tenant fairness, a permanent TOO_LARGE cap, and the email attaching the stored rendition.
+- Why: review M-2: one tenant's huge invoices would delay every tenant's outbox.
+- Alternatives: none.
+- ADR: ADR-0136 · Status: accepted
+
+### DL-1508 — Renderer isolation requirements for the separate PDF image (planned, T-0393, T-0391)
+- Date: 2026-12-13 · By: claude · Task: T-0393 · Category: security
+- Decision: The PDF renderer runs in its own container with no secrets and init: true, reached over CDP/WebSocket (ADR-0136 amendment 1's 'no code change' is corrected); download headers encode the file name per RFC 6266/5987 (T-0391).
+- Why: review I-4 and L-3.
+- Alternatives: none.
+- ADR: ADR-0136 · Status: accepted
