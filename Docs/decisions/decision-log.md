@@ -6853,7 +6853,7 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 
 ### DL-1481 — Chart of accounts and Salesforce sync issues lead back to the setup steps while setup is open
 - Date: 2026-12-13 · By: claude · Task: T-0182 · Category: ui
-- Decision: A shared `SetupBackLink` shows "Back to the setup steps" on the two everyday screens the wizard links to (step 2 Chart of accounts, step 6 Salesforce sync issues) while the company's setup is not complete; it reads the wizard with the wizard screen's own query key (so a visit from the wizard costs no new request), only for people with settings.read, and shows nothing while loading, on error or once setup is complete. The setup screens keep their permanent back links.
+- Decision: A shared `SetupBackLink` shows "Back to the setup steps" on the two everyday screens the wizard links to (step 2 Chart of accounts, step 6 Salesforce sync issues) while the company's setup is not complete; it reads the wizard with the wizard screen's own query key (so after a visit to the wizard it shows at once from the cache), only for people with settings.read, and shows nothing while loading, on error or once setup is complete. The setup screens keep their permanent back links.
 - Why: the journey found no way back from those two screens (RQ-0240 F4); a permanent link on everyday screens would be noise after setup (comparable checklists stop prompting once finished, RQ-0240 S9).
 - Alternatives: a permanent link (rejected: noise); a `?from=setup` search parameter (rejected: lost on reload and needs typed search on two routes); browser Back only (rejected: not discoverable, fails after a reload).
 - ADR: none · Status: accepted

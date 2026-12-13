@@ -1034,13 +1034,13 @@ for (const width of [1440, 390]) {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Salesforce sync issues' }),
     ).toBeVisible();
-    await expect(page.getByText('No sync issues')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nothing needs a person' })).toBeVisible();
     // The first import arrives: accounts and products from Salesforce.
     f.salesforce.parties = 12;
     f.salesforce.products = 5;
     await shot('SS-PLAT-361', 'step-6-sync-issues-empty');
+    // Back on the steps, the wizard is read afresh: the import is seen without Check again.
     await backToWizard(page);
-    await stepItem(page, 6).getByRole('button', { name: 'Check again' }).click();
     await expect(stepItem(page, 6)).toContainText('Nothing is missing');
     await complete(page, 6);
 

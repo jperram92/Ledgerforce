@@ -6,6 +6,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { useServices } from '../env.tsx';
+import { SetupBackLink } from '../setup/SetupBackLink.tsx';
 import {
   Empty,
   Failure,
@@ -135,6 +136,7 @@ export function ChartPage() {
   return (
     <>
       <PageHead title={TITLE} gloss={GLOSS} />
+      <SetupBackLink />
       {body}
     </>
   );

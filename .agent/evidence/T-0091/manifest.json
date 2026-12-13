@@ -433,6 +433,87 @@
       "provider": "unknown",
       "timestamp": "2026-12-07T00:13:56.435Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-127",
+      "file": ".agent/evidence/T-0091/20261213-033941-SS-PLAT-127-wizard-fresh-company-1440.png",
+      "test": "web/setup-wizard.spec.ts › SS-PLAT-127: Setup wizard screen walks a fresh AU company through all ten steps @ 1440 [T-0091]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:41.897Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-127",
+      "file": ".agent/evidence/T-0091/20261213-033945-SS-PLAT-127-wizard-step-7-no-gaps-1440.png",
+      "test": "web/setup-wizard.spec.ts › SS-PLAT-127: Setup wizard screen walks a fresh AU company through all ten steps @ 1440 [T-0091]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:45.216Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-127",
+      "file": ".agent/evidence/T-0091/20261213-033948-SS-PLAT-127-wizard-complete-1440.png",
+      "test": "web/setup-wizard.spec.ts › SS-PLAT-127: Setup wizard screen walks a fresh AU company through all ten steps @ 1440 [T-0091]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:48.257Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-127",
+      "file": ".agent/evidence/T-0091/20261213-033952-SS-PLAT-127-wizard-fresh-company-390.png",
+      "test": "web/setup-wizard.spec.ts › SS-PLAT-127: Setup wizard screen walks a fresh AU company through all ten steps @ 390 [T-0091]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:52.981Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-127",
+      "file": ".agent/evidence/T-0091/20261213-033956-SS-PLAT-127-wizard-step-7-no-gaps-390.png",
+      "test": "web/setup-wizard.spec.ts › SS-PLAT-127: Setup wizard screen walks a fresh AU company through all ten steps @ 390 [T-0091]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:56.163Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-127",
+      "file": ".agent/evidence/T-0091/20261213-033958-SS-PLAT-127-wizard-complete-390.png",
+      "test": "web/setup-wizard.spec.ts › SS-PLAT-127: Setup wizard screen walks a fresh AU company through all ten steps @ 390 [T-0091]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:39:58.970Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-127",
+      "file": ".agent/evidence/T-0091/20261213-034004-SS-PLAT-127-wizard-missing-plain-words-1440.png",
+      "test": "web/setup-wizard.spec.ts › SS-PLAT-127: what is missing is listed in plain words, and Complete waits until nothing is [T-0091]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:40:04.170Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-128",
+      "file": ".agent/evidence/T-0091/20261213-034016-SS-PLAT-128-wizard-step-9-declare-no-history-1440.png",
+      "test": "web/setup-wizard.spec.ts › SS-PLAT-128: step 9 is declared \"no history\" with a reason, which is shown afterwards [T-0091]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:40:16.562Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-128",
+      "file": ".agent/evidence/T-0091/20261213-034018-SS-PLAT-128-wizard-step-9-no-history-done-1440.png",
+      "test": "web/setup-wizard.spec.ts › SS-PLAT-128: step 9 is declared \"no history\" with a reason, which is shown afterwards [T-0091]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:40:18.996Z",
+      "result": "passed"
     }
   ]
 }

@@ -55,6 +55,501 @@
       "provider": "unknown",
       "timestamp": "2026-12-13T03:27:50.556Z",
       "result": "timedOut"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033411-SS-PLAT-360-wizard-fresh-company-390.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 390 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:34:11.820Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033418-SS-PLAT-360-step-3-tax-settings-390.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 390 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:34:18.096Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-361",
+      "file": ".agent/evidence/T-0182/20261213-033421-SS-PLAT-361-step-5-salesforce-not-connected-390.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 390 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:34:21.588Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033412-SS-PLAT-360-wizard-fresh-company-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:34:12.261Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033414-SS-PLAT-360-step-1-company-details-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:34:14.646Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033416-SS-PLAT-360-step-2-chart-of-accounts-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:34:16.960Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033419-SS-PLAT-360-step-3-tax-settings-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:34:19.719Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033422-SS-PLAT-360-step-4-bank-accounts-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:34:22.199Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-361",
+      "file": ".agent/evidence/T-0182/20261213-033423-SS-PLAT-361-step-5-salesforce-not-connected-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:34:23.317Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033449-SS-PLAT-360-wizard-fresh-company-390.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 390 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:34:49.117Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033455-SS-PLAT-360-step-3-tax-settings-390.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 390 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:34:55.125Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-361",
+      "file": ".agent/evidence/T-0182/20261213-033458-SS-PLAT-361-step-5-salesforce-not-connected-390.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 390 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:34:58.542Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033449-SS-PLAT-360-wizard-fresh-company-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:34:49.328Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033451-SS-PLAT-360-step-1-company-details-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:34:51.532Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033453-SS-PLAT-360-step-2-chart-of-accounts-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:34:53.892Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033456-SS-PLAT-360-step-3-tax-settings-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:34:56.410Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033458-SS-PLAT-360-step-4-bank-accounts-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:34:58.853Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-361",
+      "file": ".agent/evidence/T-0182/20261213-033500-SS-PLAT-361-step-5-salesforce-not-connected-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:00.463Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-361",
+      "file": ".agent/evidence/T-0182/20261213-033501-SS-PLAT-361-step-6-sync-issues-empty-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:01.746Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033533-SS-PLAT-360-wizard-fresh-company-390.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 390 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:33.773Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033539-SS-PLAT-360-step-3-tax-settings-390.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 390 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:39.685Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-361",
+      "file": ".agent/evidence/T-0182/20261213-033543-SS-PLAT-361-step-5-salesforce-not-connected-390.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 390 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:43.640Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033546-SS-PLAT-360-step-7-posting-profiles-no-gaps-390.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 390 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:46.804Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033557-SS-PLAT-360-step-9-opening-balance-preview-390.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 390 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:57.042Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033600-SS-PLAT-360-wizard-setup-complete-390.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 390 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:00.533Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033534-SS-PLAT-360-wizard-fresh-company-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:34.054Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033536-SS-PLAT-360-step-1-company-details-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:36.499Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033538-SS-PLAT-360-step-2-chart-of-accounts-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:38.913Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033541-SS-PLAT-360-step-3-tax-settings-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:41.770Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033544-SS-PLAT-360-step-4-bank-accounts-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:44.261Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-361",
+      "file": ".agent/evidence/T-0182/20261213-033545-SS-PLAT-361-step-5-salesforce-not-connected-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:45.851Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-361",
+      "file": ".agent/evidence/T-0182/20261213-033547-SS-PLAT-361-step-6-sync-issues-empty-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:47.424Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033549-SS-PLAT-360-step-7-posting-profiles-no-gaps-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:49.095Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033551-SS-PLAT-360-step-8-numbering-and-billing-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:51.662Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033553-SS-PLAT-360-step-8-remittance-requested-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:53.489Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033556-SS-PLAT-360-step-8-remittance-approved-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:56.246Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033559-SS-PLAT-360-step-9-opening-balance-preview-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:35:59.808Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033600-SS-PLAT-360-step-9-opening-balance-posted-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:00.695Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033602-SS-PLAT-360-step-10-approval-amounts-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:02.230Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033603-SS-PLAT-360-wizard-setup-complete-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:03.400Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033616-SS-PLAT-360-wizard-fresh-company-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:16.118Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033618-SS-PLAT-360-step-1-company-details-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:18.631Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033621-SS-PLAT-360-step-2-chart-of-accounts-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:21.506Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033625-SS-PLAT-360-step-3-tax-settings-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:25.186Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033628-SS-PLAT-360-step-4-bank-accounts-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:28.292Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-361",
+      "file": ".agent/evidence/T-0182/20261213-033630-SS-PLAT-361-step-5-salesforce-not-connected-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:30.324Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-361",
+      "file": ".agent/evidence/T-0182/20261213-033632-SS-PLAT-361-step-6-sync-issues-empty-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:32.130Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033634-SS-PLAT-360-step-7-posting-profiles-no-gaps-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:34.250Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033637-SS-PLAT-360-step-8-numbering-and-billing-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:37.087Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033639-SS-PLAT-360-step-8-remittance-requested-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:39.252Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033642-SS-PLAT-360-step-8-remittance-approved-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:42.385Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033646-SS-PLAT-360-step-9-opening-balance-preview-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:46.747Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033647-SS-PLAT-360-step-9-opening-balance-posted-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:47.632Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033649-SS-PLAT-360-step-10-approval-amounts-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:49.562Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-360",
+      "file": ".agent/evidence/T-0182/20261213-033651-SS-PLAT-360-wizard-setup-complete-1440.png",
+      "test": "web/setup-journey.spec.ts › SS-PLAT-360: a fresh AU company completes all ten setup steps through the settings screens @ 1440 [T-0182]",
+      "commit": "0863c195d2f2-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-13T03:36:51.454Z",
+      "result": "failed"
     }
   ]
 }
