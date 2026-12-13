@@ -1,0 +1,3 @@
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |unit| apps/worker/src/invoice-pdf-job.test.ts > SS-PLAT-377 documents.invoice_pdf only with a configured renderer [T-0392] > SS-PLAT-377 no LF_CHROMIUM_EXECUTABLE_PATH (unset or empty): no handler
+      Tests  1 failed | 2 passed (3)

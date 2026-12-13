@@ -114,3 +114,42 @@ Rules:
 - Decision log: DL-1465..DL-1469
 - Related ADRs: ADR-0045, ADR-0043, ADR-0079, ADR-0008
 - Task: T-0119
+
+## Amendment 1 — 2026-12-13: Chromium leaves the worker image (T-0392, DL-1474, DL-1500)
+
+The text above is kept as written; this section changes how it applies.
+
+**Why.** CI's ADR-0043 image scan of the worker built from d348170 (T-0119 merged) failed: Alpine's
+`chromium` package pulls in ffmpeg, sqlite-libs and cups-libs with many High CVEs that have no
+fixed version. The gate allows no exceptions, and "a Chromium CVE turns the worker scan red" was an
+accepted trade-off only for findings Alpine fixes in the next build. The product owner chose to
+revert (DL-1474); RQ-0234 had named a separate image (option 3) as the fallback.
+
+**What changes.**
+- Rules 1, 2 and 3 are superseded: the `worker` target is `FROM node-runtime` with its CMD only, as
+  before T-0119. No static apk, no Chromium, no fonts, no `LF_CHROMIUM_EXECUTABLE_PATH` in the image,
+  no build-time render, and no PDF render in the install smoke. DL-1240 holds for the worker by
+  inheritance from node-runtime (its build-time `! ls … /sbin/apk` assertion is unchanged), and the
+  static apk is copied into the backup image only.
+- Rule 4 (sandbox) has no subject in the worker image any more; it is re-decided for the separate
+  PDF image under its own ADR (T-0393).
+- Rule 5 holds with one condition: the worker registers `documents.invoice_pdf` only when a renderer
+  is configured, i.e. `LF_CHROMIUM_EXECUTABLE_PATH` is set (`invoicePdfHandlerFromEnv`; a malformed
+  path still stops the worker at start). Without it `ar.invoice.posted` is delivered to no PDF handler
+  and nothing dead-letters; the worker logs that posted invoices get no stored PDF.
+- Rules 6 and 7 hold unchanged (`app.document_rendition`, `storeInvoiceRendition`).
+- Acceptance condition (2) of the Status section now means: the worker image without Chromium
+  builds and its scan is green again (T-0392 AC-3, confirmed by CI).
+
+**Next.** T-0393 researches a separate, locked-down PDF-renderer image whose Chromium passes the
+scan, under a new ADR; adding that image to the security workflow needs the owner's OK. When it
+exists and sets `LF_CHROMIUM_EXECUTABLE_PATH`, rendering turns on without a code change.
+
+**Verification (replaces the first three rows of the table above).**
+
+| Check | Where | Gate |
+|---|---|---|
+| Worker stage is node-runtime + CMD only; no image carries Chromium; DL-1240 checks in node-runtime; apk-static only in backup; no privilege added; no renderer in compose; no smoke render (SS-PLAT-376) | `infra/test/install-contract.test.ts` | infra contract tests |
+| `documents.invoice_pdf` registered only with a configured renderer, before email (SS-PLAT-377) | `apps/worker/src/invoice-pdf-job.test.ts`, `infra/test/install-contract.test.ts` | unit |
+| Worker image scan green | `.github/workflows/security.yml` images job (unchanged) | ADR-0043 gate (CI) |
+
