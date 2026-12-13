@@ -81,7 +81,8 @@ export function postmarkAllowList(text: string): (address: string) => boolean {
     const [addr = '', bits, extra] = raw.split('/');
     const family = isIP(addr);
     const max = family === 4 ? 32 : 128;
-    const prefix = bits === undefined ? max : /^\d{1,3}$/.test(bits) ? Number.parseInt(bits, 10) : -1;
+    const prefix =
+      bits === undefined ? max : /^\d{1,3}$/.test(bits) ? Number.parseInt(bits, 10) : -1;
     if (family === 0 || extra !== undefined || prefix < 0 || prefix > max) {
       throw new Error(
         'Postmark inbound allowed sources: each entry must be an IPv4 or IPv6 address or CIDR',
@@ -90,7 +91,8 @@ export function postmarkAllowList(text: string): (address: string) => boolean {
     list.addSubnet(addr, prefix, family === 4 ? 'ipv4' : 'ipv6');
   }
   return (address: string): boolean => {
-    const a = address.startsWith('::ffff:') && isIP(address.slice(7)) === 4 ? address.slice(7) : address;
+    const a =
+      address.startsWith('::ffff:') && isIP(address.slice(7)) === 4 ? address.slice(7) : address;
     const family = isIP(a);
     if (family === 0) return false;
     return list.check(a, family === 4 ? 'ipv4' : 'ipv6');

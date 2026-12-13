@@ -1,0 +1,34 @@
+     × SS-PLAT-371 compose defaults (empty secret files, empty settings): the stack starts, every inbound route off 10ms
+     × SS-PLAT-371 the inbound domain with every provider secret empty is still refused at start-up 6ms
+     × SS-PLAT-371 one provider enabled through its secret file next to the empty others 1ms
+     × SS-PLAT-371 a provider secret file that cannot be read is still a start-up error 1ms
+     × SS-PLAT-370 credentials (several during a roll) and an optional allow-list 9ms
+     × SS-PLAT-370 weak credentials, a bad allow-list, a missing domain or an allow-list alone are refused, naming no value 1ms
+     × SS-PLAT-369 topics, bucket, prefix and region (default: the first topic region), key from a file 0ms
+     × SS-PLAT-369 any missing or malformed SES setting is refused at start-up, naming the variable and no secret 1ms
+     × SS-PLAT-369 the upload limits apply to every configured provider alike 1ms
+     × POST /webhooks/postmark/inbound → inbound_email 13ms
+     × POST /Webhooks/Postmark/inbound/ → inbound_email 1ms
+     × POST /webhooks/ses/inbound → inbound_email 0ms
+     × POST /WEBHOOKS//SES/inbound → inbound_email 0ms
+     × Postmark reads application/json only 7ms
+     × SES reads text/plain (what SNS sends) or application/json, up to 1 MiB 1ms
+     × equal limits are shared; differing ones refuse to start, naming the setting 1ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 16 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |api-unit| apps/api/src/config.inbound-providers.test.ts > SS-PLAT-371 optional inbound provider secrets (T-0356, ADR-0139 rule 8) > SS-PLAT-371 compose defaults (empty secret files, empty settings): the stack starts, every inbound route off
+ FAIL  |api-unit| apps/api/src/config.inbound-providers.test.ts > SS-PLAT-371 optional inbound provider secrets (T-0356, ADR-0139 rule 8) > SS-PLAT-371 the inbound domain with every provider secret empty is still refused at start-up
+ FAIL  |api-unit| apps/api/src/config.inbound-providers.test.ts > SS-PLAT-371 optional inbound provider secrets (T-0356, ADR-0139 rule 8) > SS-PLAT-371 one provider enabled through its secret file next to the empty others
+ FAIL  |api-unit| apps/api/src/config.inbound-providers.test.ts > SS-PLAT-371 optional inbound provider secrets (T-0356, ADR-0139 rule 8) > SS-PLAT-371 a provider secret file that cannot be read is still a start-up error
+ FAIL  |api-unit| apps/api/src/config.inbound-providers.test.ts > SS-PLAT-370 Postmark inbound from the environment (ADR-0139 rule 1) > SS-PLAT-370 credentials (several during a roll) and an optional allow-list
+ FAIL  |api-unit| apps/api/src/config.inbound-providers.test.ts > SS-PLAT-370 Postmark inbound from the environment (ADR-0139 rule 1) > SS-PLAT-370 weak credentials, a bad allow-list, a missing domain or an allow-list alone are refused, naming no value
+ FAIL  |api-unit| apps/api/src/config.inbound-providers.test.ts > SS-PLAT-369 SES inbound from the environment (ADR-0139 rule 1) > SS-PLAT-369 topics, bucket, prefix and region (default: the first topic region), key from a file
+ FAIL  |api-unit| apps/api/src/config.inbound-providers.test.ts > SS-PLAT-369 SES inbound from the environment (ADR-0139 rule 1) > SS-PLAT-369 any missing or malformed SES setting is refused at start-up, naming the variable and no secret
+ FAIL  |api-unit| apps/api/src/config.inbound-providers.test.ts > SS-PLAT-369 SES inbound from the environment (ADR-0139 rule 1) > SS-PLAT-369 the upload limits apply to every configured provider alike
+ FAIL  |api-unit| apps/api/src/security/inbound-routes.test.ts > SS-PLAT-368 rate class (ADR-0139 rule 2) > POST /webhooks/postmark/inbound → inbound_email
+ FAIL  |api-unit| apps/api/src/security/inbound-routes.test.ts > SS-PLAT-368 rate class (ADR-0139 rule 2) > POST /Webhooks/Postmark/inbound/ → inbound_email
+ FAIL  |api-unit| apps/api/src/security/inbound-routes.test.ts > SS-PLAT-368 rate class (ADR-0139 rule 2) > POST /webhooks/ses/inbound → inbound_email
+ FAIL  |api-unit| apps/api/src/security/inbound-routes.test.ts > SS-PLAT-368 rate class (ADR-0139 rule 2) > POST /WEBHOOKS//SES/inbound → inbound_email
+ FAIL  |api-unit| apps/api/src/security/inbound-routes.test.ts > SS-PLAT-368 per-route media types and ceilings (ADR-0139 rule 2) > Postmark reads application/json only
+ FAIL  |api-unit| apps/api/src/security/inbound-routes.test.ts > SS-PLAT-368 per-route media types and ceilings (ADR-0139 rule 2) > SES reads text/plain (what SNS sends) or application/json, up to 1 MiB
+ FAIL  |api-unit| apps/api/src/security/inbound-routes.test.ts > SS-PLAT-368 one limits source for all four providers (ADR-0139 rule 2) > equal limits are shared; differing ones refuse to start, naming the setting
+      Tests  16 failed | 4 passed (20)

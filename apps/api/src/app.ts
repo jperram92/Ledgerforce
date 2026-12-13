@@ -13,6 +13,11 @@ import {
   SendgridInboundController,
   type SendgridInboundConfig,
 } from './ap/sendgrid-inbound.controller.ts';
+import {
+  PostmarkInboundController,
+  type PostmarkInboundConfig,
+} from './ap/postmark-inbound.controller.ts';
+import { SesInboundController, type SesInboundConfig } from './ap/ses-inbound.controller.ts';
 import { ApPaymentBatchesController } from './ap/payment-batches.controller.ts';
 import { ArReceiptsController } from './ar/receipts.controller.ts';
 import { ArRefundsController, type StripeRefundsOptions } from './ar/refunds.controller.ts';
@@ -86,6 +91,8 @@ import {
   MAILBOX_OAUTH,
   MAILGUN_INBOUND,
   SENDGRID_INBOUND,
+  POSTMARK_INBOUND,
+  SES_INBOUND,
   POSTING_OUTBOX,
   STRIPE_REFUNDS,
   STRIPE_WEBHOOK,
@@ -147,6 +154,16 @@ export interface ApiOptions {
    */
   sendgridInbound?: SendgridInboundConfig;
   /**
+   * Postmark inbound for the bills inbox (ADR-0139): Basic credentials, the inbound domain and an
+   * optional source allow-list. Without it POST /webhooks/postmark/inbound answers 503.
+   */
+  postmarkInbound?: PostmarkInboundConfig;
+  /**
+   * SES via S3 + SNS for the bills inbox (ADR-0139): topics, bucket, AWS credentials and the
+   * inbound domain. Without it POST /webhooks/ses/inbound answers 503.
+   */
+  sesInbound?: SesInboundConfig;
+  /**
    * Bills mailbox OAuth (ADR-0105): Microsoft / Google client configuration and redirect URI.
    * Without it the connect routes answer 503 `oauth_not_configured`.
    */
@@ -206,6 +223,8 @@ export const API_CONTROLLERS: readonly Type[] = [
   StripeWebhookController,
   MailgunInboundController,
   SendgridInboundController,
+  PostmarkInboundController,
+  SesInboundController,
   BillsMailboxOAuthController,
   BillsMailboxController,
   ReportsController,
@@ -242,6 +261,8 @@ class AppModule {
     stripeRefunds: StripeRefundsOptions | null,
     mailgunInbound: MailgunInboundConfig | null,
     sendgridInbound: SendgridInboundConfig | null,
+    postmarkInbound: PostmarkInboundConfig | null,
+    sesInbound: SesInboundConfig | null,
     mailboxOAuth: MailboxOAuthOptions | null,
     billsMailbox: BillsMailboxOptions | null,
   ): DynamicModule {
@@ -277,6 +298,8 @@ class AppModule {
         StripeWebhookController,
         MailgunInboundController,
         SendgridInboundController,
+        PostmarkInboundController,
+        SesInboundController,
         BillsMailboxOAuthController,
         BillsMailboxController,
         ReportsController,
@@ -310,6 +333,8 @@ class AppModule {
         { provide: STRIPE_REFUNDS, useValue: stripeRefunds },
         { provide: MAILGUN_INBOUND, useValue: mailgunInbound },
         { provide: SENDGRID_INBOUND, useValue: sendgridInbound },
+        { provide: POSTMARK_INBOUND, useValue: postmarkInbound },
+        { provide: SES_INBOUND, useValue: sesInbound },
         { provide: MAILBOX_OAUTH, useValue: mailboxOAuth },
         { provide: BILLS_MAILBOX, useValue: billsMailbox },
         TenantTx,
@@ -324,7 +349,12 @@ class AppModule {
 
 export async function createApi(opts: ApiOptions): Promise<Api> {
   // One limits source for the shared inbound reader; differing limits refuse to start (r16 m-2).
-  const inboundLimits = sharedInboundLimits(opts.mailgunInbound, opts.sendgridInbound);
+  const inboundLimits = sharedInboundLimits(
+    opts.mailgunInbound,
+    opts.sendgridInbound,
+    opts.postmarkInbound,
+    opts.sesInbound,
+  );
   const onQuery = opts.onQuery;
   const db = new Kysely<Database>({
     dialect: new PostgresDialect({
@@ -386,6 +416,8 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
       opts.stripeRefunds ?? null,
       opts.mailgunInbound ?? null,
       opts.sendgridInbound ?? null,
+      opts.postmarkInbound ?? null,
+      opts.sesInbound ?? null,
       opts.mailboxOAuth ?? null,
       opts.billsMailbox ?? null,
     ),
@@ -402,12 +434,17 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
   // up to 1 MiB the same way (ADR-0100).
   app.use(statementImportBody());
   app.use(logoUploadBody());
-  // The Mailgun and SendGrid inbound routes read multipart up to 26 MiB themselves, each only when
+  // The bills-inbox routes (Mailgun, SendGrid, Postmark, SES) read their own bodies, each only when
   // configured, with one shared set of slots, byte budget and limits (ADR-0099 addendum, ADR-0126
-  // rule 2, r16 m-2).
+  // rule 2, ADR-0139 rule 2, r16 m-2).
   app.use(
     inboundWebhookBody(
-      { mailgun: opts.mailgunInbound !== undefined, sendgrid: opts.sendgridInbound !== undefined },
+      {
+        mailgun: opts.mailgunInbound !== undefined,
+        sendgrid: opts.sendgridInbound !== undefined,
+        postmark: opts.postmarkInbound !== undefined,
+        ses: opts.sesInbound !== undefined,
+      },
       inboundLimits,
     ),
   );

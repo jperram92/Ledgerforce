@@ -149,9 +149,9 @@ describe('verifySnsMessage (ADR-0139 rule 4)', () => {
     expect(await v.run({ ...m, Signature: 'not base64 !' })).toBe('bad_signature');
     expect(await v.run({ ...m, SignatureVersion: '3' })).toBe('bad_signature');
     expect(await v.run({ ...m, SignatureVersion: '1' })).toBe('bad_signature');
-    expect(
-      await v.run(snsNotification(OTHER_SIGNER, message, { timestampSeconds: NOW })),
-    ).toBe('bad_signature');
+    expect(await v.run(snsNotification(OTHER_SIGNER, message, { timestampSeconds: NOW }))).toBe(
+      'bad_signature',
+    );
   });
 
   it('an unknown topic is refused before any certificate is fetched', async () => {
@@ -201,7 +201,10 @@ describe('verifySnsMessage (ADR-0139 rule 4)', () => {
   });
 
   it('a certificate outside its validity or without an RSA key is refused', async () => {
-    const expired = snsTestSigner(new Date('2020-01-01T00:00:00Z'), new Date('2021-01-01T00:00:00Z'));
+    const expired = snsTestSigner(
+      new Date('2020-01-01T00:00:00Z'),
+      new Date('2021-01-01T00:00:00Z'),
+    );
     const m = snsNotification(expired, message, { timestampSeconds: NOW });
     expect(await verifier(new X509Certificate(expired.certificatePem)).run(m)).toBe(
       'bad_signature',
@@ -209,7 +212,8 @@ describe('verifySnsMessage (ADR-0139 rule 4)', () => {
   });
 
   it('Timestamp older than the SNS retry window or ahead of the clock is stale_timestamp', async () => {
-    const at = (t: number) => verifier().run(snsNotification(SIGNER, message, { timestampSeconds: t }));
+    const at = (t: number) =>
+      verifier().run(snsNotification(SIGNER, message, { timestampSeconds: t }));
     expect(await at(NOW - SES_MAX_AGE_SECONDS)).toBe('accepted');
     expect(await at(NOW - SES_MAX_AGE_SECONDS - 1)).toBe('stale_timestamp');
     expect(await at(NOW + 300)).toBe('accepted');
@@ -222,9 +226,13 @@ describe('verifySnsMessage (ADR-0139 rule 4)', () => {
 
 describe('SubscribeURL pinning (ADR-0139 rule 4)', () => {
   it('only the ConfirmSubscription URL of the same region and topic is followed', async () => {
-    const ok = parseSnsMessage(snsBody(snsSubscriptionConfirmation(SIGNER, { timestampSeconds: NOW })));
+    const ok = parseSnsMessage(
+      snsBody(snsSubscriptionConfirmation(SIGNER, { timestampSeconds: NOW })),
+    );
     expect(snsSubscribeUrl(ok)).toMatch(
-      new RegExp(`^https://sns\\.${SES_TEST_REGION}\\.amazonaws\\.com/\\?Action=ConfirmSubscription&`),
+      new RegExp(
+        `^https://sns\\.${SES_TEST_REGION}\\.amazonaws\\.com/\\?Action=ConfirmSubscription&`,
+      ),
     );
     const topic = encodeURIComponent(SES_TEST_TOPIC);
     for (const url of [
@@ -262,16 +270,17 @@ describe('certificate fetcher', () => {
   });
 
   it('a non-200, an oversize body, junk or a network failure is upstream_unavailable / bad_signature', async () => {
-    const fetcher = (r: () => Response) => snsCertificateFetcher({ fetchFn: (async () => r()) as typeof fetch });
-    expect(await reasonOf(fetcher(() => new Response('x', { status: 404 }))(SES_TEST_CERT_URL))).toBe(
+    const fetcher = (r: () => Response) =>
+      snsCertificateFetcher({ fetchFn: (async () => r()) as typeof fetch });
+    expect(
+      await reasonOf(fetcher(() => new Response('x', { status: 404 }))(SES_TEST_CERT_URL)),
+    ).toBe('upstream_unavailable');
+    expect(await reasonOf(fetcher(() => new Response('x'.repeat(70_000)))(SES_TEST_CERT_URL))).toBe(
       'upstream_unavailable',
     );
     expect(
-      await reasonOf(fetcher(() => new Response('x'.repeat(70_000)))(SES_TEST_CERT_URL)),
-    ).toBe('upstream_unavailable');
-    expect(await reasonOf(fetcher(() => new Response('not a certificate'))(SES_TEST_CERT_URL))).toBe(
-      'bad_signature',
-    );
+      await reasonOf(fetcher(() => new Response('not a certificate'))(SES_TEST_CERT_URL)),
+    ).toBe('bad_signature');
     const down = snsCertificateFetcher({
       fetchFn: (async () => {
         throw new TypeError('fetch failed');
@@ -303,12 +312,17 @@ describe('sesReceipt (ADR-0139 rule 4)', () => {
   it('another action, topic, bucket or prefix, or an unsafe key, is misconfigured_route', async () => {
     const parsed = JSON.parse(message) as { receipt: { action: Record<string, string> } };
     const withAction = (a: Record<string, string>) =>
-      JSON.stringify({ ...parsed, receipt: { ...parsed.receipt, action: { ...parsed.receipt.action, ...a } } });
+      JSON.stringify({
+        ...parsed,
+        receipt: { ...parsed.receipt, action: { ...parsed.receipt.action, ...a } },
+      });
     expect(await run(withAction({ type: 'SNS' }))).toBe('misconfigured_route');
     expect(await run(withAction({ topicArn: `${SES_TEST_TOPIC}x` }))).toBe('misconfigured_route');
     expect(await run(withAction({ bucketName: 'other-bucket' }))).toBe('misconfigured_route');
     expect(await run(withAction({ objectKey: 'elsewhere/m-1' }))).toBe('misconfigured_route');
-    expect(await run(withAction({ objectKey: `${SES_TEST_PREFIX}../x` }))).toBe('misconfigured_route');
+    expect(await run(withAction({ objectKey: `${SES_TEST_PREFIX}../x` }))).toBe(
+      'misconfigured_route',
+    );
     expect(await run(withAction({ objectKey: `${SES_TEST_PREFIX}${'a'.repeat(1100)}` }))).toBe(
       'misconfigured_route',
     );

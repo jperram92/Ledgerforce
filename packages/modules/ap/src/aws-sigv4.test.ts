@@ -66,9 +66,10 @@ describe('SigV4 (RQ-0242 S10)', () => {
 
 type Call = { url: string; headers: Record<string, string> };
 
-function fakeFetch(
-  respond: (call: Call) => Response | Promise<Response>,
-): { fn: typeof fetch; calls: Call[] } {
+function fakeFetch(respond: (call: Call) => Response | Promise<Response>): {
+  fn: typeof fetch;
+  calls: Call[];
+} {
   const calls: Call[] = [];
   const fn = (async (input: string | URL | Request, init?: RequestInit) => {
     const call = {

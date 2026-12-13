@@ -86,7 +86,11 @@ export function sigv4Authorization(r: SigV4Request): {
   };
 }
 
-const amzDateOf = (d: Date): string => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+const amzDateOf = (d: Date): string =>
+  d
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}/, '');
 
 export interface S3FetcherOptions {
   readonly region: string;

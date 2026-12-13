@@ -39,7 +39,10 @@ const seq = (...p: Buffer[]): Buffer => tlv(0x30, ...p);
 const set = (...p: Buffer[]): Buffer => tlv(0x31, ...p);
 const integer = (b: Buffer): Buffer =>
   tlv(0x02, (b[0] ?? 0) & 0x80 ? Buffer.concat([Buffer.from([0]), b]) : b);
-const SHA256_WITH_RSA = seq(Buffer.from('06092a864886f70d01010b', 'hex'), Buffer.from('0500', 'hex'));
+const SHA256_WITH_RSA = seq(
+  Buffer.from('06092a864886f70d01010b', 'hex'),
+  Buffer.from('0500', 'hex'),
+);
 const commonName = (cn: string): Buffer =>
   seq(set(seq(Buffer.from('0603550403', 'hex'), tlv(0x0c, Buffer.from(cn, 'utf8')))));
 const utcTime = (d: Date): Buffer => {
@@ -132,7 +135,9 @@ export function snsSign(
 let counter = 0;
 const snsMessageId = (): string => {
   counter += 1;
-  const h = createHash('sha256').update(`sns-${process.pid}-${counter}-${Date.now()}`).digest('hex');
+  const h = createHash('sha256')
+    .update(`sns-${process.pid}-${counter}-${Date.now()}`)
+    .digest('hex');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
 };
 
@@ -231,4 +236,5 @@ export function snsSubscriptionConfirmation(
 }
 
 /** The HTTP body SNS posts for a message object. */
-export const snsBody = (m: Record<string, string>): Buffer => Buffer.from(JSON.stringify(m), 'utf8');
+export const snsBody = (m: Record<string, string>): Buffer =>
+  Buffer.from(JSON.stringify(m), 'utf8');

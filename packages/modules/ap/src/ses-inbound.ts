@@ -71,8 +71,22 @@ const SIGNABLE: Record<SnsType, readonly (keyof SnsMessage)[]> = {
 };
 const REQUIRED: Record<SnsType, readonly (keyof SnsMessage)[]> = {
   Notification: ['Message', 'MessageId', 'Timestamp', 'TopicArn'],
-  SubscriptionConfirmation: ['Message', 'MessageId', 'SubscribeURL', 'Timestamp', 'Token', 'TopicArn'],
-  UnsubscribeConfirmation: ['Message', 'MessageId', 'SubscribeURL', 'Timestamp', 'Token', 'TopicArn'],
+  SubscriptionConfirmation: [
+    'Message',
+    'MessageId',
+    'SubscribeURL',
+    'Timestamp',
+    'Token',
+    'TopicArn',
+  ],
+  UnsubscribeConfirmation: [
+    'Message',
+    'MessageId',
+    'SubscribeURL',
+    'Timestamp',
+    'Token',
+    'TopicArn',
+  ],
 };
 
 /** Parses an SNS HTTP body; every field must be a string and the type known (and match the header). */
@@ -385,7 +399,11 @@ export async function receiveSesInbound(
     }
     return { outcome: 'subscription_confirmed' };
   }
-  const r = sesReceipt(m.Message, { topicArn: m.TopicArn, bucket: opts.bucket, prefix: opts.prefix });
+  const r = sesReceipt(m.Message, {
+    topicArn: m.TopicArn,
+    bucket: opts.bucket,
+    prefix: opts.prefix,
+  });
   if (r.kind === 'ignored') return { outcome: 'ignored' };
   const targets = await routeRecipients(db, r.recipients, opts.inboundDomain);
   // Fetched before any tenant transaction opens: no transaction waits on the network.
