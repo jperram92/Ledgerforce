@@ -1,0 +1,182 @@
+---
+id: RQ-0242
+title: Postmark inbound (Basic credentials) and AWS SES receiving via S3 + SNS - payloads, authenticity, retries, S3 fetch with least privilege; optional compose secrets
+status: answered
+opened: 2026-12-13
+resolved: 2026-12-13
+opened_by: claude
+linked_tasks: [T-0224, T-0356, T-0404, T-0405]
+linked_adrs: [ADR-0139, ADR-0126, ADR-0099]
+superseded_by:
+---
+
+# RQ-0242 — Postmark inbound and AWS SES (S3 + SNS) as bills-inbox transports; optional compose secrets
+
+## Question
+
+T-0224 adds the third and fourth SaaS transports of the bills inbox; T-0356 makes the compose
+install pass the inbound provider keys to the `api`. RQ-0177 (S9, S11) and RQ-0181 (S7) left the
+vendor pages unread (hosts unreachable). Open points:
+
+- **Q1 Postmark payload.** Field names of the inbound webhook JSON; where the raw message and the
+  envelope recipient are; which id is stable across retries.
+- **Q2 Postmark authenticity.** Is there any signature? How are Basic credentials sent?
+- **Q3 Postmark retries.** Which answers are retried, for how long, and which stops retries?
+- **Q4 SNS signature.** Exact string to sign per message type, SignatureVersion 1 vs 2, how the
+  signing certificate is located and which URLs may be trusted.
+- **Q5 SES S3 action notification.** Shape of the `Received` notification (bucket, key, topic,
+  recipients); does it carry the message?
+- **Q6 SNS retries and timing.** Which answers are retried, for how long — what timestamp window
+  is safe? How is a subscription confirmed?
+- **Q7 S3 fetch without a new dependency.** Can the raw message be fetched with AWS Signature
+  Version 4 using `node:crypto` only, and what IAM policy is least privilege?
+- **Q8 Optional compose secrets (T-0356).** What does Docker Compose do when a secret's file is
+  missing, and how can a provider key be optional without breaking `docker compose up`?
+
+## Why it matters
+
+Design §6: a public webhook's authenticity, replay guard, routing and resource bounds are its
+whole security model (ADR-0099, ADR-0126). UC-05: a lost or duplicated bill email is a lost or
+duplicated payable. AGENTS.md §4: no new runtime dependency without an ADR (an AWS SDK would be
+one).
+
+## Sources consulted
+
+Network note (2026-12-13): `postmarkapp.com`, `docs.aws.amazon.com` and `docs.amazonaws.cn` did
+**not** resolve from this session (web fetcher "getaddrinfo ENOTFOUND"). GitHub raw content and
+web search were reachable. Vendor facts therefore come from vendor-owned source code on GitHub,
+open-source implementations, and web-search extracts of the vendor pages, marked as such. Nothing
+below is claimed as read verbatim from a vendor page.
+
+| # | Source (URL or command) | Accessed | Kind | What it says |
+|---|---|---|---|---|
+| S1 | https://raw.githubusercontent.com/ActiveCampaign/postmark.js/main/src/client/models/webhooks/payload/InboundWebhook.ts | 2026-12-13 | source code (vendor SDK) | `InboundWebhook` fields: `From`, `To`, `ToFull[]`, `Cc`, `CcFull[]`, `Bcc`, `BccFull[]`, `OriginalRecipient`, `Subject`, `MailboxHash`, `MessageID`, `MessageStream`, `RawEmail?` (optional), `TextBody`, `HtmlBody`, `Headers[]`, `Attachments[]`. |
+| S2 | https://raw.githubusercontent.com/rails/rails/main/actionmailbox/app/controllers/action_mailbox/ingresses/postmark/inbound_emails_controller.rb | 2026-12-13 | source code (production framework) | Postmark ingress authenticated **only by HTTP Basic credentials** put in the webhook URL (`https://user:PASSWORD@host/path`), "insecure over unencrypted HTTP … only use over HTTPS"; requires `RawEmail` ("check the box labeled *Include raw email content in JSON payload*"); reads `RawEmail` as bytes (ASCII-8BIT) and `OriginalRecipient` as the envelope recipient; answers 422 without `RawEmail`. |
+| S3 | Web search "Postmark inbound webhook retry 403 stop retrying …" → extracts of postmarkapp.com/support/article/understanding-inbound-webhook-retries-in-postmark and postmarkapp.com/developer/webhooks/inbound-webhook | 2026-12-13 | primary (search extract) | "If we receive a 403 Forbidden response, retries stop immediately"; otherwise up to 10 retries over about 10.5 hours (an older post: 12 hours); schedule not configurable; after retries the message is an inbound error that can be retried by `PUT /messages/inbound/{messageid}/retry`. |
+| S4 | RQ-0177 S9 (search extract of postmarkapp.com support "attachment and email size limits" and the Rails docs) | 2026-11-16 | primary (extract) | No HMAC signature on Postmark inbound; Basic credentials over HTTPS and optional IP allowlisting; inbound messages up to 35 MB. |
+| S5 | https://raw.githubusercontent.com/aws/aws-js-sns-message-validator/master/index.js (npm `sns-validator` 0.3.6, AWS-owned repository) | 2026-12-13 | source code (vendor) | Supported types `Notification`, `SubscriptionConfirmation`, `UnsubscribeConfirmation`; required keys `Message, MessageId, Timestamp, TopicArn, Type, Signature, SigningCertURL, SignatureVersion`; signable keys — Notification: `Message, MessageId, Subject (if present), Timestamp, TopicArn, Type`; (Un)SubscriptionConfirmation: `Message, MessageId, SubscribeURL, Timestamp, Token, TopicArn, Type`; each appended as `key + "\n" + value + "\n"`; SignatureVersion `1` → RSA-SHA1, `2` → RSA-SHA256; signed values other than Message/Subject must not contain CR/LF; certificate URL must be `https:`, no userinfo, no query, no fragment, path ending `.pem`, host matching `^sns\.[a-zA-Z0-9\-]{3,}\.amazonaws\.com(\.cn)?$`; certificate at most 64 KiB, fetched with a 10 s timeout and cached by URL. |
+| S6 | Web search "Amazon SNS verify message signature SignatureVersion 2 …" and "SNS signature string to sign order …" → extracts of docs.aws.amazon.com/sns/latest/dg/sns-verify-signature-of-message.html (+ translations) | 2026-12-13 | primary (search extract) | Same field lists as S5, byte-sorted by key; SignatureVersion selects SHA1 (1) or SHA256 (2); public key from the certificate at `SigningCertURL`; URLs not from an AWS domain must be rejected; confirmation messages must be verified too. One extract says "no newline at the end of the string" — contradicted by AWS's own validator (S5), which appends `\n` after every value; S5 is code that verifies real messages, so it wins (see F4). |
+| S7 | Web search "SES receiving notification S3 action objectKey bucketName …" → extracts of docs.aws.amazon.com/ses/latest/dg/receiving-email-notifications-contents.html, …-examples, API_S3Action | 2026-12-13 | primary (search extract) | All receiving notifications are SNS JSON; `notificationType` `Received`; `receipt.action` = `{type: "S3", topicArn, bucketName, objectKey}` (bucketName only for S3); the S3 notification **does not contain the message**; the S3 action takes BucketName, optional ObjectKeyPrefix, TopicArn, KmsKeyArn; default maximum message size for S3 is 40 MB; objectKey is the prefix plus the SES message id. |
+| S8 | RQ-0177 S11 (search extract of SES "Publish to Amazon SNS topic action") | 2026-11-16 | primary (extract) | The SNS action carries the MIME only up to 150 KB; larger mail needs the S3 action; SNS messages signed with X.509, SignatureVersion 1/2; receipt notifications carry SPF, DKIM, spam and virus verdicts. |
+| S9 | Web search "Amazon SNS HTTP/S delivery retry policy which status codes are retried …" → extracts of docs.aws.amazon.com/sns/latest/dg/sns-message-delivery-retries.html and SendMessageToHttp.retry | 2026-12-13 | primary (search extract) | SNS retries **5xx and 429**; "all other errors are considered as permanent failures and retries will not be attempted"; default HTTP/S policy 3 retries, 20 s apart; numRetries 0–100; total retry time for an HTTP/S endpoint **cannot exceed 3,600 s**; afterwards the message is dropped unless a dead-letter queue is attached. |
+| S10 | AWS Signature Version 4 header example for S3 GET Object (bucket `examplebucket`, key `/test.txt`, `Range: bytes=0-9`, date `20130524T000000Z`, AWS's documentation example credentials) — reproduced in X1 | 2026-12-13 | vendor test vector (from the S3 API reference "Signature Calculations for the Authorization Header", recalled and reproduced) | Canonical request hash `7344ae5b7ee6c3e7e6b0fe0640412a37625d1fbfff95c48bbb2dc43964946972`, signature `f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41`. |
+| S11 | Repository: ADR-0099 (+ addendum), ADR-0126, `packages/modules/ap/src/{inbound-webhook,sendgrid-inbound}.ts`, `apps/api/src/security/inbound-body.ts`, migrations 0093/0097/0100, `packages/db/src/env.ts` (`readSecret` refuses an empty `_FILE`), `infra/compose/compose.yaml` | 2026-12-13 | repository | Receipt table checks provider by format (`^[a-z][a-z0-9_]{1,31}$`), so `postmark` and `ses` need no migration; shared reader accepts only multipart; compose secrets are files under `./secrets/`. |
+| S12 | Docker documentation on compose secrets (`secrets: <name>: file:`), as known from the Compose specification: a file secret is bind-mounted read-only at `/run/secrets/<name>`; compose variables are interpolated in the file path (`${VAR:-default}`); a relative path resolves against the compose file's directory | 2026-12-13 | specification (recalled; docs.docker.com not fetched) | A file-based secret whose source file does not exist fails container creation (bind source path does not exist), so a provider key cannot simply be "a secret file the operator may leave out". |
+| X1 | Spike: `node -e` building the S10 canonical request and string to sign with `node:crypto` (HMAC-SHA256 key derivation `AWS4`+secret → date → region → service → `aws4_request`) | 2026-12-13 | experiment | Canonical request hash and signature equal S10 byte for byte. SigV4 needs no SDK; the vector becomes a unit test (credentials assembled from parts, gate 7). |
+| X2 | Spike (unit test `ses-inbound.test.ts`): an RSA-2048 key pair, a self-signed X.509 certificate built as DER with a small ASN.1 writer, parsed by `node:crypto` `X509Certificate`; SNS messages signed per S5 with SHA1 and SHA256 | 2026-12-13 | experiment | `X509Certificate` parses the DER, exposes the RSA public key and validity dates; `verify('RSA-SHA256'/'RSA-SHA1')` accepts the S5 string to sign and refuses any changed field. No certificate or private key needs to be committed. |
+
+## Findings
+
+1. **Q1 — Postmark payload.** JSON (`application/json`) with `MessageID` (Postmark's id of the
+   inbound message), `OriginalRecipient` (the envelope recipient Postmark received for), `To` /
+   `ToFull` (header recipients), and `RawEmail` only when the server's "Include raw email content
+   in JSON payload" option is on (S1, S2). `RawEmail` is the full RFC 822 message as a JSON
+   string; Rails reads it as bytes (S2). *Decision:* route by `OriginalRecipient` only (header
+   `To`/`Cc` are sender-controlled); require `RawEmail` (absent → `misconfigured_route`); the
+   replay key is SHA-256 of `MessageID` (the id Postmark's own retry API uses, S3, so it is stable
+   across retries). `RawEmail` is turned back into bytes as UTF-8; MIME bodies of bills are 7-bit
+   (base64 attachments), so the bytes are exact; an 8-bit body whose bytes were not UTF-8 may not
+   round-trip exactly (recorded in ADR-0139 as a limitation).
+2. **Q2 — Postmark authenticity.** There is **no signature** (S2, S4). The only credential is HTTP
+   Basic in the webhook URL, sent by Postmark as `Authorization: Basic …` over TLS. This is weaker
+   than Mailgun/SendGrid: anyone holding the URL can post any message and any recipient. Mitigations
+   chosen: a long random password (≥ 32 characters from an unambiguous alphabet, checked at
+   start-up), constant-time comparison of SHA-256 digests (no length oracle), several credentials
+   during a roll, optional source-address allow-list (`LF_POSTMARK_INBOUND_ALLOWED_IPS`, CIDRs,
+   checked against the same client address as the rate limiter), credentials checked before the
+   JSON is parsed, routing only by a random per-company token (a credential holder still cannot
+   learn which tokens exist: unknown answers are uniform).
+3. **Q3 — Postmark retries.** Non-2xx is retried up to 10 times over about 10.5 h, except **403**,
+   which stops retries at once (S3). *Decision:* every terminal refusal (the ADR-0099 406 class:
+   unknown recipient, refused message, misconfigured route, replayed) answers **403** on the
+   Postmark route with the same fixed error code, so Postmark stops; credential failures answer
+   401 (retried — a credential fixed within the window still delivers); transient failures 5xx.
+   An accepted message that arrives again (our 2xx was lost) answers 200 `duplicate`.
+4. **Q4 — SNS signature.** String to sign: for each signable key in the order of S5 (byte order of
+   the key names), present in the message, `key\nvalue\n`; Notification: Message, MessageId,
+   Subject (only if present), Timestamp, TopicArn, Type; (Un)SubscriptionConfirmation: Message,
+   MessageId, SubscribeURL, Timestamp, Token, TopicArn, Type. SignatureVersion `1` = RSA-SHA1,
+   `2` = RSA-SHA256 (S5, S6). The trailing `\n` follows AWS's own validator (S5) against one search
+   extract (S6); a live check is carded (**T-0405**). Signed values other than Message/Subject with
+   CR/LF are refused (S5: prevents shifting text between fields). *Decision:* stricter than S5 —
+   the topic must be one of the configured topic ARNs (checked **before** any certificate fetch, so
+   a stranger cannot make the API fetch anything), and the certificate URL host must be exactly
+   `sns.<region>.amazonaws.com` where `<region>` is the region of that configured topic ARN, with
+   path `/SimpleNotificationService-<hex>.pem`, https, default port, no userinfo, query or fragment.
+   The certificate is fetched over TLS (the host's own certificate authenticates it), at most
+   64 KiB, 10 s timeout, cached by URL (bounded), and must be currently valid with an RSA key.
+   SignatureVersion 1 (SHA-1) is accepted because SNS topics sign with version 1 unless the topic
+   owner sets `SignatureVersion=2` (S6 search extract of the AWS security blog); ADR-0139 tells the
+   operator to set version 2, and `LF_SES_INBOUND_SIGNATURE_V1=refuse` is not added — the topic is
+   pinned, and a SHA-1 second-preimage forgery of an AWS signature is not a practical attack today.
+5. **Q5 — SES notification.** `Message` is a JSON string `{notificationType: "Received", mail:
+   {messageId, …}, receipt: {recipients: [...], action: {type: "S3", topicArn, bucketName,
+   objectKey}, spfVerdict, dkimVerdict, spamVerdict, virusVerdict, …}}` without the message (S7).
+   SES also publishes a one-off `AMAZON_SES_SETUP_NOTIFICATION` when the rule is created
+   (recalled; answered 200 `ignored`). *Decision:* `receipt.recipients` (the envelope recipients the
+   rule matched) are the only routing input; action must be S3, its topic equal to the message's
+   (pinned) TopicArn, its bucket equal to the configured bucket and its key inside the configured
+   prefix; the replay key is SHA-256 of `bucket/objectKey` — the object that is fetched. SES's
+   verdicts are not trusted for origin (ADR-0099 addendum rule 3).
+6. **Q6 — SNS retries and timing.** SNS retries only 5xx and 429; any other 4xx is permanent (S9),
+   so terminal refusals keep 406 and transient failures (certificate or S3 unreachable) answer 502
+   `upstream_unavailable`. The longest retry policy is 3,600 s (S9) and a retry repeats the
+   originally signed message (same Timestamp), so a ±300 s window would refuse legitimate late
+   retries. *Decision:* accept a Timestamp up to 3,900 s old (policy maximum plus 300 s skew) and at
+   most 300 s in the future; the permanent receipt is the replay guard, so the wider window adds no
+   replay. SubscriptionConfirmation is verified like a notification, then confirmed by a GET of its
+   `SubscribeURL`, which must be `https://sns.<region>.amazonaws.com/?Action=ConfirmSubscription&
+   TopicArn=<the same topic>&Token=…` (anything else is refused, so the confirmation cannot be used
+   to make the API request another URL). UnsubscribeConfirmation is verified and answered 200
+   `ignored`.
+7. **Q7 — S3 fetch.** SigV4 (S10, X1) with `node:crypto` signs `GET https://<bucket>.s3.<region>.
+   amazonaws.com/<key>` (virtual-hosted style; bucket names with dots are refused at start-up
+   because the S3 wildcard certificate does not cover them). Least privilege: a dedicated IAM user
+   (or later a role, T-0404) with exactly `s3:GetObject` on `arn:aws:s3:::<bucket>/<prefix>*`, no
+   list, no write, no other bucket; the bucket should expire objects by a lifecycle rule (they hold
+   supplier mail); SSE-KMS needs `kms:Decrypt` on that key only. The fetch is bounded: 10 s
+   timeout, size ≤ the 25 MiB message ceiling (`INBOUND_BODY_LIMIT`; SES allows 40 MB, a bigger
+   message is refused 406 `message_refused` and stays in the bucket), and it runs before any tenant
+   transaction is opened. The card asked for a worker fetch ("enqueues the S3 fetch"); fetching in
+   the request keeps the AWS secret in the `api` only and needs no new job type, while SNS's own
+   retries (5xx, up to an hour) cover a transient S3 failure and the object stays in the bucket for a
+   manual re-drive. A durable worker fetch with longer retries is carded (**T-0404**) rather than
+   built now.
+8. **Q8 — optional compose secrets.** A missing secret file fails `docker compose up` (S12), and the
+   API's `readSecret` refuses an empty `_FILE` (S11). *Decision:* every provider secret is declared
+   with `file: ${LF_<NAME>_SECRET:-./secrets/none}` where `infra/compose/secrets/none` is a
+   tracked, empty file: with nothing set the stack starts as today (an upgrade from an older
+   checkout needs no new files), the `api` sees an empty secret file and treats that provider as
+   not configured (503). To enable a provider the operator writes the key into a file under
+   `infra/compose/secrets/` and names it in `ledgerforce.env`. The API reads these inbound provider
+   secrets with an "optional" reader (empty file = unset); `LF_INBOUND_EMAIL_DOMAIN` set while every
+   provider secret is empty remains a start-up error (checked on the values, not the variable
+   names). `init-secrets.sh` does not create provider keys.
+
+## Conclusion / decision
+
+- `POST /webhooks/postmark/inbound` (Basic credentials `LF_POSTMARK_INBOUND_CREDENTIALS[_FILE]`,
+  `user:password`, comma-separated during a roll; optional `LF_POSTMARK_INBOUND_ALLOWED_IPS`) and
+  `POST /webhooks/ses/inbound` (`LF_SES_INBOUND_TOPIC_ARNS`, `LF_SES_INBOUND_S3_BUCKET`, optional
+  `LF_SES_INBOUND_S3_PREFIX` and `LF_SES_INBOUND_S3_REGION`, `LF_SES_INBOUND_AWS_ACCESS_KEY_ID` and
+  `LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY[_FILE]`), both with the shared `LF_INBOUND_EMAIL_DOMAIN`,
+  the shared body reader and limits, the `inbound_email` rate class, `app.inbound_delivery_receipt`
+  (insert unlinked, link once) and `app.bill_inbox_route()`; no migration; no new dependency.
+- Security ADR-0139 (independent review follows, DL-0691).
+- Compose: optional file secrets defaulting to the tracked empty `secrets/none` (T-0356).
+
+## Confidence
+
+`high`: SNS string to sign, algorithms, URL rules (AWS's own validator code), SigV4 (reproduced
+vector), Postmark field names (vendor SDK). `medium-high`: Postmark Basic-only authenticity and 403
+semantics (framework code + search extracts). `medium`: SNS retry statuses and the 3,600 s cap
+(search extracts), SES notification shape (search extracts), compose missing-file behaviour
+(recalled specification). `low`: whether SNS still defaults topics to SignatureVersion 1.
+
+## Follow-ups
+
+- **T-0404** durable SES fetch by the worker (longer retries than SNS's hour) and AWS role
+  credentials (instance profile / IRSA) instead of a static IAM user key.
+- **T-0405** live confirmation with a Postmark server and an SES receipt rule (string-to-sign
+  trailing newline, setup notification, 403 stop, SNS default signature version, Postmark
+  `RawEmail` byte fidelity).

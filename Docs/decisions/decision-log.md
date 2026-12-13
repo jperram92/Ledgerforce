@@ -6843,3 +6843,38 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the repository (remote) is the only memory.
 - Alternatives: none.
 - ADR: none · Status: accepted
+
+### DL-1490 — Postmark inbound: Basic credentials checked before parsing, 403 for terminal refusals, MessageID replay key (T-0224)
+- Date: 2026-12-13 · By: claude · Task: T-0224 · Category: security
+- Decision: `POST /webhooks/postmark/inbound` accepts Postmark's inbound JSON only with HTTP Basic credentials matching one of `LF_POSTMARK_INBOUND_CREDENTIALS[_FILE]` (`user:password`, password ≥ 32 characters, several during a roll; SHA-256 digests compared with timingSafeEqual, every pair tried), optionally only from `LF_POSTMARK_INBOUND_ALLOWED_IPS`; credentials before the JSON is parsed; `RawEmail` required; routing by `OriginalRecipient` only; replay key SHA-256(MessageID) in `app.inbound_delivery_receipt`; every terminal refusal answers 403 (Postmark stops retrying on 403) with the fixed ADR-0099 code.
+- Why: Postmark inbound has no signature (RQ-0242 F2, S2, S4); 403 is the only status that stops its retries (F3, S3); MessageID is the id Postmark's retry API uses.
+- Alternatives: no Postmark support (rejected: RQ-0177 chose to support it, documented as weaker); a secret path segment (rejected: logged by proxies); 406 like Mailgun (rejected: Postmark would retry for 10.5 h).
+- ADR: ADR-0139 · Status: proposed (accepted after the independent security review, DL-0691)
+
+### DL-1491 — SES inbound via S3 + SNS: pinned topic before any fetch, pinned certificate URL, 3,900 s window, S3 fetched in the request (T-0224)
+- Date: 2026-12-13 · By: claude · Task: T-0224 · Category: security
+- Decision: `POST /webhooks/ses/inbound` verifies SNS messages as AWS's own validator does (string to sign per type, SignatureVersion 1/2, CR/LF refused in signed values) but stricter: the TopicArn must be configured before anything is fetched, and the certificate URL must be exactly `https://sns.<topic region>.amazonaws.com/SimpleNotificationService-<hex>.pem`; Timestamp at most 3,900 s old (SNS's 3,600 s retry cap + skew), 300 s ahead; SubscribeURL pinned to ConfirmSubscription of the same topic; the S3 object (configured bucket and prefix only) is fetched in the request before any tenant transaction; 5xx `upstream_unavailable` for transient failures (SNS retries 5xx/429 only). AC-2's "enqueues the S3 fetch" is met by a bounded in-request fetch; a durable worker fetch is carded as T-0404.
+- Why: RQ-0242 F4–F7 (S5 AWS validator code, S9 retry semantics); keeps the AWS secret in the api only and needs no new job type; SNS retries for up to an hour and the object stays in the bucket.
+- Alternatives: ±300 s window (rejected: refuses legitimate late SNS retries; the permanent receipt is the replay guard); worker job now (deferred, T-0404); trusting any `*.amazonaws.com` certificate host (rejected: region pin is free and narrower).
+- ADR: ADR-0139 · Status: proposed (accepted after the independent security review, DL-0691)
+
+### DL-1492 — AWS SigV4 for one S3 GET with node:crypto; no AWS SDK (T-0224)
+- Date: 2026-12-13 · By: claude · Task: T-0224 · Category: architecture
+- Decision: `packages/modules/ap/src/aws-sigv4.ts` signs the S3 GetObject request with AWS Signature Version 4 using `node:crypto` and fetches with the built-in `fetch` (10 s timeout, size-bounded read); tested against AWS's published S3 GET Object vector (credentials assembled from parts).
+- Why: RQ-0242 Q7/X1: the vector reproduces byte for byte; an SDK would be a large new runtime dependency (ADR needed) for one signed GET.
+- Alternatives: `@aws-sdk/client-s3` (rejected: dependency weight and supply-chain surface); presigned URLs configured by the operator (rejected: expire, and leak in logs).
+- ADR: ADR-0139 · Status: accepted
+
+### DL-1493 — Compose: inbound provider keys as optional file secrets defaulting to a tracked empty file (T-0356)
+- Date: 2026-12-13 · By: claude · Task: T-0356 · Category: security
+- Decision: compose declares `mailgun_signing_key`, `sendgrid_inbound_public_key`, `postmark_inbound_credentials` and `ses_inbound_aws_secret_access_key` as file secrets with `file: ${LF_<NAME>_SECRET:-./secrets/none}` (tracked empty `infra/compose/secrets/none`), mounted by `api` only, and passes `LF_INBOUND_EMAIL_DOMAIN` and the Postmark/SES plain settings empty by default. The API reads inbound provider secrets with an optional reader (empty file = not configured) and decides "domain without a provider" on the values. `init-secrets.sh` creates no provider key.
+- Why: a missing secret file fails `docker compose up` (RQ-0242 F8, S12), and an upgrade must not need new files; plain variables would expose keys (DL-1469).
+- Alternatives: init-secrets.sh writes empty files (rejected: upgrades break until re-run); environment variables (rejected: visible in `docker inspect`).
+- ADR: ADR-0139 · Status: proposed (with ADR-0139)
+
+### DL-1494 — T-0224 scope: durable worker fetch and role credentials (T-0404), live provider confirmation (T-0405)
+- Date: 2026-12-13 · By: claude · Task: T-0224 · Category: scope
+- Decision: T-0224 ships both transports with recorded fixtures only. A worker-side SES fetch with retries beyond SNS's hour and AWS role credentials (instance profile/IRSA) go to T-0404; a live check with a Postmark server and an SES receipt rule (trailing newline of the string to sign, setup notification, 403 stop, default signature version, RawEmail byte fidelity) goes to T-0405.
+- Why: keep the card within its estimate; vendor pages were unreachable (RQ-0242 network note).
+- Alternatives: build the worker fetch now (rejected: new job type and secret placement for a durability gain SNS retries mostly cover).
+- ADR: ADR-0139 · Status: accepted

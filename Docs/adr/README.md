@@ -151,5 +151,6 @@ Proposed ──(gate passed)──▶ Accepted ──(new ADR replaces it)──
 | [0129](0129-acknowledge-no-recipient-security-notices.md) | No-recipient security notices are acknowledged (who, when, how confirmed) in an append-only record by an Owner or Finance Admin who did not request the change; unacknowledged ones join the shell alert | security | yes (delegated, DL-0691) | Accepted (re-review 2 passed, DL-1235) |
 | [0130](0130-credit-note-contract-attribution-field.md) | Credit-note responses carry the contract GST attribution they adjust (contract_attribution, additive) | architecture | no | Proposed |
 | [0131](0131-credit-note-bas-settings-api.md) | PUT/GET /setup/tax carry credit_note_bas; ato_adjustment on cash and changes inside a BAS period are refused 422 (amends ADR-0081) | architecture | no | Proposed |
+| [0139](0139-bills-inbox-postmark-and-ses-inbound.md) | Bills inbox transports: Postmark inbound (Basic credentials, 403 terminal) and AWS SES via S3 + SNS (pinned topic and certificate URL, SigV4 S3 fetch); inbound provider keys as optional compose secrets | security | yes (delegated, DL-0691) | Proposed |
 
 Next free number: **0055** (0055–0060 are reserved for the DL-0409 parallel round) (0048–0052 are used by Line A ADRs arriving through integration) (unused: 0028 — T-0027; 0031 — T-0026; 0033 — T-0076; 0041 — T-0072; none needed an ADR).
