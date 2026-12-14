@@ -63,3 +63,9 @@ export const REFUND_KEYLESS_SEND_FIXTURE = new URL(
   '../../fixtures/documented/stripe-refunds-keyless-send-20261130.json',
   import.meta.url,
 );
+
+/** The documented fixture of payout balance transactions, one page and two pages (T-0130, RQ-0241). */
+export const PAYOUTS_FIXTURE = new URL(
+  '../../fixtures/documented/stripe-payouts-20261213.json',
+  import.meta.url,
+);

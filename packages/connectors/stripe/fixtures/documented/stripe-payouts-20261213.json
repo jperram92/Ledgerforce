@@ -1,0 +1,3527 @@
+{
+  "source": "Built for T-0130 (RQ-0241) from the BalanceTransaction object and BalanceTransactionListParams of the official stripe@19.1.0 type definitions (generated from Stripe's OpenAPI spec; `payout` filter: automatic payouts only; list paging limit/starting_after/has_more). Not recorded from a live account: no Stripe key or network was available; ids and amounts are synthetic (redacted by construction). 'gp027': the GP-003 charge of 1,375.00 paid out as GP-027 (fee 21.53 + GST 2.15, net 1,351.32), one page. 'paged': 101 charges of 10.00 (fee 0.54 + GST 0.05, net 9.41) over two pages (100 + 1 and the payout's own transaction), payout 950.41. 'malformed': a fractional amount, which the client must refuse. Read-only: there is no POST interaction.",
+  "apiVersion": "2026-10-28.endive",
+  "accessed": "2026-12-13",
+  "interactions": [
+    {
+      "name": "list-gp027",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions",
+        "form": {
+          "payout": "po_1T0130Gp027Payout1",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "txn_1T0130Gp027Charge",
+              "object": "balance_transaction",
+              "amount": 137500,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 2368,
+              "fee_details": [
+                {
+                  "amount": 2153,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 215,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 135132,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Gp027Charge",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Gp027Payout",
+              "object": "balance_transaction",
+              "amount": -135132,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 0,
+              "fee_details": [],
+              "net": -135132,
+              "reporting_category": "payout",
+              "source": "po_1T0130Gp027Payout1",
+              "status": "available",
+              "type": "payout"
+            }
+          ],
+          "has_more": false,
+          "url": "/v1/balance_transactions"
+        }
+      }
+    },
+    {
+      "name": "list-paged-1",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions",
+        "form": {
+          "payout": "po_1T0130PagedPayout1",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "txn_1T0130Paged0001",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0001",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0002",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0002",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0003",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0003",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0004",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0004",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0005",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0005",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0006",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0006",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0007",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0007",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0008",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0008",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0009",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0009",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0010",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0010",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0011",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0011",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0012",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0012",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0013",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0013",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0014",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0014",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0015",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0015",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0016",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0016",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0017",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0017",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0018",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0018",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0019",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0019",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0020",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0020",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0021",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0021",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0022",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0022",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0023",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0023",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0024",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0024",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0025",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0025",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0026",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0026",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0027",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0027",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0028",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0028",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0029",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0029",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0030",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0030",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0031",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0031",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0032",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0032",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0033",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0033",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0034",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0034",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0035",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0035",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0036",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0036",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0037",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0037",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0038",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0038",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0039",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0039",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0040",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0040",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0041",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0041",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0042",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0042",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0043",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0043",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0044",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0044",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0045",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0045",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0046",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0046",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0047",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0047",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0048",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0048",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0049",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0049",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0050",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0050",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0051",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0051",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0052",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0052",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0053",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0053",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0054",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0054",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0055",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0055",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0056",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0056",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0057",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0057",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0058",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0058",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0059",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0059",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0060",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0060",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0061",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0061",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0062",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0062",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0063",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0063",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0064",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0064",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0065",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0065",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0066",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0066",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0067",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0067",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0068",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0068",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0069",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0069",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0070",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0070",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0071",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0071",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0072",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0072",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0073",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0073",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0074",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0074",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0075",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0075",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0076",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0076",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0077",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0077",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0078",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0078",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0079",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0079",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0080",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0080",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0081",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0081",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0082",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0082",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0083",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0083",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0084",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0084",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0085",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0085",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0086",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0086",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0087",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0087",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0088",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0088",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0089",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0089",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0090",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0090",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0091",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0091",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0092",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0092",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0093",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0093",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0094",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0094",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0095",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0095",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0096",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0096",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0097",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0097",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0098",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0098",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0099",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0099",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130Paged0100",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0100",
+              "status": "available",
+              "type": "charge"
+            }
+          ],
+          "has_more": true,
+          "url": "/v1/balance_transactions"
+        }
+      }
+    },
+    {
+      "name": "list-paged-2",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions",
+        "form": {
+          "payout": "po_1T0130PagedPayout1",
+          "limit": "100",
+          "starting_after": "txn_1T0130Paged0100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "txn_1T0130Paged0101",
+              "object": "balance_transaction",
+              "amount": 1000,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Paged0101",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0130PagedPayout",
+              "object": "balance_transaction",
+              "amount": -95041,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 0,
+              "fee_details": [],
+              "net": -95041,
+              "reporting_category": "payout",
+              "source": "po_1T0130PagedPayout1",
+              "status": "available",
+              "type": "payout"
+            }
+          ],
+          "has_more": false,
+          "url": "/v1/balance_transactions"
+        }
+      }
+    },
+    {
+      "name": "list-malformed",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions",
+        "form": {
+          "payout": "po_1T0130Malformed01",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "txn_1T0130Malformed1",
+              "object": "balance_transaction",
+              "amount": 1000.5,
+              "available_on": 1763337600,
+              "balance_type": "payments",
+              "created": 1762992000,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 59,
+              "fee_details": [
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 5,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 941.5,
+              "reporting_category": "charge",
+              "source": "ch_1T0130Malformed1",
+              "status": "available",
+              "type": "charge"
+            }
+          ],
+          "has_more": false,
+          "url": "/v1/balance_transactions"
+        }
+      }
+    }
+  ]
+}

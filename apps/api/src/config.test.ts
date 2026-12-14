@@ -6,7 +6,7 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { ConfigError } from '@ledgerforce/db';
-import { apiOptionsFromEnv, inboundLimitsWarning } from './config.ts';
+import { apiOptionsFromEnv, inboundLimitsWarning, stripePayoutOwnerFromEnv } from './config.ts';
 import { sharedInboundLimits } from './security/inbound-body.ts';
 import { DEFAULT_RATE_LIMITS } from './security/rate-limit.ts';
 
@@ -163,6 +163,33 @@ describe('T-0074 Stripe webhook signing secret from the environment (ADR-0049)',
         read,
       ),
     ).toThrow(/LF_STRIPE_MODE/);
+  });
+});
+
+describe('T-0130 the company that owns the deployment Stripe payouts (ADR-0138, DL-1486)', () => {
+  const T = '01900000-0000-7000-8000-000000013001';
+  const C = '01900000-0000-7000-8000-0000000130c1';
+  it('unset: no payout owner (payout events are ignored and logged)', () => {
+    expect(stripePayoutOwnerFromEnv({})).toBeUndefined();
+  });
+  it('both UUIDs set: the owner, lower-cased', () => {
+    expect(
+      stripePayoutOwnerFromEnv({
+        LF_STRIPE_PAYOUT_TENANT_ID: T.toUpperCase(),
+        LF_STRIPE_PAYOUT_COMPANY_ID: C,
+      }),
+    ).toEqual({ tenantId: T, companyId: C });
+  });
+  it('one without the other, or not a UUID, is refused at start-up', () => {
+    expect(() => stripePayoutOwnerFromEnv({ LF_STRIPE_PAYOUT_TENANT_ID: T })).toThrow(
+      /LF_STRIPE_PAYOUT_COMPANY_ID/,
+    );
+    expect(() =>
+      stripePayoutOwnerFromEnv({
+        LF_STRIPE_PAYOUT_TENANT_ID: 'acme',
+        LF_STRIPE_PAYOUT_COMPANY_ID: C,
+      }),
+    ).toThrow(ConfigError);
   });
 });
 

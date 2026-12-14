@@ -1,0 +1,15 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a6de9bbeb2512b2ab
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:39481
+ ✓ |db| packages/modules/ap/src/inbound-receive.db.test.ts (13 tests) 1155ms
+ ✓ |db| packages/modules/ap/src/inbound-address.db.test.ts (2 tests) 1418ms
+ ✓ |db| packages/modules/ap/src/inbox.db.test.ts (5 tests) 1430ms
+
+ Test Files  3 passed (3)
+      Tests  20 passed (20)
+   Start at  08:53:33
+   Duration  2.74s (transform 959ms, setup 0ms, import 1.64s, tests 4.00s, environment 0ms)
+
+JSON report written to /home/user/Ledgerforce/.claude/worktrees/agent-a6de9bbeb2512b2ab/.agent/evidence/T-0416/20261214-085333-tests-db.json
+record-tests: 3 scenario(s) → .agent/evidence/T-0416/20261214-085333-tests-db.json: SS-PLAT-180=passed, SS-UC05-01=passed, SS-PLAT-179=passed

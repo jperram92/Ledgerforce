@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0401",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-52",
+      "file": ".agent/evidence/T-0401/20261213-210834-tests-web.json",
+      "test": "7 test(s): apps/web/src/App.test.tsx › SS-PLAT-52 sign-in and session handling › shows a loading state while the session is checked | apps/web/src/App.test.tsx › SS-PLAT-52 sign-in and session handling › sends a visitor without a session (401) to the sign-in page | apps/web/src/App.test.tsx › SS-PLAT-52 sign-in and session handling › a session that ends while the shell is open sends the person to sign-in on the next check | apps/web/src/App.test.tsx › SS-PLAT-52 sign-in and session handling › sign-in sends the browser to the tenant login URL of the API | apps/web/src/App.test.tsx › SS-PLAT-52 sign-in and session handling › sign-in refuses a malformed name in place, with the error tied to the field | apps/web/src/App.test.tsx › SS-PLAT-52 sign-in and session handling › signs out from the user menu with the keyboard and lands on sign-in | apps/web/src/App.test.tsx › SS-PLAT-52 sign-in and session handling › tells the person when sign-out did not finish and keeps them in the shell",
+      "commit": "1aa5cb49cb0e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-13T21:08:34.572Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-53",
+      "file": ".agent/evidence/T-0401/20261213-210834-tests-web.json",
+      "test": "12 test(s): apps/web/src/App.test.tsx › SS-PLAT-53 authenticated shell, navigation and states › shows the signed-in person and every section, with Timeline current at / | apps/web/src/App.test.tsx › SS-PLAT-53 authenticated shell, navigation and states › moves the current section, the heading, the title and focus when navigating | apps/web/src/App.test.tsx › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: leaves focus at the start of the page on first load, also under StrictMode (T-0401) | apps/web/src/App.test.tsx › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: under StrictMode still moves focus to the new heading after a navigation (T-0401) | apps/web/src/App.test.tsx › SS-PLAT-53 authenticated shell, navigation and states › / renders an empty state that says what will appear | apps/web/src/App.test.tsx › SS-PLAT-53 authenticated shell, navigation and states › /sales renders an empty state that says what will appear | apps/web/src/App.test.tsx › SS-PLAT-53 authenticated shell, navigation and states › /purchases renders an empty state that says what will appear | apps/web/src/App.test.tsx › SS-PLAT-53 authenticated shell, navigation and states › /bank renders an empty state that says what will appear | apps/web/src/App.test.tsx › SS-PLAT-53 authenticated shell, navigation and states › /reports renders an empty state that says what will appear | apps/web/src/App.test.tsx › SS-PLAT-53 authenticated shell, navigation and states › /settings renders an empty state that says what will appear | apps/web/src/App.test.tsx › SS-PLAT-53 authenticated shell, navigation and states › shows an error with Retry when the session check fails for another reason | apps/web/src/App.test.tsx › SS-PLAT-53 authenticated shell, navigation and states › shows a not-found page inside the shell for an unknown path",
+      "commit": "1aa5cb49cb0e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-13T21:08:34.572Z",
+      "result": "passed"
+    }
+  ]
+}

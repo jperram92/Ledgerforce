@@ -47,6 +47,33 @@ export async function routeRecipients(
 }
 
 /**
+ * True when every target already has a linked receipt `(provider, replayKey, company)`, read in
+ * each company's own tenant transaction (T-0416 L-1: a repeat SES notification skips its S3 GET).
+ * Only a shortcut: `deliverOnce`'s insert-before-parse stays the authoritative guard.
+ */
+export async function deliveredBefore(
+  db: Kysely<Database>,
+  targets: readonly InboundTarget[],
+  provider: string,
+  replayKey: Buffer,
+): Promise<boolean> {
+  for (const target of targets) {
+    const row = await withTenant(db, target.tenant_id, (trx) =>
+      trx
+        .selectFrom('app.inbound_delivery_receipt')
+        .select('id')
+        .where('provider', '=', provider)
+        .where('replay_sha256', '=', replayKey)
+        .where('company_id', '=', target.company_id)
+        .where('inbox_item_id', 'is not', null)
+        .executeTakeFirst(),
+    );
+    if (!row) return false;
+  }
+  return targets.length > 0;
+}
+
+/**
  * Deliver `raw` once to each target. `provider` is the receipt's provider name, `replayKey` its
  * 32-byte key. Each company commits on its own; a failure after one committed is retried by the
  * provider and the committed company answers duplicate from its receipt.

@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@ledgerforce/ar": "workspace:*",
+    "@ledgerforce/connector-stripe": "workspace:*",
     "@ledgerforce/gl": "workspace:*",
     "@ledgerforce/reporting": "workspace:*",
     "@types/node": "22.20.5",

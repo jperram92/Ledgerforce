@@ -341,3 +341,124 @@ describe('sesReceipt (ADR-0139 rule 4)', () => {
     );
   });
 });
+
+// T-0416 (security review 1 of T-0224: L-3, L-4, L-5; ADR-0139 rule 4 as amended).
+describe('SS-PLAT-384 a minimum SignatureVersion refuses SHA-1 notifications before any fetch [T-0416]', () => {
+  const run = (m: Record<string, string>, minSignatureVersion?: 1 | 2) => {
+    const fetched: string[] = [];
+    const opts = {
+      topicArns: [SES_TEST_TOPIC],
+      certificate: async (url: string) => {
+        fetched.push(url);
+        return CERT;
+      },
+      nowSeconds: NOW,
+      ...(minSignatureVersion === undefined ? {} : { minSignatureVersion }),
+    };
+    return reasonOf(verifySnsMessage(parseSnsMessage(snsBody(m)), opts)).then((r) => ({
+      r,
+      fetched,
+    }));
+  };
+
+  it('SS-PLAT-384 with minimum 2 a version 1 message is bad_signature and nothing is fetched; version 2 verifies [T-0416]', async () => {
+    const v1 = snsNotification(SIGNER, message, { timestampSeconds: NOW, version: '1' });
+    const v2 = snsNotification(SIGNER, message, { timestampSeconds: NOW, version: '2' });
+    expect(await run(v1, 2)).toEqual({ r: 'bad_signature', fetched: [] });
+    expect(await run(v2, 2)).toEqual({ r: 'accepted', fetched: [SES_TEST_CERT_URL] });
+  });
+
+  it('SS-PLAT-384 the default (and minimum 1) still accepts version 1 [T-0416]', async () => {
+    const v1 = snsNotification(SIGNER, message, { timestampSeconds: NOW, version: '1' });
+    expect((await run(v1)).r).toBe('accepted');
+    expect((await run(v1, 1)).r).toBe('accepted');
+  });
+});
+
+describe('SS-PLAT-384 certificate fetch failures are cached briefly and new URLs are rate-limited [T-0416]', () => {
+  const url = (n: number) =>
+    SES_TEST_CERT_URL.replace(/[0-9a-f]{32}\.pem$/, `${n.toString(16).padStart(32, '0')}.pem`);
+
+  it('SS-PLAT-384 a failed URL is not fetched again within the negative-cache period, then is retried [T-0416]', async () => {
+    let now = 1_000_000;
+    let calls = 0;
+    let up = false;
+    const get = snsCertificateFetcher({
+      now: () => now,
+      fetchFn: (async () => {
+        calls += 1;
+        return up
+          ? new Response(SIGNER.certificatePem, { status: 200 })
+          : new Response('x', { status: 404 });
+      }) as typeof fetch,
+    });
+    expect(await reasonOf(get(SES_TEST_CERT_URL))).toBe('upstream_unavailable');
+    expect(await reasonOf(get(SES_TEST_CERT_URL))).toBe('upstream_unavailable');
+    expect(calls).toBe(1);
+    up = true;
+    now += 59_000;
+    expect(await reasonOf(get(SES_TEST_CERT_URL))).toBe('upstream_unavailable');
+    expect(calls).toBe(1);
+    now += 2_000;
+    expect(await reasonOf(get(SES_TEST_CERT_URL))).toBe('accepted');
+    expect(calls).toBe(2);
+  });
+
+  it('SS-PLAT-384 a junk certificate is remembered as bad_signature too [T-0416]', async () => {
+    let calls = 0;
+    const get = snsCertificateFetcher({
+      now: () => 5_000,
+      fetchFn: (async () => {
+        calls += 1;
+        return new Response('not a certificate', { status: 200 });
+      }) as typeof fetch,
+    });
+    expect(await reasonOf(get(SES_TEST_CERT_URL))).toBe('bad_signature');
+    expect(await reasonOf(get(SES_TEST_CERT_URL))).toBe('bad_signature');
+    expect(calls).toBe(1);
+  });
+
+  it('SS-PLAT-384 at most N distinct uncached URLs are fetched per minute; cached hits are not counted [T-0416]', async () => {
+    let now = 2_000_000;
+    const fetched: string[] = [];
+    const get = snsCertificateFetcher({
+      now: () => now,
+      maxNewFetchesPerMinute: 3,
+      fetchFn: (async (u: string | URL | Request) => {
+        fetched.push(String(u));
+        return String(u) === SES_TEST_CERT_URL
+          ? new Response(SIGNER.certificatePem, { status: 200 })
+          : new Response('x', { status: 404 });
+      }) as typeof fetch,
+    });
+    expect(await reasonOf(get(SES_TEST_CERT_URL))).toBe('accepted');
+    expect(await reasonOf(get(url(1)))).toBe('upstream_unavailable');
+    expect(await reasonOf(get(url(2)))).toBe('upstream_unavailable');
+    // The budget is spent: a fourth new URL is refused without a request ...
+    expect(await reasonOf(get(url(3)))).toBe('upstream_unavailable');
+    expect(fetched).toHaveLength(3);
+    // ... while the cached certificate still serves.
+    expect(await reasonOf(get(SES_TEST_CERT_URL))).toBe('accepted');
+    expect(fetched).toHaveLength(3);
+    now += 60_001;
+    expect(await reasonOf(get(url(3)))).toBe('upstream_unavailable');
+    expect(fetched).toHaveLength(4);
+  });
+});
+
+describe('SS-PLAT-385 the S3 prefix matches on a / boundary [T-0416]', () => {
+  const opts = { topicArn: SES_TEST_TOPIC, bucket: SES_TEST_BUCKET, prefix: 'inbound' };
+  const withKey = (objectKey: string) =>
+    sesReceivedMessage({ recipients: ['bills-abc@in.example'], objectKey });
+
+  it('SS-PLAT-385 prefix "inbound" accepts inbound/… but not inbound-other/… or inboundX [T-0416]', async () => {
+    expect(sesReceipt(withKey('inbound/m-1'), opts)).toMatchObject({ key: 'inbound/m-1' });
+    expect(await reasonOf(() => sesReceipt(withKey('inbound-other/m-1'), opts))).toBe(
+      'misconfigured_route',
+    );
+    expect(await reasonOf(() => sesReceipt(withKey('inboundm-1'), opts))).toBe(
+      'misconfigured_route',
+    );
+    expect(await reasonOf(() => sesReceipt(withKey('inbound/'), opts))).toBe('misconfigured_route');
+  });
+});

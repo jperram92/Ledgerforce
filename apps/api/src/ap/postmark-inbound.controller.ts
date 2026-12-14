@@ -7,6 +7,10 @@
  * `OriginalRecipient` and the replay receipt before the message is ingested. Terminal refusals
  * answer 403 (Postmark stops retrying only on 403); bodies carry the fixed ADR-0099 `{error}`
  * codes; 503 when not configured. Postmark signs nothing: see ADR-0139 rule 7.
+ *
+ * T-0416 M-2: the source allow-list and the credentials are header facts, so `postmarkPreauth`
+ * runs them in the body reader before it reserves a slot or reads a byte; the controller checks
+ * them again (unchanged order) for a request that reached it.
  */
 import {
   Controller,
@@ -20,6 +24,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import {
+  checkPostmarkAuthorization,
   InboundWebhookError,
   postmarkAllowList,
   postmarkStatus,
@@ -28,7 +33,11 @@ import {
 import type { Database } from '@ledgerforce/db';
 import type { Request } from 'express';
 import type { Kysely } from 'kysely';
-import { inboundBodyOf, type InboundBodyLimits } from '../security/inbound-body.ts';
+import {
+  inboundBodyOf,
+  type InboundBodyLimits,
+  type InboundRefusal,
+} from '../security/inbound-body.ts';
 import { clientAddress } from '../security/rate-limit.ts';
 import { Public } from '../tenancy/public.decorator.ts';
 import { DB, POSTMARK_INBOUND } from '../tokens.ts';
@@ -42,6 +51,31 @@ export interface PostmarkInboundConfig {
   readonly allowedSources?: string;
   /** Upload bounds of the shared body reader; must equal the other configured routes' (r16 m-2). */
   readonly limits?: Partial<InboundBodyLimits>;
+}
+
+/**
+ * The Postmark checks that need no body (ADR-0139 rule 3 as amended by T-0416): source address in
+ * the allow-list when one is set (403 `forbidden_source`), then `Authorization: Basic` equal to a
+ * configured pair (401 `missing_credentials` / `bad_credentials`). Null: let the reader read.
+ */
+export function postmarkPreauth(
+  config: PostmarkInboundConfig,
+): (req: Request) => InboundRefusal | null {
+  const allowSource = config.allowedSources ? postmarkAllowList(config.allowedSources) : undefined;
+  return (req) => {
+    try {
+      if (allowSource && !allowSource(clientAddress(req))) {
+        throw new InboundWebhookError('forbidden_source');
+      }
+      checkPostmarkAuthorization(req.headers.authorization, config.credentials);
+      return null;
+    } catch (e) {
+      if (e instanceof InboundWebhookError) {
+        return { status: postmarkStatus(e), error: e.reason };
+      }
+      throw e;
+    }
+  };
 }
 
 @Controller('webhooks/postmark')

@@ -1,0 +1,149 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a6de9bbeb2512b2ab
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44511
+ ❯ |api-db| apps/api/src/ap/ses-inbound.db.test.ts (15 tests | 3 failed) 5405ms
+     × SS-PLAT-383 an SNS retry or replay of a delivered notification answers duplicate with no S3 request [T-0416] 29ms
+     × SS-PLAT-383 an object larger than the free shared budget answers 503 inbound_busy (SNS retries) and stores nothing [T-0416] 60ms
+     × SS-PLAT-384 version 1: 401 bad_signature, no certificate or S3 request; version 2 delivers [T-0416] 24ms
+ ❯ |api-db| apps/api/src/ap/postmark-inbound.db.test.ts (13 tests | 3 failed) 14546ms
+     × SS-PLAT-382 no or wrong credentials with a 20 MiB Content-Length and no body: 401 at once with Connection: close (no first-byte wait) [T-0416] 3013ms
+     × SS-PLAT-382 a source outside the allow-list is refused 403 from its headers too [T-0416] 3006ms
+     × SS-PLAT-382 a stalled unauthenticated upload holds no per-client slot: an authenticated delivery from the same address lands meanwhile [T-0416] 3004ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ap/postmark-inbound.db.test.ts > SS-PLAT-382 an unauthenticated Postmark upload is refused from its headers, before any body byte [T-0416] > SS-PLAT-382 no or wrong credentials with a 20 MiB Content-Length and no body: 401 at once with Connection: close (no first-byte wait) [T-0416]
+AssertionError: undefined: expected 408 to be 401 // Object.is equality
+
+- Expected
++ Received
+
+- 401
++ 408
+
+ ❯ apps/api/src/ap/postmark-inbound.db.test.ts:318:55
+    316|       const text = await bodyOf(r.res);
+    317|       r.close();
+    318|       expect(r.res.statusCode, String(authorization)).toBe(401);
+       |                                                       ^
+    319|       expect(r.res.headers.connection).toBe('close');
+    320|       expect(JSON.parse(text)).toEqual({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |api-db| apps/api/src/ap/postmark-inbound.db.test.ts > SS-PLAT-382 an unauthenticated Postmark upload is refused from its headers, before any body byte [T-0416] > SS-PLAT-382 a source outside the allow-list is refused 403 from its headers too [T-0416]
+AssertionError: expected 408 to be 403 // Object.is equality
+
+- Expected
++ Received
+
+- 403
++ 408
+
+ ❯ apps/api/src/ap/postmark-inbound.db.test.ts:335:30
+    333|     const text = await bodyOf(r.res);
+    334|     r.close();
+    335|     expect(r.res.statusCode).toBe(403);
+       |                              ^
+    336|     expect(JSON.parse(text)).toEqual({ error: 'forbidden_source' });
+    337|     expect(r.ms).toBeLessThan(2_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |api-db| apps/api/src/ap/postmark-inbound.db.test.ts > SS-PLAT-382 an unauthenticated Postmark upload is refused from its headers, before any body byte [T-0416] > SS-PLAT-382 a stalled unauthenticated upload holds no per-client slot: an authenticated delivery from the same address lands meanwhile [T-0416]
+AssertionError: expected 408 to be 401 // Object.is equality
+
+- Expected
++ Received
+
+- 401
++ 408
+
+ ❯ apps/api/src/ap/postmark-inbound.db.test.ts:342:36
+    340|   it('SS-PLAT-382 a stalled unauthenticated upload holds no per-client…
+    341|     const stalled = await headersOnly(api, { length: 20 * 1024 * 1024 …
+    342|     expect(stalled.res.statusCode).toBe(401);
+       |                                    ^
+    343|     const res = await post(
+    344|       api,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |api-db| apps/api/src/ap/ses-inbound.db.test.ts > SS-PLAT-383 a repeat notification is answered from the receipt without an S3 GET; S3 bytes share the reader budget [T-0416] > SS-PLAT-383 an SNS retry or replay of a delivered notification answers duplicate with no S3 request [T-0416]
+AssertionError: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ apps/api/src/ap/ses-inbound.db.test.ts:374:22
+    372|     const again = await post(api, body);
+    373|     expect([again.status, again.json]).toEqual([200, { received: true,…
+    374|     expect(s3Gets()).toBe(0);
+       |                      ^
+    375|     expect([await stored(f.tenantId), await stored(TENANT_B)]).toEqual…
+    376|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |api-db| apps/api/src/ap/ses-inbound.db.test.ts > SS-PLAT-383 a repeat notification is answered from the receipt without an S3 GET; S3 bytes share the reader budget [T-0416] > SS-PLAT-383 an object larger than the free shared budget answers 503 inbound_busy (SNS retries) and stores nothing [T-0416]
+AssertionError: expected [ 200, { received: true, …(1) } ] to deeply equal [ 503, { error: 'inbound_busy' } ]
+
+- Expected
++ Received
+
+  [
+-   503,
++   200,
+    {
+-     "error": "inbound_busy",
++     "outcome": "created",
++     "received": true,
+    },
+  ]
+
+ ❯ apps/api/src/ap/ses-inbound.db.test.ts:392:36
+    390|     const before = await stored(f.tenantId);
+    391|     const res = await post(tight, notify([addrA], stored_object(big)));
+    392|     expect([res.status, res.json]).toEqual([503, { error: 'inbound_bus…
+       |                                    ^
+    393|     expect(await stored(f.tenantId)).toEqual(before);
+    394|     // A small message on the same API still lands: nothing stayed res…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |api-db| apps/api/src/ap/ses-inbound.db.test.ts > SS-PLAT-384 with LF_SES_INBOUND_MIN_SIGNATURE_VERSION=2 a SHA-1 notification is refused before anything is fetched [T-0416] > SS-PLAT-384 version 1: 401 bad_signature, no certificate or S3 request; version 2 delivers [T-0416]
+AssertionError: expected [ 200, { received: true, …(1) } ] to deeply equal [ 401, { error: 'bad_signature' } ]
+
+- Expected
++ Received
+
+  [
+-   401,
++   200,
+    {
+-     "error": "bad_signature",
++     "outcome": "created",
++     "received": true,
+    },
+  ]
+
+ ❯ apps/api/src/ap/ses-inbound.db.test.ts:405:34
+    403|     aws.requests.length = 0;
+    404|     const v1 = await post(v2only, notify([addrA], key, { version: '1' …
+    405|     expect([v1.status, v1.json]).toEqual([401, { error: 'bad_signature…
+       |                                  ^
+    406|     expect(aws.requests).toEqual([]);
+    407|     const v2 = await post(v2only, notify([addrA], key, { version: '2' …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  6 failed | 22 passed (28)
+   Start at  08:49:35
+   Duration  21.94s (transform 7.01s, setup 0ms, import 12.25s, tests 19.95s, environment 0ms)
+

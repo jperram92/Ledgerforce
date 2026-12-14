@@ -19,7 +19,7 @@ import { createHash, verify, X509Certificate } from 'node:crypto';
 import type { Database } from '@ledgerforce/db';
 import type { Kysely } from 'kysely';
 import { readBounded, type S3ObjectFetcher } from './aws-sigv4.ts';
-import { deliverOnce, routeRecipients } from './inbound-delivery.ts';
+import { deliveredBefore, deliverOnce, routeRecipients } from './inbound-delivery.ts';
 import { InboundWebhookError, type InboundOutcome } from './inbound-webhook.ts';
 
 /** SNS's longest HTTP/S retry policy (3,600 s) plus 300 s clock skew (RQ-0242 F6). */
@@ -164,6 +164,11 @@ export interface VerifySnsOptions {
   readonly topicArns: readonly string[];
   readonly certificate: SnsCertificateSource;
   readonly nowSeconds?: number;
+  /**
+   * Lowest SignatureVersion accepted (T-0416 L-3; `LF_SES_INBOUND_MIN_SIGNATURE_VERSION`). 2
+   * refuses SHA-1 messages before any certificate is fetched; default 1 (SNS's default).
+   */
+  readonly minSignatureVersion?: 1 | 2 | undefined;
 }
 
 /**
@@ -174,6 +179,9 @@ export async function verifySnsMessage(m: SnsMessage, o: VerifySnsOptions): Prom
   const url = certificateUrl(m, o.topicArns);
   const version = m.SignatureVersion;
   if (version !== '1' && version !== '2') throw new InboundWebhookError('bad_signature');
+  if (version === '1' && o.minSignatureVersion === 2) {
+    throw new InboundWebhookError('bad_signature');
+  }
   const sig = m.Signature ?? '';
   if (!/^[A-Za-z0-9+/]{16,2048}={0,2}$/.test(sig)) throw new InboundWebhookError('bad_signature');
   for (const k of SIGNABLE[m.Type]) {
@@ -241,23 +249,75 @@ export interface SnsCertificateFetcherOptions {
   readonly timeoutMs?: number;
   /** URLs cached (oldest dropped first). */
   readonly maxEntries?: number;
+  /** How long a failed URL answers its failure without a new request (T-0416 L-4). */
+  readonly failureTtlMs?: number;
+  /** Distinct uncached URLs requested per rolling minute; beyond: upstream_unavailable. */
+  readonly maxNewFetchesPerMinute?: number;
+  /** Clock in ms (tests). */
+  readonly now?: () => number;
 }
 
 const MAX_CERTIFICATE_BYTES = 64 * 1024;
+
+/** Failed certificate URLs remembered at most (oldest dropped first). */
+const MAX_FAILED_URLS = 64;
 
 /**
  * Fetches and caches SNS signing certificates (≤ 64 KiB, 10 s, AWS's validator limits, S5). Only
  * ever called with a URL `certificateUrl` pinned. Network failure / non-200 / oversize:
  * `upstream_unavailable` (SNS retries); not a certificate: `bad_signature`.
+ *
+ * T-0416 L-4: a failed URL answers its failure again for `failureTtlMs` (60 s) without a request,
+ * and at most `maxNewFetchesPerMinute` (10) uncached URLs are requested per rolling minute, so
+ * forged messages with made-up certificate names cannot make the API fetch without bound. SNS
+ * rotates its certificate rarely (one new URL), so the limit never delays a real delivery for
+ * long: a refused one answers 502 and SNS retries.
  */
 export function snsCertificateFetcher(o: SnsCertificateFetcherOptions = {}): SnsCertificateSource {
   const fetchFn = o.fetchFn ?? fetch;
   const timeoutMs = o.timeoutMs ?? 10_000;
   const maxEntries = o.maxEntries ?? 16;
+  const failureTtlMs = o.failureTtlMs ?? 60_000;
+  const maxNew = o.maxNewFetchesPerMinute ?? 10;
+  const now = o.now ?? Date.now;
   const cache = new Map<string, X509Certificate>();
+  const failed = new Map<
+    string,
+    { until: number; reason: 'upstream_unavailable' | 'bad_signature' }
+  >();
+  const recent: number[] = [];
+  const remember = (url: string, reason: 'upstream_unavailable' | 'bad_signature'): never => {
+    if (failed.size >= MAX_FAILED_URLS) {
+      const oldest = failed.keys().next().value;
+      if (oldest !== undefined) failed.delete(oldest);
+    }
+    failed.set(url, { until: now() + failureTtlMs, reason });
+    throw new InboundWebhookError(reason);
+  };
   return async (url) => {
     const hit = cache.get(url);
     if (hit) return hit;
+    const miss = failed.get(url);
+    if (miss && now() < miss.until) throw new InboundWebhookError(miss.reason);
+    if (miss) failed.delete(url);
+    const t = now();
+    while (recent.length > 0 && (recent[0] ?? 0) <= t - 60_000) recent.shift();
+    if (recent.length >= maxNew) throw new InboundWebhookError('upstream_unavailable');
+    recent.push(t);
+    try {
+      return await fetchCertificate(url);
+    } catch (e) {
+      if (
+        e instanceof InboundWebhookError &&
+        (e.reason === 'upstream_unavailable' || e.reason === 'bad_signature')
+      ) {
+        return remember(url, e.reason);
+      }
+      throw e;
+    }
+  };
+
+  async function fetchCertificate(url: string): Promise<X509Certificate> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     let pem: string;
@@ -292,7 +352,7 @@ export function snsCertificateFetcher(o: SnsCertificateFetcherOptions = {}): Sns
     }
     cache.set(url, cert);
     return cert;
-  };
+  }
 }
 
 /** S3 object keys accepted: S3's safe characters, no `.`/`..` segment, at most 1,024 bytes. */
@@ -336,6 +396,10 @@ export function sesReceipt(
     typeof key !== 'string' ||
     !key.startsWith(o.prefix) ||
     key.length === o.prefix.length ||
+    // T-0416 L-5: a prefix matches on a `/` boundary (`inbound` never covers `inbound-other/`).
+    (o.prefix !== '' &&
+      !o.prefix.endsWith('/') &&
+      (key[o.prefix.length] !== '/' || key.length === o.prefix.length + 1)) ||
     !SAFE_KEY.test(key) ||
     key.split('/').some((s) => s === '.' || s === '..')
   ) {
@@ -366,28 +430,38 @@ export interface SesInboundOptions {
   /** GETs a pinned SubscribeURL; throws on failure. */
   readonly confirmSubscription: (url: string) => Promise<void>;
   readonly nowSeconds?: number;
+  /** Lowest SignatureVersion accepted (T-0416 L-3); default 1. */
+  readonly minSignatureVersion?: 1 | 2 | undefined;
 }
 
 export type SesOutcome = InboundOutcome | { outcome: 'subscription_confirmed' | 'ignored' };
 
 /**
  * Handle one SNS POST whose body (≤ SES_BODY_LIMIT) has been read. Order: parse → topic and
- * certificate URL → signature → window → by type; Notification: SES shape → routing → S3 fetch →
- * per company: receipt (repeat = duplicate) → ingest.
+ * certificate URL → signature version → signature → window → by type; Notification: SES shape →
+ * routing → already delivered to every company? (duplicate, no S3 request, T-0416 L-1) → S3 fetch
+ * (its bytes reserved through `req.reserve`, T-0416 L-2) → per company: receipt (repeat =
+ * duplicate) → ingest.
  */
 export async function receiveSesInbound(
   db: Kysely<Database>,
-  req: { body: Buffer; messageType?: string | undefined },
+  req: {
+    body: Buffer;
+    messageType?: string | undefined;
+    reserve?: ((bytes: number) => boolean) | undefined;
+  },
   opts: SesInboundOptions,
 ): Promise<SesOutcome> {
   if (opts.topicArns.length === 0 || opts.bucket === '' || opts.inboundDomain === '') {
     throw new InboundWebhookError('not_configured');
   }
   const m = parseSnsMessage(req.body, req.messageType);
-  const verifyOpts: VerifySnsOptions =
-    opts.nowSeconds === undefined
-      ? { topicArns: opts.topicArns, certificate: opts.certificate }
-      : { topicArns: opts.topicArns, certificate: opts.certificate, nowSeconds: opts.nowSeconds };
+  const verifyOpts: VerifySnsOptions = {
+    topicArns: opts.topicArns,
+    certificate: opts.certificate,
+    minSignatureVersion: opts.minSignatureVersion,
+    ...(opts.nowSeconds === undefined ? {} : { nowSeconds: opts.nowSeconds }),
+  };
   await verifySnsMessage(m, verifyOpts);
   if (m.Type === 'UnsubscribeConfirmation') return { outcome: 'ignored' };
   if (m.Type === 'SubscriptionConfirmation') {
@@ -406,9 +480,13 @@ export async function receiveSesInbound(
   });
   if (r.kind === 'ignored') return { outcome: 'ignored' };
   const targets = await routeRecipients(db, r.recipients, opts.inboundDomain);
+  const replayKey = sesReplayKey(r.bucket, r.key);
+  // A retry or replay of a delivered notification costs no S3 request (T-0416 L-1); the receipt
+  // inserted before parsing stays the authoritative once-only guard.
+  if (await deliveredBefore(db, targets, 'ses', replayKey)) return { outcome: 'duplicate' };
   // Fetched before any tenant transaction opens: no transaction waits on the network.
-  const raw = await opts.fetchObject(r.bucket, r.key);
-  return deliverOnce(db, targets, 'ses', sesReplayKey(r.bucket, r.key), raw);
+  const raw = await opts.fetchObject(r.bucket, r.key, { reserve: req.reserve });
+  return deliverOnce(db, targets, 'ses', replayKey, raw);
 }
 
 /** GETs a pinned SubscribeURL (10 s); a non-2xx answer throws. */

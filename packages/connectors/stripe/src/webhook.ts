@@ -27,6 +27,13 @@ import {
   refundFactsOf,
   reportFailureNotPostable,
 } from './refund-failed.ts';
+import {
+  isPayoutEventType,
+  processPayoutEvent,
+  type PayoutIgnoredReason,
+  type PayoutOutcome,
+  type StripePayoutWebhookConfig,
+} from './payout-webhook.ts';
 import { parseStripeEvent, verifyStripeSignature, type StripeEvent } from './webhook-signature.ts';
 
 type Trx = Transaction<Database>;
@@ -82,6 +89,11 @@ export interface StripeWebhookConfig {
   readonly request?: { readonly ip: string | null; readonly requestId: string | null };
   /** Structured log sink (review r13 M2); defaults to one JSON line on stderr. */
   readonly log?: (line: Record<string, unknown>) => void;
+  /**
+   * T-0130 (ADR-0138, DL-1486): the company that owns this deployment's Stripe payouts and the
+   * client that lists their balance transactions. Omitted: payout events are ignored and logged.
+   */
+  readonly payouts?: StripePayoutWebhookConfig;
 }
 
 export type IgnoredReason =
@@ -96,7 +108,9 @@ export type IgnoredReason =
   | 'malformed_refund'
   | 'unknown_refund'
   | 'refund_mismatch'
-  | 'refund_live';
+  | 'refund_live'
+  /** T-0130 (ADR-0138): payout events that do not post (yet). */
+  | PayoutIgnoredReason;
 
 export type WebhookOutcome =
   | {
@@ -123,6 +137,8 @@ export type WebhookOutcome =
     }
   /** T-0229: that failure was already processed (a redelivery or a sibling event). */
   | { readonly kind: 'refund_duplicate'; readonly eventId: string; readonly stripeRefundId: string }
+  /** T-0130: a payout posted as GP-027, or already posted (redelivery or the other event). */
+  | Exclude<PayoutOutcome, { readonly kind: 'ignored' }>
   | { readonly kind: 'ignored'; readonly eventId: string; readonly reason: IgnoredReason };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -426,6 +442,10 @@ export async function handleStripeWebhook(
       }
       throw e;
     }
+  }
+  if (isPayoutEventType(event.type)) {
+    // T-0130 (ADR-0138): post the payout as GP-027 in the configured company.
+    return processPayoutEvent(db, event, { ...cfg, log: cfg.log ?? defaultLog });
   }
   if (event.type !== PAYMENT_SUCCEEDED) {
     return { kind: 'ignored', eventId: event.id, reason: 'unhandled_event_type' };

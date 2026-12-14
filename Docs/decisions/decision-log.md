@@ -6991,6 +6991,111 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: Accept now with follow-ups — rejected: M-2 is a cheap unauthenticated DoS on all inbox routes.
 - ADR: ADR-0139 · Status: accepted
 
+### DL-1485 — Stripe payouts: fetch the payout's balance transactions, post on payout.paid or payout.reconciliation_completed
+- Date: 2026-12-13 · By: claude · Task: T-0130 · Category: architecture
+- Decision: The connector lists a payout's balance transactions with `GET /v1/balance_transactions?payout=…&limit=100`, following `starting_after` while `has_more` (at most 100 pages), on the fetch client (ADR-0048). The webhook handles `payout.paid` and `payout.reconciliation_completed`; it posts GP-027 through `processStripePayout` only when the signed payout is `paid`, `reconciliation_status = completed` and `automatic`, otherwise answers 200 `ignored` with a reason. The fetch runs before the tenant transaction; the post runs under an advisory lock on the payout id; replays post nothing. Entry date = UTC date of `arrival_date`.
+- Why: RQ-0241 Q1/Q2/Q4 — Stripe documents the payout list as complete only after reconciliation and as available for automatic payouts only; whichever event comes second is a replay.
+- Alternatives: post on `payout.paid` alone (rejected: the list can be incomplete); re-fetch the payout object (not needed: the event is signed); post manual payouts (rejected: their transactions cannot be listed by payout).
+- ADR: ADR-0138 · Status: accepted
+
+### DL-1486 — The company that owns the deployment's Stripe payouts is configuration
+- Date: 2026-12-13 · By: claude · Task: T-0130 · Category: architecture
+- Decision: `LF_STRIPE_PAYOUT_TENANT_ID` + `LF_STRIPE_PAYOUT_COMPANY_ID` (UUIDs, both or neither) name the payout owner; the API builds the payout config only when they and `LF_STRIPE_SECRET_KEY` are set. Without it a payout event is answered 200 `ignored` (`payout_owner_not_configured`) with a warning log line.
+- Why: RQ-0241 Q3 — a payout carries no LedgerForce metadata and the deployment has one Stripe account; a 503 would make Stripe retry for days and disable the endpoint, which also carries card receipts.
+- Alternatives: look the tenant up from the payout's charges (rejected: extra calls, metadata not guaranteed on charges, cross-tenant lookup); a stored mapping table (rejected: needs a cross-tenant read before the tenant is known); 503 when unconfigured (rejected, above).
+- ADR: ADR-0138 · Status: accepted
+
+### DL-1487 — Bank matching: Stripe payouts are exact-match candidates stored as journal_entry matches; references kept by migration 0104
+- Date: 2026-12-13 · By: claude · Task: T-0130 · Category: architecture
+- Decision: The T-0060 matcher gains candidate kind `stripe_payout` (amount = the payout entry's net debit on the bank's GL account, date = arrival date, references = payout id, bank trace id, statement descriptor). An auto match is recorded with `source_kind = 'journal_entry'`, `source_id = entry id` (allowed and guarded by 0056). Migration 0104 adds nullable `statement_descriptor` and `trace_id` to `app.stripe_payout`. Ambiguous payout candidates are not stored as suggestions.
+- Why: RQ-0241 Q5 — the bank_match CHECK already allows a journal-entry source; the suggestion CHECK does not allow a payout and cannot be widened (the runner refuses DROP CONSTRAINT, DL-0304).
+- Alternatives: a generic "STRIPE" reference (rejected: not exact, RQ-0108); a new suggestion table now (deferred to T-0403).
+- ADR: ADR-0138 · Status: accepted
+
+### DL-1488 — T-0130 scope: no new golden; payout failure after paid, catch-up sweep and payout suggestions carded
+- Date: 2026-12-13 · By: claude · Task: T-0130 · Category: scope
+- Decision: The webhook posts exactly GP-027 (Approved), so GP-061/GP-062 stay unused. T-0402: a catch-up sweep of paid payouts (List Payouts) and the reversal of a payout that fails after `paid` (needs its own golden). T-0403: stored suggestions for ambiguous or reference-less Stripe payout bank lines.
+- Why: RQ-0241 Q2/Q5/Q6; keep the card within its estimate.
+- Alternatives: build them here (rejected: a new journal shape needs research and a golden first).
+- ADR: none · Status: accepted
+
+### DL-1489 — T-0130 payout-reference migration renumbered 0104 → 0105 at merge
+- Date: 2026-12-14 · By: claude · Task: T-0130 · Category: process
+- Decision: T-0293 merged first with 0104_ar_adjustment_note; T-0130's 0104_payments_stripe_payout_references becomes 0105 so the sequence stays gapless and unique. Content unchanged. Historical mentions of "0104" in T-0130's run log and RQ-0241 describe the branch as written.
+- Why: forward-only gapless migrations; the lead renumbers at merge (round-26 brief).
+- Alternatives: none.
+- ADR: ADR-0138 · Status: accepted
+
+### DL-1510 — The shell's focus-on-navigate guard compares paths, so StrictMode's second effect run cannot steal first-load focus
+- Date: 2026-12-13 · By: claude · Task: T-0401 · Category: ui
+- Decision: The cause of the SS-PLAT-53 keyboard-path failure is in the product, not the test. `FocusOnNavigate` (apps/web/src/Shell.tsx) skipped first load with a `useRef(true)` "first run" flag, but `main.tsx` renders `<StrictMode>`, and React 19 runs every effect twice on mount in development (mount, cleanup, mount again through `reconnectPassiveEffects`). The ref survives the cleanup, so the second run found the flag already cleared and called `focus()` on `main h1`. Focus then sat on the Timeline heading, and the first Tab moved past the skip link (Chromium left `document.activeElement` on `<body>`). The guard now remembers the path focus was last settled for: it moves focus only when a resolved path changes from one known path to another, so running the effect again for the same path does nothing. The Playwright assertion and its setup are unchanged.
+- Why: a trace-style diagnostic (a focusin listener with stacks, added by an init script) showed the only focus move after load was `Shell.tsx` FocusOnNavigate, called from `commitHookPassiveMountEffects` ← `reconnectPassiveEffects`. Swapping `<StrictMode>` for a fragment in a local, uncommitted run left focus on `<body>` and the first Tab reached the skip link, which confirms the mechanism. React's guidance is that effects must survive being run again (react.dev "Synchronizing with Effects": how to handle the effect firing twice in development; StrictMode "fixing bugs found by re-running Effects"). Production builds do not run effects twice, but React can re-run them when it reconnects a subtree (Activity), and the dev server is what accountants' testers and the e2e suite use. The history on this branch is squashed (Shell.tsx, React 19.3.0 and the router pin all come from import commit 5f184950), so it is not known when the spec last passed. Waiting longer in the test would not help: the wrong focus is a steady state, not a race.
+- Alternatives: remove `<StrictMode>` (rejected: it hides this class of bug instead of fixing it); add a wait or click `body` before the Tab in the spec (rejected: that weakens the keyboard path SS-PLAT-53 proves); a module-level "has loaded" flag (rejected: it leaks across tests and remounts).
+- ADR: none · Status: accepted
+
+### DL-1526 — T-0414 M2: no future adjustment-note issue date; a note is held for a BAS from its issue date
+- Date: 2026-12-14 · By: claude · Task: T-0414 · Category: accounting
+- Decision: `issueAdjustmentNote` refuses an issue date later than today in the tenant's report time zone (`app.sod_report_timezone()`, the only company-level time zone; the API's settings and setup controllers use the same expression) with INVALID_ADJUSTMENT_NOTE, after the replay check and before a number is drawn. `prepareSingleSupplyBas` takes an optional `asAt` (YYYY-MM-DD, default today in that zone, returned) and counts a note as held only when `issue_date <= asAt`; an invalid `asAt` is INVALID_PERIOD. A test clock is not injected: the tests compute today and tomorrow with the same SQL, so no caller can pass a different "today".
+- Why: accounting review 1 of T-0293 (M2, m7): the note must be held when the return is given (ATO and F2022L01272 explanatory statement extracts, RQ-0243). A future-dated note cleared a past period's flag.
+- Alternatives: also require the row's `created_at` on or before `asAt` (rejected for now: the default issue date is the source date, so a backdated note made after lodgement still counts in a re-prepared past BAS; that and the lodgement date are carded as T-0419); a `today` command parameter like refunds (rejected: lets a caller bypass the check).
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1527 — T-0414 M3: SUPPLIER_ABN_REQUIRED
+- Date: 2026-12-14 · By: claude · Task: T-0414 · Category: accounting
+- Decision: issuing an adjustment note while `app.company.abn` is null is refused with the new code SUPPLIER_ABN_REQUIRED, before a number is drawn; nothing is written. A replay of a note already issued still returns it.
+- Why: Determination F2022L01272 s 4(1)(b) (extract) requires the supplier's identity including its ABN; the review's preferred option over a separate "invalid note" flag, because it stops the defect at the source.
+- Alternatives: issue and flag as invalid in BAS preparation (rejected: produces a document that does not meet s 4(1)(b) and burns a number).
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1528 — T-0414 M1: totals to add back or defer and a lodgement warning in single-supply BAS preparation
+- Date: 2026-12-14 · By: claude · Task: T-0414 · Category: accounting
+- Decision: `prepareSingleSupplyBas` returns `missingAdjustmentNotesTotal` (net, GST, GST-inclusive gross of the listed decreases; G1 is GST-inclusive in `basLabels`) and `lodgementWarnings` with one ADJUSTMENT_NOTES_NOT_HELD entry (count, as-at date, totals and a message telling the preparer to issue the notes before lodging or add the amounts back and claim them in the BAS for the period the note is held). The prepared labels and every posting are unchanged; whether the claim must move is T-0407's. No API route or UI screen displays single-supply BAS preparation today (searched `apps/`), so the warning lives in the preparation result; showing it on any future BAS screen or route is carded as T-0420.
+- Why: accounting review 1 of T-0293 (M1) — the flag was advisory with no amount; the preparer needs the figures to add back or defer.
+- Alternatives: subtract the flagged decreases from the labels (rejected: changes attribution, which needs T-0407 and a successor golden; never edit GP-044/045/057); build a BAS route and screen now (rejected: out of the card's scope, no BAS screen exists to warn on).
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1529 — T-0414 m2 tests live in a sibling file with two fixtures
+- Date: 2026-12-14 · By: claude · Task: T-0414 · Category: process
+- Decision: the m2 tests ($75.01 and $74.99, cash basis, a lock-date moved decrease, a future issue date, a missing ABN) go in `adjustment-notes-review.db.test.ts` with an accruals tenant (redirect lock policy, ABN held) and a cash-basis tenant (no ABN at first), not in `adjustment-notes.db.test.ts`.
+- Why: the existing file asserts exact counts of flags and notes for its fixture; adding sources there would mean changing those assertions. The cash basis needs its own company because BAS preparation refuses a basis change inside a period.
+- Alternatives: extend the existing fixture (rejected: rewrites asserted counts).
+- ADR: — · Status: accepted
+
+### DL-1521 — Postmark is authenticated from its headers and source before the inbound reader takes a slot or reads a byte (T-0416, M-2)
+- Date: 2026-12-14 · By: claude · Task: T-0416 · Category: security
+- Decision: `inboundWebhookBody` takes per-route `preauth` checks that run right after the route matches, before the media type, size, slot, per-client count and byte reservation and before a data listener is attached. Only Postmark has one (`postmarkPreauth`: source allow-list → 403 `forbidden_source`, then Basic → 401 `missing_credentials`/`bad_credentials`); refusals answer `Connection: close`. The controller repeats the checks. Mailgun, SendGrid and SES keep their order.
+- Why: security review 1 of T-0224 M-2: four strangers sending 26 MiB bodies could hold all shared slots; Postmark's credential needs no body (RQ-0242 F10).
+- Alternatives: a Postmark-only reader with its own slots (rejected: a second budget to tune and still reads the body first); a lower Postmark size cap (rejected: real bills are large, and the slot is still taken).
+- ADR: ADR-0139 (amendment 1) · Status: accepted
+
+### DL-1522 — The SNS topic access policy is an install requirement and a stated residual risk (T-0416, M-1)
+- Date: 2026-12-14 · By: claude · Task: T-0416 · Category: security
+- Decision: ADR-0139 rule 1, RQ-0242 F9 and `Docs/ops/install.md` require the topic policy to allow `sns:Publish` only to `ses.amazonaws.com` with `aws:SourceAccount` and `aws:SourceArn` = the receipt rule, with the default statement removed and an explicit `Deny` for every request without that `aws:SourceArn`; rule 7 lists the topic policy (and the account's administrators) as a trust root. No code check: LedgerForce cannot read the customer's topic policy; the optional object-metadata cross-check was not built (weak, per the review).
+- Why: SNS signs whatever an authorised publisher sends, and the default policy plus same-account IAM grants make that wider than SES (S13, S14).
+- Alternatives: verify the S3 object's writer through metadata (rejected: SES sets nothing an account principal cannot set too); call AWS to read the topic policy at start-up (rejected: needs `sns:GetTopicAttributes`, widening the least-privilege IAM user, and still trusts the account).
+- ADR: ADR-0139 (amendment 1) · Status: accepted
+
+### DL-1523 — SES low findings: receipt check before the S3 GET, S3 bytes in the shared budget, optional minimum SignatureVersion, certificate negative cache and new-URL limit, prefix on a / boundary (T-0416, L-1..L-5, I-1)
+- Date: 2026-12-14 · By: claude · Task: T-0416 · Category: security
+- Decision: L-1 `deliveredBefore` skips the S3 GET when every addressed company has a linked receipt; L-2 `inboundReserveOf(req)` lets the SES fetch reserve the declared length (or 2× per chunk) from the reader budget, no room → 503 `inbound_busy` (new reason; SNS retries); L-3 `LF_SES_INBOUND_MIN_SIGNATURE_VERSION` (empty/1/2, compose and env example; 2 refuses v1 before any fetch); L-4 failed certificate URLs answer their failure for 60 s and at most 10 uncached URLs are requested per rolling minute; L-5 a non-empty prefix must end in `/` (start-up error) and keys match on a `/` boundary; I-1 the ADR says 26 MiB like the code. I-2..I-5 stay optional (I-4 in T-0404).
+- Why: security review 1 of T-0224; each is cheap and closes a resource or misconfiguration gap (RQ-0242 F11).
+- Alternatives: default the minimum version to 2 (rejected: SNS topics default to version 1, so a fresh install would refuse every message); warn instead of refusing a prefix without `/` (rejected: a warning is easy to miss and the fix is one character).
+- ADR: ADR-0139 (amendment 1) · Status: accepted
+
+### DL-1524 — ADR-0139 accepted under the standing delegation (DL-0691)
+- Date: 2026-12-14 · By: claude · Task: T-0416 · Category: security
+- Decision: ADR-0139 (Postmark and SES inbound transports, optional compose secrets) moves from Proposed to Accepted with amendment 1. Evidence: the independent security review `.agent/evidence/T-0224/security-review-1.md` (PASS, no critical or high; DL-1520) and T-0416's closure of M-1, M-2, L-1..L-5 and I-1 (`.agent/evidence/T-0416/`: RED unit 14 failing and api-db 6 failing; GREEN unit 74/74, api-unit 103/103, api-db 87/87, db 20/20; mutation checks; manifest entries for SS-PLAT-382..385), research RQ-0242 (addendum F9–F11), decisions DL-1490..DL-1494 and DL-1521..DL-1523.
+- Why: DL-0691 delegates security ADRs to the building agent once a research record, a decision-log entry, tests and an independent security review exist; DL-1520 made acceptance wait for T-0416.
+- Alternatives: keep it Proposed until T-0416's cross-review (rejected: the review gate DL-0691 names is the security review, which passed; T-0416's cross-review still runs on its card, and a failure there would supersede this acceptance by amendment).
+- ADR: ADR-0139 · Status: accepted
+
+### DL-1525 — T-0416 security re-review fails on N-1; ADR-0139 acceptance conditional; no merge to main until T-0417
+- Date: 2026-12-14 · By: claude · Task: T-0416 · Category: security
+- Decision: Record the independent re-review: M-1, M-2, L-1, L-2, L-3, L-5 closed (raw-TCP bypass probes all refused), but the L-4 fix adds N-1 (a global certificate-fetch budget lets one client stop SES intake) and N-2 (transient failures cached 60 s). ADR-0139's acceptance (DL-1524) stays, conditional on T-0417; it came before T-0416's own review. The branch is not merged to main until T-0417 lands.
+- Why: DL-0691 requires an independent review before relying on a security decision; availability regression found.
+- Alternatives: Revert ADR-0139 to Proposed — rejected: N-1 is availability, the trust model is sound (reviewer's view).
+- ADR: ADR-0139 · Status: accepted
+
 ### DL-1513 — The PDF renderer relaunches Chromium after a disconnect (review M-1)
 - Date: 2026-12-14 · By: claude · Task: T-0408 · Category: security
 - Decision: `PdfRenderer` listens for the browser's `disconnected` event and drops the cached browser (only if it is still the cached one), and before each render replaces a cached browser whose `isConnected()` is false. RED: a real Chromium closed out of band made every later render fail with "Target page, context or browser has been closed"; now the next render relaunches.
@@ -7014,7 +7119,7 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 
 ### DL-1516 — Stored rendition sha256 is checked against its content (review I-3, migration 0106)
 - Date: 2026-12-14 · By: claude · Task: T-0408 · Category: security
-- Decision: Migration 0106 adds `document_rendition_sha256_matches_content CHECK (sha256 = encode(sha256(content), 'hex'))` NOT VALID and then VALIDATEs it. Numbered 0106 locally because 0105 is T-0130's in this round (lead's instruction); local db runs place T-0130's migration as an untracked 0105 so the gap-free runner accepts the sequence. The lead renumbers at merge.
+- Decision: Migration 0106 adds `document_rendition_sha256_matches_content CHECK (sha256 = encode(sha256(content), 'hex'))` NOT VALID and then VALIDATEs it. Numbered 0106 locally because 0105 is T-0130's in this round (lead's instruction); T-0130's 0105 has since been merged into the base, so the sequence 0104, 0105, 0106 runs gap-free.
 - Why: makes the stored hash self-verifying; forward-only and additive (the 0103 format CHECK stays). sha256(bytea) is built in since PostgreSQL 11, so it works on 16 and 17; no function is created.
 - Alternatives: application check only (rejected: the DB is the last line, as for size and content type); a trigger (rejected: a CHECK is simpler and needs no function).
 - ADR: ADR-0136 amendment 2 · Status: accepted

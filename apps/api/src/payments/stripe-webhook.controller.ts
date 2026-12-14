@@ -8,6 +8,8 @@
  * `refund_reversed`, then `refund_duplicate`); 503 `stripe_refund_not_postable` when the engine
  * refuses the reversal. 400 for a refused signature, timestamp or body; 503 when not configured or when
  * the company has no Stripe clearing account (Stripe retries); 200 otherwise, so Stripe stops.
+ * T-0130 (ADR-0138): `payout.paid` / `payout.reconciliation_completed` post the payout as GP-027
+ * in the configured company (outcome `payout_posted`, then `payout_duplicate`).
  */
 import {
   BadRequestException,
@@ -25,6 +27,7 @@ import {
   handleStripeWebhook,
   StripeWebhookError,
   WebhookSignatureError,
+  type StripePayoutWebhookConfig,
 } from '@ledgerforce/connector-stripe';
 import type { Database } from '@ledgerforce/db';
 import type { PostingOutbox } from '@ledgerforce/ledger';
@@ -38,6 +41,8 @@ import { DB, DOCUMENT_OUTBOX, POSTING_OUTBOX, STRIPE_WEBHOOK } from '../tokens.t
 export interface StripeWebhookOptions {
   readonly secrets: readonly string[];
   readonly mode: 'test' | 'live';
+  /** T-0130 (ADR-0138): the payout owner and the client listing payout balance transactions. */
+  readonly payouts?: StripePayoutWebhookConfig;
 }
 
 @Controller('webhooks')
@@ -67,6 +72,7 @@ export class StripeWebhookController {
       const out = await handleStripeWebhook(this.db, raw, signature, {
         secrets: this.config.secrets,
         mode: this.config.mode,
+        ...(this.config.payouts ? { payouts: this.config.payouts } : {}),
         outbox: this.documents,
         posting: { outbox: this.posting },
         request: {
