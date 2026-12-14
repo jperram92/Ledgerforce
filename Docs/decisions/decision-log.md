@@ -7088,3 +7088,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 delegates security ADRs to the building agent once a research record, a decision-log entry, tests and an independent security review exist; DL-1520 made acceptance wait for T-0416.
 - Alternatives: keep it Proposed until T-0416's cross-review (rejected: the review gate DL-0691 names is the security review, which passed; T-0416's cross-review still runs on its card, and a failure there would supersede this acceptance by amendment).
 - ADR: ADR-0139 · Status: accepted
+
+### DL-1525 — T-0416 security re-review fails on N-1; ADR-0139 acceptance conditional; no merge to main until T-0417
+- Date: 2026-12-14 · By: claude · Task: T-0416 · Category: security
+- Decision: Record the independent re-review: M-1, M-2, L-1, L-2, L-3, L-5 closed (raw-TCP bypass probes all refused), but the L-4 fix adds N-1 (a global certificate-fetch budget lets one client stop SES intake) and N-2 (transient failures cached 60 s). ADR-0139's acceptance (DL-1524) stays, conditional on T-0417; it came before T-0416's own review. The branch is not merged to main until T-0417 lands.
+- Why: DL-0691 requires an independent review before relying on a security decision; availability regression found.
+- Alternatives: Revert ADR-0139 to Proposed — rejected: N-1 is availability, the trust model is sound (reviewer's view).
+- ADR: ADR-0139 · Status: accepted
