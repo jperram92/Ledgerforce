@@ -6990,3 +6990,38 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 requires an independent review before a security ADR is accepted.
 - Alternatives: Accept now with follow-ups — rejected: M-2 is a cheap unauthenticated DoS on all inbox routes.
 - ADR: ADR-0139 · Status: accepted
+
+### DL-1485 — Stripe payouts: fetch the payout's balance transactions, post on payout.paid or payout.reconciliation_completed
+- Date: 2026-12-13 · By: claude · Task: T-0130 · Category: architecture
+- Decision: The connector lists a payout's balance transactions with `GET /v1/balance_transactions?payout=…&limit=100`, following `starting_after` while `has_more` (at most 100 pages), on the fetch client (ADR-0048). The webhook handles `payout.paid` and `payout.reconciliation_completed`; it posts GP-027 through `processStripePayout` only when the signed payout is `paid`, `reconciliation_status = completed` and `automatic`, otherwise answers 200 `ignored` with a reason. The fetch runs before the tenant transaction; the post runs under an advisory lock on the payout id; replays post nothing. Entry date = UTC date of `arrival_date`.
+- Why: RQ-0241 Q1/Q2/Q4 — Stripe documents the payout list as complete only after reconciliation and as available for automatic payouts only; whichever event comes second is a replay.
+- Alternatives: post on `payout.paid` alone (rejected: the list can be incomplete); re-fetch the payout object (not needed: the event is signed); post manual payouts (rejected: their transactions cannot be listed by payout).
+- ADR: ADR-0138 · Status: accepted
+
+### DL-1486 — The company that owns the deployment's Stripe payouts is configuration
+- Date: 2026-12-13 · By: claude · Task: T-0130 · Category: architecture
+- Decision: `LF_STRIPE_PAYOUT_TENANT_ID` + `LF_STRIPE_PAYOUT_COMPANY_ID` (UUIDs, both or neither) name the payout owner; the API builds the payout config only when they and `LF_STRIPE_SECRET_KEY` are set. Without it a payout event is answered 200 `ignored` (`payout_owner_not_configured`) with a warning log line.
+- Why: RQ-0241 Q3 — a payout carries no LedgerForce metadata and the deployment has one Stripe account; a 503 would make Stripe retry for days and disable the endpoint, which also carries card receipts.
+- Alternatives: look the tenant up from the payout's charges (rejected: extra calls, metadata not guaranteed on charges, cross-tenant lookup); a stored mapping table (rejected: needs a cross-tenant read before the tenant is known); 503 when unconfigured (rejected, above).
+- ADR: ADR-0138 · Status: accepted
+
+### DL-1487 — Bank matching: Stripe payouts are exact-match candidates stored as journal_entry matches; references kept by migration 0104
+- Date: 2026-12-13 · By: claude · Task: T-0130 · Category: architecture
+- Decision: The T-0060 matcher gains candidate kind `stripe_payout` (amount = the payout entry's net debit on the bank's GL account, date = arrival date, references = payout id, bank trace id, statement descriptor). An auto match is recorded with `source_kind = 'journal_entry'`, `source_id = entry id` (allowed and guarded by 0056). Migration 0104 adds nullable `statement_descriptor` and `trace_id` to `app.stripe_payout`. Ambiguous payout candidates are not stored as suggestions.
+- Why: RQ-0241 Q5 — the bank_match CHECK already allows a journal-entry source; the suggestion CHECK does not allow a payout and cannot be widened (the runner refuses DROP CONSTRAINT, DL-0304).
+- Alternatives: a generic "STRIPE" reference (rejected: not exact, RQ-0108); a new suggestion table now (deferred to T-0403).
+- ADR: ADR-0138 · Status: accepted
+
+### DL-1488 — T-0130 scope: no new golden; payout failure after paid, catch-up sweep and payout suggestions carded
+- Date: 2026-12-13 · By: claude · Task: T-0130 · Category: scope
+- Decision: The webhook posts exactly GP-027 (Approved), so GP-061/GP-062 stay unused. T-0402: a catch-up sweep of paid payouts (List Payouts) and the reversal of a payout that fails after `paid` (needs its own golden). T-0403: stored suggestions for ambiguous or reference-less Stripe payout bank lines.
+- Why: RQ-0241 Q2/Q5/Q6; keep the card within its estimate.
+- Alternatives: build them here (rejected: a new journal shape needs research and a golden first).
+- ADR: none · Status: accepted
+
+### DL-1489 — T-0130 payout-reference migration renumbered 0104 → 0105 at merge
+- Date: 2026-12-14 · By: claude · Task: T-0130 · Category: process
+- Decision: T-0293 merged first with 0104_ar_adjustment_note; T-0130's 0104_payments_stripe_payout_references becomes 0105 so the sequence stays gapless and unique. Content unchanged. Historical mentions of "0104" in T-0130's run log and RQ-0241 describe the branch as written.
+- Why: forward-only gapless migrations; the lead renumbers at merge (round-26 brief).
+- Alternatives: none.
+- ADR: ADR-0138 · Status: accepted

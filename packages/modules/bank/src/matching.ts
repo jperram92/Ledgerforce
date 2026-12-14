@@ -163,6 +163,19 @@ async function unmatchedCandidates(
        AND c.confirmed_on BETWEEN ${from}::date - ${MATCH_WINDOW_DAYS}::int AND ${to}::date + ${MATCH_WINDOW_DAYS}::int
        AND NOT EXISTS (SELECT 1 FROM app.bank_match m
                         WHERE m.tenant_id = c.tenant_id AND m.journal_entry_id = c.entry_id AND m.status = 'matched')
+    UNION ALL
+    -- T-0130 (RQ-0241, DL-1487): a posted Stripe payout whose GP-027 entry debits this bank's GL
+    -- account by the payout amount; references: payout id, bank trace id, statement descriptor.
+    SELECT 'stripe_payout', p.id::text, p.entry_id::text, p.amount::text,
+           to_char(p.arrival_date, 'YYYY-MM-DD'), ARRAY[p.stripe_payout_id, p.trace_id, p.statement_descriptor]
+      FROM app.stripe_payout p
+     WHERE p.company_id = ${bank.company_id}
+       AND p.arrival_date BETWEEN ${from}::date - ${MATCH_WINDOW_DAYS}::int AND ${to}::date + ${MATCH_WINDOW_DAYS}::int
+       AND EXISTS (SELECT 1 FROM app.journal_line l
+                    WHERE l.tenant_id = p.tenant_id AND l.entry_id = p.entry_id
+                      AND l.account_id = ${bank.gl_account_id} AND l.debit = p.amount)
+       AND NOT EXISTS (SELECT 1 FROM app.bank_match m
+                        WHERE m.tenant_id = p.tenant_id AND m.journal_entry_id = p.entry_id AND m.status = 'matched')
      ORDER BY 5, 2`.execute(trx);
   return r.rows.map((x) => ({
     kind: x.kind,
@@ -216,11 +229,13 @@ export async function runMatching(
   const plan = planMatches(lines, candidates, await activeRules(trx, bank));
 
   for (const a of plan.auto) {
+    // A Stripe payout is matched as its journal entry (0056 allows and guards that source).
+    const payout = a.candidate.kind === 'stripe_payout';
     await recordMatch(trx, bank, {
       lineId: a.lineId,
       entryId: a.candidate.entryId,
-      sourceKind: a.candidate.kind,
-      sourceId: a.candidate.id,
+      sourceKind: payout ? 'journal_entry' : a.candidate.kind,
+      sourceId: payout ? a.candidate.entryId : a.candidate.id,
       method: 'auto_exact',
       ruleId: null,
       by: opts.runBy ?? null,
@@ -228,6 +243,9 @@ export async function runMatching(
   }
   let suggested = 0;
   for (const s of plan.suggestions) {
+    // The suggestion CHECK (0056) has no Stripe payout source and cannot be widened (DL-0304):
+    // an ambiguous payout line stays unmatched for a person (T-0403).
+    if (s.kind === 'candidate' && s.candidate.kind === 'stripe_payout') continue;
     const r =
       s.kind === 'rule'
         ? await sql`
@@ -254,7 +272,7 @@ export async function runMatching(
 interface MatchFacts {
   lineId: string;
   entryId: string;
-  sourceKind: 'customer_receipt' | 'supplier_payment' | 'bank_transaction';
+  sourceKind: 'customer_receipt' | 'supplier_payment' | 'bank_transaction' | 'journal_entry';
   sourceId: string;
   method: 'auto_exact' | 'rule' | 'suggestion' | 'created';
   ruleId: string | null;

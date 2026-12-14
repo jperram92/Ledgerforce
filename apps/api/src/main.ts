@@ -2,7 +2,7 @@ import { StripeClient } from '@ledgerforce/connector-stripe';
 import { bossRequeue, enqueue, ledgerOutbox, runtimeBossOptions } from '@ledgerforce/outbox';
 import { PgBoss } from 'pg-boss';
 import { createApi } from './app.ts';
-import { apiOptionsFromEnv, inboundLimitsWarning } from './config.ts';
+import { apiOptionsFromEnv, inboundLimitsWarning, stripePayoutOwnerFromEnv } from './config.ts';
 
 /**
  * Entrypoint for `pnpm --filter @ledgerforce/api start` (after `build`) and the `api` image
@@ -23,8 +23,18 @@ if (inboundWarning) console.warn(`LedgerForce API: warning: ${inboundWarning}`);
 const boss = new PgBoss(runtimeBossOptions(options.databaseUrl));
 boss.on('error', (error: Error) => console.error(`pg-boss: ${error.message}`));
 await boss.start();
+// T-0130 (ADR-0138): payouts post when the owner and the Stripe key are both configured.
+const payoutOwner = stripePayoutOwnerFromEnv(process.env);
+const stripeWebhook =
+  options.stripeWebhook && payoutOwner && process.env['LF_STRIPE_SECRET_KEY']
+    ? {
+        ...options.stripeWebhook,
+        payouts: { ...payoutOwner, client: StripeClient.fromEnv(process.env) },
+      }
+    : options.stripeWebhook;
 const api = await createApi({
   ...options,
+  ...(stripeWebhook ? { stripeWebhook } : {}),
   syncRequeue: bossRequeue(boss),
   postingOutbox: ledgerOutbox(boss),
   // Stripe refunds sent on approval (T-0172, ADR-0083); without a key `method: stripe` is refused.

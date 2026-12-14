@@ -925,6 +925,9 @@ export interface StripePayoutTable {
   fee_gst: string;
   gst_evidence: Generated<'pending_tax_invoice'>;
   entry_id: string;
+  /** Migration 0104 (T-0130): bank-match references, nullable. */
+  statement_descriptor: ColumnType<string | null, string | null | undefined, never>;
+  trace_id: ColumnType<string | null, string | null | undefined, never>;
   created_at: Timestamp;
 }
 

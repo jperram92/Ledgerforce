@@ -1640,3 +1640,26 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-371 — Inbound provider keys as optional compose secrets
 - Phase: MVP · Layer: **unit** contract · Screenshot evidence: no · Task(s): T-0356 (DL-1493)
 - **Given** infra/compose/compose.yaml and the API configuration · **When** the stack is configured with no provider, then with Postmark's key file named in ledgerforce.env · **Then** every provider route is off and the stack starts; with the file named only the `api` mounts it and the Postmark route is configured
+| SS-PLAT-364 | A signed `payout.paid` for an automatic, reconciled AUD payout posts exactly GP-027 once in the configured company, from the payout's balance transactions listed from Stripe (recorded fixture); a redelivery and the later `payout.reconciliation_completed` post nothing and call Stripe no more (ADR-0138, DL-1485, DL-1486) | UC-03 | MVP | db-integration (contract) | no | packages/connectors/stripe/src/stripe-payout-webhook.contract.db.test.ts | T-0130 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0130/manifest.json](../../.agent/evidence/T-0130/manifest.json) | pending (T-0130 branch) |
+
+### SS-PLAT-364 — The payout webhook posts GP-027 once
+- Phase: MVP · Layer: **db-integration** contract · Screenshot evidence: no · Task(s): T-0130 (DL-1485, DL-1486)
+- **Given** Stripe settings for the company and the recorded payout fixture · **When** `payout.paid` is delivered, redelivered, then `payout.reconciliation_completed` arrives · **Then** one entry Dr bank 1,351.32 / Dr fees 21.53 (Stripe party) / Dr GST paid 2.15 / Cr Stripe clearing 1,375.00 dated the UTC arrival day, one stripe_payout row with the statement descriptor and trace id, one audit row, one Stripe request
+
+| SS-PLAT-365 | The bank statement line of a Stripe payout (amount + payout id or bank trace id) auto-matches the payout's GP-027 entry; a line two payouts could explain stays unmatched with nothing applied (DL-1487) | UC-08 | MVP | db-integration | no | packages/modules/bank/src/stripe-payout-match.db.test.ts | T-0130 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0130/manifest.json](../../.agent/evidence/T-0130/manifest.json) | pending (T-0130 branch) |
+
+### SS-PLAT-365 — A payout's bank line matches its entry
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0130 (DL-1487)
+- **Given** posted payouts of 1,351.32 (no references but its id), 490.00 (trace id) and two of 250.00 sharing a descriptor, and a statement with one line each · **When** matching runs · **Then** the first two lines are matched `auto_exact` to their payout entries (source `journal_entry`), the 250.00 line stays unmatched with no suggestion, and a re-run adds nothing
+
+| SS-PLAT-366 | A payout with more than 100 balance transactions is read over every page (`starting_after` while `has_more`) and its figures net to the payout; a malformed item or a non-payout id is refused (DL-1485) | UC-03 | MVP | unit (contract) | no | packages/connectors/stripe/src/payout-fetch.contract.test.ts | T-0130 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0130/manifest.json](../../.agent/evidence/T-0130/manifest.json) | pending (T-0130 branch) |
+
+### SS-PLAT-366 — Payout balance transactions are paged
+- Phase: MVP · Layer: **unit** contract · Screenshot evidence: no · Task(s): T-0130 (DL-1485)
+- **Given** the recorded fixture of a payout with 101 charges and its own payout transaction · **When** the client lists its balance transactions · **Then** two requests (the second with `starting_after=txn_…0100`) return 102 transactions; gross 1,010.00, fee 54.54, GST 5.05
+
+| SS-PLAT-367 | Payout events that must not post yet post nothing and call no API: reconciliation in progress, a manual payout, a payout not paid, a malformed payout, the other Stripe mode, or no configured payout owner (logged) (ADR-0138, DL-1486) | UC-03 | MVP | db-integration (contract) | no | packages/connectors/stripe/src/stripe-payout-webhook.contract.db.test.ts | T-0130 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0130/manifest.json](../../.agent/evidence/T-0130/manifest.json) | pending (T-0130 branch) |
+
+### SS-PLAT-367 — Payout events that must not post are ignored
+- Phase: MVP · Layer: **db-integration** contract · Screenshot evidence: no · Task(s): T-0130 (DL-1486)
+- **Given** signed payout events in each of those states · **When** delivered · **Then** each answers 200 `ignored` with its reason, no stripe_payout row exists and the Stripe stub received no request

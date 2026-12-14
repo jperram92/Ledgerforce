@@ -58,6 +58,10 @@ export interface StripePayoutFacts {
   readonly currency: string;
   /** YYYY-MM-DD: the date the payout arrives (the entry date). */
   readonly arrivalDate: string;
+  /** T-0130: what Stripe shows on the bank statement (bank-match reference), if set. */
+  readonly statementDescriptor?: string | null;
+  /** T-0130: the bank's trace / reference number (Stripe trace_id.value), if known. */
+  readonly traceId?: string | null;
 }
 
 const FEE_TYPES = new Set(['stripe_fee', 'application_fee', 'payment_method_passthrough_fee']);
@@ -67,6 +71,11 @@ const cents = (n: number) => {
   return new Decimal(n).div(100);
 };
 const two = (d: Decimal) => d.toFixed(2);
+/** A bank reference worth storing (1–100 characters after trimming), else null. */
+const ref = (s: string | null | undefined): string | null => {
+  const t = (s ?? '').trim();
+  return t.length >= 1 && t.length <= 100 ? t : null;
+};
 
 /** The GP-027 figures of a payout from its balance transactions (pure). */
 export function payoutFigures(
@@ -214,6 +223,8 @@ export async function processStripePayout(
       fee: fee.toFixed(4),
       fee_gst: feeGst.toFixed(4),
       entry_id: posted.entryId,
+      statement_descriptor: ref(payout.statementDescriptor),
+      trace_id: ref(payout.traceId),
     })
     .execute();
   return { entryId: posted.entryId, replayed: false };
