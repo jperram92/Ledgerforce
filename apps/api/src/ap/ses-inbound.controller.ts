@@ -38,6 +38,7 @@ import {
   inboundReserveOf,
   type InboundBodyLimits,
 } from '../security/inbound-body.ts';
+import { clientAddress } from '../security/rate-limit.ts';
 import { Public } from '../tenancy/public.decorator.ts';
 import { DB, SES_INBOUND } from '../tokens.ts';
 import { failureLine } from './mailgun-inbound.controller.ts';
@@ -109,6 +110,8 @@ export class SesInboundController {
           messageType: Array.isArray(type) ? type.join(',') : type,
           // The S3 object shares the reader's byte budget (T-0416 L-2).
           reserve: inboundReserveOf(req),
+          // The certificate fetch budget is per client address (T-0417 N-1).
+          clientAddress: clientAddress(req),
         },
         this.options,
       );

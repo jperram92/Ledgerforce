@@ -158,7 +158,14 @@ function certificateUrl(m: SnsMessage, topicArns: readonly string[]): string {
   return u.href;
 }
 
-export type SnsCertificateSource = (url: string) => Promise<X509Certificate>;
+/**
+ * Gets the certificate at a pinned URL. `client` is the request's client address (the rate
+ * limiter's key): new URLs are budgeted per client (T-0417).
+ */
+export type SnsCertificateSource = (
+  url: string,
+  context?: { readonly client?: string | undefined },
+) => Promise<X509Certificate>;
 
 export interface VerifySnsOptions {
   readonly topicArns: readonly string[];
@@ -169,6 +176,8 @@ export interface VerifySnsOptions {
    * refuses SHA-1 messages before any certificate is fetched; default 1 (SNS's default).
    */
   readonly minSignatureVersion?: 1 | 2 | undefined;
+  /** The client address of the request, for the certificate source's per-client budget. */
+  readonly client?: string | undefined;
 }
 
 /**
@@ -191,7 +200,7 @@ export async function verifySnsMessage(m: SnsMessage, o: VerifySnsOptions): Prom
     }
   }
   const now = o.nowSeconds ?? Math.floor(Date.now() / 1000);
-  const cert = await o.certificate(url);
+  const cert = await o.certificate(url, { client: o.client });
   const from = Date.parse(cert.validFrom) / 1000;
   const to = Date.parse(cert.validTo) / 1000;
   if (!(now >= from && now <= to) || cert.publicKey.asymmetricKeyType !== 'rsa') {
@@ -249,10 +258,20 @@ export interface SnsCertificateFetcherOptions {
   readonly timeoutMs?: number;
   /** URLs cached (oldest dropped first). */
   readonly maxEntries?: number;
-  /** How long a failed URL answers its failure without a new request (T-0416 L-4). */
+  /**
+   * How long a definitely failed URL (403/404, or a body that is not a certificate) answers its
+   * failure without a new request (T-0416 L-4, T-0417 N-2).
+   */
   readonly failureTtlMs?: number;
-  /** Distinct uncached URLs requested per rolling minute; beyond: upstream_unavailable. */
+  /** The same for a transient failure (network, timeout, other status): at most 5 s (N-2). */
+  readonly transientFailureTtlMs?: number;
+  /**
+   * Global backstop: distinct uncached URLs requested per rolling minute across all clients;
+   * beyond: upstream_unavailable (T-0417 N-1).
+   */
   readonly maxNewFetchesPerMinute?: number;
+  /** Distinct uncached URLs requested per rolling minute for one client address (T-0417 N-1). */
+  readonly maxNewFetchesPerClientPerMinute?: number;
   /** Clock in ms (tests). */
   readonly now?: () => number;
 }
@@ -261,24 +280,51 @@ const MAX_CERTIFICATE_BYTES = 64 * 1024;
 
 /** Failed certificate URLs remembered at most (oldest dropped first). */
 const MAX_FAILED_URLS = 64;
+/** Client addresses whose new-URL budget is tracked at most (oldest dropped first). */
+const MAX_TRACKED_CLIENTS = 1024;
+const MINUTE_MS = 60_000;
+
+/** A failure of one certificate fetch; `definite` when retrying the same URL cannot help. */
+class CertificateFetchFailure extends Error {
+  readonly reason: 'upstream_unavailable' | 'bad_signature';
+  readonly definite: boolean;
+  constructor(reason: 'upstream_unavailable' | 'bad_signature', definite: boolean) {
+    super(reason);
+    this.reason = reason;
+    this.definite = definite;
+  }
+}
+
+/** Drops timestamps older than a minute from the front of `times`. */
+const prune = (times: number[], t: number): void => {
+  while (times.length > 0 && (times[0] ?? 0) <= t - MINUTE_MS) times.shift();
+};
 
 /**
  * Fetches and caches SNS signing certificates (≤ 64 KiB, 10 s, AWS's validator limits, S5). Only
  * ever called with a URL `certificateUrl` pinned. Network failure / non-200 / oversize:
  * `upstream_unavailable` (SNS retries); not a certificate: `bad_signature`.
  *
- * T-0416 L-4: a failed URL answers its failure again for `failureTtlMs` (60 s) without a request,
- * and at most `maxNewFetchesPerMinute` (10) uncached URLs are requested per rolling minute, so
- * forged messages with made-up certificate names cannot make the API fetch without bound. SNS
- * rotates its certificate rarely (one new URL), so the limit never delays a real delivery for
- * long: a refused one answers 502 and SNS retries.
+ * T-0416 L-4 as corrected by T-0417 (security re-review N-1, N-2):
+ * - Uncached URLs are budgeted **per client address**: at most `maxNewFetchesPerClientPerMinute`
+ *   (2) per rolling minute, under a global backstop of `maxNewFetchesPerMinute` (30). One client
+ *   flooding forged certificate names spends only its own budget, so SNS — which posts from its
+ *   own addresses and needs one new URL per process start or certificate rotation — still gets
+ *   its certificate fetched. A cached certificate is always served, whatever the budgets say.
+ * - A definite failure (HTTP 403/404, or a body that is not a certificate) answers again for
+ *   `failureTtlMs` (60 s) without a request; a transient one (network error, timeout, any other
+ *   status) for `transientFailureTtlMs` (5 s), shorter than SNS's 20 s retry spacing, so a blip
+ *   never costs a delivery its retries.
+ * Over a budget: 502 `upstream_unavailable` without a request (SNS retries).
  */
 export function snsCertificateFetcher(o: SnsCertificateFetcherOptions = {}): SnsCertificateSource {
   const fetchFn = o.fetchFn ?? fetch;
   const timeoutMs = o.timeoutMs ?? 10_000;
   const maxEntries = o.maxEntries ?? 16;
   const failureTtlMs = o.failureTtlMs ?? 60_000;
-  const maxNew = o.maxNewFetchesPerMinute ?? 10;
+  const transientTtlMs = Math.min(o.transientFailureTtlMs ?? 5_000, 5_000);
+  const maxNew = o.maxNewFetchesPerMinute ?? 30;
+  const maxNewPerClient = o.maxNewFetchesPerClientPerMinute ?? 2;
   const now = o.now ?? Date.now;
   const cache = new Map<string, X509Certificate>();
   const failed = new Map<
@@ -286,33 +332,60 @@ export function snsCertificateFetcher(o: SnsCertificateFetcherOptions = {}): Sns
     { until: number; reason: 'upstream_unavailable' | 'bad_signature' }
   >();
   const recent: number[] = [];
-  const remember = (url: string, reason: 'upstream_unavailable' | 'bad_signature'): never => {
+  const perClient = new Map<string, number[]>();
+  const remember = (url: string, f: CertificateFetchFailure): never => {
     if (failed.size >= MAX_FAILED_URLS) {
       const oldest = failed.keys().next().value;
       if (oldest !== undefined) failed.delete(oldest);
     }
-    failed.set(url, { until: now() + failureTtlMs, reason });
-    throw new InboundWebhookError(reason);
+    failed.set(url, {
+      until: now() + (f.definite ? failureTtlMs : transientTtlMs),
+      reason: f.reason,
+    });
+    throw new InboundWebhookError(f.reason);
   };
-  return async (url) => {
+  /** Takes one new-URL request from the client's and the global budget, or refuses. */
+  const spend = (client: string | undefined, t: number): void => {
+    prune(recent, t);
+    let mine: number[] | undefined;
+    if (client !== undefined) {
+      mine = perClient.get(client);
+      if (mine) prune(mine, t);
+      if (mine && mine.length >= maxNewPerClient) {
+        throw new InboundWebhookError('upstream_unavailable');
+      }
+    }
+    if (recent.length >= maxNew) throw new InboundWebhookError('upstream_unavailable');
+    recent.push(t);
+    if (client !== undefined) {
+      if (!mine) {
+        if (perClient.size >= MAX_TRACKED_CLIENTS) {
+          for (const [k, v] of perClient) {
+            prune(v, t);
+            if (v.length === 0) perClient.delete(k);
+          }
+          if (perClient.size >= MAX_TRACKED_CLIENTS) {
+            const oldest = perClient.keys().next().value;
+            if (oldest !== undefined) perClient.delete(oldest);
+          }
+        }
+        mine = [];
+        perClient.set(client, mine);
+      }
+      mine.push(t);
+    }
+  };
+  return async (url, context) => {
     const hit = cache.get(url);
     if (hit) return hit;
     const miss = failed.get(url);
     if (miss && now() < miss.until) throw new InboundWebhookError(miss.reason);
     if (miss) failed.delete(url);
-    const t = now();
-    while (recent.length > 0 && (recent[0] ?? 0) <= t - 60_000) recent.shift();
-    if (recent.length >= maxNew) throw new InboundWebhookError('upstream_unavailable');
-    recent.push(t);
+    spend(context?.client, now());
     try {
       return await fetchCertificate(url);
     } catch (e) {
-      if (
-        e instanceof InboundWebhookError &&
-        (e.reason === 'upstream_unavailable' || e.reason === 'bad_signature')
-      ) {
-        return remember(url, e.reason);
-      }
+      if (e instanceof CertificateFetchFailure) return remember(url, e);
       throw e;
     }
   };
@@ -326,16 +399,22 @@ export function snsCertificateFetcher(o: SnsCertificateFetcherOptions = {}): Sns
       try {
         res = await fetchFn(url, { redirect: 'error', signal: controller.signal });
       } catch {
-        throw new InboundWebhookError('upstream_unavailable');
+        throw new CertificateFetchFailure('upstream_unavailable', false);
       }
       if (res.status !== 200) {
         await res.body?.cancel().catch(() => undefined);
-        throw new InboundWebhookError('upstream_unavailable');
+        // 403/404: no such certificate (S3-style answers for a made-up name); anything else may pass.
+        throw new CertificateFetchFailure(
+          'upstream_unavailable',
+          res.status === 403 || res.status === 404,
+        );
       }
       try {
         pem = (await readBounded(res, MAX_CERTIFICATE_BYTES)).toString('utf8');
-      } catch {
-        throw new InboundWebhookError('upstream_unavailable');
+      } catch (e) {
+        // Larger than any certificate is definite; a read that broke off is not.
+        const oversize = e instanceof InboundWebhookError && e.reason === 'message_refused';
+        throw new CertificateFetchFailure('upstream_unavailable', oversize);
       }
     } finally {
       clearTimeout(timer);
@@ -344,7 +423,7 @@ export function snsCertificateFetcher(o: SnsCertificateFetcherOptions = {}): Sns
     try {
       cert = new X509Certificate(pem);
     } catch {
-      throw new InboundWebhookError('bad_signature');
+      throw new CertificateFetchFailure('bad_signature', true);
     }
     if (cache.size >= maxEntries) {
       const oldest = cache.keys().next().value;
@@ -449,6 +528,8 @@ export async function receiveSesInbound(
     body: Buffer;
     messageType?: string | undefined;
     reserve?: ((bytes: number) => boolean) | undefined;
+    /** The client address (the rate limiter's key): the certificate budget is per client. */
+    clientAddress?: string | undefined;
   },
   opts: SesInboundOptions,
 ): Promise<SesOutcome> {
@@ -460,6 +541,7 @@ export async function receiveSesInbound(
     topicArns: opts.topicArns,
     certificate: opts.certificate,
     minSignatureVersion: opts.minSignatureVersion,
+    client: req.clientAddress,
     ...(opts.nowSeconds === undefined ? {} : { nowSeconds: opts.nowSeconds }),
   };
   await verifySnsMessage(m, verifyOpts);

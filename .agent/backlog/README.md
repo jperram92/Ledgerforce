@@ -16,10 +16,10 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | blocked | 7 |
 | done | 4 |
 | in_progress | 1 |
-| review | 148 |
-| todo | 41 |
+| review | 150 |
+| todo | 40 |
 | verifying | 77 |
-| **total** | **278** |
+| **total** | **279** |
 
 | Phase | Cards |
 |---|---:|
@@ -364,7 +364,7 @@ graph LR
 | [T-0420](T-0420.md) | Show the single-supply BAS lodgement warnings on the BAS preparation route and screen when they are built | MVP | todo | T-0414 | UC-04, UC-11 | 0 |
 | [T-0415](T-0415.md) | Mailgun inbound db test fails intermittently on timing under full-suite load | MVP | todo | — | — | 0 |
 | [T-0416](T-0416.md) | Inbound email hardening before ADR-0139 is accepted: SNS topic publish policy as a documented trust root, Postmark auth before the body is read, SES low findings | MVP | review | T-0224 | UC-02 | 1 |
-| [T-0417](T-0417.md) | SES certificate fetch budget per client so forged certificate names cannot stop SES intake; transient fetch failures not cached for 60 s | MVP | todo | T-0416 | UC-02 | 0 |
+| [T-0417](T-0417.md) | SES certificate fetch budget per client so forged certificate names cannot stop SES intake; transient fetch failures not cached for 60 s | MVP | review | T-0416 | UC-02 | 1 |
 | [T-0406](T-0406.md) | Documents: email delivery and stored PDF of credit notes and adjustment notes (ar.credit_note.posted, ar.adjustment_note.issued) | MVP | todo | T-0293, T-0393 | UC-11 | 0 |
 | [T-0407](T-0407.md) | Tax research: read GST Act s 29-20(3), 29-75, 29-80 and GSTR 2013/2 from primary text; decide whether the supplier's decrease must wait for an issued note | MVP | todo | T-0293 | UC-04, UC-11 | 0 |
 | [T-0400](T-0400.md) | Setup journey against the real stack: Playwright drives the web app on createApi and a migrated PostgreSQL (follow-up of T-0182, DL-1480) | MVP | todo | T-0182 | UC-SETUP | 0 |

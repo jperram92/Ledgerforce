@@ -1,0 +1,22 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a6de9bbeb2512b2ab
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42557
+ ✓ |api-db| apps/api/src/ap/ses-inbound.db.test.ts (16 tests) 1299ms
+ ✓ |api-db| apps/api/src/ap/sendgrid-inbound.db.test.ts (21 tests) 2955ms
+     ✓ SS-PLAT-241 a body not sent within the timeout answers 408; refusals close the connection  1506ms
+[31m[Nest] 14764  - [39m12/14/2026, 9:50:55 AM [31m  ERROR[39m [38;5;3m[MailgunInbound] [39m[31minbound webhook failed: DatabaseError P0001[39m
+ ✓ |api-db| apps/api/src/ap/bills-inbound-webhook.db.test.ts (22 tests) 3131ms
+     ✓ SS-PLAT-177 a body not sent within the timeout answers 408 and frees the slot  1512ms
+ ✓ |api-db| apps/api/src/security/inbound-limits-env.db.test.ts (3 tests) 2352ms
+     ✓ SS-PLAT-308 LF_INBOUND_MAX_PER_CLIENT=2: a second upload from one client across both routes is read; a third answers 503 [T-0235]  420ms
+     ✓ SS-PLAT-308 LF_INBOUND_FIRST_BYTE_TIMEOUT_MS=1000: no body byte answers 408 first_byte_timeout after about 1 s, not 3 s [T-0235]  1002ms
+ ✓ |api-db| apps/api/src/ap/postmark-inbound.db.test.ts (13 tests) 841ms
+
+ Test Files  5 passed (5)
+      Tests  75 passed (75)
+   Start at  09:50:48
+   Duration  7.85s (transform 4.30s, setup 0ms, import 9.10s, tests 10.58s, environment 0ms)
+
+JSON report written to /home/user/Ledgerforce/.claude/worktrees/agent-a6de9bbeb2512b2ab/.agent/evidence/T-0417/20261214-095048-tests-api-db.json
+record-tests: 18 scenario(s) → .agent/evidence/T-0417/20261214-095048-tests-api-db.json: SS-PLAT-167=passed, SS-PLAT-168=passed, SS-PLAT-169=passed, SS-PLAT-177=passed, SS-PLAT-178=passed, SS-PLAT-368=passed, SS-PLAT-382=passed, SS-PLAT-238=passed, SS-PLAT-239=passed, SS-PLAT-240=passed, SS-PLAT-241=passed, SS-PLAT-261=passed, SS-PLAT-269=passed, SS-PLAT-369=passed, SS-PLAT-383=passed, SS-PLAT-384=passed, SS-PLAT-390=passed, SS-PLAT-308=passed

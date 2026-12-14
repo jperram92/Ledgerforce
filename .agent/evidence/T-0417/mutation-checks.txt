@@ -1,0 +1,18 @@
+## mutation: packages/modules/ap/src/ses-inbound.ts: 'if (mine && mine.length >= maxNewPerClient) {' -> 'if (mine && mine.length >= maxNewPerClient * 1000) {'
+     × SS-PLAT-390 after 50 forged names from one address, the real certificate URL from SNS still verifies (cold cache) [T-0417] 5ms
+     × SS-PLAT-390 a client gets 2 new URLs per minute; after the minute it gets 2 more [T-0417] 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 26 passed (28)
+## mutation: packages/modules/ap/src/ses-inbound.ts: 'until: now() + (f.definite ? failureTtlMs : transientTtlMs),' -> 'until: now() + failureTtlMs,'
+     × SS-PLAT-391 a 5xx, a timeout-like network error or a non-certificate status other than 403/404 is retried after 5 s [T-0417] 7ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 27 passed (28)
+## mutation: packages/modules/ap/src/ses-inbound.ts: 'res.status === 403 || res.status === 404,' -> 'false,'
+     × SS-PLAT-384 a failed URL is not fetched again within the negative-cache period, then is retried [T-0416] 11ms
+     × SS-PLAT-391 403 and 404 are definite: remembered for 60 s like a body that is not a certificate [T-0417] 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 26 passed (28)
+## mutation: apps/api/src/ap/ses-inbound.controller.ts: 'clientAddress: clientAddress(req),' -> ''
+     × SS-PLAT-390 20 forged notifications from one client, then SNS delivers a real one from its own address: 200 created [T-0417] 70ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 15 passed (16)

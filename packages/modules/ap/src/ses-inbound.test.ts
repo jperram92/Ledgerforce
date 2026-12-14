@@ -462,3 +462,118 @@ describe('SS-PLAT-385 the S3 prefix matches on a / boundary [T-0416]', () => {
     expect(await reasonOf(() => sesReceipt(withKey('inbound/'), opts))).toBe('misconfigured_route');
   });
 });
+
+// T-0417 (T-0416 security re-review N-1, N-2): the new-URL budget is per client with a global
+// backstop, and only definite certificate failures are remembered for long.
+describe('SS-PLAT-390 forged certificate names from one client cannot stop real SES deliveries [T-0417]', () => {
+  const forged = (n: number) =>
+    SES_TEST_CERT_URL.replace(/[0-9a-f]{32}\.pem$/, `${n.toString(16).padStart(32, 'f')}.pem`);
+  const fetcher = (now: () => number, extra: Record<string, number> = {}) => {
+    const fetched: string[] = [];
+    const get = snsCertificateFetcher({
+      now,
+      ...extra,
+      fetchFn: (async (u: string | URL | Request) => {
+        fetched.push(String(u));
+        return String(u) === SES_TEST_CERT_URL
+          ? new Response(SIGNER.certificatePem, { status: 200 })
+          : new Response('x', { status: 404 });
+      }) as typeof fetch,
+    });
+    return { get, fetched };
+  };
+
+  it('SS-PLAT-390 after 50 forged names from one address, the real certificate URL from SNS still verifies (cold cache) [T-0417]', async () => {
+    const now = 3_000_000;
+    const { get, fetched } = fetcher(() => now);
+    for (let i = 0; i < 50; i++) {
+      expect(await reasonOf(get(forged(i), { client: '203.0.113.66' }))).toBe(
+        'upstream_unavailable',
+      );
+    }
+    // The flooding address got only its own small budget of outbound requests.
+    expect(fetched.length).toBeLessThanOrEqual(2);
+    const cert = await get(SES_TEST_CERT_URL, { client: '54.240.197.10' });
+    expect(cert.fingerprint256).toBe(CERT.fingerprint256);
+    // And the full verification path of a real notification passes during the flood.
+    const verified = await reasonOf(
+      verifySnsMessage(
+        parseSnsMessage(snsBody(snsNotification(SIGNER, message, { timestampSeconds: NOW }))),
+        {
+          topicArns: [SES_TEST_TOPIC],
+          certificate: get,
+          nowSeconds: NOW,
+          client: '54.240.197.11',
+        },
+      ),
+    );
+    expect(verified).toBe('accepted');
+  });
+
+  it('SS-PLAT-390 a client gets 2 new URLs per minute; after the minute it gets 2 more [T-0417]', async () => {
+    let now = 4_000_000;
+    const { get, fetched } = fetcher(() => now);
+    for (let i = 0; i < 5; i++) await reasonOf(get(forged(i), { client: 'a' }));
+    expect(fetched).toHaveLength(2);
+    now += 60_001;
+    for (let i = 5; i < 10; i++) await reasonOf(get(forged(i), { client: 'a' }));
+    expect(fetched).toHaveLength(4);
+  });
+
+  it('SS-PLAT-390 a global backstop still caps new URLs across many addresses; a cached certificate always serves [T-0417]', async () => {
+    const now = 5_000_000;
+    const { get, fetched } = fetcher(() => now, { maxNewFetchesPerMinute: 30 });
+    expect(await reasonOf(get(SES_TEST_CERT_URL, { client: 'sns' }))).toBe('accepted');
+    for (let i = 0; i < 40; i++)
+      await reasonOf(get(forged(i), { client: `198.51.100.${String(i)}` }));
+    expect(fetched).toHaveLength(30);
+    expect(await reasonOf(get(SES_TEST_CERT_URL, { client: 'sns' }))).toBe('accepted');
+    expect(fetched).toHaveLength(30);
+  });
+});
+
+describe('SS-PLAT-391 only definite certificate failures are remembered for 60 s; transient ones for at most 5 s [T-0417]', () => {
+  it('SS-PLAT-391 a 5xx, a timeout-like network error or a non-certificate status other than 403/404 is retried after 5 s [T-0417]', async () => {
+    for (const failure of [503, 500, 'network'] as const) {
+      let now = 6_000_000;
+      let calls = 0;
+      let up = false;
+      const get = snsCertificateFetcher({
+        now: () => now,
+        fetchFn: (async () => {
+          calls += 1;
+          if (up) return new Response(SIGNER.certificatePem, { status: 200 });
+          if (failure === 'network') throw new TypeError('fetch failed');
+          return new Response('x', { status: failure });
+        }) as typeof fetch,
+      });
+      expect(await reasonOf(get(SES_TEST_CERT_URL, { client: 'sns' })), String(failure)).toBe(
+        'upstream_unavailable',
+      );
+      up = true;
+      now += 5_001;
+      expect(await reasonOf(get(SES_TEST_CERT_URL, { client: 'sns' })), String(failure)).toBe(
+        'accepted',
+      );
+      expect(calls, String(failure)).toBe(2);
+    }
+  });
+
+  it('SS-PLAT-391 403 and 404 are definite: remembered for 60 s like a body that is not a certificate [T-0417]', async () => {
+    for (const status of [403, 404]) {
+      let now = 7_000_000;
+      let calls = 0;
+      const get = snsCertificateFetcher({
+        now: () => now,
+        fetchFn: (async () => {
+          calls += 1;
+          return new Response('x', { status });
+        }) as typeof fetch,
+      });
+      await reasonOf(get(SES_TEST_CERT_URL));
+      now += 30_000;
+      expect(await reasonOf(get(SES_TEST_CERT_URL))).toBe('upstream_unavailable');
+      expect(calls, String(status)).toBe(1);
+    }
+  });
+});

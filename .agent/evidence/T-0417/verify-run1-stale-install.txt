@@ -1,0 +1,125 @@
+LedgerForce verify — 2026-12-14T09:53:06Z — task T-0417
+GATE 1 typecheck: FAIL (pnpm typecheck)
+----- output (last 40 lines) -----
+----------------------------------
+GATE 1 lint: PASS (pnpm lint)
+GATE 1 format: PASS (pnpm format:check)
+GATE 2a unit-tests: PASS (pnpm test + node --test scripts/agent/test)
+GATE 2b db-tests: FAIL (pnpm test:db)
+----- output (last 40 lines) -----
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:4385) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:4940) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:5072) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:5284) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:5310) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:11264) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:12782) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:13089) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| packages/modules/bank/src/stripe-payout-match.db.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-match.db.test.ts [ packages/modules/bank/src/stripe-payout-match.db.test.ts ]
+Error: Cannot find package '@ledgerforce/connector-stripe' imported from /home/user/Ledgerforce/.claude/worktrees/agent-a6de9bbeb2512b2ab/packages/modules/bank/src/stripe-payout-match.db.test.ts
+ ❯ packages/modules/bank/src/stripe-payout-match.db.test.ts:13:1
+     11| import { readFileSync } from 'node:fs';
+     12| import { seedBillingCompany } from '@ledgerforce/ar/testing';
+     13| import {
+       | ^
+     14|   processStripePayout,
+     15|   setStripeSettings,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 248 passed (249)
+      Tests  2794 passed (2794)
+   Start at  09:55:14
+   Duration  327.78s (transform 17.06s, setup 0ms, import 205.67s, tests 729.53s, environment 18ms)
+
+[vitest-pool]: Timeout terminating forks worker for test files /home/user/Ledgerforce/.claude/worktrees/agent-a6de9bbeb2512b2ab/packages/db/src/pool.db.test.ts.
+----------------------------------
+GATE 2c coverage: FAIL (unit+db coverage run failed)
+----- output (last 40 lines) -----
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:21782) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:22101) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:22569) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:22796) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:23030) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:23383) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:23686) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:23878) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:23898) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-match.db.test.ts [ packages/modules/bank/src/stripe-payout-match.db.test.ts ]
+Error: Cannot find package '@ledgerforce/connector-stripe' imported from /home/user/Ledgerforce/.claude/worktrees/agent-a6de9bbeb2512b2ab/packages/modules/bank/src/stripe-payout-match.db.test.ts
+ ❯ packages/modules/bank/src/stripe-payout-match.db.test.ts:13:1
+     11| import { readFileSync } from 'node:fs';
+     12| import { seedBillingCompany } from '@ledgerforce/ar/testing';
+     13| import {
+       | ^
+     14|   processStripePayout,
+     15|   setStripeSettings,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 282 passed (283)
+      Tests  3410 passed (3410)
+   Start at  10:01:19
+   Duration  516.86s (transform 4.70s, setup 0ms, import 46.36s, tests 433.47s, environment 18ms)
+
+----------------------------------
+GATE 3 accounting-invariants: PASS (2 property test file(s) ran in gate 2a)
+GATE 4 golden-postings: PASS (2 golden test file(s) ran in gate 2a; Docs/accounting unchanged vs 1aa5cb4)
+GATE 5 cross-tenant-rls: FAIL (1 cross-tenant RLS test file(s); gate 2b failed)
+GATE 6 migrations-forward: FAIL (gate 2b failed; 1 new/changed .sql file(s); no DROP/RENAME/TRUNCATE/DISABLE TRIGGER)
+GATE 7 security: PASS (secrets scan clean; pnpm audit --prod clean; SAST skipped locally (no semgrep — runs in CI))
+GATE 8 cross-review: NOT YET AVAILABLE (no review report by a provider other than the builder (claude) in .agent/evidence/T-0417/review-*.md)
+GATE 9 e2e-evidence: PASS (pnpm test:e2e; 2 scenario(s) with passed evidence)
+GATE 10 no-shortcuts: PASS (469 test file(s) scanned; diff vs 1aa5cb4 clean)
+GATE 11 no-delete: PASS (vs merge-base 1aa5cb4, staged + working tree)
+GATE 12 memory: FAIL (T-0417: unticked step: - [ ] 3. verify.sh [phase: verify])
+
+=== SUMMARY ===
+ #   | gate                  | result
+ 1   | typecheck             | FAIL (pnpm typecheck)
+ 1   | lint                  | PASS (pnpm lint)
+ 1   | format                | PASS (pnpm format:check)
+ 2a  | unit-tests            | PASS (pnpm test + node --test scripts/agent/test)
+ 2b  | db-tests              | FAIL (pnpm test:db)
+ 2c  | coverage              | FAIL (unit+db coverage run failed)
+ 3   | accounting-invariants | PASS (2 property test file(s) ran in gate 2a)
+ 4   | golden-postings       | PASS (2 golden test file(s) ran in gate 2a; Docs/accounting unchanged vs 1aa5cb4)
+ 5   | cross-tenant-rls      | FAIL (1 cross-tenant RLS test file(s); gate 2b failed)
+ 6   | migrations-forward    | FAIL (gate 2b failed; 1 new/changed .sql file(s); no DROP/RENAME/TRUNCATE/DISABLE TRIGGER)
+ 7   | security              | PASS (secrets scan clean; pnpm audit --prod clean; SAST skipped locally (no semgrep — runs in CI))
+ 8   | cross-review          | PENDING (no review report by a provider other than the builder (claude) in .agent/evidence/T-0417/review-*.md)
+ 9   | e2e-evidence          | PASS (pnpm test:e2e; 2 scenario(s) with passed evidence)
+ 10  | no-shortcuts          | PASS (469 test file(s) scanned; diff vs 1aa5cb4 clean)
+ 11  | no-delete             | PASS (vs merge-base 1aa5cb4, staged + working tree)
+ 12  | memory                | FAIL (T-0417: unticked step: - [ ] 3. verify.sh [phase: verify])
+PASS: 9   FAIL: 6   PENDING: 1
+!!! 1 gate(s) PENDING — not yet verifiable. PENDING is NOT a pass: a task cannot be 'done' on a gate that applies to it and is pending. !!!
+VERIFY: FAIL

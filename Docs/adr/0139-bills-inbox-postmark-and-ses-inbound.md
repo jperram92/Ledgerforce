@@ -28,6 +28,12 @@ and source before the reader takes a slot or reads a byte (rule 3); L-1..L-5 and
 text (rule 4). Evidence: `.agent/evidence/T-0416/` (RED and GREEN runs, test reports in
 `manifest.json`, mutation checks). Cross-provider review of T-0416 follows on its card.
 
+The independent re-review of T-0416 (`.agent/evidence/T-0416/security-review-1.md`, FAIL on one
+item) found that amendment 1's L-4 budget was global, so one client could stop SES intake (N-1),
+and that transient certificate failures were cached for 60 s (N-2). The acceptance stayed,
+conditional on the fix (DL-1525). T-0417 corrects rule 4 and amendment 1's L-4 row (DL-1511,
+DL-1512; evidence `.agent/evidence/T-0417/`), which meets that condition.
+
 ## Context and problem statement
 
 UC-05 on the hosted SaaS and on self-hosted installs that already use Postmark or AWS: supplier
@@ -142,9 +148,14 @@ SMTP); (c) **file secrets whose path defaults to a tracked empty file `secrets/n
    `LF_SES_INBOUND_MIN_SIGNATURE_VERSION=2`), `SigningCertURL` exactly
    `https://sns.<topic region>.amazonaws.com/SimpleNotificationService-<hex>.pem`, signable values
    free of CR/LF (401 `bad_signature`) → certificate fetched (≤ 64 KiB, 10 s, bounded cache;
-   network failure 502 `upstream_unavailable`; a failed URL answers its failure again for 60 s
-   without a request, and at most 10 uncached URLs are requested per rolling minute, beyond that
-   502 — amendment 1, L-4), currently valid, RSA → RSA-SHA1/SHA256 over the
+   network failure 502 `upstream_unavailable`; uncached URLs are budgeted per client address —
+   at most 2 per rolling minute per address under a global backstop of 30 — and a cached
+   certificate is always served, so one client flooding forged certificate names spends only its
+   own budget and SNS's real certificate is still fetched; a definitely failed URL (HTTP 403/404,
+   or a body that is not a certificate) answers its failure again for 60 s without a request, a
+   transient failure (network, timeout, any other status) for at most 5 s, shorter than SNS's
+   20 s retry spacing; over a budget 502 without a request — amendment 1, L-4, as corrected by
+   T-0417), currently valid, RSA → RSA-SHA1/SHA256 over the
    RQ-0242 F4 string to sign (401 `bad_signature`) → `Timestamp` at most 3,900 s old and at most
    300 s ahead (401 `stale_timestamp`) → by type:
    - SubscriptionConfirmation: `SubscribeURL` must be the ConfirmSubscription URL of the same
@@ -226,7 +237,7 @@ medium, five low and five info items. T-0416 closes these (DL-1521..DL-1523, RQ-
 | L-1 | A fully delivered SES notification answers `duplicate` without an S3 GET | rule 4; `deliveredBefore` |
 | L-2 | S3 bytes reserved from the shared byte budget; no room 503 `inbound_busy` | rules 4, 6; `inboundReserveOf`, `s3ObjectFetcher` |
 | L-3 | `LF_SES_INBOUND_MIN_SIGNATURE_VERSION=2` refuses SignatureVersion 1 | rules 1, 4, 7; compose, env example |
-| L-4 | Failed certificate URLs remembered 60 s; at most 10 new URLs per minute | rule 4; `snsCertificateFetcher` |
+| L-4 | New certificate URLs budgeted per client address (2 per minute) under a global backstop (30); cached certificates always served; definite failures (403/404, not a certificate) remembered 60 s, transient ones at most 5 s. *Corrected by T-0417 (re-review N-1, N-2; DL-1511, DL-1512): the first version had one global budget of 10 per minute, which one client could exhaust, and cached every failure for 60 s.* | rule 4; `snsCertificateFetcher` |
 | L-5 | Prefix must end in `/`; keys matched on a `/` boundary | rules 1, 4; config, `sesReceipt` |
 | Info I-1 | 25 MiB in rule 4 corrected to the code's 26 MiB (`INBOUND_BODY_LIMIT`) | rule 4 |
 
@@ -255,4 +266,5 @@ stay as optional hardening: I-4 is T-0404's scope; the others change no trust de
 ## Links
 
 RQ-0242, RQ-0177, RQ-0181, ADR-0099 (+ addendum), ADR-0126, ADR-0054, DL-0691, DL-1490..DL-1494,
-DL-1520..DL-1524, T-0224, T-0356, T-0404, T-0405, T-0416, design §6, UC-05.
+DL-1520..DL-1525, DL-1511, DL-1512, T-0224, T-0356, T-0404, T-0405, T-0416, T-0417, design §6,
+UC-05.

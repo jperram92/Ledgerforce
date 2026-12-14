@@ -7130,3 +7130,17 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: with HOME=/tmp and an exec tmpfs, a file-write primitive in /tmp would become code execution on the next render (security review L-1). A static denylist works in tests run as root, where an `access(W_OK)` check would refuse every path.
 - Alternatives: `PLAYWRIGHT_BROWSERS_PATH=0` (rejected: resolves inside node_modules, a path that a future image layout might make writable); checking writability at start with `fs.access` (rejected: meaningless as root, racy).
 - ADR: ADR-0136 amendment 2 · Status: accepted
+
+### DL-1511 — SES certificate fetches budgeted per client address with a global backstop (T-0417, re-review N-1)
+- Date: 2026-12-14 · By: claude · Task: T-0417 · Category: security
+- Decision: `snsCertificateFetcher` budgets uncached certificate URLs per client address (the rate limiter's key, passed from the SES controller through `receiveSesInbound` and `verifySnsMessage`): 2 per rolling minute per address, under a global backstop of 30; per-address tracking is bounded (1,024, oldest dropped); a cached certificate is always served. ADR-0139 rule 4 and amendment 1's L-4 row are corrected. Not built: persisting the last good certificate URL across restarts (needs storage and still trusts a URL a forger can name) and an SNS source-range allow-list (operators can apply it at the proxy; AWS ranges change).
+- Why: the independent re-review of T-0416 (`.agent/evidence/T-0416/security-review-1.md`, N-1) showed that one client could spend the global budget of 10 and stop SES intake after any restart or rotation; SNS needs one new URL and posts from its own addresses (RQ-0242 F12).
+- Alternatives: raise the global budget only (rejected: still one shared lever); drop the budget (rejected: reopens L-4's unbounded outbound fetches).
+- ADR: ADR-0139 (amendment 1, L-4 corrected) · Status: accepted
+
+### DL-1512 — Only definite certificate failures are remembered for 60 s; transient ones for at most 5 s (T-0417, re-review N-2)
+- Date: 2026-12-14 · By: claude · Task: T-0417 · Category: security
+- Decision: a certificate fetch that answers 403/404, is larger than any certificate or is not a certificate is remembered for 60 s; a network error, timeout, any other status or a broken read for at most 5 s (`transientFailureTtlMs`, capped at 5 s). RQ-0242 cites the AWS IAM condition-operators page (S16) for the explicit `Deny`'s missing-key rule in place of the recalled S14; T-0405 gains AC-6 (SES setup notification under the `Deny`) and AC-7 (optional `sns:Subscribe` restriction). These close the condition DL-1525 put on ADR-0139's acceptance (DL-1524) once T-0417 passes its review.
+- Why: re-review N-2: a 60 s cache of a blip spans SNS's default retries (3 × 20 s) and can lose a delivery; I-a, I-b, I-d.
+- Alternatives: no negative cache for transient failures (rejected: a dead certificate host would be hit on every forged request within the per-client budget; 5 s keeps that bounded).
+- ADR: ADR-0139 · Status: accepted

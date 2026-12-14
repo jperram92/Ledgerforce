@@ -45,6 +45,7 @@ let limited: Api;
 let unconfigured: Api;
 let tight: Api;
 let v2only: Api;
+let behindProxy: Api;
 let companyB = '';
 let addrA = '';
 let addrB = '';
@@ -91,11 +92,12 @@ const variant = (tag: string): Buffer =>
 async function post(
   target: Api,
   body: Buffer,
-  o: { type?: string; contentType?: string } = {},
+  o: { type?: string; contentType?: string; forwardedFor?: string } = {},
 ): Promise<{ status: number; json: Record<string, unknown>; text: string }> {
   const headers: Record<string, string> = {
     'content-type': o.contentType ?? 'text/plain; charset=UTF-8',
   };
+  if (o.forwardedFor) headers['x-forwarded-for'] = o.forwardedFor;
   if (o.type) headers['x-amz-sns-message-type'] = o.type;
   const res = await fetch(`${target.url}${PATH}`, {
     method: 'POST',
@@ -173,6 +175,13 @@ beforeAll(async () => {
     databaseUrl: f.tdb.url('lf_app'),
     sesInbound: { ...sesInbound, limits: { maxBufferedBytes: 4 * 1024 * 1024 } },
   });
+  // T-0417: behind one trusted proxy, so the test can post from several client addresses; its
+  // certificate cache starts cold.
+  behindProxy = await createApi({
+    databaseUrl: f.tdb.url('lf_app'),
+    sesInbound,
+    security: { trustProxyHops: 1 },
+  });
   v2only = await createApi({
     databaseUrl: f.tdb.url('lf_app'),
     sesInbound: { ...sesInbound, minSignatureVersion: 2 },
@@ -180,7 +189,7 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
-  for (const a of [api, limited, unconfigured, tight, v2only] as (Api | undefined)[])
+  for (const a of [api, limited, unconfigured, tight, v2only, behindProxy] as (Api | undefined)[])
     await a?.close();
   await (f as LedgerFixture | undefined)?.close();
 });
@@ -407,5 +416,34 @@ describe('SS-PLAT-384 with LF_SES_INBOUND_MIN_SIGNATURE_VERSION=2 a SHA-1 notifi
     expect(aws.requests).toEqual([]);
     const v2 = await post(v2only, notify([addrA], key, { version: '2' }));
     expect([v2.status, v2.json]).toEqual([200, { received: true, outcome: 'created' }]);
+  });
+});
+
+// T-0417 (T-0416 security re-review N-1): the certificate budget is per client address.
+describe('SS-PLAT-390 a flood of forged certificate names from one address does not stop SES intake [T-0417]', () => {
+  it('SS-PLAT-390 20 forged notifications from one client, then SNS delivers a real one from its own address: 200 created [T-0417]', async () => {
+    const forgedCertUrl = (i: number) =>
+      SES_TEST_CERT_URL.replace(/[0-9a-f]{32}\.pem$/, `${i.toString(16).padStart(32, 'e')}.pem`);
+    aws.requests.length = 0;
+    for (let i = 0; i < 20; i++) {
+      const forged = snsBody(
+        snsNotification(
+          FORGER,
+          sesReceivedMessage({
+            recipients: [addrA],
+            objectKey: `${SES_TEST_PREFIX}forged-${String(i)}`,
+          }),
+          { certUrl: forgedCertUrl(i) },
+        ),
+      );
+      const res = await post(behindProxy, forged, { forwardedFor: '203.0.113.66' });
+      expect(res.status).toBe(502);
+    }
+    // The flooding address caused at most its own small budget of outbound requests.
+    expect(aws.requests.length).toBeLessThanOrEqual(2);
+    const real = await post(behindProxy, notify([addrA], stored_object(variant('ses-n1'))), {
+      forwardedFor: '54.240.197.10',
+    });
+    expect([real.status, real.json]).toEqual([200, { received: true, outcome: 'created' }]);
   });
 });
