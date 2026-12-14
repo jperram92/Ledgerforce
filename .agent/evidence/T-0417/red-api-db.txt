@@ -1,0 +1,27 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a6de9bbeb2512b2ab
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36507
+ ❯ |api-db| apps/api/src/ap/ses-inbound.db.test.ts (16 tests | 1 failed) 1060ms
+     × SS-PLAT-390 20 forged notifications from one client, then SNS delivers a real one from its own address: 200 created [T-0417] 52ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ap/ses-inbound.db.test.ts > SS-PLAT-390 a flood of forged certificate names from one address does not stop SES intake [T-0417] > SS-PLAT-390 20 forged notifications from one client, then SNS delivers a real one from its own address: 200 created [T-0417]
+AssertionError: expected 10 to be less than or equal to 2
+ ❯ apps/api/src/ap/ses-inbound.db.test.ts:443:33
+    441|     }
+    442|     // The flooding address caused at most its own small budget of out…
+    443|     expect(aws.requests.length).toBeLessThanOrEqual(2);
+       |                                 ^
+    444|     const real = await post(behindProxy, notify([addrA], stored_object…
+    445|       forwardedFor: '54.240.197.10',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 15 passed (16)
+   Start at  09:49:15
+   Duration  4.20s (transform 1.50s, setup 0ms, import 2.42s, tests 1.06s, environment 0ms)
+

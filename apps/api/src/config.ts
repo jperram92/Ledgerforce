@@ -22,8 +22,13 @@ import {
   INBOUND_BODY_LIMIT,
   allowPrivateMailHostsFromEnv,
   mailboxOAuthConfigFromEnv,
+  postmarkAllowList,
+  postmarkCredentials,
   sendgridPublicKey,
+  snsTopicRegion,
 } from '@ledgerforce/ap';
+import type { PostmarkInboundConfig } from './ap/postmark-inbound.controller.ts';
+import type { SesInboundConfig } from './ap/ses-inbound.controller.ts';
 import type { MailboxOAuthOptions } from './ap/bills-mailbox-oauth.controller.ts';
 import type { ApiOptions } from './app.ts';
 import { DEFAULT_INBOUND_BODY_LIMITS, type InboundBodyLimits } from './security/inbound-body.ts';
@@ -107,12 +112,20 @@ export function apiOptionsFromEnv(
   }
   const webhook = stripeWebhook(env, readFile);
   if (webhook) opts.stripeWebhook = webhook;
-  const inbound = mailgunInbound(env, readFile);
-  const sendgrid = sendgridInbound(env, readFile);
-  // One limits object for both providers: they share one reader (T-0300, DL-1164, T-0235).
-  const limits = inboundLimits(env, inbound !== undefined || sendgrid !== undefined);
+  const secrets = inboundSecrets(env, readFile);
+  const inbound = mailgunInbound(env, secrets);
+  const sendgrid = sendgridInbound(env, secrets);
+  const postmark = postmarkInbound(env, secrets);
+  const ses = sesInbound(env, secrets);
+  // One limits object for every provider: they share one reader (T-0300, DL-1164, T-0235, T-0224).
+  const limits = inboundLimits(
+    env,
+    inbound !== undefined || sendgrid !== undefined || postmark !== undefined || ses !== undefined,
+  );
   if (inbound) opts.mailgunInbound = limits ? { ...inbound, limits } : inbound;
   if (sendgrid) opts.sendgridInbound = limits ? { ...sendgrid, limits } : sendgrid;
+  if (postmark) opts.postmarkInbound = limits ? { ...postmark, limits } : postmark;
+  if (ses) opts.sesInbound = limits ? { ...ses, limits } : ses;
   const mailbox = mailboxOAuth(env, readFile);
   if (mailbox) opts.mailboxOAuth = mailbox;
   opts.billsMailbox = { allowPrivateHosts: allowPrivateMailHosts(env) };
@@ -159,10 +172,10 @@ function mailboxOAuth(env: Env, readFile: ReadFile): MailboxOAuthOptions | undef
  */
 function mailgunInbound(
   env: Env,
-  readFile: ReadFile,
+  secrets: InboundSecrets,
 ): { signingKeys: string[]; inboundDomain: string } | undefined {
-  const raw = readSecret(env, 'LF_MAILGUN_SIGNING_KEY', readFile)?.trim() ?? '';
-  const domain = inboundDomain(env, raw !== '', 'LF_MAILGUN_SIGNING_KEY');
+  const raw = secrets.LF_MAILGUN_SIGNING_KEY;
+  const domain = inboundDomain(env, secrets, 'LF_MAILGUN_SIGNING_KEY');
   if (raw === '') return undefined;
   const signingKeys = raw.split(',').map((k) => k.trim());
   if (signingKeys.some((k) => !/^\S+$/.test(k))) {
@@ -171,21 +184,58 @@ function mailgunInbound(
   return { signingKeys, inboundDomain: domain };
 }
 
+/** The inbound provider secrets (T-0224, T-0356): each may be given directly or as `_FILE`. */
+const INBOUND_SECRETS = [
+  'LF_MAILGUN_SIGNING_KEY',
+  'LF_SENDGRID_INBOUND_PUBLIC_KEY',
+  'LF_POSTMARK_INBOUND_CREDENTIALS',
+  'LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY',
+] as const;
+type InboundSecrets = Record<(typeof INBOUND_SECRETS)[number], string>;
+
+/**
+ * Reads every inbound provider secret, trimmed; '' when unset. Unlike other secrets, an empty
+ * `_FILE` means "not configured" (ADR-0139 rule 8): compose mounts the tracked empty
+ * `secrets/none` for each provider the operator did not enable. A `_FILE` that cannot be read, or
+ * both forms at once, is still a start-up error.
+ */
+function inboundSecrets(env: Env, readFile: ReadFile): InboundSecrets {
+  const out = {} as InboundSecrets;
+  for (const name of INBOUND_SECRETS) {
+    const file = env[`${name}_FILE`];
+    if (file !== undefined && file.trim() === '' && env[name] === undefined) {
+      out[name] = '';
+      continue;
+    }
+    if (file !== undefined && env[name] === undefined) {
+      let value: string;
+      try {
+        value = readFile(file);
+      } catch {
+        throw new ConfigError(`${name}_FILE names a file that cannot be read`);
+      }
+      out[name] = value.trim();
+      continue;
+    }
+    out[name] = (readSecret(env, name, readFile) ?? '').trim();
+  }
+  return out;
+}
+
 /**
  * LF_INBOUND_EMAIL_DOMAIN, shared by the inbound providers (DL-1164): required when a provider key
- * is set; set alone (no Mailgun signing key and no SendGrid public key) it is a startup error.
+ * is set; set while every provider secret is empty it is a startup error (decided on the values,
+ * T-0356, so an empty compose secret file counts as unset).
  */
-function inboundDomain(env: Env, keySet: boolean, keyName: string): string {
+function inboundDomain(env: Env, secrets: InboundSecrets, keyName: keyof InboundSecrets): string {
   const domain = (env['LF_INBOUND_EMAIL_DOMAIN'] ?? '').trim().toLowerCase();
-  const anyKey =
-    readSecretName(env, 'LF_MAILGUN_SIGNING_KEY') ||
-    readSecretName(env, 'LF_SENDGRID_INBOUND_PUBLIC_KEY');
+  const anyKey = INBOUND_SECRETS.some((n) => secrets[n] !== '');
   if (domain !== '' && !anyKey) {
     throw new ConfigError(
-      'LF_MAILGUN_SIGNING_KEY or LF_SENDGRID_INBOUND_PUBLIC_KEY is required with LF_INBOUND_EMAIL_DOMAIN',
+      'LF_MAILGUN_SIGNING_KEY, LF_SENDGRID_INBOUND_PUBLIC_KEY, LF_POSTMARK_INBOUND_CREDENTIALS or LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY is required with LF_INBOUND_EMAIL_DOMAIN',
     );
   }
-  if (!keySet) return domain;
+  if (secrets[keyName] === '') return domain;
   if (domain === '') throw new ConfigError(`LF_INBOUND_EMAIL_DOMAIN is required with ${keyName}`);
   if (
     !/^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/.test(
@@ -282,7 +332,7 @@ function inboundLimits(
     if (raw === '') continue;
     if (!providerConfigured) {
       throw new ConfigError(
-        `${v.name} is set but no bills-inbox webhook is configured (LF_MAILGUN_SIGNING_KEY or LF_SENDGRID_INBOUND_PUBLIC_KEY)`,
+        `${v.name} is set but no bills-inbox webhook is configured (LF_MAILGUN_SIGNING_KEY, LF_SENDGRID_INBOUND_PUBLIC_KEY, LF_POSTMARK_INBOUND_CREDENTIALS or LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY)`,
       );
     }
     // The rate floor is switched off only by the explicit word, never by a stray 0.
@@ -324,7 +374,11 @@ function inboundLimits(
  * hold. Accepted on purpose (an operator may need them), but never silently. Undefined when none.
  */
 export function inboundLimitsWarning(opts: ApiRuntimeOptions): string | undefined {
-  const limits = opts.mailgunInbound?.limits ?? opts.sendgridInbound?.limits;
+  const limits =
+    opts.mailgunInbound?.limits ??
+    opts.sendgridInbound?.limits ??
+    opts.postmarkInbound?.limits ??
+    opts.sesInbound?.limits;
   if (!limits) return undefined;
   const weaker: string[] = [];
   for (const v of INBOUND_LIMIT_VARS) {
@@ -340,10 +394,6 @@ export function inboundLimitsWarning(opts: ApiRuntimeOptions): string | undefine
     : `bills-inbox upload limits are weaker than the defaults: ${weaker.join(', ')}`;
 }
 
-/** Whether NAME or NAME_FILE is set to a non-empty value (the value itself is not read here). */
-const readSecretName = (env: Env, name: string): boolean =>
-  (env[name] ?? '').trim() !== '' || (env[`${name}_FILE`] ?? '').trim() !== '';
-
 /**
  * SendGrid Inbound Parse (ADR-0126): LF_SENDGRID_INBOUND_PUBLIC_KEY[_FILE] — the Parse security
  * policy's public key(s), base64 SPKI DER or PEM, comma-separated during a roll; each must be an
@@ -351,10 +401,10 @@ const readSecretName = (env: Env, name: string): boolean =>
  */
 function sendgridInbound(
   env: Env,
-  readFile: ReadFile,
+  secrets: InboundSecrets,
 ): { publicKeys: string[]; inboundDomain: string } | undefined {
-  const raw = readSecret(env, 'LF_SENDGRID_INBOUND_PUBLIC_KEY', readFile)?.trim() ?? '';
-  const domain = inboundDomain(env, raw !== '', 'LF_SENDGRID_INBOUND_PUBLIC_KEY');
+  const raw = secrets.LF_SENDGRID_INBOUND_PUBLIC_KEY;
+  const domain = inboundDomain(env, secrets, 'LF_SENDGRID_INBOUND_PUBLIC_KEY');
   if (raw === '') return undefined;
   const publicKeys = raw.split(',').map((k) => k.trim());
   for (const k of publicKeys) {
@@ -367,6 +417,152 @@ function sendgridInbound(
     }
   }
   return { publicKeys, inboundDomain: domain };
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * T-0130 (ADR-0138, DL-1486): the tenant and company that own this deployment's Stripe payouts,
+ * LF_STRIPE_PAYOUT_TENANT_ID and LF_STRIPE_PAYOUT_COMPANY_ID (UUIDs, both or neither). Unset:
+ * payout events are answered `ignored` and logged.
+ */
+export function stripePayoutOwnerFromEnv(
+  env: Readonly<Record<string, string | undefined>>,
+): { tenantId: string; companyId: string } | undefined {
+  const tenantId = env['LF_STRIPE_PAYOUT_TENANT_ID'] ?? '';
+  const companyId = env['LF_STRIPE_PAYOUT_COMPANY_ID'] ?? '';
+  if (tenantId === '' && companyId === '') return undefined;
+  if (!UUID_RE.test(tenantId) || !UUID_RE.test(companyId)) {
+    throw new ConfigError(
+      'LF_STRIPE_PAYOUT_TENANT_ID and LF_STRIPE_PAYOUT_COMPANY_ID must both be UUIDs (or both unset)',
+    );
+  }
+  return { tenantId: tenantId.toLowerCase(), companyId: companyId.toLowerCase() };
+}
+
+/**
+ * Postmark inbound (ADR-0139 rule 1): LF_POSTMARK_INBOUND_CREDENTIALS[_FILE] — `user:password`
+ * pairs (comma-separated during a roll; password ≥ 32 characters) — with LF_INBOUND_EMAIL_DOMAIN,
+ * and optionally LF_POSTMARK_INBOUND_ALLOWED_IPS. Unset: POST /webhooks/postmark/inbound answers 503.
+ */
+function postmarkInbound(
+  env: Env,
+  secrets: InboundSecrets,
+): Omit<PostmarkInboundConfig, 'limits'> | undefined {
+  const raw = secrets.LF_POSTMARK_INBOUND_CREDENTIALS;
+  const allowed = (env['LF_POSTMARK_INBOUND_ALLOWED_IPS'] ?? '').trim();
+  const domain = inboundDomain(env, secrets, 'LF_POSTMARK_INBOUND_CREDENTIALS');
+  if (raw === '') {
+    if (allowed !== '') {
+      throw new ConfigError(
+        'LF_POSTMARK_INBOUND_ALLOWED_IPS is set but LF_POSTMARK_INBOUND_CREDENTIALS is not',
+      );
+    }
+    return undefined;
+  }
+  let credentials: string[];
+  try {
+    credentials = postmarkCredentials(raw);
+  } catch {
+    throw new ConfigError(
+      'LF_POSTMARK_INBOUND_CREDENTIALS must be one or more user:password pairs with a password of at least 32 characters (letters, digits, . _ ~ -)',
+    );
+  }
+  if (allowed === '') return { credentials, inboundDomain: domain };
+  try {
+    postmarkAllowList(allowed);
+  } catch {
+    throw new ConfigError(
+      'LF_POSTMARK_INBOUND_ALLOWED_IPS must be comma-separated IPv4/IPv6 addresses or CIDRs',
+    );
+  }
+  return { credentials, inboundDomain: domain, allowedSources: allowed };
+}
+
+const SES_PLAIN = [
+  'LF_SES_INBOUND_TOPIC_ARNS',
+  'LF_SES_INBOUND_S3_BUCKET',
+  'LF_SES_INBOUND_S3_PREFIX',
+  'LF_SES_INBOUND_S3_REGION',
+  'LF_SES_INBOUND_AWS_ACCESS_KEY_ID',
+  'LF_SES_INBOUND_MIN_SIGNATURE_VERSION',
+] as const;
+const AWS_REGION = /^[a-z]{2}(?:-[a-z]+)+-\d$/;
+
+/**
+ * SES via S3 + SNS (ADR-0139 rule 1): LF_SES_INBOUND_TOPIC_ARNS, LF_SES_INBOUND_S3_BUCKET (DNS
+ * style, no dots), optional LF_SES_INBOUND_S3_PREFIX and LF_SES_INBOUND_S3_REGION (default: the
+ * first topic's region), LF_SES_INBOUND_AWS_ACCESS_KEY_ID and
+ * LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY[_FILE], with LF_INBOUND_EMAIL_DOMAIN. Unset: POST
+ * /webhooks/ses/inbound answers 503. T-0416: a non-empty prefix must end in `/` (L-5), and
+ * LF_SES_INBOUND_MIN_SIGNATURE_VERSION=2 refuses SNS SignatureVersion 1 (L-3; empty or 1: both).
+ */
+function sesInbound(
+  env: Env,
+  secrets: InboundSecrets,
+): Omit<SesInboundConfig, 'limits'> | undefined {
+  const secret = secrets.LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY;
+  const v = (n: (typeof SES_PLAIN)[number]): string => (env[n] ?? '').trim();
+  const domain = inboundDomain(env, secrets, 'LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY');
+  if (secret === '') {
+    const stray = SES_PLAIN.find((n) => v(n) !== '');
+    if (stray) {
+      throw new ConfigError(`${stray} is set but LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY is not`);
+    }
+    return undefined;
+  }
+  const topicArns = v('LF_SES_INBOUND_TOPIC_ARNS')
+    .split(',')
+    .map((t) => t.trim());
+  if (topicArns.some((t) => snsTopicRegion(t) === null)) {
+    throw new ConfigError(
+      'LF_SES_INBOUND_TOPIC_ARNS must be one or more SNS topic ARNs (arn:aws:sns:<region>:<account>:<topic>)',
+    );
+  }
+  const bucket = v('LF_SES_INBOUND_S3_BUCKET');
+  if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket)) {
+    throw new ConfigError(
+      'LF_SES_INBOUND_S3_BUCKET must be an S3 bucket name of lower-case letters, digits and hyphens (no dots)',
+    );
+  }
+  const prefix = v('LF_SES_INBOUND_S3_PREFIX');
+  if (
+    prefix !== '' &&
+    (!/^[A-Za-z0-9!_.*'()/+=-]{1,512}$/.test(prefix) ||
+      prefix.split('/').some((s) => s === '.' || s === '..'))
+  ) {
+    throw new ConfigError('LF_SES_INBOUND_S3_PREFIX must be an S3 key prefix (no . or .. segment)');
+  }
+  if (prefix !== '' && !prefix.endsWith('/')) {
+    throw new ConfigError(
+      'LF_SES_INBOUND_S3_PREFIX must end in / (set the receipt rule ObjectKeyPrefix the same), so it cannot match a sibling prefix',
+    );
+  }
+  const minVersion = v('LF_SES_INBOUND_MIN_SIGNATURE_VERSION');
+  if (minVersion !== '' && minVersion !== '1' && minVersion !== '2') {
+    throw new ConfigError('LF_SES_INBOUND_MIN_SIGNATURE_VERSION must be 1 or 2');
+  }
+  const region = v('LF_SES_INBOUND_S3_REGION') || (snsTopicRegion(topicArns[0] ?? '') ?? '');
+  if (!AWS_REGION.test(region)) {
+    throw new ConfigError('LF_SES_INBOUND_S3_REGION must be an AWS region such as ap-southeast-2');
+  }
+  const accessKeyId = v('LF_SES_INBOUND_AWS_ACCESS_KEY_ID');
+  if (!/^[A-Z0-9]{16,128}$/.test(accessKeyId)) {
+    throw new ConfigError('LF_SES_INBOUND_AWS_ACCESS_KEY_ID must be an AWS access key id');
+  }
+  if (/\s/.test(secret)) {
+    throw new ConfigError('LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY must be one AWS secret access key');
+  }
+  return {
+    topicArns,
+    bucket,
+    prefix,
+    region,
+    accessKeyId,
+    secretAccessKey: secret,
+    inboundDomain: domain,
+    ...(minVersion === '2' ? { minSignatureVersion: 2 as const } : {}),
+  };
 }
 
 /**

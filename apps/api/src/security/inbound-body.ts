@@ -1,7 +1,10 @@
 /**
  * Route-scoped raw body reader for the inbound email webhooks — Mailgun (T-0215, ADR-0099 +
- * addendum, RQ-0181 F6, security review r11 F1/F4) and SendGrid Inbound Parse (T-0223, ADR-0126
- * rule 2), sharing one set of slots, per-client counts and byte budget.
+ * addendum, RQ-0181 F6, security review r11 F1/F4), SendGrid Inbound Parse (T-0223, ADR-0126
+ * rule 2), Postmark and SES via SNS (T-0224, ADR-0139 rule 2), sharing one set of slots,
+ * per-client counts and byte budget. Each route accepts only its own media type (multipart for
+ * Mailgun and SendGrid, JSON for Postmark, text/plain or JSON for SNS) and SES has a 1 MiB
+ * ceiling; the rules below apply to every route.
  *
  * `POST /webhooks/mailgun/messages.mime` carries a whole email as multipart/form-data, which no
  * Nest parser reads, and nothing about the request is authenticated until the form is parsed. So
@@ -24,22 +27,72 @@
  * - with a Content-Length the body is read into one buffer of that size (no chunk list + copy);
  *   a body longer or shorter than declared is refused (400).
  *
+ * A route whose credential is in the headers (Postmark, T-0416 M-2) is authenticated first, by
+ * its `preauth` check (source allow-list, then Basic credentials): a refusal there takes no slot,
+ * no per-client count and no bytes, and not one body byte is read. Mailgun, SendGrid and SES
+ * must read the body to verify it and are unchanged.
+ *
+ * A request passed on may reserve more bytes from the same budget through `inboundReserveOf(req)`
+ * (the SES S3 object, T-0416 L-2); they are released with the request's own reservation.
+ *
  * Every refusal answers `Connection: close` and stops reading (r11 F4): the socket is not kept
  * alive to drain an unbounded body. Registered after applySecurity, so headers and the route's own
  * `inbound_email` rate class run first. When the route is not configured nothing is read.
  */
-import { INBOUND_BODY_LIMIT } from '@ledgerforce/ap';
+import { INBOUND_BODY_LIMIT, SES_BODY_LIMIT } from '@ledgerforce/ap';
 import type { NextFunction, Request, Response } from 'express';
-import type { MailgunInboundConfig } from '../ap/mailgun-inbound.controller.ts';
-import type { SendgridInboundConfig } from '../ap/sendgrid-inbound.controller.ts';
 import { clientAddress } from './rate-limit.ts';
 
 export const MAILGUN_INBOUND_PATH = /^\/webhooks\/mailgun\/messages\.mime\/?$/i;
 /** SendGrid Inbound Parse (T-0223, ADR-0126 rule 2): same reader, same slots and budget. */
 export const SENDGRID_INBOUND_PATH = /^\/webhooks\/sendgrid\/inbound\/?$/i;
 
-/** Which inbound routes are configured (only those are read); `true` means both. */
-export type InboundRoutes = boolean | { readonly mailgun?: boolean; readonly sendgrid?: boolean };
+/** Postmark inbound (T-0224, ADR-0139 rule 2): JSON, same reader, slots and budget. */
+export const POSTMARK_INBOUND_PATH = /^\/webhooks\/postmark\/inbound\/?$/i;
+/** SES via SNS (T-0224, ADR-0139 rule 2): SNS JSON sent as text/plain, at most 1 MiB. */
+export const SES_INBOUND_PATH = /^\/webhooks\/ses\/inbound\/?$/i;
+
+type InboundRouteName = 'mailgun' | 'sendgrid' | 'postmark' | 'ses';
+
+/** Which inbound routes are configured (only those are read); `true` means all. */
+export type InboundRoutes = boolean | { readonly [K in InboundRouteName]?: boolean };
+
+/** Each route's path, accepted media types and own ceiling (below the shared maxBytes). */
+const ROUTES: readonly {
+  readonly name: InboundRouteName;
+  readonly path: RegExp;
+  readonly types: ReadonlySet<string>;
+  readonly maxBytes?: number;
+}[] = [
+  { name: 'mailgun', path: MAILGUN_INBOUND_PATH, types: new Set(['multipart/form-data']) },
+  { name: 'sendgrid', path: SENDGRID_INBOUND_PATH, types: new Set(['multipart/form-data']) },
+  { name: 'postmark', path: POSTMARK_INBOUND_PATH, types: new Set(['application/json']) },
+  {
+    name: 'ses',
+    path: SES_INBOUND_PATH,
+    types: new Set(['text/plain', 'application/json']),
+    maxBytes: SES_BODY_LIMIT,
+  },
+];
+
+/** A route's refusal decided from the request line and headers alone. */
+export interface InboundRefusal {
+  readonly status: number;
+  readonly error: string;
+}
+
+/**
+ * Per-route checks run before anything is reserved or read (T-0416 M-2): null lets the request
+ * through to the reader, a refusal is answered at once.
+ */
+export type InboundPreauth = {
+  readonly [K in InboundRouteName]?: (req: Request) => InboundRefusal | null;
+};
+
+/** Any provider configuration that may carry reader limits. */
+export interface InboundLimitsCarrier {
+  readonly limits?: Partial<InboundBodyLimits> | undefined;
+}
 
 export interface InboundBodyLimits {
   readonly maxBytes: number;
@@ -85,9 +138,17 @@ export type InboundBodyMiddleware = ((req: Request, res: Response, next: NextFun
 const RETRY_AFTER_SECONDS = 30;
 
 const bodies = new WeakMap<Request, Buffer>();
+const reservers = new WeakMap<Request, (bytes: number) => boolean>();
 
 /** The bytes read for this request, if the reader ran. */
 export const inboundBodyOf = (req: Request): Buffer | undefined => bodies.get(req);
+
+/**
+ * For a request the reader passed on: reserves `bytes` more from the shared byte budget until
+ * the answer is sent (false: no room, nothing reserved). T-0416 L-2.
+ */
+export const inboundReserveOf = (req: Request): ((bytes: number) => boolean) | undefined =>
+  reservers.get(req);
 
 /**
  * The one set of limits for the shared reader (T-0300, security review r16 m-2): the Mailgun and
@@ -97,26 +158,32 @@ export const inboundBodyOf = (req: Request): Buffer | undefined => bodies.get(re
  * rather than silently applying the Mailgun limits to SendGrid as well.
  */
 export function sharedInboundLimits(
-  mailgun: MailgunInboundConfig | undefined,
-  sendgrid: SendgridInboundConfig | undefined,
+  ...providers: (object | undefined)[]
 ): Partial<InboundBodyLimits> | undefined {
-  if (!mailgun || !sendgrid) return (mailgun ?? sendgrid)?.limits;
-  const a: InboundBodyLimits = { ...DEFAULT_INBOUND_BODY_LIMITS, ...mailgun.limits };
-  const b: InboundBodyLimits = { ...DEFAULT_INBOUND_BODY_LIMITS, ...sendgrid.limits };
-  const differ = (Object.keys(DEFAULT_INBOUND_BODY_LIMITS) as (keyof InboundBodyLimits)[]).filter(
-    (k) => a[k] !== b[k],
-  );
-  if (differ.length > 0) {
+  // Mailgun, SendGrid, Postmark, SES (T-0224, ADR-0139 rule 2): every configured one counts.
+  const configured = providers.filter((p) => p !== undefined) as InboundLimitsCarrier[];
+  const first = configured[0];
+  if (!first) return undefined;
+  const a: InboundBodyLimits = { ...DEFAULT_INBOUND_BODY_LIMITS, ...first.limits };
+  const differ = new Set<keyof InboundBodyLimits>();
+  for (const other of configured.slice(1)) {
+    const b: InboundBodyLimits = { ...DEFAULT_INBOUND_BODY_LIMITS, ...other.limits };
+    for (const k of Object.keys(DEFAULT_INBOUND_BODY_LIMITS) as (keyof InboundBodyLimits)[]) {
+      if (a[k] !== b[k]) differ.add(k);
+    }
+  }
+  if (differ.size > 0) {
     throw new Error(
-      `inbound body: the Mailgun and SendGrid inbound routes share one body reader, so their limits must be the same; they differ in ${differ.join(', ')}`,
+      `inbound body: the Mailgun and SendGrid inbound routes share one body reader with the Postmark and SES routes, so their limits must be the same; they differ in ${[...differ].join(', ')}`,
     );
   }
-  return mailgun.limits ?? sendgrid.limits;
+  return configured.find((p) => p.limits !== undefined)?.limits;
 }
 
 export function inboundWebhookBody(
   enabled: InboundRoutes,
   overrides: Partial<InboundBodyLimits> = {},
+  preauth: InboundPreauth = {},
 ): InboundBodyMiddleware {
   const limits: InboundBodyLimits = { ...DEFAULT_INBOUND_BODY_LIMITS, ...overrides };
   const perClientCap = limits.maxInFlightPerClient;
@@ -128,22 +195,22 @@ export function inboundWebhookBody(
   // Only addresses with an upload in flight are kept, so the map is bounded by maxInFlight.
   const perClient = new Map<string, number>();
 
-  const routes =
-    typeof enabled === 'boolean'
-      ? { mailgun: enabled, sendgrid: enabled }
-      : { mailgun: enabled.mailgun === true, sendgrid: enabled.sendgrid === true };
-  const isInbound = (path: string): boolean =>
-    (routes.mailgun && MAILGUN_INBOUND_PATH.test(path)) ||
-    (routes.sendgrid && SENDGRID_INBOUND_PATH.test(path));
+  const active = ROUTES.filter((r) =>
+    typeof enabled === 'boolean' ? enabled : enabled[r.name] === true,
+  );
 
   const middleware = (req: Request, res: Response, next: NextFunction): void => {
-    if (req.method !== 'POST' || !isInbound(req.path)) {
+    const route = req.method === 'POST' ? active.find((r) => r.path.test(req.path)) : undefined;
+    if (!route) {
       next();
       return;
     }
+    const maxBytes = Math.min(limits.maxBytes, route.maxBytes ?? limits.maxBytes);
     let finished = false;
     let held = 0;
     let counted = false;
+    // Set once the answer is out or the client left: no reservation may be added after release.
+    let closed = false;
     const client = clientAddress(req);
     const timer: { t?: NodeJS.Timeout; firstByte?: NodeJS.Timeout; rate?: NodeJS.Timeout } = {};
     const stopTimers = (): void => {
@@ -185,9 +252,16 @@ export function inboundWebhookBody(
       res.status(status).json({ error });
     };
 
+    // Header-authenticated routes first: a stranger takes no slot and sends no byte we read.
+    const early = preauth[route.name]?.(req) ?? null;
+    if (early) {
+      refuse(early.status, early.error);
+      return;
+    }
+
     const type = (req.headers['content-type'] ?? '').split(';')[0]?.trim().toLowerCase();
     const encoding = (req.headers['content-encoding'] ?? 'identity').trim().toLowerCase();
-    if (type !== 'multipart/form-data' || encoding !== 'identity') {
+    if (type === undefined || !route.types.has(type) || encoding !== 'identity') {
       refuse(415, 'unsupported_media_type');
       return;
     }
@@ -198,7 +272,7 @@ export function inboundWebhookBody(
         : declaredHeader === undefined
           ? null
           : -1;
-    if (declared === -1 || (declared !== null && declared > limits.maxBytes)) {
+    if (declared === -1 || (declared !== null && declared > maxBytes)) {
       refuse(413, 'payload_too_large');
       return;
     }
@@ -215,8 +289,12 @@ export function inboundWebhookBody(
     perClient.set(client, (perClient.get(client) ?? 0) + 1);
     counted = true;
     // Held until the answer is sent (or the client goes away): the buffer lives that long.
-    res.once('finish', release);
+    res.once('finish', () => {
+      closed = true;
+      release();
+    });
     res.once('close', () => {
+      closed = true;
       // The client went away (or the answer is out): no timer may act on this request again.
       if (!finished) {
         finished = true;
@@ -259,7 +337,7 @@ export function inboundWebhookBody(
         offset += chunk.length;
         return;
       }
-      if (offset + chunk.length > limits.maxBytes) {
+      if (offset + chunk.length > maxBytes) {
         chunks.length = 0;
         refuse(413, 'payload_too_large');
         return;
@@ -287,6 +365,7 @@ export function inboundWebhookBody(
         return;
       }
       bodies.set(req, fixed ?? Buffer.concat(chunks, offset));
+      reservers.set(req, (n: number) => !closed && Number.isInteger(n) && n >= 0 && reserve(n));
       chunks.length = 0;
       next();
     });

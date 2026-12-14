@@ -12,7 +12,10 @@
  * - serialised on the contract's advisory lock; a repeat for the same source returns the issued
  *   note (`replayed`) whatever date is asked; refusals and repeats burn no number;
  * - numbered from the credit-note series `ar_credit_note_document` (gapless row lock, shared with
- *   credit notes), dated on `issueDate` (default the source document date, never before it);
+ *   credit notes), dated on `issueDate` (default the source document date, never before it and
+ *   never later than today in the company's report time zone — T-0414 M2, DL-1526);
+ * - refused SUPPLIER_ABN_REQUIRED while the company has no ABN: the note must identify the
+ *   supplier including its ABN (Determination F2022L01272 s 4(1)(b); T-0414 M3, DL-1527);
  * - stored on the immutable `app.adjustment_note` row and published as `ar.adjustment_note.issued`
  *   on the document outbox in the same transaction (the credit-note path, ADR-0140 R3).
  *
@@ -44,7 +47,8 @@ export type AdjustmentNoteSource = (typeof ADJUSTMENT_NOTE_SOURCES)[number];
 /** GST decrease at or under which an adjustment note is not required (s 29-80, RQ-0243). */
 export const ADJUSTMENT_NOTE_THRESHOLD = '75.00';
 
-export type AdjustmentNoteErrorCode = 'INVALID_ADJUSTMENT_NOTE' | 'UNKNOWN_SOURCE' | 'NO_DECREASE';
+export type AdjustmentNoteErrorCode =
+  'INVALID_ADJUSTMENT_NOTE' | 'UNKNOWN_SOURCE' | 'NO_DECREASE' | 'SUPPLIER_ABN_REQUIRED';
 
 export class AdjustmentNoteError extends DomainError {
   declare readonly code: AdjustmentNoteErrorCode;
@@ -165,6 +169,13 @@ async function sourceOf(
   }
 }
 
+/** Today (YYYY-MM-DD) in the current tenant's report time zone (`app.sod_report_timezone()`). */
+export async function companyToday(trx: Trx): Promise<string> {
+  const r = await sql<{ d: string }>`
+    SELECT to_char(now() AT TIME ZONE app.sod_report_timezone(), 'YYYY-MM-DD') AS d`.execute(trx);
+  return r.rows[0]?.d ?? '';
+}
+
 /** Issue the adjustment note for one posted decrease (ADR-0140 R1–R3). */
 export async function issueAdjustmentNote(
   trx: Trx,
@@ -172,7 +183,10 @@ export async function issueAdjustmentNote(
     companyId: string;
     sourceType: AdjustmentNoteSource;
     sourceId: string;
-    /** YYYY-MM-DD, on or after the source document date; default that date. */
+    /**
+     * YYYY-MM-DD, on or after the source document date and not later than today in the company's
+     * report time zone; default the source document date.
+     */
     issueDate?: string;
     issuedBy?: string;
   },
@@ -214,6 +228,26 @@ export async function issueAdjustmentNote(
     fail(
       'INVALID_ADJUSTMENT_NOTE',
       `the issue date ${issueDate} is before the source document date ${s.sourceDate}`,
+    );
+  }
+  // T-0414 M2 (DL-1526): a note cannot be dated after the day it is issued.
+  const today = await companyToday(trx);
+  if (issueDate > today) {
+    fail(
+      'INVALID_ADJUSTMENT_NOTE',
+      `the issue date ${issueDate} is later than today ${today} (company time zone)`,
+    );
+  }
+  // T-0414 M3 (DL-1527): s 4(1)(b) requires the supplier's ABN on the note.
+  const supplier = await trx
+    .selectFrom('app.company')
+    .select('abn')
+    .where('id', '=', companyId)
+    .executeTakeFirst();
+  if (!supplier?.abn) {
+    fail(
+      'SUPPLIER_ABN_REQUIRED',
+      'record the company ABN before issuing an adjustment note: the note must show the supplier ABN',
     );
   }
   const party = await sql<{ party_id: string }>`

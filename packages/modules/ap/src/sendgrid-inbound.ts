@@ -14,16 +14,15 @@
  * `app.bill_inbox_route()`. Errors carry the fixed ADR-0099 reason codes, never keys or content.
  */
 import { createHash, createPublicKey, verify, type KeyObject } from 'node:crypto';
-import { withTenant, type Database } from '@ledgerforce/db';
-import { sql, type Kysely } from 'kysely';
+import type { Database } from '@ledgerforce/db';
+import type { Kysely } from 'kysely';
+import { deliverOnce, routeRecipients } from './inbound-delivery.ts';
 import {
   InboundWebhookError,
-  inboundTokenOf,
   parseMultipartForm,
   type FormPart,
   type InboundOutcome,
 } from './inbound-webhook.ts';
-import { ingestBillEmail, InboxError } from './inbox.ts';
 
 export const SENDGRID_TOLERANCE_SECONDS = 300;
 export const SENDGRID_SIGNATURE_HEADER = 'x-twilio-email-event-webhook-signature';
@@ -166,52 +165,6 @@ export async function receiveSendgridInbound(
   if (!email || !envelope) throw new InboundWebhookError('misconfigured_route');
   const recipients = envelopeRecipients(envelope.data.toString('utf8'));
 
-  const tokens = new Set<string>();
-  for (const r of recipients) {
-    const t = inboundTokenOf(r, opts.inboundDomain);
-    if (t !== null) tokens.add(t);
-  }
-  const targets = new Map<string, { tenant_id: string; company_id: string }>();
-  for (const token of tokens) {
-    const rows = (
-      await sql<{ tenant_id: string; company_id: string }>`
-        SELECT tenant_id::text, company_id::text FROM app.bill_inbox_route(${token})`.execute(db)
-    ).rows;
-    const t = rows.length === 1 ? rows[0] : undefined;
-    if (t) targets.set(t.company_id, t);
-  }
-  if (targets.size === 0) throw new InboundWebhookError('unknown_recipient');
-
-  const replayKey = sendgridReplayKey(timestamp, req.body);
-  let created = false;
-  // Each company in its own tenant transaction; a failure after one committed is retried by
-  // SendGrid, and the committed company answers duplicate from its receipt.
-  for (const target of targets.values()) {
-    const outcome = await withTenant(db, target.tenant_id, async (trx) => {
-      const receipt = await trx
-        .insertInto('app.inbound_delivery_receipt')
-        .values({ company_id: target.company_id, provider: 'sendgrid', replay_sha256: replayKey })
-        .onConflict((oc) => oc.columns(['provider', 'replay_sha256', 'company_id']).doNothing())
-        .returning('id')
-        .executeTakeFirst();
-      // The same signed request again: nothing is parsed or stored.
-      if (!receipt) return 'duplicate' as const;
-      let item;
-      try {
-        item = await ingestBillEmail(trx, { companyId: target.company_id, raw: email.data });
-      } catch (e) {
-        // Throwing rolls the receipt back too: nothing of a refused message is kept.
-        if (e instanceof InboxError) throw new InboundWebhookError('message_refused');
-        throw e;
-      }
-      await trx
-        .updateTable('app.inbound_delivery_receipt')
-        .set({ inbox_item_id: item.id })
-        .where('id', '=', receipt.id)
-        .execute();
-      return item.replayed ? ('duplicate' as const) : ('created' as const);
-    });
-    if (outcome === 'created') created = true;
-  }
-  return { outcome: created ? 'created' : 'duplicate' };
+  const targets = await routeRecipients(db, recipients, opts.inboundDomain);
+  return deliverOnce(db, targets, 'sendgrid', sendgridReplayKey(timestamp, req.body), email.data);
 }

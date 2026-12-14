@@ -12,15 +12,21 @@
  * The worker image ships no Chromium (T-0392, DL-1474, ADR-0136 amendment 1), so main.ts registers
  * the handler only through `invoicePdfHandlerFromEnv`, i.e. when LF_CHROMIUM_EXECUTABLE_PATH names a
  * renderer; otherwise posted invoices are delivered to no PDF handler instead of dead-lettering.
+ * The invoice email renders the same PDF, so it is gated the same way (`invoiceHandlersFromEnv`,
+ * T-0408, security review L-2, DL-1514): without a renderer no invoice email is sent either, and no
+ * renderer is created (L-1).
  */
 import { INVOICE_POSTED } from '@ledgerforce/ar';
+import type { PdfRenderer } from '@ledgerforce/documents';
 import {
+  pdfRendererFromEnv,
   pdfRendererOptionsFromEnv,
   RenditionError,
   storeInvoiceRendition,
   type InvoiceDocumentOptions,
   type PdfRenderPort,
 } from '@ledgerforce/documents';
+import { invoiceEmailHandler, type EmailSender } from '@ledgerforce/email';
 import type { OutboxHandler } from '@ledgerforce/outbox';
 
 export const INVOICE_PDF_HANDLER = 'documents.invoice_pdf';
@@ -58,4 +64,23 @@ export function invoicePdfHandlerFromEnv(
 ): OutboxHandler | null {
   if (pdfRendererOptionsFromEnv(env).executablePath === undefined) return null;
   return invoicePdfHandler(deps);
+}
+
+/**
+ * The invoice handlers of the worker (T-0408, DL-1514). With LF_CHROMIUM_EXECUTABLE_PATH set: one
+ * renderer, the PDF job and — when SMTP is configured — the invoice email, in that order so the
+ * stored PDF exists when email runs. Unset: no renderer and no handler, so `ar.invoice.posted` is
+ * delivered to neither instead of every delivery failing at browser launch, retrying for 6 h and
+ * dead-lettering into Sync issues. A malformed or writable path throws at start.
+ */
+export function invoiceHandlersFromEnv(
+  env: NodeJS.ProcessEnv,
+  deps: { sender: EmailSender | null; kms?: InvoiceDocumentOptions['kms'] },
+): { renderer: PdfRenderer | null; handlers: OutboxHandler[] } {
+  const renderer = pdfRendererFromEnv(env);
+  if (!renderer) return { renderer: null, handlers: [] };
+  const kms = deps.kms === undefined ? {} : { kms: deps.kms };
+  const handlers = [invoicePdfHandler({ renderer, ...kms })];
+  if (deps.sender) handlers.push(invoiceEmailHandler({ sender: deps.sender, renderer, ...kms }));
+  return { renderer, handlers };
 }

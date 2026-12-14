@@ -116,6 +116,7 @@ type Service = {
   cap_drop?: string[];
   restart?: string;
   read_only?: boolean;
+  tmpfs?: string[];
   user?: string;
 };
 type Compose = {
@@ -124,6 +125,25 @@ type Compose = {
   volumes?: Record<string, unknown>;
 };
 const compose = parse(read('infra/compose/compose.yaml'), { merge: true }) as Compose;
+/** Bills-inbox provider keys (T-0356, ADR-0139 rule 8): secret name → api variable, path variable. */
+const OPTIONAL_INBOUND_SECRETS: Record<string, { envVar: string; pathVar: string }> = {
+  mailgun_signing_key: {
+    envVar: 'LF_MAILGUN_SIGNING_KEY',
+    pathVar: 'LF_MAILGUN_SIGNING_KEY_SECRET',
+  },
+  sendgrid_inbound_public_key: {
+    envVar: 'LF_SENDGRID_INBOUND_PUBLIC_KEY',
+    pathVar: 'LF_SENDGRID_INBOUND_PUBLIC_KEY_SECRET',
+  },
+  postmark_inbound_credentials: {
+    envVar: 'LF_POSTMARK_INBOUND_CREDENTIALS',
+    pathVar: 'LF_POSTMARK_INBOUND_CREDENTIALS_SECRET',
+  },
+  ses_inbound_aws_secret_access_key: {
+    envVar: 'LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY',
+    pathVar: 'LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY_SECRET',
+  },
+};
 const svc = (n: string): Service => {
   const s = compose.services[n];
   if (!s) throw new Error(`no service ${n}`);
@@ -183,7 +203,12 @@ describe('SS-PLAT-86 compose stack', () => {
 
   it('SS-PLAT-86 secrets are files in the ignored secrets folder, never values in the file', () => {
     for (const [name, s] of Object.entries(compose.secrets)) {
-      expect(s.file).toBe(`./secrets/${name}`);
+      // Optional provider keys (T-0356, ADR-0139 rule 8): a file the operator names, else the
+      // tracked empty placeholder; every other secret is generated into ./secrets/<name>.
+      const optional = OPTIONAL_INBOUND_SECRETS[name];
+      expect(s.file).toBe(
+        optional ? `\${${optional.pathVar}:-./secrets/none}` : `./secrets/${name}`,
+      );
     }
     for (const [name, s] of Object.entries(compose.services)) {
       for (const [k, v] of Object.entries(s.environment ?? {})) {
@@ -215,6 +240,7 @@ describe('SS-PLAT-86 compose stack', () => {
         'lf_migrator_password',
         'oidc_client_secret',
         'postgres_password',
+        ...Object.keys(OPTIONAL_INBOUND_SECRETS),
       ].sort(),
     );
     // The superuser password stays in the database container; the backup reads as lf_backup
@@ -228,6 +254,76 @@ describe('SS-PLAT-86 compose stack', () => {
     expect(holders('oidc_client_secret')).toEqual(['api', 'keycloak']);
     expect(holders('keycloak_admin_client_secret')).toEqual(['keycloak', 'setup']);
     expect(svc('web').secrets ?? []).toEqual([]);
+    // The bills-inbox provider keys reach the api only (T-0356 AC-1).
+    for (const name of Object.keys(OPTIONAL_INBOUND_SECRETS)) {
+      expect(holders(name), name).toEqual(['api']);
+    }
+  });
+
+  it('SS-PLAT-371 the bills-inbox provider keys reach the api as optional file secrets; the inbound domain and provider settings reach the api only, empty by default [T-0356]', () => {
+    const api = svc('api');
+    for (const [name, o] of Object.entries(OPTIONAL_INBOUND_SECRETS)) {
+      expect(api.environment?.[`${o.envVar}_FILE`], o.envVar).toBe(`/run/secrets/${name}`);
+      expect(api.environment?.[o.envVar], o.envVar).toBeUndefined();
+    }
+    const plain = [
+      'LF_INBOUND_EMAIL_DOMAIN',
+      'LF_POSTMARK_INBOUND_ALLOWED_IPS',
+      'LF_SES_INBOUND_TOPIC_ARNS',
+      'LF_SES_INBOUND_S3_BUCKET',
+      'LF_SES_INBOUND_S3_PREFIX',
+      'LF_SES_INBOUND_S3_REGION',
+      'LF_SES_INBOUND_AWS_ACCESS_KEY_ID',
+      // T-0416 L-3: refuse SNS SignatureVersion 1 (empty = accept 1 and 2).
+      'LF_SES_INBOUND_MIN_SIGNATURE_VERSION',
+    ];
+    for (const n of plain) expect(api.environment?.[n], n).toBe(`\${${n}:-}`);
+    const names = [
+      ...plain,
+      ...Object.values(OPTIONAL_INBOUND_SECRETS).flatMap((o) => [o.envVar, `${o.envVar}_FILE`]),
+    ];
+    for (const other of Object.keys(compose.services).filter((n) => n !== 'api')) {
+      for (const n of names) expect(svc(other).environment?.[n], `${other}.${n}`).toBeUndefined();
+    }
+  });
+
+  it('SS-PLAT-371 with nothing enabled the placeholder is a tracked empty file, so compose starts as before (no missing secret file) [T-0356]', () => {
+    expect(read('infra/compose/secrets/none')).toBe('');
+    expect(read('infra/compose/secrets/.gitignore').split('\n')).toContain('!none');
+    const tracked = spawnSync(
+      'git',
+      ['ls-files', '--error-unmatch', 'infra/compose/secrets/none'],
+      {
+        cwd: ROOT,
+        encoding: 'utf8',
+      },
+    );
+    expect(tracked.status).toBe(0);
+  });
+
+  it('SS-PLAT-371 init-secrets.sh does not invent provider keys [T-0356]', () => {
+    const script = read('infra/compose/init-secrets.sh');
+    for (const name of Object.keys(OPTIONAL_INBOUND_SECRETS)) expect(script).not.toContain(name);
+    expect(script).not.toContain('none');
+  });
+
+  it('SS-PLAT-371 the env example and the runbook show how to enable each provider [T-0356]', () => {
+    const example = read('infra/compose/ledgerforce.env.example');
+    const runbook = read('Docs/ops/install.md');
+    for (const [name, o] of Object.entries(OPTIONAL_INBOUND_SECRETS)) {
+      expect(example).toMatch(new RegExp(`^# ${o.pathVar}=\\./secrets/${name}$`, 'm'));
+      expect(runbook).toContain(`\`${o.pathVar}=./secrets/${name}\``);
+      expect(runbook).toContain(o.envVar);
+    }
+    expect(example).toMatch(/^# LF_INBOUND_EMAIL_DOMAIN=/m);
+    for (const p of [
+      '/webhooks/mailgun/messages.mime',
+      '/webhooks/sendgrid/inbound',
+      '/webhooks/postmark/inbound',
+      '/webhooks/ses/inbound',
+    ]) {
+      expect(runbook).toContain(p);
+    }
   });
 
   it('T-0142 AC-5 the api trusts exactly the nginx hop for the client address, overridable by the operator (ADR-0054)', () => {
@@ -420,7 +516,12 @@ for file in "$dir"/*; do printf '%s:%s\\n' "$(basename "$file")" "$(cat "$file")
     const [first = '', second = ''] = snapshots.split('SECOND_VALUES\n');
     const records = first.trim().split('\n');
     const names = records.map((r) => r.split(':')[0]).sort();
-    expect(names).toEqual(Object.keys(compose.secrets).sort());
+    // Every generated secret, and no optional provider key (T-0356: those are the operator's).
+    expect(names).toEqual(
+      Object.keys(compose.secrets)
+        .filter((n) => !(n in OPTIONAL_INBOUND_SECRETS))
+        .sort(),
+    );
     // backup_keyring is a LocalKeyringKms JSON keyring (one 32-byte key), checked on its own.
     const keyring = records.find((r) => r.startsWith('backup_keyring:'));
     const ring = JSON.parse(keyring?.slice('backup_keyring:'.length) ?? '') as {
@@ -689,13 +790,45 @@ describe('SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-147
     expect(smoke).not.toMatch(/pdf-smoke/);
   });
 
+  // T-0408 (DL-1514): the assertion that main.ts always constructs `new PdfRenderer(...)` is superseded
+  // by SS-PLAT-379/380 below — no renderer is created without one configured. The scenario's intent
+  // (PDF job only through the renderer-configured factory, registered before the invoice email) holds.
   it('SS-PLAT-377 the worker registers documents.invoice_pdf only through the renderer-configured factory, before email', () => {
     const main = read('apps/worker/src/main.ts');
-    expect(main).toContain('new PdfRenderer(pdfRendererOptionsFromEnv(process.env))');
     expect(main).not.toContain('registry.register(invoicePdfHandler(');
-    const pdf = main.indexOf('invoicePdfHandlerFromEnv(process.env,');
-    const email = main.indexOf('registry.register(invoiceEmailHandler(');
+    expect(main).toContain('invoiceHandlersFromEnv(process.env,');
+    const job = read('apps/worker/src/invoice-pdf-job.ts');
+    const fn = job.slice(job.indexOf('export function invoiceHandlersFromEnv('));
+    const pdf = fn.indexOf('invoicePdfHandler(');
+    const email = fn.indexOf('invoiceEmailHandler(');
     expect(pdf).toBeGreaterThan(0);
     expect(email).toBeGreaterThan(pdf);
+  });
+});
+
+describe('SS-PLAT-379/380 renderer hardening in the install (T-0408, security review L-1/L-2)', () => {
+  it('SS-PLAT-379 main.ts creates no renderer and registers no invoice email of its own: both come from the gated factory', () => {
+    const main = read('apps/worker/src/main.ts');
+    expect(main).not.toMatch(/new PdfRenderer\(/);
+    expect(main).not.toMatch(/registry\.register\(invoiceEmailHandler\(/);
+    expect(main).not.toMatch(/\binvoiceEmailHandler\b/);
+    expect(main).toMatch(/renderer\?\.close\(\)|if \(renderer\)/);
+  });
+
+  it('SS-PLAT-380 every app container mounts /tmp noexec, nosuid, nodev (HOME=/tmp holds no runnable browser)', () => {
+    for (const n of ['setup', 'api', 'worker', 'scheduler', 'backup']) {
+      const tmp = (svc(n).tmpfs ?? []).find((t) => t === '/tmp' || t.startsWith('/tmp:'));
+      expect(tmp, n).toBeDefined();
+      const opts = (tmp ?? '').split(':')[1]?.split(',') ?? [];
+      expect(opts, n).toEqual(expect.arrayContaining(['noexec', 'nosuid', 'nodev']));
+    }
+  });
+
+  it('SS-PLAT-380 node-runtime pins PLAYWRIGHT_BROWSERS_PATH to a root-owned path outside HOME and /tmp', () => {
+    const runtime = stages(read('infra/docker/Dockerfile')).find((x) => x.name === 'node-runtime');
+    const env = (runtime?.lines ?? []).filter((l) => l.startsWith('ENV ')).join(' ');
+    const m = /PLAYWRIGHT_BROWSERS_PATH=(\S+)/.exec(env);
+    expect(m?.[1]).toBe('/opt/ms-playwright');
+    expect(m?.[1]).not.toMatch(/^\/(tmp|var\/tmp|dev\/shm)(\/|$)/);
   });
 });

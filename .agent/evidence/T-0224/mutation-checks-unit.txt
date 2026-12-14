@@ -1,0 +1,16 @@
+MUTATION [packages/modules/ap/src/ses-inbound.ts] 'if (!topicArns.includes(m.TopicArn)) throw new InboundWebhookError('bad_signature');' -> '': ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 16 passed (17)
+MUTATION [packages/modules/ap/src/ses-inbound.ts] 's += `${k}\n${v}\n`;' -> 's += `${k}\n${v}`;': ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  4 failed | 13 passed (17)
+MUTATION [packages/modules/ap/src/ses-inbound.ts] 'if (age > SES_MAX_AGE_SECONDS || age < -SES_MAX_AHEAD_SECONDS)' -> 'if (age > SES_MAX_AGE_SECONDS + 1 || age < -SES_MAX_AHEAD_SECONDS)': ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 16 passed (17)
+MUTATION [packages/modules/ap/src/ses-inbound.ts] 'u.hostname !== `sns.${region}.amazonaws.com` ||
+    !/^' -> '!u.hostname.endsWith('.amazonaws.com') ||
+    !/^': ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 16 passed (17)
+MUTATION [packages/modules/ap/src/postmark-inbound.ts] 'if (timingSafeEqual(given, digest(c))) matched = true;' -> 'matched = true;': ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 12 passed (13)
+MUTATION [packages/modules/ap/src/postmark-inbound.ts] 'e.status === 406 ? 403 : e.status' -> 'e.status': ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 12 passed (13)
+MUTATION [packages/modules/ap/src/aws-sigv4.ts] 'key = hmac(key, r.service);' -> '': ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 6 passed (7)

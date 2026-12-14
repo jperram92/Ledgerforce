@@ -1,6 +1,7 @@
 import { createMemoryHistory } from '@tanstack/react-router';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App.tsx';
 import type { AppEnv } from './env.tsx';
@@ -155,6 +156,39 @@ describe('SS-PLAT-53 authenticated shell, navigation and states', () => {
     ).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(h1));
     expect(document.title).toBe('Sales – LedgerForce');
+  });
+
+  it('SS-PLAT-53: leaves focus at the start of the page on first load, also under StrictMode (T-0401)', async () => {
+    // main.tsx renders <StrictMode>; in development React runs every effect twice on mount, so a
+    // "first load" guard must survive the second run or the first Tab skips the skip link.
+    const api = fakeApi({ '/auth/me': () => json(200, SAM) });
+    const history = createMemoryHistory({ initialEntries: ['/'] });
+    render(
+      <StrictMode>
+        <App env={api.env} history={history} />
+      </StrictMode>,
+    );
+    const h1 = await screen.findByRole('heading', { level: 1, name: 'Your money over time' });
+    await screen.findByRole('heading', { level: 2, name: 'Nothing on your timeline yet' });
+    // Let the router settle (resolvedLocation) and every passive effect flush.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(document.activeElement).not.toBe(h1);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('SS-PLAT-53: under StrictMode still moves focus to the new heading after a navigation (T-0401)', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({ '/auth/me': () => json(200, SAM) });
+    const history = createMemoryHistory({ initialEntries: ['/'] });
+    render(
+      <StrictMode>
+        <App env={api.env} history={history} />
+      </StrictMode>,
+    );
+    const nav = await screen.findByRole('navigation', { name: 'Sections' });
+    await user.click(within(nav).getByRole('link', { name: 'Purchases' }));
+    const h1 = await screen.findByRole('heading', { level: 1, name: 'Purchases' });
+    await waitFor(() => expect(document.activeElement).toBe(h1));
   });
 
   it.each([

@@ -147,6 +147,93 @@ After the Owner's first sign-in, setup refuses to reissue.
     `/webhooks/mailgun/messages.mime` persist for more than about 15 minutes. Mailgun keeps
     retrying for about 8 hours and then drops the message, so a sustained alert means supplier
     bills are at risk; check the client addresses in the log and block or allow-list.
+- **Bills inbox providers** (T-0356, T-0224, ADR-0099, ADR-0126, ADR-0139): supplier bills can
+  reach the inbox through a mail provider that posts each message to the API. All four are off
+  by default (the route answers 503). Each provider key is a compose file secret mounted into the
+  `api` only; with nothing set compose mounts the tracked empty `infra/compose/secrets/none`, so
+  `docker compose up` works without any provider file (also after an upgrade). To enable one:
+  1. Write the key into a file under `infra/compose/secrets/` (one line, no quotes; `chmod 644`,
+     the folder stays 0700). Never write into `secrets/none`.
+  2. In `infra/compose/ledgerforce.env` set the `*_SECRET` variable to that file and
+     `LF_INBOUND_EMAIL_DOMAIN` to the domain of your `bills-<token>@` addresses (its MX points at
+     the provider). The domain without any provider key stops the API at start-up.
+  3. `docker compose … up -d` (recreates `api`), then point the provider at the route below.
+
+  | Provider | Route | File variable → API variable | Other settings |
+  |---|---|---|---|
+  | Mailgun | `/webhooks/mailgun/messages.mime` | `LF_MAILGUN_SIGNING_KEY_SECRET=./secrets/mailgun_signing_key` → `LF_MAILGUN_SIGNING_KEY` (HTTP webhook signing key; an account used only for this route) | — |
+  | SendGrid Inbound Parse | `/webhooks/sendgrid/inbound` | `LF_SENDGRID_INBOUND_PUBLIC_KEY_SECRET=./secrets/sendgrid_inbound_public_key` → `LF_SENDGRID_INBOUND_PUBLIC_KEY` (security policy public key; "Post the raw, full MIME message" on) | — |
+  | Postmark | `/webhooks/postmark/inbound` | `LF_POSTMARK_INBOUND_CREDENTIALS_SECRET=./secrets/postmark_inbound_credentials` → `LF_POSTMARK_INBOUND_CREDENTIALS` (`user:password`, password of at least 32 characters, e.g. `openssl rand -hex 32`) | `LF_POSTMARK_INBOUND_ALLOWED_IPS` (optional: Postmark's published webhook addresses, comma-separated, CIDRs allowed) |
+  | AWS SES (S3 + SNS) | `/webhooks/ses/inbound` | `LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY_SECRET=./secrets/ses_inbound_aws_secret_access_key` → `LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY` | `LF_SES_INBOUND_AWS_ACCESS_KEY_ID`, `LF_SES_INBOUND_TOPIC_ARNS`, `LF_SES_INBOUND_S3_BUCKET`, optional `LF_SES_INBOUND_S3_PREFIX` (must end in `/`), `LF_SES_INBOUND_S3_REGION` (default: the topic's region) and `LF_SES_INBOUND_MIN_SIGNATURE_VERSION` (`2` refuses SHA-1 notifications) |
+
+  - **Postmark** signs nothing: the `user:password` in the webhook URL
+    (`https://user:password@<your host>/webhooks/postmark/inbound`) is the only proof a request
+    came from Postmark, so anyone who learns that URL can post mail into your inbox. Keep the URL
+    secret, use the allow-list, and rotate the credential (two pairs, comma-separated, during the
+    change) if it may have leaked. The API checks the allow-list and the credentials from the
+    request headers before it accepts any of the body, so a wrong caller cannot tie up the
+    upload slots the other providers share. Turn on "Include raw email content in JSON payload". Terminal
+    refusals answer 403, which stops Postmark's retries; very large bills (above about 9 MiB of
+    attachments) exceed the 26 MiB body limit because Postmark sends the attachments twice.
+  - **AWS SES**: a receipt rule with an **S3 action** (bucket, optional prefix ending in `/`,
+    e.g. `inbound/`; set `LF_SES_INBOUND_S3_PREFIX` to the same) and an SNS topic used for nothing
+    else; subscribe `https://<your host>/webhooks/ses/inbound` (HTTPS) to the topic — the API
+    confirms the subscription itself. Set the topic attribute `SignatureVersion` to `2`, then set
+    `LF_SES_INBOUND_MIN_SIGNATURE_VERSION=2` so SHA-1 notifications are refused. The IAM user needs
+    only `s3:GetObject` on `arn:aws:s3:::<bucket>/<prefix>*` (plus `kms:Decrypt` on the bucket key
+    with SSE-KMS); give the bucket a lifecycle rule that deletes old objects, and let nothing but
+    SES write under the prefix. Bucket names with dots are not supported. If S3 is unreachable
+    the API answers 502 and SNS retries (up to an hour with a custom delivery policy); after that
+    the message stays in the bucket. An SNS retry of a message already delivered is answered
+    without fetching it again; an object larger than the free upload budget answers 503 and SNS
+    retries.
+  - **Required: only SES may publish to the topic** (ADR-0139 rules 1 and 7). SNS signs
+    whatever any allowed publisher sends, so anyone who may `sns:Publish` to the topic can make
+    LedgerForce fetch an object under the prefix and file it for any company whose
+    `bills-<token>@` address they know. The default topic policy lets every principal of your
+    account publish, and an IAM policy can grant it too. Replace the topic's access policy with
+    the one below (your region, account id, topic, rule set and rule names), which allows only
+    SES for this receipt rule and denies every other publisher. With SSE-KMS on the topic, the
+    key policy must also allow `ses.amazonaws.com`. Anyone who can change this policy or write
+    under the prefix is trusted with the inbox; keep that to administrators.
+
+    ```json
+    {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "OnlySesReceiptRulePublishes",
+          "Effect": "Allow",
+          "Principal": { "Service": "ses.amazonaws.com" },
+          "Action": "sns:Publish",
+          "Resource": "arn:aws:sns:<region>:<account-id>:<topic>",
+          "Condition": {
+            "StringEquals": {
+              "aws:SourceAccount": "<account-id>",
+              "aws:SourceArn": "arn:aws:ses:<region>:<account-id>:receipt-rule-set/<rule-set>:receipt-rule/<rule>"
+            }
+          }
+        },
+        {
+          "Sid": "NoOtherPublisher",
+          "Effect": "Deny",
+          "Principal": "*",
+          "Action": "sns:Publish",
+          "Resource": "arn:aws:sns:<region>:<account-id>:<topic>",
+          "Condition": {
+            "StringNotEquals": {
+              "aws:SourceArn": "arn:aws:ses:<region>:<account-id>:receipt-rule-set/<rule-set>:receipt-rule/<rule>"
+            }
+          }
+        }
+      ]
+    }
+    ```
+
+    Check it: `aws sns publish --topic-arn <topic> --message test` with an administrator's
+    credentials must answer `AuthorizationError`.
+  - All four routes share the upload limits above (one reader; the same `LF_INBOUND_*`
+    variables) and the `inbound_email` rate class; the SES route also refuses bodies over 1 MiB.
 - **Bills mailbox (IMAP)** (T-0237, ADR-0111): the API's "Test connection" and the worker's
   poller connect to a company's mail server only on port 993 and only at public addresses (a
   name that resolves to a private, loopback or reserved address is refused like a name that does

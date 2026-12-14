@@ -1,0 +1,258 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0417",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-383",
+      "file": ".agent/evidence/T-0417/20261214-095047-tests-unit.json",
+      "test": "3 test(s): packages/modules/ap/src/aws-sigv4.test.ts › SS-PLAT-383 the S3 object is reserved against the shared byte budget [T-0416] › SS-PLAT-383 a declared Content-Length is reserved before the body is read [T-0416] | packages/modules/ap/src/aws-sigv4.test.ts › SS-PLAT-383 the S3 object is reserved against the shared byte budget [T-0416] › SS-PLAT-383 no room in the budget is 503 inbound_busy and the body is not read [T-0416] | packages/modules/ap/src/aws-sigv4.test.ts › SS-PLAT-383 the S3 object is reserved against the shared byte budget [T-0416] › SS-PLAT-383 without a Content-Length each chunk is reserved at twice its size (the final copy) [T-0416]",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:47.127Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-384",
+      "file": ".agent/evidence/T-0417/20261214-095047-tests-unit.json",
+      "test": "5 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 a minimum SignatureVersion refuses SHA-1 notifications before any fetch [T-0416] › SS-PLAT-384 with minimum 2 a version 1 message is bad_signature and nothing is fetched; version 2 verifies [T-0416] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 a minimum SignatureVersion refuses SHA-1 notifications before any fetch [T-0416] › SS-PLAT-384 the default (and minimum 1) still accepts version 1 [T-0416] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 certificate fetch failures are cached briefly and new URLs are rate-limited [T-0416] › SS-PLAT-384 a failed URL is not fetched again within the negative-cache period, then is retried [T-0416] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 certificate fetch failures are cached briefly and new URLs are rate-limited [T-0416] › SS-PLAT-384 a junk certificate is remembered as bad_signature too [T-0416] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 certificate fetch failures are cached briefly and new URLs are rate-limited [T-0416] › SS-PLAT-384 at most N distinct uncached URLs are fetched per minute; cached hits are not counted [T-0416]",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:47.127Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-385",
+      "file": ".agent/evidence/T-0417/20261214-095047-tests-unit.json",
+      "test": "1 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-385 the S3 prefix matches on a / boundary [T-0416] › SS-PLAT-385 prefix \"inbound\" accepts inbound/… but not inbound-other/… or inboundX [T-0416]",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:47.127Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-390",
+      "file": ".agent/evidence/T-0417/20261214-095047-tests-unit.json",
+      "test": "3 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-390 forged certificate names from one client cannot stop real SES deliveries [T-0417] › SS-PLAT-390 after 50 forged names from one address, the real certificate URL from SNS still verifies (cold cache) [T-0417] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-390 forged certificate names from one client cannot stop real SES deliveries [T-0417] › SS-PLAT-390 a client gets 2 new URLs per minute; after the minute it gets 2 more [T-0417] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-390 forged certificate names from one client cannot stop real SES deliveries [T-0417] › SS-PLAT-390 a global backstop still caps new URLs across many addresses; a cached certificate always serves [T-0417]",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:47.127Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-391",
+      "file": ".agent/evidence/T-0417/20261214-095047-tests-unit.json",
+      "test": "2 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-391 only definite certificate failures are remembered for 60 s; transient ones for at most 5 s [T-0417] › SS-PLAT-391 a 5xx, a timeout-like network error or a non-certificate status other than 403/404 is retried after 5 s [T-0417] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-391 only definite certificate failures are remembered for 60 s; transient ones for at most 5 s [T-0417] › SS-PLAT-391 403 and 404 are definite: remembered for 60 s like a body that is not a certificate [T-0417]",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:47.127Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-167",
+      "file": ".agent/evidence/T-0417/20261214-095048-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-167 a signed Mailgun forward() delivers one inbox item; a redelivery adds nothing › SS-PLAT-167 the recorded supplier email lands in the addressed company with its PDF; the token is recorded | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-167 a signed Mailgun forward() delivers one inbox item; a redelivery adds nothing › SS-PLAT-167 a redelivery of the same message with a fresh token answers duplicate and adds no item",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:48.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-168",
+      "file": ".agent/evidence/T-0417/20261214-095048-tests-api-db.json",
+      "test": "8 test(s): apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 no signature, a forged signature or a wrong key answers 401 | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 a correctly signed but stale or future timestamp (outside ±300 s) answers 401 | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 a reused token answers 406 unless it carries the same message and recipient (a genuine retry is a duplicate, r11 F2) | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 the signature is checked before the message: an invalid message with a bad signature is 401, with a good one 406 | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 a store() route (attachments field) or a forward without body-mime answers 406 | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 malformed forms answer 400; a JSON or urlencoded body answers 415 | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 a body over 26 MiB answers 413, by Content-Length and by count when streamed | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 without a signing key and inbound domain the route answers 503 and stores nothing",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:48.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-169",
+      "file": ".agent/evidence/T-0417/20261214-095048-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-169 the recipient token picks the company; unknown recipients learn nothing › SS-PLAT-169 each signed delivery lands only in the company and tenant its token belongs to | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-169 the recipient token picks the company; unknown recipients learn nothing › SS-PLAT-169 unknown, superseded, foreign-domain, listed or malformed recipients all answer the same 406 | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-169 the recipient token picks the company; unknown recipients learn nothing › SS-PLAT-169 answers never contain the signing key, tokens, tenant or company ids | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-169 the recipient token picks the company; unknown recipients learn nothing › SS-PLAT-169 the route counts against its own inbound_email rate-limit class, lower than /webhooks/* (429 once spent, r11 F1)",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:48.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-177",
+      "file": ".agent/evidence/T-0417/20261214-095048-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-177 the unauthenticated upload path is bounded: in-flight cap, byte budget, timeout, connection closed on refusal (r11 F1, F4) › SS-PLAT-177 a second upload while one is in flight answers 503 with Retry-After without being read; the first still lands | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-177 the unauthenticated upload path is bounded: in-flight cap, byte budget, timeout, connection closed on refusal (r11 F1, F4) › SS-PLAT-177 a declared length over the remaining byte budget answers 503 before reading | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-177 the unauthenticated upload path is bounded: in-flight cap, byte budget, timeout, connection closed on refusal (r11 F1, F4) › SS-PLAT-177 a body not sent within the timeout answers 408 and frees the slot | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-177 the unauthenticated upload path is bounded: in-flight cap, byte budget, timeout, connection closed on refusal (r11 F1, F4) › SS-PLAT-177 every refusal closes the connection (415, 413, 401, 406, 400)",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:48.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-178",
+      "file": ".agent/evidence/T-0417/20261214-095048-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-178 a Mailgun token is consumed right after the signature check, bound to the message and recipient (r11 F2) › SS-PLAT-178 after a refused message (406) the same token with another message answers replayed | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-178 a Mailgun token is consumed right after the signature check, bound to the message and recipient (r11 F2) › SS-PLAT-178 after an unknown recipient (406) the same token to a valid recipient answers replayed | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-178 a Mailgun token is consumed right after the signature check, bound to the message and recipient (r11 F2) › SS-PLAT-178 after a server failure (500, logged without message content) the identical retry lands | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-178 a Mailgun token is consumed right after the signature check, bound to the message and recipient (r11 F2) › SS-PLAT-178 two identical deliveries racing: one created, one duplicate; two different ones racing: one created, one replayed",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:48.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-368",
+      "file": ".agent/evidence/T-0417/20261214-095048-tests-api-db.json",
+      "test": "10 test(s): apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 a Postmark inbound POST with the right Basic credentials delivers one inbox item; the same MessageID adds nothing › SS-PLAT-368 the recorded supplier email lands in the company of OriginalRecipient with its PDF; the receipt is recorded | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 a Postmark inbound POST with the right Basic credentials delivers one inbox item; the same MessageID adds nothing › SS-PLAT-368 a Postmark retry (same MessageID) answers duplicate and stores nothing | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 a Postmark inbound POST with the right Basic credentials delivers one inbox item; the same MessageID adds nothing › SS-PLAT-368 the old credential of a roll still delivers; header To is ignored for routing | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 a Postmark inbound POST with the right Basic credentials delivers one inbox item; the same MessageID adds nothing › SS-PLAT-368 another tenant routes by its own address only | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 refusals come before parsing or storage; terminal ones answer 403 without tenant detail › SS-PLAT-368 missing or wrong credentials: 401 before the JSON is read (a non-JSON body is not even parsed) | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 refusals come before parsing or storage; terminal ones answer 403 without tenant detail › SS-PLAT-368 a source outside the allow-list: 403 forbidden_source, even with the right credentials | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 refusals come before parsing or storage; terminal ones answer 403 without tenant detail › SS-PLAT-368 a non-JSON media type is 415; malformed JSON 400; no RawEmail 403 misconfigured_route | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 refusals come before parsing or storage; terminal ones answer 403 without tenant detail › SS-PLAT-368 unknown, superseded, foreign-domain or malformed recipients answer the same 403 unknown_recipient | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 configuration and shared bounds › SS-PLAT-368 unconfigured: 503 and nothing read | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 configuration and shared bounds › SS-PLAT-368 the inbound_email rate class applies (429 after the class limit)",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:48.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-382",
+      "file": ".agent/evidence/T-0417/20261214-095048-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-382 an unauthenticated Postmark upload is refused from its headers, before any body byte [T-0416] › SS-PLAT-382 no or wrong credentials with a 20 MiB Content-Length and no body: 401 at once with Connection: close (no first-byte wait) [T-0416] | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-382 an unauthenticated Postmark upload is refused from its headers, before any body byte [T-0416] › SS-PLAT-382 a source outside the allow-list is refused 403 from its headers too [T-0416] | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-382 an unauthenticated Postmark upload is refused from its headers, before any body byte [T-0416] › SS-PLAT-382 a stalled unauthenticated upload holds no per-client slot: an authenticated delivery from the same address lands meanwhile [T-0416]",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:48.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-238",
+      "file": ".agent/evidence/T-0417/20261214-095048-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing › SS-PLAT-238 the recorded supplier email lands in the addressed company with its PDF; the receipt is recorded | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing › SS-PLAT-238 the identical request again (a retry after a lost answer) answers duplicate and stores nothing | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing › SS-PLAT-238 the same message re-signed later answers duplicate and adds no item",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:48.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-239",
+      "file": ".agent/evidence/T-0417/20261214-095048-tests-api-db.json",
+      "test": "9 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 no signature headers answer 401 missing_signature | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a forged signature, a key that is not configured or a tampered body answers 401 bad_signature | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a correctly signed but stale or future timestamp (outside ±300 s) answers 401 stale_timestamp | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 the signature is checked before the form: signed garbage is 400, unsigned garbage 401 | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 the unsigned Content-Type cannot pick another boundary than the signed body has | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a Parse setting without send_raw (no email field), or no envelope, answers 406 misconfigured_route | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a malformed envelope answers 400; a JSON or urlencoded body 415; over 26 MiB 413 | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 without a public key the route answers 503 and stores nothing | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a captured request replayed later parses and stores nothing (duplicate), and is stale once the window is over",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:48.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-240",
+      "file": ".agent/evidence/T-0417/20261214-095048-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant › SS-PLAT-240 one message to two companies in two tenants and an outside address: one item in each, the outside ignored | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant › SS-PLAT-240 unknown, superseded, foreign-domain or malformed recipients all answer the same 406 | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant › SS-PLAT-240 answers never contain keys, tokens, tenant or company ids",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:48.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-241",
+      "file": ".agent/evidence/T-0417/20261214-095048-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 the route counts against the inbound_email rate class (429 once spent) | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 a second upload while one is in flight answers 503 + Retry-After unread; the first still lands | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 a body not sent within the timeout answers 408; refusals close the connection | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 lf_app may insert receipts and link an item only; the receipt key is unique across tenants",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:48.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-261",
+      "file": ".agent/evidence/T-0417/20261214-095048-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-261 a delivery receipt links its inbox item once (T-0300 m-1, DL-1212) › SS-PLAT-261 lf_app links an unlinked receipt once; re-pointing, unlinking or a second link is refused [T-0300]",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:48.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-269",
+      "file": ".agent/evidence/T-0417/20261214-095048-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-269 a delivery receipt is inserted unlinked, at the database time (T-0315 INFO-C) › SS-PLAT-269 an insert that carries a link is refused for lf_app and a superuser; the received time is the database clock [T-0315]",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:48.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-369",
+      "file": ".agent/evidence/T-0417/20261214-095048-tests-api-db.json",
+      "test": "11 test(s): apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 a signed SES notification fetches the stored message once and delivers one inbox item per company › SS-PLAT-369 the S3 object is fetched with SigV4 and lands in the addressed company; the receipt is recorded | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 a signed SES notification fetches the stored message once and delivers one inbox item per company › SS-PLAT-369 the SNS retry of the same notification answers duplicate and stores nothing | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 a signed SES notification fetches the stored message once and delivers one inbox item per company › SS-PLAT-369 one message to two tenants' addresses delivers once to each | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 a signed SES notification fetches the stored message once and delivers one inbox item per company › SS-PLAT-369 S3 unavailable: 502 upstream_unavailable, nothing stored; the SNS retry then delivers | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 a signed SES notification fetches the stored message once and delivers one inbox item per company › SS-PLAT-369 a SubscriptionConfirmation is confirmed through its pinned SubscribeURL | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 forged, foreign, stale or misdirected notifications are refused before anything is fetched or stored › SS-PLAT-369 a forged signature, an unknown topic, a foreign certificate URL or a stale timestamp: 401, no S3 fetch | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 forged, foreign, stale or misdirected notifications are refused before anything is fetched or stored › SS-PLAT-369 a signed notification whose action names another bucket: 406 misconfigured_route, no fetch | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 forged, foreign, stale or misdirected notifications are refused before anything is fetched or stored › SS-PLAT-369 unknown or foreign recipients: the same 406 unknown_recipient, no fetch | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 forged, foreign, stale or misdirected notifications are refused before anything is fetched or stored › SS-PLAT-369 a type header that disagrees with the body, a form body or more than 1 MiB is refused | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 configuration and shared bounds › SS-PLAT-369 unconfigured: 503 | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 configuration and shared bounds › SS-PLAT-369 the inbound_email rate class applies",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:48.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-383",
+      "file": ".agent/evidence/T-0417/20261214-095048-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-383 a repeat notification is answered from the receipt without an S3 GET; S3 bytes share the reader budget [T-0416] › SS-PLAT-383 an SNS retry or replay of a delivered notification answers duplicate with no S3 request [T-0416] | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-383 a repeat notification is answered from the receipt without an S3 GET; S3 bytes share the reader budget [T-0416] › SS-PLAT-383 a new recipient on a known object still fetches (only fully delivered notifications skip S3) [T-0416] | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-383 a repeat notification is answered from the receipt without an S3 GET; S3 bytes share the reader budget [T-0416] › SS-PLAT-383 an object larger than the free shared budget answers 503 inbound_busy (SNS retries) and stores nothing [T-0416]",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:48.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-384",
+      "file": ".agent/evidence/T-0417/20261214-095048-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-384 with LF_SES_INBOUND_MIN_SIGNATURE_VERSION=2 a SHA-1 notification is refused before anything is fetched [T-0416] › SS-PLAT-384 version 1: 401 bad_signature, no certificate or S3 request; version 2 delivers [T-0416]",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:48.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-390",
+      "file": ".agent/evidence/T-0417/20261214-095048-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-390 a flood of forged certificate names from one address does not stop SES intake [T-0417] › SS-PLAT-390 20 forged notifications from one client, then SNS delivers a real one from its own address: 200 created [T-0417]",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:48.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-308",
+      "file": ".agent/evidence/T-0417/20261214-095048-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/security/inbound-limits-env.db.test.ts › SS-PLAT-308 upload limits from the environment are enforced by the API (T-0235) › SS-PLAT-308 LF_INBOUND_MAX_PER_CLIENT=2: a second upload from one client across both routes is read; a third answers 503 [T-0235] | apps/api/src/security/inbound-limits-env.db.test.ts › SS-PLAT-308 upload limits from the environment are enforced by the API (T-0235) › SS-PLAT-308 control: without the variable the default of one upload per client applies [T-0235] | apps/api/src/security/inbound-limits-env.db.test.ts › SS-PLAT-308 upload limits from the environment are enforced by the API (T-0235) › SS-PLAT-308 LF_INBOUND_FIRST_BYTE_TIMEOUT_MS=1000: no body byte answers 408 first_byte_timeout after about 1 s, not 3 s [T-0235]",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:50:48.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-383",
+      "file": ".agent/evidence/T-0417/20261214-095115-tests-unit.json",
+      "test": "3 test(s): packages/modules/ap/src/aws-sigv4.test.ts › SS-PLAT-383 the S3 object is reserved against the shared byte budget [T-0416] › SS-PLAT-383 a declared Content-Length is reserved before the body is read [T-0416] | packages/modules/ap/src/aws-sigv4.test.ts › SS-PLAT-383 the S3 object is reserved against the shared byte budget [T-0416] › SS-PLAT-383 no room in the budget is 503 inbound_busy and the body is not read [T-0416] | packages/modules/ap/src/aws-sigv4.test.ts › SS-PLAT-383 the S3 object is reserved against the shared byte budget [T-0416] › SS-PLAT-383 without a Content-Length each chunk is reserved at twice its size (the final copy) [T-0416]",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:51:15.166Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-384",
+      "file": ".agent/evidence/T-0417/20261214-095115-tests-unit.json",
+      "test": "5 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 a minimum SignatureVersion refuses SHA-1 notifications before any fetch [T-0416] › SS-PLAT-384 with minimum 2 a version 1 message is bad_signature and nothing is fetched; version 2 verifies [T-0416] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 a minimum SignatureVersion refuses SHA-1 notifications before any fetch [T-0416] › SS-PLAT-384 the default (and minimum 1) still accepts version 1 [T-0416] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 certificate fetch failures are cached briefly and new URLs are rate-limited [T-0416] › SS-PLAT-384 a failed URL is not fetched again within the negative-cache period, then is retried [T-0416] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 certificate fetch failures are cached briefly and new URLs are rate-limited [T-0416] › SS-PLAT-384 a junk certificate is remembered as bad_signature too [T-0416] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 certificate fetch failures are cached briefly and new URLs are rate-limited [T-0416] › SS-PLAT-384 at most N distinct uncached URLs are fetched per minute; cached hits are not counted [T-0416]",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:51:15.166Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-385",
+      "file": ".agent/evidence/T-0417/20261214-095115-tests-unit.json",
+      "test": "1 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-385 the S3 prefix matches on a / boundary [T-0416] › SS-PLAT-385 prefix \"inbound\" accepts inbound/… but not inbound-other/… or inboundX [T-0416]",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:51:15.166Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-390",
+      "file": ".agent/evidence/T-0417/20261214-095115-tests-unit.json",
+      "test": "3 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-390 forged certificate names from one client cannot stop real SES deliveries [T-0417] › SS-PLAT-390 after 50 forged names from one address, the real certificate URL from SNS still verifies (cold cache) [T-0417] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-390 forged certificate names from one client cannot stop real SES deliveries [T-0417] › SS-PLAT-390 a client gets 2 new URLs per minute; after the minute it gets 2 more [T-0417] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-390 forged certificate names from one client cannot stop real SES deliveries [T-0417] › SS-PLAT-390 a global backstop still caps new URLs across many addresses; a cached certificate always serves [T-0417]",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:51:15.166Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-391",
+      "file": ".agent/evidence/T-0417/20261214-095115-tests-unit.json",
+      "test": "2 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-391 only definite certificate failures are remembered for 60 s; transient ones for at most 5 s [T-0417] › SS-PLAT-391 a 5xx, a timeout-like network error or a non-certificate status other than 403/404 is retried after 5 s [T-0417] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-391 only definite certificate failures are remembered for 60 s; transient ones for at most 5 s [T-0417] › SS-PLAT-391 403 and 404 are definite: remembered for 60 s like a body that is not a certificate [T-0417]",
+      "commit": "88da55d74607-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-14T09:51:15.166Z",
+      "result": "passed"
+    }
+  ]
+}

@@ -12,7 +12,7 @@
  *    are generated from the catalog (types, NOT NULL, foreign keys). If a new table has a CHECK
  *    constraint the generator cannot satisfy, add a column override to DEFAULT_ROW_OVERRIDES.
  */
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import type pg from 'pg';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -276,11 +276,16 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     sha256: () => randomBytes(32).toString('hex'),
   },
   // T-0119: stored document renditions (PDF only, size = octet_length(content)).
+  // T-0408 (migration 0106): sha256 must be the hex SHA-256 of content, so both are fixed.
   'app.document_rendition': {
     document_type: () => 'customer_invoice',
     content_type: () => 'application/pdf',
     size_bytes: () => '1',
-    sha256: () => randomBytes(32).toString('hex'),
+    content: () => '\\x25',
+    sha256: () =>
+      createHash('sha256')
+        .update(Buffer.from([0x25]))
+        .digest('hex'),
   },
   // T-0050: supplier bills (draft so lines may be inserted; totals CHECKs).
   'app.supplier_bill': {
