@@ -43,6 +43,8 @@ let f: LedgerFixture;
 let api: Api;
 let limited: Api;
 let unconfigured: Api;
+let tight: Api;
+let v2only: Api;
 let companyB = '';
 let addrA = '';
 let addrB = '';
@@ -166,10 +168,19 @@ beforeAll(async () => {
     },
   });
   unconfigured = await createApi({ databaseUrl: f.tdb.url('lf_app') });
+  // T-0416: a 4 MiB shared budget (L-2) and a topic that signs with version 2 only (L-3).
+  tight = await createApi({
+    databaseUrl: f.tdb.url('lf_app'),
+    sesInbound: { ...sesInbound, limits: { maxBufferedBytes: 4 * 1024 * 1024 } },
+  });
+  v2only = await createApi({
+    databaseUrl: f.tdb.url('lf_app'),
+    sesInbound: { ...sesInbound, minSignatureVersion: 2 },
+  });
 }, 180_000);
 
 afterAll(async () => {
-  for (const a of [api, limited, unconfigured] as (Api | undefined)[]) await a?.close();
+  for (const a of [api, limited, unconfigured, tight, v2only] as (Api | undefined)[]) await a?.close();
   await (f as LedgerFixture | undefined)?.close();
 });
 
@@ -345,5 +356,55 @@ describe('SS-PLAT-369 configuration and shared bounds', () => {
     const statuses: number[] = [];
     for (let i = 0; i < 3; i++) statuses.push((await post(limited, Buffer.from('{}'))).status);
     expect(statuses).toEqual([400, 400, 429]);
+  });
+});
+
+// T-0416 (security review 1 of T-0224: L-1, L-2, L-3; ADR-0139 rule 4 as amended).
+describe('SS-PLAT-383 a repeat notification is answered from the receipt without an S3 GET; S3 bytes share the reader budget [T-0416]', () => {
+  const s3Gets = () => aws.requests.filter((r) => new URL(r.url).hostname === S3_HOST).length;
+
+  it('SS-PLAT-383 an SNS retry or replay of a delivered notification answers duplicate with no S3 request [T-0416]', async () => {
+    const body = notify([addrA, addrB], stored_object(variant('ses-l1')));
+    const first = await post(api, body);
+    expect([first.status, first.json]).toEqual([200, { received: true, outcome: 'created' }]);
+    const before = [await stored(f.tenantId), await stored(TENANT_B)];
+    aws.requests.length = 0;
+    const again = await post(api, body);
+    expect([again.status, again.json]).toEqual([200, { received: true, outcome: 'duplicate' }]);
+    expect(s3Gets()).toBe(0);
+    expect([await stored(f.tenantId), await stored(TENANT_B)]).toEqual(before);
+  });
+
+  it('SS-PLAT-383 a new recipient on a known object still fetches (only fully delivered notifications skip S3) [T-0416]', async () => {
+    const key = stored_object(variant('ses-l1-partial'));
+    const one = await post(api, notify([addrA], key));
+    expect(one.json).toEqual({ received: true, outcome: 'created' });
+    aws.requests.length = 0;
+    const both = await post(api, notify([addrA, addrB], key));
+    expect([both.status, both.json]).toEqual([200, { received: true, outcome: 'created' }]);
+    expect(s3Gets()).toBe(1);
+  });
+
+  it('SS-PLAT-383 an object larger than the free shared budget answers 503 inbound_busy (SNS retries) and stores nothing [T-0416]', async () => {
+    const big = Buffer.concat([variant('ses-l2'), Buffer.alloc(5 * 1024 * 1024, 0x20)]);
+    const before = await stored(f.tenantId);
+    const res = await post(tight, notify([addrA], stored_object(big)));
+    expect([res.status, res.json]).toEqual([503, { error: 'inbound_busy' }]);
+    expect(await stored(f.tenantId)).toEqual(before);
+    // A small message on the same API still lands: nothing stayed reserved.
+    const ok = await post(tight, notify([addrA], stored_object(variant('ses-l2-ok'))));
+    expect([ok.status, ok.json]).toEqual([200, { received: true, outcome: 'created' }]);
+  });
+});
+
+describe('SS-PLAT-384 with LF_SES_INBOUND_MIN_SIGNATURE_VERSION=2 a SHA-1 notification is refused before anything is fetched [T-0416]', () => {
+  it('SS-PLAT-384 version 1: 401 bad_signature, no certificate or S3 request; version 2 delivers [T-0416]', async () => {
+    const key = stored_object(variant('ses-l3'));
+    aws.requests.length = 0;
+    const v1 = await post(v2only, notify([addrA], key, { version: '1' }));
+    expect([v1.status, v1.json]).toEqual([401, { error: 'bad_signature' }]);
+    expect(aws.requests).toEqual([]);
+    const v2 = await post(v2only, notify([addrA], key, { version: '2' }));
+    expect([v2.status, v2.json]).toEqual([200, { received: true, outcome: 'created' }]);
   });
 });

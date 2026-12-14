@@ -13,7 +13,13 @@ import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NextFunction, Request, Response } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_INBOUND_BODY_LIMITS, inboundWebhookBody } from './inbound-body.ts';
+import {
+  DEFAULT_INBOUND_BODY_LIMITS,
+  inboundBodyOf,
+  inboundReserveOf,
+  inboundWebhookBody,
+  type InboundPreauth,
+} from './inbound-body.ts';
 import { clientAddress } from './rate-limit.ts';
 import { applySecurity } from './security.ts';
 
@@ -41,7 +47,12 @@ interface Upload {
 
 function start(
   mw: ReturnType<typeof inboundWebhookBody>,
-  opts: { ip?: string; length?: number | null } = {},
+  opts: {
+    ip?: string;
+    length?: number | null;
+    path?: string;
+    headers?: Record<string, string>;
+  } = {},
 ): Upload {
   const socket = {
     destroyed: false,
@@ -49,12 +60,12 @@ function start(
       this.destroyed = true;
     },
   };
-  const headers: Record<string, string> = { 'content-type': MULTIPART };
+  const headers: Record<string, string> = { 'content-type': MULTIPART, ...opts.headers };
   const length = opts.length === undefined ? 1024 : opts.length;
   if (length !== null) headers['content-length'] = String(length);
   const req = Object.assign(new EventEmitter(), {
     method: 'POST',
-    path: PATH,
+    path: opts.path ?? PATH,
     headers,
     ip: opts.ip ?? '203.0.113.7',
     socket,
@@ -403,5 +414,94 @@ describe('SS-PLAT-186 the client address comes from the trusted-proxy setting, n
     expect(clientAddress({ ip: '::ffff:192.0.2.10' } as Request)).toBe('192.0.2.10');
     expect(clientAddress({ ip: '2001:db8::1' } as Request)).toBe('2001:db8::1');
     expect(clientAddress({ ip: undefined } as unknown as Request)).toBe('unknown');
+  });
+});
+
+// T-0416 M-2 (security review 1 of T-0224): Postmark's only credential is in the headers, so it is
+// checked (with the source allow-list) before a slot is taken or a body byte is read.
+describe('SS-PLAT-382 Postmark is authenticated from the headers and source before any slot or byte [T-0416]', () => {
+  const POSTMARK = '/webhooks/postmark/inbound';
+  const JSON_TYPE = 'application/json';
+  const preauth: InboundPreauth = {
+    postmark: (req) =>
+      req.headers.authorization === 'Basic good' ? null : { status: 401, error: 'missing_credentials' },
+  };
+
+  it('SS-PLAT-382 an unauthenticated Postmark upload is refused 401 + Connection: close, reads zero body bytes and holds no slot or budget [T-0416]', () => {
+    const mw = inboundWebhookBody(true, {}, preauth);
+    const u = start(mw, {
+      path: POSTMARK,
+      length: 20 * 1024 * 1024,
+      headers: { 'content-type': JSON_TYPE },
+    });
+    expect(u.answer()).toMatchObject({
+      status: 401,
+      body: { error: 'missing_credentials' },
+      headers: { connection: 'close' },
+    });
+    // No data listener was attached: not one body byte is consumed.
+    expect(u.req.listenerCount('data')).toBe(0);
+    expect(mw.stats()).toEqual({ inFlight: 0, reservedBytes: 0, clients: 0 });
+    u.send(1024);
+    u.end();
+    expect(u.passed()).toBe(false);
+    expect(inboundBodyOf(u.req)).toBeUndefined();
+    expect(mw.stats()).toEqual({ inFlight: 0, reservedBytes: 0, clients: 0 });
+  });
+
+  it('SS-PLAT-382 strangers cannot fill the slots: four unauthenticated 26 MiB uploads leave every slot free for Mailgun [T-0416]', () => {
+    const mw = inboundWebhookBody(true, {}, preauth);
+    for (let i = 0; i < 4; i++) {
+      const u = start(mw, {
+        ip: `198.51.100.${String(10 + i)}`,
+        path: POSTMARK,
+        length: DEFAULT_INBOUND_BODY_LIMITS.maxBytes,
+        headers: { 'content-type': JSON_TYPE },
+      });
+      expect(u.answer()?.status).toBe(401);
+    }
+    const mailgun = start(mw, { ip: '198.51.100.99' });
+    expect(mailgun.answer()).toBeNull();
+    expect(mw.stats()).toEqual({ inFlight: 1, reservedBytes: 1024, clients: 1 });
+  });
+
+  it('SS-PLAT-382 an authenticated Postmark upload is read as before; other routes ignore the Postmark check [T-0416]', () => {
+    const mw = inboundWebhookBody(true, {}, preauth);
+    const ok = start(mw, {
+      path: POSTMARK,
+      length: 4,
+      headers: { 'content-type': JSON_TYPE, authorization: 'Basic good' },
+    });
+    expect(ok.answer()).toBeNull();
+    expect(mw.stats()).toEqual({ inFlight: 1, reservedBytes: 4, clients: 1 });
+    ok.send(4);
+    ok.end();
+    expect(ok.passed()).toBe(true);
+    expect(inboundBodyOf(ok.req)?.length).toBe(4);
+    ok.reply();
+    const mailgun = start(mw, { length: 8 });
+    expect(mailgun.answer()).toBeNull();
+    mailgun.send(8);
+    mailgun.end();
+    expect(mailgun.passed()).toBe(true);
+  });
+});
+
+// T-0416 L-2: bytes a handler holds after the body (the SES S3 object) share the same budget.
+describe('SS-PLAT-383 a passed-on request can reserve more bytes from the shared budget, released with the answer [T-0416]', () => {
+  it('SS-PLAT-383 reservations add to the request, are refused over the budget and are freed when it is answered [T-0416]', () => {
+    const mw = inboundWebhookBody(true, { maxBufferedBytes: 4096 });
+    const u = start(mw, { length: 1024 });
+    u.send(1024);
+    u.end();
+    expect(u.passed()).toBe(true);
+    const reserve = inboundReserveOf(u.req);
+    expect(reserve).toBeTypeOf('function');
+    expect(reserve?.(2048)).toBe(true);
+    expect(mw.stats().reservedBytes).toBe(3072);
+    expect(reserve?.(2048)).toBe(false);
+    expect(mw.stats().reservedBytes).toBe(3072);
+    u.reply();
+    expect(mw.stats()).toEqual({ inFlight: 0, reservedBytes: 0, clients: 0 });
   });
 });

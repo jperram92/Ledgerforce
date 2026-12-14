@@ -12,6 +12,7 @@
  */
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
+import { request as httpRequest, type IncomingMessage } from 'node:http';
 import {
   ensureInboxAddress,
   inboundAddress,
@@ -269,5 +270,81 @@ describe('SS-PLAT-368 configuration and shared bounds', () => {
     for (let i = 0; i < 3; i++)
       statuses.push((await post(limited, body, { authorization: null })).status);
     expect(statuses).toEqual([401, 401, 429]);
+  });
+});
+
+// T-0416 M-2 (security review 1 of T-0224): Postmark's credential is a header, so the reader
+// refuses a stranger from the headers and the source address before it reserves a slot or reads
+// a body byte (ADR-0139 rule 3 as amended).
+describe('SS-PLAT-382 an unauthenticated Postmark upload is refused from its headers, before any body byte [T-0416]', () => {
+  /** Sends only the request headers (declaring `length` body bytes) and never a body byte. */
+  function headersOnly(
+    target: Api,
+    o: { authorization?: string; length: number },
+  ): Promise<{ res: IncomingMessage; ms: number; close: () => void }> {
+    const url = new URL(`${target.url}${PATH}`);
+    const headers: Record<string, string> = {
+      'content-type': 'application/json',
+      'content-length': String(o.length),
+    };
+    if (o.authorization) headers['authorization'] = o.authorization;
+    const started = Date.now();
+    return new Promise((resolve, reject) => {
+      const req = httpRequest(
+        { host: url.hostname, port: url.port, path: url.pathname, method: 'POST', headers },
+        (res) => {
+          resolve({ res, ms: Date.now() - started, close: () => req.destroy() });
+        },
+      );
+      req.on('error', reject);
+      req.flushHeaders();
+    });
+  }
+  const bodyOf = (res: IncomingMessage): Promise<string> =>
+    new Promise((resolve) => {
+      let t = '';
+      res.setEncoding('utf8');
+      res.on('data', (c: string) => (t += c));
+      res.on('end', () => resolve(t));
+      res.on('close', () => resolve(t));
+    });
+
+  it('SS-PLAT-382 no or wrong credentials with a 20 MiB Content-Length and no body: 401 at once with Connection: close (no first-byte wait) [T-0416]', async () => {
+    const [user = '', pass = ''] = CREDENTIAL.split(':');
+    for (const authorization of [undefined, postmarkAuthorization(`${user}:${pass.slice(1)}`)]) {
+      const r = await headersOnly(api, { length: 20 * 1024 * 1024, ...(authorization ? { authorization } : {}) });
+      const text = await bodyOf(r.res);
+      r.close();
+      expect(r.res.statusCode, String(authorization)).toBe(401);
+      expect(r.res.headers.connection).toBe('close');
+      expect(JSON.parse(text)).toEqual({
+        error: authorization ? 'bad_credentials' : 'missing_credentials',
+      });
+      // The reader would otherwise wait for the body (first-byte timeout 3 s).
+      expect(r.ms).toBeLessThan(2_000);
+    }
+  });
+
+  it('SS-PLAT-382 a source outside the allow-list is refused 403 from its headers too [T-0416]', async () => {
+    const r = await headersOnly(allowListed, {
+      length: 20 * 1024 * 1024,
+      authorization: postmarkAuthorization(CREDENTIAL),
+    });
+    const text = await bodyOf(r.res);
+    r.close();
+    expect(r.res.statusCode).toBe(403);
+    expect(JSON.parse(text)).toEqual({ error: 'forbidden_source' });
+    expect(r.ms).toBeLessThan(2_000);
+  });
+
+  it('SS-PLAT-382 a stalled unauthenticated upload holds no per-client slot: an authenticated delivery from the same address lands meanwhile [T-0416]', async () => {
+    const stalled = await headersOnly(api, { length: 20 * 1024 * 1024 });
+    expect(stalled.res.statusCode).toBe(401);
+    const res = await post(
+      api,
+      postmarkInbound({ originalRecipient: addrA, raw: variant('pm-preauth') }),
+    );
+    stalled.close();
+    expect([res.status, res.json]).toEqual([200, { received: true, outcome: 'created' }]);
   });
 });

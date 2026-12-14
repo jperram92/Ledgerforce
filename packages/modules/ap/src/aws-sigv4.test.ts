@@ -172,3 +172,90 @@ describe('S3 object fetcher (ADR-0139 rule 4)', () => {
     expect(await reasonOf(slow('lf-bills', 'inbound/x'))).toBe('upstream_unavailable');
   });
 });
+
+// T-0416 L-2: the S3 bytes count against the reader's shared byte budget.
+describe('SS-PLAT-383 the S3 object is reserved against the shared byte budget [T-0416]', () => {
+  const opts = {
+    region: 'ap-southeast-2',
+    credentials: EXAMPLE,
+    now: () => new Date('2026-12-13T01:02:03Z'),
+  };
+
+  it('SS-PLAT-383 a declared Content-Length is reserved before the body is read [T-0416]', async () => {
+    const asked: number[] = [];
+    const get = s3ObjectFetcher({
+      ...opts,
+      fetchFn: fakeFetch(
+        () => new Response('0123456789', { status: 200, headers: { 'content-length': '10' } }),
+      ).fn,
+    });
+    const bytes = await get('lf-bills', 'inbound/x', {
+      reserve: (n) => {
+        asked.push(n);
+        return true;
+      },
+    });
+    expect(bytes.toString()).toBe('0123456789');
+    expect(asked).toEqual([10]);
+  });
+
+  it('SS-PLAT-383 no room in the budget is 503 inbound_busy and the body is not read [T-0416]', async () => {
+    let pulled = 0;
+    const get = s3ObjectFetcher({
+      ...opts,
+      fetchFn: fakeFetch(
+        () =>
+          new Response(
+            new ReadableStream({
+              pull(c) {
+                pulled += 1;
+                c.enqueue(new TextEncoder().encode('01234'));
+                c.close();
+              },
+            }),
+            { status: 200, headers: { 'content-length': '5' } },
+          ),
+      ).fn,
+    });
+    const r = await reasonOf(get('lf-bills', 'inbound/x', { reserve: () => false }));
+    expect(r).toBe('inbound_busy');
+    expect(new InboundWebhookError('inbound_busy').status).toBe(503);
+    expect(pulled).toBeLessThanOrEqual(1);
+  });
+
+  it('SS-PLAT-383 without a Content-Length each chunk is reserved at twice its size (the final copy) [T-0416]', async () => {
+    const asked: number[] = [];
+    const chunked = () =>
+      new Response(
+        new ReadableStream({
+          start(c) {
+            c.enqueue(new TextEncoder().encode('01234'));
+            c.enqueue(new TextEncoder().encode('567'));
+            c.close();
+          },
+        }),
+        { status: 200 },
+      );
+    const get = s3ObjectFetcher({ ...opts, fetchFn: fakeFetch(chunked).fn });
+    const bytes = await get('lf-bills', 'inbound/x', {
+      reserve: (n) => {
+        asked.push(n);
+        return true;
+      },
+    });
+    expect(bytes.toString()).toBe('01234567');
+    expect(asked).toEqual([10, 6]);
+    const full = s3ObjectFetcher({ ...opts, fetchFn: fakeFetch(chunked).fn });
+    let left = 12;
+    const refused = await reasonOf(
+      full('lf-bills', 'inbound/x', {
+        reserve: (n) => {
+          if (n > left) return false;
+          left -= n;
+          return true;
+        },
+      }),
+    );
+    expect(refused).toBe('inbound_busy');
+  });
+});

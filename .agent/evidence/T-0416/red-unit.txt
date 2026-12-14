@@ -1,0 +1,303 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a6de9bbeb2512b2ab
+
+ ❯ |unit| infra/test/install-contract.test.ts (41 tests | 1 failed) 832ms
+     × SS-PLAT-371 the bills-inbox provider keys reach the api as optional file secrets; the inbound domain and provider settings reach the api only, empty by default [T-0356] 5ms
+ ❯ |unit| packages/modules/ap/src/ses-inbound.test.ts (23 tests | 5 failed) 120ms
+     × SS-PLAT-384 with minimum 2 a version 1 message is bad_signature and nothing is fetched; version 2 verifies [T-0416] 11ms
+     × SS-PLAT-384 a failed URL is not fetched again within the negative-cache period, then is retried [T-0416] 1ms
+     × SS-PLAT-384 a junk certificate is remembered as bad_signature too [T-0416] 1ms
+     × SS-PLAT-384 at most N distinct uncached URLs are fetched per minute; cached hits are not counted [T-0416] 6ms
+     × SS-PLAT-385 prefix "inbound" accepts inbound/… but not inbound-other/… or inboundX [T-0416] 2ms
+ ❯ |unit| packages/modules/ap/src/aws-sigv4.test.ts (10 tests | 3 failed) 86ms
+     × SS-PLAT-383 a declared Content-Length is reserved before the body is read [T-0416] 5ms
+     × SS-PLAT-383 no room in the budget is 503 inbound_busy and the body is not read [T-0416] 2ms
+     × SS-PLAT-383 without a Content-Length each chunk is reserved at twice its size (the final copy) [T-0416] 2ms
+ ❯ |api-unit| apps/api/src/config.inbound-providers.test.ts (11 tests | 2 failed) 17ms
+     × SS-PLAT-384 LF_SES_INBOUND_MIN_SIGNATURE_VERSION=2 refuses SHA-1 notifications; unset keeps 1; anything else stops start-up [T-0416] 7ms
+     × SS-PLAT-385 a non-empty LF_SES_INBOUND_S3_PREFIX must end in / (no prefix-of-a-sibling match) [T-0416] 1ms
+ ❯ |api-unit| apps/api/src/security/inbound-body.test.ts (17 tests | 3 failed) 407ms
+     × SS-PLAT-382 an unauthenticated Postmark upload is refused 401 + Connection: close, reads zero body bytes and holds no slot or budget [T-0416] 7ms
+     × SS-PLAT-382 strangers cannot fill the slots: four unauthenticated 26 MiB uploads leave every slot free for Mailgun [T-0416] 1ms
+     × SS-PLAT-383 reservations add to the request, are refused over the budget and are freed when it is answered [T-0416] 5ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 14 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-unit| apps/api/src/config.inbound-providers.test.ts > SS-PLAT-384/385 SES hardening settings (ADR-0139 rule 1 as amended) [T-0416] > SS-PLAT-384 LF_SES_INBOUND_MIN_SIGNATURE_VERSION=2 refuses SHA-1 notifications; unset keeps 1; anything else stops start-up [T-0416]
+AssertionError: expected undefined to be 2 // Object.is equality
+
+- Expected:
+2
+
++ Received:
+undefined
+
+ ❯ apps/api/src/config.inbound-providers.test.ts:267:49
+    265|       read,
+    266|     );
+    267|     expect(two.sesInbound?.minSignatureVersion).toBe(2);
+       |                                                 ^
+    268|     const one = apiOptionsFromEnv(
+    269|       { ...base, ...sesEnv, LF_SES_INBOUND_MIN_SIGNATURE_VERSION: '1' …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/14]⎯
+
+ FAIL  |api-unit| apps/api/src/config.inbound-providers.test.ts > SS-PLAT-384/385 SES hardening settings (ADR-0139 rule 1 as amended) [T-0416] > SS-PLAT-385 a non-empty LF_SES_INBOUND_S3_PREFIX must end in / (no prefix-of-a-sibling match) [T-0416]
+AssertionError: expected 'accepted' to match /LF_SES_INBOUND_S3_PREFIX must end in …/
+
+- Expected:
+/LF_SES_INBOUND_S3_PREFIX must end in \//
+
++ Received:
+"accepted"
+
+ ❯ apps/api/src/config.inbound-providers.test.ts:307:17
+    305|       apiOptionsFromEnv({ ...base, ...sesEnv, LF_SES_INBOUND_S3_PREFIX…
+    306|     );
+    307|     expect(msg).toMatch(/LF_SES_INBOUND_S3_PREFIX must end in \//);
+       |                 ^
+    308|     expect(
+    309|       apiOptionsFromEnv({ ...base, ...sesEnv, LF_SES_INBOUND_S3_PREFIX…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/14]⎯
+
+ FAIL  |api-unit| apps/api/src/security/inbound-body.test.ts > SS-PLAT-382 Postmark is authenticated from the headers and source before any slot or byte [T-0416] > SS-PLAT-382 an unauthenticated Postmark upload is refused 401 + Connection: close, reads zero body bytes and holds no slot or budget [T-0416]
+AssertionError: expected null to match object { status: 401, …(2) }
+
+- Expected:
+{
+  "body": {
+    "error": "missing_credentials",
+  },
+  "headers": {
+    "connection": "close",
+  },
+  "status": 401,
+}
+
++ Received:
+null
+
+ ❯ apps/api/src/security/inbound-body.test.ts:437:24
+    435|       headers: { 'content-type': JSON_TYPE },
+    436|     });
+    437|     expect(u.answer()).toMatchObject({
+       |                        ^
+    438|       status: 401,
+    439|       body: { error: 'missing_credentials' },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/14]⎯
+
+ FAIL  |api-unit| apps/api/src/security/inbound-body.test.ts > SS-PLAT-382 Postmark is authenticated from the headers and source before any slot or byte [T-0416] > SS-PLAT-382 strangers cannot fill the slots: four unauthenticated 26 MiB uploads leave every slot free for Mailgun [T-0416]
+AssertionError: expected undefined to be 401 // Object.is equality
+
+- Expected:
+401
+
++ Received:
+undefined
+
+ ❯ apps/api/src/security/inbound-body.test.ts:461:34
+    459|         headers: { 'content-type': JSON_TYPE },
+    460|       });
+    461|       expect(u.answer()?.status).toBe(401);
+       |                                  ^
+    462|     }
+    463|     const mailgun = start(mw, { ip: '198.51.100.99' });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/14]⎯
+
+ FAIL  |api-unit| apps/api/src/security/inbound-body.test.ts > SS-PLAT-383 a passed-on request can reserve more bytes from the shared budget, released with the answer [T-0416] > SS-PLAT-383 reservations add to the request, are refused over the budget and are freed when it is answered [T-0416]
+TypeError: inboundReserveOf is not a function
+ ❯ apps/api/src/security/inbound-body.test.ts:498:21
+    496|     u.end();
+    497|     expect(u.passed()).toBe(true);
+    498|     const reserve = inboundReserveOf(u.req);
+       |                     ^
+    499|     expect(reserve).toBeTypeOf('function');
+    500|     expect(reserve?.(2048)).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/14]⎯
+
+ FAIL  |unit| infra/test/install-contract.test.ts > SS-PLAT-86 compose stack > SS-PLAT-371 the bills-inbox provider keys reach the api as optional file secrets; the inbound domain and provider settings reach the api only, empty by default [T-0356]
+AssertionError: LF_SES_INBOUND_MIN_SIGNATURE_VERSION: expected undefined to be '${LF_SES_INBOUND_MIN_SIGNATURE_VERSIO…' // Object.is equality
+
+- Expected:
+"${LF_SES_INBOUND_MIN_SIGNATURE_VERSION:-}"
+
++ Received:
+undefined
+
+ ❯ infra/test/install-contract.test.ts:279:60
+    277|       'LF_SES_INBOUND_MIN_SIGNATURE_VERSION',
+    278|     ];
+    279|     for (const n of plain) expect(api.environment?.[n], n).toBe(`\${${…
+       |                                                            ^
+    280|     const names = [
+    281|       ...plain,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/14]⎯
+
+ FAIL  |unit| packages/modules/ap/src/aws-sigv4.test.ts > SS-PLAT-383 the S3 object is reserved against the shared byte budget [T-0416] > SS-PLAT-383 a declared Content-Length is reserved before the body is read [T-0416]
+AssertionError: expected [] to deeply equal [ 10 ]
+
+- Expected
++ Received
+
+- [
+-   10,
+- ]
++ []
+
+ ❯ packages/modules/ap/src/aws-sigv4.test.ts:199:19
+    197|     });
+    198|     expect(bytes.toString()).toBe('0123456789');
+    199|     expect(asked).toEqual([10]);
+       |                   ^
+    200|   });
+    201|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/14]⎯
+
+ FAIL  |unit| packages/modules/ap/src/aws-sigv4.test.ts > SS-PLAT-383 the S3 object is reserved against the shared byte budget [T-0416] > SS-PLAT-383 no room in the budget is 503 inbound_busy and the body is not read [T-0416]
+AssertionError: expected 'accepted' to be 'inbound_busy' // Object.is equality
+
+Expected: "inbound_busy"
+Received: "accepted"
+
+ ❯ packages/modules/ap/src/aws-sigv4.test.ts:221:15
+    219|     });
+    220|     const r = await reasonOf(get('lf-bills', 'inbound/x', { reserve: (…
+    221|     expect(r).toBe('inbound_busy');
+       |               ^
+    222|     expect(new InboundWebhookError('inbound_busy').status).toBe(503);
+    223|     expect(pulled).toBeLessThanOrEqual(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/14]⎯
+
+ FAIL  |unit| packages/modules/ap/src/aws-sigv4.test.ts > SS-PLAT-383 the S3 object is reserved against the shared byte budget [T-0416] > SS-PLAT-383 without a Content-Length each chunk is reserved at twice its size (the final copy) [T-0416]
+AssertionError: expected [] to deeply equal [ 10, 6 ]
+
+- Expected
++ Received
+
+- [
+-   10,
+-   6,
+- ]
++ []
+
+ ❯ packages/modules/ap/src/aws-sigv4.test.ts:247:19
+    245|     });
+    246|     expect(bytes.toString()).toBe('01234567');
+    247|     expect(asked).toEqual([10, 6]);
+       |                   ^
+    248|     const full = s3ObjectFetcher({ ...opts, fetchFn: fakeFetch(chunked…
+    249|     let left = 12;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/14]⎯
+
+ FAIL  |unit| packages/modules/ap/src/ses-inbound.test.ts > SS-PLAT-384 a minimum SignatureVersion refuses SHA-1 notifications before any fetch [T-0416] > SS-PLAT-384 with minimum 2 a version 1 message is bad_signature and nothing is fetched; version 2 verifies [T-0416]
+AssertionError: expected { r: 'accepted', …(1) } to deeply equal { r: 'bad_signature', fetched: [] }
+
+- Expected
++ Received
+
+  {
+-   "fetched": [],
+-   "r": "bad_signature",
++   "fetched": [
++     "https://sns.ap-southeast-2.amazonaws.com/SimpleNotificationService-0123456789abcdef0123456789abcdef.pem",
++   ],
++   "r": "accepted",
+  }
+
+ ❯ packages/modules/ap/src/ses-inbound.test.ts:367:30
+    365|     const v1 = snsNotification(SIGNER, message, { timestampSeconds: NO…
+    366|     const v2 = snsNotification(SIGNER, message, { timestampSeconds: NO…
+    367|     expect(await run(v1, 2)).toEqual({ r: 'bad_signature', fetched: []…
+       |                              ^
+    368|     expect(await run(v2, 2)).toEqual({ r: 'accepted', fetched: [SES_TE…
+    369|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/14]⎯
+
+ FAIL  |unit| packages/modules/ap/src/ses-inbound.test.ts > SS-PLAT-384 certificate fetch failures are cached briefly and new URLs are rate-limited [T-0416] > SS-PLAT-384 a failed URL is not fetched again within the negative-cache period, then is retried [T-0416]
+AssertionError: expected 2 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ packages/modules/ap/src/ses-inbound.test.ts:397:19
+    395|     expect(await reasonOf(get(SES_TEST_CERT_URL))).toBe('upstream_unav…
+    396|     expect(await reasonOf(get(SES_TEST_CERT_URL))).toBe('upstream_unav…
+    397|     expect(calls).toBe(1);
+       |                   ^
+    398|     up = true;
+    399|     now += 59_000;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/14]⎯
+
+ FAIL  |unit| packages/modules/ap/src/ses-inbound.test.ts > SS-PLAT-384 certificate fetch failures are cached briefly and new URLs are rate-limited [T-0416] > SS-PLAT-384 a junk certificate is remembered as bad_signature too [T-0416]
+AssertionError: expected 2 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ packages/modules/ap/src/ses-inbound.test.ts:418:19
+    416|     expect(await reasonOf(get(SES_TEST_CERT_URL))).toBe('bad_signature…
+    417|     expect(await reasonOf(get(SES_TEST_CERT_URL))).toBe('bad_signature…
+    418|     expect(calls).toBe(1);
+       |                   ^
+    419|   });
+    420|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/14]⎯
+
+ FAIL  |unit| packages/modules/ap/src/ses-inbound.test.ts > SS-PLAT-384 certificate fetch failures are cached briefly and new URLs are rate-limited [T-0416] > SS-PLAT-384 at most N distinct uncached URLs are fetched per minute; cached hits are not counted [T-0416]
+AssertionError: expected [ …(4) ] to have a length of 3 but got 4
+
+- Expected
++ Received
+
+- 3
++ 4
+
+ ❯ packages/modules/ap/src/ses-inbound.test.ts:439:21
+    437|     // The budget is spent: a fourth new URL is refused without a requ…
+    438|     expect(await reasonOf(get(url(3)))).toBe('upstream_unavailable');
+    439|     expect(fetched).toHaveLength(3);
+       |                     ^
+    440|     // ... while the cached certificate still serves.
+    441|     expect(await reasonOf(get(SES_TEST_CERT_URL))).toBe('accepted');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/14]⎯
+
+ FAIL  |unit| packages/modules/ap/src/ses-inbound.test.ts > SS-PLAT-385 the S3 prefix matches on a / boundary [T-0416] > SS-PLAT-385 prefix "inbound" accepts inbound/… but not inbound-other/… or inboundX [T-0416]
+AssertionError: expected 'accepted' to be 'misconfigured_route' // Object.is equality
+
+Expected: "misconfigured_route"
+Received: "accepted"
+
+ ❯ packages/modules/ap/src/ses-inbound.test.ts:456:82
+    454|   it('SS-PLAT-385 prefix "inbound" accepts inbound/… but not inbound-o…
+    455|     expect(sesReceipt(withKey('inbound/m-1'), opts)).toMatchObject({ k…
+    456|     expect(await reasonOf(() => sesReceipt(withKey('inbound-other/m-1'…
+       |                                                                                  ^
+    457|       'misconfigured_route',
+    458|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/14]⎯
+
+
+ Test Files  5 failed (5)
+      Tests  14 failed | 88 passed (102)
+   Start at  08:49:08
+   Duration  6.50s (transform 6.91s, setup 0ms, import 13.29s, tests 1.46s, environment 0ms)
+
