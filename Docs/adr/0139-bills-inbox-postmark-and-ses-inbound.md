@@ -1,11 +1,11 @@
 ---
 adr: 0139
 title: "Bills inbox SaaS transports: Postmark inbound (Basic credentials) and AWS SES via S3 + SNS (signed notification, least-privilege S3 fetch); inbound provider keys as optional compose secrets"
-status: Proposed
+status: Accepted
 date: 2026-12-13
 author: claude
 category: security
-human_gate: yes (delegated, DL-0691) — accepted after the independent security review of T-0224
+human_gate: yes (delegated, DL-0691) — accepted 2026-12-14 (DL-1524) after security review 1 of T-0224 and its follow-up T-0416
 supersedes: none
 superseded_by: none
 ---
@@ -18,6 +18,15 @@ Proposed 2026-12-13 by the building agent under the product owner's standing del
 AGENTS.md §6): research RQ-0242, decisions DL-1490..DL-1494, tests below. A security ADR also
 needs an independent security review; it moves to Accepted when T-0224's review passes (card
 step 5).
+
+**Accepted 2026-12-14** under DL-0691 (DL-1524). The independent security review
+(`.agent/evidence/T-0224/security-review-1.md`, PASS, no critical or high) asked for two medium
+items before acceptance; both are closed by T-0416 together with the low and info items
+(amendment 1 below, DL-1521..DL-1523): M-1 the SNS topic access policy is now a stated install
+requirement and a residual risk (rules 1 and 7); M-2 Postmark is authenticated from its headers
+and source before the reader takes a slot or reads a byte (rule 3); L-1..L-5 and the 25/26 MiB
+text (rule 4). Evidence: `.agent/evidence/T-0416/` (RED and GREEN runs, test reports in
+`manifest.json`, mutation checks). Cross-provider review of T-0416 follows on its card.
 
 ## Context and problem statement
 
@@ -83,7 +92,21 @@ SMTP); (c) **file secrets whose path defaults to a tracked empty file `secrets/n
      `LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY[_FILE]`. The IAM user's only permission is
      `s3:GetObject` on `arn:aws:s3:::<bucket>/<prefix>*` (+ `kms:Decrypt` on the bucket key with
      SSE-KMS); the bucket should expire objects by a lifecycle rule; the topic should sign with
-     `SignatureVersion` 2.
+     `SignatureVersion` 2. A non-empty prefix must end in `/` (start-up error otherwise; the
+     receipt rule's `ObjectKeyPrefix` is set the same) and an empty prefix means a bucket used
+     only for this; optional `LF_SES_INBOUND_MIN_SIGNATURE_VERSION` = `2` refuses SignatureVersion
+     1 (empty or `1`: both accepted) — T-0416, amendment 1.
+   - **The SNS topic is a trust root (T-0416 M-1, amendment 1).** SNS signs whatever an
+     authorised publisher sends, so the topic's access policy decides who can make LedgerForce
+     fetch an object and route it to a company. **Install requirement:** the topic policy allows
+     `sns:Publish` only to the service principal `ses.amazonaws.com`, conditioned on
+     `aws:SourceAccount` = the account that owns the receipt rule and `aws:SourceArn` = the
+     receipt rule's ARN (`arn:aws:ses:<region>:<account>:receipt-rule-set/<set>:receipt-rule/<rule>`);
+     the default statement that lets the owner account's principals publish is removed, and an
+     explicit `Deny` of `sns:Publish` to every principal whose request does not carry that
+     `aws:SourceArn` stops IAM identity policies in the same account from granting it anyway
+     (RQ-0242 F9). The topic is used for nothing else. `Docs/ops/install.md` carries the
+     policy.
    - Inbound provider secrets are read by an optional reader: an empty `_FILE` means "not
      configured" (rule 8). `LF_INBOUND_EMAIL_DOMAIN` with no provider configured is still a
      start-up error, now decided on the values.
@@ -95,23 +118,33 @@ SMTP); (c) **file secrets whose path defaults to a tracked empty file `secrets/n
    most 256 KiB). The `inbound_email` rate class covers `/webhooks/postmark/*` and
    `/webhooks/ses/*`.
 3. **Postmark order of checks**, each refusing before the next runs: rate limit → configured
-   (503) → media type (415) → size (413) → source address in the allow-list when one is set (403
-   `forbidden_source`) → `Authorization: Basic` present (401 `missing_credentials`) → credentials
-   equal one configured pair, compared as SHA-256 digests with `timingSafeEqual`, every pair tried
-   (401 `bad_credentials`) → JSON object (400 `malformed_payload`) → `RawEmail` a non-empty string
+   (503) → source address in the allow-list when one is set (403 `forbidden_source`) →
+   `Authorization: Basic` present (401 `missing_credentials`) → credentials equal one configured
+   pair, compared as SHA-256 digests with `timingSafeEqual`, every pair tried (401
+   `bad_credentials`) → media type (415) → size (413) → slot, per-client count and byte
+   reservation (503 `inbound_busy`) → body read → JSON object (400 `malformed_payload`) → `RawEmail` a non-empty string
    (403 `misconfigured_route`) → `MessageID` `[A-Za-z0-9-]{1,128}` and `OriginalRecipient` a string
    (400 `malformed_payload`) → routing by `OriginalRecipient` only (403 `unknown_recipient`) →
    receipt `(postmark, SHA-256(MessageID), company)` (conflict → 200 `duplicate`) → ingest. Every
    terminal refusal (the 406 class elsewhere) answers **403** on this route because 403 stops
-   Postmark's retries (RQ-0242 F3); the body carries the same fixed code.
+   Postmark's retries (RQ-0242 F3); the body carries the same fixed code. **Amendment 1 (T-0416
+   M-2):** the source and credential checks are header facts, so the shared reader runs them
+   (`postmarkPreauth`) before it reserves a slot, a per-client count or any bytes and before it
+   attaches a data listener; a refusal answers with `Connection: close` and reads no body byte.
+   A stranger can therefore no longer hold the shared slots or byte budget that the Mailgun,
+   SendGrid and SES routes need. The controller repeats the checks for a request it receives.
+   The other routes keep their order (they must read the body to verify it).
 4. **SES order of checks:** rate limit → configured (503) → media type (415) → size (413) → JSON
    object of strings (400 `malformed_payload`) → `Type` one of Notification /
    SubscriptionConfirmation / UnsubscribeConfirmation and equal to `x-amz-sns-message-type` when
    sent (400 `malformed_payload`) → `TopicArn` one of the configured topics (401 `bad_signature`;
-   nothing fetched for an unknown topic) → `SignatureVersion` 1 or 2, `SigningCertURL` exactly
+   nothing fetched for an unknown topic) → `SignatureVersion` 1 or 2 (only 2 with
+   `LF_SES_INBOUND_MIN_SIGNATURE_VERSION=2`), `SigningCertURL` exactly
    `https://sns.<topic region>.amazonaws.com/SimpleNotificationService-<hex>.pem`, signable values
    free of CR/LF (401 `bad_signature`) → certificate fetched (≤ 64 KiB, 10 s, bounded cache;
-   network failure 502 `upstream_unavailable`), currently valid, RSA → RSA-SHA1/SHA256 over the
+   network failure 502 `upstream_unavailable`; a failed URL answers its failure again for 60 s
+   without a request, and at most 10 uncached URLs are requested per rolling minute, beyond that
+   502 — amendment 1, L-4), currently valid, RSA → RSA-SHA1/SHA256 over the
    RQ-0242 F4 string to sign (401 `bad_signature`) → `Timestamp` at most 3,900 s old and at most
    300 s ahead (401 `stale_timestamp`) → by type:
    - SubscriptionConfirmation: `SubscribeURL` must be the ConfirmSubscription URL of the same
@@ -120,18 +153,23 @@ SMTP); (c) **file secrets whose path defaults to a tracked empty file `secrets/n
    - UnsubscribeConfirmation: 200 `ignored`.
    - Notification: `Message` JSON (400); `AMAZON_SES_SETUP_NOTIFICATION` → 200 `ignored`;
      otherwise `notificationType` `Received`, `receipt.action` S3 with the message's topic, the
-     configured bucket and a key inside the prefix of at most 1,024 safe characters (406
-     `misconfigured_route`); `receipt.recipients` 1–50 strings (400) → routing, every distinct
-     resolvable recipient (406 `unknown_recipient`) → S3 GET signed with SigV4 (10 s; non-200 or
-     network failure 502 `upstream_unavailable`; larger than the 25 MiB ceiling 406
-     `message_refused`) — before any tenant transaction — → per company: receipt
+     configured bucket and a key inside the prefix, matched on a `/` boundary, of at most 1,024
+     safe characters (406 `misconfigured_route`); `receipt.recipients` 1–50 strings (400) →
+     routing, every distinct resolvable recipient (406 `unknown_recipient`) → every addressed
+     company already holds a linked receipt for this object: 200 `duplicate` with no S3 request
+     (amendment 1, L-1) → S3 GET signed with SigV4 (10 s; non-200 or network failure 502
+     `upstream_unavailable`; larger than the 26 MiB ceiling `INBOUND_BODY_LIMIT` 406
+     `message_refused`; its bytes are reserved from the reader's shared byte budget — the
+     declared length, or each chunk at twice its size — and no room answers 503 `inbound_busy`,
+     which SNS retries, amendment 1, L-2) — before any tenant transaction — → per company: receipt
      `(ses, SHA-256(bucket/key), company)` (conflict → `duplicate`) → ingest. SNS retries only 5xx
      and 429 (RQ-0242 F6), so 406 stays terminal and 502 is retried for up to an hour.
 5. **Replay record.** `app.inbound_delivery_receipt` (ADR-0126 rule 5, migrations 0093, 0097,
    0100) unchanged: inserted unlinked before the message is parsed, linked once, never deleted. Its
    provider is checked by format, so `postmark` and `ses` need no migration.
 6. **Statuses and logs.** The fixed ADR-0099 reason codes plus `missing_credentials`,
-   `bad_credentials`, `forbidden_source`, `malformed_payload` and `upstream_unavailable`.
+   `bad_credentials`, `forbidden_source`, `malformed_payload`, `upstream_unavailable` and (SES S3
+   fetch over the shared budget, amendment 1) `inbound_busy` 503.
    500 `internal_error` on an unexpected failure, logged with error class and SQLSTATE only; an S3
    or certificate failure is logged as a fixed line with the HTTP status at most — never a key,
    bucket key, address, credential or message content.
@@ -147,7 +185,17 @@ SMTP); (c) **file secrets whose path defaults to a tracked empty file `secrets/n
      then an inbound error in Postmark).
    - SES: the fetch runs in the request; if S3 is unavailable longer than the topic's retry policy
      (≤ 1 h) the message stays in the bucket and must be re-driven by hand (T-0404 for a durable
-     worker fetch). SignatureVersion 1 (SHA-1) is accepted while topics default to it.
+     worker fetch). SignatureVersion 1 (SHA-1) is accepted while topics default to it, unless the
+     operator sets `LF_SES_INBOUND_MIN_SIGNATURE_VERSION=2` (amendment 1).
+   - **SES: the SNS topic policy is a trust root (amendment 1, M-1).** Any principal allowed to
+     `sns:Publish` on a configured topic can post a correctly signed `Received` notification that
+     names any object under the prefix and any `bills-<token>@` recipients, and LedgerForce will
+     fetch and ingest it for those companies: the object-to-recipient binding holds only because
+     SES is the only publisher. LedgerForce cannot see the topic policy, so this rests on the
+     install requirement in rule 1; an administrator of the AWS account can still change the
+     policy (or write objects under the prefix) — that account is inside the trust boundary.
+     Routing still needs a valid per-company token, and ingestion stays once per object and
+     company.
    - SNS string-to-sign trailing newline follows AWS's validator code; confirmation in T-0405.
 8. **Compose (T-0356).** The api gets `LF_MAILGUN_SIGNING_KEY_FILE`,
    `LF_SENDGRID_INBOUND_PUBLIC_KEY_FILE`, `LF_POSTMARK_INBOUND_CREDENTIALS_FILE` and
@@ -166,6 +214,25 @@ SMTP); (c) **file secrets whose path defaults to a tracked empty file `secrets/n
 - Bad: Postmark is weaker than the signed transports (documented, rule 7); the SES fetch is
   bounded by SNS's retry window until T-0404.
 
+## Amendment 1 (2026-12-14, T-0416) — security review 1 follow-ups
+
+Security review 1 of T-0224 (`.agent/evidence/T-0224/security-review-1.md`) passed with two
+medium, five low and five info items. T-0416 closes these (DL-1521..DL-1523, RQ-0242 addendum F9–F11):
+
+| Item | Change | Where |
+|---|---|---|
+| M-1 | SNS topic access policy: only `ses.amazonaws.com` with `aws:SourceAccount` and `aws:SourceArn`, default statement removed, explicit deny for every other publisher; residual risk stated | rules 1, 7; `Docs/ops/install.md` |
+| M-2 | Postmark source and credentials checked by the reader before any slot, count, byte reservation or body byte | rule 3; `apps/api/src/security/inbound-body.ts` (`preauth`), `postmarkPreauth` |
+| L-1 | A fully delivered SES notification answers `duplicate` without an S3 GET | rule 4; `deliveredBefore` |
+| L-2 | S3 bytes reserved from the shared byte budget; no room 503 `inbound_busy` | rules 4, 6; `inboundReserveOf`, `s3ObjectFetcher` |
+| L-3 | `LF_SES_INBOUND_MIN_SIGNATURE_VERSION=2` refuses SignatureVersion 1 | rules 1, 4, 7; compose, env example |
+| L-4 | Failed certificate URLs remembered 60 s; at most 10 new URLs per minute | rule 4; `snsCertificateFetcher` |
+| L-5 | Prefix must end in `/`; keys matched on a `/` boundary | rules 1, 4; config, `sesReceipt` |
+| Info I-1 | 25 MiB in rule 4 corrected to the code's 26 MiB (`INBOUND_BODY_LIMIT`) | rule 4 |
+
+I-2..I-5 (placeholder secret file check, certificate subject, STS credentials, `MessageAttributes`)
+stay as optional hardening: I-4 is T-0404's scope; the others change no trust decision.
+
 ## Validation
 
 - `packages/modules/ap/src/postmark-inbound.test.ts` — credentials parsing and strength,
@@ -179,8 +246,13 @@ SMTP); (c) **file secrets whose path defaults to a tracked empty file `secrets/n
 - `apps/api/src/ap/postmark-inbound.db.test.ts`, `apps/api/src/ap/ses-inbound.db.test.ts` —
   SS-PLAT-368..370 end to end on real PostgreSQL as lf_app.
 - `infra/test/install-contract.test.ts` — SS-PLAT-371 (T-0356).
+- Amendment 1 (T-0416): `apps/api/src/security/inbound-body.test.ts` and
+  `apps/api/src/ap/postmark-inbound.db.test.ts` (SS-PLAT-382: no body byte, no slot for an
+  unauthenticated Postmark request), `apps/api/src/ap/ses-inbound.db.test.ts` and
+  `packages/modules/ap/src/aws-sigv4.test.ts` (SS-PLAT-383), `packages/modules/ap/src/ses-inbound.test.ts`
+  and `apps/api/src/config.inbound-providers.test.ts` (SS-PLAT-384, SS-PLAT-385).
 
 ## Links
 
 RQ-0242, RQ-0177, RQ-0181, ADR-0099 (+ addendum), ADR-0126, ADR-0054, DL-0691, DL-1490..DL-1494,
-T-0224, T-0356, T-0404, T-0405, design §6, UC-05.
+DL-1520..DL-1524, T-0224, T-0356, T-0404, T-0405, T-0416, design §6, UC-05.

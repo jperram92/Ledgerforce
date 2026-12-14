@@ -5,7 +5,7 @@ status: answered
 opened: 2026-12-13
 resolved: 2026-12-13
 opened_by: claude
-linked_tasks: [T-0224, T-0356, T-0404, T-0405]
+linked_tasks: [T-0224, T-0356, T-0404, T-0405, T-0416]
 linked_adrs: [ADR-0139, ADR-0126, ADR-0099]
 superseded_by:
 ---
@@ -172,6 +172,56 @@ vector), Postmark field names (vendor SDK). `medium-high`: Postmark Basic-only a
 semantics (framework code + search extracts). `medium`: SNS retry statuses and the 3,600 s cap
 (search extracts), SES notification shape (search extracts), compose missing-file behaviour
 (recalled specification). `low`: whether SNS still defaults topics to SignatureVersion 1.
+
+## Addendum 2026-12-14 (T-0416) — security review 1 follow-ups
+
+Security review 1 of T-0224 (`.agent/evidence/T-0224/security-review-1.md`) asked three new
+questions. `docs.aws.amazon.com` still did not resolve from this session (getaddrinfo ENOTFOUND,
+2026-12-14); facts below come from web-search extracts of the AWS pages and from recalled IAM
+semantics, marked as such.
+
+| # | Source (URL or command) | Accessed | Kind | What it says |
+|---|---|---|---|---|
+| S13 | Web search "SES email receiving SNS topic policy ses.amazonaws.com AWS:SourceAccount AWS:SourceArn receipt-rule-set" → extracts of docs.aws.amazon.com/ses/latest/DeveloperGuide/receiving-email-permissions.html and …/receiving-email-action-sns.html | 2026-12-14 | primary (search extract) | The topic policy statement for SES receiving is `Effect: Allow`, `Principal: {Service: ses.amazonaws.com}`, `Action: sns:Publish`, `Resource: <topic ARN>` with a condition on `AWS:SourceAccount` and `AWS:SourceArn` = `arn:aws:ses:<region>:<account>:receipt-rule-set/<rule set>:receipt-rule/<rule>`; a topic in the same account needs no policy change ("if you own the topic you don't need to do anything") because the default policy already lets the owner account publish; a cross-account topic needs the policy; the topic must be in the receipt rule's region; an SSE-KMS topic needs the key policy to allow SES. |
+| S14 | AWS IAM policy evaluation logic (recalled; docs.aws.amazon.com not fetched) | 2026-12-14 | specification (recalled) | Within one account a request is allowed if an identity policy **or** the resource policy allows it and no policy denies it; an explicit `Deny` in the resource policy overrides any `Allow`; a negated condition operator (`StringNotEquals`) on a key absent from the request evaluates to true, so a `Deny` with `StringNotEquals aws:SourceArn` applies to every caller that is not a service acting for that ARN. |
+| S15 | `.agent/evidence/T-0224/security-review-1.md` and AWS's `aws-js-sns-message-validator` (S5) | 2026-12-14 | repository (independent review) | M-1 topic policy as an unstated trust root; M-2 Postmark body read before the header-only credential is checked; L-1..L-5; I-1 25 vs 26 MiB. |
+
+### Findings
+
+9. **F9 — Who may publish to the topic (M-1).** SNS signs every message an authorised publisher
+   posts (S5, S13), so the signature proves "this topic", not "SES". The default topic policy lets
+   any principal of the owner account publish (S13: no change needed for an own topic), and an
+   IAM identity policy in that account can grant `sns:Publish` regardless of the topic policy
+   (S14). *Decision:* an install requirement in ADR-0139 rule 1 and `Docs/ops/install.md`: replace
+   the topic policy with (a) `Allow` `sns:Publish` to `Service: ses.amazonaws.com` with
+   `StringEquals` `aws:SourceAccount` = the account and `aws:SourceArn` = the receipt rule ARN
+   (S13), and (b) `Deny` `sns:Publish` to `Principal: *` with `StringNotEquals` `aws:SourceArn` =
+   that rule ARN (S14), so no identity policy can grant it either; the topic serves nothing else.
+   LedgerForce cannot check the policy, so the remainder is a stated residual risk (ADR-0139 rule
+   7): an administrator of that account is inside the trust boundary. Comparable systems: AWS's
+   own validator (S5) checks only the signature and the certificate host and leaves topic access
+   to the operator, as SES's own guide does (S13); stating it as a requirement is stricter. The
+   `StringNotEquals` deny semantics (S14) are recalled and join the live checks of **T-0405**.
+10. **F10 — Authenticate Postmark before reading (M-2).** Postmark's credential and source are
+    headers (F2), so nothing about them needs the body. *Decision:* the shared reader runs a
+    per-route pre-check for Postmark (allow-list, then Basic) before it reserves a slot, a
+    per-client count or bytes and before it attaches a data listener; a refusal answers
+    `Connection: close`. Mailgun, SendGrid and SES must read the body to verify it and keep their
+    order. This matches how reverse proxies apply `auth_basic` before proxying a request body.
+11. **F11 — The low items.** L-1: a cheap read of the linked receipt per company before the S3
+    GET (the insert-before-parse stays authoritative). L-2: the S3 object is reserved from the
+    reader's byte budget (declared length, or 2× per chunk as the reader does), no room → 503
+    `inbound_busy` (SNS retries 5xx, F6). L-3: `LF_SES_INBOUND_MIN_SIGNATURE_VERSION` (1 or 2,
+    default 1 because SNS topics default to version 1 — F4); this reverses F4's "not added" now
+    that the review asked for it. L-4: a 60 s negative cache per failed certificate URL and at
+    most 10 uncached URLs per rolling minute (SNS uses one certificate at a time, so a real
+    rotation is at most one new URL). L-5: a non-empty prefix must end in `/` (S7: the object key
+    is prefix + message id, so `inbound` would also match `inbound-other/…`); the receipt check
+    matches on a `/` boundary as well. I-1: F7's "25 MiB" should read 26 MiB, the code's
+    `INBOUND_BODY_LIMIT`; ADR-0139 rule 4 is corrected.
+
+Confidence: `medium-high` for S13 (consistent extracts of the AWS page in several languages),
+`medium` for the S14 negated-condition rule (recalled; T-0405 confirms on a live topic).
 
 ## Follow-ups
 

@@ -1640,3 +1640,27 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-371 — Inbound provider keys as optional compose secrets
 - Phase: MVP · Layer: **unit** contract · Screenshot evidence: no · Task(s): T-0356 (DL-1493)
 - **Given** infra/compose/compose.yaml and the API configuration · **When** the stack is configured with no provider, then with Postmark's key file named in ledgerforce.env · **Then** every provider route is off and the stack starts; with the file named only the `api` mounts it and the Postmark route is configured
+
+| SS-PLAT-382 | A Postmark inbound request without the right Basic credentials, or from outside the allow-list, is refused 401/403 with `Connection: close` from its headers alone: no slot, per-client count or byte reservation is taken and not one body byte is read, so strangers cannot hold the slots the Mailgun, SendGrid and SES routes share; an authenticated request is read as before (ADR-0139 rule 3 amendment 1, DL-1521) | UC-05 | MVP | db-integration + unit | no | apps/api/src/security/inbound-body.test.ts; apps/api/src/ap/postmark-inbound.db.test.ts | T-0416 | green (local; verify.sh and cross-review pending) | [.agent/evidence/T-0416/manifest.json](../../.agent/evidence/T-0416/manifest.json) | pending (T-0416 branch) |
+
+### SS-PLAT-382 — Postmark strangers are refused before any body byte
+- Phase: MVP · Layer: **db-integration** (+ unit) · Screenshot evidence: no · Task(s): T-0416 (DL-1521)
+- **Given** Postmark configured (and an allow-list on a second API) · **When** a client sends only headers declaring a 20 MiB JSON body with no, wrong or out-of-list credentials · **Then** it gets 401/403 at once (no first-byte wait), the reader holds nothing, and an authenticated delivery from the same address lands meanwhile
+
+| SS-PLAT-383 | A repeat or replayed SES notification whose object every addressed company already holds answers `duplicate` with no S3 request, while a new recipient on a known object still fetches; the S3 object's bytes are reserved from the inbound reader's shared byte budget (declared length, or twice each chunk) and an object that does not fit answers 503 `inbound_busy` (SNS retries) and stores nothing (ADR-0139 rule 4 amendment 1, DL-1523) | UC-05 | MVP | db-integration + unit | no | apps/api/src/ap/ses-inbound.db.test.ts; packages/modules/ap/src/aws-sigv4.test.ts; apps/api/src/security/inbound-body.test.ts | T-0416 | green (local; verify.sh and cross-review pending) | [.agent/evidence/T-0416/manifest.json](../../.agent/evidence/T-0416/manifest.json) | pending (T-0416 branch) |
+
+### SS-PLAT-383 — SES repeats cost no S3 GET; S3 bytes share the budget
+- Phase: MVP · Layer: **db-integration** (+ unit) · Screenshot evidence: no · Task(s): T-0416 (DL-1523)
+- **Given** a delivered SES notification and an API with a 4 MiB shared budget · **When** SNS posts the same notification again, and a 5 MiB object is announced · **Then** the repeat answers `duplicate` with zero S3 requests, the large object answers 503 `inbound_busy` with nothing stored, and a small one then lands
+
+| SS-PLAT-384 | With `LF_SES_INBOUND_MIN_SIGNATURE_VERSION=2` a SignatureVersion 1 notification is refused 401 `bad_signature` before any certificate or S3 request (empty or 1 accepts both; anything else stops start-up); a failed certificate URL is not requested again for 60 s and at most 10 uncached certificate URLs are requested per minute (ADR-0139 rules 1, 4 amendment 1, DL-1523) | UC-05 | MVP | db-integration + unit | no | apps/api/src/ap/ses-inbound.db.test.ts; packages/modules/ap/src/ses-inbound.test.ts; apps/api/src/config.inbound-providers.test.ts; infra/test/install-contract.test.ts | T-0416 | green (local; verify.sh and cross-review pending) | [.agent/evidence/T-0416/manifest.json](../../.agent/evidence/T-0416/manifest.json) | pending (T-0416 branch) |
+
+### SS-PLAT-384 — SHA-1 refusal and bounded certificate fetches
+- Phase: MVP · Layer: **db-integration** (+ unit) · Screenshot evidence: no · Task(s): T-0416 (DL-1523)
+- **Given** an API configured with minimum version 2, and a certificate fetcher with an injected clock · **When** SNS posts version 1 and version 2 notifications, and forged messages name failing or new certificate URLs · **Then** version 1 gets 401 with no request and version 2 delivers; failures are answered from memory for 60 s and the 11th new URL in a minute is refused without a request
+
+| SS-PLAT-385 | A non-empty `LF_SES_INBOUND_S3_PREFIX` must end in `/` (start-up error naming the variable), and an SES object key matches the prefix only on a `/` boundary, so `inbound` never covers `inbound-other/…` (ADR-0139 rules 1, 4 amendment 1, DL-1523) | UC-05 | MVP | unit | no | packages/modules/ap/src/ses-inbound.test.ts; apps/api/src/config.inbound-providers.test.ts | T-0416 | green (local) | [.agent/evidence/T-0416/manifest.json](../../.agent/evidence/T-0416/manifest.json) | pending (T-0416 branch) |
+
+### SS-PLAT-385 — The S3 prefix is a folder, not a string prefix
+- Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0416 (DL-1523)
+- **Given** prefixes `inbound` and `mail/inbound/` · **When** the API starts and notifications name `inbound/…`, `inbound-other/…` and `inboundX` · **Then** the prefix without `/` stops start-up, and only keys under the `/` boundary are accepted
