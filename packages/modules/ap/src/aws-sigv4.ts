@@ -102,18 +102,34 @@ export interface S3FetcherOptions {
   readonly now?: () => Date;
 }
 
-export type S3ObjectFetcher = (bucket: string, key: string) => Promise<Buffer>;
+/**
+ * Per-fetch options. `reserve(n)` takes `n` more bytes from the caller's shared byte budget
+ * (the inbound reader's, T-0416 L-2) and answers false when there is no room; the reservation is
+ * the caller's to release.
+ */
+export interface S3FetchOptions {
+  readonly reserve?: ((bytes: number) => boolean) | undefined;
+}
+
+export type S3ObjectFetcher = (
+  bucket: string,
+  key: string,
+  options?: S3FetchOptions,
+) => Promise<Buffer>;
 
 /**
  * A signed, bounded S3 GetObject (virtual-hosted style). Non-200, network failure or timeout:
- * `upstream_unavailable` (SNS retries 5xx); larger than `maxBytes`: `message_refused` (406).
+ * `upstream_unavailable` (SNS retries 5xx); larger than `maxBytes`: `message_refused` (406). With
+ * `reserve`, a declared Content-Length is reserved before the body is read, otherwise each chunk
+ * at twice its size (the final copy), as the inbound reader does; no room: `inbound_busy` (503).
  */
 export function s3ObjectFetcher(o: S3FetcherOptions): S3ObjectFetcher {
   const fetchFn = o.fetchFn ?? fetch;
   const timeoutMs = o.timeoutMs ?? 10_000;
   const maxBytes = o.maxBytes ?? INBOUND_BODY_LIMIT;
   const now = o.now ?? (() => new Date());
-  return async (bucket, key) => {
+  return async (bucket, key, fetchOptions = {}) => {
+    const reserve = fetchOptions.reserve;
     const host = `${bucket}.s3.${o.region}.amazonaws.com`;
     const path = s3KeyPath(key);
     const amzDate = amzDateOf(now());
@@ -155,15 +171,30 @@ export function s3ObjectFetcher(o: S3FetcherOptions): S3ObjectFetcher {
         await res.body?.cancel().catch(() => undefined);
         throw new InboundWebhookError('message_refused');
       }
-      return await readBounded(res, maxBytes);
+      if (reserve && declared !== null && !reserve(declared)) {
+        await res.body?.cancel().catch(() => undefined);
+        throw new InboundWebhookError('inbound_busy');
+      }
+      return await readBounded(
+        res,
+        maxBytes,
+        reserve && declared === null ? (n) => reserve(2 * n) : undefined,
+      );
     } finally {
       clearTimeout(timer);
     }
   };
 }
 
-/** Reads a response body up to `maxBytes` (more: `message_refused`; a read failure: upstream). */
-export async function readBounded(res: Response, maxBytes: number): Promise<Buffer> {
+/**
+ * Reads a response body up to `maxBytes` (more: `message_refused`; a read failure: upstream).
+ * `onChunk(n)` is asked before each chunk is kept; false stops the read (`inbound_busy`).
+ */
+export async function readBounded(
+  res: Response,
+  maxBytes: number,
+  onChunk?: (bytes: number) => boolean,
+): Promise<Buffer> {
   if (!res.body) return Buffer.alloc(0);
   const reader = res.body.getReader();
   const chunks: Buffer[] = [];
@@ -180,6 +211,11 @@ export async function readBounded(res: Response, maxBytes: number): Promise<Buff
     if (received > maxBytes) {
       await reader.cancel().catch(() => undefined);
       throw new InboundWebhookError('message_refused');
+    }
+    if (onChunk && !onChunk(step.value.length)) {
+      chunks.length = 0;
+      await reader.cancel().catch(() => undefined);
+      throw new InboundWebhookError('inbound_busy');
     }
     chunks.push(Buffer.from(step.value));
   }

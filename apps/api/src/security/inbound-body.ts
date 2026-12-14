@@ -27,6 +27,14 @@
  * - with a Content-Length the body is read into one buffer of that size (no chunk list + copy);
  *   a body longer or shorter than declared is refused (400).
  *
+ * A route whose credential is in the headers (Postmark, T-0416 M-2) is authenticated first, by
+ * its `preauth` check (source allow-list, then Basic credentials): a refusal there takes no slot,
+ * no per-client count and no bytes, and not one body byte is read. Mailgun, SendGrid and SES
+ * must read the body to verify it and are unchanged.
+ *
+ * A request passed on may reserve more bytes from the same budget through `inboundReserveOf(req)`
+ * (the SES S3 object, T-0416 L-2); they are released with the request's own reservation.
+ *
  * Every refusal answers `Connection: close` and stops reading (r11 F4): the socket is not kept
  * alive to drain an unbounded body. Registered after applySecurity, so headers and the route's own
  * `inbound_email` rate class run first. When the route is not configured nothing is read.
@@ -66,6 +74,20 @@ const ROUTES: readonly {
     maxBytes: SES_BODY_LIMIT,
   },
 ];
+
+/** A route's refusal decided from the request line and headers alone. */
+export interface InboundRefusal {
+  readonly status: number;
+  readonly error: string;
+}
+
+/**
+ * Per-route checks run before anything is reserved or read (T-0416 M-2): null lets the request
+ * through to the reader, a refusal is answered at once.
+ */
+export type InboundPreauth = {
+  readonly [K in InboundRouteName]?: (req: Request) => InboundRefusal | null;
+};
 
 /** Any provider configuration that may carry reader limits. */
 export interface InboundLimitsCarrier {
@@ -116,9 +138,17 @@ export type InboundBodyMiddleware = ((req: Request, res: Response, next: NextFun
 const RETRY_AFTER_SECONDS = 30;
 
 const bodies = new WeakMap<Request, Buffer>();
+const reservers = new WeakMap<Request, (bytes: number) => boolean>();
 
 /** The bytes read for this request, if the reader ran. */
 export const inboundBodyOf = (req: Request): Buffer | undefined => bodies.get(req);
+
+/**
+ * For a request the reader passed on: reserves `bytes` more from the shared byte budget until
+ * the answer is sent (false: no room, nothing reserved). T-0416 L-2.
+ */
+export const inboundReserveOf = (req: Request): ((bytes: number) => boolean) | undefined =>
+  reservers.get(req);
 
 /**
  * The one set of limits for the shared reader (T-0300, security review r16 m-2): the Mailgun and
@@ -153,6 +183,7 @@ export function sharedInboundLimits(
 export function inboundWebhookBody(
   enabled: InboundRoutes,
   overrides: Partial<InboundBodyLimits> = {},
+  preauth: InboundPreauth = {},
 ): InboundBodyMiddleware {
   const limits: InboundBodyLimits = { ...DEFAULT_INBOUND_BODY_LIMITS, ...overrides };
   const perClientCap = limits.maxInFlightPerClient;
@@ -178,6 +209,8 @@ export function inboundWebhookBody(
     let finished = false;
     let held = 0;
     let counted = false;
+    // Set once the answer is out or the client left: no reservation may be added after release.
+    let closed = false;
     const client = clientAddress(req);
     const timer: { t?: NodeJS.Timeout; firstByte?: NodeJS.Timeout; rate?: NodeJS.Timeout } = {};
     const stopTimers = (): void => {
@@ -219,6 +252,13 @@ export function inboundWebhookBody(
       res.status(status).json({ error });
     };
 
+    // Header-authenticated routes first: a stranger takes no slot and sends no byte we read.
+    const early = preauth[route.name]?.(req) ?? null;
+    if (early) {
+      refuse(early.status, early.error);
+      return;
+    }
+
     const type = (req.headers['content-type'] ?? '').split(';')[0]?.trim().toLowerCase();
     const encoding = (req.headers['content-encoding'] ?? 'identity').trim().toLowerCase();
     if (type === undefined || !route.types.has(type) || encoding !== 'identity') {
@@ -249,8 +289,12 @@ export function inboundWebhookBody(
     perClient.set(client, (perClient.get(client) ?? 0) + 1);
     counted = true;
     // Held until the answer is sent (or the client goes away): the buffer lives that long.
-    res.once('finish', release);
+    res.once('finish', () => {
+      closed = true;
+      release();
+    });
     res.once('close', () => {
+      closed = true;
       // The client went away (or the answer is out): no timer may act on this request again.
       if (!finished) {
         finished = true;
@@ -321,6 +365,7 @@ export function inboundWebhookBody(
         return;
       }
       bodies.set(req, fixed ?? Buffer.concat(chunks, offset));
+      reservers.set(req, (n: number) => !closed && Number.isInteger(n) && n >= 0 && reserve(n));
       chunks.length = 0;
       next();
     });

@@ -39,7 +39,9 @@ export type InboundRefusalReason =
   | 'bad_credentials'
   | 'forbidden_source'
   | 'malformed_payload'
-  | 'upstream_unavailable';
+  | 'upstream_unavailable'
+  // The shared byte budget has no room for the S3 object (T-0416 L-2): SNS retries 5xx.
+  | 'inbound_busy';
 
 const STATUS: Record<InboundRefusalReason, number> = {
   not_configured: 503,
@@ -59,6 +61,7 @@ const STATUS: Record<InboundRefusalReason, number> = {
   malformed_payload: 400,
   // A provider dependency (S3, the SNS certificate) failed: SNS retries 5xx (RQ-0242 F6).
   upstream_unavailable: 502,
+  inbound_busy: 503,
 };
 
 export class InboundWebhookError extends Error {

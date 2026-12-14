@@ -51,6 +51,7 @@ const composeDefaults = {
   LF_SES_INBOUND_S3_PREFIX: '',
   LF_SES_INBOUND_S3_REGION: '',
   LF_SES_INBOUND_AWS_ACCESS_KEY_ID: '',
+  LF_SES_INBOUND_MIN_SIGNATURE_VERSION: '',
 };
 const sesEnv = {
   LF_SES_INBOUND_TOPIC_ARNS: TOPIC,
@@ -253,5 +254,60 @@ describe('SS-PLAT-369 SES inbound from the environment (ADR-0139 rule 1)', () =>
     );
     expect(o.sesInbound?.limits).toEqual({ maxInFlight: 6 });
     expect(o.postmarkInbound?.limits).toEqual({ maxInFlight: 6 });
+  });
+});
+
+// T-0416 (security review 1 of T-0224: L-3, L-5).
+describe('SS-PLAT-384/385 SES hardening settings (ADR-0139 rule 1 as amended) [T-0416]', () => {
+  it('SS-PLAT-384 LF_SES_INBOUND_MIN_SIGNATURE_VERSION=2 refuses SHA-1 notifications; unset keeps 1; anything else stops start-up [T-0416]', () => {
+    const two = apiOptionsFromEnv(
+      { ...base, ...sesEnv, LF_SES_INBOUND_MIN_SIGNATURE_VERSION: '2' },
+      read,
+    );
+    expect(two.sesInbound?.minSignatureVersion).toBe(2);
+    const one = apiOptionsFromEnv(
+      { ...base, ...sesEnv, LF_SES_INBOUND_MIN_SIGNATURE_VERSION: '1' },
+      read,
+    );
+    expect(one.sesInbound?.minSignatureVersion).toBeUndefined();
+    const unset = apiOptionsFromEnv({ ...base, ...sesEnv }, read);
+    expect(unset.sesInbound?.minSignatureVersion).toBeUndefined();
+    for (const bad of ['3', '0', 'v2', '2.0']) {
+      const msg = message(() =>
+        apiOptionsFromEnv({ ...base, ...sesEnv, LF_SES_INBOUND_MIN_SIGNATURE_VERSION: bad }, read),
+      );
+      expect(msg, bad).toMatch(/LF_SES_INBOUND_MIN_SIGNATURE_VERSION must be 1 or 2/);
+    }
+    // Set without the SES secret: refused like the other SES settings.
+    const { LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY_FILE: _drop, ...noKey } = sesEnv;
+    expect(
+      message(() =>
+        apiOptionsFromEnv(
+          {
+            ...base,
+            ...noKey,
+            LF_SES_INBOUND_TOPIC_ARNS: '',
+            LF_SES_INBOUND_S3_BUCKET: '',
+            LF_SES_INBOUND_AWS_ACCESS_KEY_ID: '',
+            LF_INBOUND_EMAIL_DOMAIN: '',
+            LF_SES_INBOUND_MIN_SIGNATURE_VERSION: '2',
+          },
+          read,
+        ),
+      ),
+    ).toMatch(
+      /LF_SES_INBOUND_MIN_SIGNATURE_VERSION is set but LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY is not/,
+    );
+  });
+
+  it('SS-PLAT-385 a non-empty LF_SES_INBOUND_S3_PREFIX must end in / (no prefix-of-a-sibling match) [T-0416]', () => {
+    const msg = message(() =>
+      apiOptionsFromEnv({ ...base, ...sesEnv, LF_SES_INBOUND_S3_PREFIX: 'inbound' }, read),
+    );
+    expect(msg).toMatch(/LF_SES_INBOUND_S3_PREFIX must end in \//);
+    expect(
+      apiOptionsFromEnv({ ...base, ...sesEnv, LF_SES_INBOUND_S3_PREFIX: 'mail/inbound/' }, read)
+        .sesInbound?.prefix,
+    ).toBe('mail/inbound/');
   });
 });

@@ -1,0 +1,17 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a6de9bbeb2512b2ab
+
+ ✓ |api-unit| apps/api/src/config.inbound-providers.test.ts (11 tests) 25ms
+ ✓ |api-unit| apps/api/src/config.test.ts (34 tests) 25ms
+ ✓ |api-unit| apps/api/src/security/inbound-body.test.ts (17 tests) 132ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts (26 tests) 6ms
+ ✓ |api-unit| apps/api/src/security/inbound-routes.test.ts (11 tests) 8ms
+ ✓ |api-unit| apps/api/src/security/inbound-limits.test.ts (4 tests) 4ms
+
+ Test Files  6 passed (6)
+      Tests  103 passed (103)
+   Start at  08:53:12
+   Duration  3.51s (transform 3.18s, setup 0ms, import 6.95s, tests 200ms, environment 0ms)
+
+JSON report written to /home/user/Ledgerforce/.claude/worktrees/agent-a6de9bbeb2512b2ab/.agent/evidence/T-0416/20261214-085311-tests-api-unit.json
+record-tests: 21 scenario(s) → .agent/evidence/T-0416/20261214-085311-tests-api-unit.json: SS-PLAT-371=passed, SS-PLAT-370=passed, SS-PLAT-369=passed, SS-PLAT-384=passed, SS-PLAT-385=passed, SS-PLAT-86=passed, SS-UC03-06=passed, SS-PLAT-168=passed, SS-PLAT-241=passed, SS-PLAT-189=passed, SS-PLAT-207=passed, SS-PLAT-307=passed, SS-PLAT-313=passed, SS-PLAT-186=passed, SS-PLAT-187=passed, SS-PLAT-188=passed, SS-PLAT-382=passed, SS-PLAT-383=passed, SS-PLAT-261=passed, SS-PLAT-368=passed, SS-PLAT-177=passed

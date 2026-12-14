@@ -7060,3 +7060,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the existing file asserts exact counts of flags and notes for its fixture; adding sources there would mean changing those assertions. The cash basis needs its own company because BAS preparation refuses a basis change inside a period.
 - Alternatives: extend the existing fixture (rejected: rewrites asserted counts).
 - ADR: — · Status: accepted
+
+### DL-1521 — Postmark is authenticated from its headers and source before the inbound reader takes a slot or reads a byte (T-0416, M-2)
+- Date: 2026-12-14 · By: claude · Task: T-0416 · Category: security
+- Decision: `inboundWebhookBody` takes per-route `preauth` checks that run right after the route matches, before the media type, size, slot, per-client count and byte reservation and before a data listener is attached. Only Postmark has one (`postmarkPreauth`: source allow-list → 403 `forbidden_source`, then Basic → 401 `missing_credentials`/`bad_credentials`); refusals answer `Connection: close`. The controller repeats the checks. Mailgun, SendGrid and SES keep their order.
+- Why: security review 1 of T-0224 M-2: four strangers sending 26 MiB bodies could hold all shared slots; Postmark's credential needs no body (RQ-0242 F10).
+- Alternatives: a Postmark-only reader with its own slots (rejected: a second budget to tune and still reads the body first); a lower Postmark size cap (rejected: real bills are large, and the slot is still taken).
+- ADR: ADR-0139 (amendment 1) · Status: accepted
+
+### DL-1522 — The SNS topic access policy is an install requirement and a stated residual risk (T-0416, M-1)
+- Date: 2026-12-14 · By: claude · Task: T-0416 · Category: security
+- Decision: ADR-0139 rule 1, RQ-0242 F9 and `Docs/ops/install.md` require the topic policy to allow `sns:Publish` only to `ses.amazonaws.com` with `aws:SourceAccount` and `aws:SourceArn` = the receipt rule, with the default statement removed and an explicit `Deny` for every request without that `aws:SourceArn`; rule 7 lists the topic policy (and the account's administrators) as a trust root. No code check: LedgerForce cannot read the customer's topic policy; the optional object-metadata cross-check was not built (weak, per the review).
+- Why: SNS signs whatever an authorised publisher sends, and the default policy plus same-account IAM grants make that wider than SES (S13, S14).
+- Alternatives: verify the S3 object's writer through metadata (rejected: SES sets nothing an account principal cannot set too); call AWS to read the topic policy at start-up (rejected: needs `sns:GetTopicAttributes`, widening the least-privilege IAM user, and still trusts the account).
+- ADR: ADR-0139 (amendment 1) · Status: accepted
+
+### DL-1523 — SES low findings: receipt check before the S3 GET, S3 bytes in the shared budget, optional minimum SignatureVersion, certificate negative cache and new-URL limit, prefix on a / boundary (T-0416, L-1..L-5, I-1)
+- Date: 2026-12-14 · By: claude · Task: T-0416 · Category: security
+- Decision: L-1 `deliveredBefore` skips the S3 GET when every addressed company has a linked receipt; L-2 `inboundReserveOf(req)` lets the SES fetch reserve the declared length (or 2× per chunk) from the reader budget, no room → 503 `inbound_busy` (new reason; SNS retries); L-3 `LF_SES_INBOUND_MIN_SIGNATURE_VERSION` (empty/1/2, compose and env example; 2 refuses v1 before any fetch); L-4 failed certificate URLs answer their failure for 60 s and at most 10 uncached URLs are requested per rolling minute; L-5 a non-empty prefix must end in `/` (start-up error) and keys match on a `/` boundary; I-1 the ADR says 26 MiB like the code. I-2..I-5 stay optional (I-4 in T-0404).
+- Why: security review 1 of T-0224; each is cheap and closes a resource or misconfiguration gap (RQ-0242 F11).
+- Alternatives: default the minimum version to 2 (rejected: SNS topics default to version 1, so a fresh install would refuse every message); warn instead of refusing a prefix without `/` (rejected: a warning is easy to miss and the fix is one character).
+- ADR: ADR-0139 (amendment 1) · Status: accepted
+
+### DL-1524 — ADR-0139 accepted under the standing delegation (DL-0691)
+- Date: 2026-12-14 · By: claude · Task: T-0416 · Category: security
+- Decision: ADR-0139 (Postmark and SES inbound transports, optional compose secrets) moves from Proposed to Accepted with amendment 1. Evidence: the independent security review `.agent/evidence/T-0224/security-review-1.md` (PASS, no critical or high; DL-1520) and T-0416's closure of M-1, M-2, L-1..L-5 and I-1 (`.agent/evidence/T-0416/`: RED unit 14 failing and api-db 6 failing; GREEN unit 74/74, api-unit 103/103, api-db 87/87, db 20/20; mutation checks; manifest entries for SS-PLAT-382..385), research RQ-0242 (addendum F9–F11), decisions DL-1490..DL-1494 and DL-1521..DL-1523.
+- Why: DL-0691 delegates security ADRs to the building agent once a research record, a decision-log entry, tests and an independent security review exist; DL-1520 made acceptance wait for T-0416.
+- Alternatives: keep it Proposed until T-0416's cross-review (rejected: the review gate DL-0691 names is the security review, which passed; T-0416's cross-review still runs on its card, and a failure there would supersede this acceptance by amendment).
+- ADR: ADR-0139 · Status: accepted

@@ -273,6 +273,8 @@ describe('SS-PLAT-86 compose stack', () => {
       'LF_SES_INBOUND_S3_PREFIX',
       'LF_SES_INBOUND_S3_REGION',
       'LF_SES_INBOUND_AWS_ACCESS_KEY_ID',
+      // T-0416 L-3: refuse SNS SignatureVersion 1 (empty = accept 1 and 2).
+      'LF_SES_INBOUND_MIN_SIGNATURE_VERSION',
     ];
     for (const n of plain) expect(api.environment?.[n], n).toBe(`\${${n}:-}`);
     const names = [
