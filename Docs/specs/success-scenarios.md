@@ -1707,3 +1707,15 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-385 — The S3 prefix is a folder, not a string prefix
 - Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0416 (DL-1523)
 - **Given** prefixes `inbound` and `mail/inbound/` · **When** the API starts and notifications name `inbound/…`, `inbound-other/…` and `inboundX` · **Then** the prefix without `/` stops start-up, and only keys under the `/` boundary are accepted
+
+| SS-PLAT-390 | A flood of forged SNS notifications naming made-up certificate URLs from one client address costs at most 2 outbound certificate requests per minute for that address (global backstop 30), and SNS's real notification from its own address — with a cold certificate cache — is still verified and delivered; a cached certificate is always served (ADR-0139 rule 4 as corrected, DL-1511) | UC-05 | MVP | db-integration + unit | no | apps/api/src/ap/ses-inbound.db.test.ts; packages/modules/ap/src/ses-inbound.test.ts | T-0417 | green (local; verify.sh and review pending) | [.agent/evidence/T-0417/manifest.json](../../.agent/evidence/T-0417/manifest.json) | pending (T-0417 branch) |
+
+### SS-PLAT-390 — Forged certificate names cannot stop SES intake
+- Phase: MVP · Layer: **db-integration** (+ unit) · Screenshot evidence: no · Task(s): T-0417 (DL-1511)
+- **Given** an SES API behind one trusted proxy with a cold certificate cache · **When** one address posts 20 notifications with forged certificate names, then SNS posts a real one from its own address · **Then** the flood answers 502 with at most 2 outbound requests and the real one answers 200 `created`
+
+| SS-PLAT-391 | A certificate fetch that answers 403/404 or returns no certificate is remembered for 60 s; a network error, timeout or any other status is retried after at most 5 s, so a blip never spans SNS's 20 s retry spacing (ADR-0139 rule 4 as corrected, DL-1512) | UC-05 | MVP | unit | no | packages/modules/ap/src/ses-inbound.test.ts | T-0417 | green (local) | [.agent/evidence/T-0417/manifest.json](../../.agent/evidence/T-0417/manifest.json) | pending (T-0417 branch) |
+
+### SS-PLAT-391 — Transient certificate failures are not held against SNS's retries
+- Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0417 (DL-1512)
+- **Given** a certificate fetcher with an injected clock · **When** the certificate host answers 503, 500 or fails at the network, then recovers; or answers 403/404 · **Then** the transient failures are retried after 5 s and succeed, and 403/404 stay remembered at +30 s

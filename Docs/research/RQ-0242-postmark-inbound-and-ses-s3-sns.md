@@ -5,7 +5,7 @@ status: answered
 opened: 2026-12-13
 resolved: 2026-12-13
 opened_by: claude
-linked_tasks: [T-0224, T-0356, T-0404, T-0405, T-0416]
+linked_tasks: [T-0224, T-0356, T-0404, T-0405, T-0416, T-0417]
 linked_adrs: [ADR-0139, ADR-0126, ADR-0099]
 superseded_by:
 ---
@@ -222,6 +222,33 @@ semantics, marked as such.
 
 Confidence: `medium-high` for S13 (consistent extracts of the AWS page in several languages),
 `medium` for the S14 negated-condition rule (recalled; T-0405 confirms on a live topic).
+
+## Addendum 2026-12-14 (T-0417) — re-review of T-0416
+
+| # | Source (URL or command) | Accessed | Kind | What it says |
+|---|---|---|---|---|
+| S16 | https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html ("IAM JSON policy elements: Condition operators"), via web-search extract (the host still does not resolve from this session); also cited by the independent re-review `.agent/evidence/T-0416/security-review-1.md` | 2026-12-14 | primary (search extract) | When a key in a negated matching operator (`StringNotEquals`, `StringNotLike`, `ArnNotLike` …) is not present in the request context, the condition evaluates to **true**; for positive operators a missing key does not match; `Null` checks presence. This is the rule S14 recalled: S16 replaces S14 as the citation for F9's explicit `Deny`. |
+| S17 | `.agent/evidence/T-0416/security-review-1.md` (independent re-review), probe B | 2026-12-14 | repository (independent review) | N-1: a global budget of 10 new certificate URLs per minute lets one client with a known topic ARN make every uncached real URL answer 502 without a request; N-2: transient failures cached 60 s span SNS's default retries (3 × 20 s, S9). |
+
+12. **F12 — The certificate budget (N-1, N-2).** F11's L-4 is corrected. Anyone who knows a
+    configured topic ARN can name forged certificates freely (S17), so a shared budget is a
+    denial-of-service lever, while SNS needs one new URL per process start or rotation and posts
+    from its own addresses. *Decision:* budget per client address — the rate limiter's key — at
+    2 new URLs per rolling minute, with a global backstop of 30 so many addresses still cannot
+    make the API fetch without bound; a cached certificate is always served. Failures: only
+    definite ones (403/404 — what a made-up object name gets — or a body that is not a
+    certificate) are remembered for 60 s; transient ones (network, timeout, 5xx and other
+    statuses) at most 5 s, well inside SNS's 20 s retry spacing (S9). Compared: AWS's validator
+    (S5) caches successes only and has no budget; a per-source budget is the usual rate-limit
+    shape (the same key as the `inbound_email` class). Residual: an attacker with more than 15
+    addresses can still spend the global backstop for the minutes it keeps sending, delaying a
+    cold-cache SNS delivery until SNS's retries or a custom delivery policy reach a quiet minute;
+    the operator mitigations are a custom SNS delivery policy (up to an hour, F6) and allowing
+    only SNS's published ranges at the proxy.
+13. **F13 — Live checks added to T-0405.** Whether SES's `AMAZON_SES_SETUP_NOTIFICATION` (sent
+    when the rule is created) carries the rule's `aws:SourceArn` and so passes F9's `Deny`, and an
+    optional `Deny` of `sns:Subscribe` to every endpoint but LedgerForce's (a rogue subscriber
+    would see notification headers and object keys, not the object).
 
 ## Follow-ups
 
