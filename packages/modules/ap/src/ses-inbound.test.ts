@@ -534,7 +534,7 @@ describe('SS-PLAT-390 forged certificate names from one client cannot stop real 
 
 describe('SS-PLAT-391 only definite certificate failures are remembered for 60 s; transient ones for at most 5 s [T-0417]', () => {
   it('SS-PLAT-391 a 5xx, a timeout-like network error or a non-certificate status other than 403/404 is retried after 5 s [T-0417]', async () => {
-    for (const failure of ['503', '500', 'network'] as const) {
+    for (const failure of [503, 500, 'network'] as const) {
       let now = 6_000_000;
       let calls = 0;
       let up = false;
@@ -544,16 +544,18 @@ describe('SS-PLAT-391 only definite certificate failures are remembered for 60 s
           calls += 1;
           if (up) return new Response(SIGNER.certificatePem, { status: 200 });
           if (failure === 'network') throw new TypeError('fetch failed');
-          return new Response('x', { status: Number(failure) });
+          return new Response('x', { status: failure });
         }) as typeof fetch,
       });
-      expect(await reasonOf(get(SES_TEST_CERT_URL, { client: 'sns' })), failure).toBe(
+      expect(await reasonOf(get(SES_TEST_CERT_URL, { client: 'sns' })), String(failure)).toBe(
         'upstream_unavailable',
       );
       up = true;
       now += 5_001;
-      expect(await reasonOf(get(SES_TEST_CERT_URL, { client: 'sns' })), failure).toBe('accepted');
-      expect(calls, failure).toBe(2);
+      expect(await reasonOf(get(SES_TEST_CERT_URL, { client: 'sns' })), String(failure)).toBe(
+        'accepted',
+      );
+      expect(calls, String(failure)).toBe(2);
     }
   });
 

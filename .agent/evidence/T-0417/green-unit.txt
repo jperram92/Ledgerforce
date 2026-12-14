@@ -1,0 +1,14 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a6de9bbeb2512b2ab
+
+ ✓ |unit| packages/modules/ap/src/aws-sigv4.test.ts (10 tests) 55ms
+ ✓ |unit| packages/modules/ap/src/postmark-inbound.test.ts (13 tests) 12ms
+ ✓ |unit| packages/modules/ap/src/ses-inbound.test.ts (28 tests) 159ms
+
+ Test Files  3 passed (3)
+      Tests  51 passed (51)
+   Start at  09:51:15
+   Duration  793ms (transform 730ms, setup 0ms, import 1.40s, tests 226ms, environment 0ms)
+
+JSON report written to /home/user/Ledgerforce/.claude/worktrees/agent-a6de9bbeb2512b2ab/.agent/evidence/T-0417/20261214-095115-tests-unit.json
+record-tests: 5 scenario(s) → .agent/evidence/T-0417/20261214-095115-tests-unit.json: SS-PLAT-383=passed, SS-PLAT-384=passed, SS-PLAT-385=passed, SS-PLAT-390=passed, SS-PLAT-391=passed
