@@ -17,8 +17,8 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 4 |
 | in_progress | 1 |
 | review | 146 |
-| todo | 42 |
-| verifying | 76 |
+| todo | 41 |
+| verifying | 77 |
 | **total** | **276** |
 
 | Phase | Cards |
@@ -368,6 +368,7 @@ graph LR
 | [T-0401](T-0401.md) | Shell keyboard-path spec (SS-PLAT-53) fails on the base branch: the first Tab does not focus the skip link | MVP | todo | — | — | 0 |
 | [T-0402](T-0402.md) | Stripe payouts: catch-up sweep of paid payouts (List Payouts) and reversal of a payout that fails after paid | MVP | todo | T-0130 | UC-03, UC-08 | 0 |
 | [T-0403](T-0403.md) | Bank matching: stored suggestions for ambiguous or reference-less Stripe payout lines | MVP | todo | T-0130 | UC-08 | 0 |
+| [T-0401](T-0401.md) | Shell keyboard-path spec (SS-PLAT-53) fails on the base branch: the first Tab does not focus the skip link | MVP | verifying | claude | — | 0 |
 | [T-0334](T-0334.md) | Security notices: pin the accepted time-rule cases and add a seeded SQL-vs-TypeScript fuzz to the note-filter parity test | MVP | verifying | T-0322 | UC-06 | 0 |
 | [T-0322](T-0322.md) | Security notices: note filter also catches combining marks, : and | separators, spaced commas and non-decimal numerals (or document the limit) | MVP | todo | T-0315 | UC-06 | 0 |
 | [T-0323](T-0323.md) | Database: pin search_path on app.sod_is_superuser() and the 0100 receipt trigger function; test that lf_app has no TEMP privilege | MVP | verifying | T-0315 | claude | 0 |

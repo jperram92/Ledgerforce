@@ -126,15 +126,19 @@ function AttentionAlert({ failing, unacknowledged }: { failing: number; unacknow
   );
 }
 
-/** After a client-side navigation, move focus to the new page's heading (not on first load). */
+/**
+ * After a client-side navigation, move focus to the new page's heading (not on first load).
+ * The guard compares with the path focus was last settled for, not a "first run" flag: React
+ * runs effects twice on mount under <StrictMode> (main.tsx) and can re-run them on reconnect, and
+ * a flag let the second run steal focus from the skip link on first load (T-0401, DL-1510).
+ */
 function FocusOnNavigate() {
   const path = useRouterState({ select: (s) => s.resolvedLocation?.pathname });
-  const first = useRef(true);
+  const settled = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    const previous = settled.current;
+    settled.current = path;
+    if (previous === undefined || previous === path) return;
     document.querySelector<HTMLElement>('main h1')?.focus();
   }, [path]);
   return null;
