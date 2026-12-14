@@ -1,0 +1,63 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a6de9bbeb2512b2ab
+
+ ❯ |unit| packages/modules/ap/src/ses-inbound.test.ts (28 tests | 3 failed) 86ms
+     × SS-PLAT-390 after 50 forged names from one address, the real certificate URL from SNS still verifies (cold cache) [T-0417] 6ms
+     × SS-PLAT-390 a client gets 2 new URLs per minute; after the minute it gets 2 more [T-0417] 3ms
+     × SS-PLAT-391 a 5xx, a timeout-like network error or a non-certificate status other than 403/404 is retried after 5 s [T-0417] 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/ap/src/ses-inbound.test.ts > SS-PLAT-390 forged certificate names from one client cannot stop real SES deliveries [T-0417] > SS-PLAT-390 after 50 forged names from one address, the real certificate URL from SNS still verifies (cold cache) [T-0417]
+AssertionError: expected 10 to be less than or equal to 2
+ ❯ packages/modules/ap/src/ses-inbound.test.ts:495:28
+    493|     }
+    494|     // The flooding address got only its own small budget of outbound …
+    495|     expect(fetched.length).toBeLessThanOrEqual(2);
+       |                            ^
+    496|     const cert = await get(SES_TEST_CERT_URL, { client: '54.240.197.10…
+    497|     expect(cert.fingerprint256).toBe(CERT.fingerprint256);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |unit| packages/modules/ap/src/ses-inbound.test.ts > SS-PLAT-390 forged certificate names from one client cannot stop real SES deliveries [T-0417] > SS-PLAT-390 a client gets 2 new URLs per minute; after the minute it gets 2 more [T-0417]
+AssertionError: expected [ …(5) ] to have a length of 2 but got 5
+
+- Expected
++ Received
+
+- 2
++ 5
+
+ ❯ packages/modules/ap/src/ses-inbound.test.ts:517:21
+    515|     const { get, fetched } = fetcher(() => now);
+    516|     for (let i = 0; i < 5; i++) await reasonOf(get(forged(i), { client…
+    517|     expect(fetched).toHaveLength(2);
+       |                     ^
+    518|     now += 60_001;
+    519|     for (let i = 5; i < 10; i++) await reasonOf(get(forged(i), { clien…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |unit| packages/modules/ap/src/ses-inbound.test.ts > SS-PLAT-391 only definite certificate failures are remembered for 60 s; transient ones for at most 5 s [T-0417] > SS-PLAT-391 a 5xx, a timeout-like network error or a non-certificate status other than 403/404 is retried after 5 s [T-0417]
+AssertionError: 503: expected 'upstream_unavailable' to be 'accepted' // Object.is equality
+
+Expected: "accepted"
+Received: "upstream_unavailable"
+
+ ❯ packages/modules/ap/src/ses-inbound.test.ts:555:82
+    553|       up = true;
+    554|       now += 5_001;
+    555|       expect(await reasonOf(get(SES_TEST_CERT_URL, { client: 'sns' }))…
+       |                                                                                  ^
+    556|       expect(calls, failure).toBe(2);
+    557|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 25 passed (28)
+   Start at  09:49:14
+   Duration  642ms (transform 216ms, setup 0ms, import 436ms, tests 86ms, environment 0ms)
+
