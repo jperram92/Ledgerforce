@@ -312,7 +312,10 @@ describe('SS-PLAT-382 an unauthenticated Postmark upload is refused from its hea
   it('SS-PLAT-382 no or wrong credentials with a 20 MiB Content-Length and no body: 401 at once with Connection: close (no first-byte wait) [T-0416]', async () => {
     const [user = '', pass = ''] = CREDENTIAL.split(':');
     for (const authorization of [undefined, postmarkAuthorization(`${user}:${pass.slice(1)}`)]) {
-      const r = await headersOnly(api, { length: 20 * 1024 * 1024, ...(authorization ? { authorization } : {}) });
+      const r = await headersOnly(api, {
+        length: 20 * 1024 * 1024,
+        ...(authorization ? { authorization } : {}),
+      });
       const text = await bodyOf(r.res);
       r.close();
       expect(r.res.statusCode, String(authorization)).toBe(401);

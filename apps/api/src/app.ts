@@ -15,6 +15,7 @@ import {
 } from './ap/sendgrid-inbound.controller.ts';
 import {
   PostmarkInboundController,
+  postmarkPreauth,
   type PostmarkInboundConfig,
 } from './ap/postmark-inbound.controller.ts';
 import { SesInboundController, type SesInboundConfig } from './ap/ses-inbound.controller.ts';
@@ -446,6 +447,8 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
         ses: opts.sesInbound !== undefined,
       },
       inboundLimits,
+      // Postmark's credential is a header: checked before a slot or byte is taken (T-0416 M-2).
+      opts.postmarkInbound ? { postmark: postmarkPreauth(opts.postmarkInbound) } : {},
     ),
   );
   app.use(requestIdMiddleware);

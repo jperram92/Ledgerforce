@@ -1,0 +1,13 @@
+## mutation: apps/api/src/security/inbound-body.ts: 'const early = preauth[route.name]?.(req) ?? null;' -> 'const early = null as InboundRefusal | null;'
+     × SS-PLAT-382 an unauthenticated Postmark upload is refused 401 + Connection: close, reads zero body bytes and holds no slot or budget [T-0416] 6ms
+     × SS-PLAT-382 strangers cannot fill the slots: four unauthenticated 26 MiB uploads leave every slot free for Mailgun [T-0416] 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 15 passed (17)
+## mutation: packages/modules/ap/src/ses-inbound.ts: 'if (await deliveredBefore(db, targets, 'ses', replayKey)) return { outcome: 'duplicate' };' -> ''
+     × SS-PLAT-383 an SNS retry or replay of a delivered notification answers duplicate with no S3 request [T-0416] 32ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 14 passed (15)
+## mutation: packages/modules/ap/src/ses-inbound.ts: 'if (recent.length >= maxNew) throw' -> 'if (recent.length >= maxNew * 100) throw'
+     × SS-PLAT-384 at most N distinct uncached URLs are fetched per minute; cached hits are not counted [T-0416] 7ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 22 passed (23)

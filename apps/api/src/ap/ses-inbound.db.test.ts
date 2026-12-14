@@ -180,7 +180,8 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
-  for (const a of [api, limited, unconfigured, tight, v2only] as (Api | undefined)[]) await a?.close();
+  for (const a of [api, limited, unconfigured, tight, v2only] as (Api | undefined)[])
+    await a?.close();
   await (f as LedgerFixture | undefined)?.close();
 });
 

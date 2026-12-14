@@ -464,6 +464,7 @@ const SES_PLAIN = [
   'LF_SES_INBOUND_S3_PREFIX',
   'LF_SES_INBOUND_S3_REGION',
   'LF_SES_INBOUND_AWS_ACCESS_KEY_ID',
+  'LF_SES_INBOUND_MIN_SIGNATURE_VERSION',
 ] as const;
 const AWS_REGION = /^[a-z]{2}(?:-[a-z]+)+-\d$/;
 
@@ -472,7 +473,8 @@ const AWS_REGION = /^[a-z]{2}(?:-[a-z]+)+-\d$/;
  * style, no dots), optional LF_SES_INBOUND_S3_PREFIX and LF_SES_INBOUND_S3_REGION (default: the
  * first topic's region), LF_SES_INBOUND_AWS_ACCESS_KEY_ID and
  * LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY[_FILE], with LF_INBOUND_EMAIL_DOMAIN. Unset: POST
- * /webhooks/ses/inbound answers 503.
+ * /webhooks/ses/inbound answers 503. T-0416: a non-empty prefix must end in `/` (L-5), and
+ * LF_SES_INBOUND_MIN_SIGNATURE_VERSION=2 refuses SNS SignatureVersion 1 (L-3; empty or 1: both).
  */
 function sesInbound(
   env: Env,
@@ -510,6 +512,15 @@ function sesInbound(
   ) {
     throw new ConfigError('LF_SES_INBOUND_S3_PREFIX must be an S3 key prefix (no . or .. segment)');
   }
+  if (prefix !== '' && !prefix.endsWith('/')) {
+    throw new ConfigError(
+      'LF_SES_INBOUND_S3_PREFIX must end in / (set the receipt rule ObjectKeyPrefix the same), so it cannot match a sibling prefix',
+    );
+  }
+  const minVersion = v('LF_SES_INBOUND_MIN_SIGNATURE_VERSION');
+  if (minVersion !== '' && minVersion !== '1' && minVersion !== '2') {
+    throw new ConfigError('LF_SES_INBOUND_MIN_SIGNATURE_VERSION must be 1 or 2');
+  }
   const region = v('LF_SES_INBOUND_S3_REGION') || (snsTopicRegion(topicArns[0] ?? '') ?? '');
   if (!AWS_REGION.test(region)) {
     throw new ConfigError('LF_SES_INBOUND_S3_REGION must be an AWS region such as ap-southeast-2');
@@ -529,6 +540,7 @@ function sesInbound(
     accessKeyId,
     secretAccessKey: secret,
     inboundDomain: domain,
+    ...(minVersion === '2' ? { minSignatureVersion: 2 as const } : {}),
   };
 }
 

@@ -459,8 +459,6 @@ describe('SS-PLAT-385 the S3 prefix matches on a / boundary [T-0416]', () => {
     expect(await reasonOf(() => sesReceipt(withKey('inboundm-1'), opts))).toBe(
       'misconfigured_route',
     );
-    expect(await reasonOf(() => sesReceipt(withKey('inbound/'), opts))).toBe(
-      'misconfigured_route',
-    );
+    expect(await reasonOf(() => sesReceipt(withKey('inbound/'), opts))).toBe('misconfigured_route');
   });
 });

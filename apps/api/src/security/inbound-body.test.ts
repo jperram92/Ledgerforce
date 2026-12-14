@@ -424,7 +424,9 @@ describe('SS-PLAT-382 Postmark is authenticated from the headers and source befo
   const JSON_TYPE = 'application/json';
   const preauth: InboundPreauth = {
     postmark: (req) =>
-      req.headers.authorization === 'Basic good' ? null : { status: 401, error: 'missing_credentials' },
+      req.headers.authorization === 'Basic good'
+        ? null
+        : { status: 401, error: 'missing_credentials' },
   };
 
   it('SS-PLAT-382 an unauthenticated Postmark upload is refused 401 + Connection: close, reads zero body bytes and holds no slot or budget [T-0416]', () => {

@@ -33,7 +33,11 @@ import {
 import type { Database } from '@ledgerforce/db';
 import type { Request } from 'express';
 import type { Kysely } from 'kysely';
-import { inboundBodyOf, type InboundBodyLimits } from '../security/inbound-body.ts';
+import {
+  inboundBodyOf,
+  inboundReserveOf,
+  type InboundBodyLimits,
+} from '../security/inbound-body.ts';
 import { Public } from '../tenancy/public.decorator.ts';
 import { DB, SES_INBOUND } from '../tokens.ts';
 import { failureLine } from './mailgun-inbound.controller.ts';
@@ -46,6 +50,8 @@ export interface SesInboundConfig {
   readonly accessKeyId: string;
   readonly secretAccessKey: string;
   readonly inboundDomain: string;
+  /** 2: refuse SNS SignatureVersion 1 (SHA-1), T-0416 L-3; absent: accept 1 and 2. */
+  readonly minSignatureVersion?: 2;
   /** Upload bounds of the shared body reader; must equal the other configured routes' (r16 m-2). */
   readonly limits?: Partial<InboundBodyLimits>;
   /** Tests only: the HTTP client for the certificate, S3 and confirmation requests. */
@@ -80,6 +86,7 @@ export class SesInboundController {
               fetchFn,
             }),
             confirmSubscription: snsSubscriptionConfirmer(fetchFn),
+            minSignatureVersion: config.minSignatureVersion,
           }
         : null;
   }
@@ -97,7 +104,12 @@ export class SesInboundController {
     try {
       const out = await receiveSesInbound(
         this.db,
-        { body, messageType: Array.isArray(type) ? type.join(',') : type },
+        {
+          body,
+          messageType: Array.isArray(type) ? type.join(',') : type,
+          // The S3 object shares the reader's byte budget (T-0416 L-2).
+          reserve: inboundReserveOf(req),
+        },
         this.options,
       );
       return { received: true, outcome: out.outcome };
