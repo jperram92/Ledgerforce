@@ -359,7 +359,7 @@ graph LR
 | [T-0392](T-0392.md) | Worker image: remove Chromium again (image scan Highs with no fix); keep the PDF job and table with rendering off until a separate PDF image exists | MVP | verifying | T-0119 | UC-01 | 1 |
 | [T-0393](T-0393.md) | PDF rendering: a separate locked-down PDF-renderer image (research base images whose Chromium passes the scan; new ADR; owner OK to add it to the scan workflow) | MVP | todo | T-0392 | UC-01 | 0 |
 | [T-0408](T-0408.md) | PDF renderer hardening before any renderer is enabled: relaunch after a disconnect, gate the invoice email like the PDF job, no browser under a writable /tmp, wording and docs fixes | MVP | todo | T-0392 | UC-01 | 0 |
-| [T-0414](T-0414.md) | Adjustment notes: count only notes held by the BAS date, refuse future issue dates and a missing supplier ABN, report the decrease to defer | MVP | verifying | T-0293 | UC-01 | 0 |
+| [T-0414](T-0414.md) | Adjustment notes: count only notes held by the BAS date, refuse future issue dates and a missing supplier ABN, report the decrease to defer | MVP | review | T-0293 | UC-01 | 0 |
 | [T-0419](T-0419.md) | Adjustment notes held as at lodgement: record when a note was issued and when the BAS was lodged | MVP | todo | T-0414 | UC-04, UC-11 | 0 |
 | [T-0420](T-0420.md) | Show the single-supply BAS lodgement warnings on the BAS preparation route and screen when they are built | MVP | todo | T-0414 | UC-04, UC-11 | 0 |
 | [T-0415](T-0415.md) | Mailgun inbound db test fails intermittently on timing under full-suite load | MVP | todo | — | — | 0 |
