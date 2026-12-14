@@ -244,6 +244,18 @@ medium, five low and five info items. T-0416 closes these (DL-1521..DL-1523, RQ-
 I-2..I-5 (placeholder secret file check, certificate subject, STS credentials, `MessageAttributes`)
 stay as optional hardening: I-4 is T-0404's scope; the others change no trust decision.
 
+## Amendment 2 (2026-12-14, T-0417 re-review) — residual risks N-3 and N-4
+
+The independent re-review of T-0417 (`.agent/evidence/T-0417/security-review-1.md`) passed; the acceptance
+conditioned by DL-1525 is now unconditional (DL-1530). Rule 7 (residual risks) additionally lists:
+
+- **N-3 (Low):** about 15 client addresses can still exhaust the global backstop of 30 new certificate URLs a
+  minute, and over IPv6 one subscriber can hold many addresses in one /64. It matters only while the certificate
+  cache is cold (restart, SNS certificate rotation); the email stays in S3. Hardening is carded as T-0418.
+- **N-4 (Low):** if the TLS proxy in front of the bundled nginx does not append `X-Forwarded-For` while
+  `LF_TRUST_PROXY_HOPS` stays at 1, every caller shares one address and SNS shares the per-client budget with any
+  attacker. Such a setup must append the header and set `LF_TRUST_PROXY_HOPS=2` (install note in T-0418).
+
 ## Validation
 
 - `packages/modules/ap/src/postmark-inbound.test.ts` — credentials parsing and strength,

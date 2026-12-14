@@ -7144,3 +7144,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: re-review N-2: a 60 s cache of a blip spans SNS's default retries (3 × 20 s) and can lose a delivery; I-a, I-b, I-d.
 - Alternatives: no negative cache for transient failures (rejected: a dead certificate host would be hit on every forged request within the per-client budget; 5 s keeps that bounded).
 - ADR: ADR-0139 · Status: accepted
+
+### DL-1530 — T-0417 re-review passes; ADR-0139 acceptance unconditional; N-3 and N-4 recorded as residual risks
+- Date: 2026-12-14 · By: claude · Task: T-0417 · Category: security
+- Decision: Record the independent re-review (PASS): N-1 and N-2 closed, the per-client key is not spoofable at a correct proxy setting, no regressions. The DL-1525 condition is met, so ADR-0139's acceptance is unconditional. ADR-0139 amendment 2 lists N-3 (IPv6 address abundance vs the global backstop) and N-4 (a front proxy that does not append X-Forwarded-For) as residual risks; hardening and the install note are carded as T-0418.
+- Why: DL-0691 independent review before relying on a security ADR.
+- Alternatives: Hold the merge for N-3 — rejected: Low, cold-cache only, email retained in S3.
+- ADR: ADR-0139 · Status: accepted
