@@ -1,0 +1,72 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ad6eecb86a890a80a
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40379
+ ❯ |db| packages/modules/documents/src/pdf-renderer.db.test.ts (4 tests | 1 failed) 2488ms
+     × SS-PLAT-378 render, close the browser behind the renderer, render again: both renders succeed 1310ms
+ ❯ |db| packages/modules/documents/src/invoice-rendition.db.test.ts (7 tests | 2 failed) 1536ms
+     × SS-PLAT-381 a well-formed hash of other bytes is refused; the hash of the content is stored 19ms
+     × SS-PLAT-381 the constraint is validated (holds for rows stored before 0106 too) 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/documents/src/invoice-rendition.db.test.ts > SS-PLAT-381 a stored rendition hash must match its content [T-0408] > SS-PLAT-381 a well-formed hash of other bytes is refused; the hash of the content is stored
+AssertionError: promise resolved "{ sha256: '53c02a91748ac1109f448a441…' }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "sha256": "53c02a91748ac1109f448a4410d810e8dd2b7adaecfc671802e9461df95e58f2",
+  }
+
+ ❯ packages/modules/documents/src/invoice-rendition.db.test.ts:264:41
+    262|     const content = Buffer.from('%PDF-1.7\nT-0408\n%%EOF');
+    263|     const other = createHash('sha256').update('%PDF-1.7\nsomething els…
+    264|     await expect(insert(other, content)).rejects.toMatchObject({
+       |                                         ^
+    265|       code: '23514',
+    266|       constraint: 'document_rendition_sha256_matches_content',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |db| packages/modules/documents/src/invoice-rendition.db.test.ts > SS-PLAT-381 a stored rendition hash must match its content [T-0408] > SS-PLAT-381 the constraint is validated (holds for rows stored before 0106 too)
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ packages/modules/documents/src/invoice-rendition.db.test.ts:278:20
+    276|           AND conname = 'document_rendition_sha256_matches_content'`,
+    277|     );
+    278|     expect(r.rows).toHaveLength(1);
+       |                    ^
+    279|     expect(r.rows[0]?.convalidated).toBe(true);
+    280|     expect(r.rows[0]?.def).toMatch(/sha256\(content\)/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |db| packages/modules/documents/src/pdf-renderer.db.test.ts > SS-PLAT-378 a real Chromium closed out of band is relaunched [T-0408, M-1] > SS-PLAT-378 render, close the browser behind the renderer, render again: both renders succeed
+Error: browser.newContext: Target page, context or browser has been closed
+ ❯ PdfRenderer.render packages/modules/documents/src/pdf.ts:102:17
+    100|     let context: BrowserContext | null = null;
+    101|     try {
+    102|       context = await withinDeadline(
+       |                 ^
+    103|         browser.newContext({ javaScriptEnabled: false, offline: true }…
+    104|         deadline,
+ ❯ packages/modules/documents/src/pdf-renderer.db.test.ts:51:28
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  3 failed | 8 passed (11)
+   Start at  08:52:27
+   Duration  6.29s (transform 1.18s, setup 0ms, import 5.67s, tests 4.02s, environment 0ms)
+

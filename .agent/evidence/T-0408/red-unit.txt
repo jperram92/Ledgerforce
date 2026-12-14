@@ -1,0 +1,577 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ad6eecb86a890a80a
+
+ ❯ |unit| infra/test/install-contract.test.ts (44 tests | 4 failed) 1166ms
+     × SS-PLAT-377 the worker registers documents.invoice_pdf only through the renderer-configured factory, before email 59ms
+     × SS-PLAT-379 main.ts creates no renderer and registers no invoice email of its own: both come from the gated factory 15ms
+     × SS-PLAT-380 every app container mounts /tmp noexec, nosuid, nodev (HOME=/tmp holds no runnable browser) 2ms
+     × SS-PLAT-380 node-runtime pins PLAYWRIGHT_BROWSERS_PATH to a root-owned path outside HOME and /tmp 1ms
+ ❯ |unit| packages/modules/documents/src/pdf.test.ts (9 tests | 5 failed) 310ms
+     × SS-PLAT-378 a browser that disconnected (crash, OOM kill) is replaced on the next render 15ms
+     × SS-PLAT-378 a cached browser that reports isConnected() false is relaunched even without the event 7ms
+     × SS-PLAT-378 a late disconnect of the old browser does not discard its replacement 1ms
+     × SS-PLAT-380 paths under /tmp, /var/tmp, /dev/shm, $HOME or $TMPDIR are refused 8ms
+     × SS-PLAT-380 no renderer is created when none is configured; a configured one launches that binary 0ms
+ ❯ |unit| apps/worker/src/invoice-pdf-job.test.ts (6 tests | 3 failed) 14ms
+     × SS-PLAT-379 no renderer configured: no renderer, no PDF handler, no invoice email, with or without SMTP 2ms
+     × SS-PLAT-379 a configured renderer: the PDF job, then the invoice email when SMTP is set 0ms
+     × SS-PLAT-379 a malformed or writable renderer path is refused at start 7ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 12 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| infra/test/install-contract.test.ts > SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1) > SS-PLAT-377 the worker registers documents.invoice_pdf only through the renderer-configured factory, before email
+AssertionError: expected '/**\n * The worker process of the sel…' to contain 'invoiceHandlersFromEnv(process.env,'
+
+- Expected
++ Received
+
+- invoiceHandlersFromEnv(process.env,
++ /**
++  * The worker process of the self-hosted install (`worker` service, T-0094): an lf_app pg-boss
++  * instance consuming the outbox (ADR-0008). It never installs, supervises or schedules — those
++  * run as lf_migrator (queue-admin.ts; supervision is an open question, ADR-0029).
++  *
++  * Health: every 10 s the worker runs `SELECT 1` through its pool and, on success, touches
++  * LF_WORKER_HEARTBEAT_FILE (default /tmp/lf-worker-heartbeat); the compose healthcheck checks
++  * that the file is fresh.
++  *
++  * At start it reports pgboss functions whose search_path pin was lost (pgboss-pins.ts, T-0331).
++  */
++ import { writeFileSync } from 'node:fs';
++ import { allowPrivateMailHostsFromEnv, mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
++ import { createDb, databaseUrlFromEnv } from '@ledgerforce/db';
++ import { PdfRenderer, pdfRendererOptionsFromEnv } from '@ledgerforce/documents';
++ import { invoiceEmailHandler, reminderEmailHandler, SmtpSender } from '@ledgerforce/email';
++ import { StripeClient } from '@ledgerforce/connector-stripe';
++ import { enqueue, HandlerRegistry, ledgerOutbox, runtimeBossOptions } from '@ledgerforce/outbox';
++ import { kmsFromEnv } from '@ledgerforce/shared/crypto';
++ import { sql } from 'kysely';
++ import { PgBoss } from 'pg-boss';
++ import { batchApprovedHandler, startBatchWorker } from './batch-jobs.ts';
++ import { startReminderWorker } from './daily-jobs.ts';
++ import { startInboxPollWorker } from './inbox-poll-jobs.ts';
++ import { invoicePdfHandlerFromEnv } from './invoice-pdf-job.ts';
++ import { startOutboxWorker } from './outbox-worker.ts';
++ import { checkPgBossPins } from './pgboss-pins.ts';
++ import { startSecurityNoticeWorker } from './security-notices.ts';
++ import { startStripeRefundSweepWorker, stripeRefundHandlers } from './stripe-refund-sweep.ts';
++ import { startSyncIssueWorker } from './sync-issue-worker.ts';
++
++ let url: string;
++ try {
++   url = databaseUrlFromEnv(process.env, 'lf_app');
++ } catch (error) {
++   console.error(`LedgerForce worker: ${(error as Error).message}`);
++   process.exit(1);
++ }
++ const heartbeat = process.env['LF_WORKER_HEARTBEAT_FILE'] ?? '/tmp/lf-worker-heartbeat';
++ // Read-only: logs any pgboss function whose search_path pin was lost since the last
++ // install-queue (a pg-boss repair or upgrade outside it); never stops the worker (T-0331, DL-1390).
++ await checkPgBossPins(url);
++
++ const db = createDb(url, 4);
++ const boss = new PgBoss(runtimeBossOptions(url));
++ boss.on('error', (error: Error) => console.error(`pg-boss: ${error.message}`));
++ await boss.start();
++ const documentOutbox = {
++   publish: async (
++     trx: Parameters<typeof enqueue>[0],
++     e: {
++       companyId: string;
++       topic: string;
++       aggregateType: string;
++       aggregateId: string;
++       payload: Record<string, unknown>;
++       deliverAfterSeconds?: number;
++     },
++   ) => {
++     await enqueue(trx, boss, {
++       companyId: e.companyId,
++       topic: e.topic,
++       aggregateType: e.aggregateType,
++       aggregateId: e.aggregateId,
++       payload: e.payload,
++       ...(e.deliverAfterSeconds === undefined
++         ? {}
++         : { deliverAfterSeconds: e.deliverAfterSeconds }),
++     });
++   },
++ };
++ const registry = new HandlerRegistry();
++ // An approved batch becomes one ar.batch.run job (T-0120).
++ registry.register(batchApprovedHandler({ boss }));
++ // Emails (T-0042 invoices, T-0068 reminders) need SMTP. Without LF_SMTP_URL / LF_SMTP_FROM the events
++ // are delivered to no email handler and recorded as such, and the gap is logged at start.
++ // Invoice PDFs are rendered with Chromium: the one named by LF_CHROMIUM_EXECUTABLE_PATH (T-0119),
++ // else Playwright's own browser. The worker image ships none (T-0392, DL-1474).
++ const renderer = new PdfRenderer(pdfRendererOptionsFromEnv(process.env));
++ // The KMS (ADR-0018) lets invoices print the company's designated remittance account (ADR-0079).
++ // Without LF_KMS_PROVIDER they say the bank details are available on request.
++ const kms = await kmsFromEnv(process.env);
++ if (!kms) console.warn('LF_KMS_PROVIDER not set: invoices print no remittance bank account');
++ // Each posted invoice's PDF is stored once (T-0119, ADR-0136 rule 5), with or without SMTP;
++ // registered before the invoice email so the stored PDF exists when email runs. Only with a
++ // configured renderer (LF_CHROMIUM_EXECUTABLE_PATH; T-0392, ADR-0136 amendment 1): without one the
++ // events are delivered to no PDF handler rather than failing into Sync issues.
++ const invoicePdf = invoicePdfHandlerFromEnv(process.env, { renderer, kms });
++ if (invoicePdf) registry.register(invoicePdf);
++ else console.warn('LF_CHROMIUM_EXECUTABLE_PATH not set: posted invoices get no stored PDF');
++ // Security notices (T-0197, ADR-0092) use the same sender; without it they stay pending.
++ let sender: SmtpSender | null = null;
++ if (process.env['LF_SMTP_URL'] && process.env['LF_SMTP_FROM']) {
++   sender = SmtpSender.fromEnv(process.env);
++   registry.register(invoiceEmailHandler({ sender, renderer, kms }));
++   registry.register(reminderEmailHandler({ sender }));
++ } else {
++   console.warn(
++     'LF_SMTP_URL / LF_SMTP_FROM not set: invoice, reminder and security notice emails are not sent',
++   );
++ }
++ // Stripe refunds (security review r14 M1, ADR-0113). The read-only checks and notices are
++ // registered with or without LF_STRIPE_SECRET_KEY: a recorded refund that failed (T-0229), a
++ // refused reversal (review r13 M2), the nightly sweep's reports and the re-check after a withdrawal
++ // (T-0208, T-0255), and the failure sweep (T-0253). Without the key the checks fail permanently
++ // (STRIPE_NOT_CONFIGURED), so each report becomes a Sync issue a person retries once the key is set
++ // or ignores with a note. Approved Stripe refunds whose send failed at approval are retried by the
++ // send handler, registered with or without the key too (T-0257): without it such an approval fails
++ // permanently (STRIPE_NOT_CONFIGURED) into a Sync issue, retried once the key is set; nothing is sent.
++ const stripeClient = process.env['LF_STRIPE_SECRET_KEY'] ? StripeClient.fromEnv(process.env) : null;
++ for (const handler of stripeRefundHandlers({
++   client: stripeClient,
++   outbox: documentOutbox,
++   posting: { outbox: ledgerOutbox(boss) },
++ })) {
++   registry.register(handler);
++ }
++ if (!stripeClient) {
++   console.warn(
++     'LF_STRIPE_SECRET_KEY not set: approved Stripe refunds are not sent or swept nightly; their send retries and Stripe re-checks become Sync issues (STRIPE_NOT_CONFIGURED)',
++   );
++ }
++ await startOutboxWorker({ boss, db, registry });
++ // Approved billing batches, one job per batch (T-0120).
++ await startBatchWorker({ boss, db, outbox: documentOutbox });
++ // The daily overdue-reminder run, one job per tenant fanned out by the scheduler (ADR-0062).
++ await startReminderWorker({ boss, db, outbox: documentOutbox });
++ // Security notices of bank-detail and remittance account changes, one job per tenant a minute.
++ await startSecurityNoticeWorker({ boss, db, sender });
++ // Bills inbox IMAP polling, one job per tenant every 5 minutes (T-0127, ADR-0095). Mailbox
++ // passwords are sealed, so polling needs the KMS; without it no mailbox is read.
++ // OAuth mailboxes (Microsoft 365, Google; ADR-0105) refresh with the install's client
++ // configuration (LF_MAILBOX_OAUTH_*); without it they are recorded as connect_failed.
++ // Every connection goes through the destination guard (port 993, public addresses only; ADR-0111,
++ // security review r13 F2); LF_MAILBOX_ALLOW_PRIVATE_HOSTS=true (single-tenant installs) lifts it.
++ const mailboxOAuth = mailboxOAuthConfigFromEnv(process.env);
++ const allowPrivateHosts = allowPrivateMailHostsFromEnv(process.env);
++ if (kms)
++   await startInboxPollWorker({
++     boss,
++     db,
++     deps: { kms, oauth: mailboxOAuth, allowPrivateHosts },
++   });
++ else console.warn('LF_KMS_PROVIDER not set: bills mailboxes are not polled');
++ // The nightly sweep for Stripe refunds no document records, one job per tenant (T-0208): it only
++ // looks and reports; it records nothing and creates nothing at Stripe.
++ if (stripeClient) {
++   await startStripeRefundSweepWorker({ boss, db, client: stripeClient, outbox: documentOutbox });
++ }
++ // Dead-lettered deliveries become Sync issues (design §5.6 rule 2, T-0071).
++ await startSyncIssueWorker({ boss, db });
++
++ async function beat(): Promise<void> {
++   try {
++     await sql`SELECT 1`.execute(db);
++     writeFileSync(heartbeat, new Date().toISOString());
++   } catch (error) {
++     console.error(`worker health check failed: ${(error as Error).message}`);
++   }
++ }
++ await beat();
++ const timer = setInterval(() => void beat(), 10_000);
++ console.log('LedgerForce worker started (outbox consumer, lf_app)');
++
++ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
++   process.once(signal, () => {
++     clearInterval(timer);
++     void boss
++       .stop({ graceful: true, timeout: 10_000 })
++       .then(() => renderer.close())
++       .then(() => db.destroy())
++       .then(() => process.exit(0));
++   });
++ }
++
+
+ ❯ infra/test/install-contract.test.ts:797:18
+    795|     const main = read('apps/worker/src/main.ts');
+    796|     expect(main).not.toContain('registry.register(invoicePdfHandler(');
+    797|     expect(main).toContain('invoiceHandlersFromEnv(process.env,');
+       |                  ^
+    798|     const job = read('apps/worker/src/invoice-pdf-job.ts');
+    799|     const fn = job.slice(job.indexOf('export function invoiceHandlersF…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/12]⎯
+
+ FAIL  |unit| infra/test/install-contract.test.ts > SS-PLAT-379/380 renderer hardening in the install (T-0408, security review L-1/L-2) > SS-PLAT-379 main.ts creates no renderer and registers no invoice email of its own: both come from the gated factory
+AssertionError: expected '/**\n * The worker process of the sel…' not to match /new PdfRenderer\(/
+
+- Expected:
+/new PdfRenderer\(/
+
++ Received:
+"/**
+ * The worker process of the self-hosted install (`worker` service, T-0094): an lf_app pg-boss
+ * instance consuming the outbox (ADR-0008). It never installs, supervises or schedules — those
+ * run as lf_migrator (queue-admin.ts; supervision is an open question, ADR-0029).
+ *
+ * Health: every 10 s the worker runs `SELECT 1` through its pool and, on success, touches
+ * LF_WORKER_HEARTBEAT_FILE (default /tmp/lf-worker-heartbeat); the compose healthcheck checks
+ * that the file is fresh.
+ *
+ * At start it reports pgboss functions whose search_path pin was lost (pgboss-pins.ts, T-0331).
+ */
+import { writeFileSync } from 'node:fs';
+import { allowPrivateMailHostsFromEnv, mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
+import { createDb, databaseUrlFromEnv } from '@ledgerforce/db';
+import { PdfRenderer, pdfRendererOptionsFromEnv } from '@ledgerforce/documents';
+import { invoiceEmailHandler, reminderEmailHandler, SmtpSender } from '@ledgerforce/email';
+import { StripeClient } from '@ledgerforce/connector-stripe';
+import { enqueue, HandlerRegistry, ledgerOutbox, runtimeBossOptions } from '@ledgerforce/outbox';
+import { kmsFromEnv } from '@ledgerforce/shared/crypto';
+import { sql } from 'kysely';
+import { PgBoss } from 'pg-boss';
+import { batchApprovedHandler, startBatchWorker } from './batch-jobs.ts';
+import { startReminderWorker } from './daily-jobs.ts';
+import { startInboxPollWorker } from './inbox-poll-jobs.ts';
+import { invoicePdfHandlerFromEnv } from './invoice-pdf-job.ts';
+import { startOutboxWorker } from './outbox-worker.ts';
+import { checkPgBossPins } from './pgboss-pins.ts';
+import { startSecurityNoticeWorker } from './security-notices.ts';
+import { startStripeRefundSweepWorker, stripeRefundHandlers } from './stripe-refund-sweep.ts';
+import { startSyncIssueWorker } from './sync-issue-worker.ts';
+
+let url: string;
+try {
+  url = databaseUrlFromEnv(process.env, 'lf_app');
+} catch (error) {
+  console.error(`LedgerForce worker: ${(error as Error).message}`);
+  process.exit(1);
+}
+const heartbeat = process.env['LF_WORKER_HEARTBEAT_FILE'] ?? '/tmp/lf-worker-heartbeat';
+// Read-only: logs any pgboss function whose search_path pin was lost since the last
+// install-queue (a pg-boss repair or upgrade outside it); never stops the worker (T-0331, DL-1390).
+await checkPgBossPins(url);
+
+const db = createDb(url, 4);
+const boss = new PgBoss(runtimeBossOptions(url));
+boss.on('error', (error: Error) => console.error(`pg-boss: ${error.message}`));
+await boss.start();
+const documentOutbox = {
+  publish: async (
+    trx: Parameters<typeof enqueue>[0],
+    e: {
+      companyId: string;
+      topic: string;
+      aggregateType: string;
+      aggregateId: string;
+      payload: Record<string, unknown>;
+      deliverAfterSeconds?: number;
+    },
+  ) => {
+    await enqueue(trx, boss, {
+      companyId: e.companyId,
+      topic: e.topic,
+      aggregateType: e.aggregateType,
+      aggregateId: e.aggregateId,
+      payload: e.payload,
+      ...(e.deliverAfterSeconds === undefined
+        ? {}
+        : { deliverAfterSeconds: e.deliverAfterSeconds }),
+    });
+  },
+};
+const registry = new HandlerRegistry();
+// An approved batch becomes one ar.batch.run job (T-0120).
+registry.register(batchApprovedHandler({ boss }));
+// Emails (T-0042 invoices, T-0068 reminders) need SMTP. Without LF_SMTP_URL / LF_SMTP_FROM the events
+// are delivered to no email handler and recorded as such, and the gap is logged at start.
+// Invoice PDFs are rendered with Chromium: the one named by LF_CHROMIUM_EXECUTABLE_PATH (T-0119),
+// else Playwright's own browser. The worker image ships none (T-0392, DL-1474).
+const renderer = new PdfRenderer(pdfRendererOptionsFromEnv(process.env));
+// The KMS (ADR-0018) lets invoices print the company's designated remittance account (ADR-0079).
+// Without LF_KMS_PROVIDER they say the bank details are available on request.
+const kms = await kmsFromEnv(process.env);
+if (!kms) console.warn('LF_KMS_PROVIDER not set: invoices print no remittance bank account');
+// Each posted invoice's PDF is stored once (T-0119, ADR-0136 rule 5), with or without SMTP;
+// registered before the invoice email so the stored PDF exists when email runs. Only with a
+// configured renderer (LF_CHROMIUM_EXECUTABLE_PATH; T-0392, ADR-0136 amendment 1): without one the
+// events are delivered to no PDF handler rather than failing into Sync issues.
+const invoicePdf = invoicePdfHandlerFromEnv(process.env, { renderer, kms });
+if (invoicePdf) registry.register(invoicePdf);
+else console.warn('LF_CHROMIUM_EXECUTABLE_PATH not set: posted invoices get no stored PDF');
+// Security notices (T-0197, ADR-0092) use the same sender; without it they stay pending.
+let sender: SmtpSender | null = null;
+if (process.env['LF_SMTP_URL'] && process.env['LF_SMTP_FROM']) {
+  sender = SmtpSender.fromEnv(process.env);
+  registry.register(invoiceEmailHandler({ sender, renderer, kms }));
+  registry.register(reminderEmailHandler({ sender }));
+} else {
+  console.warn(
+    'LF_SMTP_URL / LF_SMTP_FROM not set: invoice, reminder and security notice emails are not sent',
+  );
+}
+// Stripe refunds (security review r14 M1, ADR-0113). The read-only checks and notices are
+// registered with or without LF_STRIPE_SECRET_KEY: a recorded refund that failed (T-0229), a
+// refused reversal (review r13 M2), the nightly sweep's reports and the re-check after a withdrawal
+// (T-0208, T-0255), and the failure sweep (T-0253). Without the key the checks fail permanently
+// (STRIPE_NOT_CONFIGURED), so each report becomes a Sync issue a person retries once the key is set
+// or ignores with a note. Approved Stripe refunds whose send failed at approval are retried by the
+// send handler, registered with or without the key too (T-0257): without it such an approval fails
+// permanently (STRIPE_NOT_CONFIGURED) into a Sync issue, retried once the key is set; nothing is sent.
+const stripeClient = process.env['LF_STRIPE_SECRET_KEY'] ? StripeClient.fromEnv(process.env) : null;
+for (const handler of stripeRefundHandlers({
+  client: stripeClient,
+  outbox: documentOutbox,
+  posting: { outbox: ledgerOutbox(boss) },
+})) {
+  registry.register(handler);
+}
+if (!stripeClient) {
+  console.warn(
+    'LF_STRIPE_SECRET_KEY not set: approved Stripe refunds are not sent or swept nightly; their send retries and Stripe re-checks become Sync issues (STRIPE_NOT_CONFIGURED)',
+  );
+}
+await startOutboxWorker({ boss, db, registry });
+// Approved billing batches, one job per batch (T-0120).
+await startBatchWorker({ boss, db, outbox: documentOutbox });
+// The daily overdue-reminder run, one job per tenant fanned out by the scheduler (ADR-0062).
+await startReminderWorker({ boss, db, outbox: documentOutbox });
+// Security notices of bank-detail and remittance account changes, one job per tenant a minute.
+await startSecurityNoticeWorker({ boss, db, sender });
+// Bills inbox IMAP polling, one job per tenant every 5 minutes (T-0127, ADR-0095). Mailbox
+// passwords are sealed, so polling needs the KMS; without it no mailbox is read.
+// OAuth mailboxes (Microsoft 365, Google; ADR-0105) refresh with the install's client
+// configuration (LF_MAILBOX_OAUTH_*); without it they are recorded as connect_failed.
+// Every connection goes through the destination guard (port 993, public addresses only; ADR-0111,
+// security review r13 F2); LF_MAILBOX_ALLOW_PRIVATE_HOSTS=true (single-tenant installs) lifts it.
+const mailboxOAuth = mailboxOAuthConfigFromEnv(process.env);
+const allowPrivateHosts = allowPrivateMailHostsFromEnv(process.env);
+if (kms)
+  await startInboxPollWorker({
+    boss,
+    db,
+    deps: { kms, oauth: mailboxOAuth, allowPrivateHosts },
+  });
+else console.warn('LF_KMS_PROVIDER not set: bills mailboxes are not polled');
+// The nightly sweep for Stripe refunds no document records, one job per tenant (T-0208): it only
+// looks and reports; it records nothing and creates nothing at Stripe.
+if (stripeClient) {
+  await startStripeRefundSweepWorker({ boss, db, client: stripeClient, outbox: documentOutbox });
+}
+// Dead-lettered deliveries become Sync issues (design §5.6 rule 2, T-0071).
+await startSyncIssueWorker({ boss, db });
+
+async function beat(): Promise<void> {
+  try {
+    await sql`SELECT 1`.execute(db);
+    writeFileSync(heartbeat, new Date().toISOString());
+  } catch (error) {
+    console.error(`worker health check failed: ${(error as Error).message}`);
+  }
+}
+await beat();
+const timer = setInterval(() => void beat(), 10_000);
+console.log('LedgerForce worker started (outbox consumer, lf_app)');
+
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    clearInterval(timer);
+    void boss
+      .stop({ graceful: true, timeout: 10_000 })
+      .then(() => renderer.close())
+      .then(() => db.destroy())
+      .then(() => process.exit(0));
+  });
+}
+"
+
+ ❯ infra/test/install-contract.test.ts:810:22
+    808|   it('SS-PLAT-379 main.ts creates no renderer and registers no invoice…
+    809|     const main = read('apps/worker/src/main.ts');
+    810|     expect(main).not.toMatch(/new PdfRenderer\(/);
+       |                      ^
+    811|     expect(main).not.toMatch(/registry\.register\(invoiceEmailHandler\…
+    812|     expect(main).not.toMatch(/\binvoiceEmailHandler\b/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/12]⎯
+
+ FAIL  |unit| infra/test/install-contract.test.ts > SS-PLAT-379/380 renderer hardening in the install (T-0408, security review L-1/L-2) > SS-PLAT-380 every app container mounts /tmp noexec, nosuid, nodev (HOME=/tmp holds no runnable browser)
+AssertionError: setup: expected [] to deeply equal ArrayContaining{…}
+
+- Expected
++ Received
+
+- ArrayContaining [
+-   "noexec",
+-   "nosuid",
+-   "nodev",
+- ]
++ []
+
+ ❯ infra/test/install-contract.test.ts:821:23
+    819|       expect(tmp, n).toBeDefined();
+    820|       const opts = (tmp ?? '').split(':')[1]?.split(',') ?? [];
+    821|       expect(opts, n).toEqual(expect.arrayContaining(['noexec', 'nosui…
+       |                       ^
+    822|     }
+    823|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/12]⎯
+
+ FAIL  |unit| infra/test/install-contract.test.ts > SS-PLAT-379/380 renderer hardening in the install (T-0408, security review L-1/L-2) > SS-PLAT-380 node-runtime pins PLAYWRIGHT_BROWSERS_PATH to a root-owned path outside HOME and /tmp
+AssertionError: expected undefined to be '/opt/ms-playwright' // Object.is equality
+
+- Expected:
+"/opt/ms-playwright"
+
++ Received:
+undefined
+
+ ❯ infra/test/install-contract.test.ts:829:20
+    827|     const env = (runtime?.lines ?? []).filter((l) => l.startsWith('ENV…
+    828|     const m = /PLAYWRIGHT_BROWSERS_PATH=(\S+)/.exec(env);
+    829|     expect(m?.[1]).toBe('/opt/ms-playwright');
+       |                    ^
+    830|     expect(m?.[1]).not.toMatch(/^\/(tmp|var\/tmp|dev\/shm)(\/|$)/);
+    831|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/12]⎯
+
+ FAIL  |unit| apps/worker/src/invoice-pdf-job.test.ts > SS-PLAT-379 the invoice email is gated like the PDF job [T-0408] > SS-PLAT-379 no renderer configured: no renderer, no PDF handler, no invoice email, with or without SMTP
+TypeError: invoiceHandlersFromEnv is not a function
+ ❯ apps/worker/src/invoice-pdf-job.test.ts:55:19
+     53|     for (const env of [{}, { LF_CHROMIUM_EXECUTABLE_PATH: '' }]) {
+     54|       for (const s of [sender, null]) {
+     55|         const r = invoiceHandlersFromEnv(env, { sender: s });
+       |                   ^
+     56|         expect(r.renderer).toBeNull();
+     57|         expect(r.handlers).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/12]⎯
+
+ FAIL  |unit| apps/worker/src/invoice-pdf-job.test.ts > SS-PLAT-379 the invoice email is gated like the PDF job [T-0408] > SS-PLAT-379 a configured renderer: the PDF job, then the invoice email when SMTP is set
+TypeError: invoiceHandlersFromEnv is not a function
+ ❯ apps/worker/src/invoice-pdf-job.test.ts:64:22
+     62|   it('SS-PLAT-379 a configured renderer: the PDF job, then the invoice…
+     63|     const env = { LF_CHROMIUM_EXECUTABLE_PATH: '/usr/lib/chromium/chro…
+     64|     const withSmtp = invoiceHandlersFromEnv(env, { sender });
+       |                      ^
+     65|     expect(withSmtp.renderer).toBeInstanceOf(PdfRenderer);
+     66|     expect(withSmtp.handlers.map((h) => h.name)).toEqual([
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/12]⎯
+
+ FAIL  |unit| apps/worker/src/invoice-pdf-job.test.ts > SS-PLAT-379 the invoice email is gated like the PDF job [T-0408] > SS-PLAT-379 a malformed or writable renderer path is refused at start
+AssertionError: expected [Function] to throw error matching /LF_CHROMIUM_EXECUTABLE_PATH/ but got '(0 , __vite_ssr_import_3__.invoiceHan…'
+
+- Expected:
+/LF_CHROMIUM_EXECUTABLE_PATH/
+
++ Received:
+"(0 , __vite_ssr_import_3__.invoiceHandlersFromEnv) is not a function"
+
+ ❯ apps/worker/src/invoice-pdf-job.test.ts:80:9
+     78|       expect(() =>
+     79|         invoiceHandlersFromEnv({ LF_CHROMIUM_EXECUTABLE_PATH: bad }, {…
+     80|       ).toThrow(/LF_CHROMIUM_EXECUTABLE_PATH/);
+       |         ^
+     81|     }
+     82|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/12]⎯
+
+ FAIL  |unit| packages/modules/documents/src/pdf.test.ts > SS-PLAT-378 the renderer relaunches Chromium after it dies [T-0408, M-1] > SS-PLAT-378 a browser that disconnected (crash, OOM kill) is replaced on the next render
+AssertionError: promise rejected "Error: Target page, context or browser ha…" instead of resolving
+ ❯ packages/modules/documents/src/pdf.test.ts:151:41
+    149|     await expect(renderer.render('<p>')).resolves.toEqual(new Uint8Arr…
+    150|     first.crash();
+    151|     await expect(renderer.render('<p>')).resolves.toEqual(new Uint8Arr…
+       |                                         ^
+    152|     await expect(renderer.render('<p>')).resolves.toEqual(new Uint8Arr…
+    153|     expect(launch).toHaveBeenCalledTimes(2);
+
+Caused by: Error: Target page, context or browser has been closed
+ ❯ Object.<anonymous> packages/modules/documents/src/pdf.test.ts:115:29
+ ❯ PdfRenderer.render packages/modules/documents/src/pdf.ts:103:17
+ ❯ packages/modules/documents/src/pdf.test.ts:151:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/12]⎯
+
+ FAIL  |unit| packages/modules/documents/src/pdf.test.ts > SS-PLAT-378 the renderer relaunches Chromium after it dies [T-0408, M-1] > SS-PLAT-378 a cached browser that reports isConnected() false is relaunched even without the event
+AssertionError: promise rejected "Error: Target page, context or browser ha…" instead of resolving
+ ❯ packages/modules/documents/src/pdf.test.ts:166:41
+    164|     await renderer.render('<p>');
+    165|     first.dropSilently();
+    166|     await expect(renderer.render('<p>')).resolves.toEqual(new Uint8Arr…
+       |                                         ^
+    167|     await renderer.close();
+    168|   });
+
+Caused by: Error: Target page, context or browser has been closed
+ ❯ Object.<anonymous> packages/modules/documents/src/pdf.test.ts:115:29
+ ❯ PdfRenderer.render packages/modules/documents/src/pdf.ts:103:17
+ ❯ packages/modules/documents/src/pdf.test.ts:166:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/12]⎯
+
+ FAIL  |unit| packages/modules/documents/src/pdf.test.ts > SS-PLAT-378 the renderer relaunches Chromium after it dies [T-0408, M-1] > SS-PLAT-378 a late disconnect of the old browser does not discard its replacement
+Error: Target page, context or browser has been closed
+ ❯ Object.<anonymous> packages/modules/documents/src/pdf.test.ts:115:29
+    113|     isConnected: () => connected,
+    114|     newContext: vi.fn(async () => {
+    115|       if (!connected) throw new Error('Target page, context or browser…
+       |                             ^
+    116|       return {
+    117|         route: vi.fn(async () => {}),
+ ❯ PdfRenderer.render packages/modules/documents/src/pdf.ts:103:17
+ ❯ packages/modules/documents/src/pdf.test.ts:180:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/12]⎯
+
+ FAIL  |unit| packages/modules/documents/src/pdf.test.ts > SS-PLAT-380 no renderer binary under a writable directory [T-0408, L-1] > SS-PLAT-380 paths under /tmp, /var/tmp, /dev/shm, $HOME or $TMPDIR are refused
+AssertionError: /tmp/chromium: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/modules/documents/src/pdf.test.ts:197:90
+    195|       '/tmp',
+    196|     ]) {
+    197|       expect(() => pdfRendererOptionsFromEnv({ LF_CHROMIUM_EXECUTABLE_…
+       |                                                                                          ^
+    198|         /LF_CHROMIUM_EXECUTABLE_PATH .*writable/,
+    199|       );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/12]⎯
+
+ FAIL  |unit| packages/modules/documents/src/pdf.test.ts > SS-PLAT-380 no renderer binary under a writable directory [T-0408, L-1] > SS-PLAT-380 no renderer is created when none is configured; a configured one launches that binary
+TypeError: pdfRendererFromEnv is not a function
+ ❯ packages/modules/documents/src/pdf.test.ts:226:12
+    224|
+    225|   it('SS-PLAT-380 no renderer is created when none is configured; a co…
+    226|     expect(pdfRendererFromEnv({})).toBeNull();
+       |            ^
+    227|     expect(pdfRendererFromEnv({ LF_CHROMIUM_EXECUTABLE_PATH: '' })).to…
+    228|     expect(() => pdfRendererFromEnv({ LF_CHROMIUM_EXECUTABLE_PATH: '/t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/12]⎯
+
+
+ Test Files  3 failed (3)
+      Tests  12 failed | 47 passed (59)
+   Start at  08:52:20
+   Duration  2.99s (transform 1.61s, setup 0ms, import 4.22s, tests 1.49s, environment 0ms)
+
