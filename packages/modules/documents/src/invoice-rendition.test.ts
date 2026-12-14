@@ -92,7 +92,11 @@ describe('SS-PLAT-351 the worker launches the image Chromium [T-0119]', () => {
       headless: true,
       executablePath: '/usr/local/bin/lf-chromium',
     });
-    launch.mockResolvedValue({ close: async () => {} } as unknown as Browser);
+    launch.mockResolvedValue({
+      close: async () => {},
+      on: () => {},
+      isConnected: () => true,
+    } as unknown as Browser);
     const plain = new PdfRenderer();
     await plain.close();
     await expect(plain.render('<p>', { timeoutMs: 5 })).rejects.toThrow();

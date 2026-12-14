@@ -232,3 +232,51 @@ describe('SS-PLAT-349 stored invoice PDF [T-0119]', () => {
     expect(text).toMatch(/Total\s*\$1,375\.00/);
   }, 60_000);
 });
+
+/**
+ * SS-PLAT-381 (T-0408, security review I-3, migration 0106): the stored sha256 is self-verifying.
+ * The format CHECK of 0103 is kept; 0106 adds a validated CHECK that sha256 is the hex SHA-256 of
+ * content, so no row can carry a hash that does not match its bytes.
+ */
+describe('SS-PLAT-381 a stored rendition hash must match its content [T-0408]', () => {
+  const insert = (sha256: string, content: Buffer) =>
+    a.f.inTenant((trx) =>
+      trx
+        .insertInto('app.document_rendition')
+        .values({
+          company_id: a.f.companyId,
+          document_type: 'customer_invoice',
+          document_id: randomUUID(),
+          file_name: 'hash.pdf',
+          content_type: 'application/pdf',
+          size_bytes: content.length,
+          sha256,
+          content,
+          source_event_id: null,
+        })
+        .returning('sha256')
+        .executeTakeFirstOrThrow(),
+    );
+
+  it('SS-PLAT-381 a well-formed hash of other bytes is refused; the hash of the content is stored', async () => {
+    const content = Buffer.from('%PDF-1.7\nT-0408\n%%EOF');
+    const other = createHash('sha256').update('%PDF-1.7\nsomething else\n%%EOF').digest('hex');
+    await expect(insert(other, content)).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'document_rendition_sha256_matches_content',
+    });
+    const right = createHash('sha256').update(content).digest('hex');
+    await expect(insert(right, content)).resolves.toEqual({ sha256: right });
+  });
+
+  it('SS-PLAT-381 the constraint is validated (holds for rows stored before 0106 too)', async () => {
+    const r = await a.f.admin.query<{ convalidated: boolean; def: string }>(
+      `SELECT convalidated, pg_get_constraintdef(oid) AS def FROM pg_constraint
+        WHERE conrelid = 'app.document_rendition'::regclass
+          AND conname = 'document_rendition_sha256_matches_content'`,
+    );
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0]?.convalidated).toBe(true);
+    expect(r.rows[0]?.def).toMatch(/sha256\(content\)/);
+  });
+});

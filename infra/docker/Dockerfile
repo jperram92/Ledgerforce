@@ -74,7 +74,10 @@ COPY --from=prod /app /app
 COPY --from=build /app/apps/api/dist /app/apps/api/dist
 # Files belong to root and are read-only for the runtime user.
 USER node
-ENV HOME=/tmp
+# Playwright's browser cache would default to $HOME/.cache = /tmp, writable by this user. It is
+# pinned to a root-owned path that does not exist, and the worker creates no renderer unless
+# LF_CHROMIUM_EXECUTABLE_PATH names a binary outside writable directories (T-0408, review L-1).
+ENV HOME=/tmp PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 
 # A statically linked apk for the backup image only (node-runtime ships none, DL-1240).
 FROM node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS apk-static

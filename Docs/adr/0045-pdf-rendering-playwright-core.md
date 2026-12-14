@@ -69,3 +69,22 @@ Rules:
 
 ## Links
 - Design §4.3, §7.1. Task T-0041. DL-0269.
+
+## Amendment 1 — 2026-12-14: what rule 3 actually blocks; relaunch (T-0408, DL-1515)
+
+The text above is kept as written; this section corrects it (security review of T-0119/T-0392,
+findings I-1 and M-1, `.agent/evidence/T-0392/security-review-1.md`).
+
+- **Rule 3, corrected.** "Every network request is aborted" holds for the requests Playwright routes:
+  http, https and file subresources (the context is also `offline`). `data:` (and `blob:`) URLs are
+  not routed, so a `data:` frame would render. What keeps a template to inline images is the
+  combination: escaped values (rule 1), JavaScript off (no `blob:` can be created), and the
+  templates' Content-Security-Policy `default-src 'none'; img-src data:; style-src 'unsafe-inline'`,
+  which blocks `data:` frames, objects and fonts. Templates must keep that CSP.
+- **Rule 4, extended.** A browser that disconnects (crash, OOM kill) is dropped and relaunched on the
+  next render; a cached browser that reports `isConnected() === false` is replaced too.
+
+| Check | Where | Gate |
+|---|---|---|
+| file: (iframe, object, embed, img, stylesheet, @import) and http/https (link, @import, @font-face, url(), img, iframe, svg image, meta refresh) load nothing; a `data:` frame renders without the CSP and is blocked with it (SS-PLAT-104) | `packages/modules/documents/src/pdf-renderer.db.test.ts` | db tests (real Chromium) |
+| Relaunch after a disconnect, real browser closed out of band and fakes (SS-PLAT-378) | `pdf-renderer.db.test.ts`, `pdf.test.ts` | db tests, unit |

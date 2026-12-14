@@ -116,6 +116,7 @@ type Service = {
   cap_drop?: string[];
   restart?: string;
   read_only?: boolean;
+  tmpfs?: string[];
   user?: string;
 };
 type Compose = {
@@ -789,13 +790,45 @@ describe('SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-147
     expect(smoke).not.toMatch(/pdf-smoke/);
   });
 
+  // T-0408 (DL-1514): the assertion that main.ts always constructs `new PdfRenderer(...)` is superseded
+  // by SS-PLAT-379/380 below — no renderer is created without one configured. The scenario's intent
+  // (PDF job only through the renderer-configured factory, registered before the invoice email) holds.
   it('SS-PLAT-377 the worker registers documents.invoice_pdf only through the renderer-configured factory, before email', () => {
     const main = read('apps/worker/src/main.ts');
-    expect(main).toContain('new PdfRenderer(pdfRendererOptionsFromEnv(process.env))');
     expect(main).not.toContain('registry.register(invoicePdfHandler(');
-    const pdf = main.indexOf('invoicePdfHandlerFromEnv(process.env,');
-    const email = main.indexOf('registry.register(invoiceEmailHandler(');
+    expect(main).toContain('invoiceHandlersFromEnv(process.env,');
+    const job = read('apps/worker/src/invoice-pdf-job.ts');
+    const fn = job.slice(job.indexOf('export function invoiceHandlersFromEnv('));
+    const pdf = fn.indexOf('invoicePdfHandler(');
+    const email = fn.indexOf('invoiceEmailHandler(');
     expect(pdf).toBeGreaterThan(0);
     expect(email).toBeGreaterThan(pdf);
+  });
+});
+
+describe('SS-PLAT-379/380 renderer hardening in the install (T-0408, security review L-1/L-2)', () => {
+  it('SS-PLAT-379 main.ts creates no renderer and registers no invoice email of its own: both come from the gated factory', () => {
+    const main = read('apps/worker/src/main.ts');
+    expect(main).not.toMatch(/new PdfRenderer\(/);
+    expect(main).not.toMatch(/registry\.register\(invoiceEmailHandler\(/);
+    expect(main).not.toMatch(/\binvoiceEmailHandler\b/);
+    expect(main).toMatch(/renderer\?\.close\(\)|if \(renderer\)/);
+  });
+
+  it('SS-PLAT-380 every app container mounts /tmp noexec, nosuid, nodev (HOME=/tmp holds no runnable browser)', () => {
+    for (const n of ['setup', 'api', 'worker', 'scheduler', 'backup']) {
+      const tmp = (svc(n).tmpfs ?? []).find((t) => t === '/tmp' || t.startsWith('/tmp:'));
+      expect(tmp, n).toBeDefined();
+      const opts = (tmp ?? '').split(':')[1]?.split(',') ?? [];
+      expect(opts, n).toEqual(expect.arrayContaining(['noexec', 'nosuid', 'nodev']));
+    }
+  });
+
+  it('SS-PLAT-380 node-runtime pins PLAYWRIGHT_BROWSERS_PATH to a root-owned path outside HOME and /tmp', () => {
+    const runtime = stages(read('infra/docker/Dockerfile')).find((x) => x.name === 'node-runtime');
+    const env = (runtime?.lines ?? []).filter((l) => l.startsWith('ENV ')).join(' ');
+    const m = /PLAYWRIGHT_BROWSERS_PATH=(\S+)/.exec(env);
+    expect(m?.[1]).toBe('/opt/ms-playwright');
+    expect(m?.[1]).not.toMatch(/^\/(tmp|var\/tmp|dev\/shm)(\/|$)/);
   });
 });

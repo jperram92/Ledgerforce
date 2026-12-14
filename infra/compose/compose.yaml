@@ -23,7 +23,8 @@ x-app: &app
   <<: *hardening
   cap_drop: [ALL]
   read_only: true
-  tmpfs: [/tmp]
+  # HOME=/tmp in the images: nothing written there may run (T-0408, security review L-1).
+  tmpfs: ['/tmp:noexec,nosuid,nodev']
 
 services:
   postgres:

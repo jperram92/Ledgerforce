@@ -153,3 +153,39 @@ exists and sets `LF_CHROMIUM_EXECUTABLE_PATH`, rendering turns on without a code
 | `documents.invoice_pdf` registered only with a configured renderer, before email (SS-PLAT-377) | `apps/worker/src/invoice-pdf-job.test.ts`, `infra/test/install-contract.test.ts` | unit |
 | Worker image scan green | `.github/workflows/security.yml` images job (unchanged) | ADR-0043 gate (CI) |
 
+
+## Amendment 2 — 2026-12-14: renderer hardening before any renderer is enabled (T-0408, DL-1513..DL-1517)
+
+The text above is kept as written; this section changes how it applies (security review of
+T-0119/T-0392, `.agent/evidence/T-0392/security-review-1.md`).
+
+- **Rule 3 (executable path).** `LF_CHROMIUM_EXECUTABLE_PATH` must also lie outside every writable
+  directory: a path under `/tmp`, `/var/tmp`, `/dev/shm`, `$HOME` or `$TMPDIR` stops the worker at
+  start (L-1). "Unset means Playwright's own browser" no longer applies to the worker: unset, the
+  worker creates no renderer at all (`pdfRendererFromEnv` returns null). `new PdfRenderer()` with
+  Playwright's browser remains for tests and the smoke CLI.
+- **Install.** The app containers mount `/tmp` `noexec,nosuid,nodev` (HOME=/tmp), and node-runtime
+  pins `PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright`, a root-owned path that does not exist, so no
+  browser can resolve under a writable directory (L-1).
+- **Rule 4 (compensating controls), corrected wording.** "Every request aborted" means every routed
+  request (http, https, file); `data:` is not routed and is limited by the templates' CSP (ADR-0045
+  amendment 1, I-1).
+- **Rule 5, extended.** The invoice email renders the same PDF, so it is gated like the PDF job
+  (L-2, DL-1514): `invoiceHandlersFromEnv` registers `documents.invoice_pdf` and then, with SMTP,
+  `email.invoice_posted` only when a renderer is configured. Without one, posted invoices get neither
+  a stored PDF nor an invoice email, and nothing fails into Sync issues; the worker logs it. Reminder
+  emails and security notices are unaffected.
+- **Rule 6 (storage).** Migration 0106 (locally numbered; 0105 is T-0130's) adds a validated CHECK
+  that `sha256 = encode(sha256(content), 'hex')` (I-3).
+- **Renderer lifetime.** A Chromium that disconnects is relaunched on the next render (M-1).
+- **Verification table, corrected (I-2).** The first table's "`pdf-options.test.ts`" never existed:
+  the executable-path tests are in `packages/modules/documents/src/invoice-rendition.test.ts`
+  (SS-PLAT-351) and `pdf.test.ts` (SS-PLAT-380).
+
+| Check | Where | Gate |
+|---|---|---|
+| Relaunch after a disconnect (SS-PLAT-378) | `packages/modules/documents/src/pdf.test.ts`, `pdf-renderer.db.test.ts` | unit, db tests |
+| Invoice email and PDF job only with a configured renderer, PDF first; no renderer otherwise (SS-PLAT-379) | `apps/worker/src/invoice-pdf-job.test.ts`, `infra/test/install-contract.test.ts` | unit |
+| Writable renderer paths refused; `/tmp` noexec; `PLAYWRIGHT_BROWSERS_PATH` pinned (SS-PLAT-380) | `pdf.test.ts`, `infra/test/install-contract.test.ts` | unit, infra contract tests |
+| Stored sha256 matches content, constraint validated (SS-PLAT-381) | `packages/modules/documents/src/invoice-rendition.db.test.ts` | db tests |
+| file:/http(s) subresources load nothing; data: blocked by the CSP (SS-PLAT-104) | `pdf-renderer.db.test.ts` | db tests |

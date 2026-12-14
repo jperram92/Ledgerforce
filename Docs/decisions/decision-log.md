@@ -7095,3 +7095,38 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 requires an independent review before relying on a security decision; availability regression found.
 - Alternatives: Revert ADR-0139 to Proposed — rejected: N-1 is availability, the trust model is sound (reviewer's view).
 - ADR: ADR-0139 · Status: accepted
+
+### DL-1513 — The PDF renderer relaunches Chromium after a disconnect (review M-1)
+- Date: 2026-12-14 · By: claude · Task: T-0408 · Category: security
+- Decision: `PdfRenderer` listens for the browser's `disconnected` event and drops the cached browser (only if it is still the cached one), and before each render replaces a cached browser whose `isConnected()` is false. RED: a real Chromium closed out of band made every later render fail with "Target page, context or browser has been closed"; now the next render relaunches.
+- Why: one crash or OOM kill otherwise fails every tenant's PDF and invoice-email delivery until the worker restarts (security review of T-0119/T-0392, M-1); the healthcheck only checks the DB.
+- Alternatives: restart the worker on a disconnect (rejected: drops in-flight deliveries of all handlers); a renderer health probe in the healthcheck (rejected: heavier, and still restarts everything).
+- ADR: ADR-0045 amendment 1, ADR-0136 amendment 2 · Status: accepted
+
+### DL-1514 — The invoice email is gated on a configured renderer, like the PDF job (review L-2)
+- Date: 2026-12-14 · By: claude · Task: T-0408 · Category: architecture
+- Decision: `invoiceHandlersFromEnv` (apps/worker) registers `documents.invoice_pdf` and then, with SMTP, `email.invoice_posted` only when `LF_CHROMIUM_EXECUTABLE_PATH` is set; without it neither is registered and posted invoices get no invoice email. Reminder emails and security notices are unaffected. The SS-PLAT-377 contract assertion that main.ts always constructs `new PdfRenderer(...)` is superseded by SS-PLAT-379 (the scenario's intent, PDF job only through the gated factory and before the email, still holds).
+- Why: without a browser every invoice email fails at launch, retries 6 h and dead-letters into Sync issues, contrary to ADR-0136 amendment 1's "nothing dead-letters". A tax invoice email whose body says "please find attached" must carry the invoice; sending it without the PDF would need a different message and a later resend path (T-0390 makes the email attach the stored rendition). Delivered-to-no-handler is recorded and logged at start, the same visible gap as a missing SMTP configuration.
+- Alternatives: send the email without the PDF and say so (rejected for now: the customer gets a tax-invoice email with no tax invoice, and once a renderer exists there is no resend of the PDF; revisit in T-0390); keep it ungated (rejected: Sync-issue flood).
+- ADR: ADR-0136 amendment 2 · Status: accepted
+
+### DL-1515 — Renderer isolation wording corrected: data: is not routed; templates keep the CSP (review I-1, I-2)
+- Date: 2026-12-14 · By: claude · Task: T-0408 · Category: security
+- Decision: ADR-0045 amendment 1 and ADR-0136 amendment 2 state that the route abort covers http, https and file requests only; `data:` is limited by the templates' CSP (`default-src 'none'; img-src data:; style-src 'unsafe-inline'`). New real-Chromium tests (pdf-renderer.db.test.ts) prove file: and http(s) subresources load nothing (mutation: with `route.continue()` and online, 33 connections reach the listener) and that a data: frame renders without the CSP and is blocked with it. The pdf.ts header no longer claims the image ships Chromium; the ADR-0136 table's non-existent `pdf-options.test.ts` is corrected by the amendment.
+- Why: the review's probe showed the original wording was not literally true; documentation must describe the controls that actually hold.
+- Alternatives: route data: through a handler (rejected: Playwright cannot intercept data: URLs).
+- ADR: ADR-0045 amendment 1, ADR-0136 amendment 2 · Status: accepted
+
+### DL-1516 — Stored rendition sha256 is checked against its content (review I-3, migration 0106)
+- Date: 2026-12-14 · By: claude · Task: T-0408 · Category: security
+- Decision: Migration 0106 adds `document_rendition_sha256_matches_content CHECK (sha256 = encode(sha256(content), 'hex'))` NOT VALID and then VALIDATEs it. Numbered 0106 locally because 0105 is T-0130's in this round (lead's instruction); T-0130's 0105 has since been merged into the base, so the sequence 0104, 0105, 0106 runs gap-free.
+- Why: makes the stored hash self-verifying; forward-only and additive (the 0103 format CHECK stays). sha256(bytea) is built in since PostgreSQL 11, so it works on 16 and 17; no function is created.
+- Alternatives: application check only (rejected: the DB is the last line, as for size and content type); a trigger (rejected: a CHECK is simpler and needs no function).
+- ADR: ADR-0136 amendment 2 · Status: accepted
+
+### DL-1517 — No browser under a writable directory (review L-1)
+- Date: 2026-12-14 · By: claude · Task: T-0408 · Category: security
+- Decision: (1) `pdfRendererOptionsFromEnv` refuses `LF_CHROMIUM_EXECUTABLE_PATH` under /tmp, /var/tmp, /dev/shm, $HOME or $TMPDIR (path-segment match); (2) `pdfRendererFromEnv` returns null when no path is set, so the worker creates no renderer and never falls back to Playwright's `$HOME/.cache` browser; (3) the compose x-app anchor mounts `/tmp:noexec,nosuid,nodev` for setup, api, worker, scheduler and backup (`docker compose config` valid); (4) node-runtime sets `PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright`, a root-owned path that does not exist. The Dockerfile's scan setup and the CI workflows are untouched.
+- Why: with HOME=/tmp and an exec tmpfs, a file-write primitive in /tmp would become code execution on the next render (security review L-1). A static denylist works in tests run as root, where an `access(W_OK)` check would refuse every path.
+- Alternatives: `PLAYWRIGHT_BROWSERS_PATH=0` (rejected: resolves inside node_modules, a path that a future image layout might make writable); checking writability at start with `fs.access` (rejected: meaningless as root, racy).
+- ADR: ADR-0136 amendment 2 · Status: accepted

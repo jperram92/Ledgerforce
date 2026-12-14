@@ -1,0 +1,18 @@
+55-    tmpfs:
+56:      - /tmp:noexec,nosuid,nodev
+--
+100-    tmpfs:
+101:      - /tmp:noexec,nosuid,nodev
+--
+231-    tmpfs:
+232:      - /tmp:noexec,nosuid,nodev
+--
+282-    tmpfs:
+283:      - /tmp:noexec,nosuid,nodev
+--
+352-    tmpfs:
+353:      - /tmp:noexec,nosuid,nodev
+--
+430-  tmpfs:
+431:    - /tmp:noexec,nosuid,nodev
+docker compose -f infra/compose/compose.yaml --env-file infra/compose/ledgerforce.env.example config -> exit 0

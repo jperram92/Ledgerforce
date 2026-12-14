@@ -1,0 +1,34 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ad6eecb86a890a80a
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34031
+ ❯ |db| packages/modules/documents/src/pdf-renderer.db.test.ts (4 tests | 1 failed) 2012ms
+     × SS-PLAT-104 http and https subresources open no connection (link, @import, @font-face, url(), img, iframe, svg image, meta refresh) 288ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/documents/src/pdf-renderer.db.test.ts > SS-PLAT-104 the renderer loads no file: and no http(s) subresource [T-0408, I-1] > SS-PLAT-104 http and https subresources open no connection (link, @import, @font-face, url(), img, iframe, svg image, meta refresh)
+AssertionError: expected 33 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 33
+
+ ❯ packages/modules/documents/src/pdf-renderer.db.test.ts:128:41
+    126|     const text = await pdfText(await renderer.render(doc, { timeoutMs:…
+    127|     expect(text).toContain('static');
+    128|     expect(connections.length - before).toBe(0);
+       |                                         ^
+    129|   }, 60_000);
+    130|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Start at  08:57:01
+   Duration  3.45s (transform 57ms, setup 0ms, import 480ms, tests 2.01s, environment 0ms)
+
