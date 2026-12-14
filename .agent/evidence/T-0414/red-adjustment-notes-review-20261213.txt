@@ -1,0 +1,161 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a3a8640f17ce5275d
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:46647
+ ❯ |db| packages/modules/ar/src/adjustment-notes-review.db.test.ts (7 tests | 7 failed) 3974ms
+     × flags $75.01 but not $74.99, and the moved decrease in November by its entry date 99ms
+     × returns the net, GST and GST-inclusive totals to add back or defer, and a lodgement warning 42ms
+     × refuses an issue date later than today in the company time zone; burns no number 26ms
+     × counts a note only when issued on or before the preparation date; the default is today 41ms
+     × refuses an invalid as-at date 39ms
+     × refuses SUPPLIER_ABN_REQUIRED, writes nothing and burns no number 25ms
+     × flags the refund (not the cancellation, which posted nothing); the note clears it 54ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes-review.db.test.ts > SS-PLAT-386: $75.01, lock-date moved decreases and the amounts to add back or defer [T-0414] > flags $75.01 but not $74.99, and the moved decrease in November by its entry date
+AssertionError: expected undefined to deeply equal []
+
+- Expected:
+[]
+
++ Received:
+undefined
+
+ ❯ packages/modules/ar/src/adjustment-notes-review.db.test.ts:253:35
+    251|     const oct = await prepare(a, '2026-10-01', '2026-10-31');
+    252|     expect(oct.missingAdjustmentNotes).toEqual([]);
+    253|     expect(oct.lodgementWarnings).toEqual([]);
+       |                                   ^
+    254|   });
+    255|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes-review.db.test.ts > SS-PLAT-386: $75.01, lock-date moved decreases and the amounts to add back or defer [T-0414] > returns the net, GST and GST-inclusive totals to add back or defer, and a lodgement warning
+AssertionError: expected undefined to deeply equal { decreaseNet: '10750.1000', …(2) }
+
+- Expected:
+{
+  "decreaseGross": "11825.1100",
+  "decreaseNet": "10750.1000",
+  "decreaseTax": "1075.0100",
+}
+
++ Received:
+undefined
+
+ ❯ packages/modules/ar/src/adjustment-notes-review.db.test.ts:258:45
+    256|   it('returns the net, GST and GST-inclusive totals to add back or def…
+    257|     const nov = await prepare(a, '2026-11-01', '2026-11-30');
+    258|     expect(nov.missingAdjustmentNotesTotal).toEqual({
+       |                                             ^
+    259|       decreaseNet: '10750.1000',
+    260|       decreaseTax: '1075.0100',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes-review.db.test.ts > SS-PLAT-387: no future issue date; a note is held for a BAS only from its issue date [T-0414] > refuses an issue date later than today in the company time zone; burns no number
+AssertionError: expected 'accepted' to be 'INVALID_ADJUSTMENT_NOTE' // Object.is equality
+
+Expected: "INVALID_ADJUSTMENT_NOTE"
+Received: "accepted"
+
+ ❯ packages/modules/ar/src/adjustment-notes-review.db.test.ts:287:22
+    285|     for (const d of [tomorrow, '2099-12-31']) {
+    286|       const r = await refusal(issue(a, 'single_supply_variation', cent…
+    287|       expect(r.code).toBe('INVALID_ADJUSTMENT_NOTE');
+       |                      ^
+    288|       expect(r.message).toContain(`later than today ${today}`);
+    289|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes-review.db.test.ts > SS-PLAT-387: no future issue date; a note is held for a BAS only from its issue date [T-0414] > counts a note only when issued on or before the preparation date; the default is today
+AssertionError: expected { asAt: undefined, …(1) } to deeply equal { asAt: '2026-11-28', ids: [ …(2) ] }
+
+- Expected
++ Received
+
+  {
+-   "asAt": "2026-11-28",
++   "asAt": undefined,
+    "ids": [
+      "ac569f46-81f2-441e-9f5c-4b59d7dd6206",
+-     "0b0d3454-b25d-47e1-bf68-b08a9b157e63",
+    ],
+  }
+
+ ❯ packages/modules/ar/src/adjustment-notes-review.db.test.ts:303:43
+    301|       return { asAt: bas.asAt, ids: bas.missingAdjustmentNotes.map((m)…
+    302|     };
+    303|     expect(await sourcesAt('2026-11-28')).toEqual({ asAt: '2026-11-28'…
+       |                                           ^
+    304|     expect(await sourcesAt('2026-11-29')).toEqual({ asAt: '2026-11-29'…
+    305|     const { today } = await days(a);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes-review.db.test.ts > SS-PLAT-387: no future issue date; a note is held for a BAS only from its issue date [T-0414] > refuses an invalid as-at date
+AssertionError: expected 'accepted' to be 'INVALID_PERIOD' // Object.is equality
+
+Expected: "INVALID_PERIOD"
+Received: "accepted"
+
+ ❯ packages/modules/ar/src/adjustment-notes-review.db.test.ts:320:88
+    318|
+    319|   it('refuses an invalid as-at date', async () => {
+    320|     expect((await refusal(prepare(a, '2026-11-01', '2026-11-30', '2026…
+       |                                                                                        ^
+    321|       'INVALID_PERIOD',
+    322|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes-review.db.test.ts > SS-PLAT-388: no adjustment note without the supplier ABN [T-0414] > refuses SUPPLIER_ABN_REQUIRED, writes nothing and burns no number
+AssertionError: expected 'accepted' to be 'SUPPLIER_ABN_REQUIRED' // Object.is equality
+
+Expected: "SUPPLIER_ABN_REQUIRED"
+Received: "accepted"
+
+ ❯ packages/modules/ar/src/adjustment-notes-review.db.test.ts:330:20
+    328|     const before = await series(cash);
+    329|     const r = await refusal(issue(cash, 'single_supply_refund', cashCo…
+    330|     expect(r.code).toBe('SUPPLIER_ABN_REQUIRED');
+       |                    ^
+    331|     expect(await series(cash)).toBe(before);
+    332|     expect(await noteCount(cash)).toBe(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes-review.db.test.ts > SS-PLAT-389: cash basis — the GP-044d refund is flagged until its note is issued [T-0414] > flags the refund (not the cancellation, which posted nothing); the note clears it
+AssertionError: expected [] to deeply equal [ [ 'single_supply_refund', …(2) ] ]
+
+- Expected
++ Received
+
+- [
+-   [
+-     "single_supply_refund",
+-     "3000.0000",
+-     "300.0000",
+-   ],
+- ]
++ []
+
+ ❯ packages/modules/ar/src/adjustment-notes-review.db.test.ts:342:7
+    340|     expect(
+    341|       nov.missingAdjustmentNotes.map((m) => [m.sourceType, m.decreaseN…
+    342|     ).toEqual([['single_supply_refund', '3000.0000', '300.0000']]);
+       |       ^
+    343|     expect(nov.missingAdjustmentNotesTotal).toEqual({
+    344|       decreaseNet: '3000.0000',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed (7)
+   Start at  21:16:42
+   Duration  6.58s (transform 1.07s, setup 0ms, import 1.44s, tests 3.97s, environment 0ms)
+

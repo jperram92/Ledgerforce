@@ -1,0 +1,11 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a3a8640f17ce5275d
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:41617
+
+ Test Files  20 passed (20)
+      Tests  106 passed (106)
+   Start at  08:51:23
+   Duration  44.77s (transform 2.35s, setup 0ms, import 9.66s, tests 112.56s, environment 1ms)
+
+[vitest-pool]: Timeout terminating forks worker for test files /home/user/Ledgerforce/.claude/worktrees/agent-a3a8640f17ce5275d/packages/modules/ar/src/single-supply.prop.db.test.ts.
