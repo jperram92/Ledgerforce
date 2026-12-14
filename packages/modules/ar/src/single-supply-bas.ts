@@ -37,12 +37,20 @@
  *   reduction (GP-045c, only where the view returns adjustment-note particulars) and decreasing
  *   variation (GP-057b) — with GST over $75.00 and no issued adjustment note (current state, like
  *   `gstDrift`). Exactly $75.00 is within s 29-80 and not listed. Advisory: nothing is blocked.
+ *   T-0414 M2 (DL-1526): a note counts as held only when its issue date is on or before `asAt`
+ *   (the preparation date; default today in the company's report time zone, returned).
+ * - `missingAdjustmentNotesTotal` and `lodgementWarnings` (T-0414 M1, DL-1528): the net, GST and
+ *   GST-inclusive totals of the listed decreases — the prepared labels include them; they are
+ *   added back (or deferred to the BAS in which the note is held) unless the notes are issued
+ *   before lodgement — and one ADJUSTMENT_NOTES_NOT_HELD warning naming them. Whether the claim
+ *   must move to a later BAS is T-0407's question; the posting and the labels are unchanged.
  *
  * Every query filters on the company and runs under RLS (tenant isolation).
  */
 import type { Database } from '@ledgerforce/db';
 import { Money } from '@ledgerforce/shared/money';
 import {
+  BasPreparationError,
   computeTax,
   prepareBas,
   type GstBasis,
@@ -51,6 +59,7 @@ import {
 } from '@ledgerforce/tax';
 import { Decimal } from 'decimal.js';
 import { sql, type Transaction } from 'kysely';
+import { companyToday } from './adjustment-notes.ts';
 import { singleSupplyContract } from './single-supply.ts';
 import { finalInvoiceOf } from './single-supply-final.ts';
 
@@ -199,7 +208,33 @@ export interface MissingAdjustmentNote {
 /** GST decrease above which a decrease needs an issued adjustment note (s 29-80, RQ-0243). */
 export const ADJUSTMENT_NOTE_REQUIRED_OVER = '75.00';
 
+/** Totals of the decreases listed in `missingAdjustmentNotes` (NUMERIC(19,4) text). */
+export interface MissingAdjustmentNotesTotal {
+  readonly decreaseNet: string;
+  readonly decreaseTax: string;
+  /** Net + GST: the G1 (GST-inclusive) amount. */
+  readonly decreaseGross: string;
+}
+
+/** A warning to resolve before the BAS is lodged (T-0414 M1). */
+export interface BasLodgementWarning extends MissingAdjustmentNotesTotal {
+  readonly code: 'ADJUSTMENT_NOTES_NOT_HELD';
+  readonly message: string;
+  readonly count: number;
+  readonly asAt: string;
+}
+
+export interface PrepareSingleSupplyBas extends PrepareBas {
+  /**
+   * YYYY-MM-DD preparation date: an adjustment note counts as held only when issued on or before
+   * it. Default: today in the company's report time zone.
+   */
+  readonly asAt?: string;
+}
+
 export interface SingleSupplyBasPreparation extends PreparedBas {
+  /** The preparation date the adjustment notes are held at. */
+  readonly asAt: string;
   readonly prepayments: readonly ContributingPrepayment[];
   readonly agedUnbilled: readonly AgedUnbilled[];
   readonly errorCorrections: readonly ErrorCorrection[];
@@ -209,16 +244,34 @@ export interface SingleSupplyBasPreparation extends PreparedBas {
   readonly cancellations: readonly CancellationInPeriod[];
   readonly gstDrift: readonly GstDrift[];
   readonly missingAdjustmentNotes: readonly MissingAdjustmentNote[];
+  readonly missingAdjustmentNotesTotal: MissingAdjustmentNotesTotal;
+  readonly lodgementWarnings: readonly BasLodgementWarning[];
 }
+
+const AS_AT_RE = /^\d{4}-\d{2}-\d{2}$/;
+const isDate = (d: string) =>
+  AS_AT_RE.test(d) &&
+  !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) &&
+  new Date(`${d}T00:00:00Z`).toISOString().startsWith(d);
+
+/** Dollars and cents for a message: half-up to cents, never a JS number. */
+const dollars = (v: Decimal) =>
+  `$${Money.of(v.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toString(), 'AUD')
+    .toNumericString()
+    .slice(0, -2)}`;
 
 const numeric = (v: string) => Money.of(v, 'AUD').toNumericString();
 
 export async function prepareSingleSupplyBas(
   trx: Trx,
-  q: PrepareBas,
+  q: PrepareSingleSupplyBas,
 ): Promise<SingleSupplyBasPreparation> {
+  if (q.asAt !== undefined && !isDate(q.asAt)) {
+    throw new BasPreparationError('INVALID_PERIOD', `invalid as-at date ${q.asAt}`);
+  }
   const bas = await prepareBas(trx, q);
   const { companyId, from, to } = bas;
+  const asAt = q.asAt ?? (await companyToday(trx));
 
   const prepayments = (
     await sql<{
@@ -576,7 +629,8 @@ export async function prepareSingleSupplyBas(
          AND d.tax > ${ADJUSTMENT_NOTE_REQUIRED_OVER}::numeric
          AND NOT EXISTS (SELECT 1 FROM app.adjustment_note n
                           WHERE n.company_id = ${companyId}::uuid
-                            AND n.source_type = d.source_type AND n.source_id = d.source_id)
+                            AND n.source_type = d.source_type AND n.source_id = d.source_id
+                            AND n.issue_date <= ${asAt}::date)
        ORDER BY e.entry_date, d.document_date, c.reference, d.source_type, d.source_id`.execute(trx)
   ).rows;
   const missingAdjustmentNotes: MissingAdjustmentNote[] = [];
@@ -602,8 +656,37 @@ export async function prepareSingleSupplyBas(
     });
   }
 
+  const totalNet = missingAdjustmentNotes.reduce((t, m) => t.plus(m.decreaseNet), new Decimal(0));
+  const totalTax = missingAdjustmentNotes.reduce((t, m) => t.plus(m.decreaseTax), new Decimal(0));
+  const totalGross = totalNet.plus(totalTax);
+  const missingAdjustmentNotesTotal: MissingAdjustmentNotesTotal = {
+    decreaseNet: numeric(totalNet.toString()),
+    decreaseTax: numeric(totalTax.toString()),
+    decreaseGross: numeric(totalGross.toString()),
+  };
+  const n = missingAdjustmentNotes.length;
+  const lodgementWarnings: BasLodgementWarning[] =
+    n === 0
+      ? []
+      : [
+          {
+            code: 'ADJUSTMENT_NOTES_NOT_HELD',
+            count: n,
+            asAt,
+            ...missingAdjustmentNotesTotal,
+            message:
+              `${String(n)} decreasing adjustment${n === 1 ? '' : 's'} with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} ` +
+              `${n === 1 ? 'has' : 'have'} no adjustment note held on ${asAt}, and the prepared figures include ` +
+              `${n === 1 ? 'it' : 'them'}: GST ${dollars(totalTax)}, net ${dollars(totalNet)}, ` +
+              `GST-inclusive ${dollars(totalGross)}. A decrease with GST over $75 cannot be claimed until ` +
+              `the note is held. Issue the notes before you lodge, or add these amounts back and claim ` +
+              `them in the BAS for the period in which the note is held.`,
+          },
+        ];
+
   return {
     ...bas,
+    asAt,
     prepayments,
     agedUnbilled,
     errorCorrections,
@@ -613,5 +696,7 @@ export async function prepareSingleSupplyBas(
     cancellations,
     gstDrift,
     missingAdjustmentNotes,
+    missingAdjustmentNotesTotal,
+    lodgementWarnings,
   };
 }

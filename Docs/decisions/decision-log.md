@@ -6990,3 +6990,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 requires an independent review before a security ADR is accepted.
 - Alternatives: Accept now with follow-ups — rejected: M-2 is a cheap unauthenticated DoS on all inbox routes.
 - ADR: ADR-0139 · Status: accepted
+
+### DL-1526 — T-0414 M2: no future adjustment-note issue date; a note is held for a BAS from its issue date
+- Date: 2026-12-14 · By: claude · Task: T-0414 · Category: accounting
+- Decision: `issueAdjustmentNote` refuses an issue date later than today in the tenant's report time zone (`app.sod_report_timezone()`, the only company-level time zone; the API's settings and setup controllers use the same expression) with INVALID_ADJUSTMENT_NOTE, after the replay check and before a number is drawn. `prepareSingleSupplyBas` takes an optional `asAt` (YYYY-MM-DD, default today in that zone, returned) and counts a note as held only when `issue_date <= asAt`; an invalid `asAt` is INVALID_PERIOD. A test clock is not injected: the tests compute today and tomorrow with the same SQL, so no caller can pass a different "today".
+- Why: accounting review 1 of T-0293 (M2, m7): the note must be held when the return is given (ATO and F2022L01272 explanatory statement extracts, RQ-0243). A future-dated note cleared a past period's flag.
+- Alternatives: also require the row's `created_at` on or before `asAt` (rejected for now: the default issue date is the source date, so a backdated note made after lodgement still counts in a re-prepared past BAS; that and the lodgement date are carded as T-0419); a `today` command parameter like refunds (rejected: lets a caller bypass the check).
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1527 — T-0414 M3: SUPPLIER_ABN_REQUIRED
+- Date: 2026-12-14 · By: claude · Task: T-0414 · Category: accounting
+- Decision: issuing an adjustment note while `app.company.abn` is null is refused with the new code SUPPLIER_ABN_REQUIRED, before a number is drawn; nothing is written. A replay of a note already issued still returns it.
+- Why: Determination F2022L01272 s 4(1)(b) (extract) requires the supplier's identity including its ABN; the review's preferred option over a separate "invalid note" flag, because it stops the defect at the source.
+- Alternatives: issue and flag as invalid in BAS preparation (rejected: produces a document that does not meet s 4(1)(b) and burns a number).
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1528 — T-0414 M1: totals to add back or defer and a lodgement warning in single-supply BAS preparation
+- Date: 2026-12-14 · By: claude · Task: T-0414 · Category: accounting
+- Decision: `prepareSingleSupplyBas` returns `missingAdjustmentNotesTotal` (net, GST, GST-inclusive gross of the listed decreases; G1 is GST-inclusive in `basLabels`) and `lodgementWarnings` with one ADJUSTMENT_NOTES_NOT_HELD entry (count, as-at date, totals and a message telling the preparer to issue the notes before lodging or add the amounts back and claim them in the BAS for the period the note is held). The prepared labels and every posting are unchanged; whether the claim must move is T-0407's. No API route or UI screen displays single-supply BAS preparation today (searched `apps/`), so the warning lives in the preparation result; showing it on any future BAS screen or route is carded as T-0420.
+- Why: accounting review 1 of T-0293 (M1) — the flag was advisory with no amount; the preparer needs the figures to add back or defer.
+- Alternatives: subtract the flagged decreases from the labels (rejected: changes attribution, which needs T-0407 and a successor golden; never edit GP-044/045/057); build a BAS route and screen now (rejected: out of the card's scope, no BAS screen exists to warn on).
+- ADR: ADR-0140 · Status: accepted
+
+### DL-1529 — T-0414 m2 tests live in a sibling file with two fixtures
+- Date: 2026-12-14 · By: claude · Task: T-0414 · Category: process
+- Decision: the m2 tests ($75.01 and $74.99, cash basis, a lock-date moved decrease, a future issue date, a missing ABN) go in `adjustment-notes-review.db.test.ts` with an accruals tenant (redirect lock policy, ABN held) and a cash-basis tenant (no ABN at first), not in `adjustment-notes.db.test.ts`.
+- Why: the existing file asserts exact counts of flags and notes for its fixture; adding sources there would mean changing those assertions. The cash basis needs its own company because BAS preparation refuses a basis change inside a period.
+- Alternatives: extend the existing fixture (rejected: rewrites asserted counts).
+- ADR: — · Status: accepted
