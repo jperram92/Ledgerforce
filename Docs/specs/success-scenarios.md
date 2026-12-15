@@ -1740,3 +1740,21 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-391 — Transient certificate failures are not held against SNS's retries
 - Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0417 (DL-1512)
 - **Given** a certificate fetcher with an injected clock · **When** the certificate host answers 503, 500 or fails at the network, then recovers; or answers 403/404 · **Then** the transient failures are retried after 5 s and succeed, and 403/404 stay remembered at +30 s
+
+| SS-PLAT-392 | Any number of addresses in one IPv6 /64 share one SES certificate budget of 2 new URLs a minute (IPv4 stays per address, `::ffff:`-mapped IPv4 folds to it), so 15 addresses of one /64 sending forged names no longer block SNS's real certificate URL with a cold cache (ADR-0139 amendment 3, DL-1531) | UC-05 | MVP | unit | no | packages/modules/ap/src/ses-inbound.test.ts | T-0418 | green (local; verify.sh and review pending) | [.agent/evidence/T-0418/manifest.json](../../.agent/evidence/T-0418/manifest.json) | pending (T-0418 branch) |
+
+### SS-PLAT-392 — One IPv6 /64 is one certificate client
+- Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0418 (DL-1531)
+- **Given** a certificate fetcher with a cold cache · **When** 15 addresses of `2001:db8:0:7::/64` each request 2 forged certificate names, then SNS requests the real URL from its own address · **Then** the /64 caused at most 2 outbound requests and the real certificate is fetched and a real notification verifies
+
+| SS-PLAT-393 | A third of the global certificate backstop (10 of 30) is reserved for URLs that at least 2 distinct clients asked for within the minute, so when 15 distinct /64s flood forged names SNS's retry from a second address of its own still gets the real certificate fetched, while all outbound requests stay within 30 a minute (ADR-0139 amendment 3, DL-1532) | UC-05 | MVP | unit | no | packages/modules/ap/src/ses-inbound.test.ts | T-0418 | green (local; verify.sh and review pending) | [.agent/evidence/T-0418/manifest.json](../../.agent/evidence/T-0418/manifest.json) | pending (T-0418 branch) |
+
+### SS-PLAT-393 — Shared certificate URLs are prioritised
+- Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0418 (DL-1532)
+- **Given** a certificate fetcher with a cold cache · **When** 15 distinct /64s request 2 forged names each, SNS's first delivery is refused and it retries 30 s later from another address · **Then** the retry's notification verifies and no more than 30 certificate requests were made in the minute
+
+| SS-PLAT-394 | The install runbook tells a TLS proxy in front of the bundled nginx to append `X-Forwarded-For` and set `LF_TRUST_PROXY_HOPS=2` (no "otherwise leave `1`"), and its SES section says the per-client certificate budget depends on it (ADR-0139 amendment 3, DL-1533) | UC-05 | MVP | unit | no | infra/test/install-contract.test.ts | T-0418 | green (local) | [.agent/evidence/T-0418/manifest.json](../../.agent/evidence/T-0418/manifest.json) | pending (T-0418 branch) |
+
+### SS-PLAT-394 — Front-proxy install note for client addresses
+- Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0418 (DL-1533)
+- **Given** `Docs/ops/install.md` · **When** the contract test reads the rate-limit note and the SES section · **Then** both require `X-Forwarded-For` from the TLS proxy and `LF_TRUST_PROXY_HOPS=2`
