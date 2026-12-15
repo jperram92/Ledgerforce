@@ -333,6 +333,19 @@ describe('SS-PLAT-86 compose stack', () => {
     }
   });
 
+  it('SS-PLAT-394 the runbook tells a TLS front proxy to append X-Forwarded-For with hops 2, and says why for SES [T-0418]', () => {
+    const runbook = read('Docs/ops/install.md');
+    // T-0417 re-review N-4: "otherwise leave 1" invited a TLS proxy that hides every client.
+    expect(runbook).not.toContain('otherwise leave `1`');
+    const rates = runbook.slice(runbook.indexOf('**Client addresses and rate limits**'));
+    expect(rates.slice(0, 900)).toMatch(/must append `X-Forwarded-For`/);
+    expect(rates.slice(0, 900)).toContain('`LF_TRUST_PROXY_HOPS=2`');
+    const ses = runbook.slice(runbook.indexOf('  - **AWS SES**: a receipt rule'));
+    const sesBullet = ses.slice(0, ses.indexOf('  - **Required: only SES may publish'));
+    expect(sesBullet).toContain('`LF_TRUST_PROXY_HOPS=2`');
+    expect(sesBullet).toMatch(/certificate budget/);
+  });
+
   it('SS-PLAT-308 the bills-inbox upload limits reach the api only, unset by default, with their defaults commented and in the runbook [T-0235]', () => {
     const names = [
       'LF_INBOUND_MAX_IN_FLIGHT',

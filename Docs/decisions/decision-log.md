@@ -7151,3 +7151,105 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 independent review before relying on a security ADR.
 - Alternatives: Hold the merge for N-3 — rejected: Low, cold-cache only, email retained in S3.
 - ADR: ADR-0139 · Status: accepted
+
+### DL-1531 — SES certificate budget keyed on the IPv6 /64; IPv4 stays per address (T-0418, re-review N-3)
+- Date: 2026-12-15 · By: claude · Task: T-0418 · Category: security
+- Decision: `snsCertificateFetcher` keys its per-client budget with `certificateBudgetKey`: an IPv4 address as is (`::ffff:`-mapped folded to it), an IPv6 address as its /64 (brackets and zone id ignored; anything else used as given). The key is computed in the module, so every caller of the certificate source gets it; the API's `clientAddress` and the `inbound_email` rate class are unchanged (follow-up T-0421).
+- Why: the T-0417 re-review (N-3, probe D) showed 15 addresses of one /64 exhaust the backstop; one IPv6 subscriber holds at least a /64 (RFC 4291, RFC 6177; RQ-0242 F14).
+- Alternatives: /56 or /48 (rejected: can merge separate customers of an ISP that assigns /64s; express-rate-limit's /56 default noted in RQ-0242 S21); also keying IPv4 by /24 (rejected: AWS and shared NATs post from neighbouring addresses; IPv4 is scarce).
+- ADR: ADR-0139 (amendment 3) · Status: accepted
+
+### DL-1532 — A third of the certificate backstop reserved for URLs asked for by 2+ distinct clients in the minute (T-0418, re-review N-3)
+- Date: 2026-12-15 · By: claude · Task: T-0418 · Category: security
+- Decision: `sharedReservePerMinute` (default `floor(maxNewFetchesPerMinute / 3)`, 10 of 30): a new URL asked for by one budget key alone may use only the rest of the backstop; once a second distinct key asked for it within the minute, the whole backstop. An attempt that passes the client's own check is charged to the client even if the backstop refuses it, and askers are remembered for at most 512 URLs. The two existing T-0416/T-0417 tests of the exact plain backstop (SS-PLAT-384, SS-PLAT-390) now pass `sharedReservePerMinute: 0` so they keep asserting the same exact counts; the defaults are covered by SS-PLAT-393.
+- Why: SNS's real URL arrives from several AWS addresses on its retries; forged made-up names do not repeat, and a forged name repeated after its fetch hits the 60 s failure memory without a request (review N-3 fix b).
+- Alternatives: pre-warm the last good URL at start-up (rejected in DL-1511: needs storage and trusts a URL a forger can name); a fixed reserve of 10 (rejected: with a small configured backstop it would leave nothing for unshared URLs); not charging refused attempts (rejected: unbounded ask records).
+- ADR: ADR-0139 (amendment 3) · Status: accepted
+
+### DL-1533 — Install note for TLS front proxies; ADR-0139 amendment 3 records N-3's narrower residual and N-4 (T-0418)
+- Date: 2026-12-15 · By: claude · Task: T-0418 · Category: security
+- Decision: `Docs/ops/install.md` replaces "otherwise leave `1`" with: a TLS proxy in front of the bundled nginx must append `X-Forwarded-For` and `LF_TRUST_PROXY_HOPS=2` must be set; the SES section explains the per-client certificate budget depends on it (contract test SS-PLAT-394). ADR-0139 gets amendment 3 (appended; rules 4 and 7 read with it, accepted text unchanged). A start-up warning when every request arrives from one private address was not built (optional in the review; a heuristic that would fire on single-user installs).
+- Why: re-review N-4; AGENTS.md directive 6 (supersede, never rewrite accepted text). The security amendment needs the independent security review at the card's review step (DL-0691).
+- Alternatives: none recorded beyond the review's optional warning.
+- ADR: ADR-0139 (amendment 3) · Status: accepted
+
+### DL-1534 — T-0418 security review fails on N-5; no merge to main until T-0422
+- Date: 2026-12-15 · By: claude · Task: T-0418 · Category: security
+- Decision: Record the independent review: address normalisation holds and N-4 is closed, but the per-URL asker map is unbounded and scanned on every ask (N-5, Medium), letting many /64s stall the API. Amendment 3 overstates the memory bound and omits the ~20 IPv4 address threshold. T-0418 stays on the branch; the branch is not merged to main until T-0422 lands and passes review. ADR-0139's acceptance (DL-1530) is unaffected.
+- Why: DL-0691 independent review; availability regression across all routes.
+- Alternatives: Revert T-0418 from the branch — rejected: no history rewrites, and the fix is small and additive.
+- ADR: ADR-0139 · Status: accepted
+
+### DL-1544 — RQ-0245 answered: the supplier also must hold the adjustment note for a decrease over $75 when it lodges; otherwise the decrease goes to the first BAS lodged while the note is held
+- Date: 2026-12-15 · By: claude · Task: T-0407 · Category: accounting
+- Decision:
+  - The supplier, not only the recipient, may attribute its own decreasing adjustment with GST over $75 to a period only if it holds an adjustment note when it lodges that period's BAS. A note issued and kept by the supplier, or issued by its agent, counts.
+  - Otherwise the decrease goes to the first BAS lodged while the note is held. The period of awareness (s 29-20(1)) is the document date.
+  - The ≤ $75 exemption (s 29-80(2), reg 29-80.02) covers both issuing and holding, for both parties. It corrects RQ-0243's "recipient only" (review m5).
+  - The particulars printed on the note are confirmed against Determination F2022L01272 s 4(1)(a)–(f). No change.
+- Why: GSTR 2013/2 and the Commissioner's explanatory statement both say "a supplier or recipient" must hold the note. GSTR 2000/29 and the ATO adjustment-notes page give the later-period rule. ATO ID 2007/72 gives s 29-20(1). All were read as search extracts: ato.gov.au answered 403 to every path, and legislation.gov.au and AustLII were not reachable (`.agent/evidence/T-0407/primary-source-probe.txt`). The builder's unverified recollection that s 29-20(3) names only recipient-side Subdivisions is outweighed by the Commissioner's binding ruling. The ruling is also the conservative direction: deferring a decrease cannot understate GST.
+- Alternatives:
+  - Supplier not bound (rejected: contrary to GSTR 2013/2 and the ES).
+  - Wait for the statute before deciding (rejected: the ATO view is primary and binding on the Commissioner; T-0428 re-reads the Act).
+- ADR: ADR-0140 (amendment A1) · Status: accepted
+
+### DL-1545 — ADR-0140 amendment A1 (R6): which BAS reports an unheld decrease is a presentation rule; no golden changes; the lodgement warning names the first BAS lodged while the note is held
+- Date: 2026-12-15 · By: claude · Task: T-0407 · Category: accounting
+- Decision:
+  - R6: a decrease from GP-044a/c, GP-044d, GP-045c or GP-057b with GST over $75 belongs to the BAS of its entry date only if its note is held when that BAS is lodged. Otherwise it belongs to the first BAS lodged while the note is held.
+  - The journals stay as the Approved goldens post them, on the event date. No successor golden is written; R5's flag is no longer only advisory.
+  - Now, test-first: the ADJUSTMENT_NOTES_NOT_HELD message in `prepareSingleSupplyBas` says the supplier must hold the note when it lodges (s 29-20(3), GSTR 2013/2), and that the amounts go to "the first BAS you lodge while you hold the note". It replaces "the BAS for the period in which the note is held", which named the wrong BAS when a note is issued before an earlier period's BAS is lodged (RQ-0245 Finding 3).
+  - Applying R6 to the labels needs each BAS's lodgement time. It is carded as T-0427, after T-0419.
+- Why:
+  - The event, and so the GST control account entry, happens on the document date (s 29-20(1)). The note rule decides only in which return the decrease may be claimed. So the ledger stays right and the BAS presentation moves, as in ADR-0124.
+  - Excluding the decrease "as at preparation" without lodgement records would drop it from every re-preparation and add it to no later BAS.
+  - RED: `.agent/evidence/T-0407/red-lodgement-warning-20261215.txt`. GREEN: 15/15 in `green-lodgement-warning-20261215.txt`.
+- Alternatives:
+  - A successor golden that posts the decrease to a pending-note clearing account and releases it when the note is issued (rejected for now: it changes four Approved goldens' journals for a timing rule that the BAS presentation can express; T-0427 leaves this open to the reviewers).
+  - Refuse to post a decrease without a note (rejected: the event is real on its date, and posting is not lodging).
+  - Exclude now as at the preparation date (rejected: loses the decrease, see Why).
+- ADR: ADR-0140 (amendment A1) · Status: accepted
+
+### DL-1546 — RQ-0246 answered: DL-1361/GP-060 measure and DL-1360 (as amended by DL-1406/DL-1407) ordering confirmed; section numbers corrected
+- Date: 2026-12-15 · By: claude · Task: T-0350 · Category: accounting
+- Decision:
+  - The GST of a variation, and the change line of a final invoice, is the corrected GST amount (s 19-40) minus the previously attributed GST amount (s 19-45). It is an increasing adjustment under s 19-50 and a decreasing one under s 19-55. This confirms DL-1361 and GP-060, and leaves GP-057 and GP-045 unchanged.
+  - The ordering refusals of DL-1360 as amended by DL-1406 and DL-1407 are confirmed, including the invariant that every document's figures are as at its own date. s 19-45 counts only adjustments "previously attributable to a tax period"; s 29-20(1) attributes each adjustment to the period of awareness; and the ATO says an event before the sale is reported is not an adjustment.
+  - RQ-0222 S2 had s 19-50 and s 19-55 reversed. Corrected by RQ-0222 Addendum B; the body is not edited.
+  - No golden, test or code changes.
+- Why: search extracts of the AustLII consolidated s 19-40, 19-45, 19-50 and 19-55 (the statute's own wording), with GSTR 2000/19, GSTD 2016/2, ATO ID 2007/72 and the ATO "when to make adjustments" page (RQ-0246). The full text was unreachable; s 195-1 and the rest of s 29-20 are re-read under T-0428.
+- Alternatives: leave T-0350 open until the full text can be read (rejected: the extracts quote the operative wording, and three statutory extracts agree).
+- ADR: ADR-0125 (amendment A1), ADR-0089 · Status: accepted
+
+### DL-1547 — T-0407 follow-ups carded: T-0427 (apply R6 to the BAS labels) and T-0428 (read the full statutory text)
+- Date: 2026-12-15 · By: claude · Task: T-0407 · Category: scope
+- Decision:
+  - T-0427, after T-0419: BAS preparation excludes an unheld decrease over $75 from its period's labels, includes it in the first later BAS lodged while the note is held, and reconciles the GST control account to 1A.
+  - T-0428, after T-0407 and T-0350: read s 29-20(3), 29-75, 29-80, s 195-1 and F2022L01272 in full when a host is reachable, and confirm or supersede DL-1544 and DL-1546.
+  - T-0407 and T-0350 go to review.
+- Why: T-0427 needs a lodgement record that does not exist yet and is about 300 lines. T-0428 removes the extract-only caveat.
+- Alternatives:
+  - Build the label move in T-0407 (rejected: it depends on T-0419 and is larger than the card).
+  - Keep the cards open (rejected: their questions are answered).
+- ADR: ADR-0140 (amendment A1) · Status: accepted
+
+### DL-1549 — SES certificate asker state bounded per URL; tracking maps least-recently-touched without full scans (T-0422, review N-5)
+- Date: 2026-12-15 · By: claude · Task: T-0422 · Category: security
+- Decision: the certificate budget moves into an exported `certificateBudget` (used by `snsCertificateFetcher`, same options and defaults). Per uncached URL it keeps the 4 most recent distinct askers inside the minute (shared = 2 or more); the URL map (512) and client map (1,024) are kept in least-recently-touched order, entries untouched for a minute are dropped from the front, and a still-full map drops its oldest entry. No ask scans a whole map, so each ask is O(1) amortised. The client map's former full scan when full is removed too (same quadratic shape as the URL map's).
+- Why: T-0418 security review N-5 (Medium): an unbounded per-URL map scanned on every ask let many /64s asking for one refused URL stall the event loop of the whole API.
+- Alternatives: first asker plus a shared flag (equivalent cost; rejected because the 4 most recent askers keep "shared" honest when the first asker's ask expires mid-minute); capping without LRU order (rejected: still needs a scan to find stale entries).
+- ADR: ADR-0139 (amendment 4) · Status: accepted
+
+### DL-1550 — ADR-0139 amendment 4 and RQ-0242 F15 correct amendment 3 / F14: memory claim, ~20 IPv4 addresses, no separate SNS range (T-0422)
+- Date: 2026-12-15 · By: claude · Task: T-0422 · Category: security
+- Decision: appended (accepted text unchanged): "memory stays bounded" held per client only and is corrected with the N-5 fix and the 1,024-key budget-restart note; the residual threshold is about 20 distinct keys — about 20 IPv4 addresses or about 20 IPv6 /64s; the claim that allowing only SNS's published ranges at the proxy closes the residual is withdrawn (AWS's ip-ranges.json has no SNS service value; the general AMAZON ranges are shared by every AWS customer), live confirmation left with T-0405; a NAT46/SIIT front end must pass the IPv4 client in X-Forwarded-For (review I-1).
+- Why: T-0418 security review Q3, Q4, I-1; AGENTS.md directive 6 (correct by addition).
+- Alternatives: none.
+- ADR: ADR-0139 (amendment 4) · Status: accepted
+
+### DL-1551 — T-0422 re-review passes; ADR-0139 amendments 3 and 4 accepted; main merge unblocked
+- Date: 2026-12-15 · By: claude · Task: T-0422 · Category: security
+- Decision: Record the independent re-review (PASS): N-5 closed (60,000 asks in 870 ms against 50 s before), bounded state, LRU eviction opens nothing cheaper than the ~20-key residual. Amendments 3 and 4 to ADR-0139 are accepted under DL-0691. The DL-1534 hold on merging to main is lifted. The timing-ratio test SS-PLAT-399 and a one-line ADR note go to T-0429.
+- Why: DL-0691 independent review before relying on a security change.
+- Alternatives: none.
+- ADR: ADR-0139 · Status: accepted

@@ -124,3 +124,32 @@ $75.00 is not flagged (s 29-80 "or less"). Notes may still be issued for decreas
 - Research: RQ-0243 (and RQ-0178 Q4, RQ-0184 Q5)
 - Decision log: DL-1495 … DL-1499
 - Related ADRs: ADR-0089, ADR-0124, ADR-0125, ADR-0136
+
+## Amendment A1 (2026-12-15, T-0407): the supplier must hold the note at lodgement (R6)
+
+Accepted by claude under the standing accounting delegation (DL-0263). Research: RQ-0245.
+Decisions: DL-1544 and DL-1545. The rules above are not edited. This amendment supersedes only the
+"advisory" consequence of R5 and the trade-off "lodging with an open flag is the preparer's call
+until primary law is read".
+
+**R6.** A decreasing adjustment from one of the four sources, with GST over $75.00, belongs to the
+BAS of the period of its entry date only if the supplier holds an adjustment note for it when that
+BAS is lodged. Otherwise it belongs to the first BAS lodged while the note is held. Sources:
+GSTR 2013/2, the Commissioner's explanatory statement, GSTR 2000/29 and the ATO adjustment-notes
+page, all read as extracts in RQ-0245. The journal entries do not change: GP-044a/c, GP-044d,
+GP-045c and GP-057b stay as Approved and record the event on its date. R6 is a rule for presenting
+the BAS only, so no golden is superseded.
+
+**Until lodgement is recorded (T-0419), and R6 is applied to the labels (T-0427):**
+- the prepared labels still include the unheld decreases;
+- the ADJUSTMENT_NOTES_NOT_HELD lodgement warning (DL-1528) gives the totals to add back;
+- the warning says the supplier must hold the note when it lodges, and that the amounts go to "the
+  first BAS you lodge while you hold the note" (DL-1545, test in
+  `adjustment-notes-review.db.test.ts`).
+
+**T-0427 then:**
+- excludes from a period's labels each decrease whose note was not held at that period's lodgement;
+- carries it into the first later BAS lodged while the note is held, listed with its source period;
+- shows a reconciliation line between the GST control account and 1A.
+
+R5's flag stays. It is the list of decreases that R6 will move.

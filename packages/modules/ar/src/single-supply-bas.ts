@@ -42,8 +42,10 @@
  * - `missingAdjustmentNotesTotal` and `lodgementWarnings` (T-0414 M1, DL-1528): the net, GST and
  *   GST-inclusive totals of the listed decreases — the prepared labels include them; they are
  *   added back (or deferred to the BAS in which the note is held) unless the notes are issued
- *   before lodgement — and one ADJUSTMENT_NOTES_NOT_HELD warning naming them. Whether the claim
- *   must move to a later BAS is T-0407's question; the posting and the labels are unchanged.
+ *   before lodgement — and one ADJUSTMENT_NOTES_NOT_HELD warning naming them. T-0407 (RQ-0245,
+ *   DL-1545): the supplier is bound too, and an unheld decrease belongs to the first BAS lodged
+ *   while the note is held; moving it in the prepared labels needs the lodgement record (T-0427).
+ *   The posting and the labels are unchanged.
  *
  * Every query filters on the company and runs under RLS (tenant isolation).
  */
@@ -679,8 +681,9 @@ export async function prepareSingleSupplyBas(
               `${n === 1 ? 'has' : 'have'} no adjustment note held on ${asAt}, and the prepared figures include ` +
               `${n === 1 ? 'it' : 'them'}: GST ${dollars(totalTax)}, net ${dollars(totalNet)}, ` +
               `GST-inclusive ${dollars(totalGross)}. A decrease with GST over $75 cannot be claimed until ` +
-              `the note is held. Issue the notes before you lodge, or add these amounts back and claim ` +
-              `them in the BAS for the period in which the note is held.`,
+              `the note is held: the supplier must hold the note when it lodges the BAS (GST Act ` +
+              `s 29-20(3), GSTR 2013/2). Issue the notes before you lodge, or add these amounts back ` +
+              `and claim them in the first BAS you lodge while you hold the note.`,
           },
         ];
 

@@ -1,0 +1,76 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1
+
+ ❯ |unit| packages/modules/ap/src/ses-inbound.test.ts (33 tests | 4 failed) 159ms
+     × SS-PLAT-392 15 addresses in one /64 sending forged names no longer block the real certificate URL (cold cache) [T-0418] 7ms
+     × SS-PLAT-392 spellings of one /64 share a key; IPv4 stays per address and ::ffff: maps to it [T-0418] 1ms
+     × SS-PLAT-393 15 distinct /64s flooding forged names: the real URL still verifies on SNS retry from another address [T-0418] 12ms
+     × SS-PLAT-393 unshared new URLs stop at 20 of 30; a URL asked by two clients may use the reserved 10 [T-0418] 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/ap/src/ses-inbound.test.ts > SS-PLAT-392 addresses in one IPv6 /64 share one certificate budget [T-0418] > SS-PLAT-392 15 addresses in one /64 sending forged names no longer block the real certificate URL (cold cache) [T-0418]
+AssertionError: expected 30 to be less than or equal to 2
+ ❯ packages/modules/ap/src/ses-inbound.test.ts:611:28
+    609|     }
+    610|     // The whole /64 got one client's budget of outbound requests.
+    611|     expect(fetched.length).toBeLessThanOrEqual(2);
+       |                            ^
+    612|     const cert = await get(SES_TEST_CERT_URL, { client: '54.240.197.10…
+    613|     expect(cert.fingerprint256).toBe(CERT.fingerprint256);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |unit| packages/modules/ap/src/ses-inbound.test.ts > SS-PLAT-392 addresses in one IPv6 /64 share one certificate budget [T-0418] > SS-PLAT-392 spellings of one /64 share a key; IPv4 stays per address and ::ffff: maps to it [T-0418]
+TypeError: k is not a function
+ ❯ packages/modules/ap/src/ses-inbound.test.ts:626:12
+    624|   it('SS-PLAT-392 spellings of one /64 share a key; IPv4 stays per add…
+    625|     const k = certificateBudgetKey;
+    626|     expect(k('2001:db8:0:7::1')).toBe(k('2001:0DB8:0000:0007:ffff:ffff…
+       |            ^
+    627|     expect(k('2001:db8:0:7::1')).toBe(k('2001:db8:0:7:1:2:3:4%eth0'));
+    628|     expect(k('2001:db8:0:7::1')).toBe(k('[2001:db8:0:7::abcd]'));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |unit| packages/modules/ap/src/ses-inbound.test.ts > SS-PLAT-393 part of the global backstop is reserved for URLs that several clients request [T-0418] > SS-PLAT-393 15 distinct /64s flooding forged names: the real URL still verifies on SNS retry from another address [T-0418]
+AssertionError: expected 'upstream_unavailable' to be 'accepted' // Object.is equality
+
+Expected: "accepted"
+Received: "upstream_unavailable"
+
+ ❯ packages/modules/ap/src/ses-inbound.test.ts:683:22
+    681|       ),
+    682|     );
+    683|     expect(verified).toBe('accepted');
+       |                      ^
+    684|     // The backstop still bounds all outbound requests in the minute.
+    685|     expect(fetched.length).toBeLessThanOrEqual(30);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |unit| packages/modules/ap/src/ses-inbound.test.ts > SS-PLAT-393 part of the global backstop is reserved for URLs that several clients request [T-0418] > SS-PLAT-393 unshared new URLs stop at 20 of 30; a URL asked by two clients may use the reserved 10 [T-0418]
+AssertionError: expected [ …(25) ] to have a length of 20 but got 25
+
+- Expected
++ Received
+
+- 20
++ 25
+
+ ❯ packages/modules/ap/src/ses-inbound.test.ts:692:21
+    690|     const { get, fetched } = fetcher(() => now);
+    691|     for (let i = 0; i < 25; i++) await reasonOf(get(forged(i), { clien…
+    692|     expect(fetched).toHaveLength(20);
+       |                     ^
+    693|     // One client asking twice (or two addresses of one /64) does not …
+    694|     await reasonOf(get(forged(900), { client: '2001:db8:aa::1' }));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 29 passed (33)
+   Start at  04:25:22
+   Duration  1.14s (transform 376ms, setup 0ms, import 807ms, tests 159ms, environment 0ms)
+
