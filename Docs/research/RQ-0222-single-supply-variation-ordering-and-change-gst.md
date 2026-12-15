@@ -167,3 +167,17 @@ corrects it.
   s 19-45) and decreasing at s 19-50 (amount s 19-55). Neither reading was verified against the
   Act; the citations in S2 and Q2 are to be read as "Div 19 (s 19-40 to s 19-55)" until T-0350
   reads the text. The measure (previous vs corrected GST amount) is unaffected.
+
+## Addendum B (2026-12-15): Div 19 read from search extracts of the statute (RQ-0246, T-0350)
+
+RQ-0246 read search extracts of the statute and the ATO rulings; the full text was still
+unreachable. The body and Addendum A are not edited. Corrections and confirmations:
+
+- **Section numbers.** s 19-40 says where an adjustment arises and defines the *corrected GST
+  amount*. s 19-45 defines the *previously attributed GST amount*. s 19-50 is the **increasing**
+  adjustment and s 19-55 the **decreasing** adjustment. S2 above had s 19-50 and s 19-55 the wrong
+  way round and used the term "previous GST amount". Read S2 and Q2 with these numbers.
+- **Measure.** The DL-1361 measure is confirmed. GP-060 stands.
+- **Ordering.** DL-1360 as amended by DL-1406 and DL-1407 is confirmed by s 19-45 ("previously
+  attributable") and s 29-20(1).
+- **Decision.** DL-1546.

@@ -1,0 +1,4 @@
+     × SS-PLAT-400 entries untouched for a minute are dropped from the front on the next ask [T-0422] 20ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 301 to be 1 // Object.is equality
+      Tests  1 failed | 1 passed | 35 skipped (37)

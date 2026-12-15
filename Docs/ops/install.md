@@ -111,9 +111,11 @@ After the Owner's first sign-in, setup refuses to reissue.
 - **Client addresses and rate limits** (ADR-0054): the API limits sign-in routes and every
   write per client address (auth 30, writes 300, webhooks 600 per minute; excess answers 429 with
   `Retry-After`). It finds the address from `X-Forwarded-For`, trusting `LF_TRUST_PROXY_HOPS`
-  proxies (default `1` = the `web` nginx). If your TLS proxy appends `X-Forwarded-For`, set
-  `LF_TRUST_PROXY_HOPS=2`; otherwise leave `1`. Too low merges every user into the proxy's bucket;
-  too high lets a client choose its own bucket. The API also sends `Cache-Control: no-store`,
+  proxies (default `1` = the `web` nginx). A TLS proxy in front of the bundled nginx (as above)
+  must append `X-Forwarded-For` (nginx `$proxy_add_x_forwarded_for`, Caddy and Traefik by default)
+  and you must set `LF_TRUST_PROXY_HOPS=2`; leave `1` only when clients reach the `web` nginx
+  directly. Too low merges every user into the proxy's bucket; too high lets a client choose its
+  own bucket. The API also sends `Cache-Control: no-store`,
   CSP, `nosniff`, `X-Frame-Options: DENY` and, for an https `LF_PUBLIC_URL`, HSTS (one year).
 - **Bills inbox webhook (Mailgun)** (T-0230, RQ-0186): `POST /webhooks/mailgun/messages.mime`
   takes unauthenticated uploads up to 26 MiB, so it takes at most 4 uploads at once and **1 per
@@ -186,7 +188,12 @@ After the Owner's first sign-in, setup refuses to reissue.
     the API answers 502 and SNS retries (up to an hour with a custom delivery policy); after that
     the message stays in the bucket. An SNS retry of a message already delivered is answered
     without fetching it again; an object larger than the free upload budget answers 503 and SNS
-    retries.
+    retries. New SNS signing certificates are fetched under a per-client certificate budget (2 a
+    minute per IPv4 address or IPv6 /64; ADR-0139 rule 4), so the client address must be right:
+    with a TLS proxy in front, that proxy must append `X-Forwarded-For` and
+    `LF_TRUST_PROXY_HOPS=2` must be set. Otherwise every caller shares the proxy's address and an
+    attacker sending 2 forged notifications a minute can keep SNS's certificate from being fetched
+    after a restart.
   - **Required: only SES may publish to the topic** (ADR-0139 rules 1 and 7). SNS signs
     whatever any allowed publisher sends, so anyone who may `sns:Publish` to the topic can make
     LedgerForce fetch an object under the prefix and file it for any company whose

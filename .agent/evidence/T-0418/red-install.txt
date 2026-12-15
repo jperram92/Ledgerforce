@@ -1,0 +1,317 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1
+
+ ❯ |unit| infra/test/install-contract.test.ts (45 tests | 1 failed | 44 skipped) 38ms
+     × SS-PLAT-394 the runbook tells a TLS front proxy to append X-Forwarded-For with hops 2, and says why for SES [T-0418] 36ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| infra/test/install-contract.test.ts > SS-PLAT-86 compose stack > SS-PLAT-394 the runbook tells a TLS front proxy to append X-Forwarded-For with hops 2, and says why for SES [T-0418]
+AssertionError: expected '# Install LedgerForce on one server (…' not to contain 'otherwise leave `1`'
+
+- Expected
++ Received
+
+- otherwise leave `1`
++ # Install LedgerForce on one server (Docker Compose)
++
++ This guide installs the self-hosted stack from design §7.2: **postgres**, **keycloak** (sign-in),
++ **api**, **worker** and **web**, plus a one-shot **setup** service. It follows design §6.3: one
++ `docker compose up` creates the database, runs the migrations, installs the job queue and prints a
++ one-time owner setup link. There are no default passwords.
++
++ Background and decisions: [RQ-0041](../research/RQ-0041-self-hosted-compose-install.md),
++ [ADR-0037](../adr/0037-self-hosted-install-owner-bootstrap-and-realm-mfa.md) (Proposed).
++
++ ## What you need
++
++ - A Linux server with Docker Engine 24+ and the Compose v2 plugin, 4 GB RAM, 20 GB disk.
++ - A checkout of this repository on the server.
++ - For production: a DNS name (for example `ledger.example.com`) and a TLS reverse proxy in front
++   of the web service (Caddy, nginx, Traefik or your load balancer). LedgerForce refuses plain
++   `http://` for anything but a loopback host.
++
++ ## 1. Create the secrets
++
++ ```bash
++ bash infra/compose/init-secrets.sh
++ ```
++
++ This writes six random 48-character secrets to `infra/compose/secrets/` (folder mode 0700). The
++ folder is ignored by git. Re-running the script never overwrites a secret. **Back these files up**
++ in your secret store: without them you cannot reach the database or Keycloak.
++
++ | Secret | Purpose |
++ |---|---|
++ | `postgres_password` | PostgreSQL superuser; used only once, to create the roles |
++ | `lf_migrator_password` | `lf_migrator`, owner of the schema; used only by `setup` |
++ | `lf_app_password` | `lf_app`, the application role (no superuser, no BYPASSRLS) |
++ | `keycloak_db_password` | Keycloak's own database role |
++ | `oidc_client_secret` | The LedgerForce OIDC client in Keycloak |
++ | `keycloak_admin_client_secret` | Keycloak's temporary admin service account, used by `setup` |
++
++ ## 2. Settings
++
++ ```bash
++ cp infra/compose/ledgerforce.env.example infra/compose/ledgerforce.env
++ ```
++
++ Edit `infra/compose/ledgerforce.env` (also ignored by git; it holds no secrets):
++
++ | Setting | Meaning |
++ |---|---|
++ | `LF_PUBLIC_URL` | The address people use. Production: `https://ledger.example.com`. A trial on this machine: `http://ledgerforce.localhost:8080` |
++ | `LF_HTTP_PORT`, `LF_HTTP_BIND` | Where the web service listens (default `127.0.0.1:8080`) |
++ | `LF_TENANT_SLUG`, `LF_TENANT_NAME` | Your organisation's sign-in name (lower case, digits, hyphens) and display name |
++ | `LF_OWNER_EMAIL`, `LF_OWNER_NAME` | The first Owner. The e-mail address is their sign-in name |
++ | `LF_SETUP_REISSUE` | `1` for one run to issue a new one-time password (see step 5) |
++
++ ## 3. Start
++
++ ```bash
++ docker compose -f infra/compose/compose.yaml --env-file infra/compose/ledgerforce.env up -d --build
++ ```
++
++ Start order is enforced: postgres → keycloak → **setup** (runs once and exits) → api and worker →
++ web. If setup fails, api and worker do not start. Follow it with:
++
++ ```bash
++ docker compose -f infra/compose/compose.yaml --env-file infra/compose/ledgerforce.env logs -f setup
++ ```
++
++ Setup prints:
++
++ ```
++ ========================================================================
++ LedgerForce owner setup
++ Owner setup link: https://ledger.example.com/t/harbour-co/auth/login
++ Sign in as: owner@example.com
++ One-time password: XXXXX-XXXXX-XXXXX-XXXXX-XXXXX   (yours is printed here, once)
++ At first sign-in you set up an authenticator app (MFA) and choose your own password;
++ the one-time password stops working then. Keep this output private until you have signed in.
++ ========================================================================
++ ```
++
++ If your network inspects TLS, the image build cannot download packages. Pass your proxy's CA as a
++ build secret (it is not stored in the images):
++ `docker build --secret id=extra_ca,src=/path/to/ca.pem -f infra/docker/Dockerfile --target api .`
++ (the smoke script does this for every image when `LF_BUILD_CA_FILE` is set).
++
++ ## 4. First sign-in (the Owner)
++
++ 1. Open the owner setup link and sign in with the e-mail address and the one-time password.
++ 2. Scan the QR code with an authenticator app and enter the code (MFA is required for everyone in
++    this realm).
++ 3. Choose your own password (12 characters or more).
++ 4. You arrive in LedgerForce as Owner. The one-time password no longer works.
++
++ Do this soon after setup: until then the one-time password is in the setup log.
++
++ ## 5. Lost the one-time password?
++
++ While the Owner has not signed in yet:
++
++ ```bash
++ LF_SETUP_REISSUE=1 docker compose -f infra/compose/compose.yaml \
++   --env-file infra/compose/ledgerforce.env run --rm setup
++ ```
++
++ This issues a new one-time password (the old one stops working) and records it in the audit log.
++ After the Owner's first sign-in, setup refuses to reissue.
++
++ ## Production notes
++
++ - **TLS**: terminate TLS in your reverse proxy and forward to `127.0.0.1:${LF_HTTP_PORT}` with the
++   `Host` and `X-Forwarded-Proto: https` headers. Use TLS 1.2+ (1.3 preferred).
++ - **Client addresses and rate limits** (ADR-0054): the API limits sign-in routes and every
++   write per client address (auth 30, writes 300, webhooks 600 per minute; excess answers 429 with
++   `Retry-After`). It finds the address from `X-Forwarded-For`, trusting `LF_TRUST_PROXY_HOPS`
++   proxies (default `1` = the `web` nginx). If your TLS proxy appends `X-Forwarded-For`, set
++   `LF_TRUST_PROXY_HOPS=2`; otherwise leave `1`. Too low merges every user into the proxy's bucket;
++   too high lets a client choose its own bucket. The API also sends `Cache-Control: no-store`,
++   CSP, `nosniff`, `X-Frame-Options: DENY` and, for an https `LF_PUBLIC_URL`, HSTS (one year).
++ - **Bills inbox webhook (Mailgun)** (T-0230, RQ-0186): `POST /webhooks/mailgun/messages.mime`
++   takes unauthenticated uploads up to 26 MiB, so it takes at most 4 uploads at once and **1 per
++   client address** (a second one answers 503 `inbound_busy` + `Retry-After`; Mailgun retries).
++   An upload must send its first byte within 3 s and average at least 64 KiB/s from 5 s on, or it
++   is cut off with 408 (`first_byte_timeout` / `upload_too_slow`). The per-address rule uses the
++   same address as the rate limits above, so `LF_TRUST_PROXY_HOPS` must be right: too low and every
++   delivery shares the proxy's address and waits its turn. These limits make an attack from one
++   address harmless but not one from many addresses. The SendGrid route
++   (`POST /webhooks/sendgrid/inbound`) shares the same reader, slots and limits.
++   **Tuning the limits** (T-0235): each is an optional variable for the `api` service; leave it
++   unset for the default. Set it in `infra/compose/ledgerforce.env` (compose passes it to `api`
++   only). A value that is not a whole number inside its range, or any of them set while neither
++   inbound provider key is configured, stops the API at start-up with an error naming the variable.
++   | Variable | Default | Range | Meaning |
++   |---|---|---|---|
++   | `LF_INBOUND_MAX_IN_FLIGHT` | 4 | 1–64 | uploads read at once |
++   | `LF_INBOUND_MAX_PER_CLIENT` | 1 | 1–max in flight | uploads at once from one client address; raise it if your provider delivers from one egress address or your relay sends in parallel |
++   | `LF_INBOUND_MAX_BUFFERED_MIB` | 64 | 52–1024 | memory reserved across uploads, in MiB (at least two 26 MiB messages) |
++   | `LF_INBOUND_TIMEOUT_MS` | 60000 | 5000–300000 | time to receive the whole body |
++   | `LF_INBOUND_FIRST_BYTE_TIMEOUT_MS` | 3000 | 1000–60000 | time to the first body byte; less than the whole-body time |
++   | `LF_INBOUND_MIN_BYTES_PER_SECOND` | 65536 | 4096–1048576, or `off` | average rate required after the grace period; lower it for a slow relay; `off` (not 0) turns the check off |
++   | `LF_INBOUND_MIN_RATE_GRACE_MS` | 5000 | 1000–60000 | time before the rate rule applies; less than the whole-body time |
++
++   Raising the caps or lowering the rate floor makes the slow-upload attack above cheaper; prefer
++   the allow-list below. The API logs one warning at start-up naming each limit set weaker than
++   its default, with the value and the default (T-0355). Two optional measures close the many-addresses gap:
++   - **Allow only Mailgun** to reach that path in your TLS proxy (Mailgun publishes the addresses
++     it sends webhooks from; keep the list current). Other clients then never take a slot.
++   - **Alert on busy answers**: in the `web` (nginx) access log, alert when 503 or 408 answers on
++     `/webhooks/mailgun/messages.mime` persist for more than about 15 minutes. Mailgun keeps
++     retrying for about 8 hours and then drops the message, so a sustained alert means supplier
++     bills are at risk; check the client addresses in the log and block or allow-list.
++ - **Bills inbox providers** (T-0356, T-0224, ADR-0099, ADR-0126, ADR-0139): supplier bills can
++   reach the inbox through a mail provider that posts each message to the API. All four are off
++   by default (the route answers 503). Each provider key is a compose file secret mounted into the
++   `api` only; with nothing set compose mounts the tracked empty `infra/compose/secrets/none`, so
++   `docker compose up` works without any provider file (also after an upgrade). To enable one:
++   1. Write the key into a file under `infra/compose/secrets/` (one line, no quotes; `chmod 644`,
++      the folder stays 0700). Never write into `secrets/none`.
++   2. In `infra/compose/ledgerforce.env` set the `*_SECRET` variable to that file and
++      `LF_INBOUND_EMAIL_DOMAIN` to the domain of your `bills-<token>@` addresses (its MX points at
++      the provider). The domain without any provider key stops the API at start-up.
++   3. `docker compose … up -d` (recreates `api`), then point the provider at the route below.
++
++   | Provider | Route | File variable → API variable | Other settings |
++   |---|---|---|---|
++   | Mailgun | `/webhooks/mailgun/messages.mime` | `LF_MAILGUN_SIGNING_KEY_SECRET=./secrets/mailgun_signing_key` → `LF_MAILGUN_SIGNING_KEY` (HTTP webhook signing key; an account used only for this route) | — |
++   | SendGrid Inbound Parse | `/webhooks/sendgrid/inbound` | `LF_SENDGRID_INBOUND_PUBLIC_KEY_SECRET=./secrets/sendgrid_inbound_public_key` → `LF_SENDGRID_INBOUND_PUBLIC_KEY` (security policy public key; "Post the raw, full MIME message" on) | — |
++   | Postmark | `/webhooks/postmark/inbound` | `LF_POSTMARK_INBOUND_CREDENTIALS_SECRET=./secrets/postmark_inbound_credentials` → `LF_POSTMARK_INBOUND_CREDENTIALS` (`user:password`, password of at least 32 characters, e.g. `openssl rand -hex 32`) | `LF_POSTMARK_INBOUND_ALLOWED_IPS` (optional: Postmark's published webhook addresses, comma-separated, CIDRs allowed) |
++   | AWS SES (S3 + SNS) | `/webhooks/ses/inbound` | `LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY_SECRET=./secrets/ses_inbound_aws_secret_access_key` → `LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY` | `LF_SES_INBOUND_AWS_ACCESS_KEY_ID`, `LF_SES_INBOUND_TOPIC_ARNS`, `LF_SES_INBOUND_S3_BUCKET`, optional `LF_SES_INBOUND_S3_PREFIX` (must end in `/`), `LF_SES_INBOUND_S3_REGION` (default: the topic's region) and `LF_SES_INBOUND_MIN_SIGNATURE_VERSION` (`2` refuses SHA-1 notifications) |
++
++   - **Postmark** signs nothing: the `user:password` in the webhook URL
++     (`https://user:password@<your host>/webhooks/postmark/inbound`) is the only proof a request
++     came from Postmark, so anyone who learns that URL can post mail into your inbox. Keep the URL
++     secret, use the allow-list, and rotate the credential (two pairs, comma-separated, during the
++     change) if it may have leaked. The API checks the allow-list and the credentials from the
++     request headers before it accepts any of the body, so a wrong caller cannot tie up the
++     upload slots the other providers share. Turn on "Include raw email content in JSON payload". Terminal
++     refusals answer 403, which stops Postmark's retries; very large bills (above about 9 MiB of
++     attachments) exceed the 26 MiB body limit because Postmark sends the attachments twice.
++   - **AWS SES**: a receipt rule with an **S3 action** (bucket, optional prefix ending in `/`,
++     e.g. `inbound/`; set `LF_SES_INBOUND_S3_PREFIX` to the same) and an SNS topic used for nothing
++     else; subscribe `https://<your host>/webhooks/ses/inbound` (HTTPS) to the topic — the API
++     confirms the subscription itself. Set the topic attribute `SignatureVersion` to `2`, then set
++     `LF_SES_INBOUND_MIN_SIGNATURE_VERSION=2` so SHA-1 notifications are refused. The IAM user needs
++     only `s3:GetObject` on `arn:aws:s3:::<bucket>/<prefix>*` (plus `kms:Decrypt` on the bucket key
++     with SSE-KMS); give the bucket a lifecycle rule that deletes old objects, and let nothing but
++     SES write under the prefix. Bucket names with dots are not supported. If S3 is unreachable
++     the API answers 502 and SNS retries (up to an hour with a custom delivery policy); after that
++     the message stays in the bucket. An SNS retry of a message already delivered is answered
++     without fetching it again; an object larger than the free upload budget answers 503 and SNS
++     retries.
++   - **Required: only SES may publish to the topic** (ADR-0139 rules 1 and 7). SNS signs
++     whatever any allowed publisher sends, so anyone who may `sns:Publish` to the topic can make
++     LedgerForce fetch an object under the prefix and file it for any company whose
++     `bills-<token>@` address they know. The default topic policy lets every principal of your
++     account publish, and an IAM policy can grant it too. Replace the topic's access policy with
++     the one below (your region, account id, topic, rule set and rule names), which allows only
++     SES for this receipt rule and denies every other publisher. With SSE-KMS on the topic, the
++     key policy must also allow `ses.amazonaws.com`. Anyone who can change this policy or write
++     under the prefix is trusted with the inbox; keep that to administrators.
++
++     ```json
++     {
++       "Version": "2012-10-17",
++       "Statement": [
++         {
++           "Sid": "OnlySesReceiptRulePublishes",
++           "Effect": "Allow",
++           "Principal": { "Service": "ses.amazonaws.com" },
++           "Action": "sns:Publish",
++           "Resource": "arn:aws:sns:<region>:<account-id>:<topic>",
++           "Condition": {
++             "StringEquals": {
++               "aws:SourceAccount": "<account-id>",
++               "aws:SourceArn": "arn:aws:ses:<region>:<account-id>:receipt-rule-set/<rule-set>:receipt-rule/<rule>"
++             }
++           }
++         },
++         {
++           "Sid": "NoOtherPublisher",
++           "Effect": "Deny",
++           "Principal": "*",
++           "Action": "sns:Publish",
++           "Resource": "arn:aws:sns:<region>:<account-id>:<topic>",
++           "Condition": {
++             "StringNotEquals": {
++               "aws:SourceArn": "arn:aws:ses:<region>:<account-id>:receipt-rule-set/<rule-set>:receipt-rule/<rule>"
++             }
++           }
++         }
++       ]
++     }
++     ```
++
++     Check it: `aws sns publish --topic-arn <topic> --message test` with an administrator's
++     credentials must answer `AuthorizationError`.
++   - All four routes share the upload limits above (one reader; the same `LF_INBOUND_*`
++     variables) and the `inbound_email` rate class; the SES route also refuses bodies over 1 MiB.
++ - **Bills mailbox (IMAP)** (T-0237, ADR-0111): the API's "Test connection" and the worker's
++   poller connect to a company's mail server only on port 993 and only at public addresses (a
++   name that resolves to a private, loopback or reserved address is refused like a name that does
++   not exist). `LF_MAILBOX_ALLOW_PRIVATE_HOSTS=true` (set it for both `api` and `worker`) lifts the
++   address check so an on-premises mail server works. **Use it only on a single-tenant or
++   self-hosted install**: on an install shared by several organisations it lets every one of them
++   reach your internal network on port 993. Test connection is limited to 2 at once per API
++   process, 1 per company, and 6 Tests and 6 mailbox saves per company per minute (429 beyond).
++ - **Stripe key: every worker or none** (T-0277, security review r15 I-1): if you use Stripe
++   refunds, give the Stripe secret key (environment variable `LF_STRIPE_SECRET_KEY`; the bundled
++   compose file does not set it) to the `api` and to **every** `worker` you run, or to none of
++   them. Do not
++   run a mix. An approved refund whose send failed at approval is retried by whichever worker
++   picks it up; a worker without the key sends nothing and opens a Sync issue
++   (`STRIPE_NOT_CONFIGURED`) that a person must retry once a worker has the key, within 23 hours
++   of the approval, or cancel. This fails safe (nothing is sent twice or without approval) but
++   turns an automatic retry into manual work. A worker without the key logs a warning at start.
++ - **Reachability**: the api container must reach `LF_PUBLIC_URL` (it fetches the OIDC discovery
++   document from it). With public DNS this works through your reverse proxy; check with
++   `docker compose … exec api node -e "fetch(process.env.LF_PUBLIC_URL+'/realms/ledgerforce').then(r=>console.log(r.status))"`.
++ - **Not public**: the database, Keycloak and the API are reachable only inside the compose
++   network. The web service returns 404 for Keycloak's `/admin/` and `/realms/master/`. To use the
++   Keycloak admin console, publish it temporarily on loopback and use an SSH tunnel.
++ - **Backups**: the `backup` service writes a nightly encrypted backup of the LedgerForce database
++   to the `backups` volume (T-0143). Copy that volume and `infra/compose/secrets/backup_keyring`
++   off the host, and run the restore drill quarterly: see [backup-restore.md](backup-restore.md).
++   The Keycloak database is not in it; back it up with the `pgdata` volume or `pg_dump keycloak`.
++   Point-in-time recovery is not part of the single-server install (design §6.9 targets apply to
++   hosted; T-0228).
++ - **Updates**: pull the new version, then `up -d --build`. Setup applies new migrations before
++   the new api and worker start. Migrations are forward-only.
++ - **Hardening in the stack**: every service has `no-new-privileges`; app containers drop all Linux
++   capabilities and run read-only as non-root users; images are pinned by digest.
++
++ ## Known limits (T-0094)
++
++ - Inviting further users needs their Keycloak account first (ADR-0027 invite model); a self-host
++   helper for that is a later task. Until then, create users in the Keycloak admin console.
++ - The worker runs as `lf_app` only; pg-boss supervision as the schema owner (ADR-0029) does not
++   run in this stack yet (open question with the product owner).
++ - Bank-detail routes answer 503 until a key service is configured (ADR-0030, T-0108).
++
++ ## Proving an install (CI)
++
++ `bash infra/compose/smoke.sh` builds the images, starts a throw-away stack, runs
++ `tests/install/install.smoke.spec.ts` (SS-PLAT-23: migrations, roles, sign-in page, the setup
++ link, the Owner's first sign-in with MFA, the spent one-time password, closed admin paths) and
++ removes the stack. The workflow `.github/workflows/install-smoke.yml` runs it on GitHub runners.
++
+
+ ❯ infra/test/install-contract.test.ts:339:25
+    337|     const runbook = read('Docs/ops/install.md');
+    338|     // T-0417 re-review N-4: "otherwise leave 1" invited a TLS proxy t…
+    339|     expect(runbook).not.toContain('otherwise leave `1`');
+       |                         ^
+    340|     const rates = runbook.slice(runbook.indexOf('**Client addresses an…
+    341|     expect(rates.slice(0, 900)).toMatch(/must append `X-Forwarded-For`…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 44 skipped (45)
+   Start at  04:25:35
+   Duration  370ms (transform 71ms, setup 0ms, import 169ms, tests 38ms, environment 0ms)
+

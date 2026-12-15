@@ -1,0 +1,6 @@
+     × SS-PLAT-399 20,000 distinct /64s asking for one hot URL: state per URL at most 4, maps capped [T-0422] 10832ms
+     × SS-PLAT-399 the cost of an ask does not grow with the number of clients that asked before [T-0422] 78810ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 20000 to be less than or equal to 4
+AssertionError: expected 14303693154 to be less than 752987032
+      Tests  2 failed | 33 skipped (35)

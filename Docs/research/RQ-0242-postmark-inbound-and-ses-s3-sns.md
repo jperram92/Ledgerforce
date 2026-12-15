@@ -5,7 +5,7 @@ status: answered
 opened: 2026-12-13
 resolved: 2026-12-13
 opened_by: claude
-linked_tasks: [T-0224, T-0356, T-0404, T-0405, T-0416, T-0417]
+linked_tasks: [T-0224, T-0356, T-0404, T-0405, T-0416, T-0417, T-0418, T-0421, T-0422]
 linked_adrs: [ADR-0139, ADR-0126, ADR-0099]
 superseded_by:
 ---
@@ -249,6 +249,55 @@ Confidence: `medium-high` for S13 (consistent extracts of the AWS page in severa
     when the rule is created) carries the rule's `aws:SourceArn` and so passes F9's `Deny`, and an
     optional `Deny` of `sns:Subscribe` to every endpoint but LedgerForce's (a rogue subscriber
     would see notification headers and object keys, not the object).
+
+## Addendum 2026-12-15 (T-0418) — re-review of T-0417, N-3 and N-4
+
+| # | Source (URL or command) | Accessed | Kind | What it says |
+|---|---|---|---|---|
+| S18 | `.agent/evidence/T-0417/security-review-1.md` (independent re-review), probe D and N-3/N-4 | 2026-12-15 | repository (independent review) | 15 IPv6 addresses in one /64, 2 forged names each, exhaust the global backstop of 30 and the real certificate URL answers 502 with no request; a TLS proxy that does not append `X-Forwarded-For` with hops 1 merges every caller into one key. Suggested fixes: key on the /64 (or /56); reserve part of the backstop for URLs requested by at least 2 distinct clients in the minute. |
+| S19 | RFC 4291 §2.5.1 (IPv6 addressing architecture: unicast addresses use 64-bit interface identifiers) — https://www.rfc-editor.org/rfc/rfc4291 | recalled, not fetched this session | primary (standard) | The low 64 bits identify an interface within a subnet; the subnet prefix is /64, so one host or LAN chooses freely among 2^64 addresses. |
+| S20 | RFC 6177 (IPv6 address assignment to end sites) and RIPE-690 (best current operational practice for IPv6 prefix assignment) | recalled, not fetched this session | primary (BCP) | End sites receive between a /48 and a /64 (commonly a /56; RIPE-690 recommends /48 or /56 for business, /56 or /48 for residential); a /64 is the smallest assignment and the usual one per mobile device. |
+| S21 | `express-rate-limit` documentation, `ipv6Subnet` option (v8) | recalled, not fetched this session | comparable OSS | Keys IPv6 clients by a subnet mask (default /56) rather than the full address, for the same reason. |
+| S22 | Cloudflare rate limiting rules documentation (counting characteristics) | recalled, not fetched this session | comparable commercial | Counts IPv6 clients by their /64 prefix. |
+
+14. **F14 — The certificate budget key and the shared reserve (N-3, N-4).** One IPv6 subscriber
+    holds at least a /64 (S19, S20), so a full-address key makes "about 15 addresses" free (S18).
+    *Decision:* the per-client certificate budget is keyed on the IPv6 /64; IPv4 (and
+    `::ffff:`-mapped IPv4) stays per address, since one IPv4 address is already scarce and AWS
+    posts from many. /64 rather than /56 or /48 (S21 uses /56): a /64 is the only prefix every
+    end site and every mobile device is guaranteed to own alone, so it never merges two
+    customers of an ISP that assigns /64s; wider attackers are left to the backstop below. In
+    addition, 10 of the backstop's 30 new URLs a minute are reserved for URLs that at least 2
+    distinct budget keys asked for within the minute: SNS's real certificate URL arrives from
+    several AWS addresses on its retries, a forger's made-up names do not repeat — and a forged
+    name repeated after a fetch hits the 60 s failure memory without a request. Every new-URL
+    attempt that passes the client's own check is charged to the client even when the backstop
+    refuses it, so each key records at most 2 asks a minute and the ask memory stays bounded.
+    Compared: S21 and S22 key IPv6 by prefix; AWS's validator (S5) has no budget. Residual: an
+    attacker with about 20 /64s (one /56 or /48 holds 256 or 65,536) who coordinates repeated
+    names can still spend the reserve while the cache is cold; the operator mitigations of F12
+    still apply. N-4 is an install note: a TLS proxy in front of the bundled nginx must append
+    `X-Forwarded-For` and `LF_TRUST_PROXY_HOPS` must be 2; the "otherwise leave `1`" wording is
+    replaced. The `inbound_email` rate class keeps the full-address key (follow-up T-0421).
+
+## Addendum 2026-12-15 (T-0422) — security review of T-0418 (N-5); F14 corrected
+
+| # | Source (URL or command) | Accessed | Kind | What it says |
+|---|---|---|---|---|
+| S23 | `.agent/evidence/T-0418/security-review-1.md` (independent review), probes F and G, Q2–Q4 | 2026-12-15 | repository (independent review) | N-5: the per-URL asker map was unbounded and scanned on every ask (60,000 asks in 50 s, about 28 ns per entry; saturation near 800 requests a second). About 20 keys fill backstop and reserve (probe F). The "SNS published ranges" claim is unverified. |
+| S24 | AWS "AWS IP address ranges" documentation and `https://ip-ranges.amazonaws.com/ip-ranges.json` | recalled, not fetched this session | primary (vendor) | The file lists ranges by `service` (for example `AMAZON`, `EC2`, `S3`, `CLOUDFRONT`, `ROUTE53_HEALTHCHECKS`); there is no `SNS` service value. Live confirmation of the SNS source addresses is T-0405's. |
+
+15. **F15 — Corrections to F14 (and F12's mitigation wording).** (a) F14's "the ask memory stays
+    bounded" held per key only: the per-URL asker record had no cap (S23). *Decision:* keep each
+    URL's 4 most recent distinct askers inside the minute and keep the URL (512) and client
+    (1,024) maps in least-recently-touched order, pruned from the front and evicting the oldest
+    when full, never scanned whole, so each ask is O(1) amortised (ADR-0139 amendment 4). Beyond
+    1,024 keys a minute, older keys' per-client budgets restart; the backstop still bounds
+    outbound requests. (b) F14's residual threshold is about 20 distinct keys, that is about 20
+    IPv4 addresses or about 20 IPv6 /64s. (c) "Allowing only SNS's published ranges at the proxy"
+    (F12, F14) is withdrawn: AWS publishes no separate SNS range (S24), and the general `AMAZON`
+    ranges are shared with every AWS customer, so an allow-list narrows the attacker to AWS-hosted
+    sources but does not close the residual.
 
 ## Follow-ups
 

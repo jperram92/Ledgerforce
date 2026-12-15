@@ -1,0 +1,39 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1
+
+ ❯ |unit| packages/modules/ap/src/ses-inbound.test.ts (35 tests | 2 failed | 33 skipped) 14873ms
+     × SS-PLAT-399 20,000 distinct /64s asking for one hot URL: state per URL at most 4, maps capped [T-0422] 6ms
+     × SS-PLAT-399 the cost of an ask does not grow with the number of clients that asked before [T-0422] 14866ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/ap/src/ses-inbound.test.ts > SS-PLAT-399 many clients asking for one uncached URL keep the per-URL state at a cap [T-0422] > SS-PLAT-399 20,000 distinct /64s asking for one hot URL: state per URL at most 4, maps capped [T-0422]
+TypeError: certificateBudget is not a function
+ ❯ packages/modules/ap/src/ses-inbound.test.ts:725:15
+    723|   it('SS-PLAT-399 20,000 distinct /64s asking for one hot URL: state p…
+    724|     const t = 12_000_000;
+    725|     const b = certificateBudget({ now: () => t });
+       |               ^
+    726|     const ask = (url: string, client: string) => {
+    727|       try {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |unit| packages/modules/ap/src/ses-inbound.test.ts > SS-PLAT-399 many clients asking for one uncached URL keep the per-URL state at a cap [T-0422] > SS-PLAT-399 the cost of an ask does not grow with the number of clients that asked before [T-0422]
+AssertionError: expected 11.14216020428637 to be less than 4
+ ❯ packages/modules/ap/src/ses-inbound.test.ts:769:26
+    767|     const last = await batch(38_000);
+    768|     // Unbounded state makes the last batch over 10x slower; bounded, …
+    769|     expect(last / first).toBeLessThan(4);
+       |                          ^
+    770|   }, 60_000);
+    771| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 33 skipped (35)
+   Start at  04:39:16
+   Duration  15.92s (transform 425ms, setup 0ms, import 815ms, tests 14.87s, environment 0ms)
+
