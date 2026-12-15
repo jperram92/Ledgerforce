@@ -12,6 +12,7 @@ import {
   parseSnsMessage,
   sesReceipt,
   SES_MAX_AGE_SECONDS,
+  certificateBudget,
   certificateBudgetKey,
   snsCertificateFetcher,
   snsStringToSign,
@@ -710,4 +711,61 @@ describe('SS-PLAT-393 part of the global backstop is reserved for URLs that seve
     }
     expect(fetched).toHaveLength(30);
   });
+});
+
+// T-0422 (T-0418 security review N-5): the asker state per uncached URL is bounded and each ask
+// costs the same however many clients asked before; no full scan when a tracking map is full.
+describe('SS-PLAT-399 many clients asking for one uncached URL keep the per-URL state at a cap [T-0422]', () => {
+  const forged = (n: number) =>
+    SES_TEST_CERT_URL.replace(/[0-9a-f]{32}\.pem$/, `${n.toString(16).padStart(32, 'c')}.pem`);
+  const v6 = (i: number) => `2001:db8:${(i >> 16).toString(16)}:${(i & 0xffff).toString(16)}::1`;
+
+  it('SS-PLAT-399 20,000 distinct /64s asking for one hot URL: state per URL at most 4, maps capped [T-0422]', () => {
+    const t = 12_000_000;
+    const b = certificateBudget({ now: () => t });
+    const ask = (url: string, client: string) => {
+      try {
+        b.spend(url, client, t);
+      } catch {
+        // refused: what matters here is the state kept
+      }
+    };
+    for (let i = 0; i < 20_000; i++) ask(forged(1), v6(i));
+    expect(b.askersOf(forged(1))).toBeLessThanOrEqual(4);
+    expect(b.trackedUrls()).toBeLessThanOrEqual(512);
+    expect(b.trackedClients()).toBeLessThanOrEqual(1024);
+    // Many URLs from many clients: the URL map stays at its cap too.
+    for (let i = 0; i < 5_000; i++) ask(forged(100 + i), v6(30_000 + i));
+    expect(b.trackedUrls()).toBeLessThanOrEqual(512);
+    expect(b.trackedClients()).toBeLessThanOrEqual(1024);
+  });
+
+  it('SS-PLAT-399 the cost of an ask does not grow with the number of clients that asked before [T-0422]', async () => {
+    const t = 13_000_000;
+    const get = snsCertificateFetcher({
+      now: () => t,
+      fetchFn: (async () => new Response('x', { status: 404 })) as typeof fetch,
+    });
+    // Fill the whole backstop: 20 unshared URLs, then 10 shared ones (two clients each).
+    for (let i = 0; i < 20; i++)
+      await reasonOf(get(forged(1000 + i), { client: v6(1_000_000 + i) }));
+    for (let i = 0; i < 10; i++) {
+      await reasonOf(get(forged(2000 + i), { client: v6(1_100_000 + i) }));
+      await reasonOf(get(forged(2000 + i), { client: v6(1_200_000 + i) }));
+    }
+    // A hot URL now stays refused (never fetched, never in the failure memory) for every ask.
+    const hot = forged(3000);
+    const batch = async (from: number): Promise<number> => {
+      const start = process.hrtime.bigint();
+      for (let i = from; i < from + 2_000; i++) {
+        expect(await reasonOf(get(hot, { client: v6(i) }))).toBe('upstream_unavailable');
+      }
+      return Number(process.hrtime.bigint() - start);
+    };
+    const first = await batch(0);
+    for (let i = 2_000; i < 38_000; i++) await reasonOf(get(hot, { client: v6(i) }));
+    const last = await batch(38_000);
+    // Unbounded state makes the last batch over 10x slower; bounded, it costs about the same.
+    expect(last / first).toBeLessThan(4);
+  }, 60_000);
 });
