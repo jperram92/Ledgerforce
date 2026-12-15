@@ -760,9 +760,9 @@ describe('SS-PLAT-399 many clients asking for one uncached URL keep the per-URL 
       ask(forged(2000 + i), v6(1_200_000 + i));
     }
     const hot = forged(3000);
-    // Per ask at most: 1 client-map entry visited + 1 evicted, 4 askers filtered + 1 dropped
-    // from the URL's list (+ 1 spare) — a constant, never the number of earlier askers.
-    const PER_ASK = 8;
+    // Per ask at most: 1 client-map entry visited + 1 evicted (the map is full), 4 askers
+    // filtered + 1 dropped from the URL's list — a constant, never the number of earlier askers.
+    const PER_ASK = 7;
     const perAsk: number[] = [];
     for (let i = 0; i < 40_000; i++) {
       const before = b.workDone();
@@ -771,8 +771,10 @@ describe('SS-PLAT-399 many clients asking for one uncached URL keep the per-URL 
     }
     expect(perAsk.reduce((m, n) => Math.max(m, n), 0)).toBeLessThanOrEqual(PER_ASK);
     const sum = (from: number) => perAsk.slice(from, from + 2_000).reduce((a, n) => a + n, 0);
-    // The last 2,000 asks cost no more work than the first 2,000.
-    expect(sum(38_000)).toBeLessThanOrEqual(sum(0));
+    // Warm-up (asker list and client map still filling) is cheaper; once both are full, the last
+    // 2,000 asks cost no more work than asks 2,000 to 4,000.
+    expect(sum(0)).toBeLessThanOrEqual(sum(2_000));
+    expect(sum(38_000)).toBeLessThanOrEqual(sum(2_000));
     expect(b.askersOf(hot)).toBeLessThanOrEqual(4);
   });
 
@@ -801,8 +803,10 @@ describe('SS-PLAT-399 many clients asking for one uncached URL keep the per-URL 
     const first = await batch(0);
     for (let i = 2_000; i < 38_000; i++) await reasonOf(get(hot, { client: v6(i) }));
     const last = await batch(38_000);
-    // Unbounded state makes the last batch over 10x slower; bounded, it costs about the same.
-    expect(last).toBeLessThan(first * 4n);
+    // A benchmark beside the operation-count gate above (T-0429, DL-1552): unbounded state made
+    // the last batch tens of times slower (60,000 asks: 50 s against 870 ms); bounded, it costs
+    // about the same. 10x leaves room for a garbage-collection pause or a stalled CI runner.
+    expect(last).toBeLessThan(first * 10n);
   }, 60_000);
 });
 

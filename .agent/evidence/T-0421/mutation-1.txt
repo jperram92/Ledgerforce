@@ -1,0 +1,5 @@
+# Mutation M1 (T-0421): every rate class keyed on the /64 (inboundClientKey for all classes)
+     × SS-PLAT-401 AC-1 IPv4 stays per address in every class; auth, writes and webhooks stay per IPv6 address [T-0421] 9ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 429 to be 200 // Object.is equality
+      Tests  1 failed | 2 passed | 26 skipped (29)

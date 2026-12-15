@@ -1,0 +1,6 @@
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > SS-PLAT-401 the inbound_email class is keyed on the IPv6 /64; every other class keeps the full address [T-0421] > SS-PLAT-401 AC-1 two addresses in one /64 share an inbound_email bucket; another /64 has its own [T-0421] 12ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > SS-PLAT-401 the inbound_email class is keyed on the IPv6 /64; every other class keeps the full address [T-0421] > SS-PLAT-401 AC-1 IPv4 stays per address in every class; auth, writes and webhooks stay per IPv6 address [T-0421] 1ms
+ ✓ |api-unit| apps/api/src/security/rate-limit.test.ts > SS-PLAT-401 the inbound_email class is keyed on the IPv6 /64; every other class keeps the full address [T-0421] > SS-PLAT-401 the inbound key is the certificate budget key of the resolved client address [T-0421] 8ms
+ ✓ |api-unit| apps/api/src/security/inbound-body.test.ts > T-0230 slow-upload protection (fake clock) > SS-PLAT-186 at most one upload in flight per client address > SS-PLAT-401 AC-1 two addresses in one IPv6 /64 share one upload slot; another /64 and IPv4 do not [T-0421] 5ms
+ Test Files  2 passed (2)
+      Tests  47 passed (47)
