@@ -361,7 +361,7 @@ describe('SS-PLAT-398: the payout suggestion table is guarded, tenant-isolated a
       code: '23514',
       constraint: 'bank_match_entry_suggestion_basis',
     });
-    await expect(insert({ entry: entryOf['po_1T0403Suggest007'] })).rejects.toMatchObject({
+    await expect(insert({ entry: entryOf['po_1T0403Suggest007'] ?? '' })).rejects.toMatchObject({
       code: '23514',
       constraint: 'bank_match_entry_suggestion_source',
     });
