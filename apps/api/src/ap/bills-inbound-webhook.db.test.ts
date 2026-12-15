@@ -33,11 +33,21 @@ let api: Api;
 let limited: Api;
 let unconfigured: Api;
 let tight: Api;
+let busy: Api;
+let pinned: Api;
 let companyB = '';
 let addrA = '';
 let addrOther = '';
 let addrB = '';
 let supersededA = '';
+
+/**
+ * The clock of `pinned`, in whole seconds: a fixed instant months before any run (T-0415). The
+ * ±300 s window is checked against it, so the result never depends on how long the requests take
+ * or on a second boundary passing between signing and checking; a server that ignored it would
+ * refuse the in-window deliveries as stale.
+ */
+const PINNED_NOW = 1_790_000_000;
 
 // Two documentation-range addresses standing in for two Mailgun egress addresses.
 const MAILGUN_IP_1 = '192.0.2.21';
@@ -70,7 +80,8 @@ async function post(
 
 /**
  * A POST over node:http, so the test sees the Connection header and can hold a body open.
- * `hold` sends the headers and the first `partial` bytes, then waits until `release()`.
+ * `hold` sends the headers and the first `partial` bytes, then waits until `release()`;
+ * `sent` resolves once those bytes have been written to the socket.
  */
 function rawPost(
   target: Api,
@@ -79,9 +90,14 @@ function rawPost(
 ): {
   done: Promise<{ status: number; headers: IncomingHttpHeaders; text: string }>;
   release: () => void;
+  sent: Promise<void>;
 } {
   const url = new URL(`${target.url}${PATH}`);
   let release = () => {};
+  let markSent = () => {};
+  const sent = new Promise<void>((resolve) => {
+    markSent = resolve;
+  });
   const done = new Promise<{ status: number; headers: IncomingHttpHeaders; text: string }>(
     (resolve, reject) => {
       const r = httpRequest(
@@ -111,14 +127,14 @@ function rawPost(
       // The server may close the socket after answering a refusal; the answer already arrived.
       r.on('error', () => {});
       if (hold) {
-        r.write(req.body.subarray(0, hold.partial));
+        r.write(req.body.subarray(0, hold.partial), () => markSent());
         release = () => r.end(req.body.subarray(hold.partial));
       } else {
-        r.end(req.body);
+        r.end(req.body, () => markSent());
       }
     },
   );
-  return { done, release: () => release() };
+  return { done, release: () => release(), sent };
 }
 
 /** Stored rows per tenant, read as superuser (verification only). */
@@ -184,6 +200,11 @@ beforeAll(async () => {
     },
   });
   unconfigured = await createApi({ databaseUrl: f.tdb.url('lf_app') });
+  pinned = await createApi({
+    databaseUrl: f.tdb.url('lf_app'),
+    mailgunInbound,
+    clock: { now: () => new Date(PINNED_NOW * 1000) },
+  });
   // One upload at a time, 4 MiB buffered in total, 1.5 s to send a body (r11 F1).
   tight = await createApi({
     databaseUrl: f.tdb.url('lf_app'),
@@ -192,6 +213,12 @@ beforeAll(async () => {
       limits: { maxInFlight: 1, maxBufferedBytes: 4 * 1024 * 1024, timeoutMs: 1500 },
     },
   });
+  // One upload at a time with the default 60 s to send a body: the in-flight test holds an upload
+  // open while a second one is refused, which under load must not run into tight's 1.5 s (T-0415).
+  busy = await createApi({
+    databaseUrl: f.tdb.url('lf_app'),
+    mailgunInbound: { ...mailgunInbound, limits: { maxInFlight: 1 } },
+  });
 }, 180_000);
 
 afterAll(async () => {
@@ -199,6 +226,8 @@ afterAll(async () => {
   await (limited as Api | undefined)?.close();
   await (unconfigured as Api | undefined)?.close();
   await (tight as Api | undefined)?.close();
+  await (busy as Api | undefined)?.close();
+  await (pinned as Api | undefined)?.close();
   await (f as LedgerFixture | undefined)?.close();
 });
 
@@ -253,9 +282,10 @@ describe('SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize re
     req: { body: Buffer | ReadableStream<Uint8Array>; contentType: string },
     status: number,
     error: string,
+    target: Api = api,
   ) => {
     const before = await stored(f.tenantId);
-    const res = await post(api, req);
+    const res = await post(target, req);
     expect({ status: res.status, json: res.json }).toEqual({ status, json: { error } });
     expect(await stored(f.tenantId)).toEqual(before);
   };
@@ -282,10 +312,37 @@ describe('SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize re
     );
   });
 
-  it('SS-PLAT-168 a correctly signed but stale or future timestamp (outside ±300 s) answers 401', async () => {
-    const now = Math.floor(Date.now() / 1000);
-    await refused(sign(addrA, { bodyMime: other, timestamp: now - 301 }), 401, 'stale_timestamp');
-    await refused(sign(addrA, { bodyMime: other, timestamp: now + 301 }), 401, 'stale_timestamp');
+  it('SS-PLAT-168 a correctly signed but stale or future timestamp (outside ±300 s) answers 401 [T-0415]', async () => {
+    // Checked against the server's clock (pinned), not the test's: with the real clock a future
+    // timestamp of now + 301 fell inside the window whenever a second boundary passed before the
+    // server checked it, and the request was stored (T-0415).
+    const now = PINNED_NOW;
+    await refused(
+      sign(addrA, { bodyMime: other, timestamp: now - 301 }),
+      401,
+      'stale_timestamp',
+      pinned,
+    );
+    await refused(
+      sign(addrA, { bodyMime: other, timestamp: now + 301 }),
+      401,
+      'stale_timestamp',
+      pinned,
+    );
+    // The edges of the window are accepted against the same clock (each a new message).
+    for (const [tag, timestamp] of [
+      ['168w1', now - 300],
+      ['168w2', now + 300],
+    ] as const) {
+      const edge = sign(addrA, {
+        bodyMime: Buffer.from(
+          MAILGUN_BILL_EML.toString('latin1').replace('<inv-2215@', `<inv-${tag}@`),
+          'latin1',
+        ),
+        timestamp,
+      });
+      expect((await post(pinned, edge)).json).toEqual({ received: true, outcome: 'created' });
+    }
   });
 
   it('SS-PLAT-168 a reused token answers 406 unless it carries the same message and recipient (a genuine retry is a duplicate, r11 F2)', async () => {
@@ -454,9 +511,11 @@ describe('SS-PLAT-177 the unauthenticated upload path is bounded: in-flight cap,
         'latin1',
       ),
     });
-    const held = rawPost(tight, first, { partial: 100 });
+    const held = rawPost(busy, first, { partial: 100 });
+    // The held upload's headers and first bytes are on the wire before the second one starts.
+    await held.sent;
     await new Promise((r) => setTimeout(r, 200));
-    const second = await rawPost(tight, sign(addrA)).done;
+    const second = await rawPost(busy, sign(addrA)).done;
     expect(second.status).toBe(503);
     expect(JSON.parse(second.text)).toEqual({ error: 'inbound_busy' });
     expect(Number(second.headers['retry-after'])).toBeGreaterThan(0);
@@ -468,7 +527,7 @@ describe('SS-PLAT-177 the unauthenticated upload path is bounded: in-flight cap,
       json: { received: true, outcome: 'created' },
     });
     // The slot is released once the first request finished: the next upload is read.
-    expect((await rawPost(tight, sign(addrA)).done).status).toBe(200);
+    expect((await rawPost(busy, sign(addrA)).done).status).toBe(200);
   });
 
   it('SS-PLAT-177 a declared length over the remaining byte budget answers 503 before reading', async () => {
