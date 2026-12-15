@@ -83,7 +83,17 @@ export interface MatchRule extends MatchRuleDefinition {
 }
 
 export type MatchSuggestion =
-  | { readonly lineId: string; readonly kind: 'candidate'; readonly candidate: MatchCandidate }
+  | {
+      readonly lineId: string;
+      readonly kind: 'candidate';
+      readonly candidate: MatchCandidate;
+      /**
+       * Absent: an exact (amount + reference) candidate that was not unique. 'amount': a Stripe
+       * payout of the same amount inside the window for a line with no exact candidate and no
+       * reference to go on (T-0403, RQ-0244 Q2) — never automatic.
+       */
+      readonly basis?: 'amount';
+    }
   | {
       readonly lineId: string;
       readonly kind: 'rule';
@@ -220,6 +230,18 @@ function isExact(line: MatchLine, c: MatchCandidate): boolean {
 }
 
 /**
+ * A Stripe payout of the line's signed amount inside the window (T-0403, RQ-0244 Q2): what Xero,
+ * QuickBooks, ERPNext and Odoo propose when there is no reference. Only ever a suggestion.
+ */
+function isSameAmountPayout(line: MatchLine, c: MatchCandidate): boolean {
+  return (
+    c.kind === 'stripe_payout' &&
+    money(line.amount).equals(money(c.amount)) &&
+    Math.abs(dayNo(line.postedOn) - dayNo(c.date)) <= MATCH_WINDOW_DAYS
+  );
+}
+
+/**
  * Plan matches for unmatched lines against unmatched candidates and active rules. Pure and
  * deterministic: lines keep their order, rules run by (priority, name, id).
  */
@@ -240,7 +262,7 @@ export function planMatches(
     (a, b) => a.priority - b.priority || a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
   );
   const auto: { lineId: string; candidate: MatchCandidate }[] = [];
-  const suggestions: MatchSuggestion[] = [];
+  const pending: { line: MatchLine; found: readonly MatchCandidate[] }[] = [];
   for (const line of lines) {
     const found = exact.get(line.id) ?? [];
     const only = found.length === 1 ? found[0] : undefined;
@@ -248,8 +270,20 @@ export function planMatches(
       auto.push({ lineId: line.id, candidate: only });
       continue;
     }
+    pending.push({ line, found });
+  }
+  // A payout this run matches automatically is not proposed for another line (T-0403).
+  const taken = new Set(auto.map((a) => `${a.candidate.kind}:${a.candidate.id}`));
+  const suggestions: MatchSuggestion[] = [];
+  for (const { line, found } of pending) {
     for (const candidate of found)
       suggestions.push({ lineId: line.id, kind: 'candidate', candidate });
+    if (found.length === 0) {
+      for (const candidate of candidates) {
+        if (isSameAmountPayout(line, candidate) && !taken.has(`${candidate.kind}:${candidate.id}`))
+          suggestions.push({ lineId: line.id, kind: 'candidate', candidate, basis: 'amount' });
+      }
+    }
     const rule = ordered.find((r) => ruleMatches(r, line));
     if (rule) {
       suggestions.push({

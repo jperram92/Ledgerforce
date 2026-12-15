@@ -7,6 +7,7 @@ import {
   counterAmount,
   last3,
   lineIsMoneyIn,
+  suggestionText,
   transactionInput,
 } from './bank-logic.ts';
 
@@ -66,5 +67,37 @@ describe('T-0088 bank logic', () => {
   it('encodes file bytes as base64 for the import route', () => {
     expect(bytesToBase64(new TextEncoder().encode('Date,Amount\n'))).toBe('RGF0ZSxBbW91bnQK');
     expect(bytesToBase64(new Uint8Array([0xef, 0xbb, 0xbf]))).toBe('77u/');
+  });
+});
+
+describe('T-0403 suggestion wording on the match screen', () => {
+  const base = {
+    kind: 'candidate' as const,
+    source_kind: 'customer_receipt',
+    entry_no: 'JE-000042',
+    rule_name: null,
+    account_code: null,
+    account_name: null,
+    basis: 'reference' as const,
+  };
+  it('names a Stripe payout and why it was proposed; receipts and rules read as before', () => {
+    expect(suggestionText({ ...base, source_kind: 'stripe_payout', basis: 'amount' })).toBe(
+      'Suggested: Stripe payout JE-000042 (same amount, no reference)',
+    );
+    expect(suggestionText({ ...base, source_kind: 'stripe_payout' })).toBe(
+      'Suggested: Stripe payout JE-000042 (reference shared by several payouts)',
+    );
+    expect(suggestionText(base)).toBe('Suggested: JE-000042');
+    expect(suggestionText({ ...base, entry_no: null })).toBe('Suggested: a posted entry');
+    expect(
+      suggestionText({
+        ...base,
+        kind: 'rule',
+        basis: null,
+        account_code: '6100',
+        account_name: 'Bank fees',
+        rule_name: 'Fees',
+      }),
+    ).toBe('Suggested: 6100 Bank fees (rule Fees)');
   });
 });

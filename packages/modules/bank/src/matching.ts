@@ -18,6 +18,11 @@
  *   payment): the line is matched to that entry with method `suggestion` and the line's other
  *   open suggestions are dismissed (T-0160). Nothing is posted; a rule suggestion needs a
  *   transaction (createTransactionFromLine with fromSuggestionId).
+ * - Stripe payout suggestions (T-0403, RQ-0244, ADR-0141, migration 0107): an ambiguous exact
+ *   payout (basis `reference`) or a same-amount payout for a reference-less line (basis `amount`)
+ *   is stored in app.bank_match_entry_suggestion, because the 0056 table's CHECK cannot take a
+ *   payout. Readers use the app.bank_line_suggestion view over both tables; acceptSuggestion takes
+ *   an id from either and records a payout as its journal entry (method `suggestion`).
  *
  * This module never writes ledger tables; the database guard (0050) re-checks every match.
  */
@@ -243,19 +248,28 @@ export async function runMatching(
   }
   let suggested = 0;
   for (const s of plan.suggestions) {
-    // The suggestion CHECK (0056) has no Stripe payout source and cannot be widened (DL-0304):
-    // an ambiguous payout line stays unmatched for a person (T-0403).
-    if (s.kind === 'candidate' && s.candidate.kind === 'stripe_payout') continue;
+    // The 0056 CHECK has no Stripe payout source and cannot be widened (DL-0304): a payout
+    // suggestion goes to the 0107 table, whose guard checks that the payout posted the entry.
     const r =
-      s.kind === 'rule'
+      s.kind === 'candidate' && s.candidate.kind === 'stripe_payout'
         ? await sql`
+          INSERT INTO app.bank_match_entry_suggestion (company_id, bank_account_id, statement_line_id,
+                                                       source_kind, source_id, journal_entry_id, basis)
+          SELECT ${bank.company_id}, ${bank.id}, ${s.lineId}, 'stripe_payout', ${s.candidate.id},
+                 ${s.candidate.entryId}, ${s.basis ?? 'reference'}
+           WHERE NOT EXISTS (SELECT 1 FROM app.bank_match_entry_suggestion x
+                              WHERE x.statement_line_id = ${s.lineId}
+                                AND x.journal_entry_id = ${s.candidate.entryId} AND x.status = 'open')
+          RETURNING id`.execute(trx)
+        : s.kind === 'rule'
+          ? await sql`
           INSERT INTO app.bank_match_suggestion (company_id, bank_account_id, statement_line_id, kind, rule_id, account_id)
           SELECT ${bank.company_id}, ${bank.id}, ${s.lineId}, 'rule', ${s.ruleId}, ${s.accountId}
            WHERE NOT EXISTS (SELECT 1 FROM app.bank_match_suggestion x
                               WHERE x.statement_line_id = ${s.lineId} AND x.kind = 'rule'
                                 AND x.rule_id = ${s.ruleId} AND x.status = 'open')
           RETURNING id`.execute(trx)
-        : await sql`
+          : await sql`
           INSERT INTO app.bank_match_suggestion (company_id, bank_account_id, statement_line_id, kind,
                                                  source_kind, source_id, journal_entry_id)
           SELECT ${bank.company_id}, ${bank.id}, ${s.lineId}, 'candidate', ${s.candidate.kind},
@@ -295,11 +309,13 @@ async function recordMatch(
   await sql`UPDATE app.bank_statement_line SET status = 'matched' WHERE id = ${m.lineId}`.execute(
     trx,
   );
-  await sql`
-    UPDATE app.bank_match_suggestion
-       SET status = CASE WHEN id = ${accepted} THEN 'accepted' ELSE 'dismissed' END,
-           decided_by = ${m.by}, decided_at = clock_timestamp()
-     WHERE statement_line_id = ${m.lineId} AND status = 'open'`.execute(trx);
+  for (const table of [sql`app.bank_match_suggestion`, sql`app.bank_match_entry_suggestion`]) {
+    await sql`
+      UPDATE ${table}
+         SET status = CASE WHEN id = ${accepted} THEN 'accepted' ELSE 'dismissed' END,
+             decided_by = ${m.by}, decided_at = clock_timestamp()
+       WHERE statement_line_id = ${m.lineId} AND status = 'open'`.execute(trx);
+  }
   const row = r.rows[0];
   if (!row) throw new Error('bank match insert returned nothing');
   return row.id;
@@ -324,6 +340,8 @@ export interface SuggestionView {
   journalEntryId: string | null;
   ruleId: string | null;
   accountId: string | null;
+  /** Candidates: 'reference' (exact but not unique) or 'amount' (T-0403); rules: null. */
+  basis: 'reference' | 'amount' | null;
   status: 'open' | 'accepted' | 'dismissed';
 }
 
@@ -342,8 +360,8 @@ export async function listLineMatching(
   const s = await sql<SuggestionView>`
     SELECT id::text, kind, source_kind AS "sourceKind", source_id::text AS "sourceId",
            journal_entry_id::text AS "journalEntryId", rule_id::text AS "ruleId",
-           account_id::text AS "accountId", status
-      FROM app.bank_match_suggestion WHERE statement_line_id = ${statementLineId}
+           account_id::text AS "accountId", basis, status
+      FROM app.bank_line_suggestion WHERE statement_line_id = ${statementLineId}
      ORDER BY created_at, id`.execute(trx);
   return { match: m.rows[0] ?? null, suggestions: s.rows };
 }
@@ -620,8 +638,39 @@ export interface AcceptSuggestionInput {
 export interface AcceptSuggestionResult {
   matchId: string;
   journalEntryId: string;
-  sourceKind: 'customer_receipt' | 'supplier_payment';
+  /** A Stripe payout is matched as its journal entry (T-0403, as T-0130's auto match). */
+  sourceKind: 'customer_receipt' | 'supplier_payment' | 'journal_entry';
   sourceId: string;
+}
+
+interface CandidateRow {
+  id: string;
+  kind: 'candidate' | 'rule';
+  status: string;
+  source_kind: 'customer_receipt' | 'supplier_payment' | 'stripe_payout' | null;
+  source_id: string | null;
+  journal_entry_id: string | null;
+}
+
+/** The suggestion of a line, locked, from whichever table holds it (0056 or 0107). */
+async function lockedSuggestion(
+  trx: Trx,
+  lineId: string,
+  suggestionId: string,
+): Promise<CandidateRow | undefined> {
+  const id = UUID_RE.test(suggestionId) ? suggestionId : null;
+  const old = await sql<CandidateRow>`
+    SELECT id::text, kind, status, source_kind, source_id::text, journal_entry_id::text
+      FROM app.bank_match_suggestion
+     WHERE id = ${id} AND statement_line_id = ${lineId}
+       FOR UPDATE`.execute(trx);
+  if (old.rows[0]) return old.rows[0];
+  const entry = await sql<CandidateRow>`
+    SELECT id::text, 'candidate' AS kind, status, source_kind, source_id::text, journal_entry_id::text
+      FROM app.bank_match_entry_suggestion
+     WHERE id = ${id} AND statement_line_id = ${lineId}
+       FOR UPDATE`.execute(trx);
+  return entry.rows[0];
 }
 
 /**
@@ -640,20 +689,7 @@ export async function acceptSuggestion(
   input: AcceptSuggestionInput,
 ): Promise<AcceptSuggestionResult> {
   const line = await statementLine(trx, input.statementLineId, true);
-  const sr = await sql<{
-    id: string;
-    kind: 'candidate' | 'rule';
-    status: string;
-    source_kind: 'customer_receipt' | 'supplier_payment' | null;
-    source_id: string | null;
-    journal_entry_id: string | null;
-  }>`
-    SELECT id::text, kind, status, source_kind, source_id::text, journal_entry_id::text
-      FROM app.bank_match_suggestion
-     WHERE id = ${UUID_RE.test(input.suggestionId) ? input.suggestionId : null}
-       AND statement_line_id = ${line.id}
-       FOR UPDATE`.execute(trx);
-  const s = sr.rows[0];
+  const s = await lockedSuggestion(trx, line.id, input.suggestionId);
   if (!s) {
     throw new BankMatchError(
       'NOT_FOUND',
@@ -677,25 +713,34 @@ export async function acceptSuggestion(
   if (line.status !== 'unmatched') {
     throw new BankMatchError('ALREADY_MATCHED', `statement line ${line.id} is ${line.status}`);
   }
+  // A stale suggestion: its entry is matched to another line meanwhile (the unique index would
+  // refuse it too; this names the refusal).
+  const taken = await sql`
+    SELECT 1 FROM app.bank_match WHERE journal_entry_id = ${s.journal_entry_id} AND status = 'matched'`.execute(
+    trx,
+  );
+  if (taken.rows.length > 0) {
+    throw new BankMatchError(
+      'ALREADY_MATCHED',
+      `journal entry ${s.journal_entry_id} is already matched to another statement line`,
+    );
+  }
   const bank = await bankAccount(trx, line.bank_account_id);
+  const sourceKind = s.source_kind === 'stripe_payout' ? 'journal_entry' : s.source_kind;
+  const sourceId = s.source_kind === 'stripe_payout' ? s.journal_entry_id : s.source_id;
   const matchId = await recordMatch(
     trx,
     bank,
     {
       lineId: line.id,
       entryId: s.journal_entry_id,
-      sourceKind: s.source_kind,
-      sourceId: s.source_id,
+      sourceKind,
+      sourceId,
       method: 'suggestion',
       ruleId: null,
       by: input.by,
     },
     s.id,
   );
-  return {
-    matchId,
-    journalEntryId: s.journal_entry_id,
-    sourceKind: s.source_kind,
-    sourceId: s.source_id,
-  };
+  return { matchId, journalEntryId: s.journal_entry_id, sourceKind, sourceId };
 }

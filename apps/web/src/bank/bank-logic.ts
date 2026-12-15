@@ -82,3 +82,26 @@ export function transactionInput(
     ...(note === '' ? {} : { memo: note }),
   };
 }
+
+/** Why a payout was proposed (T-0403, RQ-0244): a shared reference, or the amount alone. */
+const PAYOUT_BASIS_WORD = {
+  amount: 'same amount, no reference',
+  reference: 'reference shared by several payouts',
+} as const;
+
+/** The words for a suggestion on the match screen (T-0088, T-0160, T-0403). */
+export function suggestionText(
+  s: Pick<
+    Suggestion,
+    'kind' | 'source_kind' | 'entry_no' | 'rule_name' | 'account_code' | 'account_name' | 'basis'
+  >,
+): string {
+  if (s.kind === 'rule')
+    return `Suggested: ${s.account_code ?? ''} ${s.account_name ?? ''}${
+      s.rule_name ? ` (rule ${s.rule_name})` : ''
+    }`;
+  const entry = s.entry_no ?? 'a posted entry';
+  if (s.source_kind === 'stripe_payout')
+    return `Suggested: Stripe payout ${entry} (${PAYOUT_BASIS_WORD[s.basis ?? 'reference']})`;
+  return `Suggested: ${entry}`;
+}

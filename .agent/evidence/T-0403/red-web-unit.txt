@@ -1,0 +1,26 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820
+
+ ❯ |web| apps/web/src/bank/bank-logic.test.ts (7 tests | 1 failed) 25ms
+     × names a Stripe payout and why it was proposed; receipts and rules read as before 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/bank/bank-logic.test.ts > T-0403 suggestion wording on the match screen > names a Stripe payout and why it was proposed; receipts and rules read as before
+TypeError: suggestionText is not a function
+ ❯ apps/web/src/bank/bank-logic.test.ts:84:12
+     82|   };
+     83|   it('names a Stripe payout and why it was proposed; receipts and rule…
+     84|     expect(suggestionText({ ...base, source_kind: 'stripe_payout', bas…
+       |            ^
+     85|       'Suggested: Stripe payout JE-000042 (same amount, no reference)',
+     86|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  04:35:46
+   Duration  2.88s (transform 119ms, setup 409ms, import 117ms, tests 25ms, environment 1.96s)
+

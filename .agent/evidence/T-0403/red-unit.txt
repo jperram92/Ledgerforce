@@ -1,0 +1,105 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820
+
+ ❯ |unit| packages/modules/bank/src/matcher.test.ts (15 tests | 2 failed) 94ms
+     × SS-PLAT-396 one payout of the same amount inside the window is suggested (basis amount), never auto-matched 12ms
+     × SS-PLAT-396 two payouts of the same amount are both suggested; a rule suggestion still follows 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/bank/src/matcher.test.ts > SS-PLAT-396: a reference-less Stripe payout line gets same-amount payout suggestions [T-0403] > SS-PLAT-396 one payout of the same amount inside the window is suggested (basis amount), never auto-matched
+AssertionError: expected [] to deeply equal [ { lineId: 'LS', …(3) } ]
+
+- Expected
++ Received
+
+- [
+-   {
+-     "basis": "amount",
+-     "candidate": {
+-       "amount": "250.00",
+-       "date": "2026-12-08",
+-       "entryId": "EP1",
+-       "id": "P1",
+-       "kind": "stripe_payout",
+-       "references": [
+-         "po_1T0403Suggest001",
+-       ],
+-     },
+-     "kind": "candidate",
+-     "lineId": "LS",
+-   },
+- ]
++ []
+
+ ❯ packages/modules/bank/src/matcher.test.ts:257:30
+    255|     const plan = planMatches([generic], [payout()], []);
+    256|     expect(plan.auto).toEqual([]);
+    257|     expect(plan.suggestions).toEqual([
+       |                              ^
+    258|       { lineId: 'LS', kind: 'candidate', candidate: payout(), basis: '…
+    259|     ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |unit| packages/modules/bank/src/matcher.test.ts > SS-PLAT-396: a reference-less Stripe payout line gets same-amount payout suggestions [T-0403] > SS-PLAT-396 two payouts of the same amount are both suggested; a rule suggestion still follows
+AssertionError: expected [ Array(1) ] to deeply equal [ { lineId: 'LS', …(3) }, …(2) ]
+
+- Expected
++ Received
+
+@@ -1,37 +1,7 @@
+  [
+    {
+-     "basis": "amount",
+-     "candidate": {
+-       "amount": "250.00",
+-       "date": "2026-12-08",
+-       "entryId": "EP1",
+-       "id": "P1",
+-       "kind": "stripe_payout",
+-       "references": [
+-         "po_1T0403Suggest001",
+-       ],
+-     },
+-     "kind": "candidate",
+-     "lineId": "LS",
+-   },
+-   {
+-     "basis": "amount",
+-     "candidate": {
+-       "amount": "250.00",
+-       "date": "2026-12-08",
+-       "entryId": "EP2",
+-       "id": "P2",
+-       "kind": "stripe_payout",
+-       "references": [
+-         "po_1T0403Suggest002",
+-       ],
+-     },
+-     "kind": "candidate",
+-     "lineId": "LS",
+-   },
+-   {
+      "accountId": "acct-1210",
+      "kind": "rule",
+      "lineId": "LS",
+      "ruleId": "rule-stripe",
+    },
+
+ ❯ packages/modules/bank/src/matcher.test.ts:266:30
+    264|     const plan = planMatches([generic], [payout(), twin], [stripeRule]…
+    265|     expect(plan.auto).toEqual([]);
+    266|     expect(plan.suggestions).toEqual([
+       |                              ^
+    267|       { lineId: 'LS', kind: 'candidate', candidate: payout(), basis: '…
+    268|       { lineId: 'LS', kind: 'candidate', candidate: twin, basis: 'amou…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 13 passed (15)
+   Start at  04:27:07
+   Duration  469ms (transform 103ms, setup 0ms, import 178ms, tests 94ms, environment 0ms)
+
