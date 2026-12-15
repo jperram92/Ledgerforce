@@ -7172,3 +7172,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: re-review N-4; AGENTS.md directive 6 (supersede, never rewrite accepted text). The security amendment needs the independent security review at the card's review step (DL-0691).
 - Alternatives: none recorded beyond the review's optional warning.
 - ADR: ADR-0139 (amendment 3) · Status: accepted
+
+### DL-1534 — T-0418 security review fails on N-5; no merge to main until T-0422
+- Date: 2026-12-15 · By: claude · Task: T-0418 · Category: security
+- Decision: Record the independent review: address normalisation holds and N-4 is closed, but the per-URL asker map is unbounded and scanned on every ask (N-5, Medium), letting many /64s stall the API. Amendment 3 overstates the memory bound and omits the ~20 IPv4 address threshold. T-0418 stays on the branch; the branch is not merged to main until T-0422 lands and passes review. ADR-0139's acceptance (DL-1530) is unaffected.
+- Why: DL-0691 independent review; availability regression across all routes.
+- Alternatives: Revert T-0418 from the branch — rejected: no history rewrites, and the fix is small and additive.
+- ADR: ADR-0139 · Status: accepted
