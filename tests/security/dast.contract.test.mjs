@@ -19,8 +19,16 @@ const out = () => {
   made.push(dir);
   return dir;
 };
+// Removal is best effort: a folder that cannot be removed (for example one part-owned by the ZAP
+// container's user) is reported as a warning and never changes the gate's result (T-0424).
 after(() => {
-  for (const dir of made) rmSync(dir, { recursive: true, force: true });
+  for (const dir of made) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch (error) {
+      console.warn(`warning: could not remove temp folder ${dir}: ${error?.message ?? error}`);
+    }
+  }
 });
 
 function scan(url, dir) {

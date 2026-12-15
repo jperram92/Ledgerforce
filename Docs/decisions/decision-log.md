@@ -7281,3 +7281,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: tests/security sits beside human-owned CI security gates; an independent check that behaviour is unchanged.
 - Alternatives: none.
 - ADR: — · Status: accepted
+
+### DL-1556 — Security contract suites' temp-folder removal is best effort with a warning; tested by a preload that makes rmSync throw
+- Date: 2026-12-15 · By: claude · Task: T-0424 · Category: security
+- Decision: The file-level `after()` hooks in `tests/security/scanners.contract.test.mjs` and `dast.contract.test.mjs` wrap each `rmSync` in try/catch and `console.warn` the folder and the error; nothing else in the files changes (no assertion, scanner call, exit code, workflow or `scripts/security/scan.mjs`). The behaviour is tested in `packages/testing/src/temp-guard/security-cleanup.test.ts`: the suite runs under `node --test` with a `--import` preload (`fixtures/rm-fails.preload.mjs`) that replaces `fs.rmSync` for `lf-security-fixture-*` / `lf-dast-*` folders with an EACCES throw and calls `syncBuiltinESMExports()` so the suites' named import sees it; only the fail-closed check of each suite runs (it passes without Docker and makes folders through the same helper). The test asserts the check passed, `# fail 0`, exit 0, the warning and that the folders really remained. Where removal can succeed, `temp-leak-count.test.ts` (T-0370) still asserts after=0.
+- Why: T-0370 security review I-1: a cleanup error (for example a ZAP-owned subfolder) must not turn a run whose gate checks all passed into a failed step. Fails closed either way: a warning can never make a failing gate pass, because the gate's own assertions are untouched. Root cannot trigger a real EACCES, so the failure is injected.
+- Alternatives: `rmSync(..., { maxRetries })` (rejected: retries do not help on EACCES); chmod a folder read-only to cause a real error (rejected: no effect as root, which CI and this session use); swallow silently (rejected: leftovers must stay visible).
+- ADR: — · Status: accepted
