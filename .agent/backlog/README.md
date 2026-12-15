@@ -16,10 +16,10 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | blocked | 7 |
 | done | 4 |
 | in_progress | 1 |
-| review | 156 |
-| todo | 41 |
+| review | 159 |
+| todo | 39 |
 | verifying | 77 |
-| **total** | **286** |
+| **total** | **287** |
 
 | Phase | Cards |
 |---|---:|
@@ -366,7 +366,7 @@ graph LR
 | [T-0416](T-0416.md) | Inbound email hardening before ADR-0139 is accepted: SNS topic publish policy as a documented trust root, Postmark auth before the body is read, SES low findings | MVP | review | T-0224 | UC-02 | 1 |
 | [T-0417](T-0417.md) | SES certificate fetch budget per client so forged certificate names cannot stop SES intake; transient fetch failures not cached for 60 s | MVP | review | T-0416 | UC-02 | 1 |
 | [T-0418](T-0418.md) | SES certificate budget keyed on the IPv6 /64 and shared URLs prioritised; install note for front proxies without X-Forwarded-For | MVP | review | T-0417 | UC-02 | 0 |
-| [T-0421](T-0421.md) | inbound_email rate class keyed on the IPv6 /64 (as the SES certificate budget is) | MVP | todo | T-0418 | UC-02 | 0 |
+| [T-0421](T-0421.md) | inbound_email rate class keyed on the IPv6 /64 (as the SES certificate budget is) | MVP | review | T-0418 | UC-02 | 1 |
 | [T-0422](T-0422.md) | SES certificate asker map bounded per URL (N-5); ADR-0139 amendment 3 memory and residual-risk wording corrected | MVP | review | T-0418 | UC-02 | 0 |
 | [T-0418](T-0418.md) | SES certificate budget keyed on the IPv6 /64 and shared URLs prioritised; install note for front proxies without X-Forwarded-For | MVP | todo | T-0417 | UC-02 | 0 |
 | [T-0423](T-0423.md) | SendGrid inbound db test: hold the in-flight upload on its own long-timeout instance and wait for its bytes, as T-0415 did for Mailgun | MVP | todo | T-0415 | — | 0 |
@@ -375,7 +375,7 @@ graph LR
 | [T-0407](T-0407.md) | Tax research: read GST Act s 29-20(3), 29-75, 29-80 and GSTR 2013/2 from primary text; decide whether the supplier's decrease must wait for an issued note | MVP | review | T-0293 | UC-04, UC-11 | 0 |
 | [T-0427](T-0427.md) | Single-supply BAS preparation applies ADR-0140 R6: a decrease over $75 without a note held at lodgement leaves that BAS and goes to the first BAS lodged while held | MVP | todo | T-0419 | UC-04, UC-11 | 0 |
 | [T-0428](T-0428.md) | Tax research: read GST Act s 29-20(3), 29-75, 29-80, s 195-1 and the 2022 adjustment-note Determination in full once reachable; confirm RQ-0245 and RQ-0246 | MVP | todo | T-0407, T-0350 | UC-04, UC-11 | 0 |
-| [T-0429](T-0429.md) | SES certificate budget: deterministic operation-count test replaces the timing ratio gate (SS-PLAT-399); amendment 4 note on evicting SNS's URL entry | MVP | todo | T-0422 | UC-02 | 0 |
+| [T-0429](T-0429.md) | SES certificate budget: deterministic operation-count test replaces the timing ratio gate (SS-PLAT-399); amendment 4 note on evicting SNS's URL entry | MVP | review | T-0422 | UC-02 | 1 |
 | [T-0400](T-0400.md) | Setup journey against the real stack: Playwright drives the web app on createApi and a migrated PostgreSQL (follow-up of T-0182, DL-1480) | MVP | todo | T-0182 | UC-SETUP | 0 |
 | [T-0401](T-0401.md) | Shell keyboard-path spec (SS-PLAT-53) fails on the base branch: the first Tab does not focus the skip link | MVP | todo | — | — | 0 |
 | [T-0402](T-0402.md) | Stripe payouts: catch-up sweep of paid payouts (List Payouts) and reversal of a payout that fails after paid | MVP | todo | T-0130 | UC-03, UC-08 | 0 |

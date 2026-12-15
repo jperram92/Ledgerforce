@@ -7309,3 +7309,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: UC-08 step 3 — the person must see what is proposed and on what grounds before accepting; amount-only suggestions are weaker and say so.
 - Alternatives: no change (rejected: a bare entry number does not say it is a payout or why).
 - ADR: none · Status: accepted
+
+### DL-1552 — SS-PLAT-399 is gated by an operation count; the wall-clock ratio stays as a benchmark under 10x
+- Date: 2026-12-15 · By: claude · Task: T-0429 · Category: process
+- Decision: `certificateBudget` gains a test-only `workDone()` counter (entries `touch()` visits or evicts, asker entries `askAndShared` handles, timestamps pruned; never read by a decision). The SS-PLAT-399 gate asserts at most 7 operations per ask over 40,000 asks of one hot URL with the backstop full, and that asks 38,000–40,000 cost no more than asks 2,000–4,000 (the first 2,000 are cheaper while the asker list and client map fill, so the reviewer's "≤ the first 2,000" comparison is replaced by the steady-state window plus the stricter per-ask ceiling). The timing test is kept, labelled a benchmark, and loosened from 4x to 10x rather than removed. Mutations: removing the asker cap fails it (40,001 > 7), a full-map scan fails it (1,030 > 7).
+- Why: T-0422 re-review I-2: a wall-clock ratio can fail on a GC pause or stalled runner; an operation count proves the same constant per-ask cost with no timing. What is proven is not weakened: the per-ask bound is now exact.
+- Alternatives: keep 4x (rejected: not deterministic); delete the timing test (rejected: directive 3, keep it as a benchmark); ceiling 8 with a spare (rejected: 7 is the exact maximum, tighter catches more).
+- ADR: ADR-0139 (amendment 5) · Status: accepted
+
+### DL-1553 — ADR-0139 amendment 5 records that about 256 keys can evict SNS's URL entry
+- Date: 2026-12-15 · By: claude · Task: T-0429 · Category: security
+- Decision: append to ADR-0139 (amendment 5, accepted text unchanged) that "shared" detection can also be defeated by evicting SNS's refused URL entry from the 512-URL map with about 256 keys inside SNS's 20 s retry gap; costlier than and covered by the ~20-key residual.
+- Why: T-0422 re-review I-1 (probe J); state residuals honestly.
+- Alternatives: none.
+- ADR: ADR-0139 (amendment 5) · Status: proposed (awaiting independent security review, DL-0691)
+
+### DL-1554 — The inbound_email rate class and the per-client upload slot key IPv6 clients on the /64; other classes keep the full address
+- Date: 2026-12-15 · By: claude · Task: T-0421 · Category: security
+- Decision: `inboundClientKey(req)` = `clientNetworkKey(clientAddress(req))` (IPv6 → its /64, IPv4 and `::ffff:`-mapped IPv4 per address, the SES certificate budget's key). The rate limiter uses it for the `inbound_email` class only; the inbound reader uses it for its per-client upload slot (both still share one helper). `auth`, `mutating` and `webhook` keep the full address. Postmark's source allow-list still matches the full address. ADR-0139 amendment 5 and an appended ADR-0054 note; install note updated (raise `LF_INBOUND_MAX_PER_CLIENT` if a provider delivers over IPv6 from one /64 in parallel).
+- Why: RQ-0242 F16: the inbound routes are anonymous and called only by provider fleets, so one IPv6 subscriber must not hold 2^64 buckets (T-0417 re-review N-3); sign-in, writes and Stripe serve people/one sender, and an office /64 would merge colleagues like one NAT (ADR-0054).
+- Alternatives: every class on the /64 as express-rate-limit v8 does by default (rejected for people-facing classes, above); /56 (rejected: would merge customers of ISPs that assign /64s, as F14); leave as is (rejected: N-3).
+- ADR: ADR-0139 (amendment 5), ADR-0054 (note) · Status: proposed (awaiting independent security review, DL-0691)
+
+### DL-1555 — The client network key moves to `@ledgerforce/shared/net`
+- Date: 2026-12-15 · By: claude · Task: T-0421 · Category: architecture
+- Decision: `certificateBudgetKey`'s body moves to `clientNetworkKey` in a new subpath export `@ledgerforce/shared/net` (not the root export, which browser code imports and which must not pull `node:net`); `@ledgerforce/ap` keeps `certificateBudgetKey` as an alias so its callers and SS-PLAT-392 tests are unchanged; `apps/api` imports it from shared (already a dependency). No new dependency.
+- Why: one key function for the certificate budget and the inbound rate class, so they can never key differently; the API should not import a rate-limit helper from the AP module.
+- Alternatives: import `certificateBudgetKey` from `@ledgerforce/ap` (rejected: wrong owner for a network helper); copy it (rejected: two keys could drift).
+- ADR: — · Status: accepted

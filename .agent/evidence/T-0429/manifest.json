@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0429",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-384",
+      "file": ".agent/evidence/T-0429/20261215-113657-tests-unit.json",
+      "test": "5 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 a minimum SignatureVersion refuses SHA-1 notifications before any fetch [T-0416] › SS-PLAT-384 with minimum 2 a version 1 message is bad_signature and nothing is fetched; version 2 verifies [T-0416] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 a minimum SignatureVersion refuses SHA-1 notifications before any fetch [T-0416] › SS-PLAT-384 the default (and minimum 1) still accepts version 1 [T-0416] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 certificate fetch failures are cached briefly and new URLs are rate-limited [T-0416] › SS-PLAT-384 a failed URL is not fetched again within the negative-cache period, then is retried [T-0416] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 certificate fetch failures are cached briefly and new URLs are rate-limited [T-0416] › SS-PLAT-384 a junk certificate is remembered as bad_signature too [T-0416] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 certificate fetch failures are cached briefly and new URLs are rate-limited [T-0416] › SS-PLAT-384 at most N distinct uncached URLs are fetched per minute; cached hits are not counted [T-0416]",
+      "commit": "223ed45913c2-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:36:57.222Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-385",
+      "file": ".agent/evidence/T-0429/20261215-113657-tests-unit.json",
+      "test": "1 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-385 the S3 prefix matches on a / boundary [T-0416] › SS-PLAT-385 prefix \"inbound\" accepts inbound/… but not inbound-other/… or inboundX [T-0416]",
+      "commit": "223ed45913c2-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:36:57.222Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-390",
+      "file": ".agent/evidence/T-0429/20261215-113657-tests-unit.json",
+      "test": "3 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-390 forged certificate names from one client cannot stop real SES deliveries [T-0417] › SS-PLAT-390 after 50 forged names from one address, the real certificate URL from SNS still verifies (cold cache) [T-0417] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-390 forged certificate names from one client cannot stop real SES deliveries [T-0417] › SS-PLAT-390 a client gets 2 new URLs per minute; after the minute it gets 2 more [T-0417] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-390 forged certificate names from one client cannot stop real SES deliveries [T-0417] › SS-PLAT-390 a global backstop still caps new URLs across many addresses; a cached certificate always serves [T-0417]",
+      "commit": "223ed45913c2-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:36:57.222Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-391",
+      "file": ".agent/evidence/T-0429/20261215-113657-tests-unit.json",
+      "test": "2 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-391 only definite certificate failures are remembered for 60 s; transient ones for at most 5 s [T-0417] › SS-PLAT-391 a 5xx, a timeout-like network error or a non-certificate status other than 403/404 is retried after 5 s [T-0417] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-391 only definite certificate failures are remembered for 60 s; transient ones for at most 5 s [T-0417] › SS-PLAT-391 403 and 404 are definite: remembered for 60 s like a body that is not a certificate [T-0417]",
+      "commit": "223ed45913c2-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:36:57.222Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-392",
+      "file": ".agent/evidence/T-0429/20261215-113657-tests-unit.json",
+      "test": "3 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-392 addresses in one IPv6 /64 share one certificate budget [T-0418] › SS-PLAT-392 15 addresses in one /64 sending forged names no longer block the real certificate URL (cold cache) [T-0418] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-392 addresses in one IPv6 /64 share one certificate budget [T-0418] › SS-PLAT-392 spellings of one /64 share a key; IPv4 stays per address and ::ffff: maps to it [T-0418] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-392 addresses in one IPv6 /64 share one certificate budget [T-0418] › SS-PLAT-392 two IPv4 addresses in one /24 each keep their own budget of 2 [T-0418]",
+      "commit": "223ed45913c2-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:36:57.222Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-393",
+      "file": ".agent/evidence/T-0429/20261215-113657-tests-unit.json",
+      "test": "2 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-393 part of the global backstop is reserved for URLs that several clients request [T-0418] › SS-PLAT-393 15 distinct /64s flooding forged names: the real URL still verifies on SNS retry from another address [T-0418] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-393 part of the global backstop is reserved for URLs that several clients request [T-0418] › SS-PLAT-393 unshared new URLs stop at 20 of 30; a URL asked by two clients may use the reserved 10 [T-0418]",
+      "commit": "223ed45913c2-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:36:57.222Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-399",
+      "file": ".agent/evidence/T-0429/20261215-113657-tests-unit.json",
+      "test": "3 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-399 many clients asking for one uncached URL keep the per-URL state at a cap [T-0422] › SS-PLAT-399 20,000 distinct /64s asking for one hot URL: state per URL at most 4, maps capped [T-0422] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-399 many clients asking for one uncached URL keep the per-URL state at a cap [T-0422] › SS-PLAT-399 every ask does a fixed amount of work, however many clients asked before (operation count) [T-0429] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-399 many clients asking for one uncached URL keep the per-URL state at a cap [T-0422] › SS-PLAT-399 benchmark: the cost of an ask does not grow with the number of clients that asked before [T-0422]",
+      "commit": "223ed45913c2-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:36:57.222Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-400",
+      "file": ".agent/evidence/T-0429/20261215-113657-tests-unit.json",
+      "test": "2 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-400 bounded asker state still expires after a minute; quiet entries are dropped first [T-0422] › SS-PLAT-400 two clients 61 s apart do not make a URL shared; within 60 s they do [T-0422] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-400 bounded asker state still expires after a minute; quiet entries are dropped first [T-0422] › SS-PLAT-400 entries untouched for a minute are dropped from the front on the next ask [T-0422]",
+      "commit": "223ed45913c2-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:36:57.222Z",
+      "result": "passed"
+    }
+  ]
+}

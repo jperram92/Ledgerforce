@@ -124,7 +124,11 @@ After the Owner's first sign-in, setup refuses to reissue.
   is cut off with 408 (`first_byte_timeout` / `upload_too_slow`). The per-address rule uses the
   same address as the rate limits above, so `LF_TRUST_PROXY_HOPS` must be right: too low and every
   delivery shares the proxy's address and waits its turn. These limits make an attack from one
-  address harmless but not one from many addresses. The SendGrid route
+  address harmless but not one from many addresses. For these routes (and their `inbound_email`
+  rate class, 60 a minute) an IPv6 client counts as its whole /64, the smallest block one
+  subscriber holds; IPv4 stays per address, and sign-in, writes and other webhooks stay per
+  address (T-0421, ADR-0139 amendment 5). If your provider delivers over IPv6 from one /64 in
+  parallel, raise `LF_INBOUND_MAX_PER_CLIENT`. The SendGrid route
   (`POST /webhooks/sendgrid/inbound`) shares the same reader, slots and limits.
   **Tuning the limits** (T-0235): each is an optional variable for the `api` service; leave it
   unset for the default. Set it in `infra/compose/ledgerforce.env` (compose passes it to `api`
