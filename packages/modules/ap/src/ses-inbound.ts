@@ -16,6 +16,7 @@
  * never evidence of origin (ADR-0099 addendum rule 3). Fixed reason codes; nothing in logs.
  */
 import { createHash, verify, X509Certificate } from 'node:crypto';
+import { isIPv4, isIPv6 } from 'node:net';
 import type { Database } from '@ledgerforce/db';
 import type { Kysely } from 'kysely';
 import { readBounded, type S3ObjectFetcher } from './aws-sigv4.ts';
@@ -270,8 +271,17 @@ export interface SnsCertificateFetcherOptions {
    * beyond: upstream_unavailable (T-0417 N-1).
    */
   readonly maxNewFetchesPerMinute?: number;
-  /** Distinct uncached URLs requested per rolling minute for one client address (T-0417 N-1). */
+  /**
+   * Distinct uncached URLs requested per rolling minute for one client (T-0417 N-1): one IPv4
+   * address, or one IPv6 /64 (T-0418 N-3, `certificateBudgetKey`).
+   */
   readonly maxNewFetchesPerClientPerMinute?: number;
+  /**
+   * Part of `maxNewFetchesPerMinute` that only a URL asked for by at least 2 distinct clients
+   * within the minute may use (T-0418 N-3); default a third (10 of 30). SNS's real URL arrives from several
+   * addresses on its retries; forged names do not repeat.
+   */
+  readonly sharedReservePerMinute?: number;
   /** Clock in ms (tests). */
   readonly now?: () => number;
 }
@@ -282,6 +292,8 @@ const MAX_CERTIFICATE_BYTES = 64 * 1024;
 const MAX_FAILED_URLS = 64;
 /** Client addresses whose new-URL budget is tracked at most (oldest dropped first). */
 const MAX_TRACKED_CLIENTS = 1024;
+/** Uncached URLs whose askers are remembered at most (oldest dropped first). */
+const MAX_TRACKED_URLS = 512;
 const MINUTE_MS = 60_000;
 
 /** A failure of one certificate fetch; `definite` when retrying the same URL cannot help. */
@@ -301,16 +313,50 @@ const prune = (times: number[], t: number): void => {
 };
 
 /**
+ * The certificate budget's client key (T-0418, T-0417 re-review N-3): an IPv4 address as is
+ * (`::ffff:`-mapped IPv4 folded to it), an IPv6 address as its /64 — one subscriber holds at
+ * least a /64 (RFC 4291, RFC 6177; RQ-0242 F14), so its 2^64 addresses share one budget. Brackets
+ * and a zone id are ignored. Anything that is not an address is used as given.
+ */
+export function certificateBudgetKey(client: string): string {
+  let a = client.trim().toLowerCase();
+  if (a.startsWith('[') && a.endsWith(']')) a = a.slice(1, -1);
+  const zone = a.indexOf('%');
+  if (zone >= 0) a = a.slice(0, zone);
+  if (isIPv4(a)) return a;
+  if (!isIPv6(a)) return client;
+  if (a.startsWith('::ffff:') && isIPv4(a.slice(7))) return a.slice(7);
+  // A trailing dotted IPv4 (e.g. 64:ff9b::198.51.100.7) only touches the low 32 bits.
+  const lastColon = a.lastIndexOf(':');
+  if (a.includes('.', lastColon)) a = `${a.slice(0, lastColon + 1)}0:0`;
+  const halves = a.split('::');
+  const head = (halves[0] ?? '') === '' ? [] : (halves[0] ?? '').split(':');
+  const tail = halves.length < 2 || (halves[1] ?? '') === '' ? [] : (halves[1] ?? '').split(':');
+  const groups =
+    halves.length < 2
+      ? head
+      : [...head, ...Array<string>(8 - head.length - tail.length).fill('0'), ...tail];
+  const prefix = groups.slice(0, 4).map((g) => Number.parseInt(g, 16).toString(16));
+  return `${prefix.join(':')}::/64`;
+}
+
+/**
  * Fetches and caches SNS signing certificates (≤ 64 KiB, 10 s, AWS's validator limits, S5). Only
  * ever called with a URL `certificateUrl` pinned. Network failure / non-200 / oversize:
  * `upstream_unavailable` (SNS retries); not a certificate: `bad_signature`.
  *
  * T-0416 L-4 as corrected by T-0417 (security re-review N-1, N-2):
- * - Uncached URLs are budgeted **per client address**: at most `maxNewFetchesPerClientPerMinute`
- *   (2) per rolling minute, under a global backstop of `maxNewFetchesPerMinute` (30). One client
- *   flooding forged certificate names spends only its own budget, so SNS — which posts from its
- *   own addresses and needs one new URL per process start or certificate rotation — still gets
- *   its certificate fetched. A cached certificate is always served, whatever the budgets say.
+ * - Uncached URLs are budgeted **per client** (an IPv4 address or an IPv6 /64, T-0418): at most
+ *   `maxNewFetchesPerClientPerMinute` (2) attempts per rolling minute, under a global backstop of
+ *   `maxNewFetchesPerMinute` (30). One client flooding forged certificate names spends only its
+ *   own budget, so SNS — which posts from its own addresses and needs one new URL per process
+ *   start or certificate rotation — still gets its certificate fetched. A cached certificate is
+ *   always served, whatever the budgets say.
+ * - `sharedReservePerMinute` (10) of the backstop is kept for URLs that at least 2 distinct
+ *   clients asked for within the minute (T-0418 N-3): many /64s flooding made-up names fill only
+ *   the other 20, and SNS's retry from another of its addresses gets the real URL fetched. An
+ *   attempt that passes the client's own check is charged to it even when the backstop refuses,
+ *   so each client records at most 2 asks a minute.
  * - A definite failure (HTTP 403/404, or a body that is not a certificate) answers again for
  *   `failureTtlMs` (60 s) without a request; a transient one (network error, timeout, any other
  *   status) for `transientFailureTtlMs` (5 s), shorter than SNS's 20 s retry spacing, so a blip
@@ -325,6 +371,7 @@ export function snsCertificateFetcher(o: SnsCertificateFetcherOptions = {}): Sns
   const transientTtlMs = Math.min(o.transientFailureTtlMs ?? 5_000, 5_000);
   const maxNew = o.maxNewFetchesPerMinute ?? 30;
   const maxNewPerClient = o.maxNewFetchesPerClientPerMinute ?? 2;
+  const reserve = Math.min(Math.max(o.sharedReservePerMinute ?? Math.floor(maxNew / 3), 0), maxNew);
   const now = o.now ?? Date.now;
   const cache = new Map<string, X509Certificate>();
   const failed = new Map<
@@ -333,6 +380,8 @@ export function snsCertificateFetcher(o: SnsCertificateFetcherOptions = {}): Sns
   >();
   const recent: number[] = [];
   const perClient = new Map<string, number[]>();
+  /** Per uncached URL: when each client last asked for it. */
+  const askers = new Map<string, Map<string, number>>();
   const remember = (url: string, f: CertificateFetchFailure): never => {
     if (failed.size >= MAX_FAILED_URLS) {
       const oldest = failed.keys().next().value;
@@ -344,36 +393,66 @@ export function snsCertificateFetcher(o: SnsCertificateFetcherOptions = {}): Sns
     });
     throw new InboundWebhookError(f.reason);
   };
-  /** Takes one new-URL request from the client's and the global budget, or refuses. */
-  const spend = (client: string | undefined, t: number): void => {
-    prune(recent, t);
-    let mine: number[] | undefined;
-    if (client !== undefined) {
-      mine = perClient.get(client);
-      if (mine) prune(mine, t);
-      if (mine && mine.length >= maxNewPerClient) {
-        throw new InboundWebhookError('upstream_unavailable');
+  /** The client's attempts in the last minute, tracked (bounded) from now on. */
+  const attemptsOf = (client: string, t: number): number[] => {
+    let mine = perClient.get(client);
+    if (mine) {
+      prune(mine, t);
+      return mine;
+    }
+    if (perClient.size >= MAX_TRACKED_CLIENTS) {
+      for (const [k, v] of perClient) {
+        prune(v, t);
+        if (v.length === 0) perClient.delete(k);
+      }
+      if (perClient.size >= MAX_TRACKED_CLIENTS) {
+        const oldest = perClient.keys().next().value;
+        if (oldest !== undefined) perClient.delete(oldest);
       }
     }
-    if (recent.length >= maxNew) throw new InboundWebhookError('upstream_unavailable');
-    recent.push(t);
-    if (client !== undefined) {
-      if (!mine) {
-        if (perClient.size >= MAX_TRACKED_CLIENTS) {
-          for (const [k, v] of perClient) {
-            prune(v, t);
-            if (v.length === 0) perClient.delete(k);
-          }
-          if (perClient.size >= MAX_TRACKED_CLIENTS) {
-            const oldest = perClient.keys().next().value;
-            if (oldest !== undefined) perClient.delete(oldest);
-          }
+    mine = [];
+    perClient.set(client, mine);
+    return mine;
+  };
+  /** Records that `client` asked for `url`; true when 2+ distinct clients did within the minute. */
+  const askAndShared = (url: string, client: string, t: number): boolean => {
+    let who = askers.get(url);
+    if (!who) {
+      if (askers.size >= MAX_TRACKED_URLS) {
+        for (const [u, m] of askers) {
+          for (const [c, at] of m) if (at <= t - MINUTE_MS) m.delete(c);
+          if (m.size === 0) askers.delete(u);
         }
-        mine = [];
-        perClient.set(client, mine);
+        if (askers.size >= MAX_TRACKED_URLS) {
+          const oldest = askers.keys().next().value;
+          if (oldest !== undefined) askers.delete(oldest);
+        }
       }
-      mine.push(t);
+      who = new Map();
+      askers.set(url, who);
     }
+    who.set(client, t);
+    let distinct = 0;
+    for (const [c, at] of who) {
+      if (at <= t - MINUTE_MS) who.delete(c);
+      else distinct += 1;
+    }
+    return distinct >= 2;
+  };
+  /** Takes one new-URL request from the client's and the global budget, or refuses. */
+  const spend = (url: string, address: string | undefined, t: number): void => {
+    prune(recent, t);
+    let shared = false;
+    if (address !== undefined) {
+      const client = certificateBudgetKey(address);
+      const mine = attemptsOf(client, t);
+      if (mine.length >= maxNewPerClient) throw new InboundWebhookError('upstream_unavailable');
+      mine.push(t);
+      shared = askAndShared(url, client, t);
+    }
+    const limit = shared ? maxNew : maxNew - reserve;
+    if (recent.length >= limit) throw new InboundWebhookError('upstream_unavailable');
+    recent.push(t);
   };
   return async (url, context) => {
     const hit = cache.get(url);
@@ -381,7 +460,7 @@ export function snsCertificateFetcher(o: SnsCertificateFetcherOptions = {}): Sns
     const miss = failed.get(url);
     if (miss && now() < miss.until) throw new InboundWebhookError(miss.reason);
     if (miss) failed.delete(url);
-    spend(context?.client, now());
+    spend(url, context?.client, now());
     try {
       return await fetchCertificate(url);
     } catch (e) {

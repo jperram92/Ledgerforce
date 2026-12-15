@@ -7151,3 +7151,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 independent review before relying on a security ADR.
 - Alternatives: Hold the merge for N-3 — rejected: Low, cold-cache only, email retained in S3.
 - ADR: ADR-0139 · Status: accepted
+
+### DL-1531 — SES certificate budget keyed on the IPv6 /64; IPv4 stays per address (T-0418, re-review N-3)
+- Date: 2026-12-15 · By: claude · Task: T-0418 · Category: security
+- Decision: `snsCertificateFetcher` keys its per-client budget with `certificateBudgetKey`: an IPv4 address as is (`::ffff:`-mapped folded to it), an IPv6 address as its /64 (brackets and zone id ignored; anything else used as given). The key is computed in the module, so every caller of the certificate source gets it; the API's `clientAddress` and the `inbound_email` rate class are unchanged (follow-up T-0421).
+- Why: the T-0417 re-review (N-3, probe D) showed 15 addresses of one /64 exhaust the backstop; one IPv6 subscriber holds at least a /64 (RFC 4291, RFC 6177; RQ-0242 F14).
+- Alternatives: /56 or /48 (rejected: can merge separate customers of an ISP that assigns /64s; express-rate-limit's /56 default noted in RQ-0242 S21); also keying IPv4 by /24 (rejected: AWS and shared NATs post from neighbouring addresses; IPv4 is scarce).
+- ADR: ADR-0139 (amendment 3) · Status: accepted
+
+### DL-1532 — A third of the certificate backstop reserved for URLs asked for by 2+ distinct clients in the minute (T-0418, re-review N-3)
+- Date: 2026-12-15 · By: claude · Task: T-0418 · Category: security
+- Decision: `sharedReservePerMinute` (default `floor(maxNewFetchesPerMinute / 3)`, 10 of 30): a new URL asked for by one budget key alone may use only the rest of the backstop; once a second distinct key asked for it within the minute, the whole backstop. An attempt that passes the client's own check is charged to the client even if the backstop refuses it, and askers are remembered for at most 512 URLs. The two existing T-0416/T-0417 tests of the exact plain backstop (SS-PLAT-384, SS-PLAT-390) now pass `sharedReservePerMinute: 0` so they keep asserting the same exact counts; the defaults are covered by SS-PLAT-393.
+- Why: SNS's real URL arrives from several AWS addresses on its retries; forged made-up names do not repeat, and a forged name repeated after its fetch hits the 60 s failure memory without a request (review N-3 fix b).
+- Alternatives: pre-warm the last good URL at start-up (rejected in DL-1511: needs storage and trusts a URL a forger can name); a fixed reserve of 10 (rejected: with a small configured backstop it would leave nothing for unshared URLs); not charging refused attempts (rejected: unbounded ask records).
+- ADR: ADR-0139 (amendment 3) · Status: accepted
+
+### DL-1533 — Install note for TLS front proxies; ADR-0139 amendment 3 records N-3's narrower residual and N-4 (T-0418)
+- Date: 2026-12-15 · By: claude · Task: T-0418 · Category: security
+- Decision: `Docs/ops/install.md` replaces "otherwise leave `1`" with: a TLS proxy in front of the bundled nginx must append `X-Forwarded-For` and `LF_TRUST_PROXY_HOPS=2` must be set; the SES section explains the per-client certificate budget depends on it (contract test SS-PLAT-394). ADR-0139 gets amendment 3 (appended; rules 4 and 7 read with it, accepted text unchanged). A start-up warning when every request arrives from one private address was not built (optional in the review; a heuristic that would fire on single-user installs).
+- Why: re-review N-4; AGENTS.md directive 6 (supersede, never rewrite accepted text). The security amendment needs the independent security review at the card's review step (DL-0691).
+- Alternatives: none recorded beyond the review's optional warning.
+- ADR: ADR-0139 (amendment 3) · Status: accepted

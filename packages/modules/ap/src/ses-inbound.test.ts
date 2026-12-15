@@ -425,6 +425,8 @@ describe('SS-PLAT-384 certificate fetch failures are cached briefly and new URLs
     const get = snsCertificateFetcher({
       now: () => now,
       maxNewFetchesPerMinute: 3,
+      // The plain backstop; the shared-URL reserve (T-0418) is SS-PLAT-393.
+      sharedReservePerMinute: 0,
       fetchFn: (async (u: string | URL | Request) => {
         fetched.push(String(u));
         return String(u) === SES_TEST_CERT_URL
@@ -523,7 +525,11 @@ describe('SS-PLAT-390 forged certificate names from one client cannot stop real 
 
   it('SS-PLAT-390 a global backstop still caps new URLs across many addresses; a cached certificate always serves [T-0417]', async () => {
     const now = 5_000_000;
-    const { get, fetched } = fetcher(() => now, { maxNewFetchesPerMinute: 30 });
+    // The plain backstop; with the default shared-URL reserve (T-0418) see SS-PLAT-393.
+    const { get, fetched } = fetcher(() => now, {
+      maxNewFetchesPerMinute: 30,
+      sharedReservePerMinute: 0,
+    });
     expect(await reasonOf(get(SES_TEST_CERT_URL, { client: 'sns' }))).toBe('accepted');
     for (let i = 0; i < 40; i++)
       await reasonOf(get(forged(i), { client: `198.51.100.${String(i)}` }));
@@ -688,7 +694,8 @@ describe('SS-PLAT-393 part of the global backstop is reserved for URLs that seve
   it('SS-PLAT-393 unshared new URLs stop at 20 of 30; a URL asked by two clients may use the reserved 10 [T-0418]', async () => {
     const now = 11_000_000;
     const { get, fetched } = fetcher(() => now);
-    for (let i = 0; i < 25; i++) await reasonOf(get(forged(i), { client: `203.0.113.${String(i)}` }));
+    for (let i = 0; i < 25; i++)
+      await reasonOf(get(forged(i), { client: `203.0.113.${String(i)}` }));
     expect(fetched).toHaveLength(20);
     // One client asking twice (or two addresses of one /64) does not make a URL shared.
     await reasonOf(get(forged(900), { client: '2001:db8:aa::1' }));

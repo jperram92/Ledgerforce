@@ -256,6 +256,39 @@ conditioned by DL-1525 is now unconditional (DL-1530). Rule 7 (residual risks) a
   `LF_TRUST_PROXY_HOPS` stays at 1, every caller shares one address and SNS shares the per-client budget with any
   attacker. Such a setup must append the header and set `LF_TRUST_PROXY_HOPS=2` (install note in T-0418).
 
+## Amendment 3 (2026-12-15, T-0418) — certificate budget keyed on the IPv6 /64, shared-URL reserve, front-proxy note
+
+This amendment adds to rules 4 and 7; their accepted text above is unchanged and is read with
+these additions (DL-1531..DL-1533, RQ-0242 F14). It closes the hardening that amendment 2 carded.
+
+- **Rule 4, certificate budget (N-3).** The per-client budget of 2 new certificate URLs per rolling
+  minute is keyed on the client's **IPv4 address** (an `::ffff:`-mapped IPv4 address counts as that
+  IPv4 address) or its **IPv6 /64** (`certificateBudgetKey`), so all addresses of one IPv6
+  subscriber share one budget. Of the global backstop of 30, **10 are reserved** for certificate
+  URLs that at least 2 distinct budget keys asked for within the minute (`sharedReservePerMinute`,
+  default a third of the backstop); URLs asked for by one key alone may use the other 20. Every
+  new-URL attempt that passes the client's own check is charged to that client even when the
+  backstop refuses it, and the askers of at most 512 uncached URLs are remembered (oldest dropped),
+  so memory stays bounded. A cached certificate and a remembered failure still answer before any
+  budget. Effect: forged names from any number of addresses in one /64 cost 2 requests a minute,
+  and when many /64s flood made-up names, SNS's retry from a second address of its own makes the
+  real URL shared and it is fetched from the reserve (SS-PLAT-392, SS-PLAT-393).
+- **Rule 7, residual risks — N-3 restated.** An attacker holding about 20 distinct /64s (a single
+  /56 holds 256) who knows a configured topic ARN and coordinates repeated forged names across
+  them can still spend the reserve while the certificate cache is cold (restart or SNS certificate
+  rotation); if SNS keeps retrying from one address only, it waits for a quiet minute. The email
+  stays in S3 and SNS retries for up to an hour with a custom delivery policy; allowing only SNS's
+  published ranges at the proxy closes it. The `inbound_email` rate class keeps the full-address
+  key (T-0421).
+- **Rule 7, residual risks — N-4 addressed by documentation.** `Docs/ops/install.md` now states
+  that a TLS proxy in front of the bundled nginx must append `X-Forwarded-For` and that
+  `LF_TRUST_PROXY_HOPS` must then be 2, and the SES section says why (SS-PLAT-394). A deployment
+  that ignores it still collapses every caller into one key; that remains an operator
+  misconfiguration.
+- Validation: `packages/modules/ap/src/ses-inbound.test.ts` (SS-PLAT-392, SS-PLAT-393),
+  `infra/test/install-contract.test.ts` (SS-PLAT-394); evidence `.agent/evidence/T-0418/`.
+  Links: T-0418, T-0421, DL-1531..DL-1533, `.agent/evidence/T-0417/security-review-1.md`.
+
 ## Validation
 
 - `packages/modules/ap/src/postmark-inbound.test.ts` — credentials parsing and strength,
