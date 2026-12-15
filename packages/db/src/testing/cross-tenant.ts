@@ -438,6 +438,11 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     fee: () => '0',
     fee_gst: () => '0',
   },
+  // T-0402: a Stripe payout failure record (migration 0108/0109; regex CHECKs on its Stripe ids).
+  'app.stripe_payout_failure': {
+    failure_balance_transaction: () => `txn_${randomBytes(6).toString('hex')}`,
+    failure_code: () => 'account_closed',
+  },
   // T-0041: billing format template records (CHECK-constrained codes; posted needs a series).
   'app.billing_format': {
     code: () => `F_${randomBytes(4).toString('hex').toUpperCase()}`,
@@ -856,6 +861,64 @@ export const PREREQUISITES: Readonly<
       ]),
     );
     row.set('source_id', String(payout['id']));
+  },
+  // A payout failure needs its company's own GP-027 payout record and its own posted
+  // payments_stripe_payout_failure entry dated failed_on whose total is the amount (migration
+  // 0108/0109 insert guard, T-0402): seed a payout of 1.00 of the row's company and turn the
+  // generated entry into that posted failure entry with one 1.00 debit line (seed step, triggers off).
+  'app.stripe_payout_failure': async (admin, row) => {
+    const tenant = row.get('tenant_id') ?? '';
+    const company = row.get('company_id') ?? '';
+    const entry = row.get('entry_id') ?? '';
+    row.set('amount', '1.00');
+    row.set('failed_on', '2026-11-20');
+    const payout = await seedRow(
+      admin,
+      { schema: 'app', table: 'stripe_payout', qualified: 'app.stripe_payout' },
+      tenant,
+      DEFAULT_ROW_OVERRIDES,
+      1,
+      new Map([
+        ['company_id', company],
+        ['entry_id', entry],
+      ]),
+    );
+    row.set('stripe_payout_id', String(payout['stripe_payout_id']));
+    const account = await seedRow(
+      admin,
+      { schema: 'app', table: 'account', qualified: 'app.account' },
+      tenant,
+      DEFAULT_ROW_OVERRIDES,
+      1,
+      new Map([['company_id', company]]),
+    );
+    const set = await seedRow(
+      admin,
+      { schema: 'app', table: 'dimension_set', qualified: 'app.dimension_set' },
+      tenant,
+      DEFAULT_ROW_OVERRIDES,
+      1,
+      new Map([
+        ['company_id', company],
+        ['hash', randomBytes(32).toString('hex')],
+      ]),
+    );
+    await asReplica(admin, async (q) => {
+      await q.query(
+        // eslint-disable-next-line lf/no-direct-ledger-write -- superuser seed of generated test rows (DL-0189), as the generic seedRow does
+        `UPDATE app.journal_entry SET status = 'posted', posted_at = coalesce(posted_at, now()),
+                source_type = 'payments_stripe_payout_failure', entry_date = '2026-11-20'
+          WHERE tenant_id = $1 AND id = $2`,
+        [tenant, entry],
+      );
+      await q.query(
+        // eslint-disable-next-line lf/no-direct-ledger-write -- superuser seed of generated test rows (DL-0189), as the generic seedRow does
+        `INSERT INTO app.journal_line (tenant_id, company_id, entry_id, line_no, account_id, debit,
+                                       credit, txn_currency, txn_amount, fx_rate, dimension_set_id)
+         VALUES ($1, $2, $3, 9002, $4, 1, 0, 'AUD', 1, 1, $5)`,
+        [tenant, company, entry, account['id'], set['id']],
+      );
+    });
   },
   // A rule suggestion names its rule and suggested account (CHECK, migration 0050): seed a rule of
   // the same company and take the rule's account.

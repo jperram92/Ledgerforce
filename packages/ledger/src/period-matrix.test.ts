@@ -86,6 +86,8 @@ const EXPECTED_CLASS: Record<string, string> = {
   'payroll.sgc_assessment': 'ap',
   // Opening balances at conversion (T-0080, GP-037, RQ-0109).
   'ledger.opening_balance': 'journal',
+  // A Stripe payout that failed after paid (T-0402, GP-061, ADR-0142): a payout like GP-027.
+  'payments.stripe.payout_failure': 'payout',
 };
 
 const SETTINGS: readonly PayoutUnderArLock[] = ['override', 'allow'];

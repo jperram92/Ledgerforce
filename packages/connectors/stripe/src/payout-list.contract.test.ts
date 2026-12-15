@@ -6,7 +6,12 @@
  * is read with its `created` time and `source`.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { MAX_PAYOUT_LIST_PAGES, StripeApiError, StripeClient, StripeConfigError } from './client.ts';
+import {
+  MAX_PAYOUT_LIST_PAGES,
+  StripeApiError,
+  StripeClient,
+  StripeConfigError,
+} from './client.ts';
 import {
   loadCassette,
   PAYOUT_FAILURE_SWEEP_FIXTURE,
@@ -51,7 +56,7 @@ describe('SS-PLAT-406: List Payouts is paged, bounded and read-only [T-0402]', (
       .listPayouts({ status: 'paid', arrivalFrom: NOV_05 })
       .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(StripeApiError);
-    expect(err).toMatchObject({ code: 'too_many_payouts' });
+    expect(err).toMatchObject({ stripeCode: 'too_many_payouts' });
     expect(stub.received.slice(before).map((r) => r.matched)).toEqual([
       'list-loop-1',
       ...Array.from({ length: 9 }, () => 'list-loop-n'),
@@ -59,9 +64,9 @@ describe('SS-PLAT-406: List Payouts is paged, bounded and read-only [T-0402]', (
   });
 
   it('SS-PLAT-406 a malformed payout in the list is refused; a bad status or start is refused before any request', async () => {
-    await expect(client.listPayouts({ status: 'failed', arrivalFrom: NOV_05 })).rejects.toMatchObject(
-      { code: 'malformed_response' },
-    );
+    await expect(
+      client.listPayouts({ status: 'failed', arrivalFrom: NOV_05 }),
+    ).rejects.toMatchObject({ stripeCode: 'malformed_response' });
     const before = stub.received.length;
     await expect(
       client.listPayouts({ status: 'pending' as 'paid', arrivalFrom: NOV_05 }),

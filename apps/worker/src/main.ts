@@ -13,7 +13,7 @@ import { writeFileSync } from 'node:fs';
 import { allowPrivateMailHostsFromEnv, mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
 import { createDb, databaseUrlFromEnv } from '@ledgerforce/db';
 import { reminderEmailHandler, SmtpSender } from '@ledgerforce/email';
-import { StripeClient } from '@ledgerforce/connector-stripe';
+import { StripeClient, stripePayoutOwnerFromEnv } from '@ledgerforce/connector-stripe';
 import { enqueue, HandlerRegistry, ledgerOutbox, runtimeBossOptions } from '@ledgerforce/outbox';
 import { kmsFromEnv } from '@ledgerforce/shared/crypto';
 import { sql } from 'kysely';
@@ -25,6 +25,7 @@ import { invoiceHandlersFromEnv } from './invoice-pdf-job.ts';
 import { startOutboxWorker } from './outbox-worker.ts';
 import { checkPgBossPins } from './pgboss-pins.ts';
 import { startSecurityNoticeWorker } from './security-notices.ts';
+import { startStripePayoutSweepWorker } from './stripe-payout-sweep.ts';
 import { startStripeRefundSweepWorker, stripeRefundHandlers } from './stripe-refund-sweep.ts';
 import { startSyncIssueWorker } from './sync-issue-worker.ts';
 
@@ -150,6 +151,27 @@ else console.warn('LF_KMS_PROVIDER not set: bills mailboxes are not polled');
 // looks and reports; it records nothing and creates nothing at Stripe.
 if (stripeClient) {
   await startStripeRefundSweepWorker({ boss, db, client: stripeClient, outbox: documentOutbox });
+}
+// The nightly Stripe payout catch-up sweep (T-0402, ADR-0142): lists the payout owner's paid and
+// failed payouts of the last 30 days (GET only) and posts what the webhook missed (GP-027, GP-061)
+// through the webhook's own lock and dedupe. Needs the Stripe key and the payout owner (DL-1486).
+const payoutOwner = stripePayoutOwnerFromEnv(process.env);
+if (stripeClient && payoutOwner) {
+  await startStripePayoutSweepWorker({
+    boss,
+    db,
+    deps: {
+      client: stripeClient,
+      mode: stripeClient.mode,
+      owner: payoutOwner,
+      posting: { outbox: ledgerOutbox(boss) },
+      log: (line) => console.log(JSON.stringify(line)),
+    },
+  });
+} else {
+  console.warn(
+    'LF_STRIPE_SECRET_KEY or LF_STRIPE_PAYOUT_TENANT_ID / LF_STRIPE_PAYOUT_COMPANY_ID not set: Stripe payouts are not swept nightly',
+  );
 }
 // Dead-lettered deliveries become Sync issues (design §5.6 rule 2, T-0071).
 await startSyncIssueWorker({ boss, db });

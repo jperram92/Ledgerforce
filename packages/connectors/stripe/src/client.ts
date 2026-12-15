@@ -189,6 +189,20 @@ const MAX_PAYOUT_TXN_PAGES = 100;
 
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v);
 
+/** List Payouts pages read per status before giving up (100 a page; T-0402, RQ-0248 Q1). */
+export const MAX_PAYOUT_LIST_PAGES = 10;
+
+/** A List Payouts item (RQ-0248 S1/S2): the raw object, checked by the payout path itself. */
+export type ListedPayout = Readonly<Record<string, unknown>> & { readonly id: string };
+
+/** A retrieved balance transaction with its creation time and source (T-0402, RQ-0248 S4). */
+export interface RetrievedBalanceTransaction extends StripeBalanceTransaction {
+  /** Seconds since the Unix epoch. */
+  readonly created: number;
+  /** The Stripe object it relates to (a payout id for `payout_failure`), or null. */
+  readonly source: string | null;
+}
+
 /** A fee_details item, or null when it is not one. */
 function feeDetailOf(raw: unknown): StripeFeeDetail | null {
   if (typeof raw !== 'object' || raw === null) return null;
@@ -541,11 +555,95 @@ export class StripeClient {
     );
   }
 
+  /**
+   * T-0402 (RQ-0248 Q1): payouts with `status` expected to arrive on or after `arrivalFrom`
+   * (seconds): `GET /v1/payouts?status=…&arrival_date[gte]=…&limit=100`, following
+   * `starting_after` while `has_more`. Read-only. Each item must be a Payout with a `po_` id (the
+   * payout path checks the rest); more than MAX_PAYOUT_LIST_PAGES pages is refused, so a sweep is
+   * never run on a partial list.
+   */
+  async listPayouts(p: {
+    readonly status: 'paid' | 'failed';
+    readonly arrivalFrom: number;
+  }): Promise<ListedPayout[]> {
+    if (p.status !== 'paid' && p.status !== 'failed') {
+      throw new StripeConfigError('payouts are listed by status paid or failed');
+    }
+    if (!Number.isSafeInteger(p.arrivalFrom) || p.arrivalFrom < 0) {
+      throw new StripeConfigError('the arrival window start is whole seconds since the epoch');
+    }
+    const found: ListedPayout[] = [];
+    let after: string | undefined;
+    for (let page = 0; page < MAX_PAYOUT_LIST_PAGES; page++) {
+      const { status, body } = await this.#get('/v1/payouts', {
+        status: p.status,
+        arrival_date: { gte: String(p.arrivalFrom) },
+        limit: '100',
+        ...(after ? { starting_after: after } : {}),
+      });
+      const data = body['data'];
+      const more = body['has_more'];
+      if (body['object'] !== 'list' || !Array.isArray(data) || typeof more !== 'boolean') {
+        throw new StripeApiError(status, 'malformed_response', 'not a list of payouts');
+      }
+      let last: string | undefined;
+      for (const raw of data as unknown[]) {
+        const o = raw as Record<string, unknown> | null;
+        const id = typeof o === 'object' && o !== null ? o['id'] : undefined;
+        if (
+          typeof o !== 'object' ||
+          o === null ||
+          Array.isArray(o) ||
+          o['object'] !== 'payout' ||
+          typeof id !== 'string' ||
+          !/^po_[A-Za-z0-9]{8,64}$/.test(id)
+        ) {
+          throw new StripeApiError(status, 'malformed_response', 'not a Payout');
+        }
+        found.push({ ...o, id });
+        last = id;
+      }
+      if (!more) return found;
+      if (!last) throw new StripeApiError(status, 'malformed_response', 'an empty page with more');
+      after = last;
+    }
+    throw new StripeApiError(
+      null,
+      'too_many_payouts',
+      `more than ${String(MAX_PAYOUT_LIST_PAGES * 100)} ${p.status} payouts since ${String(p.arrivalFrom)}; check Stripe by hand`,
+    );
+  }
+
+  /**
+   * T-0402 (RQ-0248 Q5): one balance transaction, `GET /v1/balance_transactions/<id>` (read-only),
+   * with its `created` time and `source`; refused as malformed unless it has the documented shape.
+   */
+  async retrieveBalanceTransaction(id: string): Promise<RetrievedBalanceTransaction> {
+    if (!/^txn_[A-Za-z0-9]{1,250}$/.test(id)) {
+      throw new StripeConfigError('not a balance transaction id');
+    }
+    const { status, body } = await this.#get(`/v1/balance_transactions/${id}`, {});
+    const t = balanceTransactionOf(body);
+    const created = body['created'];
+    const source = body['source'] ?? null;
+    if (
+      !t ||
+      t.id !== id ||
+      !isInt(created) ||
+      created <= 0 ||
+      (source !== null && typeof source !== 'string')
+    ) {
+      throw new StripeApiError(status, 'malformed_response', 'not a balance transaction');
+    }
+    return { ...t, created, source };
+  }
+
   async #get(
     path: string,
     params: FormObject,
   ): Promise<{ status: number; body: Record<string, unknown> }> {
-    return this.#send(`${path}?${formEncode(params)}`, {
+    const query = formEncode(params);
+    return this.#send(query === '' ? path : `${path}?${query}`, {
       method: 'GET',
       headers: {
         authorization: `Bearer ${this.#key}`,

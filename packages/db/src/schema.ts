@@ -931,6 +931,20 @@ export interface StripePayoutTable {
   created_at: Timestamp;
 }
 
+/** Migration 0108 (reserved 0109; T-0402, ADR-0142): a payout that failed after paid and its GP-061 entry; insert-only. */
+export interface StripePayoutFailureTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  stripe_payout_id: string;
+  failure_balance_transaction: string;
+  failure_code: string | null;
+  failed_on: ColumnType<Date, string, never>;
+  amount: string;
+  entry_id: string;
+  received_at: Timestamp;
+}
+
 /** Migration 0051 (T-0074, ADR-0049): Stripe events acted on, stored once; insert-only. */
 export interface StripeWebhookEventTable {
   id: Generated<string>;
@@ -1846,6 +1860,7 @@ export interface Database {
   'app.stripe_payment_link': StripePaymentLinkTable;
   'app.stripe_settings': StripeSettingsTable;
   'app.stripe_payout': StripePayoutTable;
+  'app.stripe_payout_failure': StripePayoutFailureTable;
   'app.stripe_webhook_event': StripeWebhookEventTable;
   'app.stripe_refund': StripeRefundTable;
   'app.stripe_refund_failure': StripeRefundFailureTable;

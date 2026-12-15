@@ -9,6 +9,8 @@
  * - the `ap.inbox.fanout` consumer (every 5 minutes), one `ap.inbox.poll` job per active tenant.
  * - the nightly `stripe.refunds.sweep.fanout` consumer, one `stripe.refunds.sweep` job per active
  *   tenant (T-0208, ADR-0103); the worker runs it only when Stripe is configured.
+ * - the nightly `stripe.payouts.sweep` schedule (T-0402, ADR-0142): one job, run by the worker only
+ *   when the Stripe key and the payout owner are configured.
  * Tenant data is never read here; the worker does that per tenant, as lf_app.
  *
  * Health: every 10 s it runs `SELECT 1` and touches LF_SCHEDULER_HEARTBEAT_FILE
@@ -23,6 +25,7 @@ import { beat, heartbeatPool } from '../heartbeat.ts';
 import { checkPgBossPins } from '../pgboss-pins.ts';
 import { installInboxPollSchedule, startInboxFanOutWorker } from '../inbox-poll-jobs.ts';
 import { startMaintenance } from '../queue-admin.ts';
+import { installStripePayoutSweepSchedule } from '../stripe-payout-sweep.ts';
 import {
   installStripeRefundSweepSchedule,
   startStripeRefundSweepFanOutWorker,
@@ -56,6 +59,8 @@ await startInboxFanOutWorker(owner, url);
 // The nightly sweep for Stripe refunds no document records (T-0208, ADR-0103).
 await installStripeRefundSweepSchedule(owner);
 await startStripeRefundSweepFanOutWorker(owner, url);
+// The nightly Stripe payout catch-up sweep (T-0402, ADR-0142): one job, no fan-out.
+await installStripePayoutSweepSchedule(owner);
 
 const pool = heartbeatPool(url);
 await beat(pool, heartbeat);
