@@ -1800,3 +1800,27 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-401 — Inbound email limits key IPv6 clients on the /64
 - Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0421 (DL-1554)
 - **Given** the rate-limit middleware with every class at 1 a minute and the inbound reader · **When** two addresses of one /64 post to the inbound routes, and two addresses of another /64 to sign-in, a write and the Stripe webhook · **Then** the second inbound request is refused (429; 503 for a second upload in flight), the other /64 and IPv4 addresses are not, and each address of the second /64 keeps its own sign-in, write and webhook bucket
+
+| SS-PLAT-406 | The nightly payout sweep lists paid payouts of the last 30 days (List Payouts, GET only, at most 10 pages per status) and posts exactly GP-027 for one the webhook missed, through the webhook's own lock and dedupe; a second run and the later webhook post nothing; a list of more than 10 pages is refused (ADR-0142, DL-1566) | UC-03 | MVP | db-integration (contract) + unit (contract) | no | packages/connectors/stripe/src/stripe-payout-sweep.contract.db.test.ts; packages/connectors/stripe/src/payout-list.contract.test.ts | T-0402 | in progress | — | pending (T-0402 branch) |
+
+### SS-PLAT-406 — Missed paid payouts are caught up by the nightly sweep
+- Phase: MVP · Layer: **db-integration** contract, **unit** contract · Screenshot evidence: no · Task(s): T-0402 (DL-1566)
+- **Given** a paid automatic payout whose webhook never arrived and one already posted by the webhook · **When** the sweep runs twice · **Then** the missed one is posted once as GP-027 (audit `stripe.payout_posted`), the other is a duplicate, no POST reaches Stripe, and a later `payout.paid` for the missed payout answers `payout_duplicate`
+
+| SS-PLAT-407 | A signed `payout.failed` for a posted payout posts exactly GP-061 (Dr Stripe clearing / Cr payout bank, the payout amount) dated the UTC date of its `payout_failure` balance transaction, records the failure once and leaves the GP-027 entry posted; a redelivery and the sweep post nothing; a failure balance transaction that is not a clean `payout_failure` is refused (ADR-0142, DL-1567, DL-1569) | UC-03 | MVP | db-integration (contract) + golden | no | packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts; packages/ledger/src/golden/golden-postings.golden.test.ts | T-0402 | in progress | — | pending (T-0402 branch) |
+
+### SS-PLAT-407 — A payout that fails after paid undoes its transfer once
+- Phase: MVP · Layer: **db-integration** contract, golden · Screenshot evidence: no · Task(s): T-0402 (DL-1567, DL-1569)
+- **Given** the GP-027 payout of 1,351.32 posted on 2026-11-17 · **When** Stripe reports it failed on 2026-11-20 · **Then** one GP-061 entry Dr clearing 1,351.32 / Cr bank 1,351.32 dated 2026-11-20, one `app.stripe_payout_failure` row, audit `stripe.payout_failed`; the bank balance of the pair is 0.00 and the fees stay expensed
+
+| SS-PLAT-408 | A failed automatic payout that was never posted posts GP-027 and then GP-061 in one transaction (fees expensed, bank nets to 0.00); with reconciliation not completed it is ignored and posted later by the sweep; the later payout that re-pays the returned funds (`payout_failure` transaction) brings Stripe clearing to 0.00 (DL-1568) | UC-03 | MVP | db-integration (contract) | no | packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts | T-0402 | in progress | — | pending (T-0402 branch) |
+
+### SS-PLAT-408 — A payout that failed before it was posted still expenses its fees
+- Phase: MVP · Layer: **db-integration** contract · Screenshot evidence: no · Task(s): T-0402 (DL-1568)
+- **Given** a failed payout with no GP-027 entry · **When** its `payout.failed` arrives · **Then** GP-027 and GP-061 post once; **and when** the next payout carries its `payout_failure` transaction · **Then** clearing returns to its value before the charges were paid out
+
+| SS-PLAT-409 | app.stripe_payout_failure has RLS ENABLED and FORCED, is covered by the cross-tenant suite, is insert-only for lf_app and its guard refuses an entry that is not the company's own posted payments_stripe_payout_failure entry or a payout without a GP-027 record; the worker job runs the sweep only when the Stripe key and payout owner are configured, and the scheduler installs its nightly schedule idempotently (migration 0109, ADR-0142, DL-1570) | UC-03 | MVP | db-integration | no | packages/db/src/stripe-payout-failure.db.test.ts; apps/worker/src/stripe-payout-sweep.db.test.ts | T-0402 | in progress | — | pending (T-0402 branch) |
+
+### SS-PLAT-409 — The payout failure record is guarded and the sweep is scheduled
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0402 (DL-1570)
+- **Given** migration 0109 · **When** lf_app inserts a failure row for a foreign or non-failure entry, updates or deletes one, or reads another tenant's · **Then** refused (23514 / 42501) or invisible; **and when** the scheduler starts twice · **Then** one nightly schedule for `stripe.payouts.sweep`
