@@ -1758,3 +1758,15 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-394 — Front-proxy install note for client addresses
 - Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0418 (DL-1533)
 - **Given** `Docs/ops/install.md` · **When** the contract test reads the rate-limit note and the SES section · **Then** both require `X-Forwarded-For` from the TLS proxy and `LF_TRUST_PROXY_HOPS=2`
+
+| SS-PLAT-399 | Any number of distinct clients asking for one uncached certificate URL keep that URL's asker state at 4, the URL and client maps at their caps (512, 1,024), and the cost of an ask flat (the last 2,000 asks of 40,000 cost under 4x the first 2,000) (ADR-0139 amendment 4, DL-1549) | UC-05 | MVP | unit | no | packages/modules/ap/src/ses-inbound.test.ts | T-0422 | green (local; verify.sh and review pending) | [.agent/evidence/T-0422/manifest.json](../../.agent/evidence/T-0422/manifest.json) | pending (T-0422 branch) |
+
+### SS-PLAT-399 — Asker state per certificate URL is capped and cheap
+- Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0422 (DL-1549)
+- **Given** a certificate budget with the backstop full · **When** 20,000–40,000 distinct /64s each ask for one hot uncached URL · **Then** at most 4 askers are kept for it, both maps stay at their caps and late asks cost about the same as early ones
+
+| SS-PLAT-400 | The bounded asker state still expires: two clients asking for one URL 61 s apart do not make it shared, two within 60 s do; entries untouched for a minute are dropped from the front of the maps on the next ask (ADR-0139 amendment 4, DL-1549) | UC-05 | MVP | unit | no | packages/modules/ap/src/ses-inbound.test.ts | T-0422 | green (local; verify.sh and review pending) | [.agent/evidence/T-0422/manifest.json](../../.agent/evidence/T-0422/manifest.json) | pending (T-0422 branch) |
+
+### SS-PLAT-400 — Bounded asker state keeps the one-minute window
+- Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0422 (DL-1549)
+- **Given** a certificate budget with a backstop of 2 and a reserve of 1 · **When** client A asks for a URL, B asks 61 s later and C 1 s after B; and 300 URLs go quiet for a minute · **Then** B is refused (not shared), C is allowed (shared), and the quiet entries are dropped

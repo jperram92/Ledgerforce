@@ -1,0 +1,348 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0422",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-86",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "26 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 images › SS-PLAT-86 every base image is pinned by tag and digest | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 images › SS-PLAT-86 every runtime target runs as a non-root user | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 images › SS-PLAT-86 no image bakes a secret (no ENV/ARG secret, no secrets folder copied) | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-86 has exactly the design §7.2 services plus the one-shot setup, the scheduler (ADR-0062) and the nightly backup (ADR-0101) | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › every service compose would build has an image the smoke script makes (up --no-build) | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › T-0147 the scheduler is the worker image running the owner-only scheduler CLI (ADR-0062 option 1) | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-86 images are pinned; app services build the shared Dockerfile targets | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-86 secrets are files in the ignored secrets folder, never values in the file | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-86 each secret reaches only the services that need it | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-371 the bills-inbox provider keys reach the api as optional file secrets; the inbound domain and provider settings reach the api only, empty by default [T-0356] | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-371 with nothing enabled the placeholder is a tracked empty file, so compose starts as before (no missing secret file) [T-0356] | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-371 init-secrets.sh does not invent provider keys [T-0356] | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-371 the env example and the runbook show how to enable each provider [T-0356] | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › T-0142 AC-5 the api trusts exactly the nginx hop for the client address, overridable by the operator (ADR-0054) | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-394 the runbook tells a TLS front proxy to append X-Forwarded-For with hops 2, and says why for SES [T-0418] | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-308 the bills-inbox upload limits reach the api only, unset by default, with their defaults commented and in the runbook [T-0235] | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-86 the runtime connects as lf_app; only setup and the scheduler hold the migrator password | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-86 only the web origin is published, on loopback by default; the database and IdP are not | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-86 start order: setup waits for a healthy database and IdP; api and worker wait for setup | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-86 every service drops privileges it does not need | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-86 the old compose path includes the new file instead of being deleted | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 Keycloak realm › SS-PLAT-86 no self-registration, no e-mail reset, brute-force protection, strong password policy | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 Keycloak realm › SS-PLAT-86 the client: confidential, code flow + PKCE S256 only, secret from the environment | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 Keycloak realm › SS-PLAT-86 the ACR mapping names the MFA level the API accepts (ADR-0025, HANDOVER Q13) | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 generated secrets stay out of git › SS-PLAT-86 the secrets folder and the install env file are ignored; examples only are tracked | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 generated secrets stay out of git › SS-PLAT-86 init-secrets.sh writes distinct random secrets (and the backup keyring) once and never overwrites",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-371",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "4 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-371 the bills-inbox provider keys reach the api as optional file secrets; the inbound domain and provider settings reach the api only, empty by default [T-0356] | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-371 with nothing enabled the placeholder is a tracked empty file, so compose starts as before (no missing secret file) [T-0356] | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-371 init-secrets.sh does not invent provider keys [T-0356] | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-371 the env example and the runbook show how to enable each provider [T-0356]",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-394",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "1 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-394 the runbook tells a TLS front proxy to append X-Forwarded-For with hops 2, and says why for SES [T-0418]",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-308",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "1 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-308 the bills-inbox upload limits reach the api only, unset by default, with their defaults commented and in the runbook [T-0235]",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-174",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "3 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-174 nightly encrypted backup service and runbook (T-0143 AC-4, ADR-0101) › SS-PLAT-174 the backup image is the node runtime plus the PostgreSQL 17 client, non-root, with a /backups folder it owns | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-174 nightly encrypted backup service and runbook (T-0143 AC-4, ADR-0101) › SS-PLAT-174 compose runs the backup nightly with a retention setting, a dedicated keyring and its own volume | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-174 nightly encrypted backup service and runbook (T-0143 AC-4, ADR-0101) › SS-PLAT-174 the runbook covers backup, off-host key custody, the restore drill and its failure codes",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-195",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "3 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-195 the backup connects as lf_backup, only from its own network (T-0227, ADR-0106) › SS-PLAT-195 the backup service holds lf_backup_password and never the superuser password | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-195 the backup connects as lf_backup, only from its own network (T-0227, ADR-0106) › SS-PLAT-195 an internal backup network joined only by postgres and backup; postgres allows lf_backup from its subnet only | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-195 the backup connects as lf_backup, only from its own network (T-0227, ADR-0106) › SS-PLAT-195 the init script that creates lf_backup and its pg_hba block is mounted, and the runbook gives the upgrade step",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-201",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "3 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-201 lf_backup may log in only from the backup container address (T-0244, ADR-0109) › SS-PLAT-201 the backup container has a static address and postgres allows lf_backup from that /32 only | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-201 lf_backup may log in only from the backup container address (T-0244, ADR-0109) › SS-PLAT-201 the default address is a host address inside the default subnet, not the gateway | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-201 lf_backup may log in only from the backup container address (T-0244, ADR-0109) › SS-PLAT-201 the env example and the runbook document LF_BACKUP_ADDRESS and the /32 rule",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-200",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "1 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-200 the runbook names the backup start-up errors (T-0244, ADR-0109) › SS-PLAT-200 every named start-up error is explained in the runbook",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-376",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "5 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1) › SS-PLAT-376 the worker stage is node-runtime plus its CMD only: no apk, no Chromium, no root step, no build-time render | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1) › SS-PLAT-376 DL-1240 holds for the worker by inheritance: node-runtime still fails the build on apk or the OS OpenSSL | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1) › SS-PLAT-376 no image carries Chromium; no privilege is added to worker or scheduler | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1) › SS-PLAT-376 the install smoke no longer renders a PDF inside the worker | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1) › SS-PLAT-377 the worker registers documents.invoice_pdf only through the renderer-configured factory, before email",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-377",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "1 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1) › SS-PLAT-377 the worker registers documents.invoice_pdf only through the renderer-configured factory, before email",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-379",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "3 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-379/380 renderer hardening in the install (T-0408, security review L-1/L-2) › SS-PLAT-379 main.ts creates no renderer and registers no invoice email of its own: both come from the gated factory | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-379/380 renderer hardening in the install (T-0408, security review L-1/L-2) › SS-PLAT-380 every app container mounts /tmp noexec, nosuid, nodev (HOME=/tmp holds no runnable browser) | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-379/380 renderer hardening in the install (T-0408, security review L-1/L-2) › SS-PLAT-380 node-runtime pins PLAYWRIGHT_BROWSERS_PATH to a root-owned path outside HOME and /tmp",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-380",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "2 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-379/380 renderer hardening in the install (T-0408, security review L-1/L-2) › SS-PLAT-380 every app container mounts /tmp noexec, nosuid, nodev (HOME=/tmp holds no runnable browser) | /home/user/Ledgerforce/.claude/worktrees/agent-a8b24fd35866853b1/infra/test/install-contract.test.ts › SS-PLAT-379/380 renderer hardening in the install (T-0408, security review L-1/L-2) › SS-PLAT-380 node-runtime pins PLAYWRIGHT_BROWSERS_PATH to a root-owned path outside HOME and /tmp",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-383",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "3 test(s): packages/modules/ap/src/aws-sigv4.test.ts › SS-PLAT-383 the S3 object is reserved against the shared byte budget [T-0416] › SS-PLAT-383 a declared Content-Length is reserved before the body is read [T-0416] | packages/modules/ap/src/aws-sigv4.test.ts › SS-PLAT-383 the S3 object is reserved against the shared byte budget [T-0416] › SS-PLAT-383 no room in the budget is 503 inbound_busy and the body is not read [T-0416] | packages/modules/ap/src/aws-sigv4.test.ts › SS-PLAT-383 the S3 object is reserved against the shared byte budget [T-0416] › SS-PLAT-383 without a Content-Length each chunk is reserved at twice its size (the final copy) [T-0416]",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-384",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "5 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 a minimum SignatureVersion refuses SHA-1 notifications before any fetch [T-0416] › SS-PLAT-384 with minimum 2 a version 1 message is bad_signature and nothing is fetched; version 2 verifies [T-0416] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 a minimum SignatureVersion refuses SHA-1 notifications before any fetch [T-0416] › SS-PLAT-384 the default (and minimum 1) still accepts version 1 [T-0416] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 certificate fetch failures are cached briefly and new URLs are rate-limited [T-0416] › SS-PLAT-384 a failed URL is not fetched again within the negative-cache period, then is retried [T-0416] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 certificate fetch failures are cached briefly and new URLs are rate-limited [T-0416] › SS-PLAT-384 a junk certificate is remembered as bad_signature too [T-0416] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-384 certificate fetch failures are cached briefly and new URLs are rate-limited [T-0416] › SS-PLAT-384 at most N distinct uncached URLs are fetched per minute; cached hits are not counted [T-0416]",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-385",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "1 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-385 the S3 prefix matches on a / boundary [T-0416] › SS-PLAT-385 prefix \"inbound\" accepts inbound/… but not inbound-other/… or inboundX [T-0416]",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-390",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "3 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-390 forged certificate names from one client cannot stop real SES deliveries [T-0417] › SS-PLAT-390 after 50 forged names from one address, the real certificate URL from SNS still verifies (cold cache) [T-0417] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-390 forged certificate names from one client cannot stop real SES deliveries [T-0417] › SS-PLAT-390 a client gets 2 new URLs per minute; after the minute it gets 2 more [T-0417] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-390 forged certificate names from one client cannot stop real SES deliveries [T-0417] › SS-PLAT-390 a global backstop still caps new URLs across many addresses; a cached certificate always serves [T-0417]",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-391",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "2 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-391 only definite certificate failures are remembered for 60 s; transient ones for at most 5 s [T-0417] › SS-PLAT-391 a 5xx, a timeout-like network error or a non-certificate status other than 403/404 is retried after 5 s [T-0417] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-391 only definite certificate failures are remembered for 60 s; transient ones for at most 5 s [T-0417] › SS-PLAT-391 403 and 404 are definite: remembered for 60 s like a body that is not a certificate [T-0417]",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-392",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "3 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-392 addresses in one IPv6 /64 share one certificate budget [T-0418] › SS-PLAT-392 15 addresses in one /64 sending forged names no longer block the real certificate URL (cold cache) [T-0418] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-392 addresses in one IPv6 /64 share one certificate budget [T-0418] › SS-PLAT-392 spellings of one /64 share a key; IPv4 stays per address and ::ffff: maps to it [T-0418] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-392 addresses in one IPv6 /64 share one certificate budget [T-0418] › SS-PLAT-392 two IPv4 addresses in one /24 each keep their own budget of 2 [T-0418]",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-393",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "2 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-393 part of the global backstop is reserved for URLs that several clients request [T-0418] › SS-PLAT-393 15 distinct /64s flooding forged names: the real URL still verifies on SNS retry from another address [T-0418] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-393 part of the global backstop is reserved for URLs that several clients request [T-0418] › SS-PLAT-393 unshared new URLs stop at 20 of 30; a URL asked by two clients may use the reserved 10 [T-0418]",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-399",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "2 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-399 many clients asking for one uncached URL keep the per-URL state at a cap [T-0422] › SS-PLAT-399 20,000 distinct /64s asking for one hot URL: state per URL at most 4, maps capped [T-0422] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-399 many clients asking for one uncached URL keep the per-URL state at a cap [T-0422] › SS-PLAT-399 the cost of an ask does not grow with the number of clients that asked before [T-0422]",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-400",
+      "file": ".agent/evidence/T-0422/20261215-045023-tests-unit.json",
+      "test": "2 test(s): packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-400 bounded asker state still expires after a minute; quiet entries are dropped first [T-0422] › SS-PLAT-400 two clients 61 s apart do not make a URL shared; within 60 s they do [T-0422] | packages/modules/ap/src/ses-inbound.test.ts › SS-PLAT-400 bounded asker state still expires after a minute; quiet entries are dropped first [T-0422] › SS-PLAT-400 entries untouched for a minute are dropped from the front on the next ask [T-0422]",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:23.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-167",
+      "file": ".agent/evidence/T-0422/20261215-045057-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-167 a signed Mailgun forward() delivers one inbox item; a redelivery adds nothing › SS-PLAT-167 the recorded supplier email lands in the addressed company with its PDF; the token is recorded | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-167 a signed Mailgun forward() delivers one inbox item; a redelivery adds nothing › SS-PLAT-167 a redelivery of the same message with a fresh token answers duplicate and adds no item",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:57.148Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-168",
+      "file": ".agent/evidence/T-0422/20261215-045057-tests-api-db.json",
+      "test": "8 test(s): apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 no signature, a forged signature or a wrong key answers 401 | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 a correctly signed but stale or future timestamp (outside ±300 s) answers 401 | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 a reused token answers 406 unless it carries the same message and recipient (a genuine retry is a duplicate, r11 F2) | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 the signature is checked before the message: an invalid message with a bad signature is 401, with a good one 406 | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 a store() route (attachments field) or a forward without body-mime answers 406 | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 malformed forms answer 400; a JSON or urlencoded body answers 415 | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 a body over 26 MiB answers 413, by Content-Length and by count when streamed | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-168 unauthenticated, stale, replayed, misshaped or oversize requests are refused before parsing or storage › SS-PLAT-168 without a signing key and inbound domain the route answers 503 and stores nothing",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:57.148Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-169",
+      "file": ".agent/evidence/T-0422/20261215-045057-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-169 the recipient token picks the company; unknown recipients learn nothing › SS-PLAT-169 each signed delivery lands only in the company and tenant its token belongs to | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-169 the recipient token picks the company; unknown recipients learn nothing › SS-PLAT-169 unknown, superseded, foreign-domain, listed or malformed recipients all answer the same 406 | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-169 the recipient token picks the company; unknown recipients learn nothing › SS-PLAT-169 answers never contain the signing key, tokens, tenant or company ids | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-169 the recipient token picks the company; unknown recipients learn nothing › SS-PLAT-169 the route counts against its own inbound_email rate-limit class, lower than /webhooks/* (429 once spent, r11 F1)",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:57.148Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-177",
+      "file": ".agent/evidence/T-0422/20261215-045057-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-177 the unauthenticated upload path is bounded: in-flight cap, byte budget, timeout, connection closed on refusal (r11 F1, F4) › SS-PLAT-177 a second upload while one is in flight answers 503 with Retry-After without being read; the first still lands | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-177 the unauthenticated upload path is bounded: in-flight cap, byte budget, timeout, connection closed on refusal (r11 F1, F4) › SS-PLAT-177 a declared length over the remaining byte budget answers 503 before reading | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-177 the unauthenticated upload path is bounded: in-flight cap, byte budget, timeout, connection closed on refusal (r11 F1, F4) › SS-PLAT-177 a body not sent within the timeout answers 408 and frees the slot | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-177 the unauthenticated upload path is bounded: in-flight cap, byte budget, timeout, connection closed on refusal (r11 F1, F4) › SS-PLAT-177 every refusal closes the connection (415, 413, 401, 406, 400)",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:57.148Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-178",
+      "file": ".agent/evidence/T-0422/20261215-045057-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-178 a Mailgun token is consumed right after the signature check, bound to the message and recipient (r11 F2) › SS-PLAT-178 after a refused message (406) the same token with another message answers replayed | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-178 a Mailgun token is consumed right after the signature check, bound to the message and recipient (r11 F2) › SS-PLAT-178 after an unknown recipient (406) the same token to a valid recipient answers replayed | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-178 a Mailgun token is consumed right after the signature check, bound to the message and recipient (r11 F2) › SS-PLAT-178 after a server failure (500, logged without message content) the identical retry lands | apps/api/src/ap/bills-inbound-webhook.db.test.ts › SS-PLAT-178 a Mailgun token is consumed right after the signature check, bound to the message and recipient (r11 F2) › SS-PLAT-178 two identical deliveries racing: one created, one duplicate; two different ones racing: one created, one replayed",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:57.148Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-368",
+      "file": ".agent/evidence/T-0422/20261215-045057-tests-api-db.json",
+      "test": "10 test(s): apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 a Postmark inbound POST with the right Basic credentials delivers one inbox item; the same MessageID adds nothing › SS-PLAT-368 the recorded supplier email lands in the company of OriginalRecipient with its PDF; the receipt is recorded | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 a Postmark inbound POST with the right Basic credentials delivers one inbox item; the same MessageID adds nothing › SS-PLAT-368 a Postmark retry (same MessageID) answers duplicate and stores nothing | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 a Postmark inbound POST with the right Basic credentials delivers one inbox item; the same MessageID adds nothing › SS-PLAT-368 the old credential of a roll still delivers; header To is ignored for routing | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 a Postmark inbound POST with the right Basic credentials delivers one inbox item; the same MessageID adds nothing › SS-PLAT-368 another tenant routes by its own address only | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 refusals come before parsing or storage; terminal ones answer 403 without tenant detail › SS-PLAT-368 missing or wrong credentials: 401 before the JSON is read (a non-JSON body is not even parsed) | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 refusals come before parsing or storage; terminal ones answer 403 without tenant detail › SS-PLAT-368 a source outside the allow-list: 403 forbidden_source, even with the right credentials | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 refusals come before parsing or storage; terminal ones answer 403 without tenant detail › SS-PLAT-368 a non-JSON media type is 415; malformed JSON 400; no RawEmail 403 misconfigured_route | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 refusals come before parsing or storage; terminal ones answer 403 without tenant detail › SS-PLAT-368 unknown, superseded, foreign-domain or malformed recipients answer the same 403 unknown_recipient | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 configuration and shared bounds › SS-PLAT-368 unconfigured: 503 and nothing read | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-368 configuration and shared bounds › SS-PLAT-368 the inbound_email rate class applies (429 after the class limit)",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:57.148Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-382",
+      "file": ".agent/evidence/T-0422/20261215-045057-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-382 an unauthenticated Postmark upload is refused from its headers, before any body byte [T-0416] › SS-PLAT-382 no or wrong credentials with a 20 MiB Content-Length and no body: 401 at once with Connection: close (no first-byte wait) [T-0416] | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-382 an unauthenticated Postmark upload is refused from its headers, before any body byte [T-0416] › SS-PLAT-382 a source outside the allow-list is refused 403 from its headers too [T-0416] | apps/api/src/ap/postmark-inbound.db.test.ts › SS-PLAT-382 an unauthenticated Postmark upload is refused from its headers, before any body byte [T-0416] › SS-PLAT-382 a stalled unauthenticated upload holds no per-client slot: an authenticated delivery from the same address lands meanwhile [T-0416]",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:57.148Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-238",
+      "file": ".agent/evidence/T-0422/20261215-045057-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing › SS-PLAT-238 the recorded supplier email lands in the addressed company with its PDF; the receipt is recorded | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing › SS-PLAT-238 the identical request again (a retry after a lost answer) answers duplicate and stores nothing | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing › SS-PLAT-238 the same message re-signed later answers duplicate and adds no item",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:57.148Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-239",
+      "file": ".agent/evidence/T-0422/20261215-045057-tests-api-db.json",
+      "test": "9 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 no signature headers answer 401 missing_signature | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a forged signature, a key that is not configured or a tampered body answers 401 bad_signature | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a correctly signed but stale or future timestamp (outside ±300 s) answers 401 stale_timestamp | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 the signature is checked before the form: signed garbage is 400, unsigned garbage 401 | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 the unsigned Content-Type cannot pick another boundary than the signed body has | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a Parse setting without send_raw (no email field), or no envelope, answers 406 misconfigured_route | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a malformed envelope answers 400; a JSON or urlencoded body 415; over 26 MiB 413 | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 without a public key the route answers 503 and stores nothing | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a captured request replayed later parses and stores nothing (duplicate), and is stale once the window is over",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:57.148Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-240",
+      "file": ".agent/evidence/T-0422/20261215-045057-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant › SS-PLAT-240 one message to two companies in two tenants and an outside address: one item in each, the outside ignored | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant › SS-PLAT-240 unknown, superseded, foreign-domain or malformed recipients all answer the same 406 | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant › SS-PLAT-240 answers never contain keys, tokens, tenant or company ids",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:57.148Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-241",
+      "file": ".agent/evidence/T-0422/20261215-045057-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 the route counts against the inbound_email rate class (429 once spent) | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 a second upload while one is in flight answers 503 + Retry-After unread; the first still lands | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 a body not sent within the timeout answers 408; refusals close the connection | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 lf_app may insert receipts and link an item only; the receipt key is unique across tenants",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:57.148Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-261",
+      "file": ".agent/evidence/T-0422/20261215-045057-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-261 a delivery receipt links its inbox item once (T-0300 m-1, DL-1212) › SS-PLAT-261 lf_app links an unlinked receipt once; re-pointing, unlinking or a second link is refused [T-0300]",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:57.148Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-269",
+      "file": ".agent/evidence/T-0422/20261215-045057-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-269 a delivery receipt is inserted unlinked, at the database time (T-0315 INFO-C) › SS-PLAT-269 an insert that carries a link is refused for lf_app and a superuser; the received time is the database clock [T-0315]",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:57.148Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-369",
+      "file": ".agent/evidence/T-0422/20261215-045057-tests-api-db.json",
+      "test": "11 test(s): apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 a signed SES notification fetches the stored message once and delivers one inbox item per company › SS-PLAT-369 the S3 object is fetched with SigV4 and lands in the addressed company; the receipt is recorded | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 a signed SES notification fetches the stored message once and delivers one inbox item per company › SS-PLAT-369 the SNS retry of the same notification answers duplicate and stores nothing | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 a signed SES notification fetches the stored message once and delivers one inbox item per company › SS-PLAT-369 one message to two tenants' addresses delivers once to each | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 a signed SES notification fetches the stored message once and delivers one inbox item per company › SS-PLAT-369 S3 unavailable: 502 upstream_unavailable, nothing stored; the SNS retry then delivers | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 a signed SES notification fetches the stored message once and delivers one inbox item per company › SS-PLAT-369 a SubscriptionConfirmation is confirmed through its pinned SubscribeURL | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 forged, foreign, stale or misdirected notifications are refused before anything is fetched or stored › SS-PLAT-369 a forged signature, an unknown topic, a foreign certificate URL or a stale timestamp: 401, no S3 fetch | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 forged, foreign, stale or misdirected notifications are refused before anything is fetched or stored › SS-PLAT-369 a signed notification whose action names another bucket: 406 misconfigured_route, no fetch | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 forged, foreign, stale or misdirected notifications are refused before anything is fetched or stored › SS-PLAT-369 unknown or foreign recipients: the same 406 unknown_recipient, no fetch | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 forged, foreign, stale or misdirected notifications are refused before anything is fetched or stored › SS-PLAT-369 a type header that disagrees with the body, a form body or more than 1 MiB is refused | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 configuration and shared bounds › SS-PLAT-369 unconfigured: 503 | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-369 configuration and shared bounds › SS-PLAT-369 the inbound_email rate class applies",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:57.148Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-383",
+      "file": ".agent/evidence/T-0422/20261215-045057-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-383 a repeat notification is answered from the receipt without an S3 GET; S3 bytes share the reader budget [T-0416] › SS-PLAT-383 an SNS retry or replay of a delivered notification answers duplicate with no S3 request [T-0416] | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-383 a repeat notification is answered from the receipt without an S3 GET; S3 bytes share the reader budget [T-0416] › SS-PLAT-383 a new recipient on a known object still fetches (only fully delivered notifications skip S3) [T-0416] | apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-383 a repeat notification is answered from the receipt without an S3 GET; S3 bytes share the reader budget [T-0416] › SS-PLAT-383 an object larger than the free shared budget answers 503 inbound_busy (SNS retries) and stores nothing [T-0416]",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:57.148Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-384",
+      "file": ".agent/evidence/T-0422/20261215-045057-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-384 with LF_SES_INBOUND_MIN_SIGNATURE_VERSION=2 a SHA-1 notification is refused before anything is fetched [T-0416] › SS-PLAT-384 version 1: 401 bad_signature, no certificate or S3 request; version 2 delivers [T-0416]",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:57.148Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-390",
+      "file": ".agent/evidence/T-0422/20261215-045057-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ap/ses-inbound.db.test.ts › SS-PLAT-390 a flood of forged certificate names from one address does not stop SES intake [T-0417] › SS-PLAT-390 20 forged notifications from one client, then SNS delivers a real one from its own address: 200 created [T-0417]",
+      "commit": "3ef9081e8884-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:50:57.148Z",
+      "result": "passed"
+    }
+  ]
+}
