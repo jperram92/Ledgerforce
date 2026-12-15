@@ -741,7 +741,42 @@ describe('SS-PLAT-399 many clients asking for one uncached URL keep the per-URL 
     expect(b.trackedClients()).toBeLessThanOrEqual(1024);
   });
 
-  it('SS-PLAT-399 the cost of an ask does not grow with the number of clients that asked before [T-0422]', async () => {
+  it('SS-PLAT-399 every ask does a fixed amount of work, however many clients asked before (operation count) [T-0429]', () => {
+    // The deterministic gate (T-0422 re-review I-2, DL-1552): `workDone()` counts every map entry
+    // the budget visits or drops and every asker entry it handles. No clock, no timing.
+    const t = 15_000_000;
+    const b = certificateBudget();
+    const ask = (url: string, client: string) => {
+      try {
+        b.spend(url, client, t);
+      } catch {
+        // refused: only the work done counts here
+      }
+    };
+    // Fill the whole backstop: 20 unshared URLs, then 10 shared ones (two clients each).
+    for (let i = 0; i < 20; i++) ask(forged(1000 + i), v6(1_000_000 + i));
+    for (let i = 0; i < 10; i++) {
+      ask(forged(2000 + i), v6(1_100_000 + i));
+      ask(forged(2000 + i), v6(1_200_000 + i));
+    }
+    const hot = forged(3000);
+    // Per ask at most: 1 client-map entry visited + 1 evicted, 4 askers filtered + 1 dropped
+    // from the URL's list (+ 1 spare) — a constant, never the number of earlier askers.
+    const PER_ASK = 8;
+    const perAsk: number[] = [];
+    for (let i = 0; i < 40_000; i++) {
+      const before = b.workDone();
+      ask(hot, v6(i));
+      perAsk.push(b.workDone() - before);
+    }
+    expect(perAsk.reduce((m, n) => Math.max(m, n), 0)).toBeLessThanOrEqual(PER_ASK);
+    const sum = (from: number) => perAsk.slice(from, from + 2_000).reduce((a, n) => a + n, 0);
+    // The last 2,000 asks cost no more work than the first 2,000.
+    expect(sum(38_000)).toBeLessThanOrEqual(sum(0));
+    expect(b.askersOf(hot)).toBeLessThanOrEqual(4);
+  });
+
+  it('SS-PLAT-399 benchmark: the cost of an ask does not grow with the number of clients that asked before [T-0422]', async () => {
     const t = 13_000_000;
     const get = snsCertificateFetcher({
       now: () => t,
