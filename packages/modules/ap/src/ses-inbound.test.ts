@@ -12,6 +12,7 @@ import {
   parseSnsMessage,
   sesReceipt,
   SES_MAX_AGE_SECONDS,
+  certificateBudgetKey,
   snsCertificateFetcher,
   snsStringToSign,
   snsSubscribeUrl,
@@ -575,5 +576,131 @@ describe('SS-PLAT-391 only definite certificate failures are remembered for 60 s
       expect(await reasonOf(get(SES_TEST_CERT_URL))).toBe('upstream_unavailable');
       expect(calls, String(status)).toBe(1);
     }
+  });
+});
+
+// T-0418 (T-0417 re-review N-3): the per-client certificate budget is keyed on the IPv6 /64
+// (IPv4 stays per address), and part of the global backstop is reserved for certificate URLs
+// that several distinct clients request within the minute.
+describe('SS-PLAT-392 addresses in one IPv6 /64 share one certificate budget [T-0418]', () => {
+  const forged = (n: number) =>
+    SES_TEST_CERT_URL.replace(/[0-9a-f]{32}\.pem$/, `${n.toString(16).padStart(32, 'e')}.pem`);
+  const fetcher = (now: () => number) => {
+    const fetched: string[] = [];
+    const get = snsCertificateFetcher({
+      now,
+      fetchFn: (async (u: string | URL | Request) => {
+        fetched.push(String(u));
+        return String(u) === SES_TEST_CERT_URL
+          ? new Response(SIGNER.certificatePem, { status: 200 })
+          : new Response('x', { status: 404 });
+      }) as typeof fetch,
+    });
+    return { get, fetched };
+  };
+
+  it('SS-PLAT-392 15 addresses in one /64 sending forged names no longer block the real certificate URL (cold cache) [T-0418]', async () => {
+    let now = 8_000_000;
+    const { get, fetched } = fetcher(() => now);
+    for (let i = 1; i <= 15; i++) {
+      for (let k = 0; k < 2; k++) {
+        await reasonOf(get(forged(i * 2 + k), { client: `2001:db8:0:7::${i.toString(16)}` }));
+      }
+    }
+    // The whole /64 got one client's budget of outbound requests.
+    expect(fetched.length).toBeLessThanOrEqual(2);
+    const cert = await get(SES_TEST_CERT_URL, { client: '54.240.197.10' });
+    expect(cert.fingerprint256).toBe(CERT.fingerprint256);
+    now += 30_000;
+    const verified = await reasonOf(
+      verifySnsMessage(
+        parseSnsMessage(snsBody(snsNotification(SIGNER, message, { timestampSeconds: NOW }))),
+        { topicArns: [SES_TEST_TOPIC], certificate: get, nowSeconds: NOW, client: '54.240.197.11' },
+      ),
+    );
+    expect(verified).toBe('accepted');
+  });
+
+  it('SS-PLAT-392 spellings of one /64 share a key; IPv4 stays per address and ::ffff: maps to it [T-0418]', () => {
+    const k = certificateBudgetKey;
+    expect(k('2001:db8:0:7::1')).toBe(k('2001:0DB8:0000:0007:ffff:ffff:ffff:fffe'));
+    expect(k('2001:db8:0:7::1')).toBe(k('2001:db8:0:7:1:2:3:4%eth0'));
+    expect(k('2001:db8:0:7::1')).toBe(k('[2001:db8:0:7::abcd]'));
+    expect(k('2001:db8:0:7::1')).not.toBe(k('2001:db8:0:8::1'));
+    expect(k('::1')).toBe(k('0:0:0:0:0:0:0:2'));
+    expect(k('64:ff9b::198.51.100.7')).toBe(k('64:ff9b::1'));
+    expect(k('198.51.100.7')).toBe('198.51.100.7');
+    expect(k('::ffff:198.51.100.7')).toBe('198.51.100.7');
+    expect(k('198.51.100.7')).not.toBe(k('198.51.100.8'));
+    // Not an address (tests and unknown transports): used as given.
+    expect(k('sns')).toBe('sns');
+  });
+
+  it('SS-PLAT-392 two IPv4 addresses in one /24 each keep their own budget of 2 [T-0418]', async () => {
+    const now = 9_000_000;
+    const { get, fetched } = fetcher(() => now);
+    for (let i = 0; i < 3; i++) await reasonOf(get(forged(100 + i), { client: '198.51.100.7' }));
+    for (let i = 0; i < 3; i++) await reasonOf(get(forged(200 + i), { client: '198.51.100.8' }));
+    expect(fetched).toHaveLength(4);
+  });
+});
+
+describe('SS-PLAT-393 part of the global backstop is reserved for URLs that several clients request [T-0418]', () => {
+  const forged = (n: number) =>
+    SES_TEST_CERT_URL.replace(/[0-9a-f]{32}\.pem$/, `${n.toString(16).padStart(32, 'd')}.pem`);
+  const fetcher = (now: () => number) => {
+    const fetched: string[] = [];
+    const get = snsCertificateFetcher({
+      now,
+      fetchFn: (async (u: string | URL | Request) => {
+        fetched.push(String(u));
+        return String(u) === SES_TEST_CERT_URL
+          ? new Response(SIGNER.certificatePem, { status: 200 })
+          : new Response('x', { status: 404 });
+      }) as typeof fetch,
+    });
+    return { get, fetched };
+  };
+
+  it('SS-PLAT-393 15 distinct /64s flooding forged names: the real URL still verifies on SNS retry from another address [T-0418]', async () => {
+    let now = 10_000_000;
+    const { get, fetched } = fetcher(() => now);
+    for (let i = 1; i <= 15; i++) {
+      for (let k = 0; k < 2; k++) {
+        await reasonOf(get(forged(i * 2 + k), { client: `2001:db8:${i.toString(16)}::1` }));
+      }
+    }
+    // The first delivery may be refused while unshared requests fill their part of the backstop ...
+    await reasonOf(get(SES_TEST_CERT_URL, { client: '54.240.197.10' }));
+    // ... but SNS's retry from another of its addresses makes the URL shared and it is fetched.
+    now += 30_000;
+    const verified = await reasonOf(
+      verifySnsMessage(
+        parseSnsMessage(snsBody(snsNotification(SIGNER, message, { timestampSeconds: NOW }))),
+        { topicArns: [SES_TEST_TOPIC], certificate: get, nowSeconds: NOW, client: '54.240.197.77' },
+      ),
+    );
+    expect(verified).toBe('accepted');
+    // The backstop still bounds all outbound requests in the minute.
+    expect(fetched.length).toBeLessThanOrEqual(30);
+  });
+
+  it('SS-PLAT-393 unshared new URLs stop at 20 of 30; a URL asked by two clients may use the reserved 10 [T-0418]', async () => {
+    const now = 11_000_000;
+    const { get, fetched } = fetcher(() => now);
+    for (let i = 0; i < 25; i++) await reasonOf(get(forged(i), { client: `203.0.113.${String(i)}` }));
+    expect(fetched).toHaveLength(20);
+    // One client asking twice (or two addresses of one /64) does not make a URL shared.
+    await reasonOf(get(forged(900), { client: '2001:db8:aa::1' }));
+    await reasonOf(get(forged(900), { client: '2001:db8:aa::2' }));
+    expect(fetched).toHaveLength(20);
+    // A second, distinct client does.
+    await reasonOf(get(forged(900), { client: '192.0.2.200' }));
+    expect(fetched).toHaveLength(21);
+    for (let i = 0; i < 12; i++) {
+      await reasonOf(get(forged(1000 + i), { client: `192.0.2.${String(i)}` }));
+      await reasonOf(get(forged(1000 + i), { client: `198.18.0.${String(i)}` }));
+    }
+    expect(fetched).toHaveLength(30);
   });
 });
