@@ -5,8 +5,8 @@ status: answered
 opened: 2026-12-13
 resolved: 2026-12-13
 opened_by: claude
-linked_tasks: [T-0224, T-0356, T-0404, T-0405, T-0416, T-0417, T-0418, T-0421, T-0422]
-linked_adrs: [ADR-0139, ADR-0126, ADR-0099]
+linked_tasks: [T-0224, T-0356, T-0404, T-0405, T-0416, T-0417, T-0418, T-0421, T-0422, T-0429]
+linked_adrs: [ADR-0139, ADR-0126, ADR-0099, ADR-0054]
 superseded_by:
 ---
 
@@ -298,6 +298,38 @@ Confidence: `medium-high` for S13 (consistent extracts of the AWS page in severa
     (F12, F14) is withdrawn: AWS publishes no separate SNS range (S24), and the general `AMAZON`
     ranges are shared with every AWS customer, so an allow-list narrows the attacker to AWS-hosted
     sources but does not close the residual.
+
+## Addendum 2026-12-15 (T-0421, T-0429) — the inbound rate class on the /64; a deterministic cost gate
+
+| # | Source (URL or command) | Accessed | Kind | What it says |
+|---|---|---|---|---|
+| S25 | `.agent/evidence/T-0417/security-review-1.md` N-3 ("ideally the inbound rate class too") and `.agent/backlog/T-0421.md` | 2026-12-15 | repository (independent review) | The `inbound_email` rate class and the per-client upload slot still key on the full address, so one IPv6 subscriber holds 2^64 buckets. |
+| S26 | `.agent/evidence/T-0422/security-review-1.md` Q3 (probe J), Q4, I-1, I-2 | 2026-12-15 | repository (independent review) | About 256 keys asking for 512 new URLs inside SNS's 20 s retry gap evict SNS's refused URL entry, so its retry is not "shared"; the wall-clock ratio gate is not deterministic; suggested a test-only operation counter with a fixed per-ask ceiling. |
+| S27 | nginx `ngx_http_limit_req_module` documentation (`limit_req_zone $binary_remote_addr`) | recalled, not fetched this session | comparable OSS | The usual nginx key is the full client address; any prefix grouping needs a `map`/`geo` key built by the operator. |
+| S28 | `apps/api/src/security/rate-limit.ts`, ADR-0054 (Consequences: "users behind one NAT share a bucket") | 2026-12-15 | repository | auth (30), mutating (300) and webhook (600) classes protect routes people and Stripe use; offices commonly give all staff one /64 (S20), so a /64 key there would merge colleagues the way one NAT does on IPv4. |
+
+16. **F16 — The `inbound_email` class and the per-client upload slot key on the /64; the other
+    classes keep the full address (T-0421).** The inbound routes are anonymous until their body
+    is verified and are called only by four providers' delivery fleets, never by people, so the
+    reasoning of F14 applies unchanged: one subscriber's /64 is one client (S19, S20), as S21 and
+    S22 do. *Decision:* `inboundClientKey(req)` = the certificate budget's key
+    (`clientNetworkKey`, moved to `@ledgerforce/shared/net`) of `clientAddress(req)`; the rate
+    limiter uses it for `inbound_email` only and the inbound reader for its per-client upload
+    slot, so the two still cannot key differently. The `auth`, `mutating` and `webhook` classes
+    keep the full address: they serve people and Stripe, an office /64 would put every colleague
+    in one bucket (S28), and nginx-style limiters key per address by default (S27); S21 groups
+    every route, which this design declines for the reason above. IPv4 is unchanged. Residual:
+    a provider that delivers over IPv6 from one /64 now shares 60 requests a minute and one upload
+    in flight across that /64; over either it is answered 429 or 503 and retries (Mailgun,
+    SendGrid, Postmark and SNS retry both), and `LF_INBOUND_MAX_PER_CLIENT` raises the slot.
+    Wider attackers (a /56 or /48) are still bounded only by the global slots and budgets.
+17. **F17 — SS-PLAT-399 is gated by an operation count (T-0429).** `certificateBudget` counts
+    every map entry `touch()` visits or evicts, every asker entry `askAndShared` handles and every
+    timestamp pruned (`workDone()`, read by tests only). With the maps full, each ask does at most
+    7 operations; the gate asserts that ceiling over 40,000 asks and that the last 2,000 cost no
+    more than asks 2,000–4,000 (S26). The wall-clock ratio stays as a benchmark, loosened from 4x
+    to 10x. Also recorded (S26, I-1): about 256 keys can evict SNS's refused URL entry within its
+    20 s retry gap, a costlier route to the same residual as the ~20-key one (ADR-0139 amendment 5).
 
 ## Follow-ups
 

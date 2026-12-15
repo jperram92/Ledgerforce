@@ -1759,14 +1759,21 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 - Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0418 (DL-1533)
 - **Given** `Docs/ops/install.md` · **When** the contract test reads the rate-limit note and the SES section · **Then** both require `X-Forwarded-For` from the TLS proxy and `LF_TRUST_PROXY_HOPS=2`
 
-| SS-PLAT-399 | Any number of distinct clients asking for one uncached certificate URL keep that URL's asker state at 4, the URL and client maps at their caps (512, 1,024), and the cost of an ask flat (the last 2,000 asks of 40,000 cost under 4x the first 2,000) (ADR-0139 amendment 4, DL-1549) | UC-05 | MVP | unit | no | packages/modules/ap/src/ses-inbound.test.ts | T-0422 | green (local; verify.sh and review pending) | [.agent/evidence/T-0422/manifest.json](../../.agent/evidence/T-0422/manifest.json) | pending (T-0422 branch) |
+| SS-PLAT-399 | Any number of distinct clients asking for one uncached certificate URL keep that URL's asker state at 4, the URL and client maps at their caps (512, 1,024), and the cost of an ask flat: gated deterministically since T-0429 by an operation count (`workDone()`: at most 7 operations per ask over 40,000 asks, the last 2,000 no more than asks 2,000–4,000); the wall-clock ratio (was under 4x) stays as a benchmark under 10x (ADR-0139 amendment 4, DL-1549, DL-1552) | UC-05 | MVP | unit | no | packages/modules/ap/src/ses-inbound.test.ts | T-0422, T-0429 | green (local; verify.sh and review pending) | [.agent/evidence/T-0422/manifest.json](../../.agent/evidence/T-0422/manifest.json), [.agent/evidence/T-0429/manifest.json](../../.agent/evidence/T-0429/manifest.json) | pending (T-0429 branch) |
 
 ### SS-PLAT-399 — Asker state per certificate URL is capped and cheap
 - Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0422 (DL-1549)
 - **Given** a certificate budget with the backstop full · **When** 20,000–40,000 distinct /64s each ask for one hot uncached URL · **Then** at most 4 askers are kept for it, both maps stay at their caps and late asks cost about the same as early ones
+- T-0429 (DL-1552): "cost about the same" is proven by counting operations, not by timing: every ask does at most 7 (client-map entry visited and evicted, 4 askers filtered, 1 dropped), and a mutation that removes the asker cap (40,001) or scans the whole map (1,030) fails it.
 
 | SS-PLAT-400 | The bounded asker state still expires: two clients asking for one URL 61 s apart do not make it shared, two within 60 s do; entries untouched for a minute are dropped from the front of the maps on the next ask (ADR-0139 amendment 4, DL-1549) | UC-05 | MVP | unit | no | packages/modules/ap/src/ses-inbound.test.ts | T-0422 | green (local; verify.sh and review pending) | [.agent/evidence/T-0422/manifest.json](../../.agent/evidence/T-0422/manifest.json) | pending (T-0422 branch) |
 
 ### SS-PLAT-400 — Bounded asker state keeps the one-minute window
 - Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0422 (DL-1549)
 - **Given** a certificate budget with a backstop of 2 and a reserve of 1 · **When** client A asks for a URL, B asks 61 s later and C 1 s after B; and 300 URLs go quiet for a minute · **Then** B is refused (not shared), C is allowed (shared), and the quiet entries are dropped
+
+| SS-PLAT-401 | The inbound email routes count an IPv6 client as its /64: two addresses in one /64 share one `inbound_email` rate bucket and one per-client upload slot; another /64 and each IPv4 address keep their own; sign-in, writes and other webhooks stay per full address (ADR-0139 amendment 5, ADR-0054, DL-1554) | UC-05 | MVP | unit | no | apps/api/src/security/rate-limit.test.ts, apps/api/src/security/inbound-body.test.ts | T-0421 | green (local; verify.sh and review pending) | [.agent/evidence/T-0421/manifest.json](../../.agent/evidence/T-0421/manifest.json) | pending (T-0421 branch) |
+
+### SS-PLAT-401 — Inbound email limits key IPv6 clients on the /64
+- Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0421 (DL-1554)
+- **Given** the rate-limit middleware with every class at 1 a minute and the inbound reader · **When** two addresses of one /64 post to the inbound routes, and two addresses of another /64 to sign-in, a write and the Stripe webhook · **Then** the second inbound request is refused (429; 503 for a second upload in flight), the other /64 and IPv4 addresses are not, and each address of the second /64 keeps its own sign-in, write and webhook bucket

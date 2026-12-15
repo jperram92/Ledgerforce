@@ -130,3 +130,12 @@ Rules:
 - Related ADRs: ADR-0016 (sessions), ADR-0025 (step-up), ADR-0049 (Stripe webhook)
 - External sources: OWASP Cheat Sheet Series (REST Security, HTTP Headers, Denial of Service,
   Authentication, CSRF Prevention), retrieved 2026-11-13 from the OWASP/CheatSheetSeries repository
+
+## Note (2026-12-15, T-0421) — the inbound email class keys IPv6 clients on the /64
+
+Appended; the decision above is unchanged for the `auth`, `mutating` and `webhook` classes,
+which still key on the full client address. The `inbound_email` class (ADR-0099 addendum,
+ADR-0139) now keys an IPv6 client on its /64 (IPv4 per address), like the SES certificate
+budget, because its callers are provider fleets, not people, and one IPv6 subscriber holds a
+whole /64 (RQ-0242 F16, ADR-0139 amendment 5, DL-1554). Test: `apps/api/src/security/rate-limit.test.ts`
+(SS-PLAT-401).
