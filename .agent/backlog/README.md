@@ -16,8 +16,8 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | blocked | 7 |
 | done | 4 |
 | in_progress | 1 |
-| review | 153 |
-| todo | 42 |
+| review | 154 |
+| todo | 41 |
 | verifying | 77 |
 | **total** | **284** |
 
@@ -367,7 +367,7 @@ graph LR
 | [T-0417](T-0417.md) | SES certificate fetch budget per client so forged certificate names cannot stop SES intake; transient fetch failures not cached for 60 s | MVP | review | T-0416 | UC-02 | 1 |
 | [T-0418](T-0418.md) | SES certificate budget keyed on the IPv6 /64 and shared URLs prioritised; install note for front proxies without X-Forwarded-For | MVP | review | T-0417 | UC-02 | 0 |
 | [T-0421](T-0421.md) | inbound_email rate class keyed on the IPv6 /64 (as the SES certificate budget is) | MVP | todo | T-0418 | UC-02 | 0 |
-| [T-0422](T-0422.md) | SES certificate asker map bounded per URL (N-5); ADR-0139 amendment 3 memory and residual-risk wording corrected | MVP | todo | T-0418 | UC-02 | 0 |
+| [T-0422](T-0422.md) | SES certificate asker map bounded per URL (N-5); ADR-0139 amendment 3 memory and residual-risk wording corrected | MVP | review | T-0418 | UC-02 | 0 |
 | [T-0406](T-0406.md) | Documents: email delivery and stored PDF of credit notes and adjustment notes (ar.credit_note.posted, ar.adjustment_note.issued) | MVP | todo | T-0293, T-0393 | UC-11 | 0 |
 | [T-0407](T-0407.md) | Tax research: read GST Act s 29-20(3), 29-75, 29-80 and GSTR 2013/2 from primary text; decide whether the supplier's decrease must wait for an issued note | MVP | review | T-0293 | UC-04, UC-11 | 0 |
 | [T-0427](T-0427.md) | Single-supply BAS preparation applies ADR-0140 R6: a decrease over $75 without a note held at lodgement leaves that BAS and goes to the first BAS lodged while held | MVP | todo | T-0419 | UC-04, UC-11 | 0 |

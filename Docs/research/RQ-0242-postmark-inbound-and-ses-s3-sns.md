@@ -5,7 +5,7 @@ status: answered
 opened: 2026-12-13
 resolved: 2026-12-13
 opened_by: claude
-linked_tasks: [T-0224, T-0356, T-0404, T-0405, T-0416, T-0417, T-0418, T-0421]
+linked_tasks: [T-0224, T-0356, T-0404, T-0405, T-0416, T-0417, T-0418, T-0421, T-0422]
 linked_adrs: [ADR-0139, ADR-0126, ADR-0099]
 superseded_by:
 ---
@@ -279,6 +279,25 @@ Confidence: `medium-high` for S13 (consistent extracts of the AWS page in severa
     still apply. N-4 is an install note: a TLS proxy in front of the bundled nginx must append
     `X-Forwarded-For` and `LF_TRUST_PROXY_HOPS` must be 2; the "otherwise leave `1`" wording is
     replaced. The `inbound_email` rate class keeps the full-address key (follow-up T-0421).
+
+## Addendum 2026-12-15 (T-0422) — security review of T-0418 (N-5); F14 corrected
+
+| # | Source (URL or command) | Accessed | Kind | What it says |
+|---|---|---|---|---|
+| S23 | `.agent/evidence/T-0418/security-review-1.md` (independent review), probes F and G, Q2–Q4 | 2026-12-15 | repository (independent review) | N-5: the per-URL asker map was unbounded and scanned on every ask (60,000 asks in 50 s, about 28 ns per entry; saturation near 800 requests a second). About 20 keys fill backstop and reserve (probe F). The "SNS published ranges" claim is unverified. |
+| S24 | AWS "AWS IP address ranges" documentation and `https://ip-ranges.amazonaws.com/ip-ranges.json` | recalled, not fetched this session | primary (vendor) | The file lists ranges by `service` (for example `AMAZON`, `EC2`, `S3`, `CLOUDFRONT`, `ROUTE53_HEALTHCHECKS`); there is no `SNS` service value. Live confirmation of the SNS source addresses is T-0405's. |
+
+15. **F15 — Corrections to F14 (and F12's mitigation wording).** (a) F14's "the ask memory stays
+    bounded" held per key only: the per-URL asker record had no cap (S23). *Decision:* keep each
+    URL's 4 most recent distinct askers inside the minute and keep the URL (512) and client
+    (1,024) maps in least-recently-touched order, pruned from the front and evicting the oldest
+    when full, never scanned whole, so each ask is O(1) amortised (ADR-0139 amendment 4). Beyond
+    1,024 keys a minute, older keys' per-client budgets restart; the backstop still bounds
+    outbound requests. (b) F14's residual threshold is about 20 distinct keys, that is about 20
+    IPv4 addresses or about 20 IPv6 /64s. (c) "Allowing only SNS's published ranges at the proxy"
+    (F12, F14) is withdrawn: AWS publishes no separate SNS range (S24), and the general `AMAZON`
+    ranges are shared with every AWS customer, so an allow-list narrows the attacker to AWS-hosted
+    sources but does not close the residual.
 
 ## Follow-ups
 

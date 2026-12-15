@@ -289,6 +289,42 @@ these additions (DL-1531..DL-1533, RQ-0242 F14). It closes the hardening that am
   `infra/test/install-contract.test.ts` (SS-PLAT-394); evidence `.agent/evidence/T-0418/`.
   Links: T-0418, T-0421, DL-1531..DL-1533, `.agent/evidence/T-0417/security-review-1.md`.
 
+## Amendment 4 (2026-12-15, T-0422) — bounded asker state (N-5); amendment 3 wording corrected
+
+The security review of T-0418 (`.agent/evidence/T-0418/security-review-1.md`, FAIL on N-5,
+Medium) found that amendment 3's asker record kept every client that asked for an uncached URL and
+walked them all on each ask, so many /64s asking for one URL that stays refused made each request
+O(n) and could stall the API's event loop (about 800 requests a second). This amendment adds to
+rule 4 and corrects amendment 3's text by addition; amendment 3 itself is unchanged (DL-1549,
+DL-1550, RQ-0242 F15).
+
+- **Rule 4, bounded state (N-5).** The certificate budget (`certificateBudget`) keeps, per uncached
+  URL, only its **4 most recent distinct askers** inside the minute ("shared" needs 2), and it
+  keeps the URL map (512) and the client map (1,024) in least-recently-touched order. Entries
+  untouched for a minute are dropped from the front and, when a map is still full, its oldest
+  entry is dropped: no ask scans a whole map. Every ask therefore costs O(1) amortised, and the
+  whole state is bounded at 1,024 clients × 2 timestamps plus 512 URLs × 4 askers
+  (SS-PLAT-399, SS-PLAT-400).
+- **Correction to amendment 3, "memory stays bounded".** That sentence held per client, not in
+  total: the per-URL asker record had no cap (N-5, fixed above). The 1,024-client cap also means
+  an attacker cycling more than 1,024 keys a minute pushes out older keys and so restarts their
+  per-client budgets; the global backstop of 30 still bounds outbound requests.
+- **Correction to amendment 3's residual (rule 7, N-3).** The threshold is about **20 distinct
+  budget keys: about 20 IPv4 addresses, or about 20 IPv6 /64s** (a single /56 holds 256, a /48
+  65,536, and tunnel brokers hand out /48s free). With them, an attacker who knows a configured
+  topic ARN can fill the backstop and the shared reserve while the certificate cache is cold.
+  A NAT46/SIIT front end that presents all IPv4 clients from one IPv6 /64 would merge them into one
+  key (review I-1); such a proxy must pass the IPv4 client address in `X-Forwarded-For`.
+- **Correction to amendment 3, "allowing only SNS's published ranges at the proxy closes it".** That
+  claim is withdrawn. AWS's published `ip-ranges.json` lists no separate SNS service; SNS
+  deliveries come from the region's general `AMAZON` ranges, which any AWS customer can also send
+  from. A proxy allow-list of those ranges narrows the attacker to AWS-hosted sources but does not
+  close the residual. The remaining mitigations are SNS's retries (a custom delivery policy retries
+  for up to an hour; the email stays in S3) and manual re-drive. T-0405 confirms the SNS source
+  addresses live.
+- Validation: `packages/modules/ap/src/ses-inbound.test.ts` (SS-PLAT-399, SS-PLAT-400); evidence
+  `.agent/evidence/T-0422/` (RED, mutations, reports). Links: T-0422, DL-1549, DL-1550.
+
 ## Validation
 
 - `packages/modules/ap/src/postmark-inbound.test.ts` — credentials parsing and strength,

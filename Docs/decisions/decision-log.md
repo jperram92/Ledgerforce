@@ -7232,3 +7232,17 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - Build the label move in T-0407 (rejected: it depends on T-0419 and is larger than the card).
   - Keep the cards open (rejected: their questions are answered).
 - ADR: ADR-0140 (amendment A1) · Status: accepted
+
+### DL-1549 — SES certificate asker state bounded per URL; tracking maps least-recently-touched without full scans (T-0422, review N-5)
+- Date: 2026-12-15 · By: claude · Task: T-0422 · Category: security
+- Decision: the certificate budget moves into an exported `certificateBudget` (used by `snsCertificateFetcher`, same options and defaults). Per uncached URL it keeps the 4 most recent distinct askers inside the minute (shared = 2 or more); the URL map (512) and client map (1,024) are kept in least-recently-touched order, entries untouched for a minute are dropped from the front, and a still-full map drops its oldest entry. No ask scans a whole map, so each ask is O(1) amortised. The client map's former full scan when full is removed too (same quadratic shape as the URL map's).
+- Why: T-0418 security review N-5 (Medium): an unbounded per-URL map scanned on every ask let many /64s asking for one refused URL stall the event loop of the whole API.
+- Alternatives: first asker plus a shared flag (equivalent cost; rejected because the 4 most recent askers keep "shared" honest when the first asker's ask expires mid-minute); capping without LRU order (rejected: still needs a scan to find stale entries).
+- ADR: ADR-0139 (amendment 4) · Status: accepted
+
+### DL-1550 — ADR-0139 amendment 4 and RQ-0242 F15 correct amendment 3 / F14: memory claim, ~20 IPv4 addresses, no separate SNS range (T-0422)
+- Date: 2026-12-15 · By: claude · Task: T-0422 · Category: security
+- Decision: appended (accepted text unchanged): "memory stays bounded" held per client only and is corrected with the N-5 fix and the 1,024-key budget-restart note; the residual threshold is about 20 distinct keys — about 20 IPv4 addresses or about 20 IPv6 /64s; the claim that allowing only SNS's published ranges at the proxy closes the residual is withdrawn (AWS's ip-ranges.json has no SNS service value; the general AMAZON ranges are shared by every AWS customer), live confirmation left with T-0405; a NAT46/SIIT front end must pass the IPv4 client in X-Forwarded-For (review I-1).
+- Why: T-0418 security review Q3, Q4, I-1; AGENTS.md directive 6 (correct by addition).
+- Alternatives: none.
+- ADR: ADR-0139 (amendment 4) · Status: accepted
