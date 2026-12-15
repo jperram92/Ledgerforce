@@ -1,0 +1,222 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0390",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-86",
+      "file": ".agent/evidence/T-0390/20261215-182644-tests-unit.json",
+      "test": "29 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 images › SS-PLAT-86 every base image is pinned by tag and digest | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 images › SS-PLAT-86 every runtime target runs as a non-root user | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 images › SS-PLAT-86 no image bakes a secret (no ENV/ARG secret, no secrets folder copied) | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-86 has exactly the design §7.2 services plus the one-shot setup, the scheduler (ADR-0062) and the nightly backup (ADR-0101) | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › every service compose would build has an image the smoke script makes (up --no-build) | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › T-0147 the scheduler is the worker image running the owner-only scheduler CLI (ADR-0062 option 1) | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-86 images are pinned; app services build the shared Dockerfile targets | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-86 secrets are files in the ignored secrets folder, never values in the file | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-86 each secret reaches only the services that need it | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-410 the worker gets the SMTP URL as an optional file secret and LF_SMTP_FROM as a plain variable, empty by default; no other service gets either [T-0390] | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-410 the worker reads SMTP through smtpConfigFromEnv only (the *_FILE secret), never process.env.LF_SMTP_URL directly [T-0390] | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-410 the env example and the runbook show how to enable SMTP with the secret file [T-0390] | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-371 the bills-inbox provider keys reach the api as optional file secrets; the inbound domain and provider settings reach the api only, empty by default [T-0356] | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-371 with nothing enabled the placeholder is a tracked empty file, so compose starts as before (no missing secret file) [T-0356] | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-371 init-secrets.sh does not invent provider keys [T-0356] | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-371 the env example and the runbook show how to enable each provider [T-0356] | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › T-0142 AC-5 the api trusts exactly the nginx hop for the client address, overridable by the operator (ADR-0054) | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-394 the runbook tells a TLS front proxy to append X-Forwarded-For with hops 2, and says why for SES [T-0418] | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-308 the bills-inbox upload limits reach the api only, unset by default, with their defaults commented and in the runbook [T-0235] | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-86 the runtime connects as lf_app; only setup and the scheduler hold the migrator password | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-86 only the web origin is published, on loopback by default; the database and IdP are not | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-86 start order: setup waits for a healthy database and IdP; api and worker wait for setup | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-86 every service drops privileges it does not need | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-86 the old compose path includes the new file instead of being deleted | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 Keycloak realm › SS-PLAT-86 no self-registration, no e-mail reset, brute-force protection, strong password policy | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 Keycloak realm › SS-PLAT-86 the client: confidential, code flow + PKCE S256 only, secret from the environment | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 Keycloak realm › SS-PLAT-86 the ACR mapping names the MFA level the API accepts (ADR-0025, HANDOVER Q13) | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 generated secrets stay out of git › SS-PLAT-86 the secrets folder and the install env file are ignored; examples only are tracked | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 generated secrets stay out of git › SS-PLAT-86 init-secrets.sh writes distinct random secrets (and the backup keyring) once and never overwrites",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:44.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-410",
+      "file": ".agent/evidence/T-0390/20261215-182644-tests-unit.json",
+      "test": "10 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-410 the worker gets the SMTP URL as an optional file secret and LF_SMTP_FROM as a plain variable, empty by default; no other service gets either [T-0390] | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-410 the worker reads SMTP through smtpConfigFromEnv only (the *_FILE secret), never process.env.LF_SMTP_URL directly [T-0390] | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-410 the env example and the runbook show how to enable SMTP with the secret file [T-0390] | packages/modules/email/src/smtp-config.test.ts › SS-PLAT-410 SMTP settings from a compose file secret [T-0390] › SS-PLAT-410 nothing set, or the empty placeholder file and an empty From, means email is not configured | packages/modules/email/src/smtp-config.test.ts › SS-PLAT-410 SMTP settings from a compose file secret [T-0390] › SS-PLAT-410 reads the URL from LF_SMTP_URL_FILE (trimmed) and From from the plain variable | packages/modules/email/src/smtp-config.test.ts › SS-PLAT-410 SMTP settings from a compose file secret [T-0390] › SS-PLAT-410 the plain LF_SMTP_URL still works outside compose (development, tests) | packages/modules/email/src/smtp-config.test.ts › SS-PLAT-410 SMTP settings from a compose file secret [T-0390] › SS-PLAT-410 a half configuration is a start-up error naming the missing variable | packages/modules/email/src/smtp-config.test.ts › SS-PLAT-410 SMTP settings from a compose file secret [T-0390] › SS-PLAT-410 both LF_SMTP_URL and LF_SMTP_URL_FILE, or an unreadable file, is refused without the value | packages/modules/email/src/smtp-config.test.ts › SS-PLAT-410 SMTP settings from a compose file secret [T-0390] › SS-PLAT-410 a malformed or non-SMTP URL is refused at start with an error that never contains the URL or password | packages/modules/email/src/smtp-config.test.ts › SS-PLAT-410 SMTP settings from a compose file secret [T-0390] › SS-PLAT-410 SmtpSender never puts the URL into a construction error",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:44.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-371",
+      "file": ".agent/evidence/T-0390/20261215-182644-tests-unit.json",
+      "test": "4 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-371 the bills-inbox provider keys reach the api as optional file secrets; the inbound domain and provider settings reach the api only, empty by default [T-0356] | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-371 with nothing enabled the placeholder is a tracked empty file, so compose starts as before (no missing secret file) [T-0356] | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-371 init-secrets.sh does not invent provider keys [T-0356] | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-371 the env example and the runbook show how to enable each provider [T-0356]",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:44.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-394",
+      "file": ".agent/evidence/T-0390/20261215-182644-tests-unit.json",
+      "test": "1 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-394 the runbook tells a TLS front proxy to append X-Forwarded-For with hops 2, and says why for SES [T-0418]",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:44.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-308",
+      "file": ".agent/evidence/T-0390/20261215-182644-tests-unit.json",
+      "test": "1 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-86 compose stack › SS-PLAT-308 the bills-inbox upload limits reach the api only, unset by default, with their defaults commented and in the runbook [T-0235]",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:44.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-174",
+      "file": ".agent/evidence/T-0390/20261215-182644-tests-unit.json",
+      "test": "3 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-174 nightly encrypted backup service and runbook (T-0143 AC-4, ADR-0101) › SS-PLAT-174 the backup image is the node runtime plus the PostgreSQL 17 client, non-root, with a /backups folder it owns | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-174 nightly encrypted backup service and runbook (T-0143 AC-4, ADR-0101) › SS-PLAT-174 compose runs the backup nightly with a retention setting, a dedicated keyring and its own volume | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-174 nightly encrypted backup service and runbook (T-0143 AC-4, ADR-0101) › SS-PLAT-174 the runbook covers backup, off-host key custody, the restore drill and its failure codes",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:44.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-195",
+      "file": ".agent/evidence/T-0390/20261215-182644-tests-unit.json",
+      "test": "3 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-195 the backup connects as lf_backup, only from its own network (T-0227, ADR-0106) › SS-PLAT-195 the backup service holds lf_backup_password and never the superuser password | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-195 the backup connects as lf_backup, only from its own network (T-0227, ADR-0106) › SS-PLAT-195 an internal backup network joined only by postgres and backup; postgres allows lf_backup from its subnet only | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-195 the backup connects as lf_backup, only from its own network (T-0227, ADR-0106) › SS-PLAT-195 the init script that creates lf_backup and its pg_hba block is mounted, and the runbook gives the upgrade step",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:44.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-201",
+      "file": ".agent/evidence/T-0390/20261215-182644-tests-unit.json",
+      "test": "3 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-201 lf_backup may log in only from the backup container address (T-0244, ADR-0109) › SS-PLAT-201 the backup container has a static address and postgres allows lf_backup from that /32 only | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-201 lf_backup may log in only from the backup container address (T-0244, ADR-0109) › SS-PLAT-201 the default address is a host address inside the default subnet, not the gateway | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-201 lf_backup may log in only from the backup container address (T-0244, ADR-0109) › SS-PLAT-201 the env example and the runbook document LF_BACKUP_ADDRESS and the /32 rule",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:44.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-200",
+      "file": ".agent/evidence/T-0390/20261215-182644-tests-unit.json",
+      "test": "1 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-200 the runbook names the backup start-up errors (T-0244, ADR-0109) › SS-PLAT-200 every named start-up error is explained in the runbook",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:44.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-376",
+      "file": ".agent/evidence/T-0390/20261215-182644-tests-unit.json",
+      "test": "5 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1) › SS-PLAT-376 the worker stage is node-runtime plus its CMD only: no apk, no Chromium, no root step, no build-time render | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1) › SS-PLAT-376 DL-1240 holds for the worker by inheritance: node-runtime still fails the build on apk or the OS OpenSSL | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1) › SS-PLAT-376 no image carries Chromium; no privilege is added to worker or scheduler | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1) › SS-PLAT-376 the install smoke no longer renders a PDF inside the worker | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1) › SS-PLAT-377 the worker registers documents.invoice_pdf only through the renderer-configured factory, before email",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:44.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-377",
+      "file": ".agent/evidence/T-0390/20261215-182644-tests-unit.json",
+      "test": "4 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-1474, ADR-0136 amendment 1) › SS-PLAT-377 the worker registers documents.invoice_pdf only through the renderer-configured factory, before email | apps/worker/src/invoice-pdf-job.test.ts › SS-PLAT-377 documents.invoice_pdf only with a configured renderer [T-0392] › SS-PLAT-377 no LF_CHROMIUM_EXECUTABLE_PATH (unset or empty): no handler | apps/worker/src/invoice-pdf-job.test.ts › SS-PLAT-377 documents.invoice_pdf only with a configured renderer [T-0392] › SS-PLAT-377 a configured renderer: the handler on the render request (T-0390: was ar.invoice.posted) | apps/worker/src/invoice-pdf-job.test.ts › SS-PLAT-377 documents.invoice_pdf only with a configured renderer [T-0392] › SS-PLAT-377 a malformed path is refused at start, as the renderer does",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:44.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-379",
+      "file": ".agent/evidence/T-0390/20261215-182644-tests-unit.json",
+      "test": "6 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-379/380 renderer hardening in the install (T-0408, security review L-1/L-2) › SS-PLAT-379 main.ts creates no renderer and registers no invoice email of its own: both come from the gated factory | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-379/380 renderer hardening in the install (T-0408, security review L-1/L-2) › SS-PLAT-380 every app container mounts /tmp noexec, nosuid, nodev (HOME=/tmp holds no runnable browser) | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-379/380 renderer hardening in the install (T-0408, security review L-1/L-2) › SS-PLAT-380 node-runtime pins PLAYWRIGHT_BROWSERS_PATH to a root-owned path outside HOME and /tmp | apps/worker/src/invoice-pdf-job.test.ts › SS-PLAT-379 the invoice email is gated like the PDF job [T-0408] › SS-PLAT-379 no renderer configured: no renderer, no PDF request or PDF handler; the stored-PDF email only with SMTP | apps/worker/src/invoice-pdf-job.test.ts › SS-PLAT-379 the invoice email is gated like the PDF job [T-0408] › SS-PLAT-379 a configured renderer: the PDF request, the PDF job, then the invoice email when SMTP is set | apps/worker/src/invoice-pdf-job.test.ts › SS-PLAT-379 the invoice email is gated like the PDF job [T-0408] › SS-PLAT-379 a malformed or writable renderer path is refused at start",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:44.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-380",
+      "file": ".agent/evidence/T-0390/20261215-182644-tests-unit.json",
+      "test": "2 test(s): /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-379/380 renderer hardening in the install (T-0408, security review L-1/L-2) › SS-PLAT-380 every app container mounts /tmp noexec, nosuid, nodev (HOME=/tmp holds no runnable browser) | /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4/infra/test/install-contract.test.ts › SS-PLAT-379/380 renderer hardening in the install (T-0408, security review L-1/L-2) › SS-PLAT-380 node-runtime pins PLAYWRIGHT_BROWSERS_PATH to a root-owned path outside HOME and /tmp",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:44.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-411",
+      "file": ".agent/evidence/T-0390/20261215-182644-tests-unit.json",
+      "test": "5 test(s): apps/worker/src/invoice-pdf-job.test.ts › SS-PLAT-411 handler topics of the render chain [T-0390] › SS-PLAT-411 each handler listens to the previous step of the chain | packages/outbox/src/routing.test.ts › SS-PLAT-411 outbox delivery routing [T-0390] › SS-PLAT-411 the render request goes to outbox.render, grouped by tenant | packages/outbox/src/routing.test.ts › SS-PLAT-411 outbox delivery routing [T-0390] › SS-PLAT-411 every other topic stays on outbox.deliver, ungrouped | packages/outbox/src/routing.test.ts › SS-PLAT-411 outbox delivery routing [T-0390] › SS-PLAT-411 the render queue keeps the outbox retry policy and dead-letter queue | packages/outbox/src/routing.test.ts › SS-PLAT-411 outbox delivery routing [T-0390] › SS-PLAT-411 the render consumer runs two renders at once, at most one per tenant",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:44.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-349",
+      "file": ".agent/evidence/T-0390/20261215-182644-tests-unit.json",
+      "test": "4 test(s): packages/modules/documents/src/invoice-rendition.test.ts › SS-PLAT-349 rendering orchestration [T-0119] › SS-PLAT-349 returns the rendered PDF with its sha256 and hands the renderer the HTML | packages/modules/documents/src/invoice-rendition.test.ts › SS-PLAT-349 rendering orchestration [T-0119] › SS-PLAT-349 output that is not a PDF is a permanent failure (no retries) | packages/modules/documents/src/invoice-rendition.test.ts › SS-PLAT-349 rendering orchestration [T-0119] › SS-PLAT-349 an empty or oversized PDF is a permanent failure | packages/modules/documents/src/invoice-rendition.test.ts › SS-PLAT-349 rendering orchestration [T-0119] › SS-PLAT-349 a renderer failure (Chromium crash, timeout) is passed on unchanged so it retries",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:44.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-351",
+      "file": ".agent/evidence/T-0390/20261215-182644-tests-unit.json",
+      "test": "2 test(s): packages/modules/documents/src/invoice-rendition.test.ts › SS-PLAT-351 the worker launches the image Chromium [T-0119] › SS-PLAT-351 LF_CHROMIUM_EXECUTABLE_PATH: unset uses the Playwright browser; absolute path is used; anything else is refused | packages/modules/documents/src/invoice-rendition.test.ts › SS-PLAT-351 the worker launches the image Chromium [T-0119] › SS-PLAT-351 PdfRenderer launches the configured executable headless, without enabling the sandbox flag",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:44.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-413",
+      "file": ".agent/evidence/T-0390/20261215-182644-tests-unit.json",
+      "test": "5 test(s): packages/modules/documents/src/invoice-rendition.test.ts › SS-PLAT-413 invoice render size cap [T-0390] › SS-PLAT-413 the default limits are the database line limit and 4 MiB of HTML | packages/modules/documents/src/invoice-rendition.test.ts › SS-PLAT-413 invoice render size cap [T-0390] › SS-PLAT-413 at the limits the invoice may render | packages/modules/documents/src/invoice-rendition.test.ts › SS-PLAT-413 invoice render size cap [T-0390] › SS-PLAT-413 one line or one byte over is a permanent TOO_LARGE | packages/modules/documents/src/invoice-rendition.test.ts › SS-PLAT-413 invoice render size cap [T-0390] › SS-PLAT-413 the HTML bound counts UTF-8 bytes, not characters | packages/modules/documents/src/invoice-rendition.test.ts › SS-PLAT-413 invoice render size cap [T-0390] › SS-PLAT-413 limits can be lowered per call (tests, a smaller install)",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:44.716Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-350",
+      "file": ".agent/evidence/T-0390/20261215-182655-tests-db.json",
+      "test": "1 test(s): apps/worker/src/invoice-pdf-job.db.test.ts › SS-PLAT-350 invoice PDF job failures [T-0119] › SS-PLAT-350 a Chromium failure retries with backoff and stores nothing; a permanent failure becomes a Sync issue whose retry stores the PDF",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:55.389Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-349",
+      "file": ".agent/evidence/T-0390/20261215-182655-tests-db.json",
+      "test": "7 test(s): apps/worker/src/invoice-pdf-job.db.test.ts › SS-PLAT-349 invoice PDF job [T-0119] › SS-PLAT-349 the delivery stores the PDF once; redelivery and a second event for the invoice render nothing | apps/worker/src/invoice-pdf-job.db.test.ts › SS-PLAT-349 invoice PDF job [T-0119] › SS-PLAT-349 an event without a company is refused permanently (dead letter, no render) | packages/modules/documents/src/invoice-rendition.db.test.ts › SS-PLAT-349 stored invoice PDF [T-0119] › SS-PLAT-349 stores the posted invoice PDF once; a second request renders and stores nothing | packages/modules/documents/src/invoice-rendition.db.test.ts › SS-PLAT-349 stored invoice PDF [T-0119] › SS-PLAT-349 another tenant's invoice is not found (permanent) and its PDF is invisible | packages/modules/documents/src/invoice-rendition.db.test.ts › SS-PLAT-349 stored invoice PDF [T-0119] › SS-PLAT-349 a draft invoice gets no stored PDF (permanent failure, nothing rendered) | packages/modules/documents/src/invoice-rendition.db.test.ts › SS-PLAT-349 stored invoice PDF [T-0119] › SS-PLAT-349 stored PDFs are append-only for the app and one per document | packages/modules/documents/src/invoice-rendition.db.test.ts › SS-PLAT-349 stored invoice PDF [T-0119] › SS-PLAT-349 real Chromium: the stored GP-001 PDF has the invoice number, GST 125.00 and total 1,375.00",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:55.389Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-411",
+      "file": ".agent/evidence/T-0390/20261215-182655-tests-db.json",
+      "test": "2 test(s): apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-411 rendering runs on its own queue [T-0390] › SS-PLAT-411 SS-PLAT-412 posted → request (no render on outbox.deliver) → render on outbox.render → stored → email with the stored PDF | apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-411 rendering runs on its own queue [T-0390] › SS-PLAT-411 with groupConcurrency 1 one tenant takes one render slot; the other tenant renders next",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:55.389Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-412",
+      "file": ".agent/evidence/T-0390/20261215-182655-tests-db.json",
+      "test": "3 test(s): apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-411 rendering runs on its own queue [T-0390] › SS-PLAT-411 SS-PLAT-412 posted → request (no render on outbox.deliver) → render on outbox.render → stored → email with the stored PDF | apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-412 the invoice email attaches the stored PDF [T-0390] › SS-PLAT-412 without a stored rendition the email fails retryably, renders nothing and sends nothing | apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-412 the invoice email attaches the stored PDF [T-0390] › SS-PLAT-412 with a payment link the link is in the body only; the attachment is still the stored PDF",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:55.389Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-413",
+      "file": ".agent/evidence/T-0390/20261215-182655-tests-db.json",
+      "test": "2 test(s): apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-413 an invoice over the size cap [T-0390] › SS-PLAT-413 dead-letters at once as TOO_LARGE without rendering or emailing; the one-click retry returns to outbox.render | packages/modules/documents/src/invoice-rendition.db.test.ts › SS-PLAT-413 the size cap refuses before rendering [T-0390] › SS-PLAT-413 an invoice over the line or HTML limit is TOO_LARGE, unrendered and unstored",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:55.389Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-69",
+      "file": ".agent/evidence/T-0390/20261215-182655-tests-db.json",
+      "test": "2 test(s): apps/worker/src/queue-admin.db.test.ts › SS-PLAT-69 queue install › SS-PLAT-69 refuses to install as lf_app | apps/worker/src/queue-admin.db.test.ts › SS-PLAT-69 queue install › SS-PLAT-69 installs pg-boss, the outbox queues and the job queues (T-0120, T-0197) as lf_migrator, idempotently",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:55.389Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-381",
+      "file": ".agent/evidence/T-0390/20261215-182655-tests-db.json",
+      "test": "2 test(s): packages/modules/documents/src/invoice-rendition.db.test.ts › SS-PLAT-381 a stored rendition hash must match its content [T-0408] › SS-PLAT-381 a well-formed hash of other bytes is refused; the hash of the content is stored | packages/modules/documents/src/invoice-rendition.db.test.ts › SS-PLAT-381 a stored rendition hash must match its content [T-0408] › SS-PLAT-381 the constraint is validated (holds for rows stored before 0106 too)",
+      "commit": "1482f5b58828-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:26:55.389Z",
+      "result": "passed"
+    }
+  ]
+}
