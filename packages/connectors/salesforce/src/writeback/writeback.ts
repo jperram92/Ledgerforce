@@ -25,7 +25,7 @@ import {
   type RecordError,
   type RestSession,
 } from './collections.ts';
-import { mapToRecords, parseWriteBackPayload, WRITEBACK_TOPICS } from './mapping.ts';
+import { publicHttpsOrigin, writeBackRecords, WRITEBACK_TOPICS } from './mapping.ts';
 
 export interface WriteBackReport {
   requests: number;
@@ -99,6 +99,12 @@ export interface WriteBackHandlerDeps {
   gate?: ApiUsageGate;
   apiVersion?: string;
   now?: () => Date;
+  /**
+   * The deployment's public https origin (LF_PUBLIC_URL). With it, invoice rows other than drafts
+   * carry LF_PDF_Link__c, a deep link to the authenticated PDF route (T-0391, ADR-0143, DL-1579).
+   * Anything but an https origin is refused when the handler is built.
+   */
+  publicUrl?: string;
   /** Observability hook, called after a successful write-back. */
   onWritten?: (event: WriteBackEvent, report: WriteBackReport) => void;
 }
@@ -113,11 +119,13 @@ export interface WriteBackHandler {
 export function salesforceWriteBackHandler(deps: WriteBackHandlerDeps): WriteBackHandler {
   // Always throttled (design §5.6 rule 3): one gate per handler, i.e. per worker process.
   const gate = deps.gate ?? new ApiUsageGate(deps.now ? { now: deps.now } : {});
+  const links =
+    deps.publicUrl === undefined ? {} : { publicUrl: publicHttpsOrigin(deps.publicUrl) };
   return {
     name: SALESFORCE_WRITEBACK_HANDLER,
     topics: WRITEBACK_TOPICS,
     async handle(trx, event) {
-      const records = mapToRecords(parseWriteBackPayload(event.payload));
+      const records = writeBackRecords(event, links);
       if (records.length === 0) return;
       if (!event.companyId) throw new TypeError(`write-back event ${event.id} has no company`);
       const connection = (await listConnections(trx, event.companyId)).find(

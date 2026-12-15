@@ -264,3 +264,69 @@ export function mapToRecords(payload: WriteBackPayloadV1 | null): WriteBackRecor
   }
   return out;
 }
+
+/**
+ * The deployment's public origin for links written to Salesforce (T-0391, DL-1579): https only
+ * (the `url` field kind accepts nothing else), no path, query or credentials. Returns it without a
+ * trailing slash; throws a TypeError naming `publicUrl` otherwise.
+ */
+export function publicHttpsOrigin(publicUrl: string): string {
+  let u: URL;
+  try {
+    u = new URL(publicUrl);
+  } catch {
+    throw new TypeError('write-back publicUrl must be an https origin');
+  }
+  if (
+    u.protocol !== 'https:' ||
+    u.username !== '' ||
+    u.password !== '' ||
+    u.pathname !== '/' ||
+    u.search !== '' ||
+    u.hash !== ''
+  ) {
+    throw new TypeError('write-back publicUrl must be an https origin');
+  }
+  return u.origin;
+}
+
+/**
+ * LF_Invoice__c.LF_PDF_Link__c (ADR-0143, RQ-0250): a non-secret deep link to the authenticated
+ * route GET /ar/invoices/:id/pdf. It grants nothing by itself: the reader's own LedgerForce
+ * session, RBAC (ar.read) and RLS decide.
+ */
+export function invoicePdfLink(publicUrl: string, companyId: string, invoiceId: string): string {
+  if (!UUID_RE.test(companyId) || !UUID_RE.test(invoiceId)) {
+    bad('the PDF link needs LedgerForce ids');
+  }
+  const link = `${publicHttpsOrigin(publicUrl)}/ar/invoices/${invoiceId.toLowerCase()}/pdf?company_id=${companyId.toLowerCase()}`;
+  // LF_PDF_Link__c is a Url field of at most 255 characters (the `url` field kind).
+  if (link.length > 255) bad('the PDF link is longer than 255 characters');
+  return link;
+}
+
+const PDF_LINK_FIELD = 'LF_PDF_Link__c';
+const DRAFT_LABEL = INVOICE_STATUS_LABELS['draft'];
+
+/**
+ * The records an outbox event writes back (DL-1579): `mapToRecords` of its `writeBack` snapshot,
+ * plus LF_PDF_Link__c on each LF_Invoice__c row that has a status other than Draft and no explicit
+ * `pdfUrl` — only when the deployment's https `publicUrl` and the event's company are known.
+ * Payloads stay origin-free, so a replayed event gets the current origin.
+ */
+export function writeBackRecords(
+  event: { companyId: string | null; payload: unknown },
+  opts: { publicUrl?: string },
+): WriteBackRecord[] {
+  const records = mapToRecords(parseWriteBackPayload(event.payload));
+  const { companyId } = event;
+  if (opts.publicUrl === undefined || !companyId) return records;
+  for (const r of records) {
+    if (r.op !== 'upsert' || r.sobject !== 'LF_Invoice__c') continue;
+    const status = r.fields['LF_Status__c'];
+    if (typeof status !== 'string' || status === DRAFT_LABEL) continue;
+    if (PDF_LINK_FIELD in r.fields) continue;
+    r.fields[PDF_LINK_FIELD] = invoicePdfLink(opts.publicUrl, companyId, r.key);
+  }
+  return records;
+}

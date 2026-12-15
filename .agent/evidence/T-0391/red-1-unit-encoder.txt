@@ -1,0 +1,26 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a799bc21f42019974
+
+ ❯ |api-unit| apps/api/src/security/content-disposition.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-unit| apps/api/src/security/content-disposition.test.ts [ apps/api/src/security/content-disposition.test.ts ]
+Error: Cannot find module './content-disposition.js' imported from /home/user/Ledgerforce/.claude/worktrees/agent-a799bc21f42019974/apps/api/src/security/content-disposition.test.ts
+ ❯ apps/api/src/security/content-disposition.test.ts:7:1
+      5|  */
+      6| import { describe, expect, it } from 'vitest';
+      7| import { contentDispositionAttachment } from './content-disposition.ts…
+       | ^
+      8|
+      9| /** Split a header value into its parameters, honouring quoted strings…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  18:13:36
+   Duration  224ms (transform 18ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+
+exit 1

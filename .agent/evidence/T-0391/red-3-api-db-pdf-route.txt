@@ -1,0 +1,121 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a799bc21f42019974
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40055
+ ❯ |api-db| apps/api/src/ar/invoice-pdf.db.test.ts (5 tests | 5 failed) 1612ms
+     × SS-PLAT-414 an ar.read user downloads the stored bytes as an attachment with safe headers 38ms
+     × SS-PLAT-415 refuses without a session (401) and without ar.read (403) 7ms
+     × SS-PLAT-415 the same 404 across tenants and companies, for a draft and an unknown id 8ms
+     × SS-PLAT-415 a malformed id or company id is 400 4ms
+     × SS-PLAT-416 a hostile invoice prefix cannot add or change Content-Disposition parameters 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf.db.test.ts > T-0391 stored invoice PDF download > SS-PLAT-414 an ar.read user downloads the stored bytes as an attachment with safe headers
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/ar/invoice-pdf.db.test.ts:99:22
+     97|   it('SS-PLAT-414 an ar.read user downloads the stored bytes as an att…
+     98|     const r = await get(pdfPath(a.invoiceId, a.f.companyId), 'arClerk'…
+     99|     expect(r.status).toBe(200);
+       |                      ^
+    100|     const body = new Uint8Array(await r.arrayBuffer());
+    101|     expect(Buffer.from(body).equals(Buffer.from(pdfOf('tenant A')))).t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf.db.test.ts > T-0391 stored invoice PDF download > SS-PLAT-415 refuses without a session (401) and without ar.read (403)
+AssertionError: expected 404 to be 401 // Object.is equality
+
+- Expected
++ Received
+
+- 401
++ 404
+
+ ❯ apps/api/src/ar/invoice-pdf.db.test.ts:113:75
+    111|
+    112|   it('SS-PLAT-415 refuses without a session (401) and without ar.read …
+    113|     expect((await get(pdfPath(a.invoiceId, a.f.companyId), null)).stat…
+       |                                                                           ^
+    114|     expect((await get(pdfPath(a.invoiceId, a.f.companyId), 'sales')).s…
+    115|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf.db.test.ts > T-0391 stored invoice PDF download > SS-PLAT-415 the same 404 across tenants and companies, for a draft and an unknown id
+AssertionError: /ar/invoices/01a27ae9-1b5c-7738-88d5-d6af920f950b/pdf?company_id=01a27ae9-1af2-7186-a2c7-f9f3f3d75ce3: expected { …(3) } to deeply equal { error: 'not_found', …(1) }
+
+- Expected
++ Received
+
+  {
+-   "error": "not_found",
+-   "message": "invoice PDF not found",
++   "error": "Not Found",
++   "message": "Cannot GET /ar/invoices/01a27ae9-1b5c-7738-88d5-d6af920f950b/pdf?company_id=01a27ae9-1af2-7186-a2c7-f9f3f3d75ce3",
++   "statusCode": 404,
+  }
+
+ ❯ notFound apps/api/src/ar/invoice-pdf.db.test.ts:122:36
+    120|       expect(r.status, path).toBe(404);
+    121|       expect(r.headers.get('content-type'), path).toMatch(/^applicatio…
+    122|       expect(await r.json(), path).toEqual({ error: 'not_found', messa…
+       |                                    ^
+    123|     };
+    124|     // Tenant A's user asks for tenant B's invoice, with B's own compa…
+ ❯ apps/api/src/ar/invoice-pdf.db.test.ts:125:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf.db.test.ts > T-0391 stored invoice PDF download > SS-PLAT-415 a malformed id or company id is 400
+AssertionError: expected 404 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 404
+
+ ❯ apps/api/src/ar/invoice-pdf.db.test.ts:137:81
+    135|
+    136|   it('SS-PLAT-415 a malformed id or company id is 400', async () => {
+    137|     expect((await get(pdfPath('not-a-uuid', a.f.companyId), 'arClerk')…
+       |                                                                                 ^
+    138|     expect((await get(pdfPath(a.invoiceId, 'x'), 'arClerk')).status).t…
+    139|     expect((await get(`/ar/invoices/${a.invoiceId}/pdf`, 'arClerk')).s…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf.db.test.ts > T-0391 stored invoice PDF download > SS-PLAT-416 a hostile invoice prefix cannot add or change Content-Disposition parameters
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/ar/invoice-pdf.db.test.ts:145:22
+    143|     expect(b.invoiceNo.startsWith(HOSTILE_PREFIX)).toBe(true);
+    144|     const r = await get(pdfPath(b.invoiceId, b.f.companyId), 'bClerk');
+    145|     expect(r.status).toBe(200);
+       |                      ^
+    146|     expect(Buffer.from(await r.arrayBuffer()).equals(Buffer.from(pdfOf…
+    147|     const cd = r.headers.get('content-disposition') ?? '';
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  18:13:41
+   Duration  6.16s (transform 2.28s, setup 0ms, import 3.61s, tests 1.61s, environment 0ms)
+
+exit 1
