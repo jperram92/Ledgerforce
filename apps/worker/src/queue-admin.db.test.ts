@@ -5,7 +5,12 @@
  * safe to run again.
  */
 import { createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
-import { OUTBOX_DEAD_LETTER_QUEUE, OUTBOX_QUEUE, OUTBOX_QUEUE_OPTIONS } from '@ledgerforce/outbox';
+import {
+  OUTBOX_DEAD_LETTER_QUEUE,
+  OUTBOX_QUEUE,
+  OUTBOX_QUEUE_OPTIONS,
+  OUTBOX_RENDER_QUEUE,
+} from '@ledgerforce/outbox';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BATCH_RUN_QUEUE } from './batch-jobs.ts';
 import { AR_REMINDERS_QUEUE, DAILY_FANOUT_QUEUE } from './daily-jobs.ts';
@@ -50,6 +55,12 @@ describe('SS-PLAT-69 queue install', () => {
         dead_letter: OUTBOX_DEAD_LETTER_QUEUE,
       },
       { name: OUTBOX_DEAD_LETTER_QUEUE, retry_limit: 2, dead_letter: null },
+      // T-0390 (DL-1572): renders have their own outbox queue, same policy and dead letter.
+      {
+        name: OUTBOX_RENDER_QUEUE,
+        retry_limit: OUTBOX_QUEUE_OPTIONS.retryLimit,
+        dead_letter: OUTBOX_DEAD_LETTER_QUEUE,
+      },
       // T-0197 (ADR-0092): no pg-boss retries; the next minute's job is the retry.
       { name: SECURITY_NOTICES_QUEUE, retry_limit: 0, dead_letter: null },
       { name: SECURITY_NOTICES_FANOUT_QUEUE, retry_limit: 0, dead_letter: null },

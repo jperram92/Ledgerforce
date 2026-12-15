@@ -7,7 +7,9 @@ import { createHash } from 'node:crypto';
 import { chromium, type Browser } from 'playwright-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  checkRenderSize,
   DOCUMENT_RENDITION_MAX_BYTES,
+  INVOICE_RENDER_LIMITS,
   renderCheckedPdf,
   RenditionError,
   type PdfRenderPort,
@@ -102,5 +104,48 @@ describe('SS-PLAT-351 the worker launches the image Chromium [T-0119]', () => {
     await expect(plain.render('<p>', { timeoutMs: 5 })).rejects.toThrow();
     expect(launch).toHaveBeenLastCalledWith({ headless: true });
     await plain.close();
+  });
+});
+
+/**
+ * SS-PLAT-413 (T-0390, RQ-0249 F4, DL-1573, security review M-2): an invoice too large to render is
+ * refused before Chromium with a permanent TOO_LARGE (dead letter at once, no retry schedule). The
+ * line bound equals the database's (invoice_line.line_no 1..1000), so no postable invoice loses its
+ * PDF; the HTML bound (4 MiB) is above the largest valid invoice (≈ 3 MB with escapes and logo).
+ */
+describe('SS-PLAT-413 invoice render size cap [T-0390]', () => {
+  it('SS-PLAT-413 the default limits are the database line limit and 4 MiB of HTML', () => {
+    expect(INVOICE_RENDER_LIMITS).toEqual({ maxLines: 1000, maxHtmlBytes: 4 * 1024 * 1024 });
+  });
+
+  it('SS-PLAT-413 at the limits the invoice may render', () => {
+    expect(() => checkRenderSize(1000, 'x'.repeat(4 * 1024 * 1024))).not.toThrow();
+  });
+
+  it('SS-PLAT-413 one line or one byte over is a permanent TOO_LARGE', () => {
+    for (const [lines, html] of [
+      [1001, '<p>x</p>'],
+      [1, 'x'.repeat(4 * 1024 * 1024 + 1)],
+    ] as const) {
+      let error: unknown;
+      try {
+        checkRenderSize(lines, html);
+      } catch (e) {
+        error = e;
+      }
+      expect(error).toBeInstanceOf(RenditionError);
+      expect(error).toMatchObject({ code: 'TOO_LARGE', retryable: false });
+    }
+  });
+
+  it('SS-PLAT-413 the HTML bound counts UTF-8 bytes, not characters', () => {
+    // 'é' is two bytes: 2 Mi characters = 4 MiB + 2 bytes.
+    expect(() => checkRenderSize(1, 'é'.repeat(2 * 1024 * 1024 + 1))).toThrow(RenditionError);
+  });
+
+  it('SS-PLAT-413 limits can be lowered per call (tests, a smaller install)', () => {
+    expect(() => checkRenderSize(3, '<p/>', { maxLines: 2, maxHtmlBytes: 100 })).toThrow(
+      /3 lines; at most 2/,
+    );
   });
 });

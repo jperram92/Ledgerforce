@@ -1,0 +1,419 @@
+/**
+ * T-0390 (RQ-0249, DL-1572..DL-1575, security review M-2): rendering leaves the outbox consumer and
+ * the invoice email attaches the stored PDF. Real PostgreSQL as lf_app, the real outbox worker on
+ * runtime pg-boss instances driven by the harness clock, a scripted renderer and a capturing sender.
+ *
+ * SS-PLAT-411 — ar.invoice.posted is handled on outbox.deliver without rendering; the render request
+ *   goes to outbox.render grouped by tenant (ids only in the job); the render consumer stores the PDF
+ *   and publishes documents.invoice_pdf.stored; with groupConcurrency 1 one tenant's backlog takes one
+ *   render slot and another tenant's render takes the next.
+ * SS-PLAT-412 — the email attaches the stored rendition byte for byte (renderer that fails if called);
+ *   a payment link goes in the body only; without a stored rendition the email fails retryably and
+ *   sends nothing.
+ * SS-PLAT-413 — an invoice over the size cap dead-letters at once (TOO_LARGE) without rendering,
+ *   sends no email, and its one-click retry goes back to outbox.render.
+ */
+import { createHash } from 'node:crypto';
+import { INVOICE_POSTED } from '@ledgerforce/ar';
+import { withTenant, type Database } from '@ledgerforce/db';
+import {
+  INVOICE_PDF_REQUESTED,
+  INVOICE_PDF_STORED,
+  type InvoicePaymentLinkProvider,
+  type PdfRenderPort,
+} from '@ledgerforce/documents';
+import {
+  createPostedInvoiceFixture,
+  type PostedInvoiceFixture,
+} from '@ledgerforce/documents/testing';
+import {
+  storedInvoiceEmailHandler,
+  type EmailMessage,
+  type EmailSender,
+} from '@ledgerforce/email';
+import {
+  bossRequeue,
+  enqueue,
+  HandlerRegistry,
+  OUTBOX_DEAD_LETTER_QUEUE,
+  OUTBOX_QUEUE,
+  OUTBOX_RENDER_QUEUE,
+  OUTBOX_RENDER_WORK,
+  retrySyncIssue,
+  type DeliveryJob,
+  type OutboxHandler,
+  type SyncIssue,
+} from '@ledgerforce/outbox';
+import { createOutboxHarness, type OutboxHarness } from '@ledgerforce/outbox/testing';
+import type { Transaction } from 'kysely';
+import type { JobResult, PgBoss } from 'pg-boss';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  INVOICE_PDF_HANDLER,
+  invoicePdfHandler,
+  invoicePdfRequestHandler,
+  type InvoiceEventOutbox,
+} from './invoice-pdf-job.ts';
+import { startOutboxWorker } from './outbox-worker.ts';
+import { startSyncIssueWorker } from './sync-issue-worker.ts';
+
+let x: PostedInvoiceFixture;
+let y: PostedInvoiceFixture;
+let h: OutboxHarness;
+let publisher: PgBoss;
+const running: PgBoss[] = [];
+
+/** A renderer that counts calls and can be told to fail if called at all. */
+class Renderer implements PdfRenderPort {
+  calls = 0;
+  failIfCalled = false;
+  async render(): Promise<Uint8Array> {
+    this.calls++;
+    if (this.failIfCalled) throw new Error('the renderer must not be called here');
+    return new TextEncoder().encode(`%PDF-1.7\nrender ${String(this.calls)}\n%%EOF`);
+  }
+}
+
+class CapturingSender implements EmailSender {
+  readonly sent: EmailMessage[] = [];
+  async send(m: EmailMessage): Promise<string> {
+    this.sent.push(m);
+    return `<${String(this.sent.length)}@sink.example>`;
+  }
+}
+
+const outbox: InvoiceEventOutbox = {
+  publish: async (trx, e) => {
+    await enqueue(trx, publisher, e);
+  },
+};
+
+function registry(handlers: OutboxHandler[]): HandlerRegistry {
+  const r = new HandlerRegistry();
+  for (const handler of handlers) r.register(handler);
+  return r;
+}
+
+const chain = (
+  renderer: PdfRenderPort,
+  sender: EmailSender,
+  extra: { paymentLinks?: InvoicePaymentLinkProvider; maxLines?: number } = {},
+) =>
+  registry([
+    invoicePdfRequestHandler({ outbox }),
+    invoicePdfHandler({
+      renderer,
+      outbox,
+      ...(extra.maxLines === undefined
+        ? {}
+        : { limits: { maxLines: extra.maxLines, maxHtmlBytes: 4 * 1024 * 1024 } }),
+    }),
+    storedInvoiceEmailHandler({
+      sender,
+      ...(extra.paymentLinks ? { paymentLinks: extra.paymentLinks } : {}),
+    }),
+  ]);
+
+async function runtime(): Promise<PgBoss> {
+  const b = await h.startRuntime();
+  running.push(b);
+  return b;
+}
+
+async function stop(b: PgBoss): Promise<void> {
+  await b.stop({ graceful: true, timeout: 5_000 });
+  running.splice(running.indexOf(b), 1);
+}
+
+/** One pass of a consumer (outbox.deliver or outbox.render) until `jobId` settles. */
+async function pass(reg: HandlerRegistry, jobId: string, queue?: string): Promise<JobResult> {
+  const w = await runtime();
+  let resolve: (r: JobResult) => void = () => {};
+  const settled = new Promise<JobResult>((r) => {
+    resolve = r;
+  });
+  await startOutboxWorker({
+    boss: w,
+    db: h.app,
+    registry: reg,
+    ...(queue === undefined ? {} : { queue, ...OUTBOX_RENDER_WORK }),
+    onResult: (j, r) => {
+      if (j.id === jobId) resolve(r);
+    },
+  });
+  const result = await settled;
+  await stop(w);
+  return result;
+}
+
+async function deadLetterPass(eventId: string): Promise<SyncIssue> {
+  const w = await runtime();
+  let resolve: (r: SyncIssue) => void = () => {};
+  const recorded = new Promise<SyncIssue>((r) => {
+    resolve = r;
+  });
+  await startSyncIssueWorker({
+    boss: w,
+    db: h.app,
+    onRecorded: (issue) => {
+      if (issue.eventId === eventId) resolve(issue);
+    },
+  });
+  const issue = await recorded;
+  await stop(w);
+  return issue;
+}
+
+const inTenant = <R>(p: PostedInvoiceFixture, fn: (trx: Transaction<Database>) => Promise<R>) =>
+  withTenant(h.app, p.f.tenantId, fn);
+
+async function posted(p: PostedInvoiceFixture): Promise<string> {
+  return inTenant(p, (trx) =>
+    enqueue(trx, publisher, {
+      companyId: p.f.companyId,
+      topic: INVOICE_POSTED,
+      aggregateType: 'sales_invoice',
+      aggregateId: p.invoiceId,
+      payload: { partyId: p.partyId },
+    }),
+  );
+}
+
+/** The ids of the events of `topic` for the fixture's invoice, oldest first. */
+async function events(p: PostedInvoiceFixture, topic: string): Promise<string[]> {
+  const { rows } = await p.f.admin.query<{ id: string }>(
+    `SELECT id FROM app.outbox_event WHERE tenant_id = $1 AND topic = $2 AND aggregate_id = $3
+      ORDER BY created_at, id`,
+    [p.f.tenantId, topic, p.invoiceId],
+  );
+  return rows.map((r) => r.id);
+}
+
+async function jobRow(id: string) {
+  const { rows } = await x.f.admin.query<{ name: string; group_id: string | null; data: unknown }>(
+    'SELECT name, group_id, data FROM pgboss.job WHERE id = $1',
+    [id],
+  );
+  return rows;
+}
+
+async function stored(p: PostedInvoiceFixture) {
+  const { rows } = await p.f.admin.query<{ sha256: string; content: Buffer }>(
+    `SELECT sha256, content FROM app.document_rendition WHERE tenant_id = $1 AND document_id = $2`,
+    [p.f.tenantId, p.invoiceId],
+  );
+  return rows;
+}
+
+const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
+
+beforeAll(async () => {
+  x = await createPostedInvoiceFixture('01900000-0000-7000-8000-000000039001');
+  y = await createPostedInvoiceFixture('01900000-0000-7000-8000-000000039002', {
+    tdb: x.f.tdb,
+    prefix: 'YINV-',
+  });
+  h = await createOutboxHarness(x.f.tdb);
+  publisher = await h.startRuntime();
+}, 180_000);
+
+afterEach(async () => {
+  for (const b of running.splice(0)) await b.stop({ graceful: false });
+  for (const q of [OUTBOX_QUEUE, OUTBOX_RENDER_QUEUE, OUTBOX_DEAD_LETTER_QUEUE]) {
+    for (const j of await h.owner.findJobs(q, { queued: true })) await h.owner.cancel(q, j.id);
+  }
+});
+
+afterAll(async () => {
+  await publisher?.stop({ graceful: false });
+  await h?.close();
+  await y?.f.close();
+  await x?.f.close();
+});
+
+describe('SS-PLAT-411 rendering runs on its own queue [T-0390]', () => {
+  it('SS-PLAT-411 SS-PLAT-412 posted → request (no render on outbox.deliver) → render on outbox.render → stored → email with the stored PDF', async () => {
+    const renderer = new Renderer();
+    const sender = new CapturingSender();
+    const reg = chain(renderer, sender);
+
+    // 1. ar.invoice.posted on the outbox consumer: nothing renders, one render request is queued.
+    const postedId = await posted(x);
+    expect((await pass(reg, postedId)).status).toBe('completed');
+    expect(renderer.calls).toBe(0);
+    const [requestId] = await events(x, INVOICE_PDF_REQUESTED);
+    expect(requestId).toBeDefined();
+    expect(await jobRow(requestId ?? '')).toEqual([
+      {
+        name: OUTBOX_RENDER_QUEUE,
+        group_id: x.f.tenantId,
+        data: { tenantId: x.f.tenantId, eventId: requestId },
+      },
+    ]);
+
+    // 2. The render consumer stores the PDF and publishes documents.invoice_pdf.stored.
+    expect((await pass(reg, requestId ?? '', OUTBOX_RENDER_QUEUE)).status).toBe('completed');
+    expect(renderer.calls).toBe(1);
+    const [pdf] = await stored(x);
+    expect(pdf).toBeDefined();
+    const [storedId] = await events(x, INVOICE_PDF_STORED);
+    expect((await jobRow(storedId ?? ''))[0]?.name).toBe(OUTBOX_QUEUE);
+
+    // 3. The email: the renderer now fails if called; the attachment is the stored PDF.
+    renderer.failIfCalled = true;
+    expect((await pass(reg, storedId ?? '')).status).toBe('completed');
+    expect(renderer.calls).toBe(1);
+    expect(sender.sent).toHaveLength(1);
+    const m = sender.sent[0];
+    expect(m?.to).toEqual(['ap@acme.example']);
+    expect(m?.subject).toBe(`Tax invoice ${x.invoiceNo} from Harbour Co Pty Ltd`);
+    expect(m?.attachments).toHaveLength(1);
+    const attachment = m?.attachments?.[0];
+    expect(attachment?.filename).toBe(`${x.invoiceNo}.pdf`);
+    expect(attachment?.contentType).toBe('application/pdf');
+    expect(sha(attachment?.content ?? new Uint8Array())).toBe(pdf?.sha256);
+    expect(Buffer.from(attachment?.content ?? []).equals(pdf?.content ?? Buffer.alloc(0))).toBe(
+      true,
+    );
+  }, 90_000);
+
+  it('SS-PLAT-411 with groupConcurrency 1 one tenant takes one render slot; the other tenant renders next', async () => {
+    const send = (p: PostedInvoiceFixture) =>
+      inTenant(p, (trx) =>
+        enqueue(trx, publisher, {
+          companyId: p.f.companyId,
+          topic: INVOICE_PDF_REQUESTED,
+          aggregateType: 'sales_invoice',
+          aggregateId: p.invoiceId,
+          payload: { partyId: p.partyId },
+        }),
+      );
+    const a1 = await send(x);
+    const a2 = await send(x);
+    const a3 = await send(x);
+    const b1 = await send(y);
+    const w = await runtime();
+    const opts = { batchSize: 4, groupConcurrency: OUTBOX_RENDER_WORK.groupConcurrency };
+    const first = await w.fetch<DeliveryJob>(OUTBOX_RENDER_QUEUE, opts);
+    // Tenant A queued three before tenant B's one, yet one fetch takes one of each.
+    expect(first.map((j) => j.id).sort()).toEqual([a1, b1].sort());
+    // While both are active, neither tenant gets a second slot.
+    expect(await w.fetch(OUTBOX_RENDER_QUEUE, opts)).toEqual([]);
+    await w.complete(OUTBOX_RENDER_QUEUE, a1);
+    expect((await w.fetch<DeliveryJob>(OUTBOX_RENDER_QUEUE, opts)).map((j) => j.id)).toEqual([a2]);
+    await w.complete(OUTBOX_RENDER_QUEUE, [a2, b1]);
+    expect((await w.fetch<DeliveryJob>(OUTBOX_RENDER_QUEUE, opts)).map((j) => j.id)).toEqual([a3]);
+    await w.complete(OUTBOX_RENDER_QUEUE, a3);
+  }, 60_000);
+});
+
+describe('SS-PLAT-412 the invoice email attaches the stored PDF [T-0390]', () => {
+  it('SS-PLAT-412 without a stored rendition the email fails retryably, renders nothing and sends nothing', async () => {
+    const renderer = new Renderer();
+    renderer.failIfCalled = true;
+    const sender = new CapturingSender();
+    // y's invoice has no stored PDF: a stored event made by hand (or a lost rendition).
+    const eventId = await inTenant(y, (trx) =>
+      enqueue(trx, publisher, {
+        companyId: y.f.companyId,
+        topic: INVOICE_PDF_STORED,
+        aggregateType: 'sales_invoice',
+        aggregateId: y.invoiceId,
+        payload: { partyId: y.partyId },
+      }),
+    );
+    expect(await stored(y)).toEqual([]);
+    const r = await pass(chain(renderer, sender), eventId);
+    expect(r.status).toBe('failed'); // retried with backoff, not dead-lettered
+    expect(renderer.calls).toBe(0);
+    expect(sender.sent).toEqual([]);
+    const { rows } = await y.f.admin.query<{ error_name: string; retryable: boolean }>(
+      `SELECT error_name, retryable FROM app.outbox_delivery_failure WHERE event_id = $1`,
+      [eventId],
+    );
+    expect(rows).toEqual([{ error_name: 'RenditionMissingError', retryable: true }]);
+  }, 60_000);
+
+  it('SS-PLAT-412 with a payment link the link is in the body only; the attachment is still the stored PDF', async () => {
+    const sender = new CapturingSender();
+    const link = { url: 'https://pay.example/inv/ok', amountDue: '1375.0000' };
+    const paymentLinks: InvoicePaymentLinkProvider = { ensure: async () => link };
+    const handler = storedInvoiceEmailHandler({ sender, paymentLinks });
+    const event = {
+      id: '01900000-0000-7000-8000-0000000390ff',
+      tenantId: y.f.tenantId,
+      companyId: y.f.companyId,
+      topic: INVOICE_PDF_STORED,
+      aggregateType: 'sales_invoice',
+      aggregateId: y.invoiceId,
+      payload: { partyId: y.partyId },
+      createdAt: new Date(),
+    };
+    // Store y's PDF first (the render step), then email it with a link; the email never renders.
+    const renderer = new Renderer();
+    await inTenant(y, (trx) =>
+      invoicePdfHandler({ renderer, outbox }).handle(trx, {
+        ...event,
+        id: '01900000-0000-7000-8000-0000000390fe',
+        topic: INVOICE_PDF_REQUESTED,
+      }),
+    );
+    const [ypdf] = await stored(y);
+    expect(renderer.calls).toBe(1);
+    renderer.failIfCalled = true;
+    await inTenant(y, (trx) => handler.handle(trx, event));
+    expect(renderer.calls).toBe(1);
+    expect(sender.sent).toHaveLength(1);
+    const m = sender.sent[0];
+    expect(m?.text).toContain('Pay online: https://pay.example/inv/ok');
+    expect(m?.html).toContain('https://pay.example/inv/ok');
+    expect(sha(m?.attachments?.[0]?.content ?? new Uint8Array())).toBe(ypdf?.sha256);
+  }, 60_000);
+});
+
+describe('SS-PLAT-413 an invoice over the size cap [T-0390]', () => {
+  it('SS-PLAT-413 dead-letters at once as TOO_LARGE without rendering or emailing; the one-click retry returns to outbox.render', async () => {
+    const z = await createPostedInvoiceFixture('01900000-0000-7000-8000-000000039003', {
+      tdb: x.f.tdb,
+      prefix: 'ZINV-',
+    });
+    try {
+      const renderer = new Renderer();
+      const sender = new CapturingSender();
+      const requestId = await withTenant(h.app, z.f.tenantId, (trx) =>
+        enqueue(trx, publisher, {
+          companyId: z.f.companyId,
+          topic: INVOICE_PDF_REQUESTED,
+          aggregateType: 'sales_invoice',
+          aggregateId: z.invoiceId,
+          payload: { partyId: z.partyId },
+        }),
+      );
+      const r = await pass(chain(renderer, sender, { maxLines: 1 }), requestId, OUTBOX_RENDER_QUEUE);
+      expect(r.status).toBe('deadletter');
+      expect(renderer.calls).toBe(0);
+      expect(await stored(z)).toEqual([]);
+      expect(await events(z, INVOICE_PDF_STORED)).toEqual([]);
+      expect(sender.sent).toEqual([]);
+
+      const issue = await deadLetterPass(requestId);
+      expect(issue).toMatchObject({ handler: INVOICE_PDF_HANDLER, retryable: false });
+      expect(issue.errorMessage).toMatch(/2 lines; at most 1/);
+
+      // One-click retry: the new job goes back to the render queue, grouped by tenant.
+      const user = await z.f.addUser('accountant');
+      const retried = await withTenant(h.app, z.f.tenantId, (trx) =>
+        retrySyncIssue(trx, bossRequeue(publisher), issue.id, user),
+      );
+      const rows = await jobRow(retried.retryJobId ?? '');
+      expect(rows.map((j) => [j.name, j.group_id])).toEqual([[OUTBOX_RENDER_QUEUE, z.f.tenantId]]);
+      // With the default cap the retry renders and stores the PDF.
+      const ok = await pass(chain(renderer, sender), retried.retryJobId ?? '', OUTBOX_RENDER_QUEUE);
+      expect(ok.status).toBe('completed');
+      expect(renderer.calls).toBe(1);
+      expect(await stored(z)).toHaveLength(1);
+    } finally {
+      await z.f.close();
+    }
+  }, 90_000);
+});

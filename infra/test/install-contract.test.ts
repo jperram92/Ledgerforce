@@ -144,6 +144,10 @@ const OPTIONAL_INBOUND_SECRETS: Record<string, { envVar: string; pathVar: string
     pathVar: 'LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY_SECRET',
   },
 };
+/** Optional worker secrets (T-0390, DL-1571): the SMTP URL may carry credentials. */
+const OPTIONAL_WORKER_SECRETS: Record<string, { envVar: string; pathVar: string }> = {
+  smtp_url: { envVar: 'LF_SMTP_URL', pathVar: 'LF_SMTP_URL_SECRET' },
+};
 const svc = (n: string): Service => {
   const s = compose.services[n];
   if (!s) throw new Error(`no service ${n}`);
@@ -205,7 +209,7 @@ describe('SS-PLAT-86 compose stack', () => {
     for (const [name, s] of Object.entries(compose.secrets)) {
       // Optional provider keys (T-0356, ADR-0139 rule 8): a file the operator names, else the
       // tracked empty placeholder; every other secret is generated into ./secrets/<name>.
-      const optional = OPTIONAL_INBOUND_SECRETS[name];
+      const optional = OPTIONAL_INBOUND_SECRETS[name] ?? OPTIONAL_WORKER_SECRETS[name];
       expect(s.file).toBe(
         optional ? `\${${optional.pathVar}:-./secrets/none}` : `./secrets/${name}`,
       );
@@ -241,6 +245,7 @@ describe('SS-PLAT-86 compose stack', () => {
         'oidc_client_secret',
         'postgres_password',
         ...Object.keys(OPTIONAL_INBOUND_SECRETS),
+        ...Object.keys(OPTIONAL_WORKER_SECRETS),
       ].sort(),
     );
     // The superuser password stays in the database container; the backup reads as lf_backup
@@ -258,6 +263,43 @@ describe('SS-PLAT-86 compose stack', () => {
     for (const name of Object.keys(OPTIONAL_INBOUND_SECRETS)) {
       expect(holders(name), name).toEqual(['api']);
     }
+    // The SMTP URL reaches the worker only (T-0390 AC-1).
+    for (const name of Object.keys(OPTIONAL_WORKER_SECRETS)) {
+      expect(holders(name), name).toEqual(['worker']);
+    }
+  });
+
+  it('SS-PLAT-410 the worker gets the SMTP URL as an optional file secret and LF_SMTP_FROM as a plain variable, empty by default; no other service gets either [T-0390]', () => {
+    const worker = svc('worker');
+    expect(worker.environment?.['LF_SMTP_URL_FILE']).toBe('/run/secrets/smtp_url');
+    expect(worker.environment?.['LF_SMTP_URL']).toBeUndefined();
+    expect(worker.environment?.['LF_SMTP_FROM']).toBe('${LF_SMTP_FROM:-}');
+    expect(compose.secrets['smtp_url']).toEqual({ file: '${LF_SMTP_URL_SECRET:-./secrets/none}' });
+    for (const other of Object.keys(compose.services).filter((n) => n !== 'worker')) {
+      for (const n of ['LF_SMTP_URL', 'LF_SMTP_URL_FILE', 'LF_SMTP_FROM']) {
+        expect(svc(other).environment?.[n], `${other}.${n}`).toBeUndefined();
+      }
+    }
+    // No plain SMTP URL anywhere in the compose file, and init-secrets.sh invents none.
+    expect(read('infra/compose/compose.yaml')).not.toMatch(/LF_SMTP_URL:/);
+    expect(read('infra/compose/init-secrets.sh')).not.toContain('smtp_url');
+  });
+
+  it('SS-PLAT-410 the worker reads SMTP through smtpConfigFromEnv only (the *_FILE secret), never process.env.LF_SMTP_URL directly [T-0390]', () => {
+    const main = read('apps/worker/src/main.ts');
+    expect(main).toContain('smtpConfigFromEnv(process.env)');
+    expect(main).not.toMatch(/process\.env\['LF_SMTP_URL'\]/);
+    expect(main).not.toMatch(/SmtpSender\.fromEnv\(/);
+  });
+
+  it('SS-PLAT-410 the env example and the runbook show how to enable SMTP with the secret file [T-0390]', () => {
+    const example = read('infra/compose/ledgerforce.env.example');
+    const runbook = read('Docs/ops/install.md');
+    expect(example).toMatch(/^# LF_SMTP_URL_SECRET=\.\/secrets\/smtp_url$/m);
+    expect(example).toMatch(/^# LF_SMTP_FROM=/m);
+    expect(runbook).toContain('`LF_SMTP_URL_SECRET=./secrets/smtp_url`');
+    expect(runbook).toContain('LF_SMTP_FROM');
+    expect(read('infra/compose/secrets/README.md')).toContain('`smtp_url`');
   });
 
   it('SS-PLAT-371 the bills-inbox provider keys reach the api as optional file secrets; the inbound domain and provider settings reach the api only, empty by default [T-0356]', () => {
