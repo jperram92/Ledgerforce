@@ -1,0 +1,145 @@
+---
+id: RQ-0250
+title: How is a stored invoice PDF served to authorised users, how is its file name encoded in Content-Disposition, and what may LF_Invoice__c.LF_PDF_Link__c hold without publishing tenant files?
+status: answered
+opened: 2026-12-15
+resolved: 2026-12-15
+opened_by: claude
+linked_tasks: [T-0391, T-0119, T-0392, T-0440, T-0441]
+linked_adrs: [ADR-0143, ADR-0136, ADR-0054, ADR-0076, ADR-0079]
+superseded_by:
+---
+
+# RQ-0250 — Stored PDF download, RFC 6266 file names and the Salesforce PDF link
+
+## Question
+
+- **Q1** Which route, permission, tenant source and response headers serve a stored rendition
+  (`app.document_rendition`, T-0119) of an invoice?
+- **Q2** How must the file name (it carries the tenant-configured invoice number, which may contain
+  `"`, `;`, `/`, `\`, `%` and non-ASCII; T-0392 security review L-3) be put into
+  `Content-Disposition`? Does the ABA download (`payment-batches.controller.ts:373`) have the
+  same bug?
+- **Q3** What may Salesforce's `LF_Invoice__c.LF_PDF_Link__c` hold: a short-lived signed URL, a
+  long-lived bearer link, an authenticated LWC/Apex fetch, or a plain deep link into LedgerForce
+  that needs a LedgerForce session? (RQ-0135 check 4: "do not publish tenant files".)
+- **Q4** Do statements and adjustment notes get renditions (card goal)?
+
+## Why it matters
+
+Design §5.4 lists "PDF link" among the LedgerForce-owned LF_Invoice__c fields; §6 requires tenant
+isolation and RBAC on every read. A wrong choice either publishes tax invoices (customer names,
+ABNs, amounts, the remittance account of ADR-0079) to anyone holding a URL, or lets a tenant's
+invoice prefix rewrite a response header (T-0392 L-3).
+
+## Sources consulted
+
+rfc-editor.org, cheatsheetseries.owasp.org and docs.stripe.com do not resolve from this session
+(proxy); the OWASP and MDN sources were read from their GitHub source repositories, as RQ-0148 did.
+
+| # | Source (URL or command) | Accessed | Kind | What it says (short quote or paraphrase) |
+|---|---|---|---|---|
+| S1 | https://raw.githubusercontent.com/OWASP/CheatSheetSeries/master/cheatsheets/REST_Security_Cheat_Sheet.md | 2026-12-15 | primary (OWASP) | "Passwords, security tokens, and API keys should not appear in the URL, as this can be captured in web server logs"; return 401 for missing credentials and 403 for credentials that lack access. |
+| S2 | https://raw.githubusercontent.com/OWASP/CheatSheetSeries/master/cheatsheets/Session_Management_Cheat_Sheet.md | 2026-12-15 | primary (OWASP) | An ID "included in the URL, might disclose the session ID (in web links and logs, web browser history and bookmarks, the Referer header…)"; "Use `Cache-Control: no-store` on responses containing … sensitive session data". |
+| S3 | https://raw.githubusercontent.com/mdn/content/main/files/en-us/web/http/reference/headers/content-disposition/index.md | 2026-12-15 | primary (MDN, RFC 6266 / RFC 5987 summary) | "`filename*` is preferred over `filename` when both are understood. It's recommended to include both for maximum compatibility, and you can convert `filename*` to `filename` by substituting non-ASCII characters with ASCII equivalents". |
+| S4 | https://raw.githubusercontent.com/mdn/content/main/files/en-us/web/http/reference/headers/set-cookie/index.md | 2026-12-15 | primary (MDN) | `SameSite=Lax`: the cookie is sent cross-site only for a top-level navigation with a safe method — "requests made when the user clicks a link in the top-level browsing context from one site to another" — and not for `fetch()`, `<img>`/`<script>` subresources or navigations inside an `<iframe>`. |
+| S5 | https://raw.githubusercontent.com/OWASP/CheatSheetSeries/master/cheatsheets/HTTP_Headers_Cheat_Sheet.md | 2026-12-15 | primary (OWASP) | `X-Content-Type-Options: nosniff`; `frame-ancestors` CSP. (Also S4 of RQ-0148.) |
+| S6 | https://raw.githubusercontent.com/awsdocs/amazon-s3-userguide/main/doc_source/ShareObjectPreSignedURL.md | 2026-12-15 | primary (AWS docs) | "A presigned URL uses security credentials to grant time-limited permission to download objects. The URL can be entered in a browser…"; console maximum 12 hours, SDK/CLI maximum 7 days. Anyone holding the URL can download until it expires. |
+| S7 | https://raw.githubusercontent.com/jshttp/content-disposition/master/README.md | 2026-12-15 | source (library used by Express `res.attachment`) | "Pass only the file name (e.g. using `path.basename`)"; ISO-8859-1 header charset; `fallback` option for the ASCII `filename`. |
+| S8 | Spike: `node` with Express 5.2.1's own `content-disposition` 1.1.0 (`/tmp/…/rq250/spike.txt`, output below) | 2026-12-15 | experiment | `Q/"; filename*=UTF-8''evil.exe;x-000001.pdf` → `attachment; filename="\"; filename*=UTF-8''evil.exe;x-000001.pdf"` (everything before `/` dropped, quote escaped as a quoted-pair); `Rechnung ü€.pdf` → raw Latin-1 `ü` in `filename` plus `filename*`; `a\b.pdf` → `b.pdf`. |
+| S9 | Repository: `apps/api/src/security/{security,csrf}.ts`, `auth/login.controller.ts:36`, `ap/inbox.controller.ts` (RQ-0148), `ap/payment-batches.controller.ts:373`, `packages/modules/ap/src/aba-export.ts:139`, `packages/connectors/salesforce/src/writeback/{mapping,writeback}.ts`, `infra/docker/nginx/default.conf.template`, migrations 0010, 0103 | 2026-12-15 | source code | Session cookie `lf_session` is `HttpOnly; SameSite=Lax`; CORS is never enabled (ADR-0054); every response already carries `Cache-Control: no-store`, `nosniff`, `default-src 'none'; frame-ancestors 'none'`, CORP same-origin; the API is served on the public origin (`/ar/…` proxied); the ABA file name is built from `batch_no` with every char outside `[A-Za-z0-9._-]` replaced by `_`; `number_series.prefix` excludes only control characters (≤ 20 chars); the write-back `url` kind accepts only `https://` URLs ≤ 255 chars. |
+| S10 | Comparable systems (from the vendors' public documentation known to the author; not re-fetched this session): Stripe `invoice_pdf` / `hosted_invoice_url`, Xero "online invoice" links, QuickBooks "invoice link" | — | secondary | These are bearer links for the *customer*: anyone with the URL sees the invoice. They are designed for sending to the buyer, not for an internal CRM field that every CRM user, report, export and sandbox copy can read. |
+
+Spike S8 output (verbatim):
+
+```
+express 5.2.1 content-disposition 1.1.0
+"INV-0001.pdf" => attachment; filename="INV-0001.pdf"
+"Q/\"; filename*=UTF-8''evil.exe;x-000001.pdf" => attachment; filename="\"; filename*=UTF-8''evil.exe;x-000001.pdf"
+"Rechnung ü€.pdf" => attachment; filename="Rechnung ü?.pdf"; filename*=UTF-8''Rechnung%20%C3%BC%E2%82%AC.pdf
+"a\\b.pdf" => attachment; filename="b.pdf"
+```
+
+## Findings
+
+1. **Q1 route and permission.** Reading an invoice is `ar.read` (T-0131); the PDF holds nothing an
+   `ar.read` user cannot already see (the invoice and the company's own remittance account, which
+   the invoice prints for customers; ADR-0079 protects the *metadata* row, not the printed PDF).
+   A safe GET under the existing invoice routes fits: `GET /ar/invoices/:id/pdf?company_id=`.
+   The tenant comes from the authenticated principal (session or API token) through `TenantTx`
+   (`SET LOCAL app.tenant_id`) and RLS on `app.document_rendition` (0103); `company_id` only
+   selects among the tenant's companies, as on every other AR route. Another tenant's or
+   company's invoice, and an invoice without a stored rendition, are the same 404 (S9; existing
+   invoice routes). 403 without `ar.read`, 401 without credentials (S1).
+2. **Q1 headers.** `Content-Type: application/pdf`, `X-Content-Type-Options: nosniff`,
+   `Cache-Control: no-store` (S2: sensitive; the global header already says so, the route sets it
+   explicitly so the guarantee does not depend on middleware order), `Content-Length`,
+   `Content-Disposition: attachment` and the `sandbox` CSP used for inbox PDFs (RQ-0148; S5) —
+   `attachment`, not `inline`, so no browser viewer runs inside the API origin under loosened
+   framing headers (RQ-0148 finding).
+3. **Q2 encoding.** Express's `res.attachment` (S7, S8) is safe against header injection (it
+   quotes and escapes) but (a) drops everything before a `/` or `\` — an invoice prefix like
+   `INV/2026/` would vanish from the name — and (b) relies on quoted-pair escaping of `"` in
+   `filename`, which older user agents parse inconsistently, and (c) emits raw Latin-1 bytes.
+   RFC 6266 with RFC 5987/8187 (S3) is met more robustly by: `filename="<ASCII fallback>"`
+   using only `[A-Za-z0-9 ._()-]` (every other character → `_`, so no quote, backslash, `;` or
+   `%` can appear), plus `filename*=UTF-8''<percent-encoded>` (RFC 8187 `attr-char` kept,
+   everything else `%HH` of its UTF-8 bytes) whenever the fallback differs from the name. Path
+   separators and control characters are replaced by `_` before either form. This needs ~30 lines
+   of code and no dependency.
+4. **Q2 ABA.** The ABA download interpolates the name raw (same pattern), but the name is built
+   from `batch_no` with every character outside `[A-Za-z0-9._-]` already replaced (S9), so it is
+   not exploitable today. Using the same encoder there removes the latent bug at no cost; its
+   header is byte-for-byte unchanged for every name the exporter can produce.
+5. **Q3 signed URLs.** A signed URL stored in a CRM field is a bearer credential at rest in a
+   third-party system: every Salesforce user with read access to LF_Invoice__c, every report,
+   data export, sandbox refresh and integration can download the PDF while it is valid (S6, S1,
+   S2). A *short-lived* signed URL cannot live in a stored field (it would expire before most
+   clicks; refreshing it means a write-back per expiry, API cost under design §5.6), and a long
+   one is exactly the "publish tenant files" RQ-0135 check 4 forbids. Comparable products'
+   invoice links (S10) are bearer links meant for the buyer, a different use. Signing also needs
+   a key, its rotation and revocation (a new security mechanism).
+6. **Q3 authenticated LWC/Apex fetch.** An LWC cannot call the LedgerForce API (no CORS by
+   ADR-0054); an Apex callout through a Named Credential would authenticate as the *integration*
+   user, so Salesforce sharing — not LedgerForce RBAC — would decide who reads the PDF, and the
+   PDF bytes would pass through Salesforce. Both widen the trust boundary.
+7. **Q3 deep link.** A non-secret deep link to the API route on the public origin
+   (`https://<LF_PUBLIC_URL>/ar/invoices/<id>/pdf?company_id=<company>`) grants nothing by itself:
+   the click is a top-level, safe-method navigation, so the browser sends the `SameSite=Lax`
+   session cookie (S4) and LedgerForce's own RBAC and RLS decide; a person without a
+   LedgerForce session gets 401, one without `ar.read` 403, another tenant's user 404. Embedding
+   it in a frame, image or `fetch()` from another site sends no cookie (S4) and is refused by
+   `frame-ancestors 'none'`/CORP anyway. The URL carries two UUIDs, no secret, so logs,
+   bookmarks and Referer leaks (S2) disclose nothing usable. Inference: this is the
+   "authenticated LedgerForce page" option of the card, without a new mechanism.
+8. **Q3 who builds the link.** Outbox payloads are stored long-term and replayed; baking the
+   public origin into them would make an origin change rewrite stale links on replay. The
+   write-back handler (worker side) knows the deployment's public URL and the event's company,
+   so it derives `LF_PDF_Link__c` for invoice rows whose status is not Draft. The `url` field
+   kind accepts only https (S9), so the handler takes the link base only when it is an https
+   origin. The handler is not yet registered in `apps/worker/src/main.ts` (S9) — wiring it with
+   `LF_PUBLIC_URL` is follow-up work (T-0441).
+9. **Q4.** Adjustment notes are issued tax documents (ADR-0140) that are emailed and must be
+   reproducible exactly as issued, like invoices: they should get renditions (`document_type`
+   `adjustment_note`; the 0103 format CHECK already allows it) — follow-up card T-0440.
+   Statements are point-in-time summaries regenerated on request and carry no tax-document
+   status; no rendition is stored for them.
+
+## Conclusion / decision
+
+- Add `GET /ar/invoices/:id/pdf?company_id=` with `@RequirePermission('ar.read')`, tenant from the
+  principal (TenantTx + RLS), 404 for anything not visible or not rendered, and the headers of
+  finding 2 (DL-1578).
+- Add `contentDispositionAttachment(name)` in `apps/api/src/security/content-disposition.ts`
+  (finding 3) and use it for the PDF and the ABA download (DL-1577).
+- `LF_PDF_Link__c` holds a non-secret deep link to that route; no signed URLs, no Apex fetch
+  (DL-1576, ADR-0143 — security, Proposed until the independent security review).
+- The write-back handler takes an optional `publicUrl` (https origin) and derives the link for
+  non-draft invoice rows (DL-1579).
+- Statements: no rendition. Adjustment notes: rendition, carded as T-0440 (DL-1580).
+
+## Confidence
+
+`high` for Q1, Q2 (executed spike, primary MDN/OWASP), Q3 cookie behaviour (MDN) and the
+repository facts. `medium` for the comparable-systems remark S10 (not re-fetched this session;
+it does not change the decision).
