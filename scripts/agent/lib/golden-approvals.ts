@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gitTry } from './git.ts';
+import { GIT_MAX_BUFFER, gitTry } from './git.ts';
 
 const REGISTRY = 'Docs/decisions/golden-approvals.json';
 const DECISIONS = 'Docs/decisions/decision-log.md';
@@ -57,7 +57,7 @@ export function approvedGoldenPaths(root: string): { paths: Set<string>; errors:
       }
       // Do not use gitTry's trimmed output: trailing whitespace is protected content too.
       const show = (path: string) => execFileSync('git', ['show', `${record.commit}:${path}`], {
-        cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+        cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: GIT_MAX_BUFFER,
       });
       const evidence = show(DECISIONS);
       const previous = gitTry(root, ['show', `${record.commit}^:${DECISIONS}`]);

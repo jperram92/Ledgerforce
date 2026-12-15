@@ -4,8 +4,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+/** Git output read in full: the decision log passed Node's 1 MiB default on 2026-12-15 (DL-1570). */
+export const GIT_MAX_BUFFER = 256 * 1024 * 1024;
+
 export function gitTry(root: string, args: string[], env?: NodeJS.ProcessEnv): { code: number; out: string; err: string } {
-  const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', env: env ?? process.env });
+  const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', env: env ?? process.env, maxBuffer: GIT_MAX_BUFFER });
   return { code: r.status ?? 1, out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() };
 }
 

@@ -186,3 +186,25 @@ test('a base record modified on the branch no longer suppresses the guard (revie
     assert.match(text, /new approval records require the product owner's merge to main/);
   }
 });
+
+test('an approval whose decision log is larger than 1 MiB is still read in full [T-0402]', () => {
+  // The decision log passed 1 MiB on 2026-12-15; git output above Node's default spawnSync buffer
+  // made the guard fail with ENOBUFS instead of reading the record's decisions (DL-1570).
+  const root = makeRepo();
+  git(root, 'checkout', '-q', '-b', 'feat/T-0402-big-log');
+  mkdirSync(join(root, 'Docs/accounting'), { recursive: true });
+  writeFileSync(join(root, path), approved);
+  const filler = `${'- Filler line of an earlier decision, long enough to grow the log quickly.\n'.repeat(20_000)}`;
+  writeFileSync(join(root, 'Docs/decisions/decision-log.md'), readText(root, 'Docs/decisions/decision-log.md') + filler + '\n### DL-9999 — Owner approval\n- By: human.\n');
+  git(root, 'add', '.');
+  git(root, 'commit', '-q', '-m', 'owner-approved fixture with a large decision log');
+  const record = { path, commit: git(root, 'rev-parse', 'HEAD'), decisions: ['DL-9999'] };
+  git(root, 'checkout', '-q', 'main');
+  writeFileSync(join(root, 'Docs/decisions/golden-approvals.json'), JSON.stringify({ schemaVersion: 1, approvals: [record] }));
+  git(root, 'add', 'Docs/decisions/golden-approvals.json');
+  git(root, 'commit', '-q', '-m', 'owner merges approval record');
+  git(root, 'checkout', '-q', 'feat/T-0402-big-log');
+  git(root, 'merge', '-q', '--no-edit', 'main');
+  const result = goldenGuard(makeCtx(root));
+  assert.equal(result.result, 'PASS', result.lines.join('\n'));
+});

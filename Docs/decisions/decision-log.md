@@ -7390,6 +7390,6 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 ### DL-1570 — T-0402 scope: migration 0109 (source type + app.stripe_payout_failure); follow-ups T-0436 and T-0437
 - Date: 2026-12-15 · By: claude · Task: T-0402 · Category: scope
 - Decision: migration 0109 adds `payments_stripe_payout_failure` to `app.source_type_class` (class `payout`, mirroring period-matrix.ts) and the insert-only, RLS ENABLE + FORCE table `app.stripe_payout_failure`. Out of scope, carded: T-0436 bank reconciliation of a failed payout's lines (the return line matched to GP-061; a never-arrived pair cancelled; failed payouts excluded from payout match candidates); T-0437 a person-started catch-up of payouts older than the sweep window.
-- Why: keep the card within its estimate; both follow-ups are independent of the posting.
+- Why: keep the card within its estimate; both follow-ups are independent of the posting. Tooling found on the way: the decision log passed 1 MiB, so the golden guard's `git show` of a recent approval commit failed with ENOBUFS (Node's default spawnSync/execFileSync buffer); `scripts/agent/lib/git.ts` `gitTry` and the approval reader now pass `maxBuffer` 256 MiB (test: golden-approvals.test.ts "larger than 1 MiB"; nothing in the guard's rules changes).
 - Alternatives: widen the bank matcher now (rejected: a separate UC-08 behaviour with its own tests).
 - ADR: ADR-0142 · Status: accepted
