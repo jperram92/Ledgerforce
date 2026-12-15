@@ -7246,3 +7246,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: T-0418 security review Q3, Q4, I-1; AGENTS.md directive 6 (correct by addition).
 - Alternatives: none.
 - ADR: ADR-0139 (amendment 4) · Status: accepted
+
+### DL-1551 — T-0422 re-review passes; ADR-0139 amendments 3 and 4 accepted; main merge unblocked
+- Date: 2026-12-15 · By: claude · Task: T-0422 · Category: security
+- Decision: Record the independent re-review (PASS): N-5 closed (60,000 asks in 870 ms against 50 s before), bounded state, LRU eviction opens nothing cheaper than the ~20-key residual. Amendments 3 and 4 to ADR-0139 are accepted under DL-0691. The DL-1534 hold on merging to main is lifted. The timing-ratio test SS-PLAT-399 and a one-line ADR note go to T-0429.
+- Why: DL-0691 independent review before relying on a security change.
+- Alternatives: none.
+- ADR: ADR-0139 · Status: accepted
