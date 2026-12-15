@@ -211,7 +211,14 @@ services:
       # Names every connection so the install smoke test can check each service's role (DL-1240).
       PGAPPNAME: lf-worker
       LF_APP_DB_PASSWORD_FILE: /run/secrets/lf_app_password
-    secrets: [lf_app_password]
+      # Outgoing email (invoices, reminders, security notices; T-0390, ADR-0046 amendment 1). The
+      # SMTP URL may carry a user and password, so it is an optional file secret below: with nothing
+      # set it is the tracked empty secrets/none and no email is sent. Enable it by writing the URL
+      # into a file under infra/compose/secrets/ and naming it in ledgerforce.env
+      # (LF_SMTP_URL_SECRET), together with LF_SMTP_FROM. One without the other stops the worker.
+      LF_SMTP_URL_FILE: /run/secrets/smtp_url
+      LF_SMTP_FROM: ${LF_SMTP_FROM:-}
+    secrets: [lf_app_password, smtp_url]
     depends_on:
       setup: { condition: service_completed_successfully }
     healthcheck:
@@ -333,6 +340,8 @@ secrets:
     { file: '${LF_POSTMARK_INBOUND_CREDENTIALS_SECRET:-./secrets/none}' }
   ses_inbound_aws_secret_access_key:
     { file: '${LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY_SECRET:-./secrets/none}' }
+  # Optional SMTP URL, worker only (T-0390, DL-1571): same pattern as the provider keys.
+  smtp_url: { file: '${LF_SMTP_URL_SECRET:-./secrets/none}' }
 
 networks:
   # Only postgres and backup (ADR-0106). Change LF_BACKUP_SUBNET if it collides with a local network.

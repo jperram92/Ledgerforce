@@ -27,7 +27,11 @@ describe('SS-PLAT-411 outbox delivery routing [T-0390]', () => {
   });
 
   it('SS-PLAT-411 every other topic stays on outbox.deliver, ungrouped', () => {
-    for (const topic of ['ar.invoice.posted', 'documents.invoice_pdf.stored', 'ledger.entry.posted']) {
+    for (const topic of [
+      'ar.invoice.posted',
+      'documents.invoice_pdf.stored',
+      'ledger.entry.posted',
+    ]) {
       expect(deliveryRoute(topic, TENANT)).toEqual({ queue: OUTBOX_QUEUE });
     }
   });

@@ -29,6 +29,34 @@ export const OUTBOX_QUEUE_OPTIONS = Object.freeze({
   deadLetter: OUTBOX_DEAD_LETTER_QUEUE,
 } satisfies Omit<Queue, 'name'>);
 
+/**
+ * Renders have their own delivery queue (T-0390, RQ-0249 F2, DL-1572, security review M-2): a
+ * render holds its consumer for up to 30 s, so it must not hold `outbox.deliver`. Same job shape,
+ * retry policy and dead-letter queue as `outbox.deliver`, so Sync issues and one-click retry work
+ * unchanged. Each render job is grouped by tenant (pg-boss `group.id` = the tenant id, an id like
+ * the job data's) and consumed with `OUTBOX_RENDER_WORK`: two renders at once, at most one per tenant
+ * across all workers, so one tenant's backlog cannot starve the others.
+ */
+export const OUTBOX_RENDER_QUEUE = 'outbox.render';
+export const OUTBOX_RENDER_QUEUE_OPTIONS = OUTBOX_QUEUE_OPTIONS;
+export const OUTBOX_RENDER_WORK = Object.freeze({ localConcurrency: 2, groupConcurrency: 1 });
+
+/** Topics delivered through a queue other than `outbox.deliver`; grouped by tenant. */
+const TOPIC_QUEUES: Readonly<Record<string, string>> = Object.freeze({
+  'documents.invoice_pdf.requested': OUTBOX_RENDER_QUEUE,
+});
+
+export interface DeliveryRoute {
+  queue: string;
+  group?: { id: string };
+}
+
+/** Where the delivery job of an event of `topic` goes (enqueue and one-click retry). */
+export function deliveryRoute(topic: string, tenantId: string): DeliveryRoute {
+  const queue = Object.hasOwn(TOPIC_QUEUES, topic) ? TOPIC_QUEUES[topic] : undefined;
+  return queue ? { queue, group: { id: tenantId } } : { queue: OUTBOX_QUEUE };
+}
+
 type Extra = Omit<ConstructorOptions, 'connectionString' | 'schema'>;
 
 /** An lf_app instance: send, fetch, work, complete. Never installs, supervises or schedules. */

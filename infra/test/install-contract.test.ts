@@ -571,10 +571,11 @@ for file in "$dir"/*; do printf '%s:%s\\n' "$(basename "$file")" "$(cat "$file")
     const [first = '', second = ''] = snapshots.split('SECOND_VALUES\n');
     const records = first.trim().split('\n');
     const names = records.map((r) => r.split(':')[0]).sort();
-    // Every generated secret, and no optional provider key (T-0356: those are the operator's).
+    // Every generated secret, and no optional provider key (T-0356: those are the operator's) or
+    // SMTP URL (T-0390).
     expect(names).toEqual(
       Object.keys(compose.secrets)
-        .filter((n) => !(n in OPTIONAL_INBOUND_SECRETS))
+        .filter((n) => !(n in OPTIONAL_INBOUND_SECRETS) && !(n in OPTIONAL_WORKER_SECRETS))
         .sort(),
     );
     // backup_keyring is a LocalKeyringKms JSON keyring (one 32-byte key), checked on its own.
@@ -855,7 +856,8 @@ describe('SS-PLAT-376 the worker image carries no Chromium again (T-0392, DL-147
     const job = read('apps/worker/src/invoice-pdf-job.ts');
     const fn = job.slice(job.indexOf('export function invoiceHandlersFromEnv('));
     const pdf = fn.indexOf('invoicePdfHandler(');
-    const email = fn.indexOf('invoiceEmailHandler(');
+    // T-0390 (DL-1574): the worker's invoice email is the stored-PDF one; still after the PDF job.
+    const email = fn.indexOf('storedInvoiceEmailHandler(');
     expect(pdf).toBeGreaterThan(0);
     expect(email).toBeGreaterThan(pdf);
   });

@@ -26,11 +26,7 @@ import {
   createPostedInvoiceFixture,
   type PostedInvoiceFixture,
 } from '@ledgerforce/documents/testing';
-import {
-  storedInvoiceEmailHandler,
-  type EmailMessage,
-  type EmailSender,
-} from '@ledgerforce/email';
+import { storedInvoiceEmailHandler, type EmailMessage, type EmailSender } from '@ledgerforce/email';
 import {
   bossRequeue,
   enqueue,
@@ -389,7 +385,11 @@ describe('SS-PLAT-413 an invoice over the size cap [T-0390]', () => {
           payload: { partyId: z.partyId },
         }),
       );
-      const r = await pass(chain(renderer, sender, { maxLines: 1 }), requestId, OUTBOX_RENDER_QUEUE);
+      const r = await pass(
+        chain(renderer, sender, { maxLines: 1 }),
+        requestId,
+        OUTBOX_RENDER_QUEUE,
+      );
       expect(r.status).toBe('deadletter');
       expect(renderer.calls).toBe(0);
       expect(await stored(z)).toEqual([]);
