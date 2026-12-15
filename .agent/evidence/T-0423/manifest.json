@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0423",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-238",
+      "file": ".agent/evidence/T-0423/20261215-114554-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing › SS-PLAT-238 the recorded supplier email lands in the addressed company with its PDF; the receipt is recorded | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing › SS-PLAT-238 the identical request again (a retry after a lost answer) answers duplicate and stores nothing | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-238 a signed SendGrid Inbound Parse POST delivers one inbox item; a redelivery adds nothing › SS-PLAT-238 the same message re-signed later answers duplicate and adds no item",
+      "commit": "5fed40a9325d-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:45:54.592Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-239",
+      "file": ".agent/evidence/T-0423/20261215-114554-tests-api-db.json",
+      "test": "9 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 no signature headers answer 401 missing_signature | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a forged signature, a key that is not configured or a tampered body answers 401 bad_signature | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a correctly signed but stale or future timestamp (outside ±300 s) answers 401 stale_timestamp | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 the signature is checked before the form: signed garbage is 400, unsigned garbage 401 | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 the unsigned Content-Type cannot pick another boundary than the signed body has | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a Parse setting without send_raw (no email field), or no envelope, answers 406 misconfigured_route | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a malformed envelope answers 400; a JSON or urlencoded body 415; over 26 MiB 413 | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 without a public key the route answers 503 and stores nothing | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-239 unsigned, tampered, stale, replayed, misshaped or oversize SendGrid POSTs are refused before parsing or storage › SS-PLAT-239 a captured request replayed later parses and stores nothing (duplicate), and is stale once the window is over",
+      "commit": "5fed40a9325d-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:45:54.592Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-240",
+      "file": ".agent/evidence/T-0423/20261215-114554-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant › SS-PLAT-240 one message to two companies in two tenants and an outside address: one item in each, the outside ignored | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant › SS-PLAT-240 unknown, superseded, foreign-domain or malformed recipients all answer the same 406 | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-240 every envelope recipient at the inbound domain routes; none resolvable answers 406 naming no tenant › SS-PLAT-240 answers never contain keys, tokens, tenant or company ids",
+      "commit": "5fed40a9325d-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:45:54.592Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-241",
+      "file": ".agent/evidence/T-0423/20261215-114554-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 the route counts against the inbound_email rate class (429 once spent) | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 a second upload while one is in flight answers 503 + Retry-After unread; the first still lands | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 a body not sent within the timeout answers 408; refusals close the connection | apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid; receipts are tenant-isolated and write-once › SS-PLAT-241 lf_app may insert receipts and link an item only; the receipt key is unique across tenants",
+      "commit": "5fed40a9325d-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:45:54.592Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-261",
+      "file": ".agent/evidence/T-0423/20261215-114554-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-261 a delivery receipt links its inbox item once (T-0300 m-1, DL-1212) › SS-PLAT-261 lf_app links an unlinked receipt once; re-pointing, unlinking or a second link is refused [T-0300]",
+      "commit": "5fed40a9325d-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:45:54.592Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-269",
+      "file": ".agent/evidence/T-0423/20261215-114554-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ap/sendgrid-inbound.db.test.ts › SS-PLAT-269 a delivery receipt is inserted unlinked, at the database time (T-0315 INFO-C) › SS-PLAT-269 an insert that carries a link is refused for lf_app and a superuser; the received time is the database clock [T-0315]",
+      "commit": "5fed40a9325d-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:45:54.592Z",
+      "result": "passed"
+    }
+  ]
+}

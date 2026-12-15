@@ -7288,3 +7288,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: T-0370 security review I-1: a cleanup error (for example a ZAP-owned subfolder) must not turn a run whose gate checks all passed into a failed step. Fails closed either way: a warning can never make a failing gate pass, because the gate's own assertions are untouched. Root cannot trigger a real EACCES, so the failure is injected.
 - Alternatives: `rmSync(..., { maxRetries })` (rejected: retries do not help on EACCES); chmod a folder read-only to cause a real error (rejected: no effect as root, which CI and this session use); swallow silently (rejected: leftovers must stay visible).
 - ADR: — · Status: accepted
+
+### DL-1557 — SendGrid in-flight test on its own one-slot, default-timeout instance; RED shown by a load-equivalent delay
+- Date: 2026-12-15 · By: claude · Task: T-0423 · Category: process
+- Decision: Apply the T-0415 Mailgun pattern (DL-1536) to `sendgrid-inbound.db.test.ts` SS-PLAT-241: a new `busy` instance (`limits: { maxInFlight: 1 }`, so the default 60 s body timeout) carries the in-flight test, `rawPost` gains a `sent` promise resolved by the write callback, and the test awaits `held.sent` before the existing 200 ms pause and the second upload. Every assertion is unchanged; the 408 test keeps `tight` (1.5 s). A timing flake cannot be made to fail on demand, so the RED is a one-line mutation that stands in for a stalled, loaded run: a 1.7 s pause before the second upload makes the old test fail (`expected 200 to be 503`: the held upload hit tight's 1.5 s timeout and freed the slot), while the same mutation passes on the new instance. The mutation is not committed.
+- Why: DL-1537 / T-0423: under load the held upload can outlive tight's 1.5 s before it is released; the test must check the in-flight cap, not race the body timeout.
+- Alternatives: raise tight's timeout (rejected: the 408 test needs a short one and would get slower); a longer fixed sleep (rejected: still a race, just slower).
+- ADR: — · Status: accepted
