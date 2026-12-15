@@ -1,0 +1,55 @@
+
+ RUN  v4.1.12 <worktree>
+
+ ❯ |unit| packages/ledger/src/golden/golden-postings.golden.test.ts (8 tests | 2 failed) 55ms
+     × GP-061 undoes only the transfer leg of GP-027: Dr clearing / Cr bank, the net paid out, no fee or GST line [T-0402] 7ms
+     × every table becomes a raw command the engine check accepts (known source types) 25ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/ledger/src/golden/golden-postings.golden.test.ts > SS-PLAT-12: Every Approved golden posting is reproduced exactly — parser and commands > GP-061 undoes only the transfer leg of GP-027: Dr clearing / Cr bank, the net paid out, no fee or GST line [T-0402]
+AssertionError: expected undefined to be 'payout' // Object.is equality
+
+- Expected:
+"payout"
+
++ Received:
+undefined
+
+ ❯ packages/ledger/src/golden/golden-postings.golden.test.ts:160:79
+    158|       ?.lines.find((l) => l.binding === 'bank:OPERATING');
+    159|     expect(bank027?.debit).toBe('1351.32');
+    160|     expect(sourceClassOf(storedSourceType('payments.stripe.payout_fail…
+       |                                                                               ^
+    161|   });
+    162|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |unit| packages/ledger/src/golden/golden-postings.golden.test.ts > SS-PLAT-12: Every Approved golden posting is reproduced exactly — parser and commands > every table becomes a raw command the engine check accepts (known source types)
+AssertionError: expected [ 'payments.stripe.payout_failure' ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "payments.stripe.payout_failure",
++ ]
+
+ ❯ packages/ledger/src/golden/golden-postings.golden.test.ts:195:33
+    193|       ).toBe(true);
+    194|     }
+    195|     expect([...pending].sort()).toEqual(PENDING_SOURCE_TYPES);
+       |                                 ^
+    196|     expect([...reversals]).toEqual(['GP-019', 'GP-053']);
+    197|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  2 failed | 15 passed (17)
+   Start at  18:13:27
+   Duration  424ms (transform 175ms, setup 0ms, import 286ms, tests 70ms, environment 0ms)
+

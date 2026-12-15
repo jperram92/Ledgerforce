@@ -69,3 +69,9 @@ export const PAYOUTS_FIXTURE = new URL(
   '../../fixtures/documented/stripe-payouts-20261213.json',
   import.meta.url,
 );
+
+/** The documented fixture of payout failures and the payout catch-up sweep (T-0402, RQ-0248). */
+export const PAYOUT_FAILURE_SWEEP_FIXTURE = new URL(
+  '../../fixtures/documented/stripe-payouts-failure-sweep-20261215.json',
+  import.meta.url,
+);
