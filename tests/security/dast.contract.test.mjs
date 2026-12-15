@@ -2,9 +2,9 @@
 // A disposable local HTTP server is the target: a deliberately insecure page must produce a High
 // alert and fail the gate (exit 1), a clean page must pass (exit 0), and an unreachable target
 // must fail closed (exit 2). The ZAP JSON field names the gate relies on are pinned here.
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -12,7 +12,24 @@ import { createServer } from 'node:net';
 
 const root = resolve(import.meta.dirname, '../..');
 const runner = join(root, 'scripts/security/scan.mjs');
-const out = () => mkdtempSync(join(tmpdir(), 'lf-dast-'));
+// Every folder made here is removed once the file's tests have finished, passed or failed (T-0370).
+const made = [];
+const out = () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lf-dast-'));
+  made.push(dir);
+  return dir;
+};
+// Removal is best effort: a folder that cannot be removed (for example one part-owned by the ZAP
+// container's user) is reported as a warning and never changes the gate's result (T-0424).
+after(() => {
+  for (const dir of made) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch (error) {
+      console.warn(`warning: could not remove temp folder ${dir}: ${error?.message ?? error}`);
+    }
+  }
+});
 
 function scan(url, dir) {
   const result = spawnSync(process.execPath, [runner, 'dast', url, dir], {

@@ -181,13 +181,17 @@ describe('SS-PLAT-365: the bank line of a Stripe payout auto-matches its GP-027 
     });
   });
 
-  it('a line two payouts could both explain stays unmatched and nothing is applied; a re-run adds nothing', async () => {
+  // T-0403 (RQ-0244, DL-1539) supersedes T-0130's interim "nothing is stored": the line still stays
+  // unmatched and nothing is applied, but both payouts are now kept as open suggestions.
+  it('a line two payouts could both explain stays unmatched and nothing is applied; both payouts are open suggestions (T-0403); a re-run adds nothing', async () => {
     const shared = await lineBy('HARBOUR STRIPE');
     expect(shared.status).toBe('unmatched');
-    expect(await f.inTenant((trx) => listLineMatching(trx, shared.id))).toEqual({
-      match: null,
-      suggestions: [],
-    });
+    const m = await f.inTenant((trx) => listLineMatching(trx, shared.id));
+    expect(m.match).toBeNull();
+    expect(m.suggestions.map((s) => [s.sourceKind, s.journalEntryId, s.basis, s.status])).toEqual([
+      ['stripe_payout', entryOf['po_1T0130MatchPay003'], 'reference', 'open'],
+      ['stripe_payout', entryOf['po_1T0130MatchPay004'], 'reference', 'open'],
+    ]);
     const again = await f.inTenant((trx) => runMatching(trx, { bankAccountId }));
     expect(again).toMatchObject({ autoMatched: 0, suggested: 0 });
   });

@@ -1,0 +1,231 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0403",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-396",
+      "file": ".agent/evidence/T-0403/20261215-043739-SS-PLAT-396-payout-suggestions-offered-390.png",
+      "test": "web/bank-payout-suggestion.spec.ts › SS-PLAT-397: the Accountant accepts a suggested Stripe payout for a reference-less line @ 390 [T-0403]",
+      "commit": "3a3ce3117b96-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:37:39.795Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-397",
+      "file": ".agent/evidence/T-0403/20261215-043740-SS-PLAT-397-payout-suggestion-accepted-matched-390.png",
+      "test": "web/bank-payout-suggestion.spec.ts › SS-PLAT-397: the Accountant accepts a suggested Stripe payout for a reference-less line @ 390 [T-0403]",
+      "commit": "3a3ce3117b96-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:37:40.748Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-396",
+      "file": ".agent/evidence/T-0403/20261215-043739-SS-PLAT-396-payout-suggestions-offered-1440.png",
+      "test": "web/bank-payout-suggestion.spec.ts › SS-PLAT-397: the Accountant accepts a suggested Stripe payout for a reference-less line @ 1440 [T-0403]",
+      "commit": "3a3ce3117b96-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:37:39.831Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-397",
+      "file": ".agent/evidence/T-0403/20261215-043741-SS-PLAT-397-payout-suggestion-accepted-matched-1440.png",
+      "test": "web/bank-payout-suggestion.spec.ts › SS-PLAT-397: the Accountant accepts a suggested Stripe payout for a reference-less line @ 1440 [T-0403]",
+      "commit": "3a3ce3117b96-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:37:41.009Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-365",
+      "file": ".agent/evidence/T-0403/20261215-043800-tests-db.json",
+      "test": "2 test(s): packages/modules/bank/src/stripe-payout-match.db.test.ts › SS-PLAT-365: the bank line of a Stripe payout auto-matches its GP-027 entry [T-0130] › SS-PLAT-365 AC-2 a line of 1,351.32 carrying the payout id and a line of 490.00 carrying the bank trace id are matched to their payout entries | packages/modules/bank/src/stripe-payout-match.db.test.ts › SS-PLAT-365: the bank line of a Stripe payout auto-matches its GP-027 entry [T-0130] › a line two payouts could both explain stays unmatched and nothing is applied; both payouts are open suggestions (T-0403); a re-run adds nothing",
+      "commit": "3a3ce3117b96-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:38:00.832Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-395",
+      "file": ".agent/evidence/T-0403/20261215-043800-tests-db.json",
+      "test": "3 test(s): packages/modules/bank/src/stripe-payout-suggestion.db.test.ts › SS-PLAT-395/396: ambiguous and reference-less payout lines get stored suggestions [T-0403] › SS-PLAT-395 SS-PLAT-396 a matching run stores payout suggestions, matches nothing and a re-run adds nothing | packages/modules/bank/src/stripe-payout-suggestion.db.test.ts › SS-PLAT-395/396: ambiguous and reference-less payout lines get stored suggestions [T-0403] › SS-PLAT-395 both \"HARBOUR STRIPE\" lines carry both payouts sharing the descriptor as open suggestions (basis reference) | packages/modules/bank/src/stripe-payout-suggestion.db.test.ts › SS-PLAT-395/396: ambiguous and reference-less payout lines get stored suggestions [T-0403] › SS-PLAT-396 the reference-less \"STRIPE\" line gets both 390.00 payouts and \"STRIPE PAYMENTS AU\" the one 120.00 payout (basis amount)",
+      "commit": "3a3ce3117b96-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:38:00.832Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-396",
+      "file": ".agent/evidence/T-0403/20261215-043800-tests-db.json",
+      "test": "2 test(s): packages/modules/bank/src/stripe-payout-suggestion.db.test.ts › SS-PLAT-395/396: ambiguous and reference-less payout lines get stored suggestions [T-0403] › SS-PLAT-395 SS-PLAT-396 a matching run stores payout suggestions, matches nothing and a re-run adds nothing | packages/modules/bank/src/stripe-payout-suggestion.db.test.ts › SS-PLAT-395/396: ambiguous and reference-less payout lines get stored suggestions [T-0403] › SS-PLAT-396 the reference-less \"STRIPE\" line gets both 390.00 payouts and \"STRIPE PAYMENTS AU\" the one 120.00 payout (basis amount)",
+      "commit": "3a3ce3117b96-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:38:00.832Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-397",
+      "file": ".agent/evidence/T-0403/20261215-043800-tests-db.json",
+      "test": "2 test(s): packages/modules/bank/src/stripe-payout-suggestion.db.test.ts › SS-PLAT-397: a person accepts a payout suggestion [T-0403] › SS-PLAT-397 accepting matches the line to the GP-027 entry (method suggestion, journal_entry source), closes the others and posts nothing | packages/modules/bank/src/stripe-payout-suggestion.db.test.ts › SS-PLAT-397: a person accepts a payout suggestion [T-0403] › SS-PLAT-397 a closed payout suggestion is refused with SUGGESTION_CLOSED; a stale one (payout matched to another line) is refused",
+      "commit": "3a3ce3117b96-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:38:00.832Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-398",
+      "file": ".agent/evidence/T-0403/20261215-043800-tests-db.json",
+      "test": "3 test(s): packages/modules/bank/src/stripe-payout-suggestion.db.test.ts › SS-PLAT-398: the payout suggestion table is guarded, tenant-isolated and append-only for lf_app [T-0403] › SS-PLAT-398 RLS is ENABLED and FORCED; the union view runs with the caller’s rights | packages/modules/bank/src/stripe-payout-suggestion.db.test.ts › SS-PLAT-398: the payout suggestion table is guarded, tenant-isolated and append-only for lf_app [T-0403] › SS-PLAT-398 the guard refuses an unknown source kind or basis, a payout that did not post the entry and a line of another bank account | packages/modules/bank/src/stripe-payout-suggestion.db.test.ts › SS-PLAT-398: the payout suggestion table is guarded, tenant-isolated and append-only for lf_app [T-0403] › SS-PLAT-398 lf_app cannot delete a suggestion or change what it proposes, only decide it",
+      "commit": "3a3ce3117b96-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:38:00.832Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC08-02",
+      "file": ".agent/evidence/T-0403/20261215-043804-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/bank/bank-rec.db.test.ts › T-0149: bank reconciliation over HTTP › SS-UC08-02 imports the CSV (201, audited); the same file again is duplicate_file (200); refusals",
+      "commit": "3a3ce3117b96-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:38:04.397Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC08-05",
+      "file": ".agent/evidence/T-0403/20261215-043804-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/bank/bank-rec.db.test.ts › T-0149: bank reconciliation over HTTP › SS-UC08-05 accepting the rule suggestion creates and posts the transaction (201) and matches the line; replay 200",
+      "commit": "3a3ce3117b96-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:38:04.397Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC08-06",
+      "file": ".agent/evidence/T-0403/20261215-043804-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/bank/bank-rec.db.test.ts › T-0149: bank reconciliation over HTTP › SS-UC08-06 the report ties with the deposit listed as unreconciled (decimal strings); 404 for another tenant | apps/api/src/bank/bank-rec.db.test.ts › T-0149: bank reconciliation over HTTP › SS-UC08-06 completing: 422 when it does not tie, 201 when it does, replay 200, 409 for another user; covered lines cannot be unmatched",
+      "commit": "3a3ce3117b96-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:38:04.397Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-396",
+      "file": ".agent/evidence/T-0403/20261215-043804-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/bank/bank-rec.db.test.ts › T-0403: Stripe payout suggestions over HTTP (SS-PLAT-396, SS-PLAT-397) › SS-PLAT-396 the reference-less line lists both payouts as candidate suggestions with basis amount | apps/api/src/bank/bank-rec.db.test.ts › T-0403: Stripe payout suggestions over HTTP (SS-PLAT-396, SS-PLAT-397) › SS-PLAT-397 accepting a payout suggestion matches the line to the payout entry (200, audited, nothing posted); replay 200; the other 422",
+      "commit": "3a3ce3117b96-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:38:04.397Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-397",
+      "file": ".agent/evidence/T-0403/20261215-043804-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/bank/bank-rec.db.test.ts › T-0403: Stripe payout suggestions over HTTP (SS-PLAT-396, SS-PLAT-397) › SS-PLAT-396 the reference-less line lists both payouts as candidate suggestions with basis amount | apps/api/src/bank/bank-rec.db.test.ts › T-0403: Stripe payout suggestions over HTTP (SS-PLAT-396, SS-PLAT-397) › SS-PLAT-397 accepting a payout suggestion matches the line to the payout entry (200, audited, nothing posted); replay 200; the other 422",
+      "commit": "3a3ce3117b96-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:38:04.397Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC08-04",
+      "file": ".agent/evidence/T-0403/20261215-043813-tests-unit.json",
+      "test": "5 test(s): packages/modules/bank/src/matcher.test.ts › SS-UC08-04: Rule match is suggested, not applied › SS-UC08-04 a \"description contains STRIPE → Stripe clearing\" rule creates a suggestion and nothing is auto-confirmed | packages/modules/bank/src/matcher.test.ts › SS-UC08-04: Rule match is suggested, not applied › a rule never turns into an automatic match, even when it is the only possible outcome | packages/modules/bank/src/matcher.test.ts › SS-UC08-04: Rule match is suggested, not applied › only the first matching rule by priority suggests; direction and amount bounds apply | packages/modules/bank/src/matcher.test.ts › SS-UC08-04: Rule match is suggested, not applied › \"any\" rules need one condition; \"all\" rules need every condition; equals is whole-field | packages/modules/bank/src/matcher.test.ts › SS-UC08-04: Rule match is suggested, not applied › refuses malformed rule definitions",
+      "commit": "3a3ce3117b96-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:38:13.093Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC08-03",
+      "file": ".agent/evidence/T-0403/20261215-043813-tests-unit.json",
+      "test": "5 test(s): packages/modules/bank/src/matcher.test.ts › exact matching (SS-UC08-03, pure half) › amount + reference on a unique pair auto-matches; rules are not consulted for that line | packages/modules/bank/src/matcher.test.ts › exact matching (SS-UC08-03, pure half) › a different amount, a missing reference, the wrong direction or a far date never auto-matches | packages/modules/bank/src/matcher.test.ts › exact matching (SS-UC08-03, pure half) › two exact candidates for one line (or two lines for one candidate) become suggestions | packages/modules/bank/src/matcher.test.ts › exact matching (SS-UC08-03, pure half) › supplier payments match money out against the batch reference found in the description | packages/modules/bank/src/matcher.test.ts › exact matching (SS-UC08-03, pure half) › a reference is found as a whole token, case- and punctuation-insensitive",
+      "commit": "3a3ce3117b96-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:38:13.093Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-396",
+      "file": ".agent/evidence/T-0403/20261215-043813-tests-unit.json",
+      "test": "5 test(s): packages/modules/bank/src/matcher.test.ts › SS-PLAT-396: a reference-less Stripe payout line gets same-amount payout suggestions [T-0403] › SS-PLAT-396 one payout of the same amount inside the window is suggested (basis amount), never auto-matched | packages/modules/bank/src/matcher.test.ts › SS-PLAT-396: a reference-less Stripe payout line gets same-amount payout suggestions [T-0403] › SS-PLAT-396 two payouts of the same amount are both suggested; a rule suggestion still follows | packages/modules/bank/src/matcher.test.ts › SS-PLAT-396: a reference-less Stripe payout line gets same-amount payout suggestions [T-0403] › another amount, money out, a date beyond the window or a receipt of the same amount is not suggested | packages/modules/bank/src/matcher.test.ts › SS-PLAT-396: a reference-less Stripe payout line gets same-amount payout suggestions [T-0403] › a line with an exact candidate gets only that, and a payout auto-matched in the run is not proposed elsewhere | packages/modules/bank/src/matcher.test.ts › SS-PLAT-396: a reference-less Stripe payout line gets same-amount payout suggestions [T-0403] › an amount suggestion never becomes an automatic match",
+      "commit": "3a3ce3117b96-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:38:13.093Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-396",
+      "file": ".agent/evidence/T-0403/20261215-053044-SS-PLAT-396-payout-suggestions-offered-1440.png",
+      "test": "web/bank-payout-suggestion.spec.ts › SS-PLAT-397: the Accountant accepts a suggested Stripe payout for a reference-less line @ 1440 [T-0403]",
+      "commit": "397406f4eb55",
+      "provider": "claude",
+      "timestamp": "2026-12-15T05:30:44.097Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-397",
+      "file": ".agent/evidence/T-0403/20261215-053044-SS-PLAT-397-payout-suggestion-accepted-matched-1440.png",
+      "test": "web/bank-payout-suggestion.spec.ts › SS-PLAT-397: the Accountant accepts a suggested Stripe payout for a reference-less line @ 1440 [T-0403]",
+      "commit": "397406f4eb55",
+      "provider": "claude",
+      "timestamp": "2026-12-15T05:30:44.705Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-396",
+      "file": ".agent/evidence/T-0403/20261215-053046-SS-PLAT-396-payout-suggestions-offered-390.png",
+      "test": "web/bank-payout-suggestion.spec.ts › SS-PLAT-397: the Accountant accepts a suggested Stripe payout for a reference-less line @ 390 [T-0403]",
+      "commit": "397406f4eb55-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T05:30:46.953Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-397",
+      "file": ".agent/evidence/T-0403/20261215-053047-SS-PLAT-397-payout-suggestion-accepted-matched-390.png",
+      "test": "web/bank-payout-suggestion.spec.ts › SS-PLAT-397: the Accountant accepts a suggested Stripe payout for a reference-less line @ 390 [T-0403]",
+      "commit": "397406f4eb55-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T05:30:47.606Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-396",
+      "file": ".agent/evidence/T-0403/20261215-120310-SS-PLAT-396-payout-suggestions-offered-1440.png",
+      "test": "web/bank-payout-suggestion.spec.ts › SS-PLAT-397: the Accountant accepts a suggested Stripe payout for a reference-less line @ 1440 [T-0403]",
+      "commit": "068bc30f8624-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T12:03:10.870Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-397",
+      "file": ".agent/evidence/T-0403/20261215-120311-SS-PLAT-397-payout-suggestion-accepted-matched-1440.png",
+      "test": "web/bank-payout-suggestion.spec.ts › SS-PLAT-397: the Accountant accepts a suggested Stripe payout for a reference-less line @ 1440 [T-0403]",
+      "commit": "068bc30f8624-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T12:03:11.769Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-396",
+      "file": ".agent/evidence/T-0403/20261215-120315-SS-PLAT-396-payout-suggestions-offered-390.png",
+      "test": "web/bank-payout-suggestion.spec.ts › SS-PLAT-397: the Accountant accepts a suggested Stripe payout for a reference-less line @ 390 [T-0403]",
+      "commit": "068bc30f8624-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T12:03:15.573Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-397",
+      "file": ".agent/evidence/T-0403/20261215-120316-SS-PLAT-397-payout-suggestion-accepted-matched-390.png",
+      "test": "web/bank-payout-suggestion.spec.ts › SS-PLAT-397: the Accountant accepts a suggested Stripe payout for a reference-less line @ 390 [T-0403]",
+      "commit": "068bc30f8624-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T12:03:16.655Z",
+      "result": "passed"
+    }
+  ]
+}

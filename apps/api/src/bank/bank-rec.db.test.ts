@@ -33,6 +33,7 @@ import {
 import { withTenant } from '@ledgerforce/db';
 import { auServicesSmb, loadChartTemplate } from '@ledgerforce/gl';
 import { generateFiscalYear } from '@ledgerforce/ledger';
+import { processStripePayout, setStripeSettings } from '@ledgerforce/connector-stripe';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { ledgerOutbox } from '@ledgerforce/outbox';
 import { createOutboxHarness, type OutboxHarness } from '@ledgerforce/outbox/testing';
@@ -119,6 +120,9 @@ interface LineView {
     account_code: string | null;
     account_name: string | null;
     rule_name: string | null;
+    source_kind?: string | null;
+    journal_entry_id?: string | null;
+    basis?: string | null;
   }[];
 }
 async function lines(statementId?: string): Promise<LineView[]> {
@@ -788,6 +792,161 @@ describe('T-0160: accept a candidate suggestion over HTTP', () => {
     expect(await json(dismissed)).toMatchObject({ error: 'SUGGESTION_CLOSED' });
     expect(await audits('bank_suggestion')).toBe(1);
     expect(await entries()).toBe(before);
+  });
+});
+
+describe('T-0403: Stripe payout suggestions over HTTP (SS-PLAT-396, SS-PLAT-397)', () => {
+  const STRIPE_LINE = Buffer.from(
+    [
+      'Date,Description,Reference,Debit,Credit,Balance,Transaction ID',
+      '10/12/2026,STRIPE,,,777.00,"777.00",202612100001',
+      '',
+    ].join('\n'),
+  );
+  const entryOf: Record<string, string> = {};
+  let generic: LineView | undefined;
+
+  beforeAll(async () => {
+    await f.inTenant(async (trx) => {
+      const p = await trx
+        .insertInto('app.party')
+        .values({
+          company_id: f.companyId,
+          legal_name: 'Stripe Payments Australia Pty Ltd',
+          status: 'active',
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto('app.party_role')
+        .values({ company_id: f.companyId, party_id: p.id, role: 'supplier' })
+        .execute();
+      await setStripeSettings(trx, f.companyId, {
+        clearingAccountId: acct('1210'),
+        feeAccountId: acct('6120'),
+        payoutAccountId: acct('1010'),
+        stripePartyId: p.id,
+      });
+    });
+    // Two payouts of 777.00 (gross 787.00, fee 10.00 incl. 0.91 GST) with no reference on the line.
+    for (const [id, day] of [
+      ['po_1T0403HttpPay001', '2026-12-09'],
+      ['po_1T0403HttpPay002', '2026-12-10'],
+    ] as const) {
+      const out = await f.inTenant((trx) =>
+        processStripePayout(trx, {
+          companyId: f.companyId,
+          payout: {
+            id,
+            amountCents: 77700,
+            currency: 'aud',
+            arrivalDate: day,
+            statementDescriptor: null,
+            traceId: null,
+          },
+          balanceTransactions: [
+            {
+              id: `txn_${id.slice(3)}C`,
+              type: 'charge',
+              amount: 78700,
+              fee: 1000,
+              net: 77700,
+              currency: 'aud',
+              fee_details: [
+                {
+                  amount: 909,
+                  currency: 'aud',
+                  description: 'Stripe processing fees',
+                  type: 'stripe_fee',
+                  application: null,
+                },
+                { amount: 91, currency: 'aud', description: 'GST', type: 'tax', application: null },
+              ],
+            },
+            {
+              id: `txn_${id.slice(3)}P`,
+              type: 'payout',
+              amount: -77700,
+              fee: 0,
+              net: -77700,
+              currency: 'aud',
+              fee_details: [],
+            },
+          ],
+        }),
+      );
+      entryOf[id] = out.entryId;
+    }
+    const imp = await call('POST', `/bank-rec/accounts/${bankAccountId}/statements`, 'accountant', {
+      body: importBody(STRIPE_LINE, 'harbour-2026-12-stripe.csv'),
+    });
+    expect(imp.status).toBe(201);
+    const run = await call(
+      'POST',
+      `/bank-rec/accounts/${bankAccountId}/matching-runs`,
+      'accountant',
+      {
+        body: { company_id: f.companyId },
+      },
+    );
+    expect(run.status).toBe(200);
+    generic = await lineBy('STRIPE');
+  });
+
+  it('SS-PLAT-396 the reference-less line lists both payouts as candidate suggestions with basis amount', () => {
+    expect(generic?.status).toBe('unmatched');
+    expect(generic?.suggestions).toEqual([
+      expect.objectContaining({
+        kind: 'candidate',
+        source_kind: 'stripe_payout',
+        journal_entry_id: entryOf['po_1T0403HttpPay001'],
+        basis: 'amount',
+      }),
+      expect.objectContaining({
+        kind: 'candidate',
+        source_kind: 'stripe_payout',
+        journal_entry_id: entryOf['po_1T0403HttpPay002'],
+        basis: 'amount',
+      }),
+    ]);
+  });
+
+  it('SS-PLAT-397 accepting a payout suggestion matches the line to the payout entry (200, audited, nothing posted); replay 200; the other 422', async () => {
+    const [first, second] = generic?.suggestions ?? [];
+    const path = (id: string) => `/bank-rec/lines/${generic?.id ?? ''}/suggestions/${id}/accept`;
+    const body = { company_id: f.companyId };
+    const before = await f.countEntries();
+    const audited = await audits('bank_suggestion');
+    const entry = entryOf['po_1T0403HttpPay001'];
+
+    const r = await call('POST', path(first?.id ?? ''), 'accountant', { body, key: 'acc-po-1' });
+    expect(r.status).toBe(200);
+    const done = await json(r);
+    expect(done).toEqual({
+      statement_line_id: generic?.id,
+      suggestion_id: first?.id,
+      match_id: expect.any(String) as unknown,
+      journal_entry_id: entry,
+      source_kind: 'journal_entry',
+      source_id: entry,
+      replayed: false,
+    });
+    const after = await lineBy('STRIPE');
+    expect(after.status).toBe('matched');
+    expect(after.match).toMatchObject({ journal_entry_id: entry, method: 'suggestion' });
+    expect(after.suggestions).toEqual([]);
+    expect(await audits('bank_suggestion')).toBe((audited ?? 0) + 1);
+
+    const replay = await call('POST', path(first?.id ?? ''), 'accountant', {
+      body,
+      key: 'acc-po-1',
+    });
+    expect(replay.status).toBe(200);
+    expect(await json(replay)).toEqual({ ...done, replayed: true });
+    const dismissed = await call('POST', path(second?.id ?? ''), 'accountant', { body });
+    expect(dismissed.status).toBe(422);
+    expect(await json(dismissed)).toMatchObject({ error: 'SUGGESTION_CLOSED' });
+    expect(await f.countEntries()).toBe(before);
   });
 });
 

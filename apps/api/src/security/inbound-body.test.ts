@@ -163,6 +163,16 @@ describe('T-0230 slow-upload protection (fake clock)', () => {
       expect(start(mw, { ip: '198.51.100.9' }).answer()?.status).toBe(503);
     });
 
+    it('SS-PLAT-401 AC-1 two addresses in one IPv6 /64 share one upload slot; another /64 and IPv4 do not [T-0421]', () => {
+      const mw = inboundWebhookBody(true, { maxInFlight: 4 });
+      expect(start(mw, { ip: '2001:db8:0:7::1' }).answer()).toBeNull();
+      expect(start(mw, { ip: '2001:db8:0:7:ffff:1:2:3' }).answer()?.status).toBe(503);
+      expect(start(mw, { ip: '2001:db8:0:8::1' }).answer()).toBeNull();
+      expect(start(mw, { ip: '198.51.100.21' }).answer()).toBeNull();
+      expect(start(mw, { ip: '198.51.100.22' }).answer()).toBeNull();
+      expect(mw.stats().clients).toBe(4);
+    });
+
     it('SS-PLAT-186 AC-1 the per-client cap is configurable and must lie between 1 and the global cap [T-0230]', () => {
       const mw = inboundWebhookBody(true, { maxInFlight: 4, maxInFlightPerClient: 2 });
       start(mw, { ip: '198.51.100.3' });

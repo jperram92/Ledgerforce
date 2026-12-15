@@ -10,7 +10,8 @@
     "./crypto": "./src/crypto/index.ts",
     "./rbac": "./src/rbac/index.ts",
     "./sod": "./src/sod/index.ts",
-    "./guards": "./src/guards/index.ts"
+    "./guards": "./src/guards/index.ts",
+    "./net": "./src/net/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

@@ -113,6 +113,11 @@ export interface ApiOptions {
    * Default: console.
    */
   poolLogger?: PoolLogger;
+  /**
+   * The API's clock (default: the system clock): sessions, API tokens, step-up and the inbound
+   * webhook timestamp windows read it (T-0415). `sessions.clock`, when given, takes precedence.
+   */
+  clock?: Clock;
   /** Server-side sessions (ADR-0016). When set, the session resolver is used unless `tenantResolver` is given. */
   sessions?: { clock?: Clock };
   /** OIDC login (ADR-0016, T-0011): GET /t/:slug/auth/login and GET /auth/callback. Needs `sessions`. */
@@ -378,7 +383,7 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
         }
       : {}),
   });
-  const clock = opts.sessions?.clock ?? systemClock;
+  const clock = opts.sessions?.clock ?? opts.clock ?? systemClock;
   const mfa: MfaPolicy = { acrValues: opts.mfa?.acrValues ?? defaultMfaPolicy.acrValues };
   const sessions = opts.sessions ? new SessionService(db, clock) : undefined;
   if (opts.oidc && !sessions) throw new Error('createApi: oidc login needs sessions');

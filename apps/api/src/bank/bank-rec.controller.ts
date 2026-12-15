@@ -395,11 +395,12 @@ export class BankRecController {
       account_id: string | null;
       account_code: string | null;
       account_name: string | null;
+      basis: 'reference' | 'amount' | null;
     }>`
       SELECT s.id::text, s.statement_line_id::text, s.kind, s.source_kind,
              s.journal_entry_id::text, e.entry_no, s.rule_id::text, r.name AS rule_name,
-             s.account_id::text, a.code AS account_code, a.name AS account_name
-        FROM app.bank_match_suggestion s
+             s.account_id::text, a.code AS account_code, a.name AS account_name, s.basis
+        FROM app.bank_line_suggestion s
         LEFT JOIN app.journal_entry e ON e.tenant_id = s.tenant_id AND e.id = s.journal_entry_id
         LEFT JOIN app.bank_match_rule r ON r.tenant_id = s.tenant_id AND r.id = s.rule_id
         LEFT JOIN app.account a ON a.tenant_id = s.tenant_id AND a.id = s.account_id
@@ -535,7 +536,7 @@ export class BankRecController {
 
   /**
    * Accept a candidate suggestion (T-0160): the line is matched to the suggested receipt or
-   * payment, nothing is posted. The replay record is the accepted suggestion and its active
+   * payment, or to a Stripe payout's entry (T-0403, either suggestion table), nothing is posted. The replay record is the accepted suggestion and its active
    * match: the same user gets 200 with the same match, anyone else 422 SUGGESTION_CLOSED.
    */
   @Post('lines/:id/suggestions/:suggestionId/accept')
@@ -581,7 +582,7 @@ export class BankRecController {
           source_id: string;
         }>`
           SELECT m.id::text AS match_id, m.journal_entry_id::text, m.source_kind, m.source_id::text
-            FROM app.bank_match_suggestion s
+            FROM app.bank_line_suggestion s
             JOIN app.bank_match m ON m.tenant_id = s.tenant_id AND m.statement_line_id = s.statement_line_id
                                  AND m.journal_entry_id = s.journal_entry_id
            WHERE s.id = ${suggestionId} AND s.statement_line_id = ${id} AND s.status = 'accepted'

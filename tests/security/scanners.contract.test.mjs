@@ -1,7 +1,7 @@
 // Opt-in real scanner tests; Docker required. No mocked scanners or real credentials.
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -9,7 +9,24 @@ import { randomBytes } from 'node:crypto';
 
 const root = resolve(import.meta.dirname, '../..');
 const runner = join(root, 'scripts/security/scan.mjs');
-const fixture = () => mkdtempSync(join(tmpdir(), 'lf-security-fixture-'));
+// Every folder made here is removed once the file's tests have finished, passed or failed (T-0370).
+const made = [];
+const fixture = () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lf-security-fixture-'));
+  made.push(dir);
+  return dir;
+};
+// Removal is best effort: a folder that cannot be removed (for example one part-owned by the ZAP
+// container's user) is reported as a warning and never changes the gate's result (T-0424).
+after(() => {
+  for (const dir of made) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch (error) {
+      console.warn(`warning: could not remove temp folder ${dir}: ${error?.message ?? error}`);
+    }
+  }
+});
 function run(kind, target, out, extra = []) {
   assert.ok(existsSync(runner), 'security runner must implement real scanner invocation');
   const result = spawnSync(process.execPath, [runner, kind, target, out, ...extra], {

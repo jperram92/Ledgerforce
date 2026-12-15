@@ -3,6 +3,7 @@
  * (route class, address), answered with 429 + Retry-After before routing. Counters live in this
  * process (single API process in the compose MVP); the key map is bounded.
  */
+import { clientNetworkKey } from '@ledgerforce/shared/net';
 import type { NextFunction, Request, Response } from 'express';
 
 export type RateLimitClass = 'auth' | 'mutating' | 'webhook' | 'inbound_email';
@@ -109,6 +110,16 @@ export class FixedWindowLimiter {
 export const clientAddress = (req: Request): string =>
   (req.ip ?? 'unknown').replace(/^::ffff:/, '');
 
+/**
+ * The key the anonymous inbound email routes count a client under (T-0421, ADR-0139 amendment 5,
+ * RQ-0242 F16): `clientAddress(req)` with an IPv6 address folded to its /64 and IPv4 kept per
+ * address — the SES certificate budget's key (`clientNetworkKey`). Used by the `inbound_email`
+ * rate class and the inbound reader's per-client upload slot, so the two can never key
+ * differently. Sign-in, writes and other webhooks stay per full address (ADR-0054): offices whose
+ * users share one /64 keep their own buckets.
+ */
+export const inboundClientKey = (req: Request): string => clientNetworkKey(clientAddress(req));
+
 /** Express middleware: refuse over-limit requests with 429 {error:'rate_limited'} + Retry-After. */
 export function rateLimitMiddleware(limiter: FixedWindowLimiter) {
   return (req: Request, res: Response, next: NextFunction): void => {
@@ -117,7 +128,10 @@ export function rateLimitMiddleware(limiter: FixedWindowLimiter) {
       next();
       return;
     }
-    const hit = limiter.hit(cls, clientAddress(req));
+    const hit = limiter.hit(
+      cls,
+      cls === 'inbound_email' ? inboundClientKey(req) : clientAddress(req),
+    );
     if (hit.allowed) {
       next();
       return;

@@ -1,0 +1,4 @@
+ ✓ |unit| packages/modules/ap/src/ses-inbound.test.ts > SS-PLAT-399 many clients asking for one uncached URL keep the per-URL state at a cap [T-0422] > SS-PLAT-399 20,000 distinct /64s asking for one hot URL: state per URL at most 4, maps capped [T-0422] 216ms
+ ✓ |unit| packages/modules/ap/src/ses-inbound.test.ts > SS-PLAT-399 many clients asking for one uncached URL keep the per-URL state at a cap [T-0422] > SS-PLAT-399 every ask does a fixed amount of work, however many clients asked before (operation count) [T-0429] 250ms
+ ✓ |unit| packages/modules/ap/src/ses-inbound.test.ts > SS-PLAT-399 many clients asking for one uncached URL keep the per-URL state at a cap [T-0422] > SS-PLAT-399 benchmark: the cost of an ask does not grow with the number of clients that asked before [T-0422] 505ms
+      Tests  3 passed | 35 skipped (38)
