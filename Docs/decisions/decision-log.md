@@ -7379,3 +7379,17 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: T-0420: no route prepared a BAS, so the lodgement warnings of T-0414 reached nobody; RQ-0247 Q4. Recording the lodgement must be possible where the BAS is prepared for R8 to take effect. Public API change recorded in ADR-0140 amendment A2 R9 (design §10.6).
 - Alternatives: under `/reports` (rejected: the web app owns /reports/* paths, DL-0313, and lodgement is a write); `tax.bas.prepare` for the GET too (rejected: reading the preparation is a read; the write permission guards the lodgement).
 - ADR: ADR-0140 (amendment A2) · Status: accepted
+
+### DL-1564 — Reports → "BAS preparation" screen at `/reports/bas`; warnings before the labels
+- Date: 2026-12-15 · By: claude · Task: T-0420 · Category: ui
+- Decision: New read-only screen under Reports (`tax.read`) built on the report-screen parts (gate, filter bar, scope line). Default period: the last full month before today (one date given: its month). Order: scope and lodgement (recorded day and reference, or "Not recorded as lodged." with a small "Record the lodgement" form for `tax.bas.prepare`, secondary button, Idempotency-Key `bas-lodge-<uuid>`), then each lodgement warning as a region "Adjustment notes not held" (message, held-on day, GST / net / GST-inclusive totals, link "See the N decreases"), then the labels with their ATO names, then the decreases table whose contract reference opens GL detail for the customer on the entry date (P1). Nothing is added up in the browser. The warning uses the `--now` accent (left rule and soft tint), words first (P2).
+- Why: T-0420 asks for the warnings "prominently beside the prepared labels"; putting them first means they are read before the figures they qualify, at 390 px too. A lodgement must be recordable where the BAS is prepared, or R8 never applies.
+- Alternatives: a side column next to the labels (rejected: collapses below the labels at 390 px, so the warning would come after the figures); a blocking dialog before lodgement (rejected: LedgerForce does not lodge with the ATO; the record is after the fact).
+- ADR: ADR-0140 (amendment A2) · Status: accepted
+
+### DL-1565 — Follow-up cards from T-0419/T-0420
+- Date: 2026-12-15 · By: claude · Task: T-0419 · Category: scope
+- Decision: Card T-0434 (BAS preparation screen shows every single-supply review list — prepayments, aged unbilled, error corrections, basis flags, variations, final invoices, cancellations, GST drift — not only the lodgement warnings) and T-0435 (decide whether the as-at preview of an unlodged period should also use the note's recorded day, which would change T-0414's SS-PLAT-387 expectation; needs its own research and a superseding decision).
+- Why: kept T-0420 to its card (the warnings) and T-0419 from changing T-0414's tested preview behaviour without a decision of its own (DL-1561 alternatives).
+- Alternatives: do both now (rejected: outside both cards' scope and estimate).
+- ADR: none · Status: accepted

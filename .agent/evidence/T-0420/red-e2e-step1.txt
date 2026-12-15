@@ -1,0 +1,255 @@
+
+Running 7 tests using 2 workers
+
+  ✘  1 [chromium] › tests/e2e/web/bas-preparation.spec.ts:252:3 › SS-PLAT-405 BAS preparation shows the lodgement warning beside the labels, with its totals and the decreases @ 1440 [T-0420] (7.3s)
+  ✘  2 [chromium] › tests/e2e/web/bas-preparation.spec.ts:331:1 › SS-PLAT-405 a period with every note held shows no warning [T-0420] (7.3s)
+  ✘  4 [chromium] › tests/e2e/web/bas-preparation.spec.ts:343:1 › SS-PLAT-405 someone without tax.read is told who can prepare the BAS, and sees no figures [T-0420] (8.2s)
+  ✘  5 [chromium] › tests/e2e/web/bas-preparation.spec.ts:355:1 › SS-PLAT-405 the Reports page lists BAS preparation [T-0420] (6.5s)
+  ✘  3 [chromium] › tests/e2e/web/bas-preparation.spec.ts:301:3 › SS-PLAT-405 recording the lodgement shows it, and the warning then names the lodgement day @ 1440 [T-0420] (30.1s)
+  ✘  6 [chromium] › tests/e2e/web/bas-preparation.spec.ts:252:3 › SS-PLAT-405 BAS preparation shows the lodgement warning beside the labels, with its totals and the decreases @ 390 [T-0420] (6.9s)
+  ✘  7 [chromium] › tests/e2e/web/bas-preparation.spec.ts:301:3 › SS-PLAT-405 recording the lodgement shows it, and the warning then names the lodgement day @ 390 [T-0420] (30.1s)
+
+
+  1) [chromium] › tests/e2e/web/bas-preparation.spec.ts:252:3 › SS-PLAT-405 BAS preparation shows the lodgement warning beside the labels, with its totals and the decreases @ 1440 [T-0420] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('heading', { name: 'BAS preparation', level: 1 })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('heading', { name: 'BAS preparation', level: 1 }) with timeout 5000ms
+      - waiting for getByRole('heading', { name: 'BAS preparation', level: 1 })
+
+
+      256 |     const f = await fakeApi(page, 'accountant');
+      257 |     await open(page, URL_OCT, width);
+    > 258 |     await expect(page.getByRole('heading', { level: 1, name: 'BAS preparation' })).toBeVisible();
+          |                                                                                    ^
+      259 |     await expect(page.getByLabel('From')).toHaveValue('2026-10-01');
+      260 |     await expect(page.getByLabel('To')).toHaveValue('2026-10-31');
+      261 |     expect(f.calls).toEqual([
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac8462e14c4f530ce/tests/e2e/web/bas-preparation.spec.ts:258:84
+
+    Error Context: test-results/web-bas-preparation-SS-PLA-60aa3--the-decreases-1440-T-0420--chromium/error-context.md
+
+    Error Context: test-results/web-bas-preparation-SS-PLA-60aa3--the-decreases-1440-T-0420--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-preparation-SS-PLA-60aa3--the-decreases-1440-T-0420--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-preparation-SS-PLA-60aa3--the-decreases-1440-T-0420--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/web/bas-preparation.spec.ts:301:3 › SS-PLAT-405 recording the lodgement shows it, and the warning then names the lodgement day @ 1440 [T-0420] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.fill: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('form', { name: 'Record the lodgement' }).getByLabel('Lodged on')
+
+
+      306 |     await open(page, URL_OCT, width);
+      307 |     const form = page.getByRole('form', { name: 'Record the lodgement' });
+    > 308 |     await form.getByLabel('Lodged on').fill('2026-11-21');
+          |                                        ^
+      309 |     await form.getByLabel('Reference (optional)').fill('ATO receipt 4711');
+      310 |     await form.getByRole('button', { name: 'Record lodgement' }).click();
+      311 |     await expect(page.getByText('Lodged on 21 Nov 2026 (ATO receipt 4711).')).toBeVisible();
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac8462e14c4f530ce/tests/e2e/web/bas-preparation.spec.ts:308:40
+
+    Error Context: test-results/web-bas-preparation-SS-PLA-83b36--lodgement-day-1440-T-0420--chromium/error-context.md
+
+    Error Context: test-results/web-bas-preparation-SS-PLA-83b36--lodgement-day-1440-T-0420--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-preparation-SS-PLA-83b36--lodgement-day-1440-T-0420--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-preparation-SS-PLA-83b36--lodgement-day-1440-T-0420--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › tests/e2e/web/bas-preparation.spec.ts:252:3 › SS-PLAT-405 BAS preparation shows the lodgement warning beside the labels, with its totals and the decreases @ 390 [T-0420] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('heading', { name: 'BAS preparation', level: 1 })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('heading', { name: 'BAS preparation', level: 1 }) with timeout 5000ms
+      - waiting for getByRole('heading', { name: 'BAS preparation', level: 1 })
+
+
+      256 |     const f = await fakeApi(page, 'accountant');
+      257 |     await open(page, URL_OCT, width);
+    > 258 |     await expect(page.getByRole('heading', { level: 1, name: 'BAS preparation' })).toBeVisible();
+          |                                                                                    ^
+      259 |     await expect(page.getByLabel('From')).toHaveValue('2026-10-01');
+      260 |     await expect(page.getByLabel('To')).toHaveValue('2026-10-31');
+      261 |     expect(f.calls).toEqual([
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac8462e14c4f530ce/tests/e2e/web/bas-preparation.spec.ts:258:84
+
+    Error Context: test-results/web-bas-preparation-SS-PLA-f8066-d-the-decreases-390-T-0420--chromium/error-context.md
+
+    Error Context: test-results/web-bas-preparation-SS-PLA-f8066-d-the-decreases-390-T-0420--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-preparation-SS-PLA-f8066-d-the-decreases-390-T-0420--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-preparation-SS-PLA-f8066-d-the-decreases-390-T-0420--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [chromium] › tests/e2e/web/bas-preparation.spec.ts:301:3 › SS-PLAT-405 recording the lodgement shows it, and the warning then names the lodgement day @ 390 [T-0420] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.fill: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('form', { name: 'Record the lodgement' }).getByLabel('Lodged on')
+
+
+      306 |     await open(page, URL_OCT, width);
+      307 |     const form = page.getByRole('form', { name: 'Record the lodgement' });
+    > 308 |     await form.getByLabel('Lodged on').fill('2026-11-21');
+          |                                        ^
+      309 |     await form.getByLabel('Reference (optional)').fill('ATO receipt 4711');
+      310 |     await form.getByRole('button', { name: 'Record lodgement' }).click();
+      311 |     await expect(page.getByText('Lodged on 21 Nov 2026 (ATO receipt 4711).')).toBeVisible();
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac8462e14c4f530ce/tests/e2e/web/bas-preparation.spec.ts:308:40
+
+    Error Context: test-results/web-bas-preparation-SS-PLA-1fd92-e-lodgement-day-390-T-0420--chromium/error-context.md
+
+    Error Context: test-results/web-bas-preparation-SS-PLA-1fd92-e-lodgement-day-390-T-0420--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-preparation-SS-PLA-1fd92-e-lodgement-day-390-T-0420--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-preparation-SS-PLA-1fd92-e-lodgement-day-390-T-0420--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) [chromium] › tests/e2e/web/bas-preparation.spec.ts:331:1 › SS-PLAT-405 a period with every note held shows no warning [T-0420] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('table', { name: 'BAS labels' })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('table', { name: 'BAS labels' }) with timeout 5000ms
+      - waiting for getByRole('table', { name: 'BAS labels' })
+
+
+      333 |   f.clean = true;
+      334 |   await open(page, URL_OCT, 1440);
+    > 335 |   await expect(page.getByRole('table', { name: 'BAS labels' })).toBeVisible();
+          |                                                                 ^
+      336 |   await expect(page.getByRole('region', { name: 'Adjustment notes not held' })).toHaveCount(0);
+      337 |   await expect(
+      338 |     page.getByText('Every decrease with GST over $75 in this period has its adjustment note held.'),
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac8462e14c4f530ce/tests/e2e/web/bas-preparation.spec.ts:335:65
+
+    Error Context: test-results/web-bas-preparation-SS-PLA-cc646-ld-shows-no-warning-T-0420--chromium/error-context.md
+
+    Error Context: test-results/web-bas-preparation-SS-PLA-cc646-ld-shows-no-warning-T-0420--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-preparation-SS-PLA-cc646-ld-shows-no-warning-T-0420--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-preparation-SS-PLA-cc646-ld-shows-no-warning-T-0420--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) [chromium] › tests/e2e/web/bas-preparation.spec.ts:343:1 › SS-PLAT-405 someone without tax.read is told who can prepare the BAS, and sees no figures [T-0420] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText(/You do not have access to BAS preparation/)
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText(/You do not have access to BAS preparation/) with timeout 5000ms
+      - waiting for getByText(/You do not have access to BAS preparation/)
+
+
+      347 |   const f = await fakeApi(page, 'apClerk');
+      348 |   await open(page, URL_OCT, 1440);
+    > 349 |   await expect(page.getByText(/You do not have access to BAS preparation/)).toBeVisible();
+          |                                                                             ^
+      350 |   await expect(page.getByRole('table', { name: 'BAS labels' })).toHaveCount(0);
+      351 |   expect(f.calls).toEqual([]);
+      352 |   expect(f.errors).toEqual([]);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac8462e14c4f530ce/tests/e2e/web/bas-preparation.spec.ts:349:77
+
+    Error Context: test-results/web-bas-preparation-SS-PLA-ae92d-and-sees-no-figures-T-0420--chromium/error-context.md
+
+    Error Context: test-results/web-bas-preparation-SS-PLA-ae92d-and-sees-no-figures-T-0420--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-preparation-SS-PLA-ae92d-and-sees-no-figures-T-0420--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-preparation-SS-PLA-ae92d-and-sees-no-figures-T-0420--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  7) [chromium] › tests/e2e/web/bas-preparation.spec.ts:355:1 › SS-PLAT-405 the Reports page lists BAS preparation [T-0420] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('navigation', { name: 'In Reports' }).getByRole('link', { name: 'BAS preparation', exact: true })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('navigation', { name: 'In Reports' }).getByRole('link', { name: 'BAS preparation', exact: true }) with timeout 5000ms
+      - waiting for getByRole('navigation', { name: 'In Reports' }).getByRole('link', { name: 'BAS preparation', exact: true })
+
+
+      357 |   await open(page, '/reports', 1440);
+      358 |   const nav = page.getByRole('navigation', { name: 'In Reports' });
+    > 359 |   await expect(nav.getByRole('link', { name: 'BAS preparation', exact: true })).toBeVisible();
+          |                                                                                 ^
+      360 |   expect(f.errors).toEqual([]);
+      361 | });
+      362 |
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac8462e14c4f530ce/tests/e2e/web/bas-preparation.spec.ts:359:81
+
+    Error Context: test-results/web-bas-preparation-SS-PLA-41c9b-sts-BAS-preparation-T-0420--chromium/error-context.md
+
+    Error Context: test-results/web-bas-preparation-SS-PLA-41c9b-sts-BAS-preparation-T-0420--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-preparation-SS-PLA-41c9b-sts-BAS-preparation-T-0420--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-preparation-SS-PLA-41c9b-sts-BAS-preparation-T-0420--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  7 failed
+    [chromium] › tests/e2e/web/bas-preparation.spec.ts:252:3 › SS-PLAT-405 BAS preparation shows the lodgement warning beside the labels, with its totals and the decreases @ 1440 [T-0420] 
+    [chromium] › tests/e2e/web/bas-preparation.spec.ts:301:3 › SS-PLAT-405 recording the lodgement shows it, and the warning then names the lodgement day @ 1440 [T-0420] 
+    [chromium] › tests/e2e/web/bas-preparation.spec.ts:252:3 › SS-PLAT-405 BAS preparation shows the lodgement warning beside the labels, with its totals and the decreases @ 390 [T-0420] 
+    [chromium] › tests/e2e/web/bas-preparation.spec.ts:301:3 › SS-PLAT-405 recording the lodgement shows it, and the warning then names the lodgement day @ 390 [T-0420] 
+    [chromium] › tests/e2e/web/bas-preparation.spec.ts:331:1 › SS-PLAT-405 a period with every note held shows no warning [T-0420] 
+    [chromium] › tests/e2e/web/bas-preparation.spec.ts:343:1 › SS-PLAT-405 someone without tax.read is told who can prepare the BAS, and sees no figures [T-0420] 
+    [chromium] › tests/e2e/web/bas-preparation.spec.ts:355:1 › SS-PLAT-405 the Reports page lists BAS preparation [T-0420] 

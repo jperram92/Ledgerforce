@@ -39,7 +39,8 @@ export interface SubPage {
     | '/reports/balance-sheet'
     | '/reports/gl-detail'
     | '/reports/aged-receivables'
-    | '/reports/aged-payables';
+    | '/reports/aged-payables'
+    | '/reports/bas';
   name: string;
   text: string;
 }
@@ -194,6 +195,12 @@ export const SECTIONS: readonly Section[] = [
         to: '/reports/aged-payables',
         name: 'Aged payables',
         text: 'What you owe each supplier, by how late it is.',
+      },
+      // BAS preparation and its lodgement warnings (T-0420).
+      {
+        to: '/reports/bas',
+        name: 'BAS preparation',
+        text: 'The BAS labels for a period, and the adjustment notes to hold before you lodge it.',
       },
       {
         to: '/reports/control-exceptions',

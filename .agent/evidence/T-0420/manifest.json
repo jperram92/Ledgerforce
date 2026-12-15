@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0420",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-405",
+      "file": ".agent/evidence/T-0420/20261215-182025-SS-PLAT-405-bas-preparation-warning-1440.png",
+      "test": "web/bas-preparation.spec.ts › SS-PLAT-405 BAS preparation shows the lodgement warning beside the labels, with its totals and the decreases @ 1440 [T-0420]",
+      "commit": "4f725963c267-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:20:25.065Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-405",
+      "file": ".agent/evidence/T-0420/20261215-182029-SS-PLAT-405-bas-preparation-lodged-1440.png",
+      "test": "web/bas-preparation.spec.ts › SS-PLAT-405 recording the lodgement shows it, and the warning then names the lodgement day @ 1440 [T-0420]",
+      "commit": "4f725963c267-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:20:29.911Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-405",
+      "file": ".agent/evidence/T-0420/20261215-182034-SS-PLAT-405-bas-preparation-warning-390.png",
+      "test": "web/bas-preparation.spec.ts › SS-PLAT-405 BAS preparation shows the lodgement warning beside the labels, with its totals and the decreases @ 390 [T-0420]",
+      "commit": "4f725963c267-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:20:34.046Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-405",
+      "file": ".agent/evidence/T-0420/20261215-182038-SS-PLAT-405-bas-preparation-lodged-390.png",
+      "test": "web/bas-preparation.spec.ts › SS-PLAT-405 recording the lodgement shows it, and the warning then names the lodgement day @ 390 [T-0420]",
+      "commit": "4f725963c267-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:20:38.075Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-404",
+      "file": ".agent/evidence/T-0420/20261215-182216-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › GET returns the labels, the notes not held, their totals and the lodgement warning | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › refuses bad dates 400, a period without tax settings 422, without permission 403 and another tenant 404 | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › records the lodgement (201, audited), replays it (200) and refuses another day 409 and a day in the period 400 | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › after the lodgement, a note issued later and dated back leaves the warning, naming the lodgement",
+      "commit": "4f725963c267-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:22:16.244Z",
+      "result": "passed"
+    }
+  ]
+}
