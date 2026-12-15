@@ -330,6 +330,16 @@ DL-1550, RQ-0242 F15).
 Status of this amendment: **proposed** until its independent security review (DL-0691); the
 accepted text above is unchanged (DL-1553, DL-1554, RQ-0242 F16, F17).
 
+**Review outcome (2026-12-15, DL-1556).** The independent review
+(`.agent/evidence/T-0429/security-review-1.md`) passed with one Low finding, L-A, closed by this
+paragraph, and this amendment is **accepted**. Added residual (rule 7): a co-tenant inside a provider's
+IPv6 /64 can deliberately exhaust that /64's `inbound_email` budget (60 a minute, checked before
+credentials and signatures) and, on the Mailgun, SendGrid and SES routes, hold its upload slot; the
+provider then sees 429/503 and retries, and under SNS's default policy a sustained attack drops the
+notification (the email stays in S3 and needs a manual re-drive). Only the slot is configurable
+(`LF_INBOUND_MAX_PER_CLIENT`); the 60-a-minute rate is not. Remedy: allow-list the provider at the
+proxy, or have it deliver over IPv4. An environment override for the rate is a possible follow-up.
+
 - **Note to amendment 4, rule 7 residual (T-0422 re-review I-1).** "Shared" detection can also be
   defeated by evicting SNS's refused URL entry from the 512-URL map: about 256 keys asking for
   512 new URLs within SNS's 20 s retry gap do it, which is costlier than the existing ~20-key

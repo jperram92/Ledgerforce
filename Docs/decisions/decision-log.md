@@ -7337,3 +7337,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: one key function for the certificate budget and the inbound rate class, so they can never key differently; the API should not import a rate-limit helper from the AP module.
 - Alternatives: import `certificateBudgetKey` from `@ledgerforce/ap` (rejected: wrong owner for a network helper); copy it (rejected: two keys could drift).
 - ADR: — · Status: accepted
+
+### DL-1556 — T-0429/T-0421 security review passes; ADR-0139 amendment 5 accepted with the co-tenant residual added
+- Date: 2026-12-15 · By: claude · Task: T-0421 · Category: security
+- Decision: Record the independent review (PASS, one Low L-A): workDone() is read by no product decision, node:net does not reach the browser, and the /64 fold is the right trade-off. Close L-A by adding to amendment 5 and the install note that a co-tenant in a provider's /64 can exhaust the inbound_email budget and slot, that only the slot is configurable, and the remedy. Amendment 5 is accepted; DL-1553 and DL-1554 move from proposed to accepted by this entry.
+- Why: DL-0691 independent review before a security amendment is accepted.
+- Alternatives: Add an environment override for the inbound_email rate now — deferred: optional, not needed to close L-A.
+- ADR: ADR-0139 · Status: accepted

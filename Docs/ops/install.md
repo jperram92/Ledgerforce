@@ -128,7 +128,10 @@ After the Owner's first sign-in, setup refuses to reissue.
   rate class, 60 a minute) an IPv6 client counts as its whole /64, the smallest block one
   subscriber holds; IPv4 stays per address, and sign-in, writes and other webhooks stay per
   address (T-0421, ADR-0139 amendment 5). If your provider delivers over IPv6 from one /64 in
-  parallel, raise `LF_INBOUND_MAX_PER_CLIENT`. The SendGrid route
+  parallel, raise `LF_INBOUND_MAX_PER_CLIENT` (only the upload slot is configurable; the 60-a-minute
+  rate is not). Someone sharing your provider's /64 can use up that budget on purpose; if you see
+  repeated 429 or 503 answers to your provider, allow-list it at your proxy or have it deliver over
+  IPv4. The SendGrid route
   (`POST /webhooks/sendgrid/inbound`) shares the same reader, slots and limits.
   **Tuning the limits** (T-0235): each is an optional variable for the `api` service; leave it
   unset for the default. Set it in `infra/compose/ledgerforce.env` (compose passes it to `api`
