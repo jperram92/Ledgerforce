@@ -1,0 +1,195 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-af055c391441ce84a
+
+ ❯ |unit| packages/testing/src/temp-guard/security-cleanup.test.ts (2 tests | 2 failed) 484ms
+     × SS-PLAT-320 the scanners suite exits 0 and warns when rmSync throws in after() [T-0424] 266ms
+     × SS-PLAT-320 the dast suite exits 0 and warns when rmSync throws in after() [T-0424] 215ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/testing/src/temp-guard/security-cleanup.test.ts > SS-PLAT-320 a security suite whose temp-folder removal fails still passes, with a warning [T-0424] > SS-PLAT-320 the scanners suite exits 0 and warns when rmSync throws in after() [T-0424]
+AssertionError: TAP version 13
+# Subtest: SS-PLAT-18 malformed scanner configuration and missing input fail closed
+ok 1 - SS-PLAT-18 malformed scanner configuration and missing input fail closed
+  ---
+  duration_ms: 139.450319
+  type: 'test'
+  ...
+not ok 2 - /home/user/Ledgerforce/.claude/worktrees/agent-af055c391441ce84a/tests/security/scanners.contract.test.mjs
+  ---
+  duration_ms: 0.23283
+  location: '/home/user/Ledgerforce/.claude/worktrees/agent-af055c391441ce84a/tests/security/scanners.contract.test.mjs:19:1'
+  failureType: 'hookFailed'
+  error: "EACCES: permission denied, rm '/tmp/lf-testrun-S8lYeN/lf-rmfailtest-vLVYLs/lf-security-fixture-3LgQFz' (simulated, T-0424)"
+  code: 'EACCES'
+  stack: |-
+    fs.rmSync (file:///home/user/Ledgerforce/.claude/worktrees/agent-af055c391441ce84a/packages/testing/src/temp-guard/fixtures/rm-fails.preload.mjs:14:19)
+    TestContext.<anonymous> (file:///home/user/Ledgerforce/.claude/worktrees/agent-af055c391441ce84a/tests/security/scanners.contract.test.mjs:20:27)
+    TestHook.runInAsyncScope (node:async_hooks:214:14)
+    TestHook.run (node:internal/test_runner/test:1047:25)
+    TestHook.run (node:internal/test_runner/test:1354:18)
+    TestHook.run (node:internal/util:580:20)
+    Test.runHook (node:internal/test_runner/test:965:20)
+    after (node:internal/test_runner/test:1005:20)
+    Test.run (node:internal/test_runner/test:1070:13)
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 1
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 209.774014
+
+: expected 'TAP version 13\n# Subtest: SS-PLAT-18…' to match /# fail 0\b/
+
+- Expected:
+/# fail 0\b/
+
++ Received:
+"TAP version 13
+# Subtest: SS-PLAT-18 malformed scanner configuration and missing input fail closed
+ok 1 - SS-PLAT-18 malformed scanner configuration and missing input fail closed
+  ---
+  duration_ms: 139.450319
+  type: 'test'
+  ...
+not ok 2 - /home/user/Ledgerforce/.claude/worktrees/agent-af055c391441ce84a/tests/security/scanners.contract.test.mjs
+  ---
+  duration_ms: 0.23283
+  location: '/home/user/Ledgerforce/.claude/worktrees/agent-af055c391441ce84a/tests/security/scanners.contract.test.mjs:19:1'
+  failureType: 'hookFailed'
+  error: \"EACCES: permission denied, rm '/tmp/lf-testrun-S8lYeN/lf-rmfailtest-vLVYLs/lf-security-fixture-3LgQFz' (simulated, T-0424)\"
+  code: 'EACCES'
+  stack: |-
+    fs.rmSync (file:///home/user/Ledgerforce/.claude/worktrees/agent-af055c391441ce84a/packages/testing/src/temp-guard/fixtures/rm-fails.preload.mjs:14:19)
+    TestContext.<anonymous> (file:///home/user/Ledgerforce/.claude/worktrees/agent-af055c391441ce84a/tests/security/scanners.contract.test.mjs:20:27)
+    TestHook.runInAsyncScope (node:async_hooks:214:14)
+    TestHook.run (node:internal/test_runner/test:1047:25)
+    TestHook.run (node:internal/test_runner/test:1354:18)
+    TestHook.run (node:internal/util:580:20)
+    Test.runHook (node:internal/test_runner/test:965:20)
+    after (node:internal/test_runner/test:1005:20)
+    Test.run (node:internal/test_runner/test:1070:13)
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 1
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 209.774014
+
+"
+
+ ❯ packages/testing/src/temp-guard/security-cleanup.test.ts:60:30
+     58|       // The selected check ran and passed: the run is not empty.
+     59|       expect(output, output).toMatch(/# pass 1\b/);
+     60|       expect(output, output).toMatch(/# fail 0\b/);
+       |                              ^
+     61|       // The removal really failed (folders remain), was reported as a…
+     62|       const left = readdirSync(sandbox).filter((n) => n.startsWith(pre…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |unit| packages/testing/src/temp-guard/security-cleanup.test.ts > SS-PLAT-320 a security suite whose temp-folder removal fails still passes, with a warning [T-0424] > SS-PLAT-320 the dast suite exits 0 and warns when rmSync throws in after() [T-0424]
+AssertionError: TAP version 13
+# Subtest: SS-PLAT-101 DAST fails closed when the target cannot be reached or the URL is invalid
+ok 1 - SS-PLAT-101 DAST fails closed when the target cannot be reached or the URL is invalid
+  ---
+  duration_ms: 114.134645
+  type: 'test'
+  ...
+not ok 2 - /home/user/Ledgerforce/.claude/worktrees/agent-af055c391441ce84a/tests/security/dast.contract.test.mjs
+  ---
+  duration_ms: 0.280765
+  location: '/home/user/Ledgerforce/.claude/worktrees/agent-af055c391441ce84a/tests/security/dast.contract.test.mjs:22:1'
+  failureType: 'hookFailed'
+  error: "EACCES: permission denied, rm '/tmp/lf-testrun-S8lYeN/lf-rmfailtest-wLi9Qp/lf-dast-DP6Xrt' (simulated, T-0424)"
+  code: 'EACCES'
+  stack: |-
+    fs.rmSync (file:///home/user/Ledgerforce/.claude/worktrees/agent-af055c391441ce84a/packages/testing/src/temp-guard/fixtures/rm-fails.preload.mjs:14:19)
+    TestContext.<anonymous> (file:///home/user/Ledgerforce/.claude/worktrees/agent-af055c391441ce84a/tests/security/dast.contract.test.mjs:23:27)
+    TestHook.runInAsyncScope (node:async_hooks:214:14)
+    TestHook.run (node:internal/test_runner/test:1047:25)
+    TestHook.run (node:internal/test_runner/test:1354:18)
+    TestHook.run (node:internal/util:580:20)
+    Test.runHook (node:internal/test_runner/test:965:20)
+    after (node:internal/test_runner/test:1005:20)
+    Test.run (node:internal/test_runner/test:1070:13)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 1
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 171.89677
+
+: expected 'TAP version 13\n# Subtest: SS-PLAT-10…' to match /# fail 0\b/
+
+- Expected:
+/# fail 0\b/
+
++ Received:
+"TAP version 13
+# Subtest: SS-PLAT-101 DAST fails closed when the target cannot be reached or the URL is invalid
+ok 1 - SS-PLAT-101 DAST fails closed when the target cannot be reached or the URL is invalid
+  ---
+  duration_ms: 114.134645
+  type: 'test'
+  ...
+not ok 2 - /home/user/Ledgerforce/.claude/worktrees/agent-af055c391441ce84a/tests/security/dast.contract.test.mjs
+  ---
+  duration_ms: 0.280765
+  location: '/home/user/Ledgerforce/.claude/worktrees/agent-af055c391441ce84a/tests/security/dast.contract.test.mjs:22:1'
+  failureType: 'hookFailed'
+  error: \"EACCES: permission denied, rm '/tmp/lf-testrun-S8lYeN/lf-rmfailtest-wLi9Qp/lf-dast-DP6Xrt' (simulated, T-0424)\"
+  code: 'EACCES'
+  stack: |-
+    fs.rmSync (file:///home/user/Ledgerforce/.claude/worktrees/agent-af055c391441ce84a/packages/testing/src/temp-guard/fixtures/rm-fails.preload.mjs:14:19)
+    TestContext.<anonymous> (file:///home/user/Ledgerforce/.claude/worktrees/agent-af055c391441ce84a/tests/security/dast.contract.test.mjs:23:27)
+    TestHook.runInAsyncScope (node:async_hooks:214:14)
+    TestHook.run (node:internal/test_runner/test:1047:25)
+    TestHook.run (node:internal/test_runner/test:1354:18)
+    TestHook.run (node:internal/util:580:20)
+    Test.runHook (node:internal/test_runner/test:965:20)
+    after (node:internal/test_runner/test:1005:20)
+    Test.run (node:internal/test_runner/test:1070:13)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 1
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 171.89677
+
+"
+
+ ❯ packages/testing/src/temp-guard/security-cleanup.test.ts:60:30
+     58|       // The selected check ran and passed: the run is not empty.
+     59|       expect(output, output).toMatch(/# pass 1\b/);
+     60|       expect(output, output).toMatch(/# fail 0\b/);
+       |                              ^
+     61|       // The removal really failed (folders remain), was reported as a…
+     62|       const left = readdirSync(sandbox).filter((n) => n.startsWith(pre…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  11:31:01
+   Duration  757ms (transform 13ms, setup 0ms, import 33ms, tests 484ms, environment 0ms)
+

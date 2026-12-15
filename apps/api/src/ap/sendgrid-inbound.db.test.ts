@@ -47,6 +47,7 @@ let api: Api;
 let limited: Api;
 let unconfigured: Api;
 let tight: Api;
+let busy: Api;
 let companyB = '';
 let addrA = '';
 let addrOther = '';
@@ -74,7 +75,10 @@ async function post(
   return { status: res.status, text, json };
 }
 
-/** A POST over node:http that can hold its body open after `partial` bytes until `release()`. */
+/**
+ * A POST over node:http that can hold its body open after `partial` bytes until `release()`;
+ * `sent` resolves once the bytes sent so far have been written to the socket.
+ */
 function rawPost(
   target: Api,
   req: Req & { contentLength?: number },
@@ -82,9 +86,14 @@ function rawPost(
 ): {
   done: Promise<{ status: number; headers: IncomingHttpHeaders; text: string }>;
   release: () => void;
+  sent: Promise<void>;
 } {
   const url = new URL(`${target.url}${PATH}`);
   let release = () => {};
+  let markSent = () => {};
+  const sent = new Promise<void>((resolve) => {
+    markSent = resolve;
+  });
   const done = new Promise<{ status: number; headers: IncomingHttpHeaders; text: string }>(
     (resolve, reject) => {
       const r = httpRequest(
@@ -114,14 +123,14 @@ function rawPost(
       );
       r.on('error', () => {});
       if (hold) {
-        r.write(req.body.subarray(0, hold.partial));
+        r.write(req.body.subarray(0, hold.partial), () => markSent());
         release = () => r.end(req.body.subarray(hold.partial));
       } else {
-        r.end(req.body);
+        r.end(req.body, () => markSent());
       }
     },
   );
-  return { done, release: () => release() };
+  return { done, release: () => release(), sent };
 }
 
 /** Stored rows per tenant, read as superuser (verification only). */
@@ -193,6 +202,12 @@ beforeAll(async () => {
       limits: { maxInFlight: 1, maxBufferedBytes: 4 * 1024 * 1024, timeoutMs: 1500 },
     },
   });
+  // One upload at a time with the default 60 s to send a body: the in-flight test holds an upload
+  // open while a second one is refused, which under load must not run into tight's 1.5 s (T-0423).
+  busy = await createApi({
+    databaseUrl: f.tdb.url('lf_app'),
+    sendgridInbound: { ...sendgridInbound, limits: { maxInFlight: 1 } },
+  });
 }, 180_000);
 
 afterAll(async () => {
@@ -200,6 +215,7 @@ afterAll(async () => {
   await (limited as Api | undefined)?.close();
   await (unconfigured as Api | undefined)?.close();
   await (tight as Api | undefined)?.close();
+  await (busy as Api | undefined)?.close();
   await (f as LedgerFixture | undefined)?.close();
 });
 
@@ -500,9 +516,11 @@ describe('SS-PLAT-241 the Mailgun upload bounds and rate class apply to SendGrid
 
   it('SS-PLAT-241 a second upload while one is in flight answers 503 + Retry-After unread; the first still lands', async () => {
     const first = parse([addrA], { email: variant('241a') });
-    const held = rawPost(tight, first, { partial: 100 });
+    const held = rawPost(busy, first, { partial: 100 });
+    // The held upload's headers and first bytes are on the wire before the second one starts.
+    await held.sent;
     await new Promise((r) => setTimeout(r, 200));
-    const second = await rawPost(tight, parse([addrA], { email: variant('241b') })).done;
+    const second = await rawPost(busy, parse([addrA], { email: variant('241b') })).done;
     expect(second.status).toBe(503);
     expect(JSON.parse(second.text)).toEqual({ error: 'inbound_busy' });
     expect(Number(second.headers['retry-after'])).toBeGreaterThan(0);

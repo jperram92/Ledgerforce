@@ -7338,9 +7338,23 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: import `certificateBudgetKey` from `@ledgerforce/ap` (rejected: wrong owner for a network helper); copy it (rejected: two keys could drift).
 - ADR: — · Status: accepted
 
-### DL-1556 — T-0429/T-0421 security review passes; ADR-0139 amendment 5 accepted with the co-tenant residual added
+### DL-1560 — T-0429/T-0421 security review passes; ADR-0139 amendment 5 accepted with the co-tenant residual added
 - Date: 2026-12-15 · By: claude · Task: T-0421 · Category: security
-- Decision: Record the independent review (PASS, one Low L-A): workDone() is read by no product decision, node:net does not reach the browser, and the /64 fold is the right trade-off. Close L-A by adding to amendment 5 and the install note that a co-tenant in a provider's /64 can exhaust the inbound_email budget and slot, that only the slot is configurable, and the remedy. Amendment 5 is accepted; DL-1553 and DL-1554 move from proposed to accepted by this entry.
+- Decision: Record the independent review (PASS, one Low L-A): workDone() is read by no product decision, node:net does not reach the browser, and the /64 fold is the right trade-off. Close L-A by adding to amendment 5 and the install note that a co-tenant in a provider's /64 can exhaust the inbound_email budget and slot, that only the slot is configurable, and the remedy. Amendment 5 is accepted; DL-1553 and DL-1554 move from proposed to accepted by this entry. (Written as DL-1556 in commit a8cc7796, which clashed with the T-0423/T-0424 reservation; renumbered to DL-1560 at the merge of that branch.)
 - Why: DL-0691 independent review before a security amendment is accepted.
 - Alternatives: Add an environment override for the inbound_email rate now — deferred: optional, not needed to close L-A.
 - ADR: ADR-0139 · Status: accepted
+
+### DL-1556 — Security contract suites' temp-folder removal is best effort with a warning; tested by a preload that makes rmSync throw
+- Date: 2026-12-15 · By: claude · Task: T-0424 · Category: security
+- Decision: The file-level `after()` hooks in `tests/security/scanners.contract.test.mjs` and `dast.contract.test.mjs` wrap each `rmSync` in try/catch and `console.warn` the folder and the error; nothing else in the files changes (no assertion, scanner call, exit code, workflow or `scripts/security/scan.mjs`). The behaviour is tested in `packages/testing/src/temp-guard/security-cleanup.test.ts`: the suite runs under `node --test` with a `--import` preload (`fixtures/rm-fails.preload.mjs`) that replaces `fs.rmSync` for `lf-security-fixture-*` / `lf-dast-*` folders with an EACCES throw and calls `syncBuiltinESMExports()` so the suites' named import sees it; only the fail-closed check of each suite runs (it passes without Docker and makes folders through the same helper). The test asserts the check passed, `# fail 0`, exit 0, the warning and that the folders really remained. Where removal can succeed, `temp-leak-count.test.ts` (T-0370) still asserts after=0.
+- Why: T-0370 security review I-1: a cleanup error (for example a ZAP-owned subfolder) must not turn a run whose gate checks all passed into a failed step. Fails closed either way: a warning can never make a failing gate pass, because the gate's own assertions are untouched. Root cannot trigger a real EACCES, so the failure is injected.
+- Alternatives: `rmSync(..., { maxRetries })` (rejected: retries do not help on EACCES); chmod a folder read-only to cause a real error (rejected: no effect as root, which CI and this session use); swallow silently (rejected: leftovers must stay visible).
+- ADR: — · Status: accepted
+
+### DL-1557 — SendGrid in-flight test on its own one-slot, default-timeout instance; RED shown by a load-equivalent delay
+- Date: 2026-12-15 · By: claude · Task: T-0423 · Category: process
+- Decision: Apply the T-0415 Mailgun pattern (DL-1536) to `sendgrid-inbound.db.test.ts` SS-PLAT-241: a new `busy` instance (`limits: { maxInFlight: 1 }`, so the default 60 s body timeout) carries the in-flight test, `rawPost` gains a `sent` promise resolved by the write callback, and the test awaits `held.sent` before the existing 200 ms pause and the second upload. Every assertion is unchanged; the 408 test keeps `tight` (1.5 s). A timing flake cannot be made to fail on demand, so the RED is a one-line mutation that stands in for a stalled, loaded run: a 1.7 s pause before the second upload makes the old test fail (`expected 200 to be 503`: the held upload hit tight's 1.5 s timeout and freed the slot), while the same mutation passes on the new instance. The mutation is not committed.
+- Why: DL-1537 / T-0423: under load the held upload can outlive tight's 1.5 s before it is released; the test must check the in-flight cap, not race the body timeout.
+- Alternatives: raise tight's timeout (rejected: the 408 test needs a short one and would get slower); a longer fixed sleep (rejected: still a race, just slower).
+- ADR: — · Status: accepted

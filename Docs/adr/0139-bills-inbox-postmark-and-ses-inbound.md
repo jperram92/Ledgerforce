@@ -330,7 +330,7 @@ DL-1550, RQ-0242 F15).
 Status of this amendment: **proposed** until its independent security review (DL-0691); the
 accepted text above is unchanged (DL-1553, DL-1554, RQ-0242 F16, F17).
 
-**Review outcome (2026-12-15, DL-1556).** The independent review
+**Review outcome (2026-12-15, DL-1560).** The independent review
 (`.agent/evidence/T-0429/security-review-1.md`) passed with one Low finding, L-A, closed by this
 paragraph, and this amendment is **accepted**. Added residual (rule 7): a co-tenant inside a provider's
 IPv6 /64 can deliberately exhaust that /64's `inbound_email` budget (60 a minute, checked before
