@@ -7372,3 +7372,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: RQ-0247 Q3: the held test for a lodged period needs the lodgement day, and T-0427 needs it to carry decreases forward. Immutable because a lodgement is a historical fact; a correction is a later amended BAS (T-0427 scope).
 - Alternatives: a status column on `app.period` (rejected: BAS periods can be quarterly while ledger periods are monthly, and period status already means locks); an exclusion constraint for overlaps (rejected: needs btree_gist, not installed; the advisory lock plus the unique key cover it).
 - ADR: ADR-0140 (amendment A2) · Status: accepted
+
+### DL-1563 — BAS preparation and lodgement routes: `GET /tax/bas/single-supply` (tax.read) and `POST /tax/bas/lodgements` (tax.bas.prepare)
+- Date: 2026-12-15 · By: claude · Task: T-0420 · Category: architecture
+- Decision: New `BasController` under `tax/bas`. The GET returns `prepareSingleSupplyBas` in snake_case with money as decimal strings: labels, `lodgement`, `held_on`, `missing_adjustment_notes`, their totals and `lodgement_warnings` (code, message, count, as_at, lodged_on, net / GST / GST-inclusive). The POST needs an Idempotency-Key, is audited (`bas_lodgement`), answers 201, 200 `replayed` for the same day, 409 ALREADY_LODGED / PERIOD_OVERLAPS_LODGEMENT, 400 INVALID_LODGEMENT / INVALID_PERIOD; preparation refusals other than INVALID_PERIOD are 422; another tenant's company 404. Existing permissions only (`tax.read`, `tax.bas.prepare`; no catalogue change).
+- Why: T-0420: no route prepared a BAS, so the lodgement warnings of T-0414 reached nobody; RQ-0247 Q4. Recording the lodgement must be possible where the BAS is prepared for R8 to take effect. Public API change recorded in ADR-0140 amendment A2 R9 (design §10.6).
+- Alternatives: under `/reports` (rejected: the web app owns /reports/* paths, DL-0313, and lodgement is a write); `tax.bas.prepare` for the GET too (rejected: reading the preparation is a read; the write permission guards the lodgement).
+- ADR: ADR-0140 (amendment A2) · Status: accepted
