@@ -345,7 +345,7 @@ graph LR
 | [T-0355](T-0355.md) | API start-up warns when inbound upload limits are weaker than the defaults | MVP | todo | T-0235 | — | 0 |
 | [T-0357](T-0357.md) | Tax settings: serialise PUT /setup/tax per company so the credit_note_bas period-start rule cannot race | MVP | todo | T-0298 | — | 0 |
 | [T-0358](T-0358.md) | Tests: remove the temp folders they create (lf-conductor, lf-evidence, lf-mig, lf-kmscfg, lf-fakelog, lf-backlog) so runs do not fill the disk | MVP | verifying | — | — | 0 |
-| [T-0370](T-0370.md) | Security contract tests: remove their lf-dast-* and lf-security-fixture-* temp folders | MVP | todo | T-0358 | — | 0 |
+| [T-0370](T-0370.md) | Security contract tests: remove their lf-dast-* and lf-security-fixture-* temp folders | MVP | review | T-0358 | — | 0 |
 | [T-0359](T-0359.md) | Worker: bound the start-up pg-boss pin check with connect and statement timeouts; test names that need quoting | MVP | todo | T-0331 | — | 0 |
 | [T-0360](T-0360.md) | Tax/AR: GST-ADJ coding follows the resolved posting date for final invoices, cancellations, refunds and credit notes (before production) | MVP | todo | T-0292 | UC-04, UC-11 | 0 |
 | [T-0361](T-0361.md) | AR: GST_DRIFT messages must not suggest a price variation; tighten SS-PLAT-236 r6 assertion | MVP | todo | T-0292 | UC-04, UC-11 | 0 |
@@ -362,7 +362,7 @@ graph LR
 | [T-0414](T-0414.md) | Adjustment notes: count only notes held by the BAS date, refuse future issue dates and a missing supplier ABN, report the decrease to defer | MVP | review | T-0293 | UC-01 | 0 |
 | [T-0419](T-0419.md) | Adjustment notes held as at lodgement: record when a note was issued and when the BAS was lodged | MVP | todo | T-0414 | UC-04, UC-11 | 0 |
 | [T-0420](T-0420.md) | Show the single-supply BAS lodgement warnings on the BAS preparation route and screen when they are built | MVP | todo | T-0414 | UC-04, UC-11 | 0 |
-| [T-0415](T-0415.md) | Mailgun inbound db test fails intermittently on timing under full-suite load | MVP | todo | — | — | 0 |
+| [T-0415](T-0415.md) | Mailgun inbound db test fails intermittently on timing under full-suite load | MVP | review | — | — | 0 |
 | [T-0416](T-0416.md) | Inbound email hardening before ADR-0139 is accepted: SNS topic publish policy as a documented trust root, Postmark auth before the body is read, SES low findings | MVP | review | T-0224 | UC-02 | 1 |
 | [T-0417](T-0417.md) | SES certificate fetch budget per client so forged certificate names cannot stop SES intake; transient fetch failures not cached for 60 s | MVP | review | T-0416 | UC-02 | 1 |
 | [T-0418](T-0418.md) | SES certificate budget keyed on the IPv6 /64 and shared URLs prioritised; install note for front proxies without X-Forwarded-For | MVP | todo | T-0417 | UC-02 | 0 |
