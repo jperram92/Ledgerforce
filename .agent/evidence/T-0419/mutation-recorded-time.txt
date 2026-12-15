@@ -1,0 +1,3 @@
+     × a note recorded after the October lodgement and dated back does not clear October 47ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 3 passed (4)

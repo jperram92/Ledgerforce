@@ -1,0 +1,106 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac8462e14c4f530ce
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37219
+ ❯ |db| packages/modules/tax/src/bas-lodgement.db.test.ts (0 test)
+ ❯ |db| packages/modules/ar/src/adjustment-notes-lodgement.db.test.ts (4 tests | 4 failed) 1589ms
+     × before any lodgement, the T-0414 as-at test applies and nothing is lodged 31ms
+     × a note recorded after the October lodgement and dated back does not clear October 3ms
+     × a note recorded on or before the lodgement day is held for that BAS 34ms
+     × the lodged period answers the same however often it is prepared again 56ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/tax/src/bas-lodgement.db.test.ts [ packages/modules/tax/src/bas-lodgement.db.test.ts ]
+Error: Cannot find module './bas-lodgement.ts' imported from /home/user/Ledgerforce/.claude/worktrees/agent-ac8462e14c4f530ce/packages/modules/tax/src/bas-lodgement.db.test.ts
+ ❯ packages/modules/tax/src/bas-lodgement.db.test.ts:11:1
+      9| import { sql } from 'kysely';
+     10| import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+     11| import { basLodgementFor, recordBasLodgement } from './bas-lodgement.t…
+       | ^
+     12|
+     13| let f: LedgerFixture;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes-lodgement.db.test.ts > SS-PLAT-403: a note is held for a lodged BAS only if recorded by the lodgement day [T-0419] > before any lodgement, the T-0414 as-at test applies and nothing is lodged
+AssertionError: expected undefined to be null
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/modules/ar/src/adjustment-notes-lodgement.db.test.ts:128:27
+    126|   it('before any lodgement, the T-0414 as-at test applies and nothing …
+    127|     const oct = await prepare('2026-10-01', '2026-10-31');
+    128|     expect(oct.lodgement).toBeNull();
+       |                           ^
+    129|     expect(oct.heldOn).toBe(oct.asAt);
+    130|     expect(oct.missingAdjustmentNotes.map((m) => m.sourceId)).toEqual(…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes-lodgement.db.test.ts > SS-PLAT-403: a note is held for a lodged BAS only if recorded by the lodgement day [T-0419] > a note recorded after the October lodgement and dated back does not clear October
+TypeError: recordBasLodgement is not a function
+ ❯ packages/modules/ar/src/adjustment-notes-lodgement.db.test.ts:87:5
+     85| const lodge = (from: string, to: string, lodgedOn: string) =>
+     86|   f.inTenant((trx) =>
+     87|     recordBasLodgement(trx, { companyId: f.companyId, from, to, lodged…
+       |     ^
+     88|   );
+     89|
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/adjustment-notes-lodgement.db.test.ts:135:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes-lodgement.db.test.ts > SS-PLAT-403: a note is held for a lodged BAS only if recorded by the lodgement day [T-0419] > a note recorded on or before the lodgement day is held for that BAS
+TypeError: recordBasLodgement is not a function
+ ❯ packages/modules/ar/src/adjustment-notes-lodgement.db.test.ts:87:5
+     85| const lodge = (from: string, to: string, lodgedOn: string) =>
+     86|   f.inTenant((trx) =>
+     87|     recordBasLodgement(trx, { companyId: f.companyId, from, to, lodged…
+       |     ^
+     88|   );
+     89|
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/adjustment-notes-lodgement.db.test.ts:168:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes-lodgement.db.test.ts > SS-PLAT-403: a note is held for a lodged BAS only if recorded by the lodgement day [T-0419] > the lodged period answers the same however often it is prepared again
+AssertionError: expected [ Array(1) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+  [
+-   "1 decreasing adjustment with GST over $75.00 has no adjustment note held on 2026-12-16, and the prepared figures include it: GST $100.00, net $1000.00, GST-inclusive $1100.00. A decrease with GST over $75 cannot be claimed until the note is held: the supplier must hold the note when it lodges the BAS (GST Act s 29-20(3), GSTR 2013/2). Issue the notes before you lodge, or add these amounts back and claim them in the first BAS you lodge while you hold the note.",
++   "1 decreasing adjustment with GST over $75.00 has no adjustment note held on 2026-12-31, and the prepared figures include it: GST $100.00, net $1000.00, GST-inclusive $1100.00. A decrease with GST over $75 cannot be claimed until the note is held: the supplier must hold the note when it lodges the BAS (GST Act s 29-20(3), GSTR 2013/2). Issue the notes before you lodge, or add these amounts back and claim them in the first BAS you lodge while you hold the note.",
+  ]
+
+ ❯ packages/modules/ar/src/adjustment-notes-lodgement.db.test.ts:180:55
+    178|     const b = await prepare('2026-10-01', '2026-10-31', '2026-12-31');
+    179|     expect(b.missingAdjustmentNotes).toEqual(a.missingAdjustmentNotes);
+    180|     expect(b.lodgementWarnings.map((w) => w.message)).toEqual(
+       |                                                       ^
+    181|       a.lodgementWarnings.map((w) => w.message),
+    182|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  4 failed (4)
+   Start at  18:09:14
+   Duration  3.66s (transform 908ms, setup 0ms, import 958ms, tests 1.59s, environment 0ms)
+

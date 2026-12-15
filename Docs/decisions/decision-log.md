@@ -7358,3 +7358,17 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-1537 / T-0423: under load the held upload can outlive tight's 1.5 s before it is released; the test must check the in-flight cap, not race the body timeout.
 - Alternatives: raise tight's timeout (rejected: the 408 test needs a short one and would get slower); a longer fixed sleep (rejected: still a race, just slower).
 - ADR: — · Status: accepted
+
+### DL-1561 — An adjustment note is held for a lodged BAS only if it was recorded on or before the lodgement day
+- Date: 2026-12-15 · By: claude · Task: T-0419 · Category: accounting
+- Decision: For a BAS period with a recorded lodgement, `prepareSingleSupplyBas` counts a note as held only when its `created_at`, as a day in the company's report time zone, is on or before the lodgement day; the printed issue date does not decide it. For a period without a lodgement, T-0414's as-at test (issue date on or before the as-at date, DL-1526) is unchanged. The printed issue date keeps T-0414's window (source date to today): a supplier may have issued the note outside LedgerForce and record it later. The preparation returns the lodgement and the day notes are held at (`heldOn`); the warning for a lodged period names the lodgement day.
+- Why: RQ-0247 Findings 1–4: the ATO tests holding "when you lodge" (GSTR 2000/29, ATO page, WAN 2021/1 extracts). A note made after lodgement and dated back was not held then; review finding m7 asked that a lodged period's history not change. Conservative: it can only defer a decrease.
+- Alternatives: refuse a printed date earlier than the recording day (rejected: a note really issued outside the system and recorded later is legitimate, and comparable systems allow past dates); use the recording time for unlodged periods too (rejected for now: it would change T-0414's as-at preview and its SS-PLAT-387 assertions; with as-at = today it gives the same answer).
+- ADR: ADR-0140 (amendment A2) · Status: accepted
+
+### DL-1562 — `app.bas_lodgement`: an immutable record of each lodged BAS period (migration 0108 locally)
+- Date: 2026-12-15 · By: claude · Task: T-0419 · Category: architecture
+- Decision: New tenant-owned table `app.bas_lodgement` (company, period_from, period_to, lodged_on, optional reference, recorded_by, created_at), one per company and period, immutable (`app.sod_never_changed`), RLS ENABLE + FORCE, `lf_app` SELECT and INSERT only, in the cross-tenant suite. The tax module's `recordBasLodgement` validates the period (`checkBasPeriod`), requires lodged_on after the period end and not later than today in the company time zone, serialises per company on an advisory lock, returns the existing record for a repeat with the same day (`replayed`), refuses ALREADY_LODGED for another day and PERIOD_OVERLAPS_LODGEMENT for an overlapping different period. Not a ledger table; nothing posts. Migration numbered 0108 locally; the lead renumbers at merge.
+- Why: RQ-0247 Q3: the held test for a lodged period needs the lodgement day, and T-0427 needs it to carry decreases forward. Immutable because a lodgement is a historical fact; a correction is a later amended BAS (T-0427 scope).
+- Alternatives: a status column on `app.period` (rejected: BAS periods can be quarterly while ledger periods are monthly, and period status already means locks); an exclusion constraint for overlaps (rejected: needs btree_gist, not installed; the advisory lock plus the unique key cover it).
+- ADR: ADR-0140 (amendment A2) · Status: accepted
