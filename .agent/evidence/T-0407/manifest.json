@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0407",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-386",
+      "file": ".agent/evidence/T-0407/20261215-043255-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/adjustment-notes-review.db.test.ts › SS-PLAT-386: $75.01, lock-date moved decreases and the amounts to add back or defer [T-0414] › flags $75.01 but not $74.99, and the moved decrease in November by its entry date | packages/modules/ar/src/adjustment-notes-review.db.test.ts › SS-PLAT-386: $75.01, lock-date moved decreases and the amounts to add back or defer [T-0414] › returns the net, GST and GST-inclusive totals to add back or defer, and a lodgement warning | packages/modules/ar/src/adjustment-notes-review.db.test.ts › SS-PLAT-386: $75.01, lock-date moved decreases and the amounts to add back or defer [T-0414] › T-0407: the warning binds the supplier and names the first BAS lodged while the note is held (RQ-0245, DL-1545)",
+      "commit": "3aabbf674744-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:32:55.229Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-387",
+      "file": ".agent/evidence/T-0407/20261215-043255-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/adjustment-notes-review.db.test.ts › SS-PLAT-387: no future issue date; a note is held for a BAS only from its issue date [T-0414] › refuses an issue date later than today in the company time zone; burns no number | packages/modules/ar/src/adjustment-notes-review.db.test.ts › SS-PLAT-387: no future issue date; a note is held for a BAS only from its issue date [T-0414] › counts a note only when issued on or before the preparation date; the default is today | packages/modules/ar/src/adjustment-notes-review.db.test.ts › SS-PLAT-387: no future issue date; a note is held for a BAS only from its issue date [T-0414] › refuses an invalid as-at date",
+      "commit": "3aabbf674744-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:32:55.229Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-388",
+      "file": ".agent/evidence/T-0407/20261215-043255-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/adjustment-notes-review.db.test.ts › SS-PLAT-388: no adjustment note without the supplier ABN [T-0414] › refuses SUPPLIER_ABN_REQUIRED, writes nothing and burns no number",
+      "commit": "3aabbf674744-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:32:55.229Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-389",
+      "file": ".agent/evidence/T-0407/20261215-043255-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/adjustment-notes-review.db.test.ts › SS-PLAT-389: cash basis — the GP-044d refund is flagged until its note is issued [T-0414] › flags the refund (not the cancellation, which posted nothing); the note clears it",
+      "commit": "3aabbf674744-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T04:32:55.229Z",
+      "result": "passed"
+    }
+  ]
+}

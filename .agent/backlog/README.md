@@ -318,7 +318,7 @@ graph LR
 | [T-0290](T-0290.md) | Salesforce: prove the <instance_url>/<record id> link opens the Account in a scratch org (no-recipient notices) | MVP | todo | T-0219 | UC-06 | 0 |
 | [T-0291](T-0291.md) | AR: fix the zero-amount customer-prepayments line on a cash-basis single-supply receipt (LINE_SIDE property counterexample) | MVP | verifying | T-0249 | UC-04 | 0 |
 | [T-0292](T-0292.md) | AR: single-supply variation follow-ups from the T-0232 accounting review — narrow the ordering refusals, measure change GST as a difference | MVP | verifying | T-0232 | UC-04, UC-11 | 0 |
-| [T-0350](T-0350.md) | Research: read GST Act s 19-50, s 19-55 and s 29-20 and confirm the single-supply variation measure and ordering (RQ-0222, DL-1360, DL-1361) | MVP | todo | T-0292 | UC-04, UC-11 | 0 |
+| [T-0350](T-0350.md) | Research: read GST Act s 19-50, s 19-55 and s 29-20 and confirm the single-supply variation measure and ordering (RQ-0222, DL-1360, DL-1361) | MVP | review | T-0292 | UC-04, UC-11 | 0 |
 | [T-0351](T-0351.md) | AR: post a variation agreed before the GST attribution as a correction dated at the attribution (research + golden) | MVP | todo | T-0292, T-0350 | UC-04, UC-11 | 0 |
 | [T-0293](T-0293.md) | AR/tax: issue adjustment notes as numbered documents and flag decreases over $75 without a note in BAS preparation | MVP | verifying | T-0232, T-0218 | UC-04, UC-11 | 0 |
 | [T-0300](T-0300.md) | Security follow-ups from the round-16 review: link-once receipt trigger, one inbound limits source, token test for the attention count, Salesforce link host allowlist | MVP | todo | T-0223, T-0219, T-0220 | UC-05, UC-06 | 0 |
@@ -367,7 +367,9 @@ graph LR
 | [T-0417](T-0417.md) | SES certificate fetch budget per client so forged certificate names cannot stop SES intake; transient fetch failures not cached for 60 s | MVP | review | T-0416 | UC-02 | 1 |
 | [T-0418](T-0418.md) | SES certificate budget keyed on the IPv6 /64 and shared URLs prioritised; install note for front proxies without X-Forwarded-For | MVP | todo | T-0417 | UC-02 | 0 |
 | [T-0406](T-0406.md) | Documents: email delivery and stored PDF of credit notes and adjustment notes (ar.credit_note.posted, ar.adjustment_note.issued) | MVP | todo | T-0293, T-0393 | UC-11 | 0 |
-| [T-0407](T-0407.md) | Tax research: read GST Act s 29-20(3), 29-75, 29-80 and GSTR 2013/2 from primary text; decide whether the supplier's decrease must wait for an issued note | MVP | todo | T-0293 | UC-04, UC-11 | 0 |
+| [T-0407](T-0407.md) | Tax research: read GST Act s 29-20(3), 29-75, 29-80 and GSTR 2013/2 from primary text; decide whether the supplier's decrease must wait for an issued note | MVP | review | T-0293 | UC-04, UC-11 | 0 |
+| [T-0427](T-0427.md) | Single-supply BAS preparation applies ADR-0140 R6: a decrease over $75 without a note held at lodgement leaves that BAS and goes to the first BAS lodged while held | MVP | todo | T-0419 | UC-04, UC-11 | 0 |
+| [T-0428](T-0428.md) | Tax research: read GST Act s 29-20(3), 29-75, 29-80, s 195-1 and the 2022 adjustment-note Determination in full once reachable; confirm RQ-0245 and RQ-0246 | MVP | todo | T-0407, T-0350 | UC-04, UC-11 | 0 |
 | [T-0400](T-0400.md) | Setup journey against the real stack: Playwright drives the web app on createApi and a migrated PostgreSQL (follow-up of T-0182, DL-1480) | MVP | todo | T-0182 | UC-SETUP | 0 |
 | [T-0401](T-0401.md) | Shell keyboard-path spec (SS-PLAT-53) fails on the base branch: the first Tab does not focus the skip link | MVP | todo | — | — | 0 |
 | [T-0402](T-0402.md) | Stripe payouts: catch-up sweep of paid payouts (List Payouts) and reversal of a payout that fails after paid | MVP | todo | T-0130 | UC-03, UC-08 | 0 |

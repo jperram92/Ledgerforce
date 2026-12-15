@@ -1,0 +1,31 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a49ca19a9718d8cce
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44985
+ ❯ |db| packages/modules/ar/src/adjustment-notes-review.db.test.ts (8 tests | 1 failed) 2245ms
+     × T-0407: the warning binds the supplier and names the first BAS lodged while the note is held (RQ-0245, DL-1545) 24ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/adjustment-notes-review.db.test.ts > SS-PLAT-386: $75.01, lock-date moved decreases and the amounts to add back or defer [T-0414] > T-0407: the warning binds the supplier and names the first BAS lodged while the note is held (RQ-0245, DL-1545)
+AssertionError: expected '2 decreasing adjustments with GST ove…' to contain 'the supplier must hold the note when …'
+
+Expected: "the supplier must hold the note when it lodges the BAS"
+Received: "2 decreasing adjustments with GST over $75.00 have no adjustment note held on 2026-12-15, and the prepared figures include them: GST $1075.01, net $10750.10, GST-inclusive $11825.11. A decrease with GST over $75 cannot be claimed until the note is held. Issue the notes before you lodge, or add these amounts back and claim them in the BAS for the period in which the note is held."
+
+ ❯ packages/modules/ar/src/adjustment-notes-review.db.test.ts:290:21
+    288|     // s 29-20(3) as read by GSTR 2013/2: a supplier or recipient must…
+    289|     // the GST return; otherwise the decrease belongs to the first ret…
+    290|     expect(message).toContain('the supplier must hold the note when it…
+       |                     ^
+    291|     expect(message).toContain('claim them in the first BAS you lodge w…
+    292|     expect(message).not.toContain('the BAS for the period in which the…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+   Start at  04:28:51
+   Duration  4.23s (transform 608ms, setup 0ms, import 852ms, tests 2.24s, environment 0ms)
+
