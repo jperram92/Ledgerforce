@@ -7274,3 +7274,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: keep T-0415 to the failing Mailgun test; no hidden latent flakes.
 - Alternatives: fix in passing (rejected: outside the card).
 - ADR: — · Status: accepted
+
+### DL-1538 — T-0370/T-0415 security review passes; cleanup error handling carded as T-0424
+- Date: 2026-12-15 · By: claude · Task: T-0370 · Category: security
+- Decision: Record the independent review (PASS): the security gate's assertions, scanner calls and exit codes are unchanged, cleanup removes only mkdtemp folders and does not follow symlinks, and production always uses the system clock (no setting can widen the Mailgun replay window). Info I-1 (a failed removal could turn a passing gate run red) goes to T-0424.
+- Why: tests/security sits beside human-owned CI security gates; an independent check that behaviour is unchanged.
+- Alternatives: none.
+- ADR: — · Status: accepted
