@@ -16,10 +16,10 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | blocked | 7 |
 | done | 4 |
 | in_progress | 1 |
-| review | 154 |
-| todo | 41 |
+| review | 161 |
+| todo | 37 |
 | verifying | 77 |
-| **total** | **284** |
+| **total** | **287** |
 
 | Phase | Cards |
 |---|---:|
@@ -345,7 +345,7 @@ graph LR
 | [T-0355](T-0355.md) | API start-up warns when inbound upload limits are weaker than the defaults | MVP | todo | T-0235 | — | 0 |
 | [T-0357](T-0357.md) | Tax settings: serialise PUT /setup/tax per company so the credit_note_bas period-start rule cannot race | MVP | todo | T-0298 | — | 0 |
 | [T-0358](T-0358.md) | Tests: remove the temp folders they create (lf-conductor, lf-evidence, lf-mig, lf-kmscfg, lf-fakelog, lf-backlog) so runs do not fill the disk | MVP | verifying | — | — | 0 |
-| [T-0370](T-0370.md) | Security contract tests: remove their lf-dast-* and lf-security-fixture-* temp folders | MVP | todo | T-0358 | — | 0 |
+| [T-0370](T-0370.md) | Security contract tests: remove their lf-dast-* and lf-security-fixture-* temp folders | MVP | review | T-0358 | — | 0 |
 | [T-0359](T-0359.md) | Worker: bound the start-up pg-boss pin check with connect and statement timeouts; test names that need quoting | MVP | todo | T-0331 | — | 0 |
 | [T-0360](T-0360.md) | Tax/AR: GST-ADJ coding follows the resolved posting date for final invoices, cancellations, refunds and credit notes (before production) | MVP | todo | T-0292 | UC-04, UC-11 | 0 |
 | [T-0361](T-0361.md) | AR: GST_DRIFT messages must not suggest a price variation; tighten SS-PLAT-236 r6 assertion | MVP | todo | T-0292 | UC-04, UC-11 | 0 |
@@ -362,21 +362,24 @@ graph LR
 | [T-0414](T-0414.md) | Adjustment notes: count only notes held by the BAS date, refuse future issue dates and a missing supplier ABN, report the decrease to defer | MVP | review | T-0293 | UC-01 | 0 |
 | [T-0419](T-0419.md) | Adjustment notes held as at lodgement: record when a note was issued and when the BAS was lodged | MVP | todo | T-0414 | UC-04, UC-11 | 0 |
 | [T-0420](T-0420.md) | Show the single-supply BAS lodgement warnings on the BAS preparation route and screen when they are built | MVP | todo | T-0414 | UC-04, UC-11 | 0 |
-| [T-0415](T-0415.md) | Mailgun inbound db test fails intermittently on timing under full-suite load | MVP | todo | — | — | 0 |
+| [T-0415](T-0415.md) | Mailgun inbound db test fails intermittently on timing under full-suite load | MVP | review | — | — | 0 |
 | [T-0416](T-0416.md) | Inbound email hardening before ADR-0139 is accepted: SNS topic publish policy as a documented trust root, Postmark auth before the body is read, SES low findings | MVP | review | T-0224 | UC-02 | 1 |
 | [T-0417](T-0417.md) | SES certificate fetch budget per client so forged certificate names cannot stop SES intake; transient fetch failures not cached for 60 s | MVP | review | T-0416 | UC-02 | 1 |
 | [T-0418](T-0418.md) | SES certificate budget keyed on the IPv6 /64 and shared URLs prioritised; install note for front proxies without X-Forwarded-For | MVP | review | T-0417 | UC-02 | 0 |
-| [T-0421](T-0421.md) | inbound_email rate class keyed on the IPv6 /64 (as the SES certificate budget is) | MVP | todo | T-0418 | UC-02 | 0 |
+| [T-0421](T-0421.md) | inbound_email rate class keyed on the IPv6 /64 (as the SES certificate budget is) | MVP | review | T-0418 | UC-02 | 1 |
 | [T-0422](T-0422.md) | SES certificate asker map bounded per URL (N-5); ADR-0139 amendment 3 memory and residual-risk wording corrected | MVP | review | T-0418 | UC-02 | 0 |
+| [T-0418](T-0418.md) | SES certificate budget keyed on the IPv6 /64 and shared URLs prioritised; install note for front proxies without X-Forwarded-For | MVP | todo | T-0417 | UC-02 | 0 |
+| [T-0423](T-0423.md) | SendGrid inbound db test: hold the in-flight upload on its own long-timeout instance and wait for its bytes, as T-0415 did for Mailgun | MVP | review | T-0415 | — | 0 |
+| [T-0424](T-0424.md) | Security contract tests: a failed temp-folder removal warns instead of failing the gate run | MVP | review | T-0370 | — | 0 |
 | [T-0406](T-0406.md) | Documents: email delivery and stored PDF of credit notes and adjustment notes (ar.credit_note.posted, ar.adjustment_note.issued) | MVP | todo | T-0293, T-0393 | UC-11 | 0 |
 | [T-0407](T-0407.md) | Tax research: read GST Act s 29-20(3), 29-75, 29-80 and GSTR 2013/2 from primary text; decide whether the supplier's decrease must wait for an issued note | MVP | review | T-0293 | UC-04, UC-11 | 0 |
 | [T-0427](T-0427.md) | Single-supply BAS preparation applies ADR-0140 R6: a decrease over $75 without a note held at lodgement leaves that BAS and goes to the first BAS lodged while held | MVP | todo | T-0419 | UC-04, UC-11 | 0 |
 | [T-0428](T-0428.md) | Tax research: read GST Act s 29-20(3), 29-75, 29-80, s 195-1 and the 2022 adjustment-note Determination in full once reachable; confirm RQ-0245 and RQ-0246 | MVP | todo | T-0407, T-0350 | UC-04, UC-11 | 0 |
-| [T-0429](T-0429.md) | SES certificate budget: deterministic operation-count test replaces the timing ratio gate (SS-PLAT-399); amendment 4 note on evicting SNS's URL entry | MVP | todo | T-0422 | UC-02 | 0 |
+| [T-0429](T-0429.md) | SES certificate budget: deterministic operation-count test replaces the timing ratio gate (SS-PLAT-399); amendment 4 note on evicting SNS's URL entry | MVP | review | T-0422 | UC-02 | 1 |
 | [T-0400](T-0400.md) | Setup journey against the real stack: Playwright drives the web app on createApi and a migrated PostgreSQL (follow-up of T-0182, DL-1480) | MVP | todo | T-0182 | UC-SETUP | 0 |
 | [T-0401](T-0401.md) | Shell keyboard-path spec (SS-PLAT-53) fails on the base branch: the first Tab does not focus the skip link | MVP | todo | — | — | 0 |
 | [T-0402](T-0402.md) | Stripe payouts: catch-up sweep of paid payouts (List Payouts) and reversal of a payout that fails after paid | MVP | todo | T-0130 | UC-03, UC-08 | 0 |
-| [T-0403](T-0403.md) | Bank matching: stored suggestions for ambiguous or reference-less Stripe payout lines | MVP | todo | T-0130 | UC-08 | 0 |
+| [T-0403](T-0403.md) | Bank matching: stored suggestions for ambiguous or reference-less Stripe payout lines | MVP | review | T-0130 | UC-08 | 1 |
 | [T-0401](T-0401.md) | Shell keyboard-path spec (SS-PLAT-53) fails on the base branch: the first Tab does not focus the skip link | MVP | verifying | claude | — | 0 |
 | [T-0334](T-0334.md) | Security notices: pin the accepted time-rule cases and add a seeded SQL-vs-TypeScript fuzz to the note-filter parity test | MVP | verifying | T-0322 | UC-06 | 0 |
 | [T-0322](T-0322.md) | Security notices: note filter also catches combining marks, : and | separators, spaced commas and non-decimal numerals (or document the limit) | MVP | todo | T-0315 | UC-06 | 0 |

@@ -206,6 +206,9 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
   },
   'app.bank_match': { source_kind: () => 'journal_entry', method: () => 'manual' },
   'app.bank_match_suggestion': { kind: () => 'rule' },
+  // T-0403: a Stripe payout suggestion (kind and basis checked by the 0107 guard; the payout and
+  // the line are set by the PREREQUISITES hook below).
+  'app.bank_match_entry_suggestion': { source_kind: () => 'stripe_payout', basis: () => 'amount' },
   // T-0080: opening balance at conversion (balance date = conversion date − 1) and its documents
   // (kind, non-zero amount, GST of the same sign, due date not before the document date).
   'app.opening_balance': {
@@ -809,6 +812,50 @@ export const PREREQUISITES: Readonly<
         [tenant, company, row.get('journal_entry_id'), gl, set['id']],
       );
     });
+  },
+  // A payout suggestion needs a line of its bank account and a payout of its company that posted
+  // its entry (migration 0107 insert guard): seed a statement and a line on the generated bank
+  // account and a Stripe payout whose entry is the generated journal entry.
+  'app.bank_match_entry_suggestion': async (admin, row) => {
+    const tenant = row.get('tenant_id') ?? '';
+    const company = row.get('company_id') ?? '';
+    const bank = await admin.query<{ currency: string }>(
+      `SELECT currency FROM app.bank_account WHERE tenant_id = $1 AND id = $2`,
+      [tenant, row.get('bank_account_id')],
+    );
+    const fixed = new Map([
+      ['company_id', company],
+      ['bank_account_id', row.get('bank_account_id') ?? ''],
+    ]);
+    const statement = await seedRow(
+      admin,
+      { schema: 'app', table: 'bank_statement', qualified: 'app.bank_statement' },
+      tenant,
+      DEFAULT_ROW_OVERRIDES,
+      1,
+      new Map([...fixed, ['currency', bank.rows[0]?.currency ?? 'AUD']]),
+    );
+    const line = await seedRow(
+      admin,
+      { schema: 'app', table: 'bank_statement_line', qualified: 'app.bank_statement_line' },
+      tenant,
+      DEFAULT_ROW_OVERRIDES,
+      1,
+      new Map([...fixed, ['statement_id', String(statement['id'])], ['amount', '1.0000']]),
+    );
+    row.set('statement_line_id', String(line['id']));
+    const payout = await seedRow(
+      admin,
+      { schema: 'app', table: 'stripe_payout', qualified: 'app.stripe_payout' },
+      tenant,
+      DEFAULT_ROW_OVERRIDES,
+      1,
+      new Map([
+        ['company_id', company],
+        ['entry_id', row.get('journal_entry_id') ?? ''],
+      ]),
+    );
+    row.set('source_id', String(payout['id']));
   },
   // A rule suggestion names its rule and suggested account (CHECK, migration 0050): seed a rule of
   // the same company and take the rule's account.

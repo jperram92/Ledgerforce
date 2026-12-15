@@ -18,7 +18,8 @@
  * - at most `maxInFlightPerClient` of those per client address (T-0230, RQ-0186): a second upload
  *   from the same address answers 503 `inbound_busy` + Retry-After without taking a global slot.
  *   The address is `clientAddress(req)`, the rate limiter's key under the trusted-proxy setting,
- *   so a forged X-Forwarded-For does not make one client look like many;
+ *   so a forged X-Forwarded-For does not make one client look like many; an IPv6 address counts
+ *   as its /64, like the `inbound_email` rate class (`inboundClientKey`, T-0421);
  * - at most `maxBytes` per request, by Content-Length or by count (413);
  * - the first body byte must arrive within `firstByteTimeoutMs` (408 `first_byte_timeout`), and
  *   from `minRateGraceMs` on the upload must average at least `minBytesPerSecond`, checked once a
@@ -41,7 +42,7 @@
  */
 import { INBOUND_BODY_LIMIT, SES_BODY_LIMIT } from '@ledgerforce/ap';
 import type { NextFunction, Request, Response } from 'express';
-import { clientAddress } from './rate-limit.ts';
+import { inboundClientKey } from './rate-limit.ts';
 
 export const MAILGUN_INBOUND_PATH = /^\/webhooks\/mailgun\/messages\.mime\/?$/i;
 /** SendGrid Inbound Parse (T-0223, ADR-0126 rule 2): same reader, same slots and budget. */
@@ -211,7 +212,7 @@ export function inboundWebhookBody(
     let counted = false;
     // Set once the answer is out or the client left: no reservation may be added after release.
     let closed = false;
-    const client = clientAddress(req);
+    const client = inboundClientKey(req);
     const timer: { t?: NodeJS.Timeout; firstByte?: NodeJS.Timeout; rate?: NodeJS.Timeout } = {};
     const stopTimers = (): void => {
       clearTimeout(timer.t);

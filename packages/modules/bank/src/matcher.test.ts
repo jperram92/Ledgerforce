@@ -232,3 +232,97 @@ function centsText(n: number): string {
   const s = String(n).padStart(3, '0');
   return `${s.slice(0, -2)}.${s.slice(-2)}`;
 }
+
+describe('SS-PLAT-396: a reference-less Stripe payout line gets same-amount payout suggestions [T-0403]', () => {
+  const payout = (over: Partial<MatchCandidate> = {}): MatchCandidate => ({
+    kind: 'stripe_payout',
+    id: 'P1',
+    entryId: 'EP1',
+    amount: '250.00',
+    date: '2026-12-08',
+    references: ['po_1T0403Suggest001'],
+    ...over,
+  });
+  const generic = line({
+    id: 'LS',
+    amount: '250.0000',
+    description: 'STRIPE',
+    reference: null,
+    postedOn: '2026-12-09',
+  });
+
+  it('SS-PLAT-396 one payout of the same amount inside the window is suggested (basis amount), never auto-matched', () => {
+    const plan = planMatches([generic], [payout()], []);
+    expect(plan.auto).toEqual([]);
+    expect(plan.suggestions).toEqual([
+      { lineId: 'LS', kind: 'candidate', candidate: payout(), basis: 'amount' },
+    ]);
+  });
+
+  it('SS-PLAT-396 two payouts of the same amount are both suggested; a rule suggestion still follows', () => {
+    const twin = payout({ id: 'P2', entryId: 'EP2', references: ['po_1T0403Suggest002'] });
+    const plan = planMatches([generic], [payout(), twin], [stripeRule]);
+    expect(plan.auto).toEqual([]);
+    expect(plan.suggestions).toEqual([
+      { lineId: 'LS', kind: 'candidate', candidate: payout(), basis: 'amount' },
+      { lineId: 'LS', kind: 'candidate', candidate: twin, basis: 'amount' },
+      { lineId: 'LS', kind: 'rule', ruleId: 'rule-stripe', accountId: 'acct-1210' },
+    ]);
+  });
+
+  it('another amount, money out, a date beyond the window or a receipt of the same amount is not suggested', () => {
+    for (const c of [
+      payout({ amount: '250.01' }),
+      payout({ date: '2026-12-24' }),
+      receipt({ amount: '250.00', date: '2026-12-08' }),
+    ]) {
+      expect(planMatches([generic], [c], []).suggestions).toEqual([]);
+    }
+    expect(
+      planMatches([line({ ...generic, amount: '-250.0000' })], [payout()], []).suggestions,
+    ).toEqual([]);
+  });
+
+  it('a line with an exact candidate gets only that, and a payout auto-matched in the run is not proposed elsewhere', () => {
+    const exact = line({
+      id: 'LX',
+      amount: '250.0000',
+      reference: 'po_1T0403Suggest001',
+      description: 'STRIPE',
+      postedOn: '2026-12-08',
+    });
+    const plan = planMatches([exact, generic], [payout()], []);
+    expect(plan.auto).toEqual([{ lineId: 'LX', candidate: payout() }]);
+    expect(plan.suggestions).toEqual([]);
+  });
+
+  it('an amount suggestion never becomes an automatic match', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.integer({ min: 1, max: 10_000_000 }), { minLength: 1, maxLength: 10 }),
+        (cents) => {
+          const lines = cents.map((c, i) =>
+            line({
+              id: `L${String(i)}`,
+              amount: centsText(c),
+              description: 'STRIPE',
+              reference: null,
+            }),
+          );
+          const payouts = cents.map((c, i) =>
+            payout({
+              id: `P${String(i)}`,
+              entryId: `E${String(i)}`,
+              amount: centsText(c),
+              date: '2026-11-02',
+            }),
+          );
+          const plan = planMatches(lines, payouts, []);
+          expect(plan.auto).toEqual([]);
+          for (const s of plan.suggestions)
+            expect(s).toMatchObject({ kind: 'candidate', basis: 'amount' });
+        },
+      ),
+    );
+  });
+});

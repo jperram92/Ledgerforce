@@ -1,0 +1,198 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40717
+ ❯ |db| packages/modules/bank/src/stripe-payout-suggestion.db.test.ts (8 tests | 8 failed) 1049ms
+     × SS-PLAT-395 SS-PLAT-396 a matching run stores payout suggestions, matches nothing and a re-run adds nothing 16ms
+     × SS-PLAT-395 both "HARBOUR STRIPE" lines carry both payouts sharing the descriptor as open suggestions (basis reference) 5ms
+     × SS-PLAT-396 the reference-less "STRIPE" line gets both 390.00 payouts and "STRIPE PAYMENTS AU" the one 120.00 payout (basis amount) 3ms
+     × SS-PLAT-397 accepting matches the line to the GP-027 entry (method suggestion, journal_entry source), closes the others and posts nothing 7ms
+     × SS-PLAT-397 a closed payout suggestion is refused with SUGGESTION_CLOSED; a stale one (payout matched to another line) is refused 7ms
+     × SS-PLAT-398 RLS is ENABLED and FORCED; the union view runs with the caller’s rights 4ms
+     × SS-PLAT-398 the guard refuses an unknown source kind or basis, a payout that did not post the entry and a line of another bank account 11ms
+     × SS-PLAT-398 lf_app cannot delete a suggestion or change what it proposes, only decide it 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-suggestion.db.test.ts > SS-PLAT-395/396: ambiguous and reference-less payout lines get stored suggestions [T-0403] > SS-PLAT-395 SS-PLAT-396 a matching run stores payout suggestions, matches nothing and a re-run adds nothing
+AssertionError: expected { linesConsidered: 4, …(2) } to deeply equal { linesConsidered: 4, …(2) }
+
+- Expected
++ Received
+
+  {
+    "autoMatched": 0,
+    "linesConsidered": 4,
+-   "suggested": 7,
++   "suggested": 0,
+  }
+
+ ❯ packages/modules/bank/src/stripe-payout-suggestion.db.test.ts:200:17
+    198|     const run = await f.inTenant((trx) => runMatching(trx, { bankAccou…
+    199|     // 2 lines × 2 ambiguous payouts (reference) + 2 (amount, 390.00) …
+    200|     expect(run).toEqual({ linesConsidered: 4, autoMatched: 0, suggeste…
+       |                 ^
+    201|     const again = await f.inTenant((trx) => runMatching(trx, { bankAcc…
+    202|     expect(again).toEqual({ linesConsidered: 4, autoMatched: 0, sugges…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-suggestion.db.test.ts > SS-PLAT-395/396: ambiguous and reference-less payout lines get stored suggestions [T-0403] > SS-PLAT-395 both "HARBOUR STRIPE" lines carry both payouts sharing the descriptor as open suggestions (basis reference)
+AssertionError: expected [] to deeply equal [ { id: Any<String>, …(8) }, …(1) ]
+
+- Expected
++ Received
+
+- [
+-   {
+-     "accountId": null,
+-     "basis": "reference",
+-     "id": Any<String>,
+-     "journalEntryId": "01a277f5-6246-7eab-b79f-59d60f0ea910",
+-     "kind": "candidate",
+-     "ruleId": null,
+-     "sourceId": "01a277f5-6254-77ae-a6c0-b820e6a289b8",
+-     "sourceKind": "stripe_payout",
+-     "status": "open",
+-   },
+-   {
+-     "accountId": null,
+-     "basis": "reference",
+-     "id": Any<String>,
+-     "journalEntryId": "01a277f5-6264-737d-9e57-99320e5ee56e",
+-     "kind": "candidate",
+-     "ruleId": null,
+-     "sourceId": "01a277f5-626b-70ea-b26b-e0768ab16928",
+-     "sourceKind": "stripe_payout",
+-     "status": "open",
+-   },
+- ]
++ []
+
+ ❯ packages/modules/bank/src/stripe-payout-suggestion.db.test.ts:209:17
+    207|       expect(l.status).toBe('unmatched');
+    208|       const s = await suggestionsOf(l.id);
+    209|       expect(s).toEqual(
+       |                 ^
+    210|         ['po_1T0403Suggest003', 'po_1T0403Suggest004'].map((p) => ({
+    211|           id: expect.any(String),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-suggestion.db.test.ts > SS-PLAT-395/396: ambiguous and reference-less payout lines get stored suggestions [T-0403] > SS-PLAT-396 the reference-less "STRIPE" line gets both 390.00 payouts and "STRIPE PAYMENTS AU" the one 120.00 payout (basis amount)
+AssertionError: expected [] to deeply equal [ [ 'stripe_payout', …(2) ], …(1) ]
+
+- Expected
++ Received
+
+- [
+-   [
+-     "stripe_payout",
+-     "01a277f5-6277-7bb8-be26-8562cf732520",
+-     "amount",
+-   ],
+-   [
+-     "stripe_payout",
+-     "01a277f5-6288-7520-9a48-3983caf3c1ac",
+-     "amount",
+-   ],
+- ]
++ []
+
+ ❯ packages/modules/bank/src/stripe-payout-suggestion.db.test.ts:230:7
+    228|     expect(
+    229|       (await suggestionsOf(generic.id)).map((s) => [s.sourceKind, s.jo…
+    230|     ).toEqual([
+       |       ^
+    231|       ['stripe_payout', entryOf['po_1T0403Suggest005'], 'amount'],
+    232|       ['stripe_payout', entryOf['po_1T0403Suggest006'], 'amount'],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-suggestion.db.test.ts > SS-PLAT-397: a person accepts a payout suggestion [T-0403] > SS-PLAT-397 accepting matches the line to the GP-027 entry (method suggestion, journal_entry source), closes the others and posts nothing
+BankMatchError: suggestion  not found for this line
+ ❯ acceptSuggestion packages/modules/bank/src/matching.ts:658:11
+    656|   const s = sr.rows[0];
+    657|   if (!s) {
+    658|     throw new BankMatchError(
+       |           ^
+    659|       'NOT_FOUND',
+    660|       `suggestion ${input.suggestionId} not found for this line`,
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/bank/src/stripe-payout-suggestion.db.test.ts:252:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-suggestion.db.test.ts > SS-PLAT-397: a person accepts a payout suggestion [T-0403] > SS-PLAT-397 a closed payout suggestion is refused with SUGGESTION_CLOSED; a stale one (payout matched to another line) is refused
+BankMatchError: suggestion  not found for this line
+ ❯ acceptSuggestion packages/modules/bank/src/matching.ts:658:11
+    656|   const s = sr.rows[0];
+    657|   if (!s) {
+    658|     throw new BankMatchError(
+       |           ^
+    659|       'NOT_FOUND',
+    660|       `suggestion ${input.suggestionId} not found for this line`,
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/bank/src/stripe-payout-suggestion.db.test.ts:297:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-suggestion.db.test.ts > SS-PLAT-398: the payout suggestion table is guarded, tenant-isolated and append-only for lf_app [T-0403] > SS-PLAT-398 RLS is ENABLED and FORCED; the union view runs with the caller’s rights
+error: relation "app.bank_match_entry_suggestion" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ packages/modules/bank/src/stripe-payout-suggestion.db.test.ts:326:15
+    324| describe('SS-PLAT-398: the payout suggestion table is guarded, tenant-…
+    325|   it('SS-PLAT-398 RLS is ENABLED and FORCED; the union view runs with …
+    326|     const t = await f.admin.query<{ rls: boolean; force: boolean }>(
+       |               ^
+    327|       `SELECT relrowsecurity AS rls, relforcerowsecurity AS force FROM…
+    328|         WHERE oid = 'app.bank_match_entry_suggestion'::regclass`,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-suggestion.db.test.ts > SS-PLAT-398: the payout suggestion table is guarded, tenant-isolated and append-only for lf_app [T-0403] > SS-PLAT-398 the guard refuses an unknown source kind or basis, a payout that did not post the entry and a line of another bank account
+AssertionError: expected error: relation "app.bank_match_entry_sug… { …(15) } to match object { code: '23514', …(1) }
+(16 matching properties omitted from actual)
+
+- Expected
++ Received
+
+- {
+-   "code": "23514",
+-   "constraint": "bank_match_entry_suggestion_source",
++ DatabaseError {
++   "code": "42P01",
++   "constraint": undefined,
+  }
+
+ ❯ packages/modules/bank/src/stripe-payout-suggestion.db.test.ts:356:55
+    354|
+    355|   it('SS-PLAT-398 the guard refuses an unknown source kind or basis, a…
+    356|     await expect(insert({ kind: 'customer_receipt' })).rejects.toMatch…
+       |                                                       ^
+    357|       code: '23514',
+    358|       constraint: 'bank_match_entry_suggestion_source',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-suggestion.db.test.ts > SS-PLAT-398: the payout suggestion table is guarded, tenant-isolated and append-only for lf_app [T-0403] > SS-PLAT-398 lf_app cannot delete a suggestion or change what it proposes, only decide it
+error: relation "app.bank_match_entry_suggestion" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ packages/modules/bank/src/stripe-payout-suggestion.db.test.ts:378:7
+    376|   it('SS-PLAT-398 lf_app cannot delete a suggestion or change what it …
+    377|     const [row] = (
+    378|       await f.admin.query<{ id: string }>(
+       |       ^
+    379|         `SELECT id::text FROM app.bank_match_entry_suggestion WHERE te…
+    380|         [f.tenantId],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  8 failed (8)
+   Start at  04:28:16
+   Duration  3.23s (transform 945ms, setup 0ms, import 1.26s, tests 1.05s, environment 0ms)
+

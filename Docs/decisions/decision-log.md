@@ -7253,3 +7253,108 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 independent review before relying on a security change.
 - Alternatives: none.
 - ADR: ADR-0139 · Status: accepted
+
+### DL-1535 — Security contract suites remove their temp folders in one file-level `after` hook; the guard measures them with Docker unreachable
+- Date: 2026-12-15 · By: claude · Task: T-0370 · Category: process
+- Decision: `tests/security/scanners.contract.test.mjs` and `dast.contract.test.mjs` record every folder `fixture()` / `out()` makes and remove them all in one `node:test` `after()` hook at file end (passed or failed), instead of a `t.after` per test as the card sketched: the helpers are called without `t` (19 and 4 call sites), so a list in the helper changes no test body, no assertion and no scanner invocation. The T-0358 guard is name-agnostic (it fails on any leftover), but these suites run under plain `node --test` in `security.yml`, outside the vitest/Playwright guards; the unit test `temp-leak-count.test.ts` therefore runs both suites through `scripts/test/temp-leak-count.sh` with `DOCKER_HOST` pointing at a missing socket, so the scanners fail at once on every machine (with or without Docker) while the folders are still made, and asserts `after=0` whatever the suites' own verdict.
+- Why: T-0370 / DL-1423: the security-gate contracts left 19 `lf-security-fixture-*` and 4 `lf-dast-*` folders per run; a regression must fail a guarded run, not fill /tmp again.
+- Alternatives: run the suites under the vitest guard directly (rejected: they are node:test files owned by the CI gate); add them to verify.sh only (rejected: verify is not run on every unit run); let the guard test run real scanners (rejected: a ZAP scan takes minutes and needs Docker).
+- ADR: — · Status: accepted
+
+### DL-1536 — The Mailgun flake was the ±300 s window checked against a moving clock; the route reads the API clock and the test pins it
+- Date: 2026-12-15 · By: claude · Task: T-0415 · Category: process
+- Decision: Cause: `bills-inbound-webhook.db.test.ts` signed a future timestamp `floor(Date.now()/1000) + 301` and the server compared it with its own `floor(Date.now()/1000)` some milliseconds later. Whenever a second boundary passed in between (probability ≈ elapsed ms / 1000 per run, a few percent, more under load), the age was exactly −300, inside the window: the request was accepted and stored, the test failed, and the stored `inv-9999` message made the next test (`reused token`) answer `duplicate` instead of `created`. Reproduced naturally (1 of 12 instrumented runs: now taken 988 ms into a second, 15 ms elapsed, 2 failures — the same pair) and deterministically by a 1 s delay before the future request. Fix: `MailgunInboundController` passes `nowSeconds` from the injected API `CLOCK` (the system clock in production, so behaviour is unchanged), `createApi` gains a `clock` option (`sessions.clock` still wins), and the test checks ±301 refused and — new — ±300 accepted against a dedicated instance whose clock is pinned to a fixed instant months in the past, so a server that ignored the clock would fail the in-window assertions. The in-flight test (SS-PLAT-177) also moves to its own one-slot instance with the default 60 s body timeout and waits until the held bytes are written before the second upload, so a loaded run cannot push the held upload into `tight`'s 1.5 s timeout; the 408 test keeps `tight`.
+- Why: directive 3: make the test deterministic without weakening it; the boundary values stay exactly ±301, and the window edges are now asserted too.
+- Alternatives: widen to ±400 like the SendGrid test (rejected: no longer tests just outside the window); sign with the server's time read back (rejected: no such endpoint); retry (forbidden).
+- ADR: — · Status: accepted
+
+### DL-1537 — Card the same in-flight hold margin in the SendGrid db test as T-0423
+- Date: 2026-12-15 · By: claude · Task: T-0415 · Category: process
+- Decision: `sendgrid-inbound.db.test.ts` SS-PLAT-241 holds an upload on a 1.5 s-timeout instance behind a 200 ms sleep, the pattern hardened here for Mailgun; it is carded as T-0423 instead of being changed in this task. Its timestamp tests use ±400 s and a +2 s accept, so they do not have the second-boundary race.
+- Why: keep T-0415 to the failing Mailgun test; no hidden latent flakes.
+- Alternatives: fix in passing (rejected: outside the card).
+- ADR: — · Status: accepted
+
+### DL-1538 — T-0370/T-0415 security review passes; cleanup error handling carded as T-0424
+- Date: 2026-12-15 · By: claude · Task: T-0370 · Category: security
+- Decision: Record the independent review (PASS): the security gate's assertions, scanner calls and exit codes are unchanged, cleanup removes only mkdtemp folders and does not follow symlinks, and production always uses the system clock (no setting can widen the Mailgun replay window). Info I-1 (a failed removal could turn a passing gate run red) goes to T-0424.
+- Why: tests/security sits beside human-owned CI security gates; an independent check that behaviour is unchanged.
+- Alternatives: none.
+- ADR: — · Status: accepted
+
+### DL-1539 — Stripe payout bank suggestions: ambiguous exact payouts, and same-amount payouts for reference-less lines
+- Date: 2026-12-15 · By: claude · Task: T-0403 · Category: architecture
+- Decision: Every exactly matching payout of an ambiguous line is stored as an open suggestion (basis `reference`). A line with no exact candidate of any kind gets every unmatched posted Stripe payout of the same signed amount whose arrival date is within MATCH_WINDOW_DAYS (14) as a suggestion (basis `amount`), never an automatic match; a payout auto-matched in the same run is not proposed elsewhere. Receipts and supplier payments keep the T-0060 rule. Supersedes T-0130's interim "nothing is stored" (DL-1487, SS-PLAT-365 note).
+- Why: RQ-0244 — QuickBooks, Xero, ERPNext and Odoo all propose same-amount candidates inside a date window for confirmation and never auto-reconcile on amount alone; the payout's arrival date is the bank credit date, so the existing 14-day window suffices.
+- Alternatives: require "STRIPE" in the line text (rejected: descriptors vary by bank and statement_descriptor); QuickBooks' 90/20-day window (rejected: needlessly wide for payouts); amount suggestions for every candidate kind (rejected: outside the card).
+- ADR: ADR-0141 · Status: accepted
+
+### DL-1540 — Payout suggestions in a new table guarded by a replaceable function, read through a security_invoker union view (migration 0107)
+- Date: 2026-12-15 · By: claude · Task: T-0403 · Category: architecture
+- Decision: app.bank_match_entry_suggestion holds entry-sourced candidates (stripe_payout) with source_kind and basis validated by a BEFORE INSERT guard function instead of CHECK constraints; app.bank_line_suggestion (security_invoker) unions both suggestion tables for readers. The 0056 table is not deprecated.
+- Why: the 0056 CHECK cannot be widened forward-only (DL-0304); a guard function can be widened with CREATE OR REPLACE FUNCTION, so the next kind does not need a third table. ADR-0061 set the view pattern.
+- Alternatives: a CHECK listing stripe_payout (rejected: same trap next time); a marker on the 0056 table (rejected: false data); a global lookup table of kinds (rejected: a tenant-less app table needs a security ADR and RLS exceptions).
+- ADR: ADR-0141 · Status: accepted
+
+### DL-1541 — Accepting a payout suggestion records the payout's journal entry; stale suggestions are refused as ALREADY_MATCHED
+- Date: 2026-12-15 · By: claude · Task: T-0403 · Category: architecture
+- Decision: acceptSuggestion takes an id from either table; a payout becomes bank_match source_kind journal_entry, source_id = entry, method suggestion; recordMatch closes the line's open suggestions in both tables. If the entry is already matched to another line the accept is refused with ALREADY_MATCHED (also for receipts and payments, where the unique index refused it before with a raw 23505).
+- Why: the same representation as T-0130's auto match (0056 allows and guards it); a named refusal instead of a database error for a stale suggestion.
+- Alternatives: a new bank_match source_kind stripe_payout (rejected: CHECK cannot be widened, and the entry already identifies the payout).
+- ADR: ADR-0141 · Status: accepted
+
+### DL-1542 — Match screen names payout suggestions and why they were proposed
+- Date: 2026-12-15 · By: claude · Task: T-0403 · Category: ui
+- Decision: a payout suggestion reads "Suggested: Stripe payout <entry> (same amount, no reference)" or "(reference shared by several payouts)"; receipts and rules read as before. The wording moved to bank-logic.ts (suggestionText) with a unit test; Playwright evidence at 1440 and 390 with axe (SS-PLAT-396/397).
+- Why: UC-08 step 3 — the person must see what is proposed and on what grounds before accepting; amount-only suggestions are weaker and say so.
+- Alternatives: no change (rejected: a bare entry number does not say it is a payout or why).
+- ADR: none · Status: accepted
+
+### DL-1552 — SS-PLAT-399 is gated by an operation count; the wall-clock ratio stays as a benchmark under 10x
+- Date: 2026-12-15 · By: claude · Task: T-0429 · Category: process
+- Decision: `certificateBudget` gains a test-only `workDone()` counter (entries `touch()` visits or evicts, asker entries `askAndShared` handles, timestamps pruned; never read by a decision). The SS-PLAT-399 gate asserts at most 7 operations per ask over 40,000 asks of one hot URL with the backstop full, and that asks 38,000–40,000 cost no more than asks 2,000–4,000 (the first 2,000 are cheaper while the asker list and client map fill, so the reviewer's "≤ the first 2,000" comparison is replaced by the steady-state window plus the stricter per-ask ceiling). The timing test is kept, labelled a benchmark, and loosened from 4x to 10x rather than removed. Mutations: removing the asker cap fails it (40,001 > 7), a full-map scan fails it (1,030 > 7).
+- Why: T-0422 re-review I-2: a wall-clock ratio can fail on a GC pause or stalled runner; an operation count proves the same constant per-ask cost with no timing. What is proven is not weakened: the per-ask bound is now exact.
+- Alternatives: keep 4x (rejected: not deterministic); delete the timing test (rejected: directive 3, keep it as a benchmark); ceiling 8 with a spare (rejected: 7 is the exact maximum, tighter catches more).
+- ADR: ADR-0139 (amendment 5) · Status: accepted
+
+### DL-1553 — ADR-0139 amendment 5 records that about 256 keys can evict SNS's URL entry
+- Date: 2026-12-15 · By: claude · Task: T-0429 · Category: security
+- Decision: append to ADR-0139 (amendment 5, accepted text unchanged) that "shared" detection can also be defeated by evicting SNS's refused URL entry from the 512-URL map with about 256 keys inside SNS's 20 s retry gap; costlier than and covered by the ~20-key residual.
+- Why: T-0422 re-review I-1 (probe J); state residuals honestly.
+- Alternatives: none.
+- ADR: ADR-0139 (amendment 5) · Status: proposed (awaiting independent security review, DL-0691)
+
+### DL-1554 — The inbound_email rate class and the per-client upload slot key IPv6 clients on the /64; other classes keep the full address
+- Date: 2026-12-15 · By: claude · Task: T-0421 · Category: security
+- Decision: `inboundClientKey(req)` = `clientNetworkKey(clientAddress(req))` (IPv6 → its /64, IPv4 and `::ffff:`-mapped IPv4 per address, the SES certificate budget's key). The rate limiter uses it for the `inbound_email` class only; the inbound reader uses it for its per-client upload slot (both still share one helper). `auth`, `mutating` and `webhook` keep the full address. Postmark's source allow-list still matches the full address. ADR-0139 amendment 5 and an appended ADR-0054 note; install note updated (raise `LF_INBOUND_MAX_PER_CLIENT` if a provider delivers over IPv6 from one /64 in parallel).
+- Why: RQ-0242 F16: the inbound routes are anonymous and called only by provider fleets, so one IPv6 subscriber must not hold 2^64 buckets (T-0417 re-review N-3); sign-in, writes and Stripe serve people/one sender, and an office /64 would merge colleagues like one NAT (ADR-0054).
+- Alternatives: every class on the /64 as express-rate-limit v8 does by default (rejected for people-facing classes, above); /56 (rejected: would merge customers of ISPs that assign /64s, as F14); leave as is (rejected: N-3).
+- ADR: ADR-0139 (amendment 5), ADR-0054 (note) · Status: proposed (awaiting independent security review, DL-0691)
+
+### DL-1555 — The client network key moves to `@ledgerforce/shared/net`
+- Date: 2026-12-15 · By: claude · Task: T-0421 · Category: architecture
+- Decision: `certificateBudgetKey`'s body moves to `clientNetworkKey` in a new subpath export `@ledgerforce/shared/net` (not the root export, which browser code imports and which must not pull `node:net`); `@ledgerforce/ap` keeps `certificateBudgetKey` as an alias so its callers and SS-PLAT-392 tests are unchanged; `apps/api` imports it from shared (already a dependency). No new dependency.
+- Why: one key function for the certificate budget and the inbound rate class, so they can never key differently; the API should not import a rate-limit helper from the AP module.
+- Alternatives: import `certificateBudgetKey` from `@ledgerforce/ap` (rejected: wrong owner for a network helper); copy it (rejected: two keys could drift).
+- ADR: — · Status: accepted
+
+### DL-1560 — T-0429/T-0421 security review passes; ADR-0139 amendment 5 accepted with the co-tenant residual added
+- Date: 2026-12-15 · By: claude · Task: T-0421 · Category: security
+- Decision: Record the independent review (PASS, one Low L-A): workDone() is read by no product decision, node:net does not reach the browser, and the /64 fold is the right trade-off. Close L-A by adding to amendment 5 and the install note that a co-tenant in a provider's /64 can exhaust the inbound_email budget and slot, that only the slot is configurable, and the remedy. Amendment 5 is accepted; DL-1553 and DL-1554 move from proposed to accepted by this entry. (Written as DL-1556 in commit a8cc7796, which clashed with the T-0423/T-0424 reservation; renumbered to DL-1560 at the merge of that branch.)
+- Why: DL-0691 independent review before a security amendment is accepted.
+- Alternatives: Add an environment override for the inbound_email rate now — deferred: optional, not needed to close L-A.
+- ADR: ADR-0139 · Status: accepted
+
+### DL-1556 — Security contract suites' temp-folder removal is best effort with a warning; tested by a preload that makes rmSync throw
+- Date: 2026-12-15 · By: claude · Task: T-0424 · Category: security
+- Decision: The file-level `after()` hooks in `tests/security/scanners.contract.test.mjs` and `dast.contract.test.mjs` wrap each `rmSync` in try/catch and `console.warn` the folder and the error; nothing else in the files changes (no assertion, scanner call, exit code, workflow or `scripts/security/scan.mjs`). The behaviour is tested in `packages/testing/src/temp-guard/security-cleanup.test.ts`: the suite runs under `node --test` with a `--import` preload (`fixtures/rm-fails.preload.mjs`) that replaces `fs.rmSync` for `lf-security-fixture-*` / `lf-dast-*` folders with an EACCES throw and calls `syncBuiltinESMExports()` so the suites' named import sees it; only the fail-closed check of each suite runs (it passes without Docker and makes folders through the same helper). The test asserts the check passed, `# fail 0`, exit 0, the warning and that the folders really remained. Where removal can succeed, `temp-leak-count.test.ts` (T-0370) still asserts after=0.
+- Why: T-0370 security review I-1: a cleanup error (for example a ZAP-owned subfolder) must not turn a run whose gate checks all passed into a failed step. Fails closed either way: a warning can never make a failing gate pass, because the gate's own assertions are untouched. Root cannot trigger a real EACCES, so the failure is injected.
+- Alternatives: `rmSync(..., { maxRetries })` (rejected: retries do not help on EACCES); chmod a folder read-only to cause a real error (rejected: no effect as root, which CI and this session use); swallow silently (rejected: leftovers must stay visible).
+- ADR: — · Status: accepted
+
+### DL-1557 — SendGrid in-flight test on its own one-slot, default-timeout instance; RED shown by a load-equivalent delay
+- Date: 2026-12-15 · By: claude · Task: T-0423 · Category: process
+- Decision: Apply the T-0415 Mailgun pattern (DL-1536) to `sendgrid-inbound.db.test.ts` SS-PLAT-241: a new `busy` instance (`limits: { maxInFlight: 1 }`, so the default 60 s body timeout) carries the in-flight test, `rawPost` gains a `sent` promise resolved by the write callback, and the test awaits `held.sent` before the existing 200 ms pause and the second upload. Every assertion is unchanged; the 408 test keeps `tight` (1.5 s). A timing flake cannot be made to fail on demand, so the RED is a one-line mutation that stands in for a stalled, loaded run: a 1.7 s pause before the second upload makes the old test fail (`expected 200 to be 503`: the held upload hit tight's 1.5 s timeout and freed the slot), while the same mutation passes on the new instance. The mutation is not committed.
+- Why: DL-1537 / T-0423: under load the held upload can outlive tight's 1.5 s before it is released; the test must check the in-flight cap, not race the body timeout.
+- Alternatives: raise tight's timeout (rejected: the 408 test needs a short one and would get slower); a longer fixed sleep (rejected: still a race, just slower).
+- ADR: — · Status: accepted

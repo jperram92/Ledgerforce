@@ -22,7 +22,10 @@ afterEach(() => {
 });
 
 /** Run temp-leak-count.sh with its private folder created inside a sandbox removed afterwards. */
-function count(command: string[]): { code: number | null; output: string } {
+function count(
+  command: string[],
+  extraEnv: Record<string, string> = {},
+): { code: number | null; output: string } {
   sandbox = mkdtempSync(join(tmpdir(), 'lf-leakcounttest-'));
   const r = spawnSync('bash', [SCRIPT, '--', ...command], {
     cwd: REPO,
@@ -36,6 +39,7 @@ function count(command: string[]): { code: number | null; output: string } {
       NODE_OPTIONS: '',
       FORCE_COLOR: '0',
       NO_COLOR: '1',
+      ...extraEnv,
     },
     timeout: 120_000,
   });
@@ -73,4 +77,21 @@ describe('SS-PLAT-320 temp folders are removed by the tests that create them [T-
     expect(r.output).toContain('temp-leak-count: before=0 after=0 (command exit 0)');
     expect(readdirSync(sandbox)).toEqual([]);
   }, 150_000);
+
+  // T-0370: the CI security-gate contract suites run under plain `node --test` (security.yml),
+  // outside the vitest/Playwright guards, so they are measured here. DOCKER_HOST points at a socket
+  // that does not exist, so every scanner fails at once and the run stays fast and the same on
+  // every machine; the folders are still created and must still be removed. The suites' own
+  // verdicts need Docker and are not checked here (any exit code), only what they leave behind.
+  it.each(['scanners', 'dast'])(
+    'SS-PLAT-320 AC-1 the %s security contract suite leaves no lf-* temp folder behind [T-0370]',
+    (suite) => {
+      const r = count([process.execPath, '--test', `tests/security/${suite}.contract.test.mjs`], {
+        DOCKER_HOST: `unix://${join(REPO, 'no-docker-here-T-0370.sock')}`,
+      });
+      expect(r.output).toMatch(/temp-leak-count: before=0 after=0 \(command exit \d+\)/);
+      expect(readdirSync(sandbox)).toEqual([]);
+    },
+    150_000,
+  );
 });

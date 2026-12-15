@@ -325,6 +325,42 @@ DL-1550, RQ-0242 F15).
 - Validation: `packages/modules/ap/src/ses-inbound.test.ts` (SS-PLAT-399, SS-PLAT-400); evidence
   `.agent/evidence/T-0422/` (RED, mutations, reports). Links: T-0422, DL-1549, DL-1550.
 
+## Amendment 5 (2026-12-15, T-0429, T-0421) — note on evicting SNS's URL entry; inbound rate class on the IPv6 /64
+
+Status of this amendment: **proposed** until its independent security review (DL-0691); the
+accepted text above is unchanged (DL-1553, DL-1554, RQ-0242 F16, F17).
+
+**Review outcome (2026-12-15, DL-1560).** The independent review
+(`.agent/evidence/T-0429/security-review-1.md`) passed with one Low finding, L-A, closed by this
+paragraph, and this amendment is **accepted**. Added residual (rule 7): a co-tenant inside a provider's
+IPv6 /64 can deliberately exhaust that /64's `inbound_email` budget (60 a minute, checked before
+credentials and signatures) and, on the Mailgun, SendGrid and SES routes, hold its upload slot; the
+provider then sees 429/503 and retries, and under SNS's default policy a sustained attack drops the
+notification (the email stays in S3 and needs a manual re-drive). Only the slot is configurable
+(`LF_INBOUND_MAX_PER_CLIENT`); the 60-a-minute rate is not. Remedy: allow-list the provider at the
+proxy, or have it deliver over IPv4. An environment override for the rate is a possible follow-up.
+
+- **Note to amendment 4, rule 7 residual (T-0422 re-review I-1).** "Shared" detection can also be
+  defeated by evicting SNS's refused URL entry from the 512-URL map: about 256 keys asking for
+  512 new URLs within SNS's 20 s retry gap do it, which is costlier than the existing ~20-key
+  residual and covered by it.
+- **SS-PLAT-399 is deterministic (T-0429, I-2).** The constant per-ask cost of amendment 4 is
+  proven by an operation count (`certificateBudget().workDone()`, test-only): at most 7
+  operations per ask with full maps, over 40,000 asks. The wall-clock ratio stays as a benchmark
+  under 10x (DL-1552).
+- **Rule 2 / rule 4, inbound rate class (T-0421).** The `inbound_email` rate class (60 a minute)
+  and the inbound reader's per-client upload slot now count an IPv6 client as its /64, with the
+  certificate budget's key (`inboundClientKey` → `clientNetworkKey` in `@ledgerforce/shared/net`);
+  IPv4 stays per address. This replaces amendment 3's "The `inbound_email` rate class keeps the
+  full-address key (T-0421)". The `auth`, `mutating` and `webhook` classes are unchanged
+  (ADR-0054 note of the same date). Residual: a provider delivering over IPv6 from one /64
+  shares 60 requests a minute and one upload in flight there; it is answered 429/503 and retries,
+  and `LF_INBOUND_MAX_PER_CLIENT` raises the slot (install note).
+- Validation: `packages/modules/ap/src/ses-inbound.test.ts` (SS-PLAT-399),
+  `apps/api/src/security/rate-limit.test.ts` and `inbound-body.test.ts` (SS-PLAT-401); evidence
+  `.agent/evidence/T-0429/`, `.agent/evidence/T-0421/` (RED, mutations). Links: T-0429, T-0421,
+  DL-1552..DL-1555.
+
 ## Validation
 
 - `packages/modules/ap/src/postmark-inbound.test.ts` — credentials parsing and strength,

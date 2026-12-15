@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0424",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-320",
+      "file": ".agent/evidence/T-0424/20261215-113155-tests-unit.json",
+      "test": "6 test(s): packages/testing/src/temp-guard/security-cleanup.test.ts › SS-PLAT-320 a security suite whose temp-folder removal fails still passes, with a warning [T-0424] › SS-PLAT-320 the scanners suite exits 0 and warns when rmSync throws in after() [T-0424] | packages/testing/src/temp-guard/security-cleanup.test.ts › SS-PLAT-320 a security suite whose temp-folder removal fails still passes, with a warning [T-0424] › SS-PLAT-320 the dast suite exits 0 and warns when rmSync throws in after() [T-0424] | packages/testing/src/temp-guard/temp-leak-count.test.ts › SS-PLAT-320 temp folders are removed by the tests that create them [T-0358] › SS-PLAT-320 AC-1 temp-leak-count.sh reports a command that leaves a folder, and removes it [T-0358] | packages/testing/src/temp-guard/temp-leak-count.test.ts › SS-PLAT-320 temp folders are removed by the tests that create them [T-0358] › SS-PLAT-320 AC-1 the unit test files that leaked on 2026-12-07 leave nothing behind [T-0358] | packages/testing/src/temp-guard/temp-leak-count.test.ts › SS-PLAT-320 temp folders are removed by the tests that create them [T-0358] › SS-PLAT-320 AC-1 the scanners security contract suite leaves no lf-* temp folder behind [T-0370] | packages/testing/src/temp-guard/temp-leak-count.test.ts › SS-PLAT-320 temp folders are removed by the tests that create them [T-0358] › SS-PLAT-320 AC-1 the dast security contract suite leaves no lf-* temp folder behind [T-0370]",
+      "commit": "b991f55e238d-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:31:55.665Z",
+      "result": "passed"
+    }
+  ]
+}

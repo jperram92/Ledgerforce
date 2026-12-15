@@ -2,8 +2,15 @@
  * T-0142 AC-4 (unit) — route classes and the bounded fixed-window counter behind the rate limit
  * middleware (ADR-0054 rule 4, RQ-0141 F6).
  */
+import type { Request, Response } from 'express';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_RATE_LIMITS, FixedWindowLimiter, rateLimitClass } from './rate-limit.ts';
+import {
+  DEFAULT_RATE_LIMITS,
+  FixedWindowLimiter,
+  inboundClientKey,
+  rateLimitClass,
+  rateLimitMiddleware,
+} from './rate-limit.ts';
 
 describe('T-0142 rate limit route classes', () => {
   it.each([
@@ -91,5 +98,52 @@ describe('T-0142 fixed-window limiter', () => {
     const own = new FixedWindowLimiter({ ...policy, inboundEmail: 1 }, () => 1_000_000);
     expect(own.hit('inbound_email', 'mg').allowed).toBe(true);
     expect(own.hit('inbound_email', 'mg').allowed).toBe(false);
+  });
+});
+
+describe('SS-PLAT-401 the inbound_email class is keyed on the IPv6 /64; every other class keeps the full address [T-0421]', () => {
+  const run = (mw: ReturnType<typeof rateLimitMiddleware>, path: string, ip: string): number => {
+    let status = 200;
+    const res = {
+      setHeader: () => res,
+      status(code: number) {
+        status = code;
+        return res;
+      },
+      json: () => res,
+    } as unknown as Response;
+    mw({ method: 'POST', path, ip } as unknown as Request, res, () => undefined);
+    return status;
+  };
+  const policy = { ...DEFAULT_RATE_LIMITS, auth: 1, mutating: 1, webhook: 1, inboundEmail: 1 };
+
+  it('SS-PLAT-401 AC-1 two addresses in one /64 share an inbound_email bucket; another /64 has its own [T-0421]', () => {
+    const mw = rateLimitMiddleware(new FixedWindowLimiter(policy, () => 1_000_000));
+    expect(run(mw, '/webhooks/ses/inbound', '2001:db8:0:7::1')).toBe(200);
+    expect(run(mw, '/webhooks/ses/inbound', '2001:db8:0:7:ffff:1:2:3')).toBe(429);
+    expect(run(mw, '/webhooks/mailgun/messages.mime', '2001:db8:0:7::9')).toBe(429);
+    expect(run(mw, '/webhooks/postmark/inbound', '2001:db8:0:8::1')).toBe(200);
+  });
+
+  it('SS-PLAT-401 AC-1 IPv4 stays per address in every class; auth, writes and webhooks stay per IPv6 address [T-0421]', () => {
+    const mw = rateLimitMiddleware(new FixedWindowLimiter(policy, () => 1_000_000));
+    expect(run(mw, '/webhooks/sendgrid/inbound', '198.51.100.1')).toBe(200);
+    expect(run(mw, '/webhooks/sendgrid/inbound', '198.51.100.2')).toBe(200);
+    expect(run(mw, '/webhooks/sendgrid/inbound', '::ffff:198.51.100.1')).toBe(429);
+    // Offices behind one /64 keep their own sign-in, write and Stripe-webhook buckets (ADR-0054).
+    for (const path of ['/t/acme/auth/login', '/invoices', '/webhooks/stripe']) {
+      expect(run(mw, path, '2001:db8:0:9::1')).toBe(200);
+      expect(run(mw, path, '2001:db8:0:9::2')).toBe(200);
+      expect(run(mw, path, '2001:db8:0:9::1')).toBe(429);
+    }
+  });
+
+  it('SS-PLAT-401 the inbound key is the certificate budget key of the resolved client address [T-0421]', () => {
+    const key = (ip: string | undefined) => inboundClientKey({ ip } as unknown as Request);
+    expect(key('2001:db8:0:7::1')).toBe('2001:db8:0:7::/64');
+    expect(key('[2001:DB8:0:7::abcd]')).toBe('2001:db8:0:7::/64');
+    expect(key('::ffff:192.0.2.10')).toBe('192.0.2.10');
+    expect(key('192.0.2.10')).toBe('192.0.2.10');
+    expect(key(undefined)).toBe('unknown');
   });
 });

@@ -59,6 +59,8 @@ export interface Suggestion {
   account_id: string | null;
   account_code: string | null;
   account_name: string | null;
+  /** Candidates: 'reference' (exact, not unique) or 'amount' (Stripe payout, T-0403); rules: null. */
+  basis: 'reference' | 'amount' | null;
 }
 
 export interface StatementLine {

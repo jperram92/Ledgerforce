@@ -16,8 +16,8 @@
  * never evidence of origin (ADR-0099 addendum rule 3). Fixed reason codes; nothing in logs.
  */
 import { createHash, verify, X509Certificate } from 'node:crypto';
-import { isIPv4, isIPv6 } from 'node:net';
 import type { Database } from '@ledgerforce/db';
+import { clientNetworkKey } from '@ledgerforce/shared/net';
 import type { Kysely } from 'kysely';
 import { readBounded, type S3ObjectFetcher } from './aws-sigv4.ts';
 import { deliveredBefore, deliverOnce, routeRecipients } from './inbound-delivery.ts';
@@ -309,38 +309,22 @@ class CertificateFetchFailure extends Error {
   }
 }
 
-/** Drops timestamps older than a minute from the front of `times`. */
-const prune = (times: number[], t: number): void => {
-  while (times.length > 0 && (times[0] ?? 0) <= t - MINUTE_MS) times.shift();
+/** Drops timestamps older than a minute from the front of `times`; counts each one in `work`. */
+const prune = (times: number[], t: number, work: { n: number }): void => {
+  while (times.length > 0 && (times[0] ?? 0) <= t - MINUTE_MS) {
+    work.n += 1;
+    times.shift();
+  }
 };
 
 /**
  * The certificate budget's client key (T-0418, T-0417 re-review N-3): an IPv4 address as is
  * (`::ffff:`-mapped IPv4 folded to it), an IPv6 address as its /64 — one subscriber holds at
  * least a /64 (RFC 4291, RFC 6177; RQ-0242 F14), so its 2^64 addresses share one budget. Brackets
- * and a zone id are ignored. Anything that is not an address is used as given.
+ * and a zone id are ignored. Anything that is not an address is used as given. Moved to
+ * `@ledgerforce/shared/net` (T-0421) so the API's `inbound_email` rate class keys the same way.
  */
-export function certificateBudgetKey(client: string): string {
-  let a = client.trim().toLowerCase();
-  if (a.startsWith('[') && a.endsWith(']')) a = a.slice(1, -1);
-  const zone = a.indexOf('%');
-  if (zone >= 0) a = a.slice(0, zone);
-  if (isIPv4(a)) return a;
-  if (!isIPv6(a)) return client;
-  if (a.startsWith('::ffff:') && isIPv4(a.slice(7))) return a.slice(7);
-  // A trailing dotted IPv4 (e.g. 64:ff9b::198.51.100.7) only touches the low 32 bits.
-  const lastColon = a.lastIndexOf(':');
-  if (a.includes('.', lastColon)) a = `${a.slice(0, lastColon + 1)}0:0`;
-  const halves = a.split('::');
-  const head = (halves[0] ?? '') === '' ? [] : (halves[0] ?? '').split(':');
-  const tail = halves.length < 2 || (halves[1] ?? '') === '' ? [] : (halves[1] ?? '').split(':');
-  const groups =
-    halves.length < 2
-      ? head
-      : [...head, ...Array<string>(8 - head.length - tail.length).fill('0'), ...tail];
-  const prefix = groups.slice(0, 4).map((g) => Number.parseInt(g, 16).toString(16));
-  return `${prefix.join(':')}::/64`;
-}
+export const certificateBudgetKey: (client: string) => string = clientNetworkKey;
 
 /** An entry of a bounded tracking map: refreshed (moved to the end) whenever it is touched. */
 interface Tracked<T> {
@@ -352,7 +336,7 @@ interface Tracked<T> {
  * Gets `key` from a least-recently-touched map capped at `max`, creating it with `make` (T-0422
  * N-5). Entries untouched for a minute are dropped from the front and, when still full, the
  * oldest one: each entry is dropped at most once per insertion, so the cost per call is O(1)
- * amortised — never a scan of the whole map.
+ * amortised — never a scan of the whole map. `work` counts each entry visited or dropped (T-0429).
  */
 function touch<T>(
   map: Map<string, Tracked<T>>,
@@ -360,6 +344,7 @@ function touch<T>(
   t: number,
   max: number,
   make: () => T,
+  work: { n: number },
 ): T {
   const hit = map.get(key);
   if (hit) {
@@ -369,12 +354,16 @@ function touch<T>(
     return hit.value;
   }
   for (const [k, v] of map) {
+    work.n += 1;
     if (v.touched > t - MINUTE_MS) break;
     map.delete(k);
   }
   if (map.size >= max) {
     const oldest = map.keys().next().value;
-    if (oldest !== undefined) map.delete(oldest);
+    if (oldest !== undefined) {
+      work.n += 1;
+      map.delete(oldest);
+    }
   }
   const value = make();
   map.set(key, { touched: t, value });
@@ -399,6 +388,11 @@ export interface CertificateBudget {
   trackedUrls(): number;
   /** Clients whose budget is tracked (tests; at most 1,024). */
   trackedClients(): number;
+  /**
+   * Work done so far (tests, T-0429): map entries visited or dropped, asker entries handled and
+   * timestamps pruned. SS-PLAT-399 asserts a fixed ceiling per ask with it, with no clock involved.
+   */
+  workDone(): number;
 }
 
 /**
@@ -415,23 +409,29 @@ export function certificateBudget(o: CertificateBudgetOptions = {}): Certificate
   const perClient = new Map<string, Tracked<number[]>>();
   /** Per uncached URL: its most recent distinct askers and when they asked, oldest first. */
   const askers = new Map<string, Tracked<{ client: string; at: number }[]>>();
+  /** Operations done (T-0429): read by `workDone()` only, never by a decision. */
+  const work = { n: 0 };
   /** Records that `client` asked for `url`; true when 2+ distinct clients did within the minute. */
   const askAndShared = (url: string, client: string, t: number): boolean => {
-    const who = touch(askers, url, t, MAX_TRACKED_URLS, () => []);
+    const who = touch(askers, url, t, MAX_TRACKED_URLS, () => [], work);
+    work.n += who.length;
     const kept = who.filter((a) => a.client !== client && a.at > t - MINUTE_MS);
     kept.push({ client, at: t });
-    while (kept.length > MAX_ASKERS_PER_URL) kept.shift();
+    while (kept.length > MAX_ASKERS_PER_URL) {
+      work.n += 1;
+      kept.shift();
+    }
     who.splice(0, who.length, ...kept);
     return who.length >= 2;
   };
   return {
     spend(url, address, t) {
-      prune(recent, t);
+      prune(recent, t, work);
       let shared = false;
       if (address !== undefined) {
         const client = certificateBudgetKey(address);
-        const mine = touch(perClient, client, t, MAX_TRACKED_CLIENTS, () => []);
-        prune(mine, t);
+        const mine = touch(perClient, client, t, MAX_TRACKED_CLIENTS, () => [], work);
+        prune(mine, t, work);
         if (mine.length >= maxNewPerClient) throw new InboundWebhookError('upstream_unavailable');
         mine.push(t);
         shared = askAndShared(url, client, t);
@@ -443,6 +443,7 @@ export function certificateBudget(o: CertificateBudgetOptions = {}): Certificate
     askersOf: (url) => askers.get(url)?.value.length ?? 0,
     trackedUrls: () => askers.size,
     trackedClients: () => perClient.size,
+    workDone: () => work.n,
   };
 }
 

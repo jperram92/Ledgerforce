@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0421",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-186",
+      "file": ".agent/evidence/T-0421/20261215-113702-tests-api-unit.json",
+      "test": "8 test(s): apps/api/src/security/inbound-body.test.ts › T-0230 slow-upload protection (fake clock) › SS-PLAT-186 at most one upload in flight per client address › SS-PLAT-186 AC-1 a second concurrent upload from the same address is refused 503 + Retry-After without taking a global slot [T-0230] | apps/api/src/security/inbound-body.test.ts › T-0230 slow-upload protection (fake clock) › SS-PLAT-186 at most one upload in flight per client address › SS-PLAT-186 AC-1 IPv4-mapped IPv6 and plain IPv4 spellings are the same client [T-0230] | apps/api/src/security/inbound-body.test.ts › T-0230 slow-upload protection (fake clock) › SS-PLAT-186 at most one upload in flight per client address › SS-PLAT-401 AC-1 two addresses in one IPv6 /64 share one upload slot; another /64 and IPv4 do not [T-0421] | apps/api/src/security/inbound-body.test.ts › T-0230 slow-upload protection (fake clock) › SS-PLAT-186 at most one upload in flight per client address › SS-PLAT-186 AC-1 the per-client cap is configurable and must lie between 1 and the global cap [T-0230] | apps/api/src/security/inbound-body.test.ts › T-0230 slow-upload protection (fake clock) › SS-PLAT-186 at most one upload in flight per client address › SS-PLAT-186 AC-1 defaults: one per client, first byte 3 s, 64 KiB/s after 5 s (RQ-0186 F2) [T-0230] | apps/api/src/security/inbound-body.test.ts › SS-PLAT-186 the client address comes from the trusted-proxy setting, never from X-Forwarded-For alone › SS-PLAT-186 AC-1 with no trusted hop, uploads claiming different X-Forwarded-For from one socket address share one slot [T-0230] | apps/api/src/security/inbound-body.test.ts › SS-PLAT-186 the client address comes from the trusted-proxy setting, never from X-Forwarded-For alone › SS-PLAT-186 AC-1 behind one trusted proxy, the forwarded address is the client: two addresses get two slots [T-0230] | apps/api/src/security/inbound-body.test.ts › SS-PLAT-186 the client address comes from the trusted-proxy setting, never from X-Forwarded-For alone › SS-PLAT-186 AC-1 the reader and the rate limiter use the same address helper [T-0230]",
+      "commit": "223ed45913c2-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:37:02.456Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-401",
+      "file": ".agent/evidence/T-0421/20261215-113702-tests-api-unit.json",
+      "test": "4 test(s): apps/api/src/security/inbound-body.test.ts › T-0230 slow-upload protection (fake clock) › SS-PLAT-186 at most one upload in flight per client address › SS-PLAT-401 AC-1 two addresses in one IPv6 /64 share one upload slot; another /64 and IPv4 do not [T-0421] | apps/api/src/security/rate-limit.test.ts › SS-PLAT-401 the inbound_email class is keyed on the IPv6 /64; every other class keeps the full address [T-0421] › SS-PLAT-401 AC-1 two addresses in one /64 share an inbound_email bucket; another /64 has its own [T-0421] | apps/api/src/security/rate-limit.test.ts › SS-PLAT-401 the inbound_email class is keyed on the IPv6 /64; every other class keeps the full address [T-0421] › SS-PLAT-401 AC-1 IPv4 stays per address in every class; auth, writes and webhooks stay per IPv6 address [T-0421] | apps/api/src/security/rate-limit.test.ts › SS-PLAT-401 the inbound_email class is keyed on the IPv6 /64; every other class keeps the full address [T-0421] › SS-PLAT-401 the inbound key is the certificate budget key of the resolved client address [T-0421]",
+      "commit": "223ed45913c2-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:37:02.456Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-187",
+      "file": ".agent/evidence/T-0421/20261215-113702-tests-api-unit.json",
+      "test": "5 test(s): apps/api/src/security/inbound-body.test.ts › T-0230 slow-upload protection (fake clock) › SS-PLAT-187 a slow or silent upload is aborted with Connection: close and its slots released › SS-PLAT-187 AC-2 no first byte within the first-byte timeout answers 408 first_byte_timeout and frees both slots [T-0230] | apps/api/src/security/inbound-body.test.ts › T-0230 slow-upload protection (fake clock) › SS-PLAT-187 a slow or silent upload is aborted with Connection: close and its slots released › SS-PLAT-187 AC-2 an upload averaging under 64 KiB/s after the first 5 s answers 408 upload_too_slow [T-0230] | apps/api/src/security/inbound-body.test.ts › T-0230 slow-upload protection (fake clock) › SS-PLAT-187 a slow or silent upload is aborted with Connection: close and its slots released › SS-PLAT-187 AC-2 an upload at or above the floor is not aborted by the rate check [T-0230] | apps/api/src/security/inbound-body.test.ts › T-0230 slow-upload protection (fake clock) › SS-PLAT-187 a slow or silent upload is aborted with Connection: close and its slots released › SS-PLAT-187 AC-2 a chunked (no Content-Length) trickle is aborted the same way [T-0230] | apps/api/src/security/inbound-body.test.ts › T-0230 slow-upload protection (fake clock) › SS-PLAT-187 a slow or silent upload is aborted with Connection: close and its slots released › SS-PLAT-187 AC-2 no slot leaks: after silent, slow, aborted, refused, mismatched and completed uploads every counter is back to zero [T-0230]",
+      "commit": "223ed45913c2-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:37:02.456Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-188",
+      "file": ".agent/evidence/T-0421/20261215-113702-tests-api-unit.json",
+      "test": "1 test(s): apps/api/src/security/inbound-body.test.ts › T-0230 slow-upload protection (fake clock) › SS-PLAT-188 a trickling upload is refused long before the 60 s body timeout; a normal delivery afterwards lands › SS-PLAT-188 AC-3 one byte every 500 ms is refused within 6 s; the next delivery from the same address is passed on and answered 200 [T-0230]",
+      "commit": "223ed45913c2-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:37:02.456Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-382",
+      "file": ".agent/evidence/T-0421/20261215-113702-tests-api-unit.json",
+      "test": "3 test(s): apps/api/src/security/inbound-body.test.ts › SS-PLAT-382 Postmark is authenticated from the headers and source before any slot or byte [T-0416] › SS-PLAT-382 an unauthenticated Postmark upload is refused 401 + Connection: close, reads zero body bytes and holds no slot or budget [T-0416] | apps/api/src/security/inbound-body.test.ts › SS-PLAT-382 Postmark is authenticated from the headers and source before any slot or byte [T-0416] › SS-PLAT-382 strangers cannot fill the slots: four unauthenticated 26 MiB uploads leave every slot free for Mailgun [T-0416] | apps/api/src/security/inbound-body.test.ts › SS-PLAT-382 Postmark is authenticated from the headers and source before any slot or byte [T-0416] › SS-PLAT-382 an authenticated Postmark upload is read as before; other routes ignore the Postmark check [T-0416]",
+      "commit": "223ed45913c2-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:37:02.456Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-383",
+      "file": ".agent/evidence/T-0421/20261215-113702-tests-api-unit.json",
+      "test": "1 test(s): apps/api/src/security/inbound-body.test.ts › SS-PLAT-383 a passed-on request can reserve more bytes from the shared budget, released with the answer [T-0416] › SS-PLAT-383 reservations add to the request, are refused over the budget and are freed when it is answered [T-0416]",
+      "commit": "223ed45913c2-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:37:02.456Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-177",
+      "file": ".agent/evidence/T-0421/20261215-113702-tests-api-unit.json",
+      "test": "1 test(s): apps/api/src/security/rate-limit.test.ts › T-0142 fixed-window limiter › SS-PLAT-177 the inbound email class has its own counter and falls back to the default when unset [T-0215]",
+      "commit": "223ed45913c2-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T11:37:02.456Z",
+      "result": "passed"
+    }
+  ]
+}

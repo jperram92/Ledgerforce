@@ -2,7 +2,8 @@
  * Match statement lines (T-0088, UC-08 steps 2–4, SS-UC08-08). One statement's lines with what
  * each is matched to, or what is suggested. "Find matches" runs the API's exact matching and
  * bank rules (T-0149): exact matches are recorded, rules only suggest. A suggested receipt or
- * payment is accepted with "Accept" beside it (T-0160); nothing is posted. An unmatched line can
+ * payment is accepted with "Accept" beside it (T-0160); nothing is posted. A Stripe payout is
+ * suggested when its amount and reference are shared or the line has only the amount (T-0403). An unmatched line can
  * become a transaction (its own screen); a matched one can be unmatched while no completed
  * reconciliation or hard lock covers it (the API refuses otherwise and says why).
  */
@@ -12,21 +13,20 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Empty, Failure, Loading, PageHead, useFailureRouting } from '../admin/common.tsx';
 import { useServices } from '../env.tsx';
-import { accountLabel, LINE_STATUS_WORD, METHOD_WORD, newKey, plural } from './bank-logic.ts';
+import {
+  accountLabel,
+  LINE_STATUS_WORD,
+  METHOD_WORD,
+  newKey,
+  plural,
+  suggestionText,
+} from './bank-logic.ts';
 import { BankForbidden, BankRefusal, dateText, Region, useBankContext } from './common.tsx';
 import type { MatchingRun, StatementLine, Suggestion } from './client.ts';
 
 const TITLE = 'Match statement lines';
 const GLOSS =
   'Each bank line is matched to what is already in your books, or becomes a new transaction.';
-
-function suggestionText(s: Suggestion): string {
-  if (s.kind === 'rule')
-    return `Suggested: ${s.account_code ?? ''} ${s.account_name ?? ''}${
-      s.rule_name ? ` (rule ${s.rule_name})` : ''
-    }`;
-  return `Suggested: ${s.entry_no ?? 'a posted entry'}`;
-}
 
 /**
  * What the line is matched to, or its suggestions. A candidate suggestion (a receipt or payment
@@ -181,7 +181,8 @@ export function MatchPage({
         <Region heading="Find matches">
           <p className="admin-note" id="find-matches-what">
             Lines whose amount and reference agree with one receipt or payment are matched. Bank
-            rules only suggest an account; you confirm each suggestion.
+            rules only suggest an account, and a Stripe payout of the same amount is only suggested;
+            you confirm each suggestion.
           </p>
           <button
             type="button"

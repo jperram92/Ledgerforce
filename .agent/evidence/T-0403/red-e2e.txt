@@ -1,0 +1,84 @@
+
+Running 2 tests using 2 workers
+
+[1/2] [chromium] › tests/e2e/web/bank-payout-suggestion.spec.ts:220:3 › SS-PLAT-397: the Accountant accepts a suggested Stripe payout for a reference-less line @ 1440 [T-0403]
+[2/2] [chromium] › tests/e2e/web/bank-payout-suggestion.spec.ts:220:3 › SS-PLAT-397: the Accountant accepts a suggested Stripe payout for a reference-less line @ 390 [T-0403]
+  1) [chromium] › tests/e2e/web/bank-payout-suggestion.spec.ts:220:3 › SS-PLAT-397: the Accountant accepts a suggested Stripe payout for a reference-less line @ 390 [T-0403] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('row', { name: /STRIPE/ })
+    Expected substring: "Suggested: Stripe payout JE-000105 (same amount, no reference)"
+    Received string:    "8 Dec 2026STRIPE390.00390.00 dollarsTo matchSuggested: JE-000105 Accept JE-000105 for STRIPE, 8 Dec 2026Suggested: JE-000106 Accept JE-000106 for STRIPE, 8 Dec 2026Create transaction for STRIPE, 8 Dec 2026"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('row', { name: /STRIPE/ }) with timeout 5000ms
+      - waiting for getByRole('row', { name: /STRIPE/ })
+        14 × locator resolved to <tr>…</tr>
+           - unexpected value "8 Dec 2026STRIPE390.00390.00 dollarsTo matchSuggested: JE-000105 Accept JE-000105 for STRIPE, 8 Dec 2026Suggested: JE-000106 Accept JE-000106 for STRIPE, 8 Dec 2026Create transaction for STRIPE, 8 Dec 2026"
+
+
+      227 |     const row = page.getByRole('row', { name: /STRIPE/ });
+      228 |     await expect(row).toContainText('To match');
+    > 229 |     await expect(row).toContainText(
+          |                       ^
+      230 |       'Suggested: Stripe payout JE-000105 (same amount, no reference)',
+      231 |     );
+      232 |     await expect(row).toContainText(
+        at /home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/tests/e2e/web/bank-payout-suggestion.spec.ts:229:23
+
+    Error Context: test-results/web-bank-payout-suggestion-07224-rence-less-line-390-T-0403--chromium/error-context.md
+
+    Error Context: test-results/web-bank-payout-suggestion-07224-rence-less-line-390-T-0403--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bank-payout-suggestion-07224-rence-less-line-390-T-0403--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-bank-payout-suggestion-07224-rence-less-line-390-T-0403--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  2) [chromium] › tests/e2e/web/bank-payout-suggestion.spec.ts:220:3 › SS-PLAT-397: the Accountant accepts a suggested Stripe payout for a reference-less line @ 1440 [T-0403] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('row', { name: /STRIPE/ })
+    Expected substring: "Suggested: Stripe payout JE-000105 (same amount, no reference)"
+    Received string:    "8 Dec 2026STRIPE390.00390.00 dollarsTo matchSuggested: JE-000105 Accept JE-000105 for STRIPE, 8 Dec 2026Suggested: JE-000106 Accept JE-000106 for STRIPE, 8 Dec 2026Create transaction for STRIPE, 8 Dec 2026"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('row', { name: /STRIPE/ }) with timeout 5000ms
+      - waiting for getByRole('row', { name: /STRIPE/ })
+        14 × locator resolved to <tr>…</tr>
+           - unexpected value "8 Dec 2026STRIPE390.00390.00 dollarsTo matchSuggested: JE-000105 Accept JE-000105 for STRIPE, 8 Dec 2026Suggested: JE-000106 Accept JE-000106 for STRIPE, 8 Dec 2026Create transaction for STRIPE, 8 Dec 2026"
+
+
+      227 |     const row = page.getByRole('row', { name: /STRIPE/ });
+      228 |     await expect(row).toContainText('To match');
+    > 229 |     await expect(row).toContainText(
+          |                       ^
+      230 |       'Suggested: Stripe payout JE-000105 (same amount, no reference)',
+      231 |     );
+      232 |     await expect(row).toContainText(
+        at /home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/tests/e2e/web/bank-payout-suggestion.spec.ts:229:23
+
+    Error Context: test-results/web-bank-payout-suggestion-80075-ence-less-line-1440-T-0403--chromium/error-context.md
+
+    Error Context: test-results/web-bank-payout-suggestion-80075-ence-less-line-1440-T-0403--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bank-payout-suggestion-80075-ence-less-line-1440-T-0403--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-bank-payout-suggestion-80075-ence-less-line-1440-T-0403--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  2 failed
+    [chromium] › tests/e2e/web/bank-payout-suggestion.spec.ts:220:3 › SS-PLAT-397: the Accountant accepts a suggested Stripe payout for a reference-less line @ 1440 [T-0403] 
+    [chromium] › tests/e2e/web/bank-payout-suggestion.spec.ts:220:3 › SS-PLAT-397: the Accountant accepts a suggested Stripe payout for a reference-less line @ 390 [T-0403] 
