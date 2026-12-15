@@ -26,7 +26,8 @@ import type { Request } from 'express';
 import type { Kysely } from 'kysely';
 import { inboundBodyOf, type InboundBodyLimits } from '../security/inbound-body.ts';
 import { Public } from '../tenancy/public.decorator.ts';
-import { DB, MAILGUN_INBOUND } from '../tokens.ts';
+import type { Clock } from '../auth/session.service.ts';
+import { CLOCK, DB, MAILGUN_INBOUND } from '../tokens.ts';
 
 /** Signing keys (several during a roll) and the domain of `bills-<token>@…` addresses. */
 export interface MailgunInboundConfig {
@@ -55,6 +56,7 @@ export class MailgunInboundController {
   constructor(
     @Inject(DB) private readonly db: Kysely<Database>,
     @Inject(MAILGUN_INBOUND) private readonly config: MailgunInboundConfig | null,
+    @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   @Public()
@@ -70,7 +72,8 @@ export class MailgunInboundController {
       const out = await receiveMailgunInbound(
         this.db,
         { body, contentType: req.headers['content-type'] ?? '' },
-        this.config,
+        // The ±300 s window is checked against the API clock (T-0415).
+        { ...this.config, nowSeconds: Math.floor(this.clock.now().getTime() / 1000) },
       );
       return { received: true, outcome: out.outcome };
     } catch (e) {

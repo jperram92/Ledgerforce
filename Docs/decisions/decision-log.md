@@ -7253,3 +7253,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 independent review before relying on a security change.
 - Alternatives: none.
 - ADR: ADR-0139 · Status: accepted
+
+### DL-1535 — Security contract suites remove their temp folders in one file-level `after` hook; the guard measures them with Docker unreachable
+- Date: 2026-12-15 · By: claude · Task: T-0370 · Category: process
+- Decision: `tests/security/scanners.contract.test.mjs` and `dast.contract.test.mjs` record every folder `fixture()` / `out()` makes and remove them all in one `node:test` `after()` hook at file end (passed or failed), instead of a `t.after` per test as the card sketched: the helpers are called without `t` (19 and 4 call sites), so a list in the helper changes no test body, no assertion and no scanner invocation. The T-0358 guard is name-agnostic (it fails on any leftover), but these suites run under plain `node --test` in `security.yml`, outside the vitest/Playwright guards; the unit test `temp-leak-count.test.ts` therefore runs both suites through `scripts/test/temp-leak-count.sh` with `DOCKER_HOST` pointing at a missing socket, so the scanners fail at once on every machine (with or without Docker) while the folders are still made, and asserts `after=0` whatever the suites' own verdict.
+- Why: T-0370 / DL-1423: the security-gate contracts left 19 `lf-security-fixture-*` and 4 `lf-dast-*` folders per run; a regression must fail a guarded run, not fill /tmp again.
+- Alternatives: run the suites under the vitest guard directly (rejected: they are node:test files owned by the CI gate); add them to verify.sh only (rejected: verify is not run on every unit run); let the guard test run real scanners (rejected: a ZAP scan takes minutes and needs Docker).
+- ADR: — · Status: accepted
+
+### DL-1536 — The Mailgun flake was the ±300 s window checked against a moving clock; the route reads the API clock and the test pins it
+- Date: 2026-12-15 · By: claude · Task: T-0415 · Category: process
+- Decision: Cause: `bills-inbound-webhook.db.test.ts` signed a future timestamp `floor(Date.now()/1000) + 301` and the server compared it with its own `floor(Date.now()/1000)` some milliseconds later. Whenever a second boundary passed in between (probability ≈ elapsed ms / 1000 per run, a few percent, more under load), the age was exactly −300, inside the window: the request was accepted and stored, the test failed, and the stored `inv-9999` message made the next test (`reused token`) answer `duplicate` instead of `created`. Reproduced naturally (1 of 12 instrumented runs: now taken 988 ms into a second, 15 ms elapsed, 2 failures — the same pair) and deterministically by a 1 s delay before the future request. Fix: `MailgunInboundController` passes `nowSeconds` from the injected API `CLOCK` (the system clock in production, so behaviour is unchanged), `createApi` gains a `clock` option (`sessions.clock` still wins), and the test checks ±301 refused and — new — ±300 accepted against a dedicated instance whose clock is pinned to a fixed instant months in the past, so a server that ignored the clock would fail the in-window assertions. The in-flight test (SS-PLAT-177) also moves to its own one-slot instance with the default 60 s body timeout and waits until the held bytes are written before the second upload, so a loaded run cannot push the held upload into `tight`'s 1.5 s timeout; the 408 test keeps `tight`.
+- Why: directive 3: make the test deterministic without weakening it; the boundary values stay exactly ±301, and the window edges are now asserted too.
+- Alternatives: widen to ±400 like the SendGrid test (rejected: no longer tests just outside the window); sign with the server's time read back (rejected: no such endpoint); retry (forbidden).
+- ADR: — · Status: accepted
+
+### DL-1537 — Card the same in-flight hold margin in the SendGrid db test as T-0423
+- Date: 2026-12-15 · By: claude · Task: T-0415 · Category: process
+- Decision: `sendgrid-inbound.db.test.ts` SS-PLAT-241 holds an upload on a 1.5 s-timeout instance behind a 200 ms sleep, the pattern hardened here for Mailgun; it is carded as T-0423 instead of being changed in this task. Its timestamp tests use ±400 s and a +2 s accept, so they do not have the second-boundary race.
+- Why: keep T-0415 to the failing Mailgun test; no hidden latent flakes.
+- Alternatives: fix in passing (rejected: outside the card).
+- ADR: — · Status: accepted
