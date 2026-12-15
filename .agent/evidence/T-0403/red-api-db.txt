@@ -1,0 +1,117 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36427
+(node:19261) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[31m[Nest] 19261  - [39m12/15/2026, 4:35:03 AM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39mPayloadTooLargeError: request entity too large
+    at readStream [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/raw-body@3.0.2/node_modules/[4mraw-body[24m/index.js:163:17[90m)[39m
+    at getRawBody [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/raw-body@3.0.2/node_modules/[4mraw-body[24m/index.js:116:12[90m)[39m
+    at read [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/body-parser@2.4.0/node_modules/[4mbody-parser[24m/lib/read.js:134:3[90m)[39m
+    at jsonParser [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/body-parser@2.4.0/node_modules/[4mbody-parser[24m/lib/types/json.js:60:5[90m)[39m
+    at Layer.handleRequest [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/router@2.2.0/node_modules/[4mrouter[24m/lib/layer.js:152:17[90m)[39m
+    at trimPrefix [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/router@2.2.0/node_modules/[4mrouter[24m/index.js:342:13[90m)[39m
+    at [90m/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/router@2.2.0/node_modules/[4mrouter[24m/index.js:297:9
+    at processParams [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/router@2.2.0/node_modules/[4mrouter[24m/index.js:582:12[90m)[39m
+    at next [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/router@2.2.0/node_modules/[4mrouter[24m/index.js:291:5[90m)[39m
+    at requestIdMiddleware [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mapps/api/src/audit/request-id.ts:13:3[90m)[39m {
+  expected: [33m204866[39m,
+  length: [33m204866[39m,
+  limit: [33m102400[39m,
+  type: [32m'entity.too.large'[39m
+}
+[31m[Nest] 19261  - [39m12/15/2026, 4:35:04 AM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39mPayloadTooLargeError: request entity too large
+    at readStream [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/raw-body@3.0.2/node_modules/[4mraw-body[24m/index.js:163:17[90m)[39m
+    at getRawBody [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/raw-body@3.0.2/node_modules/[4mraw-body[24m/index.js:116:12[90m)[39m
+    at read [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/body-parser@2.4.0/node_modules/[4mbody-parser[24m/lib/read.js:134:3[90m)[39m
+    at jsonParser [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/body-parser@2.4.0/node_modules/[4mbody-parser[24m/lib/types/json.js:60:5[90m)[39m
+    at Layer.handleRequest [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/router@2.2.0/node_modules/[4mrouter[24m/lib/layer.js:152:17[90m)[39m
+    at trimPrefix [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/router@2.2.0/node_modules/[4mrouter[24m/index.js:342:13[90m)[39m
+    at [90m/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/router@2.2.0/node_modules/[4mrouter[24m/index.js:297:9
+    at processParams [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/router@2.2.0/node_modules/[4mrouter[24m/index.js:582:12[90m)[39m
+    at next [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/router@2.2.0/node_modules/[4mrouter[24m/index.js:291:5[90m)[39m
+    at requestIdMiddleware [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mapps/api/src/audit/request-id.ts:13:3[90m)[39m {
+  expected: [33m204863[39m,
+  length: [33m204863[39m,
+  limit: [33m102400[39m,
+  type: [32m'entity.too.large'[39m
+}
+[31m[Nest] 19261  - [39m12/15/2026, 4:35:04 AM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39mPayloadTooLargeError: request entity too large
+    at readStream [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/raw-body@3.0.2/node_modules/[4mraw-body[24m/index.js:163:17[90m)[39m
+    at getRawBody [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/raw-body@3.0.2/node_modules/[4mraw-body[24m/index.js:116:12[90m)[39m
+    at read [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/body-parser@2.4.0/node_modules/[4mbody-parser[24m/lib/read.js:134:3[90m)[39m
+    at jsonParser [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/body-parser@2.4.0/node_modules/[4mbody-parser[24m/lib/types/json.js:60:5[90m)[39m
+    at Layer.handleRequest [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/router@2.2.0/node_modules/[4mrouter[24m/lib/layer.js:152:17[90m)[39m
+    at trimPrefix [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/router@2.2.0/node_modules/[4mrouter[24m/index.js:342:13[90m)[39m
+    at [90m/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/router@2.2.0/node_modules/[4mrouter[24m/index.js:297:9
+    at processParams [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/router@2.2.0/node_modules/[4mrouter[24m/index.js:582:12[90m)[39m
+    at next [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mnode_modules/[4m.pnpm[24m/router@2.2.0/node_modules/[4mrouter[24m/index.js:291:5[90m)[39m
+    at requestIdMiddleware [90m(/home/user/Ledgerforce/.claude/worktrees/agent-adf0e23e3ef49e820/[39mapps/api/src/audit/request-id.ts:13:3[90m)[39m {
+  expected: [33m204866[39m,
+  length: [33m204866[39m,
+  limit: [33m102400[39m,
+  type: [32m'entity.too.large'[39m
+}
+ ❯ |api-db| apps/api/src/bank/bank-rec.db.test.ts (17 tests | 2 failed) 8202ms
+     × SS-PLAT-396 the reference-less line lists both payouts as candidate suggestions with basis amount 16ms
+     × SS-PLAT-397 accepting a payout suggestion matches the line to the payout entry (200, audited, nothing posted); replay 200; the other 422 15ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/bank/bank-rec.db.test.ts > T-0403: Stripe payout suggestions over HTTP (SS-PLAT-396, SS-PLAT-397) > SS-PLAT-396 the reference-less line lists both payouts as candidate suggestions with basis amount
+AssertionError: expected [] to deeply equal [ ObjectContaining{…}, …(1) ]
+
+- Expected
++ Received
+
+- [
+-   ObjectContaining {
+-     "basis": "amount",
+-     "journal_entry_id": "01a277fb-7d11-79e8-b05c-7aec2df2fe91",
+-     "kind": "candidate",
+-     "source_kind": "stripe_payout",
+-   },
+-   ObjectContaining {
+-     "basis": "amount",
+-     "journal_entry_id": "01a277fb-7d3d-7d28-b460-4713108a10a1",
+-     "kind": "candidate",
+-     "source_kind": "stripe_payout",
+-   },
+- ]
++ []
+
+ ❯ apps/api/src/bank/bank-rec.db.test.ts:898:34
+    896|   it('SS-PLAT-396 the reference-less line lists both payouts as candid…
+    897|     expect(generic?.status).toBe('unmatched');
+    898|     expect(generic?.suggestions).toEqual([
+       |                                  ^
+    899|       expect.objectContaining({
+    900|         kind: 'candidate',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |api-db| apps/api/src/bank/bank-rec.db.test.ts > T-0403: Stripe payout suggestions over HTTP (SS-PLAT-396, SS-PLAT-397) > SS-PLAT-397 accepting a payout suggestion matches the line to the payout entry (200, audited, nothing posted); replay 200; the other 422
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/bank/bank-rec.db.test.ts:923:22
+    921|
+    922|     const r = await call('POST', path(first?.id ?? ''), 'accountant', …
+    923|     expect(r.status).toBe(200);
+       |                      ^
+    924|     const done = await json(r);
+    925|     expect(done).toEqual({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 15 passed (17)
+   Start at  04:34:45
+   Duration  18.69s (transform 5.83s, setup 0ms, import 8.65s, tests 8.20s, environment 0ms)
+

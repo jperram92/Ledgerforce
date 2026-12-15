@@ -1691,7 +1691,7 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 
 ### SS-PLAT-365 — A payout's bank line matches its entry
 - Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0130 (DL-1487)
-- **Given** posted payouts of 1,351.32 (no references but its id), 490.00 (trace id) and two of 250.00 sharing a descriptor, and a statement with one line each · **When** matching runs · **Then** the first two lines are matched `auto_exact` to their payout entries (source `journal_entry`), the 250.00 line stays unmatched with no suggestion, and a re-run adds nothing
+- **Given** posted payouts of 1,351.32 (no references but its id), 490.00 (trace id) and two of 250.00 sharing a descriptor, and a statement with one line each · **When** matching runs · **Then** the first two lines are matched `auto_exact` to their payout entries (source `journal_entry`), the 250.00 line stays unmatched with no suggestion, and a re-run adds nothing · Note (T-0403, DL-1539): the 250.00 line now also carries both payouts as open suggestions (SS-PLAT-395); it still stays unmatched with nothing applied
 
 | SS-PLAT-366 | A payout with more than 100 balance transactions is read over every page (`starting_after` while `has_more`) and its figures net to the payout; a malformed item or a non-payout id is refused (DL-1485) | UC-03 | MVP | unit (contract) | no | packages/connectors/stripe/src/payout-fetch.contract.test.ts | T-0130 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0130/manifest.json](../../.agent/evidence/T-0130/manifest.json) | pending (T-0130 branch) |
 
@@ -1740,3 +1740,27 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-391 — Transient certificate failures are not held against SNS's retries
 - Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0417 (DL-1512)
 - **Given** a certificate fetcher with an injected clock · **When** the certificate host answers 503, 500 or fails at the network, then recovers; or answers 403/404 · **Then** the transient failures are retried after 5 s and succeed, and 403/404 stay remembered at +30 s
+
+| SS-PLAT-395 | A bank line two posted Stripe payouts both explain exactly (shared statement descriptor, same amount) stays unmatched; both payouts are stored as open suggestions (basis reference) in app.bank_match_entry_suggestion and a re-run adds nothing (DL-1539, ADR-0141) | UC-08 | MVP | db-integration | no | packages/modules/bank/src/stripe-payout-suggestion.db.test.ts; packages/modules/bank/src/stripe-payout-match.db.test.ts | T-0403 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0403/manifest.json](../../.agent/evidence/T-0403/manifest.json) | pending (T-0403 branch) |
+
+### SS-PLAT-395 — Ambiguous payout lines keep their candidates
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0403 (DL-1539)
+- **Given** two posted payouts of 250.00 sharing the descriptor HARBOUR STRIPE and two lines "HARBOUR STRIPE" of 250.00 · **When** matching runs twice · **Then** both lines stay unmatched, each lists both payouts as open `stripe_payout` suggestions with basis `reference`, and the second run adds nothing
+
+| SS-PLAT-396 | A reference-less bank line ("STRIPE") gets every posted payout of the same amount arriving within 14 days as a suggestion (basis amount), never an automatic match; the screen names it a Stripe payout and says why (DL-1539, DL-1542) | UC-08 | MVP | unit + db-integration + api-db + e2e | yes | packages/modules/bank/src/matcher.test.ts; packages/modules/bank/src/stripe-payout-suggestion.db.test.ts; apps/api/src/bank/bank-rec.db.test.ts; tests/e2e/web/bank-payout-suggestion.spec.ts | T-0403 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0403/manifest.json](../../.agent/evidence/T-0403/manifest.json) | pending (T-0403 branch) |
+
+### SS-PLAT-396 — Same-amount payouts are suggested for a reference-less line
+- Phase: MVP · Layer: **unit**, **db-integration**, **api-db**, **e2e** · Screenshot evidence: yes (1440, 390) · Task(s): T-0403 (DL-1539, DL-1542)
+- **Given** posted payouts of 390.00 (twice) and 120.00 and lines "STRIPE" 390.00 and "STRIPE PAYMENTS AU" 120.00 without references · **When** matching runs · **Then** nothing is matched; the first line lists both 390.00 payouts and the second the 120.00 payout, basis `amount`; over HTTP the line lists them with `source_kind` stripe_payout and `basis` amount; the match screen reads "Suggested: Stripe payout JE-… (same amount, no reference)" with an Accept button each
+
+| SS-PLAT-397 | Accepting a payout suggestion matches the line to the payout's GP-027 entry (method suggestion, source journal_entry), closes the line's other suggestions, posts nothing; a closed one is SUGGESTION_CLOSED and a stale one ALREADY_MATCHED; HTTP replay is 200 (DL-1541) | UC-08 | MVP | db-integration + api-db + e2e | yes | packages/modules/bank/src/stripe-payout-suggestion.db.test.ts; apps/api/src/bank/bank-rec.db.test.ts; tests/e2e/web/bank-payout-suggestion.spec.ts | T-0403 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0403/manifest.json](../../.agent/evidence/T-0403/manifest.json) | pending (T-0403 branch) |
+
+### SS-PLAT-397 — A person accepts a payout suggestion
+- Phase: MVP · Layer: **db-integration**, **api-db**, **e2e** · Screenshot evidence: yes (1440, 390) · Task(s): T-0403 (DL-1541)
+- **Given** the "STRIPE" line with two open payout suggestions · **When** the Accountant accepts the second · **Then** the line is matched to that payout's entry (`suggestion`, source `journal_entry`), the suggestions read dismissed / accepted, the journal-entry count is unchanged; accepting either again is `SUGGESTION_CLOSED`; a payout accepted for one "HARBOUR STRIPE" line makes its suggestion on the other line `ALREADY_MATCHED`; on screen the keyboard path (focus Accept, Enter) shows the line matched from a suggestion
+
+| SS-PLAT-398 | app.bank_match_entry_suggestion has RLS ENABLED and FORCED, is covered by the cross-tenant suite, cannot be deleted or re-pointed by lf_app, and its guard refuses an unknown kind or basis, a payout that did not post the entry and a line of another bank account; the union view is security_invoker (DL-1540, ADR-0141) | UC-08 | MVP | db-integration | no | packages/modules/bank/src/stripe-payout-suggestion.db.test.ts; packages/db/src/rls.db.test.ts | T-0403 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0403/manifest.json](../../.agent/evidence/T-0403/manifest.json) | pending (T-0403 branch) |
+
+### SS-PLAT-398 — The payout suggestion table is guarded and isolated
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0403 (DL-1540)
+- **Given** migration 0107 · **When** lf_app inserts a suggestion with source kind customer_receipt, basis guess, another payout's entry or another bank account's line, or deletes / re-points one · **Then** 23514 with the named guard constraint, resp. 42501; a well-formed row is accepted; tenant A never sees, changes or inserts tenant B's rows

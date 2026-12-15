@@ -7151,3 +7151,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 independent review before relying on a security ADR.
 - Alternatives: Hold the merge for N-3 — rejected: Low, cold-cache only, email retained in S3.
 - ADR: ADR-0139 · Status: accepted
+
+### DL-1539 — Stripe payout bank suggestions: ambiguous exact payouts, and same-amount payouts for reference-less lines
+- Date: 2026-12-15 · By: claude · Task: T-0403 · Category: architecture
+- Decision: Every exactly matching payout of an ambiguous line is stored as an open suggestion (basis `reference`). A line with no exact candidate of any kind gets every unmatched posted Stripe payout of the same signed amount whose arrival date is within MATCH_WINDOW_DAYS (14) as a suggestion (basis `amount`), never an automatic match; a payout auto-matched in the same run is not proposed elsewhere. Receipts and supplier payments keep the T-0060 rule. Supersedes T-0130's interim "nothing is stored" (DL-1487, SS-PLAT-365 note).
+- Why: RQ-0244 — QuickBooks, Xero, ERPNext and Odoo all propose same-amount candidates inside a date window for confirmation and never auto-reconcile on amount alone; the payout's arrival date is the bank credit date, so the existing 14-day window suffices.
+- Alternatives: require "STRIPE" in the line text (rejected: descriptors vary by bank and statement_descriptor); QuickBooks' 90/20-day window (rejected: needlessly wide for payouts); amount suggestions for every candidate kind (rejected: outside the card).
+- ADR: ADR-0141 · Status: accepted
+
+### DL-1540 — Payout suggestions in a new table guarded by a replaceable function, read through a security_invoker union view (migration 0107)
+- Date: 2026-12-15 · By: claude · Task: T-0403 · Category: architecture
+- Decision: app.bank_match_entry_suggestion holds entry-sourced candidates (stripe_payout) with source_kind and basis validated by a BEFORE INSERT guard function instead of CHECK constraints; app.bank_line_suggestion (security_invoker) unions both suggestion tables for readers. The 0056 table is not deprecated.
+- Why: the 0056 CHECK cannot be widened forward-only (DL-0304); a guard function can be widened with CREATE OR REPLACE FUNCTION, so the next kind does not need a third table. ADR-0061 set the view pattern.
+- Alternatives: a CHECK listing stripe_payout (rejected: same trap next time); a marker on the 0056 table (rejected: false data); a global lookup table of kinds (rejected: a tenant-less app table needs a security ADR and RLS exceptions).
+- ADR: ADR-0141 · Status: accepted
+
+### DL-1541 — Accepting a payout suggestion records the payout's journal entry; stale suggestions are refused as ALREADY_MATCHED
+- Date: 2026-12-15 · By: claude · Task: T-0403 · Category: architecture
+- Decision: acceptSuggestion takes an id from either table; a payout becomes bank_match source_kind journal_entry, source_id = entry, method suggestion; recordMatch closes the line's open suggestions in both tables. If the entry is already matched to another line the accept is refused with ALREADY_MATCHED (also for receipts and payments, where the unique index refused it before with a raw 23505).
+- Why: the same representation as T-0130's auto match (0056 allows and guards it); a named refusal instead of a database error for a stale suggestion.
+- Alternatives: a new bank_match source_kind stripe_payout (rejected: CHECK cannot be widened, and the entry already identifies the payout).
+- ADR: ADR-0141 · Status: accepted
+
+### DL-1542 — Match screen names payout suggestions and why they were proposed
+- Date: 2026-12-15 · By: claude · Task: T-0403 · Category: ui
+- Decision: a payout suggestion reads "Suggested: Stripe payout <entry> (same amount, no reference)" or "(reference shared by several payouts)"; receipts and rules read as before. The wording moved to bank-logic.ts (suggestionText) with a unit test; Playwright evidence at 1440 and 390 with axe (SS-PLAT-396/397).
+- Why: UC-08 step 3 — the person must see what is proposed and on what grounds before accepting; amount-only suggestions are weaker and say so.
+- Alternatives: no change (rejected: a bare entry number does not say it is a payout or why).
+- ADR: none · Status: accepted
