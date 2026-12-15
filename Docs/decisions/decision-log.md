@@ -7179,3 +7179,56 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 independent review; availability regression across all routes.
 - Alternatives: Revert T-0418 from the branch — rejected: no history rewrites, and the fix is small and additive.
 - ADR: ADR-0139 · Status: accepted
+
+### DL-1544 — RQ-0245 answered: the supplier also must hold the adjustment note for a decrease over $75 when it lodges; otherwise the decrease goes to the first BAS lodged while the note is held
+- Date: 2026-12-15 · By: claude · Task: T-0407 · Category: accounting
+- Decision:
+  - The supplier, not only the recipient, may attribute its own decreasing adjustment with GST over $75 to a period only if it holds an adjustment note when it lodges that period's BAS. A note issued and kept by the supplier, or issued by its agent, counts.
+  - Otherwise the decrease goes to the first BAS lodged while the note is held. The period of awareness (s 29-20(1)) is the document date.
+  - The ≤ $75 exemption (s 29-80(2), reg 29-80.02) covers both issuing and holding, for both parties. It corrects RQ-0243's "recipient only" (review m5).
+  - The particulars printed on the note are confirmed against Determination F2022L01272 s 4(1)(a)–(f). No change.
+- Why: GSTR 2013/2 and the Commissioner's explanatory statement both say "a supplier or recipient" must hold the note. GSTR 2000/29 and the ATO adjustment-notes page give the later-period rule. ATO ID 2007/72 gives s 29-20(1). All were read as search extracts: ato.gov.au answered 403 to every path, and legislation.gov.au and AustLII were not reachable (`.agent/evidence/T-0407/primary-source-probe.txt`). The builder's unverified recollection that s 29-20(3) names only recipient-side Subdivisions is outweighed by the Commissioner's binding ruling. The ruling is also the conservative direction: deferring a decrease cannot understate GST.
+- Alternatives:
+  - Supplier not bound (rejected: contrary to GSTR 2013/2 and the ES).
+  - Wait for the statute before deciding (rejected: the ATO view is primary and binding on the Commissioner; T-0428 re-reads the Act).
+- ADR: ADR-0140 (amendment A1) · Status: accepted
+
+### DL-1545 — ADR-0140 amendment A1 (R6): which BAS reports an unheld decrease is a presentation rule; no golden changes; the lodgement warning names the first BAS lodged while the note is held
+- Date: 2026-12-15 · By: claude · Task: T-0407 · Category: accounting
+- Decision:
+  - R6: a decrease from GP-044a/c, GP-044d, GP-045c or GP-057b with GST over $75 belongs to the BAS of its entry date only if its note is held when that BAS is lodged. Otherwise it belongs to the first BAS lodged while the note is held.
+  - The journals stay as the Approved goldens post them, on the event date. No successor golden is written; R5's flag is no longer only advisory.
+  - Now, test-first: the ADJUSTMENT_NOTES_NOT_HELD message in `prepareSingleSupplyBas` says the supplier must hold the note when it lodges (s 29-20(3), GSTR 2013/2), and that the amounts go to "the first BAS you lodge while you hold the note". It replaces "the BAS for the period in which the note is held", which named the wrong BAS when a note is issued before an earlier period's BAS is lodged (RQ-0245 Finding 3).
+  - Applying R6 to the labels needs each BAS's lodgement time. It is carded as T-0427, after T-0419.
+- Why:
+  - The event, and so the GST control account entry, happens on the document date (s 29-20(1)). The note rule decides only in which return the decrease may be claimed. So the ledger stays right and the BAS presentation moves, as in ADR-0124.
+  - Excluding the decrease "as at preparation" without lodgement records would drop it from every re-preparation and add it to no later BAS.
+  - RED: `.agent/evidence/T-0407/red-lodgement-warning-20261215.txt`. GREEN: 15/15 in `green-lodgement-warning-20261215.txt`.
+- Alternatives:
+  - A successor golden that posts the decrease to a pending-note clearing account and releases it when the note is issued (rejected for now: it changes four Approved goldens' journals for a timing rule that the BAS presentation can express; T-0427 leaves this open to the reviewers).
+  - Refuse to post a decrease without a note (rejected: the event is real on its date, and posting is not lodging).
+  - Exclude now as at the preparation date (rejected: loses the decrease, see Why).
+- ADR: ADR-0140 (amendment A1) · Status: accepted
+
+### DL-1546 — RQ-0246 answered: DL-1361/GP-060 measure and DL-1360 (as amended by DL-1406/DL-1407) ordering confirmed; section numbers corrected
+- Date: 2026-12-15 · By: claude · Task: T-0350 · Category: accounting
+- Decision:
+  - The GST of a variation, and the change line of a final invoice, is the corrected GST amount (s 19-40) minus the previously attributed GST amount (s 19-45). It is an increasing adjustment under s 19-50 and a decreasing one under s 19-55. This confirms DL-1361 and GP-060, and leaves GP-057 and GP-045 unchanged.
+  - The ordering refusals of DL-1360 as amended by DL-1406 and DL-1407 are confirmed, including the invariant that every document's figures are as at its own date. s 19-45 counts only adjustments "previously attributable to a tax period"; s 29-20(1) attributes each adjustment to the period of awareness; and the ATO says an event before the sale is reported is not an adjustment.
+  - RQ-0222 S2 had s 19-50 and s 19-55 reversed. Corrected by RQ-0222 Addendum B; the body is not edited.
+  - No golden, test or code changes.
+- Why: search extracts of the AustLII consolidated s 19-40, 19-45, 19-50 and 19-55 (the statute's own wording), with GSTR 2000/19, GSTD 2016/2, ATO ID 2007/72 and the ATO "when to make adjustments" page (RQ-0246). The full text was unreachable; s 195-1 and the rest of s 29-20 are re-read under T-0428.
+- Alternatives: leave T-0350 open until the full text can be read (rejected: the extracts quote the operative wording, and three statutory extracts agree).
+- ADR: ADR-0125 (amendment A1), ADR-0089 · Status: accepted
+
+### DL-1547 — T-0407 follow-ups carded: T-0427 (apply R6 to the BAS labels) and T-0428 (read the full statutory text)
+- Date: 2026-12-15 · By: claude · Task: T-0407 · Category: scope
+- Decision:
+  - T-0427, after T-0419: BAS preparation excludes an unheld decrease over $75 from its period's labels, includes it in the first later BAS lodged while the note is held, and reconciles the GST control account to 1A.
+  - T-0428, after T-0407 and T-0350: read s 29-20(3), 29-75, 29-80, s 195-1 and F2022L01272 in full when a host is reachable, and confirm or supersede DL-1544 and DL-1546.
+  - T-0407 and T-0350 go to review.
+- Why: T-0427 needs a lodgement record that does not exist yet and is about 300 lines. T-0428 removes the extract-only caveat.
+- Alternatives:
+  - Build the label move in T-0407 (rejected: it depends on T-0419 and is larger than the card).
+  - Keep the cards open (rejected: their questions are answered).
+- ADR: ADR-0140 (amendment A1) · Status: accepted

@@ -1,0 +1,26 @@
+Primary-source probe, 2026-12-15 (T-0407 + T-0350, RQ-0245, RQ-0246). Plain requests only (no header spoofing).
+
+curl (agent proxy):
+https://www.ato.gov.au/law/view/document?docid=PAC/19990055/29-20 -> HTTP 403 (Akamai "Access Denied" page, server: AkamaiGHost)
+https://www.ato.gov.au/law/view/print?DocID=PAC/19990055/29-20 -> HTTP 403
+https://www.ato.gov.au/law/view/document?DocID=GST/GSTR20132/NAT/ATO/00001 -> HTTP 403
+https://www.ato.gov.au/law/view/document?DocID=GST%2FGSTR20132%2FNAT%2FATO%2F00001 -> HTTP 403
+https://www.ato.gov.au/law/view/pdf/pbr/gstr2013-002.pdf -> HTTP 403
+https://www.ato.gov.au/businesses-and-organisations/.../adjustment-notes -> HTTP 403
+https://www.ato.gov.au/robots.txt -> HTTP 403 (the whole host refuses this egress, not a single path)
+https://ato.gov.au/law/view/document?docid=PAC/19990055/29-80 -> HTTP 302 (to www.ato.gov.au, then 403)
+https://www8.austlii.edu.au/au/other/rulings/ato/ATOGSTR/2013/GSTR20132.pdf -> proxy connect_rejected 403 (host not allowed)
+https://fsu.uts.edu.au/tax/websitelinks/GSTR_2000_1_adjustmentnotes.pdf -> proxy connect_rejected 403 (host not allowed)
+
+WebFetch tool:
+https://www.ato.gov.au/law/view/document?docid=PAC/19990055/29-20 -> HTTP 403
+https://www.ato.gov.au/law/view/pdf/esg/esli2026-034.pdf -> HTTP 403
+https://classic.austlii.edu.au/au/legis/cth/consol_act/antsasta1999402/s29.20.html -> ENOTFOUND (not in allowed domains)
+https://www.legislation.gov.au/C2004A00446/latest/text -> ENOTFOUND (not in allowed domains)
+https://caat-p-001.sitecorecontenthub.cloud/api/public/content/... (ATO content hub) -> ENOTFOUND
+
+Result: no primary text was read in full. RQ-0245 and RQ-0246 rely on search-engine extracts of
+the primary pages (ATO legal database copies of GSTR 2013/2, GSTR 2000/29, ATO ID 2007/72, WAN
+explanatory statements; AustLII copies of GST Act s 19-45, 19-50, 19-55), each labelled as an extract.
+To read the text in full, allow legislation.gov.au and austlii.edu.au, or an egress that ato.gov.au's
+CDN does not refuse.

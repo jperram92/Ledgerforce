@@ -120,3 +120,16 @@ and changes no Approved golden.
 
 **Affects:** packages/modules/ar (adjustment notes, BAS preparation), packages/modules/documents,
 packages/db migrations, ADR-0140, T-0206.
+
+## Addendum A (2026-12-15): RQ-0245 (T-0407)
+
+RQ-0245 answers the follow-up above, from the ATO's primary sources, read as search extracts.
+
+- **The supplier is bound as well.** GSTR 2013/2 and the Commissioner's explanatory statement say
+  that "a supplier or recipient" must hold the note to attribute a decrease over $75.
+- **Held at lodgement.** "Held" is tested when that period's BAS is lodged. Otherwise the decrease
+  goes to the first BAS lodged while the note is held.
+- **Correction to Q2 / Finding 3.** The ≤ $75 exemption is not "recipient only". s 29-80(2)
+  disapplies both the holding rule (s 29-20(3)) and s 29-75(2), and the 2022 ES says it covers
+  both issuing and holding (review finding m5).
+- **Decisions.** DL-1544 and DL-1545. ADR-0140 amendment A1.

@@ -281,6 +281,16 @@ describe('SS-PLAT-386: $75.01, lock-date moved decreases and the amounts to add 
     expect(w?.message).toContain('$11825.11');
     expect(w?.message).toContain(nov.asAt);
   });
+
+  it('T-0407: the warning binds the supplier and names the first BAS lodged while the note is held (RQ-0245, DL-1545)', async () => {
+    const nov = await prepare(a, '2026-11-01', '2026-11-30');
+    const message = nov.lodgementWarnings[0]?.message ?? '';
+    // s 29-20(3) as read by GSTR 2013/2: a supplier or recipient must hold the note when it gives
+    // the GST return; otherwise the decrease belongs to the first return given while it is held.
+    expect(message).toContain('the supplier must hold the note when it lodges the BAS');
+    expect(message).toContain('claim them in the first BAS you lodge while you hold the note');
+    expect(message).not.toContain('the BAS for the period in which the note is held');
+  });
 });
 
 describe('SS-PLAT-387: no future issue date; a note is held for a BAS only from its issue date [T-0414]', () => {
