@@ -7151,3 +7151,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 independent review before relying on a security ADR.
 - Alternatives: Hold the merge for N-3 — rejected: Low, cold-cache only, email retained in S3.
 - ADR: ADR-0139 · Status: accepted
+
+### DL-1535 — Security contract suites remove their temp folders in one file-level `after` hook; the guard measures them with Docker unreachable
+- Date: 2026-12-15 · By: claude · Task: T-0370 · Category: process
+- Decision: `tests/security/scanners.contract.test.mjs` and `dast.contract.test.mjs` record every folder `fixture()` / `out()` makes and remove them all in one `node:test` `after()` hook at file end (passed or failed), instead of a `t.after` per test as the card sketched: the helpers are called without `t` (19 and 4 call sites), so a list in the helper changes no test body, no assertion and no scanner invocation. The T-0358 guard is name-agnostic (it fails on any leftover), but these suites run under plain `node --test` in `security.yml`, outside the vitest/Playwright guards; the unit test `temp-leak-count.test.ts` therefore runs both suites through `scripts/test/temp-leak-count.sh` with `DOCKER_HOST` pointing at a missing socket, so the scanners fail at once on every machine (with or without Docker) while the folders are still made, and asserts `after=0` whatever the suites' own verdict.
+- Why: T-0370 / DL-1423: the security-gate contracts left 19 `lf-security-fixture-*` and 4 `lf-dast-*` folders per run; a regression must fail a guarded run, not fill /tmp again.
+- Alternatives: run the suites under the vitest guard directly (rejected: they are node:test files owned by the CI gate); add them to verify.sh only (rejected: verify is not run on every unit run); let the guard test run real scanners (rejected: a ZAP scan takes minutes and needs Docker).
+- ADR: — · Status: accepted
