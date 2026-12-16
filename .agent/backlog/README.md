@@ -355,7 +355,7 @@ graph LR
 | [T-0374](T-0374.md) | AR/AP: allocations of documents moved by the redirect lock policy use the entry's date | MVP | verifying | T-0360 | UC-04, UC-05, UC-11 | 0 |
 | [T-0375](T-0375.md) | Single supply: GST correction for a drifted attributed GST (start only if gstDrift ever lists a contract) | MVP | todo | T-0361 | UC-04, UC-11 | 0 |
 | [T-0390](T-0390.md) | Invoice email in the self-hosted stack: SMTP settings as a compose secret; the email attaches the stored PDF | MVP | todo | T-0119 | UC-01, UC-02 | 0 |
-| [T-0391](T-0391.md) | Stored document PDFs: authorised download through the API and the Salesforce PDF link | MVP | in_progress | T-0119 | UC-01, UC-02 | 1 |
+| [T-0391](T-0391.md) | Stored document PDFs: authorised download through the API and the Salesforce PDF link | MVP | review | T-0119 | UC-01, UC-02 | 1 |
 | [T-0392](T-0392.md) | Worker image: remove Chromium again (image scan Highs with no fix); keep the PDF job and table with rendering off until a separate PDF image exists | MVP | verifying | T-0119 | UC-01 | 1 |
 | [T-0393](T-0393.md) | PDF rendering: a separate locked-down PDF-renderer image (research base images whose Chromium passes the scan; new ADR; owner OK to add it to the scan workflow) | MVP | todo | T-0392 | UC-01 | 0 |
 | [T-0408](T-0408.md) | PDF renderer hardening before any renderer is enabled: relaunch after a disconnect, gate the invoice email like the PDF job, no browser under a writable /tmp, wording and docs fixes | MVP | review | T-0392 | UC-01 | 0 |
