@@ -26,8 +26,13 @@ const readFile = (p: string): string => {
 /** Every way an error can reach a log: message, String(), stack, JSON and own properties. */
 function leaks(error: unknown): string {
   const e = error as Error & Record<string, unknown>;
-  return [e.message, String(e), e.stack ?? '', JSON.stringify(e), ...Object.values(e).map(String)]
-    .join('\n');
+  return [
+    e.message,
+    String(e),
+    e.stack ?? '',
+    JSON.stringify(e),
+    ...Object.values(e).map(String),
+  ].join('\n');
 }
 
 function thrown(fn: () => unknown): unknown {
@@ -43,10 +48,7 @@ describe('SS-PLAT-410 SMTP settings from a compose file secret [T-0390]', () => 
   it('SS-PLAT-410 nothing set, or the empty placeholder file and an empty From, means email is not configured', () => {
     expect(smtpConfigFromEnv({}, readFile)).toBeNull();
     expect(
-      smtpConfigFromEnv(
-        { LF_SMTP_URL_FILE: '/run/secrets/none', LF_SMTP_FROM: '' },
-        readFile,
-      ),
+      smtpConfigFromEnv({ LF_SMTP_URL_FILE: '/run/secrets/none', LF_SMTP_FROM: '' }, readFile),
     ).toBeNull();
   });
 
