@@ -1,0 +1,104 @@
+---
+adr: 0143
+title: "Stored invoice PDFs are downloaded only through an authenticated, RBAC-checked API route; LF_PDF_Link__c is a non-secret deep link to it (no signed URLs); RFC 6266/8187 file names"
+status: Proposed
+date: 2026-12-15
+author: claude
+category: security
+human_gate: yes (delegated, DL-0691) — Proposed until the independent security review of T-0391
+supersedes: none
+superseded_by: none
+---
+
+# ADR-0143: Stored PDF download and the Salesforce PDF link
+
+## Status
+
+Proposed 2026-12-15 by the building agent under the product owner's standing delegation (DL-0691,
+AGENTS.md §6): research RQ-0250, decisions DL-1576..DL-1580, tests listed below. A security ADR
+needs an independent security review; it moves to Accepted when T-0391's review passes.
+
+## Context and problem statement
+
+T-0119 (ADR-0136) stores the PDF of every posted invoice in `app.document_rendition` (RLS,
+append-only). Users need to download it, and Salesforce's `LF_Invoice__c.LF_PDF_Link__c` (design
+§5.4) must point at it without publishing tenant files (RQ-0135 check 4). The file name carries
+the tenant-configured invoice number, which may contain `"`, `;`, `/`, `\` and non-ASCII
+(T-0392 security review L-3).
+
+## Decision drivers
+
+- Tenant isolation and RBAC decide every read (design §6); nothing is readable by URL alone.
+- No bearer secrets at rest in a third-party system (OWASP REST and Session Management cheat
+  sheets, RQ-0250 S1, S2).
+- No CORS (ADR-0054), CSRF rules unchanged (ADR-0076), no new runtime dependency.
+- A tenant-controlled string must never change the structure of a response header.
+
+## Considered options
+
+1. **Short-lived signed URL** written to LF_PDF_Link__c (HMAC over tenant, document, expiry).
+2. **Long-lived signed/unguessable URL** (as Stripe/Xero customer invoice links).
+3. **Apex callout or LWC fetch** from Salesforce to the API (Named Credential / CORS).
+4. **Non-secret deep link** to an authenticated LedgerForce route; the browser's own LedgerForce
+   session (`SameSite=Lax`) authenticates the click.
+
+## Decision outcome
+
+Chosen option: **4**.
+
+1. `GET /ar/invoices/:id/pdf?company_id=` returns the stored rendition. It requires `ar.read`
+   (guard, `@RequirePermission`); the tenant is the authenticated principal's (session or API
+   token) through `TenantTx` and RLS — never a URL parameter. `company_id` only selects one of
+   the tenant's companies. Another tenant's or company's invoice, a draft and an invoice not yet
+   rendered are the same `404 {"error":"not_found"}`; no credentials 401; no permission 403.
+2. Response headers: `Content-Type: application/pdf`, `Content-Length`,
+   `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`,
+   `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox` (as inbox PDFs,
+   RQ-0148) and `Content-Disposition: attachment` — never `inline`.
+3. File names are encoded by `contentDispositionAttachment()` (apps/api/src/security/
+   content-disposition.ts), RFC 6266 with RFC 8187 (RFC 5987) extended values: control
+   characters, `/` and `\` become `_`; `filename="…"` is an ASCII fallback in which every
+   character outside `[A-Za-z0-9 ._()-]` is `_` (so it can never contain `"`, `\`, `;` or `%`);
+   `filename*=UTF-8''…` (percent-encoded UTF-8, `attr-char` kept) is added whenever the fallback
+   differs. The ABA download uses the same function.
+4. `LF_PDF_Link__c` = `https://<LF_PUBLIC_URL origin>/ar/invoices/<invoice id>/pdf?company_id=<company id>`.
+   The write-back handler derives it from its `publicUrl` option (https origin only) and the
+   event's company for every LF_Invoice__c row whose status is not Draft; outbox payloads stay
+   origin-free. The link holds no secret: two UUIDs.
+
+### Consequences
+
+- Good: no new key, no expiry, no revocation problem; Salesforce sharing never decides who reads a
+  LedgerForce document; logs, Referer, bookmarks and CRM exports of the link disclose nothing
+  usable; RBAC changes and user deactivation in LedgerForce take effect at once.
+- Good: a hostile invoice prefix cannot add or alter header parameters; non-ASCII names survive.
+- Bad: the person clicking needs a LedgerForce account with `ar.read` and an open session; a
+  Salesforce-only user cannot open the PDF (intended). A signed-out click shows the API's 401
+  JSON until T-0441 adds the sign-in round trip.
+- Neutral: the link exists in Salesforce only once the write-back handler is registered in the
+  worker with `LF_PUBLIC_URL` (T-0441).
+
+### Why not the others
+
+- 1: a stored field outlives a short expiry; refreshing it costs write-backs (design §5.6) and the
+  window still exposes the PDF to every CRM reader. 2: a bearer credential at rest in a third-party
+  system — exactly the "publish tenant files" RQ-0135 forbids. 3: needs CORS (rejected by
+  ADR-0054) or an integration-user credential that bypasses LedgerForce RBAC and passes the bytes
+  through Salesforce.
+
+## Validation
+
+- `apps/api/src/ar/invoice-pdf.db.test.ts` (api-db, SS-PLAT-414/415/416): bytes and headers for
+  `ar.read`; 403 without it; 401 without a session; 404 for another tenant's user, another
+  company and an unrendered invoice; a hostile prefix (`/"; filename=a.exe;`) yields a header
+  with exactly one `filename` and one `filename*` parameter.
+- `apps/api/src/security/content-disposition.test.ts` (unit): the encoding rules over hostile and
+  exhaustive inputs.
+- `packages/connectors/salesforce/src/writeback/pdf-link.test.ts` (connector, SS-PLAT-417): the
+  write-back carries the link for posted invoices, none for drafts, none without an https
+  `publicUrl`, and an explicit value is not overwritten.
+- `apps/api/src/ap/payment-batch-aba.db.test.ts`: the ABA header is unchanged.
+
+## Links
+
+RQ-0250, RQ-0148, RQ-0135, ADR-0136, ADR-0054, ADR-0076, ADR-0079, T-0391, T-0440, T-0441.

@@ -7358,3 +7358,38 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-1537 / T-0423: under load the held upload can outlive tight's 1.5 s before it is released; the test must check the in-flight cap, not race the body timeout.
 - Alternatives: raise tight's timeout (rejected: the 408 test needs a short one and would get slower); a longer fixed sleep (rejected: still a race, just slower).
 - ADR: — · Status: accepted
+
+### DL-1576 — LF_PDF_Link__c is a non-secret deep link to the authenticated PDF route; no signed URLs, no Apex/LWC fetch
+- Date: 2026-12-15 · By: claude · Task: T-0391 · Category: security
+- Decision: Salesforce's `LF_Invoice__c.LF_PDF_Link__c` holds `https://<LF_PUBLIC_URL origin>/ar/invoices/<id>/pdf?company_id=<company>`. The click is a top-level safe navigation, so the browser sends the `SameSite=Lax` LedgerForce session and LedgerForce's RBAC and RLS decide; the URL itself grants nothing. Recorded as ADR-0143 (security, Proposed until the independent security review).
+- Why: RQ-0250 findings 5–7: a signed URL in a CRM field is a bearer credential at rest that every Salesforce reader, report and export can use (short-lived ones cannot live in a stored field); an Apex/LWC fetch needs CORS (ADR-0054) or an integration credential that bypasses LedgerForce RBAC.
+- Alternatives: short-lived HMAC-signed URL (rejected: expiry vs stored field, key management, exposure window); long-lived unguessable link like Stripe/Xero customer links (rejected: publishes tenant files, RQ-0135 check 4); Apex Named Credential callout (rejected: Salesforce sharing would decide access).
+- ADR: ADR-0143 · Status: proposed (security; delegated under DL-0691, awaiting the independent security review)
+
+### DL-1577 — Own RFC 6266/8187 Content-Disposition encoder for downloads; the ABA download uses it too
+- Date: 2026-12-15 · By: claude · Task: T-0391 · Category: security
+- Decision: `contentDispositionAttachment(name)` in `apps/api/src/security/content-disposition.ts`: control characters, `/` and `\` → `_`; `filename="…"` is an ASCII fallback with every character outside `[A-Za-z0-9 ._()-]` → `_`; `filename*=UTF-8''<percent-encoded UTF-8>` (RFC 8187 attr-char kept) is added when the fallback differs. The invoice PDF route and the ABA download use it. The inbox attachment route keeps Express's encoder (out of scope; its names are not tenant-configured numbers).
+- Why: T-0392 security review L-3. Spike (RQ-0250 S8) shows Express's `res.attachment` drops everything before `/` (an `INV/2026/` prefix vanishes), escapes `"` as a quoted-pair and emits raw Latin-1 bytes. The ABA name is already restricted to `[A-Za-z0-9._-]` by `aba-export.ts:139`, so the ABA interpolation was the same latent pattern but not exploitable; its header is unchanged for every name the exporter produces (the exact-header test passes unchanged).
+- Alternatives: Express `res.attachment` (rejected: path stripping and quoted-pair reliance); the `content-disposition` package directly (rejected: same behaviour, and a direct runtime dependency would need an ADR).
+- ADR: ADR-0143 · Status: accepted
+
+### DL-1578 — GET /ar/invoices/:id/pdf: ar.read, tenant from the principal, attachment with no-store, nosniff and a sandbox CSP; one 404 for everything not visible or not rendered
+- Date: 2026-12-15 · By: claude · Task: T-0391 · Category: security
+- Decision: The route reads `app.document_rendition` (document_type `customer_invoice`) in the request's tenant transaction (RLS) for the given company; it requires `ar.read`; responses are `application/pdf` with `Content-Length`, `nosniff`, `Cache-Control: no-store`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox` and `Content-Disposition: attachment`. Another tenant's or company's invoice, a draft and an unrendered invoice are the same `404 {"error":"not_found"}`. A download is a read and is not audited (as every other GET).
+- Why: RQ-0250 findings 1–2; the PDF shows nothing beyond the invoice an `ar.read` user can already read (the remittance account it prints is the company's own, printed for customers; ADR-0079 keeps it out of the row's metadata). `attachment` follows RQ-0148 (no inline viewer under loosened framing headers).
+- Alternatives: a new permission `ar.invoice.pdf` (rejected: no data beyond ar.read; would need a role-matrix change); `inline` (rejected, RQ-0148); 409 for "not rendered yet" (rejected: one 404 keeps the response uniform; the rendition normally exists seconds after posting).
+- ADR: ADR-0143 · Status: accepted
+
+### DL-1579 — The write-back handler derives LF_PDF_Link__c from an optional https publicUrl; payloads stay origin-free
+- Date: 2026-12-15 · By: claude · Task: T-0391 · Category: architecture
+- Decision: `salesforceWriteBackHandler({ …, publicUrl })` accepts an https origin (anything else is refused at construction); for each LF_Invoice__c upsert whose status is present and not Draft and that has no explicit `pdfUrl`, it adds `LF_PDF_Link__c` built by `invoicePdfLink(publicUrl, companyId, invoiceId)`. Without `publicUrl` or without the event's company nothing is added (as before). Registering the handler in the worker with `LF_PUBLIC_URL` is T-0441 (the worker registers no write-back handler today).
+- Why: RQ-0250 finding 8: outbox payloads are stored and replayed, so an origin baked into them would go stale; the `url` field kind accepts only https ≤ 255 chars.
+- Alternatives: producers put `pdfUrl` in each snapshot (rejected: three producers need the origin, and replays would carry an old one); a Salesforce formula field built from a custom setting (rejected: the base would be Salesforce-owned configuration of a LedgerForce-owned field).
+- ADR: ADR-0143 · Status: accepted
+
+### DL-1580 — Renditions: adjustment notes yes (T-0440), statements no
+- Date: 2026-12-15 · By: claude · Task: T-0391 · Category: scope
+- Decision: Adjustment notes get stored renditions (`document_type` `adjustment_note`, allowed by the 0103 format CHECK without a migration) and the same download route pattern — carded as T-0440. Statements get none: they are regenerated on request as of a date.
+- Why: RQ-0250 finding 9: adjustment notes are issued tax documents (ADR-0140) that must be reproducible exactly as issued; a statement is a point-in-time summary, not a tax document.
+- Alternatives: store statements too (rejected: no retention need; would store a new PDF per request); defer the decision (rejected: the card asks for it).
+- ADR: none · Status: accepted

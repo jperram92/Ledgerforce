@@ -1800,3 +1800,29 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-401 — Inbound email limits key IPv6 clients on the /64
 - Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0421 (DL-1554)
 - **Given** the rate-limit middleware with every class at 1 a minute and the inbound reader · **When** two addresses of one /64 post to the inbound routes, and two addresses of another /64 to sign-in, a write and the Stripe webhook · **Then** the second inbound request is refused (429; 503 for a second upload in flight), the other /64 and IPv4 addresses are not, and each address of the second /64 keeps its own sign-in, write and webhook bucket
+
+| SS-PLAT-414 | An ar.read user downloads the stored PDF of a posted invoice through `GET /ar/invoices/:id/pdf`: the stored bytes as an attachment with application/pdf, Content-Length, nosniff, no-store and a sandbox CSP (ADR-0143, DL-1578) | UC-01 | MVP | api-db | no | apps/api/src/ar/invoice-pdf.db.test.ts | T-0391 | green (local; verify.sh and review pending) | [.agent/evidence/T-0391/manifest.json](../../.agent/evidence/T-0391/manifest.json) | pending (T-0391 branch) |
+
+### SS-PLAT-414 — Stored invoice PDF download
+- Phase: MVP · Layer: **api-db** · Screenshot evidence: no · Task(s): T-0391 (DL-1578)
+- **Given** a posted invoice with its stored rendition (T-0119) and a signed-in user with `ar.read` · **When** they GET `/ar/invoices/<id>/pdf?company_id=<company>` · **Then** 200 with exactly the stored bytes, `Content-Type: application/pdf`, `Content-Length`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox` and `Content-Disposition: attachment; filename="<invoice no>.pdf"`
+
+| SS-PLAT-415 | The PDF route refuses: 401 without a session, 403 without ar.read, the same 404 for another tenant's invoice (also with that tenant's company id), another company of the same tenant, a draft and an unknown id; 400 for a malformed id or company (ADR-0143) | UC-01 | MVP | api-db | no | apps/api/src/ar/invoice-pdf.db.test.ts | T-0391 | green (local; verify.sh and review pending) | [.agent/evidence/T-0391/manifest.json](../../.agent/evidence/T-0391/manifest.json) | pending (T-0391 branch) |
+
+### SS-PLAT-415 — Stored PDF: authorisation and tenant isolation
+- Phase: MVP · Layer: **api-db** · Screenshot evidence: no · Task(s): T-0391 (DL-1578)
+- **Given** two tenants with a posted, rendered invoice each, a second company in tenant A, a draft and users with and without `ar.read` · **When** the PDF is requested without a session, without `ar.read`, by tenant A's user for tenant B's invoice (with B's or A's company id) and vice versa, for A's invoice under A's other company, for the draft and for an unknown id · **Then** 401, 403 and `404 {"error":"not_found","message":"invoice PDF not found"}` for every cross-tenant, cross-company, draft and unknown request; the tenant is the session's, never a URL parameter
+
+| SS-PLAT-416 | A hostile invoice-number prefix (`/"; filename=a.exe;`) cannot add or change a Content-Disposition parameter: an ASCII fallback with only `[A-Za-z0-9 ._()-]` plus an RFC 8187 `filename*` (T-0392 review L-3, DL-1577) | UC-01 | MVP | api-db, unit | no | apps/api/src/ar/invoice-pdf.db.test.ts, apps/api/src/security/content-disposition.test.ts | T-0391 | green (local; verify.sh and review pending) | [.agent/evidence/T-0391/manifest.json](../../.agent/evidence/T-0391/manifest.json) | pending (T-0391 branch) |
+
+### SS-PLAT-416 — RFC 6266/8187 file names for downloads
+- Phase: MVP · Layer: **api-db**, unit · Screenshot evidence: no · Task(s): T-0391 (DL-1577)
+- **Given** a tenant whose invoice number series prefix is `/"; filename=a.exe;` · **When** its posted invoice's PDF is downloaded · **Then** `Content-Disposition` is `attachment; filename="___ filename_a.exe_<n>.pdf"; filename*=UTF-8''_%22%3B%20filename%3Da.exe%3B<n>.pdf` — one `filename`, one `filename*`, two quotes; for every code point up to U+02FF, emoji, a lone surrogate and RFC 8187 specials the header is visible ASCII, parses into those parameters only and decodes without control characters or path separators; plain names (the ABA file) are unchanged
+- Mutation: raw interpolation (the old ABA pattern) yields `filename="/"; filename=a.exe;…` and fails the test (`.agent/evidence/T-0391/mutation-1-raw-content-disposition.txt`).
+
+| SS-PLAT-417 | The Salesforce write-back carries LF_PDF_Link__c for posted (non-draft) invoices: a non-secret deep link `https://<public origin>/ar/invoices/<id>/pdf?company_id=<company>`; none for drafts, none without an https public URL or the event's company; an explicit pdfUrl is kept; a non-https public URL is refused (ADR-0143, DL-1579) | UC-02 | MVP | unit (connector contract) | no | packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts | T-0391 | green (local; verify.sh and review pending) | [.agent/evidence/T-0391/manifest.json](../../.agent/evidence/T-0391/manifest.json) | pending (T-0391 branch) |
+
+### SS-PLAT-417 — Write-back carries the PDF link
+- Phase: MVP · Layer: **unit** (connector contract, fake sObject Collections checked against the SFDX package) · Screenshot evidence: no · Task(s): T-0391 (DL-1579)
+- **Given** an `invoice.posted` snapshot with a posted and a draft invoice and the handler's `publicUrl` · **When** the records are written back · **Then** the posted LF_Invoice__c has `LF_PDF_Link__c` = the deep link with one query parameter and the draft has none; without `publicUrl` or company nothing is added; `http://`, a path or a bare word as `publicUrl` is refused when the handler is built
+- Not yet in a deployment: the worker registers the write-back handler with `LF_PUBLIC_URL` in T-0441.
