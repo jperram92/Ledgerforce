@@ -92,7 +92,9 @@ const event = (id: string, type: string, object: Record<string, unknown>) =>
     data: { object },
   });
 const sign = (body: string) =>
-  `t=${String(NOW)},v1=${createHmac('sha256', secret).update(`${String(NOW)}.${body}`).digest('hex')}`;
+  `t=${String(NOW)},v1=${createHmac('sha256', secret)
+    .update(`${String(NOW)}.${body}`)
+    .digest('hex')}`;
 const deliver = (body: string) => handleStripeWebhook(f.db, Buffer.from(body), sign(body), cfg);
 
 interface LineRow {
@@ -282,9 +284,9 @@ describe('SS-PLAT-407: a payout that fails after paid posts GP-061 once [T-0402]
       });
     }
     // The old payout.paid snapshot of the failed payout is still a GP-027 duplicate.
-    expect(await deliver(event('evt_1T0402Gp061Paid1', 'payout.paid', payoutObject()))).toMatchObject(
-      { kind: 'payout_duplicate', entryId: gp027Entry },
-    );
+    expect(
+      await deliver(event('evt_1T0402Gp061Paid1', 'payout.paid', payoutObject())),
+    ).toMatchObject({ kind: 'payout_duplicate', entryId: gp027Entry });
     expect(await f.countEntries()).toBe(entries);
     expect(await failureRows()).toHaveLength(1);
     expect(stub.received.length).toBe(calls);
@@ -300,7 +302,11 @@ describe('SS-PLAT-407: a payout that fails after paid posts GP-061 once [T-0402]
         failed({ ...other, reconciliation_status: 'in_progress' }),
         'payout_reconciliation_pending',
       ],
-      ['evt_1T0402FailNoTx1', failed({ ...other, failure_balance_transaction: null }), 'malformed_payout'],
+      [
+        'evt_1T0402FailNoTx1',
+        failed({ ...other, failure_balance_transaction: null }),
+        'malformed_payout',
+      ],
       ['evt_1T0402Cancel001', failed({ ...other, status: 'canceled' }), 'payout_not_paid'],
     ];
     for (const [id, obj, reason] of cases) {
@@ -430,7 +436,9 @@ describe('SS-PLAT-409: app.stripe_payout_failure is guarded, insert-only and ten
           INSERT INTO app.stripe_payout_failure (company_id, stripe_payout_id, failure_balance_transaction,
                                                  failure_code, failed_on, amount, entry_id)
           VALUES (${f.companyId}, ${o.payout ?? GP061}, ${o.txn ?? 'txn_1T0402GuardProbe01'}, 'account_closed',
-                  ${o.on ?? '2026-11-20'}, ${o.amount ?? '1.00'}, ${o.entry ?? loose.entryId})`.execute(trx);
+                  ${o.on ?? '2026-11-20'}, ${o.amount ?? '1.00'}, ${o.entry ?? loose.entryId})`.execute(
+          trx,
+        );
       });
     await expect(insert({ entry: gp027Entry, amount: '1351.32' })).rejects.toMatchObject({
       code: '23514',

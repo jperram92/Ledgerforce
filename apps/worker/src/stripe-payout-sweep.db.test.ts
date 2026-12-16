@@ -46,7 +46,11 @@ beforeAll(async () => {
   await f.inTenant(async (trx) => {
     const p = await trx
       .insertInto('app.party')
-      .values({ company_id: f.companyId, legal_name: 'Stripe Payments Australia Pty Ltd', status: 'active' })
+      .values({
+        company_id: f.companyId,
+        legal_name: 'Stripe Payments Australia Pty Ltd',
+        status: 'active',
+      })
       .returning('id')
       .executeTakeFirstOrThrow();
     await trx
@@ -89,9 +93,9 @@ describe('SS-PLAT-409 the payout sweep is scheduled nightly and runs as a job [T
       log: () => undefined,
     };
     const first = await runStripePayoutSweep(h.app, deps, new Date('2026-12-10T16:05:00Z'));
-    expect(first.outcomes.filter((o) => o.kind === 'payout_posted').map((o) => o.stripePayoutId)).toEqual(
-      ['po_1T0402WebhookPaid1', 'po_1T0402MissedPaid01'],
-    );
+    expect(
+      first.outcomes.filter((o) => o.kind === 'payout_posted').map((o) => o.stripePayoutId),
+    ).toEqual(['po_1T0402WebhookPaid1', 'po_1T0402MissedPaid01']);
     const entries = await f.countEntries();
     const again = await runStripePayoutSweep(h.app, deps, new Date('2026-12-10T20:00:00Z'));
     expect(again.outcomes.some((o) => o.kind === 'payout_posted')).toBe(false);

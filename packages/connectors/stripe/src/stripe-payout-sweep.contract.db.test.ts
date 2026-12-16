@@ -63,7 +63,9 @@ const deliver = (id: string, type: string, object: Record<string, unknown>) => {
     type,
     data: { object },
   });
-  const sig = `t=${String(t)},v1=${createHmac('sha256', secret).update(`${String(t)}.${body}`).digest('hex')}`;
+  const sig = `t=${String(t)},v1=${createHmac('sha256', secret)
+    .update(`${String(t)}.${body}`)
+    .digest('hex')}`;
   return handleStripeWebhook(f.db, Buffer.from(body), sig, hook);
 };
 
@@ -94,7 +96,11 @@ beforeAll(async () => {
   await f.inTenant(async (trx) => {
     const p = await trx
       .insertInto('app.party')
-      .values({ company_id: f.companyId, legal_name: 'Stripe Payments Australia Pty Ltd', status: 'active' })
+      .values({
+        company_id: f.companyId,
+        legal_name: 'Stripe Payments Australia Pty Ltd',
+        status: 'active',
+      })
       .returning('id')
       .executeTakeFirstOrThrow();
     await trx
