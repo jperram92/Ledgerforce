@@ -130,7 +130,7 @@ describe('contentDispositionAttachment [T-0391]', () => {
       expect(h, cp.toString(16)).toBe('attachment; filename="inv_x.pdf"');
     }
     expect(seen).toBeGreaterThan(150);
-    // A real-world spoof: "INV-1‮fdp.exe" would display as "INV-1exe.pdf".
+    // A real-world spoof: U+202E renders the rest right to left, faking the visible extension.
     const p = params(contentDispositionAttachment('INV-1\u202Efdp.exe.pdf'));
     expect(p.params).toEqual([['filename', '"INV-1_fdp.exe.pdf"']]);
   });

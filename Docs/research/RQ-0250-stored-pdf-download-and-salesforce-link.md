@@ -143,3 +143,49 @@ express 5.2.1 content-disposition 1.1.0
 `high` for Q1, Q2 (executed spike, primary MDN/OWASP), Q3 cookie behaviour (MDN) and the
 repository facts. `medium` for the comparable-systems remark S10 (not re-fetched this session;
 it does not change the decision).
+
+## Addendum A1 (2026-12-20, T-0442) — Fetch Metadata against the cross-site popup oracle
+
+Added after resolution; the record above is unchanged. No new RQ number was reserved for T-0442,
+so the question (T-0391 security review L-2) is answered here, where the route was decided.
+
+**Question.** Should `GET /ar/invoices/:id/pdf` use Fetch Metadata (`Sec-Fetch-Site`,
+`Sec-Fetch-User`, `Sec-Fetch-Mode`, `Sec-Fetch-Dest`) to refuse a scripted cross-site popup that
+tells a download (popup stays same-origin with the opener) from a 404 (popup navigates away),
+without breaking the Salesforce `LF_PDF_Link__c` click? Or should the residual be recorded?
+
+| # | Source | Accessed | Kind | What it says |
+|---|---|---|---|---|
+| A1-S1 | https://raw.githubusercontent.com/w3c/webappsec-fetch-metadata/main/index.bs | 2026-12-20 | primary (W3C spec) | "`Sec-Fetch-User` … exposes whether or not a navigation request was triggered by user activation"; it is set only if the request "is a navigation request" and its user-activation flag is true; headers are appended only for potentially trustworthy (https) URLs. |
+| A1-S2 | https://raw.githubusercontent.com/mdn/content/main/files/en-us/web/http/reference/headers/sec-fetch-user/index.md (and `sec-fetch-site`, `sec-fetch-dest`) | 2026-12-20 | primary (MDN) | "When a request is triggered by something other than a user activation, the spec requires browsers to omit the header completely"; a user's link click sends `Dest: document`, `Mode: navigate`, `Site`, `User: ?1`. `Sec-` headers are forbidden request headers (page script cannot set them). |
+| A1-S3 | https://raw.githubusercontent.com/xsleaks/wiki/master/content/docs/attacks/navigations.md | 2026-12-20 | secondary (XS-Leaks wiki) | "Download Navigation (without iframes)": `win = open(url)`; if the response is an attachment the window stays same-origin and `win.origin` is readable, otherwise it throws — exactly review L-2. Works "regardless of any Framing Protections". |
+| A1-S4 | https://raw.githubusercontent.com/xsleaks/wiki/master/content/docs/defenses/isolation-policies/resource-isolation.md | 2026-12-20 | secondary (XS-Leaks wiki; Google's web.dev policy) | Resource Isolation Policy: allow no `Sec-Fetch-Site` (old browsers), `same-origin`/`same-site`/`none`, and *every* `navigate` GET — so it does **not** stop a popup oracle. |
+| A1-S5 | https://raw.githubusercontent.com/xsleaks/wiki/master/content/docs/defenses/isolation-policies/navigation-isolation.md | 2026-12-20 | secondary (XS-Leaks wiki) | Navigation Isolation Policy blocks all cross-site `navigate`/`nested-navigate` requests; "has the potential to break an application since it blocks all cross-site navigations, including navigations through hyperlinks"; suggests user confirmation instead of hard refusal. |
+| A1-S6 | https://raw.githubusercontent.com/OWASP/CheatSheetSeries/master/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.md | 2026-12-20 | primary (OWASP) | `Sec-Fetch-Site` is the primary signal; use `Sec-Fetch-Mode`/`Dest`/`User` "to further refine or tailor policies … (for example, allowing top-level navigation requests …)"; supported in all major browsers since March 2023 (Safari 16.4+), legacy fallback required. |
+| A1-S7 | https://raw.githubusercontent.com/golang/go/master/src/net/http/csrf.go | 2026-12-20 | source (Go 1.25 `CrossOriginProtection`) | A standard-library Fetch Metadata guard: safe methods always allowed; requests "without Sec-Fetch-Site or Origin headers are currently assumed to be" same-origin/non-browser and allowed. Shows the industry default of failing open for header-less clients. |
+| A1-S8 | Repository: `apps/api/src/security/csrf.ts` (ADR-0076) | 2026-12-20 | source code | LedgerForce already uses `Sec-Fetch-Site` (same-origin/none) for unsafe cookie requests and skips safe methods, so GET downloads had no Fetch Metadata check. |
+| A1-S9 | Experiment: Node 22 `fetch()` with `sec-fetch-mode: navigate` against a local echo server | 2026-12-20 | experiment | Node's fetch overwrites it with `sec-fetch-mode: cors` (keeps the other `sec-fetch-*`). The db test therefore sends requests through `node:http` to stand in for a browser navigation. |
+
+**Findings.**
+1. Neither published policy fits: Resource Isolation (A1-S4) lets the popup oracle through, and
+   Navigation Isolation (A1-S5) breaks the Salesforce link, which is a cross-site navigation.
+2. `Sec-Fetch-User: ?1` separates the two cases the review named: a user's click on the
+   Salesforce link carries it (A1-S2); `window.open` or `popup.location = …` driven by script
+   without a fresh user activation does not (A1-S1). Popup blockers already stop most
+   activation-less `window.open`, but once a page holds one popup it can re-navigate it in a loop
+   without activation; requiring `?1` turns "one click → unlimited probes" into "one probe per
+   click".
+3. Requiring `Mode: navigate` and `Dest: document` too keeps the allowance to top-level document
+   navigations (no `iframe`, `embed`, `object`); cross-site subresources get no Lax cookie anyway.
+4. `same-site` is treated like `cross-site`: the API and the web app share one origin (S9), so no
+   legitimate caller is same-site but not same-origin, and a sibling subdomain may be someone
+   else's.
+5. Requests without `Sec-Fetch-Site` must pass (A1-S6, A1-S7): browsers before 2023 and API
+   clients with a bearer token. Those keep the T-0391 behaviour (residual).
+6. The refusal must be indistinguishable from not-found (same status, body, headers), or it
+   would itself be the oracle; it runs after 401/403 and before the lookup.
+
+**Conclusion.** Enforce (DL-1587, ADR-0143 amendment 1): same-origin, none and header-less
+requests pass; any other `Sec-Fetch-Site` passes only with `Mode: navigate`, `Dest: document` and
+`User: ?1`; otherwise the not-found 404. Residual: one existence bit per lured user click, and
+browsers without Fetch Metadata. Confidence: high (spec, MDN, OWASP, executed tests).

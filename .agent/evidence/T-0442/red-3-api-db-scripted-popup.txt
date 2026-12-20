@@ -1,0 +1,34 @@
+
+ RUN  v4.1.12 <repo>
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34641
+ ❯ |api-db| apps/api/src/ar/invoice-pdf.db.test.ts (8 tests | 1 failed) 2008ms
+     × SS-PLAT-419 a scripted cross-site popup gets the not-found 404 for an existing invoice (T-0442, L-2) 35ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf.db.test.ts > T-0391 stored invoice PDF download > SS-PLAT-419 a scripted cross-site popup gets the not-found 404 for an existing invoice (T-0442, L-2)
+AssertionError: expected 200 to be 404 // Object.is equality
+
+- Expected
++ Received
+
+- 404
++ 200
+
+ ❯ apps/api/src/ar/invoice-pdf.db.test.ts:241:29
+    239|     const missing = await probe(pdfPath(randomUUID(), a.f.companyId), …
+    240|     const sameOriginMissing = await probe(pdfPath(randomUUID(), a.f.co…
+    241|     expect(existing.status).toBe(404);
+       |                             ^
+    242|     expect(existing.disposition).toBeNull();
+    243|     expect(JSON.parse(existing.body)).toEqual(NOT_FOUND_BODY);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+   Start at  04:48:53
+   Duration  9.27s (transform 4.13s, setup 0ms, import 6.10s, tests 2.01s, environment 0ms)
+

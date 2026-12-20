@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0442",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-416",
+      "file": ".agent/evidence/T-0442/20261220-045328-tests-api-unit.json",
+      "test": "1 test(s): apps/api/src/security/content-disposition.test.ts › contentDispositionAttachment [T-0391] › SS-PLAT-416 a hostile invoice prefix cannot add or alter parameters (L-3)",
+      "commit": "83e99d8bd685",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:53:28.950Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-418",
+      "file": ".agent/evidence/T-0442/20261220-045328-tests-api-unit.json",
+      "test": "1 test(s): apps/api/src/security/content-disposition.test.ts › contentDispositionAttachment [T-0391] › SS-PLAT-418 bidi controls, format characters and line/paragraph separators become _ (T-0442, L-1)",
+      "commit": "83e99d8bd685",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:53:28.950Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-419",
+      "file": ".agent/evidence/T-0442/20261220-045328-tests-api-unit.json",
+      "test": "2 test(s): apps/api/src/security/fetch-metadata.test.ts › isSameOriginOrUserNavigation [T-0442] › SS-PLAT-419 allows a user click from another site (the Salesforce link, review I-2) | apps/api/src/security/fetch-metadata.test.ts › isSameOriginOrUserNavigation [T-0442] › SS-PLAT-419 refuses a scripted cross-site or same-site navigation (review L-2)",
+      "commit": "83e99d8bd685",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:53:28.950Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-414",
+      "file": ".agent/evidence/T-0442/20261220-045330-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ar/invoice-pdf.db.test.ts › T-0391 stored invoice PDF download › SS-PLAT-414 an ar.read user downloads the stored bytes as an attachment with safe headers",
+      "commit": "83e99d8bd685",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:53:30.368Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-415",
+      "file": ".agent/evidence/T-0442/20261220-045330-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ar/invoice-pdf.db.test.ts › T-0391 stored invoice PDF download › SS-PLAT-415 refuses without a session (401) and without ar.read (403) | apps/api/src/ar/invoice-pdf.db.test.ts › T-0391 stored invoice PDF download › SS-PLAT-415 the same 404 across tenants and companies, for a draft and an unknown id | apps/api/src/ar/invoice-pdf.db.test.ts › T-0391 stored invoice PDF download › SS-PLAT-415 a malformed id or company id is 400 | apps/api/src/ar/invoice-pdf.db.test.ts › T-0391 stored invoice PDF download › SS-PLAT-415 a posted invoice whose PDF is not rendered yet is the same 404 (T-0442, I-1)",
+      "commit": "83e99d8bd685",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:53:30.368Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-416",
+      "file": ".agent/evidence/T-0442/20261220-045330-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ar/invoice-pdf.db.test.ts › T-0391 stored invoice PDF download › SS-PLAT-416 a hostile invoice prefix cannot add or change Content-Disposition parameters",
+      "commit": "83e99d8bd685",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:53:30.368Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-419",
+      "file": ".agent/evidence/T-0442/20261220-045330-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ar/invoice-pdf.db.test.ts › T-0391 stored invoice PDF download › SS-PLAT-419 a user click from another site downloads the PDF (Salesforce link, T-0442, I-2) | apps/api/src/ar/invoice-pdf.db.test.ts › T-0391 stored invoice PDF download › SS-PLAT-419 a scripted cross-site popup gets the not-found 404 for an existing invoice (T-0442, L-2)",
+      "commit": "83e99d8bd685",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:53:30.368Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-417",
+      "file": ".agent/evidence/T-0442/20261220-045337-tests-unit.json",
+      "test": "4 test(s): packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts › SS-PLAT-417 write-back PDF link [T-0391] › builds the deep link from the public origin, company and invoice | packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts › SS-PLAT-417 write-back PDF link [T-0391] › SS-PLAT-417 a posted invoice is written with LF_PDF_Link__c; a draft gets none | packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts › SS-PLAT-417 write-back PDF link [T-0391] › adds nothing without a public URL or without the event company, and keeps an explicit link | packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts › SS-PLAT-417 write-back PDF link [T-0391] › the handler refuses a public URL that is not an https origin",
+      "commit": "83e99d8bd685",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:53:37.829Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-420",
+      "file": ".agent/evidence/T-0442/20261220-045337-tests-unit.json",
+      "test": "3 test(s): packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts › SS-PLAT-420 an explicit pdfUrl only on the LedgerForce origin [T-0442] › keeps an explicit link on the configured origin (with or without a trailing slash) | packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts › SS-PLAT-420 an explicit pdfUrl only on the LedgerForce origin [T-0442] › SS-PLAT-420 refuses an explicit link on any other origin | packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts › SS-PLAT-420 an explicit pdfUrl only on the LedgerForce origin [T-0442] › SS-PLAT-420 refuses any explicit link when no public origin is configured",
+      "commit": "83e99d8bd685",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:53:37.829Z",
+      "result": "passed"
+    }
+  ]
+}

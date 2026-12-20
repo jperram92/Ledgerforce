@@ -7470,3 +7470,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: keep the card within its estimate; both follow-ups are independent of the posting. Tooling found on the way: the decision log passed 1 MiB, so the golden guard's `git show` of a recent approval commit failed with ENOBUFS (Node's default spawnSync/execFileSync buffer); `scripts/agent/lib/git.ts` `gitTry` and the approval reader now pass `maxBuffer` 256 MiB (test: golden-approvals.test.ts "larger than 1 MiB"; nothing in the guard's rules changes).
 - Alternatives: widen the bank matcher now (rejected: a separate UC-08 behaviour with its own tests).
 - ADR: ADR-0142 · Status: accepted
+
+### DL-1586 — Download file names: Unicode format characters and line/paragraph separators become `_`
+- Date: 2026-12-20 · By: claude · Task: T-0442 · Category: security
+- Decision: `contentDispositionAttachment()` replaces every Unicode Cc, Cf, Zl and Zp code point (bidi overrides and isolates, zero-width characters, U+061C, soft hyphen, BOM, tag characters, U+2028/2029), `/` and `\` with `_` before encoding (`/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}/\\]/gu`); ordinary letters, marks and spaces in any script stay in `filename*`.
+- Why: T-0391 security review L-1: a tenant admin could put U+202E etc. into the invoice prefix and `filename*` would carry it, so some user agents and OS shells would show a spoofed name. Replacing whole categories covers future code points without a hand list (ADR-0143 amendment 1).
+- Alternatives: a hand list of bidi code points (rejected: misses other Cf characters); dropping the characters (rejected: the encoder never drops, it substitutes — DL-1577); dropping `filename*` for non-ASCII names (rejected: breaks legitimate non-English names).
+- ADR: ADR-0143 (amendment 1) · Status: accepted
+
+### DL-1587 — Invoice PDF route: Fetch Metadata refuses scripted cross-site navigations with the not-found 404
+- Date: 2026-12-20 · By: claude · Task: T-0442 · Category: security
+- Decision: `GET /ar/invoices/:id/pdf` allows requests without `Sec-Fetch-Site`, and requests with `same-origin` or `none`. Any other value is allowed only for a user-activated top-level document navigation (`Sec-Fetch-Mode: navigate`, `Sec-Fetch-Dest: document`, `Sec-Fetch-User: ?1`). Every other request gets exactly the not-found 404, checked after 401/403 and before the lookup (`apps/api/src/security/fetch-metadata.ts`). The L-2 residual accepted in DL-1581 is closed and a smaller residual is recorded instead.
+- Why: RQ-0250 addendum A1. The Resource Isolation Policy allows all navigations, so the popup oracle still works. The Navigation Isolation Policy breaks the Salesforce link. `Sec-Fetch-User` is set only on user activation (W3C Fetch Metadata), so the Salesforce click passes and a popup re-navigated from script does not. Header-less clients pass, as in OWASP's guidance and Go's CrossOriginProtection.
+- Alternatives: record the residual only (rejected: the fix is small, standard and testable); refuse all cross-site navigations (rejected: breaks LF_PDF_Link__c); a 403 or a separate error (rejected: a different answer would itself be the oracle); a Nest guard (not used: the API authorises in the tenant interceptor and has no guards, so the check sits beside the lookup it protects).
+- ADR: ADR-0143 (amendment 1) · Status: accepted
+
+### DL-1588 — Salesforce write-back: an explicit pdfUrl only on the configured LedgerForce origin
+- Date: 2026-12-20 · By: claude · Task: T-0442 · Category: security
+- Decision: `mapToRecords(payload, { pdfOrigin })` refuses an explicit `pdfUrl` (LF_PDF_Link__c) whose URL origin is not `pdfOrigin` (TypeError `…pdfUrl must be on the LedgerForce public origin`). With no origin, any explicit link is refused. `null` (clear) is allowed. `writeBackRecords` passes the handler's https public origin. The nightly re-push has no origin and reports such an event as unmappable instead of re-sending it.
+- Why: T-0391 security review I-3. No producer sets `pdfUrl` today, but one that ever copied user input into it would plant a phishing link in a field Salesforce users trust. Checking in the shared mapper also covers the re-push path, which never passes through the handler.
+- Alternatives: drop the `pdfUrl` override entirely (rejected: changes contract v1 for no gain); check only in `writeBackRecords` (rejected: the re-push would bypass it); thread the public origin into the nightly re-push (rejected for now: no producer, extra wiring; the event is reported, not lost).
+- ADR: ADR-0143 (amendment 1) · Status: accepted
+
+### DL-1589 — T-0442 bookkeeping: AC-5 confirmed on T-0441, research as an RQ-0250 addendum, ADR-0143 front matter
+- Date: 2026-12-20 · By: claude · Task: T-0442 · Category: process
+- Decision: AC-5 (review I-4) is confirmed: `.agent/backlog/T-0441.md` already requires a same-origin relative return path (Goal and the DL-1581 note), so T-0442 makes no change there. The Fetch Metadata research is appended to RQ-0250 as addendum A1, because no new RQ id was reserved for this card. ADR-0143's front matter `status` is set to Accepted to match its Status section, the index and DL-1581.
+- Why: use only reserved ids; keep the research beside the decision it extends; the front matter had not been updated when the ADR was accepted.
+- Alternatives: take a new RQ id (rejected: not reserved, it could collide with a parallel builder); leave the front matter stale (rejected: tools read it).
+- ADR: ADR-0143 · Status: accepted

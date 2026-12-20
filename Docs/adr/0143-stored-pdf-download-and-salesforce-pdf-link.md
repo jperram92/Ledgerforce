@@ -1,7 +1,7 @@
 ---
 adr: 0143
 title: "Stored invoice PDFs are downloaded only through an authenticated, RBAC-checked API route; LF_PDF_Link__c is a non-secret deep link to it (no signed URLs); RFC 6266/8187 file names"
-status: Proposed
+status: Accepted
 date: 2026-12-15
 author: claude
 category: security
@@ -106,6 +106,40 @@ Chosen option: **4**.
   `publicUrl`, and an explicit value is not overwritten.
 - `apps/api/src/ap/payment-batch-aba.db.test.ts`: the ABA header is unchanged.
 
+## Amendment 1 (2026-12-20, T-0442, DL-1586..DL-1588) — hardening from the T-0391 security review
+
+Added after acceptance; the accepted text above is unchanged. Research: RQ-0250 addendum A1.
+
+1. **File names (review L-1, DL-1586).** Decision item 3 is extended: besides control characters
+   (Unicode Cc), `/` and `\`, every format character (Unicode Cf: bidi overrides and isolates
+   U+202A–U+202E and U+2066–U+2069, zero-width U+200B–U+200F, U+061C, soft hyphen, BOM, tags) and
+   the line and paragraph separators (Zl, Zp) become `_` before encoding, so `filename*` can no
+   longer display a spoofed name.
+2. **Cross-site popup oracle (review L-2, DL-1587).** The L-2 residual that the Status section
+   accepted is closed, not carried: `GET /ar/invoices/:id/pdf` answers a request whose
+   `Sec-Fetch-Site` is neither `same-origin` nor `none` with the same `404 {"error":"not_found"}`
+   as not-found, before any lookup, unless it is a user-activated top-level navigation
+   (`Sec-Fetch-Mode: navigate`, `Sec-Fetch-Dest: document`, `Sec-Fetch-User: ?1`). A request
+   without Fetch Metadata (browsers before 2023, API clients) is not refused
+   (`apps/api/src/security/fetch-metadata.ts`). The Salesforce click (I-2) keeps working.
+   - **Residual (accepted):** a hostile page that already knows both UUIDs can still learn
+     existence once per real user click it lures (each probe needs a fresh user activation), and
+     browsers without Fetch Metadata are not covered. No content is ever disclosed, and the 401,
+     403, CORP, frame-ancestors and SameSite=Lax controls are unchanged.
+3. **Explicit `pdfUrl` (review I-3, DL-1588).** Decision item 4 is extended: an explicit `pdfUrl`
+   in a write-back payload is accepted only on the deployment's https public origin
+   (`mapToRecords(payload, { pdfOrigin })`); another origin, or any explicit link when no origin
+   is configured, is refused (TypeError, the outbox retries and dead-letters it). The nightly
+   re-push has no origin and reports such an event as unmappable. `null` (clear) is allowed.
+4. **Validation.** I-1: `invoice-pdf.db.test.ts` now has its own case for a posted invoice whose
+   PDF is not rendered yet (same 404). Further tests: `content-disposition.test.ts`
+   (SS-PLAT-418, every Cf/Zl/Zp code point), `fetch-metadata.test.ts` and `invoice-pdf.db.test.ts`
+   (SS-PLAT-419: cross-site click 200, scripted cross-site and same-site navigations 404 identical
+   to not-found, legacy and address-bar requests 200), `pdf-link.contract.test.ts` and
+   `stale-writebacks.test.ts` (SS-PLAT-420). The file-name note in Validation above
+   (`pdf-link.test.ts`) refers to `pdf-link.contract.test.ts` (review I-1).
+5. **I-4** stays with T-0441 (same-origin relative return path only); **I-5** needs no action.
+
 ## Links
 
-RQ-0250, RQ-0148, RQ-0135, ADR-0136, ADR-0054, ADR-0076, ADR-0079, T-0391, T-0440, T-0441.
+RQ-0250, RQ-0148, RQ-0135, ADR-0136, ADR-0054, ADR-0076, ADR-0079, T-0391, T-0440, T-0441, T-0442.
