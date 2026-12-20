@@ -15,6 +15,8 @@
  *     from the URL), ar.read; an attachment with an RFC 6266/8187 file name, application/pdf,
  *     nosniff, no-store and a sandbox CSP. Another tenant's or company's invoice, a draft and an
  *     invoice not rendered yet are the same 404. Salesforce's LF_PDF_Link__c points here.
+ *     A cross-site (or same-site) request that is not a user-activated top-level navigation gets
+ *     that same 404 before any lookup (T-0442, review L-2, ADR-0143 amendment 1, DL-1587).
  */
 import {
   BadRequestException,
@@ -48,6 +50,7 @@ import type { Request, Response } from 'express';
 import { principalOf, tokenPrincipalOf } from '../auth/session-tenant-resolver.ts';
 import { RequirePermission } from '../authz/permission.decorator.ts';
 import { contentDispositionAttachment } from '../security/content-disposition.ts';
+import { isSameOriginOrUserNavigation } from '../security/fetch-metadata.ts';
 import { InvalidSodSubject, SoD, type SubjectFrom } from '../sod/sod.decorator.ts';
 import { sodOutlook } from '../sod/sod.service.ts';
 import { AuditTrail, TenantTx } from '../tenancy/tenant-tx.ts';
@@ -240,18 +243,19 @@ export class ArInvoicesController {
   @Get(':id/pdf')
   @RequirePermission('ar.read')
   async pdf(
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
     @Param('id') id: string,
     @Query('company_id') companyId: unknown,
   ): Promise<StreamableFile> {
     const company = uuid(companyId, 'company_id');
-    const pdf = await findDocumentRendition(
-      this.tx.get(),
-      company,
-      CUSTOMER_INVOICE,
-      uuid(id, 'id'),
-    );
-    if (!pdf) throw new NotFoundException({ error: 'not_found', message: 'invoice PDF not found' });
+    const invoiceId = uuid(id, 'id');
+    const notFound = () =>
+      new NotFoundException({ error: 'not_found', message: 'invoice PDF not found' });
+    // A scripted cross-site popup must not tell a download from a 404 (DL-1587).
+    if (!isSameOriginOrUserNavigation(req.headers)) throw notFound();
+    const pdf = await findDocumentRendition(this.tx.get(), company, CUSTOMER_INVOICE, invoiceId);
+    if (!pdf) throw notFound();
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Length', String(pdf.sizeBytes));
     res.setHeader('Content-Disposition', contentDispositionAttachment(pdf.fileName));

@@ -10,9 +10,16 @@
  *   and an unknown id; a malformed id or company is 400.
  * SS-PLAT-416 — a hostile invoice prefix (`/"; filename=a.exe;`) cannot add or change a
  *   Content-Disposition parameter (RFC 6266 / 8187; T-0392 review L-3).
+ * T-0442 (T-0391 security review, DL-1581, DL-1587, ADR-0143 amendment 1):
+ * SS-PLAT-415 — a posted invoice whose PDF is not rendered yet is the same 404 (review I-1).
+ * SS-PLAT-419 — a user's click from another site (Salesforce's LF_PDF_Link__c: cross-site,
+ *   navigate, document, Sec-Fetch-User ?1) downloads the PDF (review I-2); a scripted cross-site or
+ *   same-site navigation (a popup re-navigated from script, no user activation) gets the same 404
+ *   as not-found for an existing invoice, so it cannot be used as an existence oracle (review L-2).
  */
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
+import { request } from 'node:http';
 import { storeInvoiceRendition, type PdfRenderPort } from '@ledgerforce/documents';
 import {
   createPostedInvoiceFixture,
@@ -23,6 +30,8 @@ import { createApi, type Api } from '../app.ts';
 
 let a: PostedInvoiceFixture;
 let b: PostedInvoiceFixture;
+/** A third tenant whose posted invoice has no stored rendition yet (review I-1). */
+let c: PostedInvoiceFixture;
 let api: Api;
 const HOSTILE_PREFIX = '/"; filename=a.exe;';
 const cookies = new Map<string, string>();
@@ -46,12 +55,49 @@ async function user(fx: PostedInvoiceFixture, who: string, roles: string[]): Pro
   return id;
 }
 
-async function get(path: string, who: string | null) {
-  const c = who ? cookies.get(who) : undefined;
-  return fetch(`${api.url}${path}`, {
-    headers: c ? { cookie: `lf_session=${c}`, 'sec-fetch-site': 'same-origin' } : {},
+const SAME_ORIGIN = { 'sec-fetch-site': 'same-origin' };
+/**
+ * GET through node:http, not fetch(): Node's fetch always sends its own `Sec-Fetch-Mode: cors`, so
+ * it cannot stand in for a browser navigation (T-0442). Returns a WHATWG Response for the asserts.
+ */
+async function get(
+  path: string,
+  who: string | null,
+  fetchMeta: Record<string, string> = SAME_ORIGIN,
+): Promise<Response> {
+  const session = who ? cookies.get(who) : undefined;
+  const headers = session ? { cookie: `lf_session=${session}`, ...fetchMeta } : {};
+  return new Promise((resolve, reject) => {
+    const req = request(`${api.url}${path}`, { headers }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (c: Buffer) => chunks.push(c));
+      res.on('error', reject);
+      res.on('end', () => {
+        const h = new Headers();
+        for (const [k, v] of Object.entries(res.headers)) {
+          for (const one of Array.isArray(v) ? v : v === undefined ? [] : [v]) h.append(k, one);
+        }
+        resolve(new Response(Buffer.concat(chunks), { status: res.statusCode ?? 0, headers: h }));
+      });
+    });
+    req.on('error', reject);
+    req.end();
   });
 }
+/** What a browser sends for a click on a link on another site (e.g. Salesforce Lightning). */
+const CROSS_SITE_CLICK = {
+  'sec-fetch-site': 'cross-site',
+  'sec-fetch-mode': 'navigate',
+  'sec-fetch-dest': 'document',
+  'sec-fetch-user': '?1',
+};
+/** The same navigation started by script (window.open / location= without user activation). */
+const CROSS_SITE_SCRIPTED = {
+  'sec-fetch-site': 'cross-site',
+  'sec-fetch-mode': 'navigate',
+  'sec-fetch-dest': 'document',
+};
+const NOT_FOUND_BODY = { error: 'not_found', message: 'invoice PDF not found' };
 const pdfPath = (invoiceId: string, companyId: string) =>
   `/ar/invoices/${invoiceId}/pdf?company_id=${companyId}`;
 
@@ -61,6 +107,7 @@ beforeAll(async () => {
     tdb: a.f.tdb,
     prefix: HOSTILE_PREFIX,
   });
+  c = await createPostedInvoiceFixture('01900000-0000-7000-8000-000000044201', { tdb: a.f.tdb });
   for (const [fx, label] of [
     [a, 'tenant A'],
     [b, 'tenant B'],
@@ -78,6 +125,7 @@ beforeAll(async () => {
     arClerk: await user(a, 'arClerk', ['ar_clerk']),
     sales: await user(a, 'sales', ['sales_user']),
     bClerk: await user(b, 'bClerk', ['ar_clerk']),
+    cClerk: await user(c, 'cClerk', ['ar_clerk']),
   };
   api = await createApi({ databaseUrl: a.f.tdb.url('lf_app'), sessions: {} });
   if (!api.sessions) throw new Error('sessions not configured');
@@ -91,10 +139,15 @@ beforeAll(async () => {
     'bClerk',
     await api.sessions.create(b.f.tenantId, { userId: ids.bClerk, ...signedIn }),
   );
-}, 180_000);
+  cookies.set(
+    'cClerk',
+    await api.sessions.create(c.f.tenantId, { userId: ids.cClerk, ...signedIn }),
+  );
+}, 240_000);
 
 afterAll(async () => {
   await (api as Api | undefined)?.close();
+  await (c as PostedInvoiceFixture | undefined)?.f.close();
   await (b as PostedInvoiceFixture | undefined)?.f.close();
   await (a as PostedInvoiceFixture | undefined)?.f.close();
 });
@@ -163,5 +216,65 @@ describe('T-0391 stored invoice PDF download', () => {
     expect(cd.match(/filename=/g)).toHaveLength(1);
     expect(cd.match(/filename\*=/g)).toHaveLength(1);
     expect(cd.match(/"/g)).toHaveLength(2);
+  });
+
+  it('SS-PLAT-415 a posted invoice whose PDF is not rendered yet is the same 404 (T-0442, I-1)', async () => {
+    const rendered = await c.f.admin.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM app.document_rendition WHERE tenant_id = $1`,
+      [c.f.tenantId],
+    );
+    expect(rendered.rows[0]?.n).toBe(0);
+    const status = await c.f.admin.query<{ status: string }>(
+      'SELECT status FROM app.sales_invoice WHERE id = $1',
+      [c.invoiceId],
+    );
+    expect(status.rows[0]?.status).toBe('posted');
+    const r = await get(pdfPath(c.invoiceId, c.f.companyId), 'cClerk');
+    expect(r.status).toBe(404);
+    expect(await r.json()).toEqual(NOT_FOUND_BODY);
+  });
+
+  it('SS-PLAT-419 a user click from another site downloads the PDF (Salesforce link, T-0442, I-2)', async () => {
+    const r = await get(pdfPath(a.invoiceId, a.f.companyId), 'arClerk', CROSS_SITE_CLICK);
+    expect(r.status).toBe(200);
+    expect(Buffer.from(await r.arrayBuffer()).equals(Buffer.from(pdfOf('tenant A')))).toBe(true);
+    expect(r.headers.get('content-disposition')).toBe(`attachment; filename="${a.invoiceNo}.pdf"`);
+    // A browser without Fetch Metadata (or a non-browser client) is not refused.
+    expect((await get(pdfPath(a.invoiceId, a.f.companyId), 'arClerk', {})).status).toBe(200);
+    // Typed into the address bar or opened from a bookmark.
+    expect(
+      (await get(pdfPath(a.invoiceId, a.f.companyId), 'arClerk', { 'sec-fetch-site': 'none' }))
+        .status,
+    ).toBe(200);
+  });
+
+  it('SS-PLAT-419 a scripted cross-site popup gets the not-found 404 for an existing invoice (T-0442, L-2)', async () => {
+    const probe = async (path: string, meta: Record<string, string>) => {
+      const r = await get(path, 'arClerk', meta);
+      return {
+        status: r.status,
+        type: r.headers.get('content-type'),
+        disposition: r.headers.get('content-disposition'),
+        body: await r.text(),
+      };
+    };
+    const existing = await probe(pdfPath(a.invoiceId, a.f.companyId), CROSS_SITE_SCRIPTED);
+    const missing = await probe(pdfPath(randomUUID(), a.f.companyId), CROSS_SITE_SCRIPTED);
+    const sameOriginMissing = await probe(pdfPath(randomUUID(), a.f.companyId), SAME_ORIGIN);
+    expect(existing.status).toBe(404);
+    expect(existing.disposition).toBeNull();
+    expect(JSON.parse(existing.body)).toEqual(NOT_FOUND_BODY);
+    // Indistinguishable from a real not-found, scripted or not.
+    expect(existing).toEqual(missing);
+    expect(existing).toEqual(sameOriginMissing);
+    // A sibling subdomain is treated like another site.
+    expect(
+      (
+        await probe(pdfPath(a.invoiceId, a.f.companyId), {
+          ...CROSS_SITE_SCRIPTED,
+          'sec-fetch-site': 'same-site',
+        })
+      ).status,
+    ).toBe(404);
   });
 });

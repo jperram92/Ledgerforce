@@ -4,6 +4,11 @@
  * (`https://<public origin>/ar/invoices/<id>/pdf?company_id=<company>`), derived by the handler
  * from its `publicUrl` option and the event's company; outbox payloads stay origin-free. Sent to
  * the local fake sObject Collections server, which checks fields against the SFDX package.
+ *
+ * SS-PLAT-420 (T-0442, T-0391 security review I-3, DL-1588) — an explicit `pdfUrl` in a payload is
+ * accepted only on the configured LedgerForce public origin: another origin, a look-alike host, a
+ * non-default port, or any explicit link when no public origin is configured is refused, so a
+ * producer that ever copies user input into it cannot plant a phishing link in Salesforce.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -12,7 +17,12 @@ import {
 } from '../testing/fake-salesforce-rest.ts';
 import { testInstanceOrigin } from '../testing/origin.ts';
 import type { RestSession } from './collections.ts';
-import { invoicePdfLink, writeBackRecords } from './mapping.ts';
+import {
+  invoicePdfLink,
+  mapToRecords,
+  parseWriteBackPayload,
+  writeBackRecords,
+} from './mapping.ts';
 import { salesforceWriteBackHandler, writeBack, type WriteBackHandlerDeps } from './writeback.ts';
 
 const INSTANCE = testInstanceOrigin('https://harbour-dev-ed.develop.my.salesforce.com');
@@ -116,5 +126,41 @@ describe('SS-PLAT-417 write-back PDF link [T-0391]', () => {
     }
     expect(() => salesforceWriteBackHandler({ ...deps, publicUrl: PUBLIC })).not.toThrow();
     expect(() => salesforceWriteBackHandler(deps)).not.toThrow();
+  });
+});
+
+describe('SS-PLAT-420 an explicit pdfUrl only on the LedgerForce origin [T-0442]', () => {
+  const withLink = (pdfUrl: string | null) => event([invoice(POSTED, 'paid', { pdfUrl })]);
+  const linkOf = (rs: ReturnType<typeof writeBackRecords>) => rs[0]?.fields['LF_PDF_Link__c'];
+
+  it('keeps an explicit link on the configured origin (with or without a trailing slash)', () => {
+    const own = `${PUBLIC}/ar/invoices/${POSTED}/pdf?company_id=${COMPANY}`;
+    expect(linkOf(writeBackRecords(withLink(own), { publicUrl: PUBLIC }))).toBe(own);
+    expect(linkOf(writeBackRecords(withLink(own), { publicUrl: `${PUBLIC}/` }))).toBe(own);
+    // null clears the field in Salesforce and points nowhere: allowed.
+    expect(linkOf(writeBackRecords(withLink(null), { publicUrl: PUBLIC }))).toBeNull();
+  });
+
+  it('SS-PLAT-420 refuses an explicit link on any other origin', () => {
+    for (const foreign of [
+      'https://evil.example/ar/invoices/x/pdf',
+      'https://ledgerforce.harbour.example.evil.example/pdf',
+      'https://ledgerforce.harbour.example:8443/pdf',
+      'https://evil.example/@ledgerforce.harbour.example',
+      'https://xn--ledgerforce-harbour-example.example/pdf',
+    ]) {
+      expect(() => writeBackRecords(withLink(foreign), { publicUrl: PUBLIC }), foreign).toThrow(
+        /pdfUrl must be on the LedgerForce public origin/,
+      );
+    }
+  });
+
+  it('SS-PLAT-420 refuses any explicit link when no public origin is configured', () => {
+    expect(() => writeBackRecords(withLink(`${PUBLIC}/x`), {})).toThrow(/pdfUrl/);
+    // The bare mapper (also used by the nightly re-push, which has no public origin) refuses it
+    // too, so a stale event cannot carry a foreign link past the handler's check.
+    expect(() => mapToRecords(parseWriteBackPayload(withLink(`${PUBLIC}/x`).payload))).toThrow(
+      /pdfUrl/,
+    );
   });
 });
