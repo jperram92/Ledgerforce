@@ -7605,3 +7605,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: rely on the generic cross-tenant suite (rejected: it does not cover the company filter of this lookup).
 - ADR: none · Status: accepted
 
+
+### DL-1601 — T-0390 independent security re-review PASS (T-0439)
+- Date: 2026-12-20 · By: claude · Task: T-0390 · Category: security
+- Decision: Record the re-review of T-0390 at 24c2a137 (`.agent/evidence/T-0390/security-review-2.md`, appended to the first report): PASS. M-1 fixed by `localGroupConcurrency: 1` — the reviewer re-ran the race through the real worker loop (0/40 trials ran two jobs of one tenant at once, 40/40 used different tenants, 14 claims put back with retry_count unchanged, every job delivered once), a hung tenant does not block the second slot, and switching back to `groupConcurrency` turns the new test red. L-1 (legacy handler cap) and L-2 (cross-tenant and cross-company stored-PDF test) fixed. Info carried: a failed `restore()` waits for the 5-minute expiry; two hung tenants can hold both slots up to the render timeout; no cross-container per-tenant limit (T-0393, compose runs one worker). T-0439 is satisfied.
+- Why: DL-0691 requires an independent security review to pass before main.
+- Alternatives: none — the review passed.
+- ADR: ADR-0136 amendment 4 · Status: accepted
