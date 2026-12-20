@@ -58,6 +58,7 @@ import type { Kms } from '@ledgerforce/shared/crypto';
 import type { Request, Response } from 'express';
 import { principalOf, tokenPrincipalOf } from '../auth/session-tenant-resolver.ts';
 import { RequirePermission, RequireStepUp } from '../authz/permission.decorator.ts';
+import { contentDispositionAttachment } from '../security/content-disposition.ts';
 import { requireKey } from '../settings/settings-common.ts';
 import { InvalidSodSubject, SoD, type SubjectFrom } from '../sod/sod.decorator.ts';
 import { AuditTrail, TenantTx } from '../tenancy/tenant-tx.ts';
@@ -370,7 +371,8 @@ export class ApPaymentBatchesController {
       after: { aba_file: file.fileName, payment_count: file.paymentCount, total: file.total },
     });
     res.setHeader('Content-Type', 'text/plain; charset=us-ascii');
-    res.setHeader('Content-Disposition', `attachment; filename="${file.fileName}"`);
+    // RFC 6266/8187 (T-0391, DL-1577): unchanged for the exporter's [A-Za-z0-9._-] names.
+    res.setHeader('Content-Disposition', contentDispositionAttachment(file.fileName));
     res.setHeader('Cache-Control', 'no-store');
     return file.content;
   }

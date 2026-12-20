@@ -12,9 +12,16 @@
 import { writeFileSync } from 'node:fs';
 import { allowPrivateMailHostsFromEnv, mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
 import { createDb, databaseUrlFromEnv } from '@ledgerforce/db';
-import { reminderEmailHandler, SmtpSender } from '@ledgerforce/email';
-import { StripeClient } from '@ledgerforce/connector-stripe';
-import { enqueue, HandlerRegistry, ledgerOutbox, runtimeBossOptions } from '@ledgerforce/outbox';
+import { reminderEmailHandler, SmtpSender, smtpConfigFromEnv } from '@ledgerforce/email';
+import { StripeClient, stripePayoutOwnerFromEnv } from '@ledgerforce/connector-stripe';
+import {
+  enqueue,
+  HandlerRegistry,
+  ledgerOutbox,
+  OUTBOX_RENDER_QUEUE,
+  OUTBOX_RENDER_WORK,
+  runtimeBossOptions,
+} from '@ledgerforce/outbox';
 import { kmsFromEnv } from '@ledgerforce/shared/crypto';
 import { sql } from 'kysely';
 import { PgBoss } from 'pg-boss';
@@ -25,6 +32,7 @@ import { invoiceHandlersFromEnv } from './invoice-pdf-job.ts';
 import { startOutboxWorker } from './outbox-worker.ts';
 import { checkPgBossPins } from './pgboss-pins.ts';
 import { startSecurityNoticeWorker } from './security-notices.ts';
+import { startStripePayoutSweepWorker } from './stripe-payout-sweep.ts';
 import { startStripeRefundSweepWorker, stripeRefundHandlers } from './stripe-refund-sweep.ts';
 import { startSyncIssueWorker } from './sync-issue-worker.ts';
 
@@ -40,7 +48,8 @@ const heartbeat = process.env['LF_WORKER_HEARTBEAT_FILE'] ?? '/tmp/lf-worker-hea
 // install-queue (a pg-boss repair or upgrade outside it); never stops the worker (T-0331, DL-1390).
 await checkPgBossPins(url);
 
-const db = createDb(url, 4);
+// Two render deliveries may each hold a connection for up to the render timeout (T-0390).
+const db = createDb(url, 6);
 const boss = new PgBoss(runtimeBossOptions(url));
 boss.on('error', (error: Error) => console.error(`pg-boss: ${error.message}`));
 await boss.start();
@@ -74,21 +83,28 @@ registry.register(batchApprovedHandler({ boss }));
 // Emails (T-0042 invoices, T-0068 reminders) need SMTP. Without LF_SMTP_URL / LF_SMTP_FROM the events
 // are delivered to no email handler and recorded as such, and the gap is logged at start.
 // Security notices (T-0197, ADR-0092) use the same sender; without it they stay pending.
-const sender: SmtpSender | null =
-  process.env['LF_SMTP_URL'] && process.env['LF_SMTP_FROM']
-    ? SmtpSender.fromEnv(process.env)
-    : null;
+// The URL may carry credentials: compose passes it as a file secret, LF_SMTP_URL_FILE (T-0390,
+// DL-1571); an empty secret file and an empty LF_SMTP_FROM mean "not configured", one without the
+// other stops the worker at start (errors never contain the URL).
+let smtp: ReturnType<typeof smtpConfigFromEnv>;
+try {
+  smtp = smtpConfigFromEnv(process.env);
+} catch (error) {
+  console.error(`LedgerForce worker: ${(error as Error).message}`);
+  process.exit(1);
+}
+const sender: SmtpSender | null = smtp ? new SmtpSender(smtp) : null;
 // The KMS (ADR-0018) lets invoices print the company's designated remittance account (ADR-0079).
 // Without LF_KMS_PROVIDER they say the bank details are available on request.
 const kms = await kmsFromEnv(process.env);
 if (!kms) console.warn('LF_KMS_PROVIDER not set: invoices print no remittance bank account');
 // Invoice PDFs are rendered with the Chromium named by LF_CHROMIUM_EXECUTABLE_PATH (T-0119), which
 // must lie outside every writable directory; the worker image ships none (T-0392, DL-1474). Each
-// posted invoice's PDF is stored once (ADR-0136 rule 5) and the invoice email attaches the same
-// rendering, so both are registered only with a configured renderer, PDF job first (T-0408,
-// DL-1514): without one no renderer is created and posted invoices are delivered to neither
-// handler rather than failing at browser launch into Sync issues.
-const invoice = invoiceHandlersFromEnv(process.env, { sender, kms });
+// posted invoice's PDF is requested on outbox.deliver, rendered on its own queue (outbox.render,
+// two at once, one per tenant) and stored once (ADR-0136 rule 5, amendment 3, T-0390); the invoice
+// email then attaches the stored PDF and never renders (DL-1574). Without a renderer nothing is
+// requested or rendered, so no PDF is stored and no invoice email is sent (DL-1575).
+const invoice = invoiceHandlersFromEnv(process.env, { sender, outbox: documentOutbox, kms });
 for (const handler of invoice.handlers) registry.register(handler);
 const renderer = invoice.renderer;
 if (!renderer) {
@@ -125,6 +141,16 @@ if (!stripeClient) {
   );
 }
 await startOutboxWorker({ boss, db, registry });
+// Renders (T-0390, DL-1572): their own consumer, so a slow render never holds outbox.deliver.
+if (renderer) {
+  await startOutboxWorker({
+    boss,
+    db,
+    registry,
+    queue: OUTBOX_RENDER_QUEUE,
+    ...OUTBOX_RENDER_WORK,
+  });
+}
 // Approved billing batches, one job per batch (T-0120).
 await startBatchWorker({ boss, db, outbox: documentOutbox });
 // The daily overdue-reminder run, one job per tenant fanned out by the scheduler (ADR-0062).
@@ -150,6 +176,27 @@ else console.warn('LF_KMS_PROVIDER not set: bills mailboxes are not polled');
 // looks and reports; it records nothing and creates nothing at Stripe.
 if (stripeClient) {
   await startStripeRefundSweepWorker({ boss, db, client: stripeClient, outbox: documentOutbox });
+}
+// The nightly Stripe payout catch-up sweep (T-0402, ADR-0142): lists the payout owner's paid and
+// failed payouts of the last 30 days (GET only) and posts what the webhook missed (GP-027, GP-061)
+// through the webhook's own lock and dedupe. Needs the Stripe key and the payout owner (DL-1486).
+const payoutOwner = stripePayoutOwnerFromEnv(process.env);
+if (stripeClient && payoutOwner) {
+  await startStripePayoutSweepWorker({
+    boss,
+    db,
+    deps: {
+      client: stripeClient,
+      mode: stripeClient.mode,
+      owner: payoutOwner,
+      posting: { outbox: ledgerOutbox(boss) },
+      log: (line) => console.log(JSON.stringify(line)),
+    },
+  });
+} else {
+  console.warn(
+    'LF_STRIPE_SECRET_KEY or LF_STRIPE_PAYOUT_TENANT_ID / LF_STRIPE_PAYOUT_COMPANY_ID not set: Stripe payouts are not swept nightly',
+  );
 }
 // Dead-lettered deliveries become Sync issues (design §5.6 rule 2, T-0071).
 await startSyncIssueWorker({ boss, db });

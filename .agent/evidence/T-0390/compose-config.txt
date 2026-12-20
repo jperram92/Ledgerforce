@@ -1,0 +1,15 @@
+$ docker compose -f infra/compose/compose.yaml --env-file <example settings> config   # default: exit 0
+344:      LF_SMTP_FROM: ""
+345:      LF_SMTP_URL_FILE: /run/secrets/smtp_url
+353:      - source: smtp_url
+354:        target: /run/secrets/smtp_url
+428:  smtp_url:
+429:    name: ledgerforce_smtp_url
+$ … with LF_SMTP_URL_SECRET=./secrets/smtp_url and LF_SMTP_FROM set   # exit 0
+344:      LF_SMTP_FROM: Billing <b@example.com>
+345:      LF_SMTP_URL_FILE: /run/secrets/smtp_url
+353:      - source: smtp_url
+354:        target: /run/secrets/smtp_url
+428:  smtp_url:
+429:    name: ledgerforce_smtp_url
+430:    file: <repo>/infra/compose/secrets/smtp_url

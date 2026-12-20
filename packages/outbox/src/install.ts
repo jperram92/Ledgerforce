@@ -3,7 +3,13 @@
  * Run once per deploy, after the SQL migrations: `pnpm --filter @ledgerforce/worker install-queue`.
  */
 import type { PgBoss } from 'pg-boss';
-import { OUTBOX_DEAD_LETTER_QUEUE, OUTBOX_QUEUE, OUTBOX_QUEUE_OPTIONS } from './queue.ts';
+import {
+  OUTBOX_DEAD_LETTER_QUEUE,
+  OUTBOX_QUEUE,
+  OUTBOX_QUEUE_OPTIONS,
+  OUTBOX_RENDER_QUEUE,
+  OUTBOX_RENDER_QUEUE_OPTIONS,
+} from './queue.ts';
 
 /** Never let pg-boss discard an undelivered job early: about 13 months (default is 14 days). */
 const KEEP_QUEUED_SECONDS = 400 * 24 * 60 * 60;
@@ -15,6 +21,11 @@ export async function installOutboxQueues(owner: PgBoss): Promise<void> {
     {
       name: OUTBOX_QUEUE,
       options: { ...OUTBOX_QUEUE_OPTIONS, retentionSeconds: KEEP_QUEUED_SECONDS },
+    },
+    // Renders (T-0390, DL-1572): same policy and dead letter as outbox.deliver.
+    {
+      name: OUTBOX_RENDER_QUEUE,
+      options: { ...OUTBOX_RENDER_QUEUE_OPTIONS, retentionSeconds: KEEP_QUEUED_SECONDS },
     },
   ];
   for (const q of queues) {

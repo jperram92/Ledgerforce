@@ -28,3 +28,11 @@ never write anything into `none`.
 | `sendgrid_inbound_public_key` | `LF_SENDGRID_INBOUND_PUBLIC_KEY_SECRET` | api (SendGrid Inbound Parse) |
 | `postmark_inbound_credentials` | `LF_POSTMARK_INBOUND_CREDENTIALS_SECRET` | api (Postmark inbound) |
 | `ses_inbound_aws_secret_access_key` | `LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY_SECRET` | api (SES via S3 + SNS) |
+
+Optional outgoing email (T-0390, ADR-0046 amendment 1; `init-secrets.sh` never creates it). The SMTP
+URL may carry a user and password, so it is a file, not a variable. Unset, compose mounts `none`
+and no email is sent.
+
+| File (suggested name) | Variable in ledgerforce.env | Used by |
+|---|---|---|
+| `smtp_url` | `LF_SMTP_URL_SECRET` (with `LF_SMTP_FROM`) | worker (invoice, reminder and security notice email) |

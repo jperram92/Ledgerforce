@@ -1,0 +1,28 @@
+
+ RUN  v4.1.12 <worktree>
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44073
+ ❯ |db| packages/db/src/rls.db.test.ts (1097 tests | 1092 skipped) 14061ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/db/src/rls.db.test.ts > SS-PLAT-04: RLS isolates tenants on every tenant table (generated from information_schema)
+error: new row for relation "stripe_payout_failure" violates check constraint "stripe_payout_failure_failure_balance_transaction_check"
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ seedRow packages/db/src/testing/cross-tenant.ts:1323:20
+    1321|   const values = await buildRow(admin, t, tenantId, overrides, depth, …
+    1322|   const cols = [...values.keys()];
+    1323|   const { rows } = await admin.query<Record<string, unknown>>(
+       |                    ^
+    1324|     `INSERT INTO ${quoteTable(t)} (${cols.map(quoteIdent).join(', ')})
+    1325|      VALUES (${cols.map((_, i) => `$${String(i + 1)}`).join(', ')}) RE…
+ ❯ packages/db/src/testing/cross-tenant.ts:1395:9
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 4 passed (5)
+      Tests  44 passed | 1092 skipped (1136)
+   Start at  18:24:23
+   Duration  19.50s (transform 1.75s, setup 0ms, import 5.67s, tests 23.81s, environment 1ms)
+

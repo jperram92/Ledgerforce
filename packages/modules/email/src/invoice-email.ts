@@ -8,14 +8,22 @@
  *   across a crash between send and commit).
  *   With a payment-link provider (T-0073: Stripe), an invoice whose billing format offers online
  *   payment carries a "Pay online" link for the amount due in the PDF, the HTML and the text body.
+ * - storedInvoiceEmailHandler (T-0390, RQ-0249 F1/F3, DL-1574): the worker's invoice email. It
+ *   follows `documents.invoice_pdf.stored` and attaches the PDF stored in app.document_rendition
+ *   byte for byte; it never renders. A payment link goes in the text and HTML body only (the stored
+ *   PDF is the document of record). Without a stored rendition it fails retryably
+ *   (`RenditionMissingError`) and sends nothing: no tax-invoice email without the invoice (DL-1514).
  * - sendRemittanceAdvice: one advice to the supplier's Remittance contact listing the bills paid
  *   (called by the payment-batch confirmation, T-0057).
  * Amounts are formatted from decimal strings (no floating point).
  */
 import type { Database } from '@ledgerforce/db';
 import {
+  CUSTOMER_INVOICE,
+  findDocumentRendition,
   formatDate,
   formatMoney,
+  INVOICE_PDF_STORED,
   loadInvoiceDocument,
   renderInvoiceHtml,
   type InvoiceDocumentOptions,
@@ -37,6 +45,18 @@ export class EmailError extends Error {
     super(message);
     this.name = 'EmailError';
     this.code = code;
+  }
+}
+
+/**
+ * The stored PDF the email attaches is not there (yet): retried with the outbox backoff, never sent
+ * without the invoice (T-0390 AC-3, DL-1574).
+ */
+export class RenditionMissingError extends Error {
+  readonly retryable = true;
+  constructor(message: string) {
+    super(message);
+    this.name = 'RenditionMissingError';
   }
 }
 
@@ -73,9 +93,8 @@ export async function sendOnce(
   return true;
 }
 
-export function invoiceEmailHandler(deps: {
+interface InvoiceEmailDeps {
   sender: EmailSender;
-  renderer: PdfRenderer;
   /** Optional online payment link (T-0073); without it invoices carry no link. */
   paymentLinks?: InvoicePaymentLinkProvider;
   /**
@@ -84,10 +103,23 @@ export function invoiceEmailHandler(deps: {
    * and PDF; app.email_delivery records no body.
    */
   kms?: InvoiceDocumentOptions['kms'];
-}): OutboxHandler {
+}
+
+/** Where the attached PDF comes from: rendered now, or the stored rendition. */
+type PdfSource = (
+  trx: Trx,
+  c: { companyId: string; invoiceId: string; html: string },
+) => Promise<{ filename?: string; content: Uint8Array }>;
+
+function invoiceEmail(
+  name: string,
+  topic: string,
+  deps: InvoiceEmailDeps,
+  pdfOf: PdfSource,
+): OutboxHandler {
   return {
-    name: 'email.invoice_posted',
-    topics: [INVOICE_POSTED_TOPIC],
+    name,
+    topics: [topic],
     async handle(trx: Trx, event: OutboxEvent): Promise<void> {
       const companyId = event.companyId;
       const partyId = event.payload['partyId'];
@@ -114,7 +146,7 @@ export function invoiceEmailHandler(deps: {
           : null;
       const doc = link ? { ...loaded, paymentLink: link } : loaded;
       const html = renderInvoiceHtml(doc);
-      const pdf = await deps.renderer.render(html);
+      const pdf = await pdfOf(trx, { companyId, invoiceId: event.aggregateId, html });
       await sendOnce(trx, deps.sender, {
         companyId,
         purpose: 'invoice',
@@ -129,12 +161,43 @@ export function invoiceEmailHandler(deps: {
             (link ? `Pay online: ${link.url}\n` : ''),
           html,
           attachments: [
-            { filename: `${doc.invoiceNo}.pdf`, contentType: 'application/pdf', content: pdf },
+            {
+              filename: pdf.filename ?? `${doc.invoiceNo}.pdf`,
+              contentType: 'application/pdf',
+              content: pdf.content,
+            },
           ],
         },
       });
     },
   };
+}
+
+/**
+ * The invoice email that renders its own PDF on `ar.invoice.posted` (T-0042). The worker uses
+ * `storedInvoiceEmailHandler` instead (T-0390); this one remains for in-process callers and tests.
+ */
+export function invoiceEmailHandler(
+  deps: InvoiceEmailDeps & { renderer: PdfRenderer },
+): OutboxHandler {
+  return invoiceEmail('email.invoice_posted', INVOICE_POSTED_TOPIC, deps, async (_trx, c) => ({
+    content: await deps.renderer.render(c.html),
+  }));
+}
+
+/**
+ * The worker's invoice email (T-0390, DL-1574): on `documents.invoice_pdf.stored`, attaches the
+ * stored rendition (same bytes, same sha256, its stored file name) and never renders. Same handler
+ * name and dedupe key as the rendering one, so an invoice is emailed once whichever ran.
+ */
+export function storedInvoiceEmailHandler(deps: InvoiceEmailDeps): OutboxHandler {
+  return invoiceEmail('email.invoice_posted', INVOICE_PDF_STORED, deps, async (trx, c) => {
+    const stored = await findDocumentRendition(trx, c.companyId, CUSTOMER_INVOICE, c.invoiceId);
+    if (!stored) {
+      throw new RenditionMissingError(`invoice ${c.invoiceId}: no stored PDF to attach yet`);
+    }
+    return { filename: stored.fileName, content: stored.content };
+  });
 }
 
 export interface RemittanceAdvice {

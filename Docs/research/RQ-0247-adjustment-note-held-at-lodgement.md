@@ -89,7 +89,7 @@ pages and is labelled secondary.
   recorded lodgement day. Unlodged period: T-0414's as-at test, unchanged (DL-1561).
 - The printed issue date keeps T-0414's window; it is not the held test for a lodged period (DL-1561).
 - New immutable `app.bas_lodgement` record and the tax module's `recordBasLodgement` (DL-1562,
-  migration 0108 locally; ADR-0140 amendment A2).
+  migration 0109; ADR-0140 amendment A2).
 - Read-only preparation route and screen showing the warnings; recording a lodgement over HTTP
   with an Idempotency-Key and audit (DL-1563, DL-1564).
 - Applying R6 to the labels (exclude and carry forward) stays with T-0427, which now has the

@@ -1,5 +1,5 @@
--- 0108 — BAS lodgement record (T-0419, RQ-0247, DL-1561, DL-1562, ADR-0140 amendment A2).
--- Owner: packages/modules/tax. Locally numbered 0108; the lead renumbers at merge.
+-- 0109 — BAS lodgement record (T-0419, RQ-0247, DL-1561, DL-1562, ADR-0140 amendment A2).
+-- Owner: packages/modules/tax. Numbered 0109 (0108 is T-0402's 0108_payments_stripe_payout_failure).
 --
 -- * app.bas_lodgement: one row per company and BAS period (period_from..period_to) whose BAS was
 --   lodged, written by the tax module's recordBasLodgement: the day it was lodged (after the period

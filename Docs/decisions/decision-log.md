@@ -7108,7 +7108,7 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Decision: `invoiceHandlersFromEnv` (apps/worker) registers `documents.invoice_pdf` and then, with SMTP, `email.invoice_posted` only when `LF_CHROMIUM_EXECUTABLE_PATH` is set; without it neither is registered and posted invoices get no invoice email. Reminder emails and security notices are unaffected. The SS-PLAT-377 contract assertion that main.ts always constructs `new PdfRenderer(...)` is superseded by SS-PLAT-379 (the scenario's intent, PDF job only through the gated factory and before the email, still holds).
 - Why: without a browser every invoice email fails at launch, retries 6 h and dead-letters into Sync issues, contrary to ADR-0136 amendment 1's "nothing dead-letters". A tax invoice email whose body says "please find attached" must carry the invoice; sending it without the PDF would need a different message and a later resend path (T-0390 makes the email attach the stored rendition). Delivered-to-no-handler is recorded and logged at start, the same visible gap as a missing SMTP configuration.
 - Alternatives: send the email without the PDF and say so (rejected for now: the customer gets a tax-invoice email with no tax invoice, and once a renderer exists there is no resend of the PDF; revisit in T-0390); keep it ungated (rejected: Sync-issue flood).
-- ADR: ADR-0136 amendment 2 · Status: accepted
+- ADR: ADR-0136 amendment 2 · Status: accepted · Superseded in part by DL-1575 (registration gate only)
 
 ### DL-1515 — Renderer isolation wording corrected: data: is not routed; templates keep the CSP (review I-1, I-2)
 - Date: 2026-12-14 · By: claude · Task: T-0408 · Category: security
@@ -7359,6 +7359,118 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: raise tight's timeout (rejected: the 408 test needs a short one and would get slower); a longer fixed sleep (rejected: still a race, just slower).
 - ADR: — · Status: accepted
 
+### DL-1576 — LF_PDF_Link__c is a non-secret deep link to the authenticated PDF route; no signed URLs, no Apex/LWC fetch
+- Date: 2026-12-15 · By: claude · Task: T-0391 · Category: security
+- Decision: Salesforce's `LF_Invoice__c.LF_PDF_Link__c` holds `https://<LF_PUBLIC_URL origin>/ar/invoices/<id>/pdf?company_id=<company>`. The click is a top-level safe navigation, so the browser sends the `SameSite=Lax` LedgerForce session and LedgerForce's RBAC and RLS decide; the URL itself grants nothing. Recorded as ADR-0143 (security, Proposed until the independent security review).
+- Why: RQ-0250 findings 5–7: a signed URL in a CRM field is a bearer credential at rest that every Salesforce reader, report and export can use (short-lived ones cannot live in a stored field); an Apex/LWC fetch needs CORS (ADR-0054) or an integration credential that bypasses LedgerForce RBAC.
+- Alternatives: short-lived HMAC-signed URL (rejected: expiry vs stored field, key management, exposure window); long-lived unguessable link like Stripe/Xero customer links (rejected: publishes tenant files, RQ-0135 check 4); Apex Named Credential callout (rejected: Salesforce sharing would decide access).
+- ADR: ADR-0143 · Status: proposed (security; delegated under DL-0691, awaiting the independent security review)
+
+### DL-1577 — Own RFC 6266/8187 Content-Disposition encoder for downloads; the ABA download uses it too
+- Date: 2026-12-15 · By: claude · Task: T-0391 · Category: security
+- Decision: `contentDispositionAttachment(name)` in `apps/api/src/security/content-disposition.ts`: control characters, `/` and `\` → `_`; `filename="…"` is an ASCII fallback with every character outside `[A-Za-z0-9 ._()-]` → `_`; `filename*=UTF-8''<percent-encoded UTF-8>` (RFC 8187 attr-char kept) is added when the fallback differs. The invoice PDF route and the ABA download use it. The inbox attachment route keeps Express's encoder (out of scope; its names are not tenant-configured numbers).
+- Why: T-0392 security review L-3. Spike (RQ-0250 S8) shows Express's `res.attachment` drops everything before `/` (an `INV/2026/` prefix vanishes), escapes `"` as a quoted-pair and emits raw Latin-1 bytes. The ABA name is already restricted to `[A-Za-z0-9._-]` by `aba-export.ts:139`, so the ABA interpolation was the same latent pattern but not exploitable; its header is unchanged for every name the exporter produces (the exact-header test passes unchanged).
+- Alternatives: Express `res.attachment` (rejected: path stripping and quoted-pair reliance); the `content-disposition` package directly (rejected: same behaviour, and a direct runtime dependency would need an ADR).
+- ADR: ADR-0143 · Status: accepted
+
+### DL-1578 — GET /ar/invoices/:id/pdf: ar.read, tenant from the principal, attachment with no-store, nosniff and a sandbox CSP; one 404 for everything not visible or not rendered
+- Date: 2026-12-15 · By: claude · Task: T-0391 · Category: security
+- Decision: The route reads `app.document_rendition` (document_type `customer_invoice`) in the request's tenant transaction (RLS) for the given company; it requires `ar.read`; responses are `application/pdf` with `Content-Length`, `nosniff`, `Cache-Control: no-store`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox` and `Content-Disposition: attachment`. Another tenant's or company's invoice, a draft and an unrendered invoice are the same `404 {"error":"not_found"}`. A download is a read and is not audited (as every other GET).
+- Why: RQ-0250 findings 1–2; the PDF shows nothing beyond the invoice an `ar.read` user can already read (the remittance account it prints is the company's own, printed for customers; ADR-0079 keeps it out of the row's metadata). `attachment` follows RQ-0148 (no inline viewer under loosened framing headers).
+- Alternatives: a new permission `ar.invoice.pdf` (rejected: no data beyond ar.read; would need a role-matrix change); `inline` (rejected, RQ-0148); 409 for "not rendered yet" (rejected: one 404 keeps the response uniform; the rendition normally exists seconds after posting).
+- ADR: ADR-0143 · Status: accepted
+
+### DL-1579 — The write-back handler derives LF_PDF_Link__c from an optional https publicUrl; payloads stay origin-free
+- Date: 2026-12-15 · By: claude · Task: T-0391 · Category: architecture
+- Decision: `salesforceWriteBackHandler({ …, publicUrl })` accepts an https origin (anything else is refused at construction); for each LF_Invoice__c upsert whose status is present and not Draft and that has no explicit `pdfUrl`, it adds `LF_PDF_Link__c` built by `invoicePdfLink(publicUrl, companyId, invoiceId)`. Without `publicUrl` or without the event's company nothing is added (as before). Registering the handler in the worker with `LF_PUBLIC_URL` is T-0441 (the worker registers no write-back handler today).
+- Why: RQ-0250 finding 8: outbox payloads are stored and replayed, so an origin baked into them would go stale; the `url` field kind accepts only https ≤ 255 chars.
+- Alternatives: producers put `pdfUrl` in each snapshot (rejected: three producers need the origin, and replays would carry an old one); a Salesforce formula field built from a custom setting (rejected: the base would be Salesforce-owned configuration of a LedgerForce-owned field).
+- ADR: ADR-0143 · Status: accepted
+
+### DL-1580 — Renditions: adjustment notes yes (T-0440), statements no
+- Date: 2026-12-15 · By: claude · Task: T-0391 · Category: scope
+- Decision: Adjustment notes get stored renditions (`document_type` `adjustment_note`, allowed by the 0103 format CHECK without a migration) and the same download route pattern — carded as T-0440. Statements get none: they are regenerated on request as of a date.
+- Why: RQ-0250 finding 9: adjustment notes are issued tax documents (ADR-0140) that must be reproducible exactly as issued; a statement is a point-in-time summary, not a tax document.
+- Alternatives: store statements too (rejected: no retention need; would store a new PDF per request); defer the decision (rejected: the card asks for it).
+- ADR: none · Status: accepted
+
+### DL-1571 — The worker's SMTP URL is an optional compose file secret (`LF_SMTP_URL_FILE`); half a configuration stops the worker (T-0390)
+- Date: 2026-12-15 · By: claude · Task: T-0390 · Category: security
+- Decision: compose passes the SMTP URL to the `worker` only as the file secret `smtp_url` (`LF_SMTP_URL_FILE=/run/secrets/smtp_url`, file `${LF_SMTP_URL_SECRET:-./secrets/none}`, the tracked empty placeholder of T-0356) and `LF_SMTP_FROM` as a plain variable (`${LF_SMTP_FROM:-}`). `smtpConfigFromEnv` (packages/modules/email) reads `LF_SMTP_URL_FILE` or `LF_SMTP_URL` (development, tests; both set is refused) and `LF_SMTP_FROM`: both empty = email off (as before), exactly one set, an unreadable file or a non-smtp(s) URL = a ConfigError at start naming the variables only; `SmtpSender` replaces the WHATWG URL parse error (which carries the input, i.e. the password) with one naming the variable. `init-secrets.sh` creates no SMTP file. Independent security review requested (secrets handling).
+- Why: the URL may carry credentials; a plain variable sits in the env file and `docker inspect` (DL-1469). A missing secret file stops `docker compose up`, so the secret must default to the empty placeholder (RQ-0242 F8, DL-1493). A half configuration used to send nothing silently. RQ-0249 F5, S9.
+- Alternatives: plain `LF_SMTP_URL` (rejected: credential exposure); separate `LF_SMTP_USER` + password secret (rejected: two settings for one URL, the URL form is ADR-0046's contract); init-secrets.sh writing an empty file (rejected: upgrades break until re-run, as in DL-1493); keep silent half configuration (rejected: hides a misconfiguration).
+- ADR: ADR-0046 amendment 1 · Status: accepted (independent security review requested, DL-0691)
+
+### DL-1572 — Rendering runs on its own outbox queue, grouped by tenant (outbox.render, groupConcurrency 1) (T-0390)
+- Date: 2026-12-15 · By: claude · Task: T-0390 · Category: architecture
+- Decision: the PDF job moves off `outbox.deliver`. `documents.invoice_pdf_request` (on `ar.invoice.posted`, cheap) publishes `documents.invoice_pdf.requested`; `enqueue` routes that topic (`deliveryRoute`) to the new queue `outbox.render` with pg-boss `group: { id: tenantId }`; the worker consumes it with its own outbox consumer (`OUTBOX_RENDER_WORK`: localConcurrency 2, groupConcurrency 1) only when a renderer is configured; `documents.invoice_pdf` now listens to the request. Same job shape, retry policy and dead-letter queue as `outbox.deliver`, so inbox exactly-once, Sync issues and one-click retry are unchanged; `bossRequeue` reads the event's topic in the tenant transaction and routes a retried render back to `outbox.render`. The worker's pool grows from 4 to 6. SS-PLAT-377/379 and SS-PLAT-69 assertions follow the new topic and queue (intent unchanged).
+- Why: review M-2 (DL-1507): a render held the single outbox consumer for up to 30 s (twice per invoice), so one tenant's large invoices delayed every tenant's outbox. pg-boss 12.37.1's global `groupConcurrency` (DB-tracked, works for lf_app) gives at most one render per tenant across workers (RQ-0249 F2, S1, S2; SS-PLAT-411 shows tenant B's render is fetched before tenant A's queued second, and fails without the group).
+- Alternatives: a bespoke render job type with its own failure table (rejected: duplicates the Sync-issue machinery); `localGroupConcurrency` (rejected: per process only); a queue per tenant (rejected: unbounded queues, owner-only DDL); render outside the delivery transaction (deferred: T-0438).
+- ADR: ADR-0136 amendment 3 · Status: accepted
+
+### DL-1573 — Invoice render size cap: 1,000 lines and 4 MiB of HTML, permanent TOO_LARGE before Chromium (T-0390)
+- Date: 2026-12-15 · By: claude · Task: T-0390 · Category: security
+- Decision: `storeInvoiceRendition` checks `checkRenderSize(lines, html, INVOICE_RENDER_LIMITS)` after building the HTML and before the renderer: more than 1,000 lines or more than 4 MiB (UTF-8 bytes) of HTML is `RenditionError('TOO_LARGE')` (`retryable: false`): dead letter at once, one Sync issue, nothing rendered, no email. The 10 MB PDF output limit stays.
+- Why: review M-2: an invoice that always times out retried for the full 1 min → 6 h schedule. 1,000 lines is the database's own limit (invoice_line.line_no), so no postable invoice is refused; the largest valid HTML is about 3 MB (escapes + 512 KiB logo), and render time grows faster than linearly beyond it (RQ-0249 X1: 5,000 lines took 16.7 s against 1.7 s for 1,000).
+- Alternatives: a smaller line cap (rejected: would refuse invoices the ledger accepts and leave them without a PDF); treat render timeouts as permanent (rejected: a transient slow host would lose PDFs); no cap (rejected: defence in depth against template growth or a raised line limit).
+- ADR: ADR-0136 amendment 3 · Status: accepted
+
+### DL-1574 — The invoice email attaches the stored rendition and follows `documents.invoice_pdf.stored`; a payment link goes in the body; no rendition = retryable failure (T-0390)
+- Date: 2026-12-15 · By: claude · Task: T-0390 · Category: architecture
+- Decision: `documents.invoice_pdf` publishes `documents.invoice_pdf.stored` (payload partyId, renditionId) in the transaction that stores the PDF. The worker registers `storedInvoiceEmailHandler` (name `email.invoice_posted`, same dedupe key `invoice:<id>`) on that topic: it attaches the stored PDF byte for byte (same sha256, stored file name) and never renders. With a payment link (T-0073) the link and the amount due are in the text and HTML body only; the stored PDF stays the document of record. If no rendition exists when it runs, it throws `RenditionMissingError` (`retryable: true`) and sends nothing (AC-3). `invoiceEmailHandler` with a renderer remains for in-process callers and its existing tests.
+- Why: card AC-2/AC-3 and review M-2 (one render per invoice); the email is sent as soon as the PDF exists rather than by retry polling, and a permanent render failure gives one Sync issue, not two. A link printed into the record copy would go stale (amount due, link expiry) while the rendition is append-only; comparable products put the pay action in the email body (RQ-0249 F1, F3, S8).
+- Alternatives: email on `ar.invoice.posted` retrying until the PDF exists (rejected: delays of 1 min and more, noise in delivery failures, a second Sync issue per failed render); keep rendering when a link exists (rejected: two PDFs of one invoice and the render back on outbox.deliver); store the link in the rendition (rejected: stale record copy).
+- ADR: ADR-0136 amendment 3 · Status: accepted
+
+### DL-1575 — DL-1514 revisited: still no tax-invoice email without its PDF, but the gate is the stored PDF, not a renderer in the worker (T-0390)
+- Date: 2026-12-15 · By: claude · Task: T-0390 · Category: architecture
+- Decision: `invoiceHandlersFromEnv` registers the PDF request and PDF job only with a configured renderer (as before) and the stored-PDF invoice email whenever SMTP is configured. Without a renderer no PDF is stored, so no invoice email is sent and nothing dead-letters — DL-1514's outcome holds. Sending a tax-invoice email without the PDF stays rejected. Supersedes DL-1514 in part (the registration gate only).
+- Why: DL-1514 gated the email on a renderer because the email rendered; it now attaches the stored PDF, so the stored PDF is the natural gate and a separate renderer container (T-0393) can store PDFs while the worker that sends email has no Chromium (RQ-0249 F6). A tax-invoice email whose body says "please find attached" must carry the invoice.
+- Alternatives: send the email without a PDF when no renderer is configured (rejected again: customer gets no tax invoice and there is no later resend); keep the renderer gate on the email (rejected: couples email to a local Chromium for no reason).
+- ADR: ADR-0136 amendment 3 · Status: accepted
+
+### DL-1581 — T-0391 independent security review PASS; ADR-0143 accepted; findings carded as T-0442
+- Date: 2026-12-20 · By: claude · Task: T-0391 · Category: security
+- Decision: Record the independent security review of T-0391 (branch head 147834da, `.agent/evidence/T-0391/security-review-1.md`): PASS, no critical/high/medium. Accept ADR-0143 (security, delegated under DL-0691) after fixing its Validation section (review I-1: test file is `pdf-link.contract.test.ts`; the unrendered-posted-invoice 404 has no test of its own). Card L-1 (bidi/format characters in `filename*`), L-2 (cross-site popup can distinguish download from 404), I-1 test, I-2 cross-site click test and I-3 (`pdfUrl` origin) as T-0442; I-4 (same-origin return path) noted on T-0441; I-5 needs no action.
+- Why: DL-0691 requires an independent security review before a security ADR is accepted; the review found tenant and company isolation, 404 uniformity, the encoder, the ABA header and SameSite=Lax sound. The lows are same-tenant or need both UUIDs and reveal no content, so they do not block acceptance.
+- Alternatives: hold ADR-0143 Proposed until T-0442 lands (rejected: no finding of medium or above; the residual is recorded in the ADR); fix in the merge commit (rejected: tests first, one card per change).
+- ADR: ADR-0143 · Status: accepted
+
+### DL-1566 — Stripe payout catch-up sweep: List Payouts by status over 30 days of arrival dates, nightly, bounded, GET only
+- Date: 2026-12-15 · By: claude · Task: T-0402 · Category: architecture
+- Decision: a nightly job `stripe.payouts.sweep` (16:05 UTC, scheduled by the owner-side scheduler, run by the worker as lf_app only when the Stripe key and the payout owner are configured) lists `GET /v1/payouts?status=paid` and `status=failed` with `arrival_date[gte]` = now − 30 days, 100 a page, at most 10 pages per status (more is refused, `too_many_payouts`), and runs each payout through the webhook's own `processPayoutObject` (same lock, same dedupe, same audit). One payout's error does not stop the others; the job then fails and pg-boss retries.
+- Why: RQ-0248 Q1/Q6 — the payout's current state is read directly (List Events keeps only 30 days and needs one call per type); 30 days covers Stripe's 3-day webhook retries and 5-business-day final status with a margin; one job because the deployment has one payout owner (DL-1486).
+- Alternatives: List Events (rejected: retention and type fan-out); per-tenant fan-out like the refund sweep (rejected: payouts belong to one configured company); unbounded window (rejected: unbounded work; older misses go to a person, T-0437).
+- ADR: ADR-0142 · Status: accepted
+
+### DL-1567 — GP-061 approved: a payout that fails after paid undoes only the transfer (Dr Stripe clearing / Cr bank)
+- Date: 2026-12-15 · By: claude · Task: T-0402 · Category: accounting
+- Decision: approve GP-061 (source `payments.stripe.payout_failure`, class `payout`) under the owner's standing delegation DL-0263, and accept ADR-0142; GP-027 is neither edited nor reversed.
+- Why: RQ-0248 Q3 — the fees of the payout's charges were incurred whether or not the transfer succeeded; the later payout re-pays only the returned net (`payout_failure`), so a full reversal would lose the fees; Xero and QuickBooks undo only the transfer (S7, unverified prior knowledge). Covered by the golden runner (pure and engine halves) and the payout contract db test asserting the golden lines.
+- Alternatives: full reversal of GP-027 via reverse() (rejected: fees lost); manual journal (rejected: bank overstated until someone notices).
+- ADR: ADR-0142 · Status: accepted
+
+### DL-1568 — A payout that fails before it was posted posts GP-027 and then GP-061 in one transaction
+- Date: 2026-12-15 · By: claude · Task: T-0402 · Category: accounting
+- Decision: on a failed automatic payout with reconciliation `completed` and no GP-027 entry, post GP-027 from its listed balance transactions (dated the arrival date) and GP-061 right after, under the same lock; with reconciliation not completed the event is ignored (`payout_reconciliation_pending`) and the nightly sweep posts both later. No GP-062 is needed.
+- Why: RQ-0248 Q4 — otherwise the fees of its charges would stay in Stripe clearing for good once the later payout pays the returned net.
+- Alternatives: ignore failed payouts that were never posted (rejected: clearing drifts by the fees); a new combined golden GP-062 (rejected: it would duplicate GP-027 + GP-061).
+- ADR: ADR-0142 · Status: accepted
+
+### DL-1569 — The failure entry is dated by the payout_failure balance transaction, which the connector retrieves and checks
+- Date: 2026-12-15 · By: claude · Task: T-0402 · Category: accounting
+- Decision: `StripeClient.retrieveBalanceTransaction(id)` (GET, read-only) fetches the payout's `failure_balance_transaction`; the connector refuses it (INVALID_PAYOUT, Stripe retries) unless it is a `payout_failure` in the payout's currency with amount = net = payout amount and fee 0. The GP-061 entry date is its `created` UTC date, never before the arrival date.
+- Why: RQ-0248 Q5 — the failure is an event of its own date (GP-053 reasoning); the same date is available to the webhook and the sweep (which has no event); a failure fee or partial return has no golden.
+- Alternatives: the event's `created` (rejected: the sweep has no event); the arrival date (rejected: back-dates an event into a possibly reported period).
+- ADR: ADR-0142 · Status: accepted
+
+### DL-1570 — T-0402 scope: migration 0109 (source type + app.stripe_payout_failure); follow-ups T-0436 and T-0437
+- Date: 2026-12-15 · By: claude · Task: T-0402 · Category: scope
+- Decision: migration 0109 (reserved number; the file is `0108_payments_stripe_payout_failure.sql` on this branch because the runner refuses gaps and the base ends at 0107 — the lead renumbers it at merge, as 0087 was) adds `payments_stripe_payout_failure` to `app.source_type_class` (class `payout`, mirroring period-matrix.ts) and the insert-only, RLS ENABLE + FORCE table `app.stripe_payout_failure`. Out of scope, carded: T-0436 bank reconciliation of a failed payout's lines (the return line matched to GP-061; a never-arrived pair cancelled; failed payouts excluded from payout match candidates); T-0437 a person-started catch-up of payouts older than the sweep window.
+- Why: keep the card within its estimate; both follow-ups are independent of the posting. Tooling found on the way: the decision log passed 1 MiB, so the golden guard's `git show` of a recent approval commit failed with ENOBUFS (Node's default spawnSync/execFileSync buffer); `scripts/agent/lib/git.ts` `gitTry` and the approval reader now pass `maxBuffer` 256 MiB (test: golden-approvals.test.ts "larger than 1 MiB"; nothing in the guard's rules changes).
+- Alternatives: widen the bank matcher now (rejected: a separate UC-08 behaviour with its own tests).
+- ADR: ADR-0142 · Status: accepted
+
 ### DL-1561 — An adjustment note is held for a lodged BAS only if it was recorded on or before the lodgement day
 - Date: 2026-12-15 · By: claude · Task: T-0419 · Category: accounting
 - Decision: For a BAS period with a recorded lodgement, `prepareSingleSupplyBas` counts a note as held only when its `created_at`, as a day in the company's report time zone, is on or before the lodgement day; the printed issue date does not decide it. For a period without a lodgement, T-0414's as-at test (issue date on or before the as-at date, DL-1526) is unchanged. The printed issue date keeps T-0414's window (source date to today): a supplier may have issued the note outside LedgerForce and record it later. The preparation returns the lodgement and the day notes are held at (`heldOn`); the warning for a lodged period names the lodgement day.
@@ -7366,9 +7478,9 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: refuse a printed date earlier than the recording day (rejected: a note really issued outside the system and recorded later is legitimate, and comparable systems allow past dates); use the recording time for unlodged periods too (rejected for now: it would change T-0414's as-at preview and its SS-PLAT-387 assertions; with as-at = today it gives the same answer).
 - ADR: ADR-0140 (amendment A2) · Status: accepted
 
-### DL-1562 — `app.bas_lodgement`: an immutable record of each lodged BAS period (migration 0108 locally)
+### DL-1562 — `app.bas_lodgement`: an immutable record of each lodged BAS period (migration 0109)
 - Date: 2026-12-15 · By: claude · Task: T-0419 · Category: architecture
-- Decision: New tenant-owned table `app.bas_lodgement` (company, period_from, period_to, lodged_on, optional reference, recorded_by, created_at), one per company and period, immutable (`app.sod_never_changed`), RLS ENABLE + FORCE, `lf_app` SELECT and INSERT only, in the cross-tenant suite. The tax module's `recordBasLodgement` validates the period (`checkBasPeriod`), requires lodged_on after the period end and not later than today in the company time zone, serialises per company on an advisory lock, returns the existing record for a repeat with the same day (`replayed`), refuses ALREADY_LODGED for another day and PERIOD_OVERLAPS_LODGEMENT for an overlapping different period. Not a ledger table; nothing posts. Migration numbered 0108 locally; the lead renumbers at merge.
+- Decision: New tenant-owned table `app.bas_lodgement` (company, period_from, period_to, lodged_on, optional reference, recorded_by, created_at), one per company and period, immutable (`app.sod_never_changed`), RLS ENABLE + FORCE, `lf_app` SELECT and INSERT only, in the cross-tenant suite. The tax module's `recordBasLodgement` validates the period (`checkBasPeriod`), requires lodged_on after the period end and not later than today in the company time zone, serialises per company on an advisory lock, returns the existing record for a repeat with the same day (`replayed`), refuses ALREADY_LODGED for another day and PERIOD_OVERLAPS_LODGEMENT for an overlapping different period. Not a ledger table; nothing posts. Migration numbered 0109 (0108 went to T-0402 at its merge, 31d9de90).
 - Why: RQ-0247 Q3: the held test for a lodged period needs the lodgement day, and T-0427 needs it to carry decreases forward. Immutable because a lodgement is a historical fact; a correction is a later amended BAS (T-0427 scope).
 - Alternatives: a status column on `app.period` (rejected: BAS periods can be quarterly while ledger periods are monthly, and period status already means locks); an exclusion constraint for overlaps (rejected: needs btree_gist, not installed; the advisory lock plus the unique key cover it).
 - ADR: ADR-0140 (amendment A2) · Status: accepted

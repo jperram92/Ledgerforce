@@ -1,0 +1,250 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:41897
+(node:9528) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-pdf-job.db.test.ts (3 tests | 2 failed) 1455ms
+     × SS-PLAT-350 a Chromium failure retries with backoff and stores nothing; a permanent failure becomes a Sync issue whose retry stores the PDF 40ms
+     × SS-PLAT-349 the delivery stores the PDF once; redelivery and a second event for the invoice render nothing 33ms
+(node:9526) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-render-queue.db.test.ts (5 tests | 5 failed) 2207ms
+     × SS-PLAT-411 SS-PLAT-412 posted → request (no render on outbox.deliver) → render on outbox.render → stored → email with the stored PDF 17ms
+     × SS-PLAT-411 with groupConcurrency 1 one tenant takes one render slot; the other tenant renders next 17ms
+     × SS-PLAT-412 without a stored rendition the email fails retryably, renders nothing and sends nothing 4ms
+     × SS-PLAT-412 with a payment link the link is in the body only; the attachment is still the stored PDF 2ms
+     × SS-PLAT-413 dead-letters at once as TOO_LARGE without rendering or emailing; the one-click retry returns to outbox.render 228ms
+ ❯ |db| packages/modules/documents/src/invoice-rendition.db.test.ts (8 tests | 1 failed) 2858ms
+     × SS-PLAT-413 an invoice over the line or HTML limit is TOO_LARGE, unrendered and unstored 206ms
+ ❯ |db| apps/worker/src/queue-admin.db.test.ts (2 tests | 1 failed) 1282ms
+     × SS-PLAT-69 installs pg-boss, the outbox queues and the job queues (T-0120, T-0197) as lf_migrator, idempotently 217ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-job.db.test.ts > SS-PLAT-350 invoice PDF job failures [T-0119] > SS-PLAT-350 a Chromium failure retries with backoff and stores nothing; a permanent failure becomes a Sync issue whose retry stores the PDF
+ FAIL  |db| apps/worker/src/invoice-pdf-job.db.test.ts > SS-PLAT-349 invoice PDF job [T-0119] > SS-PLAT-349 the delivery stores the PDF once; redelivery and a second event for the invoice render nothing
+error: null value in column "topic" of relation "outbox_event" violates not-null constraint
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ enqueue packages/outbox/src/outbox.ts:39:20
+     37|   msg: OutboxMessage,
+     38| ): Promise<string> {
+     39|   const { rows } = await sql<{ id: string; tenant_id: string }>`
+       |                    ^
+     40|     INSERT INTO app.outbox_event (company_id, topic, aggregate_type, a…
+     41|     VALUES (${msg.companyId}, ${msg.topic}, ${msg.aggregateType}, ${ms…
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ enqueue packages/outbox/src/outbox.ts:39:20
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ postedEvent apps/worker/src/invoice-pdf-job.db.test.ts:85:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/14]⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-queue.db.test.ts > SS-PLAT-411 rendering runs on its own queue [T-0390] > SS-PLAT-411 SS-PLAT-412 posted → request (no render on outbox.deliver) → render on outbox.render → stored → email with the stored PDF
+TypeError: invoicePdfRequestHandler is not a function
+ ❯ chain apps/worker/src/invoice-render-queue.db.test.ts:103:5
+    101| ) =>
+    102|   registry([
+    103|     invoicePdfRequestHandler({ outbox }),
+       |     ^
+    104|     invoicePdfHandler({
+    105|       renderer,
+ ❯ apps/worker/src/invoice-render-queue.db.test.ts:238:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/14]⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-queue.db.test.ts > SS-PLAT-411 rendering runs on its own queue [T-0390] > SS-PLAT-411 SS-PLAT-412 posted → request (no render on outbox.deliver) → render on outbox.render → stored → email with the stored PDF
+ FAIL  |db| apps/worker/src/invoice-render-queue.db.test.ts > SS-PLAT-411 rendering runs on its own queue [T-0390] > SS-PLAT-411 with groupConcurrency 1 one tenant takes one render slot; the other tenant renders next
+ FAIL  |db| apps/worker/src/invoice-render-queue.db.test.ts > SS-PLAT-412 the invoice email attaches the stored PDF [T-0390] > SS-PLAT-412 without a stored rendition the email fails retryably, renders nothing and sends nothing
+ FAIL  |db| apps/worker/src/invoice-render-queue.db.test.ts > SS-PLAT-412 the invoice email attaches the stored PDF [T-0390] > SS-PLAT-412 with a payment link the link is in the body only; the attachment is still the stored PDF
+ FAIL  |db| apps/worker/src/invoice-render-queue.db.test.ts > SS-PLAT-413 an invoice over the size cap [T-0390] > SS-PLAT-413 dead-letters at once as TOO_LARGE without rendering or emailing; the one-click retry returns to outbox.render
+AssertionError: Name is required
+
+simple
+
+ ❯ Module.assertQueueName node_modules/.pnpm/pg-boss@12.37.1_@opentelemetry+api@1.9.1/node_modules/pg-boss/dist/attorney.js:576:5
+ ❯ Manager.findJobs node_modules/.pnpm/pg-boss@12.37.1_@opentelemetry+api@1.9.1/node_modules/pg-boss/dist/manager.js:2463:18
+ ❯ PgBoss.findJobs node_modules/.pnpm/pg-boss@12.37.1_@opentelemetry+api@1.9.1/node_modules/pg-boss/dist/index.js:448:30
+ ❯ apps/worker/src/invoice-render-queue.db.test.ts:223:35
+    221|   for (const b of running.splice(0)) await b.stop({ graceful: false });
+    222|   for (const q of [OUTBOX_QUEUE, OUTBOX_RENDER_QUEUE, OUTBOX_DEAD_LETT…
+    223|     for (const j of await h.owner.findJobs(q, { queued: true })) await…
+       |                                   ^
+    224|   }
+    225| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/14]⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-queue.db.test.ts > SS-PLAT-411 rendering runs on its own queue [T-0390] > SS-PLAT-411 with groupConcurrency 1 one tenant takes one render slot; the other tenant renders next
+error: null value in column "topic" of relation "outbox_event" violates not-null constraint
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ enqueue packages/outbox/src/outbox.ts:39:20
+     37|   msg: OutboxMessage,
+     38| ): Promise<string> {
+     39|   const { rows } = await sql<{ id: string; tenant_id: string }>`
+       |                    ^
+     40|     INSERT INTO app.outbox_event (company_id, topic, aggregate_type, a…
+     41|     VALUES (${msg.companyId}, ${msg.topic}, ${msg.aggregateType}, ${ms…
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ enqueue packages/outbox/src/outbox.ts:39:20
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ apps/worker/src/invoice-render-queue.db.test.ts:291:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/14]⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-queue.db.test.ts > SS-PLAT-412 the invoice email attaches the stored PDF [T-0390] > SS-PLAT-412 without a stored rendition the email fails retryably, renders nothing and sends nothing
+error: null value in column "topic" of relation "outbox_event" violates not-null constraint
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ enqueue packages/outbox/src/outbox.ts:39:20
+     37|   msg: OutboxMessage,
+     38| ): Promise<string> {
+     39|   const { rows } = await sql<{ id: string; tenant_id: string }>`
+       |                    ^
+     40|     INSERT INTO app.outbox_event (company_id, topic, aggregate_type, a…
+     41|     VALUES (${msg.companyId}, ${msg.topic}, ${msg.aggregateType}, ${ms…
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ enqueue packages/outbox/src/outbox.ts:39:20
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ apps/worker/src/invoice-render-queue.db.test.ts:316:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/14]⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-queue.db.test.ts > SS-PLAT-412 the invoice email attaches the stored PDF [T-0390] > SS-PLAT-412 with a payment link the link is in the body only; the attachment is still the stored PDF
+TypeError: storedInvoiceEmailHandler is not a function
+ ❯ apps/worker/src/invoice-render-queue.db.test.ts:341:21
+    339|     const link = { url: 'https://pay.example/inv/ok', amountDue: '1375…
+    340|     const paymentLinks: InvoicePaymentLinkProvider = { ensure: async (…
+    341|     const handler = storedInvoiceEmailHandler({ sender, paymentLinks }…
+       |                     ^
+    342|     const event = {
+    343|       id: '01900000-0000-7000-8000-0000000390ff',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/14]⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-queue.db.test.ts > SS-PLAT-413 an invoice over the size cap [T-0390] > SS-PLAT-413 dead-letters at once as TOO_LARGE without rendering or emailing; the one-click retry returns to outbox.render
+error: null value in column "topic" of relation "outbox_event" violates not-null constraint
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ enqueue packages/outbox/src/outbox.ts:39:20
+     37|   msg: OutboxMessage,
+     38| ): Promise<string> {
+     39|   const { rows } = await sql<{ id: string; tenant_id: string }>`
+       |                    ^
+     40|     INSERT INTO app.outbox_event (company_id, topic, aggregate_type, a…
+     41|     VALUES (${msg.companyId}, ${msg.topic}, ${msg.aggregateType}, ${ms…
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ enqueue packages/outbox/src/outbox.ts:39:20
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ apps/worker/src/invoice-render-queue.db.test.ts:383:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/14]⎯
+
+ FAIL  |db| apps/worker/src/queue-admin.db.test.ts > SS-PLAT-69 queue install > SS-PLAT-69 installs pg-boss, the outbox queues and the job queues (T-0120, T-0197) as lf_migrator, idempotently
+AssertionError: expected [ Array(7) ] to deeply equal [ Array(8) ]
+
+- Expected
++ Received
+
+@@ -23,15 +23,10 @@
+      "dead_letter": null,
+      "name": "outbox.deliver.dead",
+      "retry_limit": 2,
+    },
+    {
+-     "dead_letter": "outbox.deliver.dead",
+-     "name": undefined,
+-     "retry_limit": 10,
+-   },
+-   {
+      "dead_letter": null,
+      "name": "security.notices.dispatch",
+      "retry_limit": 0,
+    },
+    {
+
+ ❯ apps/worker/src/queue-admin.db.test.ts:48:28
+     46|     await installQueue(tdb.url('lf_migrator'));
+     47|     await installQueue(tdb.url('lf_migrator'));
+     48|     expect(await queues()).toEqual([
+       |                            ^
+     49|       { name: BATCH_RUN_QUEUE, retry_limit: 3, dead_letter: null },
+     50|       { name: AR_REMINDERS_QUEUE, retry_limit: 3, dead_letter: null },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/14]⎯
+
+ FAIL  |db| packages/modules/documents/src/invoice-rendition.db.test.ts > SS-PLAT-413 the size cap refuses before rendering [T-0390] > SS-PLAT-413 an invoice over the line or HTML limit is TOO_LARGE, unrendered and unstored
+AssertionError: promise resolved "{ stored: true, …(1) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "renditionId": "01a27aeb-3088-706e-9498-aab8565477ff",
++   "stored": true,
+  }
+
+ ❯ packages/modules/documents/src/invoice-rendition.db.test.ts:310:10
+    308|             }),
+    309|           ),
+    310|         ).rejects.toMatchObject({ name: 'RenditionError', code: 'TOO_L…
+       |          ^
+    311|         expect(r.calls).toEqual([]);
+    312|         expect(await rows(c.invoiceId)).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/14]⎯
+
+
+ Test Files  4 failed (4)
+      Tests  9 failed | 9 passed (18)
+   Start at  18:15:57
+   Duration  7.78s (transform 2.56s, setup 0ms, import 9.05s, tests 7.80s, environment 1ms)
+

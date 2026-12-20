@@ -1,7 +1,9 @@
 /**
- * T-0119 (ADR-0136 rule 5, RQ-0234): the invoice PDF job. `documents.invoice_pdf` is the outbox
- * handler of `ar.invoice.posted`; its pg-boss job is the outbox delivery job, run by the real outbox
- * worker as lf_app on a runtime pg-boss instance whose time moves only through the harness clock.
+ * T-0119 (ADR-0136 rule 5, RQ-0234): the invoice PDF job. `documents.invoice_pdf` is an outbox
+ * handler; its pg-boss job is the outbox delivery job, run by the real outbox worker as lf_app on a
+ * runtime pg-boss instance whose time moves only through the harness clock. T-0390 (DL-1572): the
+ * handler listens to `documents.invoice_pdf.requested`, which the outbox routes to the render queue
+ * (`outbox.render`), so these scenarios now drive that event and queue; their assertions are as before.
  * The renderer is a fake here (the real render is in documents' invoice-rendition.db.test.ts).
  *
  * SS-PLAT-349 — the delivery stores the posted invoice's PDF once; a redelivery and a second event
@@ -10,9 +12,8 @@
  *   permanent failure (not a PDF) dead-letters at once into a Sync issue, and the one-click retry
  *   stores the PDF and resolves the issue.
  */
-import { INVOICE_POSTED } from '@ledgerforce/ar';
 import { withTenant, type Database } from '@ledgerforce/db';
-import type { PdfRenderPort } from '@ledgerforce/documents';
+import { INVOICE_PDF_REQUESTED, type PdfRenderPort } from '@ledgerforce/documents';
 import {
   createPostedInvoiceFixture,
   type PostedInvoiceFixture,
@@ -25,6 +26,8 @@ import {
   HandlerRegistry,
   OUTBOX_DEAD_LETTER_QUEUE,
   OUTBOX_QUEUE,
+  OUTBOX_RENDER_QUEUE,
+  OUTBOX_RENDER_WORK,
   retrySyncIssue,
   type DeliveryJob,
   type SyncIssue,
@@ -54,7 +57,13 @@ class ScriptedRenderer implements PdfRenderPort {
   }
 }
 let renderer = new ScriptedRenderer();
-const registry = () => new HandlerRegistry().register(invoicePdfHandler({ renderer }));
+let publisher: PgBoss;
+const outbox = {
+  publish: async (trx: Transaction<Database>, e: Parameters<typeof enqueue>[2]) => {
+    await enqueue(trx, publisher, e);
+  },
+};
+const registry = () => new HandlerRegistry().register(invoicePdfHandler({ renderer, outbox }));
 
 async function runtime(): Promise<PgBoss> {
   const b = await h.startRuntime();
@@ -70,13 +79,13 @@ async function stop(b: PgBoss): Promise<void> {
 const inApp = <R>(fn: (trx: Transaction<Database>) => Promise<R>) =>
   withTenant(h.app, x.f.tenantId, fn);
 
-/** Publish `ar.invoice.posted` for the fixture's posted invoice as approveInvoice does. */
+/** Publish the render request for the fixture's posted invoice as the request handler does. */
 async function postedEvent(): Promise<string> {
   const boss = await runtime();
   const eventId = await inApp((trx) =>
     enqueue(trx, boss, {
       companyId: x.f.companyId,
-      topic: INVOICE_POSTED,
+      topic: INVOICE_PDF_REQUESTED,
       aggregateType: 'sales_invoice',
       aggregateId: x.invoiceId,
       payload: { partyId: x.partyId },
@@ -86,7 +95,7 @@ async function postedEvent(): Promise<string> {
   return eventId;
 }
 
-const job = (id: string) => h.owner.getJobById<DeliveryJob>(OUTBOX_QUEUE, id);
+const job = (id: string) => h.owner.getJobById<DeliveryJob>(OUTBOX_RENDER_QUEUE, id);
 
 async function outboxPass(jobId: string): Promise<JobResult> {
   const w = await runtime();
@@ -98,6 +107,8 @@ async function outboxPass(jobId: string): Promise<JobResult> {
     boss: w,
     db: h.app,
     registry: registry(),
+    queue: OUTBOX_RENDER_QUEUE,
+    ...OUTBOX_RENDER_WORK,
     onResult: (j, r) => {
       if (j.id === jobId) resolve(r);
     },
@@ -137,13 +148,20 @@ const renditions = async () =>
 beforeAll(async () => {
   x = await createPostedInvoiceFixture('01900000-0000-7000-8000-000000011911');
   h = await createOutboxHarness(x.f.tdb);
+  publisher = await h.startRuntime();
 }, 120_000);
 
 afterEach(async () => {
   for (const b of running.splice(0)) await b.stop({ graceful: false });
   for (const id of created.splice(0)) {
     const j = await job(id);
-    if (j && (j.state === 'created' || j.state === 'retry')) await h.owner.cancel(OUTBOX_QUEUE, id);
+    if (j && (j.state === 'created' || j.state === 'retry')) {
+      await h.owner.cancel(OUTBOX_RENDER_QUEUE, id);
+    }
+  }
+  // The stored events the handler publishes (T-0390) wait on outbox.deliver; nothing consumes them.
+  for (const j of await h.owner.findJobs(OUTBOX_QUEUE, { queued: true })) {
+    await h.owner.cancel(OUTBOX_QUEUE, j.id);
   }
   for (const j of await h.owner.findJobs(OUTBOX_DEAD_LETTER_QUEUE, { queued: true })) {
     await h.owner.cancel(OUTBOX_DEAD_LETTER_QUEUE, j.id);
@@ -152,6 +170,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
+  await publisher?.stop({ graceful: false });
   await h?.close();
   await x?.f.close();
 });
@@ -220,13 +239,13 @@ describe('SS-PLAT-349 invoice PDF job [T-0119]', () => {
   }, 60_000);
 
   it('SS-PLAT-349 an event without a company is refused permanently (dead letter, no render)', async () => {
-    const handler = invoicePdfHandler({ renderer });
+    const handler = invoicePdfHandler({ renderer, outbox });
     const err = await inApp((trx) =>
       handler.handle(trx, {
         id: '01900000-0000-7000-8000-0000000119ff',
         tenantId: x.f.tenantId,
         companyId: null,
-        topic: INVOICE_POSTED,
+        topic: INVOICE_PDF_REQUESTED,
         aggregateType: 'sales_invoice',
         aggregateId: x.invoiceId,
         payload: {},

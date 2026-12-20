@@ -1,0 +1,104 @@
+LedgerForce verify — 2026-12-15T18:28:32Z — task T-0402
+GATE 1 typecheck: PASS (pnpm typecheck)
+GATE 1 lint: PASS (pnpm lint)
+GATE 1 format: FAIL (pnpm format:check)
+----- output (last 40 lines) -----
+Checking formatting...
+[warn] apps/worker/src/stripe-payout-sweep.db.test.ts
+[warn] packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts
+[warn] packages/connectors/stripe/src/stripe-payout-sweep.contract.db.test.ts
+[warn] Code style issues found in 3 files. Run Prettier with --write to fix.
+----------------------------------
+GATE 2a unit-tests: PASS (pnpm test + node --test scripts/agent/test)
+GATE 2b db-tests: FAIL (pnpm test:db)
+----- output (last 40 lines) -----
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:3501) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:4291) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:5340) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/ledger/src/control-accounts.db.test.ts > SS-PLAT-07: Control accounts reject manual journals, imports and rule lines > SS-PLAT-07 every source type outside the subledger is refused on every control account; the subledger itself posts
+AssertionError: expected 122 to be 116 // Object.is equality
+
+- Expected
++ Received
+
+- 116
++ 122
+
+ ❯ packages/ledger/src/control-accounts.db.test.ts:139:26
+    137|     // 25 non-reversal source types.
+    138|     expect(accepted).toBe(2 * (9 + 2 + 4 + 2));
+    139|     expect(refusedCount).toBe(2 * (3 * 25 - 17));
+       |                          ^
+    140|     expect(controlAccountAccepts('PAYROLL_CLEARING', 'ledger_opening_b…
+    141|     // manual_journal is never among the accepted ones.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 253 passed (254)
+      Tests  1 failed | 2842 passed (2843)
+   Start at  18:39:30
+   Duration  815.44s (transform 39.18s, setup 0ms, import 642.47s, tests 1671.15s, environment 90ms)
+
+[vitest-pool]: Timeout terminating forks worker for test files <worktree>/packages/modules/email/src/batch-email.db.test.ts.
+[vitest-pool]: Failed to terminate forks worker for test files <worktree>/packages/modules/email/src/batch-email.db.test.ts. Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+    at Timeout.<anonymous> (file://<worktree>/node_modules/.pnpm/vitest@4.1.12_@opentelemetry+api@1.9.1_@types+node@22.20.5_@vitest+coverage-v8@4.1.12_j_fb65c21c8e71efd1e33d79ed77baf9a3/node_modules/vitest/dist/chunks/cli-api.B0Pz1_R7.js:3108:58)
+    at listOnTimeout (node:internal/timers:585:17)
+    at process.processTimers (node:internal/timers:521:7)
+----------------------------------
+GATE 2c coverage: FAIL (unit+db coverage run failed)
+----- output (last 40 lines) -----
+(node:3765) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:4497) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:4747) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:5739) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:10230) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:12594) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/ledger/src/control-accounts.db.test.ts > SS-PLAT-07: Control accounts reject manual journals, imports and rule lines > SS-PLAT-07 every source type outside the subledger is refused on every control account; the subledger itself posts
+AssertionError: expected 122 to be 116 // Object.is equality
+
+- Expected
++ Received
+
+- 116
++ 122
+
+ ❯ packages/ledger/src/control-accounts.db.test.ts:139:26
+    137|     // 25 non-reversal source types.
+    138|     expect(accepted).toBe(2 * (9 + 2 + 4 + 2));
+    139|     expect(refusedCount).toBe(2 * (3 * 25 - 17));
+       |                          ^
+    140|     expect(controlAccountAccepts('PAYROLL_CLEARING', 'ledger_opening_b…
+    141|     // manual_journal is never among the accepted ones.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 289 passed (290)
+      Tests  1 failed | 3492 passed (3493)
+   Start at  18:54:14
+   Duration  1084.35s (transform 13.50s, setup 0ms, import 151.94s, tests 822.16s, environment 43ms)
+
+----------------------------------
+GATE 3 accounting-invariants: PASS (2 property test file(s) ran in gate 2a)
+GATE 4 golden-postings: FAIL (Docs/accounting/postings.md: changes a file with Approved golden postings (human-owned))
+GATE 5 cross-tenant-rls: FAIL (1 cross-tenant RLS test file(s); gate 2b failed)
+GATE 6 migrations-forward: FAIL (gate 2b failed; 1 new/changed .sql file(s); no DROP/RENAME/TRUNCATE/DISABLE TRIGGER)
+GATE 7 security: PASS (secrets scan clean; pnpm audit --prod clean; SAST skipped locally (no semgrep — runs in CI))
+GATE 8 cross-review: NOT YET AVAILABLE (no review report by a provider other than the builder (claude) in .agent/evidence/T-0402/review-*.md)

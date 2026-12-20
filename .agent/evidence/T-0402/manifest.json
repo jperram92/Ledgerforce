@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0402",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-409",
+      "file": ".agent/evidence/T-0402/20261215-182759-tests-db.json",
+      "test": "5 test(s): apps/worker/src/stripe-payout-sweep.db.test.ts › SS-PLAT-409 the payout sweep is scheduled nightly and runs as a job [T-0402] › SS-PLAT-409 the owner installs one nightly UTC schedule and the queue, idempotently | apps/worker/src/stripe-payout-sweep.db.test.ts › SS-PLAT-409 the payout sweep is scheduled nightly and runs as a job [T-0402] › SS-PLAT-406 the job sweeps the configured company: the missed payout posts once, a re-run posts nothing, GET only | apps/worker/src/stripe-payout-sweep.db.test.ts › SS-PLAT-409 the payout sweep is scheduled nightly and runs as a job [T-0402] › the payout owner comes from LF_STRIPE_PAYOUT_TENANT_ID / LF_STRIPE_PAYOUT_COMPANY_ID, both or neither | packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts › SS-PLAT-409: app.stripe_payout_failure is guarded, insert-only and tenant-isolated [T-0402] › SS-PLAT-409 RLS is ENABLED and FORCED; lf_app may only SELECT and INSERT | packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts › SS-PLAT-409: app.stripe_payout_failure is guarded, insert-only and tenant-isolated [T-0402] › SS-PLAT-409 the guard refuses an entry that is not its own posted failure entry, a wrong date or amount, and an unknown payout",
+      "commit": "3635e47ffd1a",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:27:59.950Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-406",
+      "file": ".agent/evidence/T-0402/20261215-182759-tests-db.json",
+      "test": "4 test(s): apps/worker/src/stripe-payout-sweep.db.test.ts › SS-PLAT-409 the payout sweep is scheduled nightly and runs as a job [T-0402] › SS-PLAT-406 the job sweeps the configured company: the missed payout posts once, a re-run posts nothing, GET only | packages/connectors/stripe/src/stripe-payout-sweep.contract.db.test.ts › SS-PLAT-406: the sweep posts paid payouts the webhook missed, once [T-0402] › SS-PLAT-406 lists 30 days of paid and failed payouts and posts the missed one; webhook-posted, manual and pending ones post nothing | packages/connectors/stripe/src/stripe-payout-sweep.contract.db.test.ts › SS-PLAT-406: the sweep posts paid payouts the webhook missed, once [T-0402] › SS-PLAT-406 a second run and a later webhook for a swept payout post nothing more | packages/connectors/stripe/src/stripe-payout-sweep.contract.db.test.ts › SS-PLAT-406: the sweep posts paid payouts the webhook missed, once [T-0402] › SS-PLAT-406 without a configured payout owner the sweep lists nothing and posts nothing",
+      "commit": "3635e47ffd1a",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:27:59.950Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-407",
+      "file": ".agent/evidence/T-0402/20261215-182759-tests-db.json",
+      "test": "4 test(s): packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts › SS-PLAT-407: a payout that fails after paid posts GP-061 once [T-0402] › SS-PLAT-407 a failure balance transaction that is not a clean payout_failure is refused and posts nothing | packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts › SS-PLAT-407: a payout that fails after paid posts GP-061 once [T-0402] › SS-PLAT-407 the signed payout.failed posts exactly GP-061 dated the failure (UTC), records it once and leaves GP-027 posted | packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts › SS-PLAT-407: a payout that fails after paid posts GP-061 once [T-0402] › SS-PLAT-407 a redelivery and a later event of the failed payout post nothing and call Stripe no more | packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts › SS-PLAT-407: a payout that fails after paid posts GP-061 once [T-0402] › failed payouts that must not post are ignored without an API call: manual, reconciliation pending while unposted, no failure transaction, canceled",
+      "commit": "3635e47ffd1a",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:27:59.950Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-408",
+      "file": ".agent/evidence/T-0402/20261215-182759-tests-db.json",
+      "test": "2 test(s): packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts › SS-PLAT-408: a payout that failed before it was posted still expenses its fees [T-0402] › SS-PLAT-408 payout.failed for an unposted payout posts GP-027 and then GP-061 in one go; the bank nets to 0.00 | packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts › SS-PLAT-408: a payout that failed before it was posted still expenses its fees [T-0402] › SS-PLAT-408 the later payout that re-pays the returned funds brings Stripe clearing back to where GP-027 alone would leave it",
+      "commit": "3635e47ffd1a",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:27:59.950Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-406",
+      "file": ".agent/evidence/T-0402/20261215-182812-tests-unit.json",
+      "test": "3 test(s): packages/connectors/stripe/src/payout-list.contract.test.ts › SS-PLAT-406: List Payouts is paged, bounded and read-only [T-0402] › SS-PLAT-406 lists paid payouts arriving on or after the window start over every page, in order | packages/connectors/stripe/src/payout-list.contract.test.ts › SS-PLAT-406: List Payouts is paged, bounded and read-only [T-0402] › SS-PLAT-406 a list that still has more after 10 pages is refused, never swept partially | packages/connectors/stripe/src/payout-list.contract.test.ts › SS-PLAT-406: List Payouts is paged, bounded and read-only [T-0402] › SS-PLAT-406 a malformed payout in the list is refused; a bad status or start is refused before any request",
+      "commit": "3635e47ffd1a",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:28:12.798Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-407",
+      "file": ".agent/evidence/T-0402/20261215-182812-tests-unit.json",
+      "test": "1 test(s): packages/connectors/stripe/src/payout-list.contract.test.ts › SS-PLAT-407: the failure balance transaction is retrieved read-only [T-0402] › SS-PLAT-407 returns the payout_failure transaction with its created time and source",
+      "commit": "3635e47ffd1a",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:28:12.798Z",
+      "result": "passed"
+    }
+  ]
+}

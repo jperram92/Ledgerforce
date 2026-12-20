@@ -1,0 +1,74 @@
+---
+adr: 0142
+title: "A Stripe payout that fails after it was paid undoes only its transfer to the bank (GP-061), and a nightly read-only List Payouts sweep catches up missed paid and failed payouts through the webhook's own path"
+status: Accepted
+date: 2026-12-15
+author: claude
+category: accounting
+human_gate: yes (delegated, DL-0263)
+supersedes: none
+superseded_by: none
+---
+
+# ADR-0142: Stripe payout failure (GP-061) and the payout catch-up sweep
+
+## Status
+
+Accepted 2026-12-15 (T-0402) by the building agent under the owner's standing accounting
+delegation (DL-0263): research RQ-0248, decisions DL-1566..DL-1570, golden GP-061 covered by the
+golden runner and the payout contract tests. Extends ADR-0138 (payout webhook and fetch) and
+ADR-0048 (fetch-based client). No new runtime dependency; no change to the signature check.
+
+## Context and problem statement
+
+ADR-0138 posts an automatic payout as GP-027 from the signed `payout.paid` /
+`payout.reconciliation_completed` webhook. Stripe documents that a payout can show `paid` and later
+turn `failed`, returning the funds to the Stripe balance (RQ-0248 Q2). A payout whose webhook was
+missed (or arrived before the payout owner was configured) is never posted.
+
+## Considered options
+
+1. **Reverse GP-027 in full on failure** (`reverse()`, like GP-053) — un-records fees that were
+   incurred; the later payout re-pays only the net, so the fees would be lost (RQ-0248 Q3). Rejected.
+2. **Undo the transfer only: Dr Stripe clearing / Cr bank, the payout amount (GP-061)** — what
+   Xero and QuickBooks do (transfer reversed), and clearing ties out after the later payout.
+   **Chosen.**
+3. **Leave failures to a manual journal** — the books would show money in the bank that is not
+   there; rejected.
+4. Sweep: **List Events** (30-day retention, one call per type) vs **List Payouts** by `status` and
+   `arrival_date` (the payout's own current state, no retention limit). List Payouts chosen.
+
+## Decision
+
+1. **Events.** `payout.failed` joins `payout.paid` and `payout.reconciliation_completed`. Every
+   payout object — from a verified event or from the sweep — goes through one function
+   (`processPayoutObject`): `status = paid` posts GP-027 as before; `status = failed` posts GP-061.
+   Other statuses, manual payouts, other currencies or the other mode are ignored with a reason.
+2. **GP-061.** For a failed automatic payout: if GP-027 is not posted yet and reconciliation is
+   `completed`, GP-027 is posted first (its balance transactions fetched as T-0130); then GP-061
+   (`payments_stripe_payout_failure`, class `payout`): Dr Stripe clearing, Cr payout bank account,
+   the payout amount, dated the UTC date of the `payout_failure` balance transaction (never before
+   the arrival date). The client retrieves that balance transaction read-only; anything but a
+   `payout_failure` of the payout's currency with amount = net = payout amount and fee 0 is refused.
+   The GP-027 entry stays `posted`.
+3. **Record.** `app.stripe_payout_failure` (migration 0109): tenant-owned, RLS ENABLE + FORCE,
+   insert-only for lf_app, unique per (tenant, company, payout), a guard requiring its entry to be
+   the company's own posted `payments_stripe_payout_failure` entry and its payout to have a
+   `app.stripe_payout` row. Audit row `stripe.payout_failed`.
+4. **One lock, one dedupe.** Webhook and sweep take the same transaction advisory lock
+   (`stripe_payout:<id>`), use the same records and engine idempotency keys; whichever is second
+   answers duplicate. Stripe is called outside any database transaction.
+5. **Sweep.** Nightly (`stripe.payouts.sweep`, 16:05 UTC), scheduled by the owner-side scheduler,
+   one job, run by the worker as lf_app only when `LF_STRIPE_SECRET_KEY` and the payout owner
+   (`LF_STRIPE_PAYOUT_TENANT_ID`, `LF_STRIPE_PAYOUT_COMPANY_ID`) are set. It lists
+   `GET /v1/payouts?status=paid|failed&arrival_date[gte]=now − 30 days&limit=100`, at most 10 pages
+   per status (more is refused), GET only. One payout's failure does not stop the others; the job
+   then fails so pg-boss retries it.
+
+## Consequences
+
+- Positive: the bank balance never shows a payout that did not arrive; fees stay expensed; missed
+  webhooks no longer leave payouts unposted for 30 days.
+- Negative: payouts older than 30 days missed before configuration still need a person (T-0437);
+  the bank reconciliation of a failed payout's lines (deposit + return, or neither) is a follow-up
+  (T-0436).

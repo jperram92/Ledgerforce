@@ -161,7 +161,7 @@ Decisions: DL-1561 to DL-1564. The rules above and amendment A1 are not edited. 
 supersedes only R5's phrase "as at preparation time" for a period whose lodgement is recorded
 (review finding m7 of T-0293).
 
-**R7.** `app.bas_lodgement` (migration 0108 locally; the lead renumbers at merge) records one
+**R7.** `app.bas_lodgement` (migration 0109; 0108 is T-0402's) records one
 lodged BAS per company and period: period, lodgement day (after the period end, not later than
 today in the company's report time zone), optional reference, who recorded it and when. It is
 immutable, tenant-owned (RLS ENABLE + FORCE), `lf_app` SELECT and INSERT only, and not a ledger
