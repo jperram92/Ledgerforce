@@ -1,0 +1,40 @@
+# verify.sh --task T-0390 at 0a5874b0 (security review fixes). An earlier run without --task failed gate 2a once in pnpm test; every part passed alone (vitest 1888/1888, node --test 103/103, lwc 8/8) and gate 2a passed in this run: treated as a flaky run, not reproduced.
+LedgerForce verify — 2026-12-20T17:55:48Z — task T-0390
+GATE 1 typecheck: PASS (pnpm typecheck)
+GATE 1 lint: PASS (pnpm lint)
+GATE 1 format: PASS (pnpm format:check)
+GATE 2a unit-tests: PASS (pnpm test + node --test scripts/agent/test)
+GATE 2b db-tests: PASS (pnpm test:db)
+GATE 2c coverage: PASS (unit+db lines 94.36% vs main 93.65%)
+GATE 3 accounting-invariants: PASS (2 property test file(s) ran in gate 2a)
+GATE 4 golden-postings: PASS (2 golden test file(s) ran in gate 2a; Docs/accounting unchanged vs b68afd9)
+GATE 5 cross-tenant-rls: PASS (1 cross-tenant RLS test file(s) ran in gate 2b)
+GATE 6 migrations-forward: PASS (applied in 2b; 0 new/changed .sql file(s); no DROP/RENAME/TRUNCATE/DISABLE TRIGGER)
+GATE 7 security: PASS (secrets scan clean; pnpm audit --prod clean; SAST skipped locally (no semgrep — runs in CI))
+GATE 8 cross-review: NOT YET AVAILABLE (no review report by a provider other than the builder (claude) in .agent/evidence/T-0390/review-*.md)
+GATE 9 e2e-evidence: PASS (pnpm test:e2e; 4 scenario(s) with passed evidence)
+GATE 10 no-shortcuts: PASS (476 test file(s) scanned; diff vs b68afd9 clean)
+GATE 11 no-delete: PASS (vs merge-base b68afd9, staged + working tree)
+GATE 12 memory: PASS (T-0390: required steps ticked for status review, 2 linked RQ(s) resolved, HANDOVER present)
+
+=== SUMMARY ===
+ #   | gate                  | result
+ 1   | typecheck             | PASS (pnpm typecheck)
+ 1   | lint                  | PASS (pnpm lint)
+ 1   | format                | PASS (pnpm format:check)
+ 2a  | unit-tests            | PASS (pnpm test + node --test scripts/agent/test)
+ 2b  | db-tests              | PASS (pnpm test:db)
+ 2c  | coverage              | PASS (unit+db lines 94.36% vs main 93.65%)
+ 3   | accounting-invariants | PASS (2 property test file(s) ran in gate 2a)
+ 4   | golden-postings       | PASS (2 golden test file(s) ran in gate 2a; Docs/accounting unchanged vs b68afd9)
+ 5   | cross-tenant-rls      | PASS (1 cross-tenant RLS test file(s) ran in gate 2b)
+ 6   | migrations-forward    | PASS (applied in 2b; 0 new/changed .sql file(s); no DROP/RENAME/TRUNCATE/DISABLE TRIGGER)
+ 7   | security              | PASS (secrets scan clean; pnpm audit --prod clean; SAST skipped locally (no semgrep — runs in CI))
+ 8   | cross-review          | PENDING (no review report by a provider other than the builder (claude) in .agent/evidence/T-0390/review-*.md)
+ 9   | e2e-evidence          | PASS (pnpm test:e2e; 4 scenario(s) with passed evidence)
+ 10  | no-shortcuts          | PASS (476 test file(s) scanned; diff vs b68afd9 clean)
+ 11  | no-delete             | PASS (vs merge-base b68afd9, staged + working tree)
+ 12  | memory                | PASS (T-0390: required steps ticked for status review, 2 linked RQ(s) resolved, HANDOVER present)
+PASS: 15   FAIL: 0   PENDING: 1
+!!! 1 gate(s) PENDING — not yet verifiable. PENDING is NOT a pass: a task cannot be 'done' on a gate that applies to it and is pending. !!!
+VERIFY: OK (no failing gates)
