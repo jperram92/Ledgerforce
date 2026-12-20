@@ -18,6 +18,12 @@ Proposed 2026-12-15 by the building agent under the product owner's standing del
 AGENTS.md §6): research RQ-0250, decisions DL-1576..DL-1580, tests listed below. A security ADR
 needs an independent security review; it moves to Accepted when T-0391's review passes.
 
+Accepted 2026-12-20 (DL-1581): the independent security review of T-0391 passed with no
+critical, high or medium findings (`.agent/evidence/T-0391/security-review-1.md`). Its two low
+findings (bidi/format characters in `filename*`; a cross-site popup can tell a download from a
+404 for a signed-in user who already holds both UUIDs) and info items I-2/I-3 are carded as
+T-0442; this ADR accepts the L-2 residual until that card lands.
+
 ## Context and problem statement
 
 T-0119 (ADR-0136) stores the PDF of every posted invoice in `app.document_rendition` (RLS,
@@ -90,11 +96,12 @@ Chosen option: **4**.
 
 - `apps/api/src/ar/invoice-pdf.db.test.ts` (api-db, SS-PLAT-414/415/416): bytes and headers for
   `ar.read`; 403 without it; 401 without a session; 404 for another tenant's user, another
-  company and an unrendered invoice; a hostile prefix (`/"; filename=a.exe;`) yields a header
+  company, a draft and an unknown id (a posted invoice whose PDF is not rendered yet takes the
+  same not-found path but has no test of its own — review I-1, added by T-0442); a hostile prefix (`/"; filename=a.exe;`) yields a header
   with exactly one `filename` and one `filename*` parameter.
 - `apps/api/src/security/content-disposition.test.ts` (unit): the encoding rules over hostile and
   exhaustive inputs.
-- `packages/connectors/salesforce/src/writeback/pdf-link.test.ts` (connector, SS-PLAT-417): the
+- `packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts` (connector, SS-PLAT-417): the
   write-back carries the link for posted invoices, none for drafts, none without an https
   `publicUrl`, and an explicit value is not overwritten.
 - `apps/api/src/ap/payment-batch-aba.db.test.ts`: the ABA header is unchanged.

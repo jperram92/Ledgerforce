@@ -7428,3 +7428,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-1514 gated the email on a renderer because the email rendered; it now attaches the stored PDF, so the stored PDF is the natural gate and a separate renderer container (T-0393) can store PDFs while the worker that sends email has no Chromium (RQ-0249 F6). A tax-invoice email whose body says "please find attached" must carry the invoice.
 - Alternatives: send the email without a PDF when no renderer is configured (rejected again: customer gets no tax invoice and there is no later resend); keep the renderer gate on the email (rejected: couples email to a local Chromium for no reason).
 - ADR: ADR-0136 amendment 3 · Status: accepted
+
+### DL-1581 — T-0391 independent security review PASS; ADR-0143 accepted; findings carded as T-0442
+- Date: 2026-12-20 · By: claude · Task: T-0391 · Category: security
+- Decision: Record the independent security review of T-0391 (branch head 147834da, `.agent/evidence/T-0391/security-review-1.md`): PASS, no critical/high/medium. Accept ADR-0143 (security, delegated under DL-0691) after fixing its Validation section (review I-1: test file is `pdf-link.contract.test.ts`; the unrendered-posted-invoice 404 has no test of its own). Card L-1 (bidi/format characters in `filename*`), L-2 (cross-site popup can distinguish download from 404), I-1 test, I-2 cross-site click test and I-3 (`pdfUrl` origin) as T-0442; I-4 (same-origin return path) noted on T-0441; I-5 needs no action.
+- Why: DL-0691 requires an independent security review before a security ADR is accepted; the review found tenant and company isolation, 404 uniformity, the encoder, the ABA header and SameSite=Lax sound. The lows are same-tenant or need both UUIDs and reveal no content, so they do not block acceptance.
+- Alternatives: hold ADR-0143 Proposed until T-0442 lands (rejected: no finding of medium or above; the residual is recorded in the ADR); fix in the merge commit (rejected: tests first, one card per change).
+- ADR: ADR-0143 · Status: accepted
