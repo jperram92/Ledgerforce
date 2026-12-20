@@ -7477,3 +7477,38 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: webhook, payment and tenant-isolation code needs an independent review (DL-0691); the review found signature checks, replay handling, single posting under concurrency, RLS, the sweep's tenant binding, pagination and the golden-guard buffer change sound. The lows are defence in depth or observability.
 - Alternatives: fix in the merge commit (rejected: tests first, one card per change); edit the 0108 header (rejected: keep the merged migration byte-stable).
 - ADR: ADR-0142 · Status: accepted
+
+### DL-1561 — An adjustment note is held for a lodged BAS only if it was recorded on or before the lodgement day
+- Date: 2026-12-15 · By: claude · Task: T-0419 · Category: accounting
+- Decision: For a BAS period with a recorded lodgement, `prepareSingleSupplyBas` counts a note as held only when its `created_at`, as a day in the company's report time zone, is on or before the lodgement day; the printed issue date does not decide it. For a period without a lodgement, T-0414's as-at test (issue date on or before the as-at date, DL-1526) is unchanged. The printed issue date keeps T-0414's window (source date to today): a supplier may have issued the note outside LedgerForce and record it later. The preparation returns the lodgement and the day notes are held at (`heldOn`); the warning for a lodged period names the lodgement day.
+- Why: RQ-0247 Findings 1–4: the ATO tests holding "when you lodge" (GSTR 2000/29, ATO page, WAN 2021/1 extracts). A note made after lodgement and dated back was not held then; review finding m7 asked that a lodged period's history not change. Conservative: it can only defer a decrease.
+- Alternatives: refuse a printed date earlier than the recording day (rejected: a note really issued outside the system and recorded later is legitimate, and comparable systems allow past dates); use the recording time for unlodged periods too (rejected for now: it would change T-0414's as-at preview and its SS-PLAT-387 assertions; with as-at = today it gives the same answer).
+- ADR: ADR-0140 (amendment A2) · Status: accepted
+
+### DL-1562 — `app.bas_lodgement`: an immutable record of each lodged BAS period (migration 0109)
+- Date: 2026-12-15 · By: claude · Task: T-0419 · Category: architecture
+- Decision: New tenant-owned table `app.bas_lodgement` (company, period_from, period_to, lodged_on, optional reference, recorded_by, created_at), one per company and period, immutable (`app.sod_never_changed`), RLS ENABLE + FORCE, `lf_app` SELECT and INSERT only, in the cross-tenant suite. The tax module's `recordBasLodgement` validates the period (`checkBasPeriod`), requires lodged_on after the period end and not later than today in the company time zone, serialises per company on an advisory lock, returns the existing record for a repeat with the same day (`replayed`), refuses ALREADY_LODGED for another day and PERIOD_OVERLAPS_LODGEMENT for an overlapping different period. Not a ledger table; nothing posts. Migration numbered 0109 (0108 went to T-0402 at its merge, 31d9de90).
+- Why: RQ-0247 Q3: the held test for a lodged period needs the lodgement day, and T-0427 needs it to carry decreases forward. Immutable because a lodgement is a historical fact; a correction is a later amended BAS (T-0427 scope).
+- Alternatives: a status column on `app.period` (rejected: BAS periods can be quarterly while ledger periods are monthly, and period status already means locks); an exclusion constraint for overlaps (rejected: needs btree_gist, not installed; the advisory lock plus the unique key cover it).
+- ADR: ADR-0140 (amendment A2) · Status: accepted
+
+### DL-1563 — BAS preparation and lodgement routes: `GET /tax/bas/single-supply` (tax.read) and `POST /tax/bas/lodgements` (tax.bas.prepare)
+- Date: 2026-12-15 · By: claude · Task: T-0420 · Category: architecture
+- Decision: New `BasController` under `tax/bas`. The GET returns `prepareSingleSupplyBas` in snake_case with money as decimal strings: labels, `lodgement`, `held_on`, `missing_adjustment_notes`, their totals and `lodgement_warnings` (code, message, count, as_at, lodged_on, net / GST / GST-inclusive). The POST needs an Idempotency-Key, is audited (`bas_lodgement`), answers 201, 200 `replayed` for the same day, 409 ALREADY_LODGED / PERIOD_OVERLAPS_LODGEMENT, 400 INVALID_LODGEMENT / INVALID_PERIOD; preparation refusals other than INVALID_PERIOD are 422; another tenant's company 404. Existing permissions only (`tax.read`, `tax.bas.prepare`; no catalogue change).
+- Why: T-0420: no route prepared a BAS, so the lodgement warnings of T-0414 reached nobody; RQ-0247 Q4. Recording the lodgement must be possible where the BAS is prepared for R8 to take effect. Public API change recorded in ADR-0140 amendment A2 R9 (design §10.6).
+- Alternatives: under `/reports` (rejected: the web app owns /reports/* paths, DL-0313, and lodgement is a write); `tax.bas.prepare` for the GET too (rejected: reading the preparation is a read; the write permission guards the lodgement).
+- ADR: ADR-0140 (amendment A2) · Status: accepted
+
+### DL-1564 — Reports → "BAS preparation" screen at `/reports/bas`; warnings before the labels
+- Date: 2026-12-15 · By: claude · Task: T-0420 · Category: ui
+- Decision: New read-only screen under Reports (`tax.read`) built on the report-screen parts (gate, filter bar, scope line). Default period: the last full month before today (one date given: its month). Order: scope and lodgement (recorded day and reference, or "Not recorded as lodged." with a small "Record the lodgement" form for `tax.bas.prepare`, secondary button, Idempotency-Key `bas-lodge-<uuid>`), then each lodgement warning as a region "Adjustment notes not held" (message, held-on day, GST / net / GST-inclusive totals, link "See the N decreases"), then the labels with their ATO names, then the decreases table whose contract reference opens GL detail for the customer on the entry date (P1). Nothing is added up in the browser. The warning uses the `--now` accent (left rule and soft tint), words first (P2).
+- Why: T-0420 asks for the warnings "prominently beside the prepared labels"; putting them first means they are read before the figures they qualify, at 390 px too. A lodgement must be recordable where the BAS is prepared, or R8 never applies.
+- Alternatives: a side column next to the labels (rejected: collapses below the labels at 390 px, so the warning would come after the figures); a blocking dialog before lodgement (rejected: LedgerForce does not lodge with the ATO; the record is after the fact).
+- ADR: ADR-0140 (amendment A2) · Status: accepted
+
+### DL-1565 — Follow-up cards from T-0419/T-0420
+- Date: 2026-12-15 · By: claude · Task: T-0419 · Category: scope
+- Decision: Card T-0434 (BAS preparation screen shows every single-supply review list — prepayments, aged unbilled, error corrections, basis flags, variations, final invoices, cancellations, GST drift — not only the lodgement warnings) and T-0435 (decide whether the as-at preview of an unlodged period should also use the note's recorded day, which would change T-0414's SS-PLAT-387 expectation; needs its own research and a superseding decision).
+- Why: kept T-0420 to its card (the warnings) and T-0419 from changing T-0414's tested preview behaviour without a decision of its own (DL-1561 alternatives).
+- Alternatives: do both now (rejected: outside both cards' scope and estimate).
+- ADR: none · Status: accepted

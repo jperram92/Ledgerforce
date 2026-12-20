@@ -59,6 +59,7 @@ import { ApiTokensController, UserApiTokensController } from './tokens/api-token
 import { UsersController } from './users/users.controller.ts';
 import { AccountsController } from './gl/accounts.controller.ts';
 import { ReportsController } from './reports/reports.controller.ts';
+import { BasController } from './tax/bas.controller.ts';
 import { CloseChecklistController } from './periods/close-checklist.controller.ts';
 import { BankRecController } from './bank/bank-rec.controller.ts';
 import { PeriodReopenController } from './periods/period-reopen.controller.ts';
@@ -234,6 +235,7 @@ export const API_CONTROLLERS: readonly Type[] = [
   BillsMailboxOAuthController,
   BillsMailboxController,
   ReportsController,
+  BasController,
   PeriodReopenController,
   CloseChecklistController,
   BankRecController,
@@ -309,6 +311,7 @@ class AppModule {
         BillsMailboxOAuthController,
         BillsMailboxController,
         ReportsController,
+        BasController,
         PeriodReopenController,
         CloseChecklistController,
         BankRecController,

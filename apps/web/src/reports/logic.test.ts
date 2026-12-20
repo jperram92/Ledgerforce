@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { AdminApiError } from '../admin/client.ts';
 import {
+  basPeriod,
   csvAmount,
   csvText,
   dateRange,
@@ -90,5 +91,28 @@ describe('plain words [T-0089]', () => {
       reportMessage(new AdminApiError(400, { error: 'invalid_report_query', message: 'x' })),
     ).toMatch(/Check the dates/);
     expect(reportMessage(new Error('offline'))).toMatch(/did not answer/);
+  });
+});
+
+describe('BAS preparation period [T-0420]', () => {
+  it('defaults to the last full month before today, also across a year end', () => {
+    expect(basPeriod({}, '2026-11-15')).toEqual({ from: '2026-10-01', to: '2026-10-31' });
+    expect(basPeriod({}, '2027-01-03')).toEqual({ from: '2026-12-01', to: '2026-12-31' });
+    expect(basPeriod({}, '2026-03-31')).toEqual({ from: '2026-02-01', to: '2026-02-28' });
+  });
+
+  it('completes a half-given period to its month', () => {
+    expect(basPeriod({ from: '2026-07-01' }, '2026-11-15')).toEqual({
+      from: '2026-07-01',
+      to: '2026-07-31',
+    });
+    expect(basPeriod({ to: '2026-09-30' }, '2026-11-15')).toEqual({
+      from: '2026-09-01',
+      to: '2026-09-30',
+    });
+    expect(basPeriod({ from: '2026-07-01', to: '2026-09-30' }, '2026-11-15')).toEqual({
+      from: '2026-07-01',
+      to: '2026-09-30',
+    });
   });
 });

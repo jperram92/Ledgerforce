@@ -656,6 +656,19 @@ export interface SingleSupplyCancellationTable {
   created_at: Timestamp;
 }
 
+/** A BAS period recorded as lodged (migration 0109, T-0419, ADR-0140 A2); immutable. */
+export interface BasLodgementTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  period_from: ColumnType<Date, string, never>;
+  period_to: ColumnType<Date, string, never>;
+  lodged_on: ColumnType<Date, string, never>;
+  reference: string | null;
+  recorded_by: string | null;
+  created_at: Timestamp;
+}
+
 /** Adjustment note issued for a decreasing adjustment (migration 0104, T-0293, ADR-0140); immutable. */
 export interface AdjustmentNoteTable {
   id: Generated<string>;
@@ -1848,6 +1861,7 @@ export interface Database {
   'app.single_supply_cancellation': SingleSupplyCancellationTable;
   'app.single_supply_refund': SingleSupplyRefundTable;
   'app.adjustment_note': AdjustmentNoteTable;
+  'app.bas_lodgement': BasLodgementTable;
   'app.single_supply_receipt_reversal': SingleSupplyReceiptReversalTable;
   'app.single_supply_attribution_renewal': SingleSupplyAttributionRenewalTable;
   'app.single_supply_variation': SingleSupplyVariationTable;

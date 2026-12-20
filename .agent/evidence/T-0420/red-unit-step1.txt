@@ -1,0 +1,5 @@
+     × defaults to the last full month before today, also across a year end 3ms
+     × completes a half-given period to its month 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+TypeError: basPeriod is not a function
+TypeError: basPeriod is not a function

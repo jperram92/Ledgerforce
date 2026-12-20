@@ -81,6 +81,27 @@ export function dateRange(
   return { from: s.from ?? (openStart ? null : monthStart(to)), to };
 }
 
+/** The last day of the month that holds `day` (YYYY-MM-DD; calendar dates, no money). */
+export function monthEnd(day: string): string {
+  const d = new Date(`${monthStart(day)}T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + 1, 0);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * The BAS period a preparation runs for (T-0420). Neither date: the last full month before today.
+ * Only one: the month that holds it. Both: as given.
+ */
+export function basPeriod(s: RangeSearch, today: string): { from: string; to: string } {
+  if (s.from && s.to) return { from: s.from, to: s.to };
+  if (s.from) return { from: s.from, to: monthEnd(s.from) };
+  if (s.to) return { from: monthStart(s.to), to: s.to };
+  const d = new Date(`${monthStart(today)}T00:00:00Z`);
+  d.setUTCDate(0);
+  const to = d.toISOString().slice(0, 10);
+  return { from: monthStart(to), to };
+}
+
 export function rangeSearch(search: Record<string, unknown>): RangeSearch {
   const from = dayOnly(search['from']);
   const to = dayOnly(search['to']);
@@ -172,6 +193,15 @@ const REFUSALS: Readonly<Record<string, string>> = {
   UNKNOWN_PERIOD: 'That period could not be found. Choose dates instead.',
   INVALID_RANGE: 'Check the dates: they must be real days, with From on or before To.',
   INVALID_FILTER: 'Check the account and other filters: choose them from the lists.',
+  NO_TAX_SETTINGS:
+    'There are no GST settings for the start of this period. Set the GST basis and BAS frequency in Settings first.',
+  BASIS_CHANGED_IN_PERIOD:
+    'The GST basis changes inside these dates. Prepare each part of the period on its own basis.',
+  INVALID_PERIOD: 'Check the dates: they must be real days, with From on or before To.',
+  INVALID_LODGEMENT:
+    'Check the lodgement day: it must be after the end of the period and not later than today.',
+  ALREADY_LODGED: 'This BAS period is already recorded as lodged on another day.',
+  PERIOD_OVERLAPS_LODGEMENT: 'These dates overlap a BAS period already recorded as lodged.',
   invalid_report_query: 'Check the dates: they must be real days, with From on or before To.',
 };
 

@@ -1,0 +1,8 @@
+ ✓ |db| packages/db/src/rls.db.test.ts > SS-PLAT-04: RLS isolates tenants on every tenant table (generated from information_schema) > app.bas_lodgement > SELECT: tenant A sees only its own rows, in reads and aggregates 2ms
+ ✓ |db| packages/db/src/rls.db.test.ts > SS-PLAT-04: RLS isolates tenants on every tenant table (generated from information_schema) > app.bas_lodgement > SELECT: without a tenant context nothing is visible 1ms
+ ✓ |db| packages/db/src/rls.db.test.ts > SS-PLAT-04: RLS isolates tenants on every tenant table (generated from information_schema) > app.bas_lodgement > UPDATE: tenant A cannot change tenant B's rows 3ms
+ ✓ |db| packages/db/src/rls.db.test.ts > SS-PLAT-04: RLS isolates tenants on every tenant table (generated from information_schema) > app.bas_lodgement > UPDATE: tenant A cannot move its own rows into tenant B 2ms
+ ✓ |db| packages/db/src/rls.db.test.ts > SS-PLAT-04: RLS isolates tenants on every tenant table (generated from information_schema) > app.bas_lodgement > DELETE: tenant A cannot delete tenant B's rows 2ms
+ ✓ |db| packages/db/src/rls.db.test.ts > SS-PLAT-04: RLS isolates tenants on every tenant table (generated from information_schema) > app.bas_lodgement > TRUNCATE: lf_app cannot truncate (TRUNCATE ignores RLS) 2ms
+ ✓ |db| packages/db/src/rls.db.test.ts > SS-PLAT-04: RLS isolates tenants on every tenant table (generated from information_schema) > app.bas_lodgement > INSERT: tenant A cannot insert a row owned by tenant B 11ms
+ ✓ |db| packages/db/src/rls.db.test.ts > SS-PLAT-04: RLS isolates tenants on every tenant table (generated from information_schema) > app.bas_lodgement > INSERT (positive control): tenant A can insert its own row when granted INSERT 11ms

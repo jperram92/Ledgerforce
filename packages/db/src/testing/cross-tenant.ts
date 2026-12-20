@@ -368,6 +368,12 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     reason: () => 'Decrease',
     adjusts: () => 'GST attributed',
   },
+  // T-0419: BAS lodgement (lodged after the period end).
+  'app.bas_lodgement': {
+    period_from: () => '2026-10-01',
+    period_to: () => '2026-10-31',
+    lodged_on: () => '2026-11-21',
+  },
   // T-0046: customer receipts (method CHECK, amount > 0).
   'app.customer_receipt': { method: () => 'eft', amount: () => '1' },
   // T-0045: credit notes (reason CHECK; gross > 0; draft so lines may be inserted).
