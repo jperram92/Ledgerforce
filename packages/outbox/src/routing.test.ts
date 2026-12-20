@@ -1,7 +1,8 @@
 /**
  * SS-PLAT-411 (T-0390, RQ-0249 F2, DL-1572): rendering leaves the outbox consumer. The render request
  * topic is delivered through its own queue, `outbox.render`, grouped by tenant so a consumer with
- * groupConcurrency 1 runs at most one render per tenant; every other topic stays on outbox.deliver.
+ * localGroupConcurrency 1 runs at most one render per tenant in its process (DL-1582, security
+ * review M-1); every other topic stays on outbox.deliver.
  * The render queue has the outbox's retry policy and dead-letter queue, so Sync issues are unchanged.
  */
 import { describe, expect, it } from 'vitest';
@@ -42,6 +43,6 @@ describe('SS-PLAT-411 outbox delivery routing [T-0390]', () => {
   });
 
   it('SS-PLAT-411 the render consumer runs two renders at once, at most one per tenant', () => {
-    expect(OUTBOX_RENDER_WORK).toEqual({ localConcurrency: 2, groupConcurrency: 1 });
+    expect(OUTBOX_RENDER_WORK).toEqual({ localConcurrency: 2, localGroupConcurrency: 1 });
   });
 });

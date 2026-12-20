@@ -5,8 +5,10 @@
  *
  * SS-PLAT-411 — ar.invoice.posted is handled on outbox.deliver without rendering; the render request
  *   goes to outbox.render grouped by tenant (ids only in the job); the render consumer stores the PDF
- *   and publishes documents.invoice_pdf.stored; with groupConcurrency 1 one tenant's backlog takes one
- *   render slot and another tenant's render takes the next.
+ *   and publishes documents.invoice_pdf.stored; one tenant's backlog takes one render slot and another
+ *   tenant's render takes the next. Security review M-1 (DL-1582): with OUTBOX_RENDER_WORK
+ *   (localGroupConcurrency 1) this holds even when the two render workers fetch at the same moment,
+ *   which pg-boss's global groupConcurrency probe did not guarantee (both slots went to one tenant).
  * SS-PLAT-412 — the email attaches the stored rendition byte for byte (renderer that fails if called);
  *   a payment link goes in the body only; without a stored rendition the email fails retryably and
  *   sends nothing.
@@ -273,7 +275,10 @@ describe('SS-PLAT-411 rendering runs on its own queue [T-0390]', () => {
     );
   }, 90_000);
 
-  it('SS-PLAT-411 with groupConcurrency 1 one tenant takes one render slot; the other tenant renders next', async () => {
+  // Kept as the record of pg-boss's ranking within ONE fetch statement (the path the first version of
+  // OUTBOX_RENDER_WORK relied on). It does not cover two workers fetching at once: superseded as the
+  // proof of render fairness by the M-1 test below (DL-1582).
+  it('SS-PLAT-411 with groupConcurrency 1 one fetch statement takes one job per tenant; the other tenant renders next', async () => {
     const send = (p: PostedInvoiceFixture) =>
       inTenant(p, (trx) =>
         enqueue(trx, publisher, {
@@ -289,7 +294,7 @@ describe('SS-PLAT-411 rendering runs on its own queue [T-0390]', () => {
     const a3 = await send(x);
     const b1 = await send(y);
     const w = await runtime();
-    const opts = { batchSize: 4, groupConcurrency: OUTBOX_RENDER_WORK.groupConcurrency };
+    const opts = { batchSize: 4, groupConcurrency: 1 };
     const first = await w.fetch<DeliveryJob>(OUTBOX_RENDER_QUEUE, opts);
     // Tenant A queued three before tenant B's one, yet one fetch takes one of each.
     expect(first.map((j) => j.id).sort()).toEqual([a1, b1].sort());
@@ -301,6 +306,96 @@ describe('SS-PLAT-411 rendering runs on its own queue [T-0390]', () => {
     expect((await w.fetch<DeliveryJob>(OUTBOX_RENDER_QUEUE, opts)).map((j) => j.id)).toEqual([a3]);
     await w.complete(OUTBOX_RENDER_QUEUE, a3);
   }, 60_000);
+});
+
+/** Yield to the event loop until `cond` holds (a condition wait, not a timed sleep). */
+async function until(cond: () => boolean): Promise<void> {
+  while (!cond()) await new Promise((r) => setImmediate(r));
+}
+
+describe('SS-PLAT-411 two render workers never run one tenant twice at once [T-0390 security review M-1]', () => {
+  it('SS-PLAT-411 with OUTBOX_RENDER_WORK two workers fetching one job each at the same moment never take two jobs of one tenant; the other tenant takes the second slot', async () => {
+    const TRIALS = 20;
+    const violations: string[][] = [];
+    const slots: string[][] = [];
+    for (let trial = 0; trial < TRIALS; trial++) {
+      const inFlight: string[] = [];
+      let open: () => void = () => {};
+      let gate = new Promise<void>((r) => {
+        open = r;
+      });
+      let entered = 0;
+      const gateHandler: OutboxHandler = {
+        name: 'test.render_gate',
+        topics: [INVOICE_PDF_REQUESTED],
+        handle: async (_trx, e) => {
+          inFlight.push(e.tenantId);
+          entered++;
+          if (new Set(inFlight).size < inFlight.length) violations.push([...inFlight]);
+          await gate;
+          inFlight.splice(inFlight.indexOf(e.tenantId), 1);
+        },
+      };
+      const request = (p: PostedInvoiceFixture) =>
+        inTenant(p, (trx) =>
+          enqueue(trx, publisher, {
+            companyId: p.f.companyId,
+            topic: INVOICE_PDF_REQUESTED,
+            aggregateType: 'sales_invoice',
+            aggregateId: p.invoiceId,
+            payload: { partyId: p.partyId },
+          }),
+        );
+      const done = new Set<string>();
+      const w = await runtime();
+      await startOutboxWorker({
+        boss: w,
+        db: h.app,
+        registry: registry([gateHandler]),
+        queue: OUTBOX_RENDER_QUEUE,
+        ...OUTBOX_RENDER_WORK,
+        onResult: (j, r) => {
+          if (r.status === 'completed') done.add(j.id);
+        },
+      });
+      const workers = () => w.getWipData().filter((d) => d.name === OUTBOX_RENDER_QUEUE);
+      // Every worker is inside the handler or has fetched at or after `since` (harness clock) and is
+      // back to waiting (a job past the tenant's limit was put back).
+      const settled = (since: number) => {
+        const ws = workers();
+        const busy = ws.reduce((n, d) => n + d.count, 0);
+        return (
+          ws.length === 2 &&
+          ws.every((d) => d.count > 0 || (d.lastFetchedOn ?? -1) >= since) &&
+          busy === inFlight.length
+        );
+      };
+      const poll = async () => {
+        await h.clock.tick(2_000);
+        const since = h.clock.now();
+        await until(() => settled(since));
+      };
+      // Both workers have polled the empty queue once (warm connections, polling in phase, as
+      // two workers do in steady state); then tenant A queues two renders before tenant B's one
+      // and the next poll makes both workers fetch one job each at the same moment.
+      await until(() => settled(0) && workers().every((d) => d.count === 0));
+      const ids = [await request(x), await request(x), await request(y)];
+      await poll();
+      // Next polls: the idle slot goes to the other tenant, never to a second job of the first.
+      for (let n = 0; n < 3 && inFlight.length < 2; n++) await poll();
+      slots.push([...inFlight].sort());
+      // Let everything finish; every job is delivered exactly once.
+      open();
+      gate = Promise.resolve();
+      while (done.size < ids.length) await h.clock.tick(2_000);
+      expect([...done].sort()).toEqual([...ids].sort());
+      expect(entered).toBe(ids.length);
+      await stop(w);
+    }
+    expect(violations).toEqual([]);
+    const both = [x.f.tenantId, y.f.tenantId].sort();
+    expect(slots).toEqual(Array.from({ length: TRIALS }, () => both));
+  }, 180_000);
 });
 
 describe('SS-PLAT-412 the invoice email attaches the stored PDF [T-0390]', () => {

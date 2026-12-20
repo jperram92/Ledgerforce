@@ -34,12 +34,20 @@ export const OUTBOX_QUEUE_OPTIONS = Object.freeze({
  * render holds its consumer for up to 30 s, so it must not hold `outbox.deliver`. Same job shape,
  * retry policy and dead-letter queue as `outbox.deliver`, so Sync issues and one-click retry work
  * unchanged. Each render job is grouped by tenant (pg-boss `group.id` = the tenant id, an id like
- * the job data's) and consumed with `OUTBOX_RENDER_WORK`: two renders at once, at most one per tenant
- * across all workers, so one tenant's backlog cannot starve the others.
+ * the job data's) and consumed with `OUTBOX_RENDER_WORK`: two renders at once per worker process, at
+ * most one per tenant in that process, so one tenant's backlog cannot starve the others.
+ *
+ * Security review M-1 (DL-1582): pg-boss's global `groupConcurrency` is a probe inside each fetch
+ * statement with no lock on the group, so two workers fetching at the same moment both see no active
+ * job of the tenant and both claim one (both slots to one tenant). `localGroupConcurrency` counts in
+ * memory before any handler runs and puts a job over the limit back (`restore`, same retry count), so
+ * it holds within one process. pg-boss refuses both options together. It does NOT hold across worker
+ * processes: running more than one worker container (T-0393) must revisit this (a global mechanism,
+ * e.g. a per-tenant advisory lock or one render fetcher per deployment).
  */
 export const OUTBOX_RENDER_QUEUE = 'outbox.render';
 export const OUTBOX_RENDER_QUEUE_OPTIONS = OUTBOX_QUEUE_OPTIONS;
-export const OUTBOX_RENDER_WORK = Object.freeze({ localConcurrency: 2, groupConcurrency: 1 });
+export const OUTBOX_RENDER_WORK = Object.freeze({ localConcurrency: 2, localGroupConcurrency: 1 });
 
 /** Topics delivered through a queue other than `outbox.deliver`; grouped by tenant. */
 const TOPIC_QUEUES: Readonly<Record<string, string>> = Object.freeze({

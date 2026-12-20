@@ -1,0 +1,86 @@
+# T-0390 security review M-1 — red-m1: pnpm exec vitest run --project db apps/worker/src/invoice-render-queue.db.test.ts -t M-1 (OUTBOX_RENDER_WORK temporarily back to { localConcurrency: 2, groupConcurrency: 1 }: 12 of 20 trials put both render slots on one tenant)
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35353
+(node:26633) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-render-queue.db.test.ts (6 tests | 1 failed | 5 skipped) 2201ms
+     × SS-PLAT-411 with OUTBOX_RENDER_WORK two workers fetching one job each at the same moment never take two jobs of one tenant; the other tenant takes the second slot 1040ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-queue.db.test.ts > SS-PLAT-411 two render workers never run one tenant twice at once [T-0390 security review M-1] > SS-PLAT-411 with OUTBOX_RENDER_WORK two workers fetching one job each at the same moment never take two jobs of one tenant; the other tenant takes the second slot
+AssertionError: expected [ [ …(2) ], [ …(2) ], [ …(2) ], …(9) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   [
++     "01900000-0000-7000-8000-000000039001",
++     "01900000-0000-7000-8000-000000039001",
++   ],
++   [
++     "01900000-0000-7000-8000-000000039001",
++     "01900000-0000-7000-8000-000000039001",
++   ],
++   [
++     "01900000-0000-7000-8000-000000039001",
++     "01900000-0000-7000-8000-000000039001",
++   ],
++   [
++     "01900000-0000-7000-8000-000000039001",
++     "01900000-0000-7000-8000-000000039001",
++   ],
++   [
++     "01900000-0000-7000-8000-000000039001",
++     "01900000-0000-7000-8000-000000039001",
++   ],
++   [
++     "01900000-0000-7000-8000-000000039001",
++     "01900000-0000-7000-8000-000000039001",
++   ],
++   [
++     "01900000-0000-7000-8000-000000039001",
++     "01900000-0000-7000-8000-000000039001",
++   ],
++   [
++     "01900000-0000-7000-8000-000000039001",
++     "01900000-0000-7000-8000-000000039001",
++   ],
++   [
++     "01900000-0000-7000-8000-000000039001",
++     "01900000-0000-7000-8000-000000039001",
++   ],
++   [
++     "01900000-0000-7000-8000-000000039001",
++     "01900000-0000-7000-8000-000000039001",
++   ],
++   [
++     "01900000-0000-7000-8000-000000039001",
++     "01900000-0000-7000-8000-000000039001",
++   ],
++   [
++     "01900000-0000-7000-8000-000000039001",
++     "01900000-0000-7000-8000-000000039001",
++   ],
++ ]
+
+ ❯ apps/worker/src/invoice-render-queue.db.test.ts:395:24
+    393|       await stop(w);
+    394|     }
+    395|     expect(violations).toEqual([]);
+       |                        ^
+    396|     const both = [x.f.tenantId, y.f.tenantId].sort();
+    397|     expect(slots).toEqual(Array.from({ length: TRIALS }, () => both));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 skipped (6)
+   Start at  04:36:49
+   Duration  4.37s (transform 772ms, setup 0ms, import 1.40s, tests 2.20s, environment 0ms)
+
