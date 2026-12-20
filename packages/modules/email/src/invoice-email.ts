@@ -19,16 +19,20 @@
  */
 import type { Database } from '@ledgerforce/db';
 import {
+  checkRenderSize,
   CUSTOMER_INVOICE,
   findDocumentRendition,
   formatDate,
   formatMoney,
   INVOICE_PDF_STORED,
   loadInvoiceDocument,
+  INVOICE_RENDER_LIMITS,
+  renderCheckedPdf,
   renderInvoiceHtml,
   type InvoiceDocumentOptions,
   type InvoicePaymentLinkProvider,
-  type PdfRenderer,
+  type PdfRenderPort,
+  type RenderLimits,
 } from '@ledgerforce/documents';
 import type { OutboxEvent, OutboxHandler } from '@ledgerforce/outbox';
 import type { Transaction } from 'kysely';
@@ -108,7 +112,7 @@ interface InvoiceEmailDeps {
 /** Where the attached PDF comes from: rendered now, or the stored rendition. */
 type PdfSource = (
   trx: Trx,
-  c: { companyId: string; invoiceId: string; html: string },
+  c: { companyId: string; invoiceId: string; html: string; lines: number },
 ) => Promise<{ filename?: string; content: Uint8Array }>;
 
 function invoiceEmail(
@@ -146,7 +150,12 @@ function invoiceEmail(
           : null;
       const doc = link ? { ...loaded, paymentLink: link } : loaded;
       const html = renderInvoiceHtml(doc);
-      const pdf = await pdfOf(trx, { companyId, invoiceId: event.aggregateId, html });
+      const pdf = await pdfOf(trx, {
+        companyId,
+        invoiceId: event.aggregateId,
+        html,
+        lines: doc.lines.length,
+      });
       await sendOnce(trx, deps.sender, {
         companyId,
         purpose: 'invoice',
@@ -176,13 +185,18 @@ function invoiceEmail(
 /**
  * The invoice email that renders its own PDF on `ar.invoice.posted` (T-0042). The worker uses
  * `storedInvoiceEmailHandler` instead (T-0390); this one remains for in-process callers and tests.
+ * It renders through the same guards as the render job (security review L-1, DL-1583): the size
+ * cap first (`TOO_LARGE`, permanent, before the renderer is called), then the PDF check
+ * (`NOT_A_PDF`, `TOO_LARGE` over 10 MB), so no caller can bypass the cap.
  */
 export function invoiceEmailHandler(
-  deps: InvoiceEmailDeps & { renderer: PdfRenderer },
+  deps: InvoiceEmailDeps & { renderer: PdfRenderPort; limits?: RenderLimits },
 ): OutboxHandler {
-  return invoiceEmail('email.invoice_posted', INVOICE_POSTED_TOPIC, deps, async (_trx, c) => ({
-    content: await deps.renderer.render(c.html),
-  }));
+  return invoiceEmail('email.invoice_posted', INVOICE_POSTED_TOPIC, deps, async (_trx, c) => {
+    checkRenderSize(c.lines, c.html, deps.limits ?? INVOICE_RENDER_LIMITS);
+    const { content } = await renderCheckedPdf(deps.renderer, c.html);
+    return { content };
+  });
 }
 
 /**

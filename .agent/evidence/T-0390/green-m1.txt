@@ -1,0 +1,13 @@
+# T-0390 security review M-1 — green-m1: pnpm exec vitest run --project db apps/worker/src/invoice-render-queue.db.test.ts (OUTBOX_RENDER_WORK = { localConcurrency: 2, localGroupConcurrency: 1 })
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:39587
+(node:26467) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  04:36:37
+   Duration  4.69s (transform 735ms, setup 0ms, import 1.34s, tests 2.61s, environment 0ms)
+

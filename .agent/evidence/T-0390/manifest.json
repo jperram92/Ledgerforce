@@ -217,6 +217,42 @@
       "provider": "claude",
       "timestamp": "2026-12-15T18:26:55.389Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-411",
+      "file": ".agent/evidence/T-0390/20261220-044239-tests-db.json",
+      "test": "3 test(s): apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-411 rendering runs on its own queue [T-0390] › SS-PLAT-411 SS-PLAT-412 posted → request (no render on outbox.deliver) → render on outbox.render → stored → email with the stored PDF | apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-411 rendering runs on its own queue [T-0390] › SS-PLAT-411 with groupConcurrency 1 one fetch statement takes one job per tenant; the other tenant renders next | apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-411 two render workers never run one tenant twice at once [T-0390 security review M-1] › SS-PLAT-411 with OUTBOX_RENDER_WORK two workers fetching one job each at the same moment never take two jobs of one tenant; the other tenant takes the second slot",
+      "commit": "5b4abb946dbe",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:42:39.012Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-412",
+      "file": ".agent/evidence/T-0390/20261220-044239-tests-db.json",
+      "test": "4 test(s): apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-411 rendering runs on its own queue [T-0390] › SS-PLAT-411 SS-PLAT-412 posted → request (no render on outbox.deliver) → render on outbox.render → stored → email with the stored PDF | apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-412 the invoice email attaches the stored PDF [T-0390] › SS-PLAT-412 without a stored rendition the email fails retryably, renders nothing and sends nothing | apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-412 the invoice email attaches the stored PDF [T-0390] › SS-PLAT-412 with a payment link the link is in the body only; the attachment is still the stored PDF | apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-412 a stored-PDF event cannot attach another tenant's or company's PDF [T-0390 security review L-2] › SS-PLAT-412 an event in tenant A naming tenant B's invoice, or in company A2 naming company A's invoice, attaches nothing and sends nothing; the lookup sees no other tenant's or company's rendition",
+      "commit": "5b4abb946dbe",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:42:39.012Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-413",
+      "file": ".agent/evidence/T-0390/20261220-044239-tests-db.json",
+      "test": "2 test(s): apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-413 an invoice over the size cap [T-0390] › SS-PLAT-413 dead-letters at once as TOO_LARGE without rendering or emailing; the one-click retry returns to outbox.render | apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-413 the legacy rendering invoice email cannot bypass the size cap [T-0390 security review L-1] › SS-PLAT-413 invoiceEmailHandler refuses an invoice over the cap (TOO_LARGE) before rendering and a renderer result that is no PDF (NOT_A_PDF); nothing is sent",
+      "commit": "5b4abb946dbe",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:42:39.012Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-411",
+      "file": ".agent/evidence/T-0390/20261220-044246-tests-unit.json",
+      "test": "4 test(s): packages/outbox/src/routing.test.ts › SS-PLAT-411 outbox delivery routing [T-0390] › SS-PLAT-411 the render request goes to outbox.render, grouped by tenant | packages/outbox/src/routing.test.ts › SS-PLAT-411 outbox delivery routing [T-0390] › SS-PLAT-411 every other topic stays on outbox.deliver, ungrouped | packages/outbox/src/routing.test.ts › SS-PLAT-411 outbox delivery routing [T-0390] › SS-PLAT-411 the render queue keeps the outbox retry policy and dead-letter queue | packages/outbox/src/routing.test.ts › SS-PLAT-411 outbox delivery routing [T-0390] › SS-PLAT-411 the render consumer runs two renders at once, at most one per tenant",
+      "commit": "5b4abb946dbe-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:42:46.928Z",
+      "result": "passed"
     }
   ]
 }
