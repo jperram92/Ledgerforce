@@ -426,6 +426,7 @@ graph LR
 | [T-0440](T-0440.md) | Adjustment-note renditions: store the issued adjustment note PDF and download it like the invoice PDF | MVP | todo | T-0391 | UC-11 | 0 |
 | [T-0441](T-0441.md) | Salesforce PDF link end to end: worker registers the write-back handler with LF_PUBLIC_URL; signed-out link opens sign-in and returns; Download PDF on the invoice page | MVP | todo | T-0391, T-0067 | UC-01, UC-02 | 0 |
 | [T-0442](T-0442.md) | Stored-PDF download hardening from the T-0391 security review (bidi names, cross-site popup oracle, pdfUrl origin) | MVP | todo | T-0391 | UC-01, UC-02 | 0 |
+| [T-0448](T-0448.md) | Stripe payout failure hardening from the T-0402 security review (null source, guard lines, stuck payouts raise a Sync issue, log redaction) | MVP | todo | T-0402 | UC-08 | 0 |
 
 ## Latest update — 2026-11-01
 Existing T-0095 work saved as WIP at user request:

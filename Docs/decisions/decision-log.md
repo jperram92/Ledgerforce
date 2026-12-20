@@ -7470,3 +7470,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: keep the card within its estimate; both follow-ups are independent of the posting. Tooling found on the way: the decision log passed 1 MiB, so the golden guard's `git show` of a recent approval commit failed with ENOBUFS (Node's default spawnSync/execFileSync buffer); `scripts/agent/lib/git.ts` `gitTry` and the approval reader now pass `maxBuffer` 256 MiB (test: golden-approvals.test.ts "larger than 1 MiB"; nothing in the guard's rules changes).
 - Alternatives: widen the bank matcher now (rejected: a separate UC-08 behaviour with its own tests).
 - ADR: ADR-0142 · Status: accepted
+
+### DL-1595 — T-0402 independent security review PASS; findings carded as T-0448; migration 0108 header note
+- Date: 2026-12-20 · By: claude · Task: T-0402 · Category: security
+- Decision: Record the independent security review of T-0402 (head c1bc9161, `.agent/evidence/T-0402/security-review-1.md`): PASS, no critical/high/medium. Card L1 (failure balance transaction with null `source` accepted), L2 (insert guard does not check lines or failed_on ≥ arrival), L3 (a permanently failing payout raises no Sync issue), L4 (raw error text logged), I1, I2, I4 as T-0448. I3: the header of `0108_payments_stripe_payout_failure.sql` says 0109; the file is 0108 because it landed first (T-0419 moves to 0109) — the header text is left as written and this entry is the correction.
+- Why: webhook, payment and tenant-isolation code needs an independent review (DL-0691); the review found signature checks, replay handling, single posting under concurrency, RLS, the sweep's tenant binding, pagination and the golden-guard buffer change sound. The lows are defence in depth or observability.
+- Alternatives: fix in the merge commit (rejected: tests first, one card per change); edit the 0108 header (rejected: keep the merged migration byte-stable).
+- ADR: ADR-0142 · Status: accepted
