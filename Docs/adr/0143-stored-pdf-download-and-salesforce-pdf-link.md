@@ -138,6 +138,15 @@ Added after acceptance; the accepted text above is unchanged. Research: RQ-0250 
    to not-found, legacy and address-bar requests 200), `pdf-link.contract.test.ts` and
    `stale-writebacks.test.ts` (SS-PLAT-420). The file-name note in Validation above
    (`pdf-link.test.ts`) refers to `pdf-link.contract.test.ts` (review I-1).
+5. **Correction to item 2's residual (T-0442 security review F-1, DL-1596).** "Once per real user
+   click" understates it. In Chromium a user activation lasts about five seconds, and a page that
+   holds a popup can re-navigate it from script within that window with `Sec-Fetch-User: ?1`
+   still sent: the review measured 9 probes in about 4.4 s after one lured click, after which every
+   probe gets the uniform 404. The accepted residual is therefore **a short burst of existence
+   checks (about five seconds) per lured user click**, still requiring both UUIDs, disclosing no
+   content and starting a visible download for every hit. The stronger remedy (a same-origin
+   interstitial "Download invoice" page for every cross-site click, at the cost of one extra
+   click) is carded as T-0449 and would close the burst.
 5. **I-4** stays with T-0441 (same-origin relative return path only); **I-5** needs no action.
 
 ## Links

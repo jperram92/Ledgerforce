@@ -430,6 +430,7 @@ graph LR
 | [T-0442](T-0442.md) | Stored-PDF download hardening from the T-0391 security review (bidi names, cross-site popup oracle, pdfUrl origin) | MVP | todo | T-0391 | UC-01, UC-02 | 0 |
 | [T-0448](T-0448.md) | Stripe payout failure hardening from the T-0402 security review (null source, guard lines, stuck payouts raise a Sync issue, log redaction) | MVP | todo | T-0402 | UC-08 | 0 |
 | [T-0442](T-0442.md) | Stored-PDF download hardening from the T-0391 security review (bidi names, cross-site popup oracle, pdfUrl origin) | MVP | verifying | T-0391 | UC-01, UC-02 | 0 |
+| [T-0449](T-0449.md) | Follow-ups from the T-0442 security review: same-origin download interstitial, raw pdfUrl canonical form, paymentUrl origin | MVP | todo | T-0442 | UC-01, UC-02 | 0 |
 
 ## Latest update — 2026-11-01
 Existing T-0095 work saved as WIP at user request:

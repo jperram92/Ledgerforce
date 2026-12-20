@@ -189,3 +189,11 @@ without breaking the Salesforce `LF_PDF_Link__c` click? Or should the residual b
 requests pass; any other `Sec-Fetch-Site` passes only with `Mode: navigate`, `Dest: document` and
 `User: ?1`; otherwise the not-found 404. Residual: one existence bit per lured user click, and
 browsers without Fetch Metadata. Confidence: high (spec, MDN, OWASP, executed tests).
+
+**Correction to addendum A1 (2026-12-20, DL-1596).** Finding 2's "one probe per click" and the
+conclusion's "one existence bit per lured user click" are wrong. The T-0442 independent security
+review ran Chromium 158 against an exact copy of the policy: after one trusted click, a popup
+re-navigated from script kept `Sec-Fetch-User: ?1` for about five seconds (9 probes in 4.4 s), the
+lifetime of transient user activation in the HTML specification. The residual is a burst of
+existence checks per lured click (`.agent/evidence/T-0442/security-review-1.md`, F-1); T-0449
+evaluates the interstitial remedy.
