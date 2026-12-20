@@ -326,3 +326,90 @@ describe('SS-PLAT-396: a reference-less Stripe payout line gets same-amount payo
     );
   });
 });
+
+describe('SS-PLAT-421/423: a failed Stripe payout at the bank — the return line and later deposits [T-0436]', () => {
+  const failedPayout = (over: Partial<MatchCandidate> = {}): MatchCandidate => ({
+    kind: 'stripe_payout',
+    id: 'P9',
+    entryId: 'EP9',
+    amount: '1351.32',
+    date: '2026-11-17',
+    references: ['po_1T0436Failed0001', 'HARBOUR STRIPE'],
+    failedOn: '2026-11-20',
+    ...over,
+  });
+  const failure = (over: Partial<MatchCandidate> = {}): MatchCandidate => ({
+    kind: 'stripe_payout_failure',
+    id: 'F9',
+    entryId: 'EF9',
+    amount: '-1351.32',
+    date: '2026-11-20',
+    references: ['po_1T0436Failed0001', 'HARBOUR STRIPE'],
+    ...over,
+  });
+  const deposit = (postedOn: string, reference: string | null = 'HARBOUR STRIPE') =>
+    line({ id: `D${postedOn}`, amount: '1351.3200', description: 'STRIPE', reference, postedOn });
+
+  it('SS-PLAT-421 the return line (money out, same references) matches the GP-061 entry exactly; the deposit before the failure matches GP-027', () => {
+    const ret = line({
+      id: 'R',
+      amount: '-1351.3200',
+      description: 'RETURN HARBOUR STRIPE',
+      reference: null,
+      postedOn: '2026-11-21',
+    });
+    const plan = planMatches([deposit('2026-11-17'), ret], [failedPayout(), failure()], []);
+    expect(plan.auto).toEqual([
+      { lineId: 'D2026-11-17', candidate: failedPayout() },
+      { lineId: 'R', candidate: failure() },
+    ]);
+    expect(plan.suggestions).toEqual([]);
+  });
+
+  it('SS-PLAT-421 a reference-less return line of the same amount gets the failure as an amount suggestion', () => {
+    const ret = line({
+      id: 'R',
+      amount: '-1351.3200',
+      description: 'DISHONOUR',
+      reference: null,
+      postedOn: '2026-11-22',
+    });
+    expect(planMatches([ret], [failure()], []).suggestions).toEqual([
+      { lineId: 'R', kind: 'candidate', candidate: failure(), basis: 'amount' },
+    ]);
+  });
+
+  it('SS-PLAT-423 a deposit dated on or after the failure is offered the failed payout neither exactly nor by amount', () => {
+    for (const day of ['2026-11-20', '2026-11-24']) {
+      for (const ref of ['HARBOUR STRIPE', null]) {
+        const plan = planMatches([deposit(day, ref)], [failedPayout()], []);
+        expect(plan).toEqual({ auto: [], suggestions: [] });
+      }
+    }
+  });
+
+  it('SS-PLAT-423 a deposit dated before the failure is still offered it (exact, and by amount without a reference)', () => {
+    expect(planMatches([deposit('2026-11-19')], [failedPayout()], []).auto).toEqual([
+      { lineId: 'D2026-11-19', candidate: failedPayout() },
+    ]);
+    expect(planMatches([deposit('2026-11-18', null)], [failedPayout()], []).suggestions).toEqual([
+      { lineId: 'D2026-11-18', kind: 'candidate', candidate: failedPayout(), basis: 'amount' },
+    ]);
+  });
+
+  it('SS-PLAT-423 a failed payout never pairs with a line dated on or after its failure', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 14 }), fc.boolean(), (after, withRef) => {
+        const day = `2026-11-${String(20 + after).padStart(2, '0')}`;
+        const d = after <= 10 ? day : `2026-12-${String(after - 10).padStart(2, '0')}`;
+        const plan = planMatches(
+          [deposit(d, withRef ? 'po_1T0436Failed0001' : null)],
+          [failedPayout()],
+          [],
+        );
+        expect(plan.auto).toEqual([]);
+        expect(plan.suggestions).toEqual([]);
+      }),
+    );
+  });
+});
