@@ -11,16 +11,21 @@
  *   which pg-boss's global groupConcurrency probe did not guarantee (both slots went to one tenant).
  * SS-PLAT-412 — the email attaches the stored rendition byte for byte (renderer that fails if called);
  *   a payment link goes in the body only; without a stored rendition the email fails retryably and
- *   sends nothing.
+ *   sends nothing. Security review L-2: a stored event of one tenant (or company) naming another's
+ *   invoice never attaches that invoice's stored PDF.
  * SS-PLAT-413 — an invoice over the size cap dead-letters at once (TOO_LARGE) without rendering,
- *   sends no email, and its one-click retry goes back to outbox.render.
+ *   sends no email, and its one-click retry goes back to outbox.render. Security review L-1: the
+ *   legacy rendering invoiceEmailHandler goes through the same cap and PDF check.
  */
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { INVOICE_POSTED } from '@ledgerforce/ar';
 import { withTenant, type Database } from '@ledgerforce/db';
 import {
+  CUSTOMER_INVOICE,
+  findDocumentRendition,
   INVOICE_PDF_REQUESTED,
   INVOICE_PDF_STORED,
+  RenditionError,
   type InvoicePaymentLinkProvider,
   type PdfRenderPort,
 } from '@ledgerforce/documents';
@@ -28,7 +33,12 @@ import {
   createPostedInvoiceFixture,
   type PostedInvoiceFixture,
 } from '@ledgerforce/documents/testing';
-import { storedInvoiceEmailHandler, type EmailMessage, type EmailSender } from '@ledgerforce/email';
+import {
+  invoiceEmailHandler,
+  storedInvoiceEmailHandler,
+  type EmailMessage,
+  type EmailSender,
+} from '@ledgerforce/email';
 import {
   bossRequeue,
   enqueue,
@@ -462,6 +472,77 @@ describe('SS-PLAT-412 the invoice email attaches the stored PDF [T-0390]', () =>
   }, 60_000);
 });
 
+describe("SS-PLAT-412 a stored-PDF event cannot attach another tenant's or company's PDF [T-0390 security review L-2]", () => {
+  it("SS-PLAT-412 an event in tenant A naming tenant B's invoice, or in company A2 naming company A's invoice, attaches nothing and sends nothing; the lookup sees no other tenant's or company's rendition", async () => {
+    // Both invoices have a stored PDF (the render step), so a leak would have bytes to attach.
+    for (const p of [x, y]) {
+      if ((await stored(p)).length === 0) {
+        await inTenant(p, (trx) =>
+          invoicePdfHandler({ renderer: new Renderer(), outbox }).handle(trx, {
+            id: randomUUID(),
+            tenantId: p.f.tenantId,
+            companyId: p.f.companyId,
+            topic: INVOICE_PDF_REQUESTED,
+            aggregateType: 'sales_invoice',
+            aggregateId: p.invoiceId,
+            payload: { partyId: p.partyId },
+            createdAt: new Date(),
+          }),
+        );
+      }
+      expect(await stored(p)).toHaveLength(1);
+    }
+    // A second company in tenant A (x).
+    const a2 = await inTenant(x, (trx) =>
+      trx
+        .insertInto('app.company')
+        .values({ name: 'Harbour Two Pty Ltd', base_currency: 'AUD' })
+        .returning('id')
+        .executeTakeFirstOrThrow(),
+    );
+
+    // The lookup itself: tenant A cannot see B's rendition (RLS), company A2 cannot see A's.
+    expect(
+      await inTenant(x, (trx) =>
+        findDocumentRendition(trx, y.f.companyId, CUSTOMER_INVOICE, y.invoiceId),
+      ),
+    ).toBeNull();
+    expect(
+      await inTenant(x, (trx) => findDocumentRendition(trx, a2.id, CUSTOMER_INVOICE, x.invoiceId)),
+    ).toBeNull();
+    expect(
+      await inTenant(x, (trx) =>
+        findDocumentRendition(trx, x.f.companyId, CUSTOMER_INVOICE, x.invoiceId),
+      ),
+    ).not.toBeNull();
+
+    // The handler: both forged events are refused before anything is attached or sent. The party is
+    // not visible in that tenant or company, so it stops at NO_RECIPIENT; the lookup above is the
+    // second barrier.
+    const sender = new CapturingSender();
+    const handler = storedInvoiceEmailHandler({ sender });
+    const forged = (companyId: string, p: PostedInvoiceFixture) => ({
+      id: randomUUID(),
+      tenantId: x.f.tenantId,
+      companyId,
+      topic: INVOICE_PDF_STORED,
+      aggregateType: 'sales_invoice',
+      aggregateId: p.invoiceId,
+      payload: { partyId: p.partyId },
+      createdAt: new Date(),
+    });
+    const crossTenant = await inTenant(x, (trx) =>
+      handler.handle(trx, forged(x.f.companyId, y)),
+    ).catch((e: unknown) => e);
+    expect(crossTenant).toMatchObject({ name: 'EmailError', code: 'NO_RECIPIENT' });
+    const crossCompany = await inTenant(x, (trx) => handler.handle(trx, forged(a2.id, x))).catch(
+      (e: unknown) => e,
+    );
+    expect(crossCompany).toMatchObject({ name: 'EmailError', code: 'NO_RECIPIENT' });
+    expect(sender.sent).toEqual([]);
+  }, 60_000);
+});
+
 describe('SS-PLAT-413 an invoice over the size cap [T-0390]', () => {
   it('SS-PLAT-413 dead-letters at once as TOO_LARGE without rendering or emailing; the one-click retry returns to outbox.render', async () => {
     const z = await createPostedInvoiceFixture('01900000-0000-7000-8000-000000039003', {
@@ -509,6 +590,49 @@ describe('SS-PLAT-413 an invoice over the size cap [T-0390]', () => {
       expect(await stored(z)).toHaveLength(1);
     } finally {
       await z.f.close();
+    }
+  }, 90_000);
+});
+
+describe('SS-PLAT-413 the legacy rendering invoice email cannot bypass the size cap [T-0390 security review L-1]', () => {
+  it('SS-PLAT-413 invoiceEmailHandler refuses an invoice over the cap (TOO_LARGE) before rendering and a renderer result that is no PDF (NOT_A_PDF); nothing is sent', async () => {
+    const v = await createPostedInvoiceFixture('01900000-0000-7000-8000-000000039004', {
+      tdb: x.f.tdb,
+      prefix: 'VINV-',
+    });
+    try {
+      const sender = new CapturingSender();
+      const event = {
+        id: '01900000-0000-7000-8000-0000000390fd',
+        tenantId: v.f.tenantId,
+        companyId: v.f.companyId,
+        topic: INVOICE_POSTED,
+        aggregateType: 'sales_invoice',
+        aggregateId: v.invoiceId,
+        payload: { partyId: v.partyId },
+        createdAt: new Date(),
+      };
+      const renderer = new Renderer();
+      const capped = invoiceEmailHandler({
+        sender,
+        renderer,
+        limits: { maxLines: 1, maxHtmlBytes: 4 * 1024 * 1024 },
+      });
+      const tooLarge = await withTenant(h.app, v.f.tenantId, (trx) =>
+        capped.handle(trx, event),
+      ).catch((e: unknown) => e);
+      expect(tooLarge).toBeInstanceOf(RenditionError);
+      expect(tooLarge).toMatchObject({ code: 'TOO_LARGE', retryable: false });
+      expect(renderer.calls).toBe(0);
+
+      const notPdf = { render: async () => new TextEncoder().encode('<html>no pdf</html>') };
+      const unchecked = await withTenant(h.app, v.f.tenantId, (trx) =>
+        invoiceEmailHandler({ sender, renderer: notPdf }).handle(trx, event),
+      ).catch((e: unknown) => e);
+      expect(unchecked).toMatchObject({ code: 'NOT_A_PDF' });
+      expect(sender.sent).toEqual([]);
+    } finally {
+      await v.f.close();
     }
   }, 90_000);
 });

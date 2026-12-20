@@ -1,0 +1,30 @@
+# T-0390 security review L-1 — RED: pnpm exec vitest run --project db apps/worker/src/invoice-render-queue.db.test.ts -t L-1 (legacy invoiceEmailHandler rendered with no cap: no TOO_LARGE)
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35305
+(node:27787) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-render-queue.db.test.ts (7 tests | 1 failed | 6 skipped) 1408ms
+     × SS-PLAT-413 invoiceEmailHandler refuses an invoice over the cap (TOO_LARGE) before rendering and a renderer result that is no PDF (NOT_A_PDF); nothing is sent 218ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-queue.db.test.ts > SS-PLAT-413 the legacy rendering invoice email cannot bypass the size cap [T-0390 security review L-1] > SS-PLAT-413 invoiceEmailHandler refuses an invoice over the cap (TOO_LARGE) before rendering and a renderer result that is no PDF (NOT_A_PDF); nothing is sent
+AssertionError: expected undefined to be an instance of RenditionError
+ ❯ apps/worker/src/invoice-render-queue.db.test.ts:550:24
+    548|         capped.handle(trx, event),
+    549|       ).catch((e: unknown) => e);
+    550|       expect(tooLarge).toBeInstanceOf(RenditionError);
+       |                        ^
+    551|       expect(tooLarge).toMatchObject({ code: 'TOO_LARGE', retryable: f…
+    552|       expect(renderer.calls).toBe(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 skipped (7)
+   Start at  04:38:15
+   Duration  3.66s (transform 809ms, setup 0ms, import 1.49s, tests 1.41s, environment 0ms)
+

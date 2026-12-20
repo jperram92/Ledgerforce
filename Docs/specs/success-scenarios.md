@@ -1813,11 +1813,14 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-411 — Renders do not hold the outbox and are fair across tenants
 - Phase: MVP · Layer: **unit** + **db** · Screenshot evidence: no · Task(s): T-0390 (DL-1572)
 - **Given** tenant A with three queued render requests and tenant B with one · **When** the render consumer fetches with `groupConcurrency: 1` · **Then** it takes one of A and B's, nothing more while both run, then A's next; a posted invoice's delivery on `outbox.deliver` renders nothing
+- Amended 2026-12-20 (security review M-1, DL-1582): **Given** two render workers in one process polling in phase, tenant A with two queued requests and tenant B with one · **When** both fetch one job each at the same moment (`OUTBOX_RENDER_WORK`: `localGroupConcurrency: 1`) · **Then** the two in-flight renders never share a tenant (20 trials) and B takes the second slot. Per process only; multiple containers are T-0393's to bound.
 
 ### SS-PLAT-412 — The invoice email attaches the stored PDF
 - Phase: MVP · Layer: **db** · Screenshot evidence: no · Task(s): T-0390 (DL-1574)
 - **Given** a posted invoice whose PDF the render consumer stored · **When** the stored event is delivered with a renderer that fails if called · **Then** one email to Billing To with the stored PDF (equal sha256 and bytes); with a payment link the link is in the body; with no stored PDF the delivery fails retryably (`RenditionMissingError`) and sends nothing
+- Amended 2026-12-20 (security review L-2, DL-1584): a stored event in tenant A naming tenant B's invoice, or in company A2 naming company A's, attaches and sends nothing; the stored-PDF lookup returns no other tenant's or company's rendition.
 
 ### SS-PLAT-413 — Too-large invoices fail permanently before Chromium
 - Phase: MVP · Layer: **unit** + **db** · Screenshot evidence: no · Task(s): T-0390 (DL-1573)
 - **Given** an invoice over the line or HTML cap · **When** its render request is delivered · **Then** dead letter at once (`TOO_LARGE`), no render, no stored PDF, no stored event or email, a Sync issue of `documents.invoice_pdf`; its one-click retry is queued on `outbox.render`
+- Amended 2026-12-20 (security review L-1, DL-1583): the legacy rendering `invoiceEmailHandler` refuses the same invoice with `TOO_LARGE` before rendering, refuses a non-PDF renderer result (`NOT_A_PDF`), and sends nothing.

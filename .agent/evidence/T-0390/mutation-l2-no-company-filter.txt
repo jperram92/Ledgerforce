@@ -1,0 +1,68 @@
+# T-0390 security review L-2 — mutation check: findDocumentRendition without its company_id filter (temporary, reverted) makes the L-2 regression test fail (cross-company lookup returns company A's rendition). The unmutated code passes: the lookup was already safe (RLS + company filter), the test pins it.
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:39279
+(node:29620) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-render-queue.db.test.ts (8 tests | 1 failed | 7 skipped) 1082ms
+     × SS-PLAT-412 an event in tenant A naming tenant B's invoice, or in company A2 naming company A's invoice, attaches nothing and sends nothing; the lookup sees no other tenant's or company's rendition 43ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-queue.db.test.ts > SS-PLAT-412 a stored-PDF event cannot attach another tenant's or company's PDF [T-0390 security review L-2] > SS-PLAT-412 an event in tenant A naming tenant B's invoice, or in company A2 naming company A's invoice, attaches nothing and sends nothing; the lookup sees no other tenant's or company's rendition
+AssertionError: expected { …(6) } to be null
+
+- Expected:
+null
+
++ Received:
+{
+  "content": Buffer [
+    37,
+    80,
+    68,
+    70,
+    45,
+    49,
+    46,
+    55,
+    10,
+    114,
+    101,
+    110,
+    100,
+    101,
+    114,
+    32,
+    49,
+    10,
+    37,
+    37,
+    69,
+    79,
+    70,
+  ],
+  "createdAt": 2026-12-20T04:39:48.271Z,
+  "fileName": "INV-000001.pdf",
+  "id": "01a291bf-af2f-7e17-b7fc-b5e71f17f87c",
+  "sha256": "592c81c60074cef81a12abec637b2104493c053103618008df412482e3bcf439",
+  "sizeBytes": 23,
+}
+
+ ❯ apps/worker/src/invoice-render-queue.db.test.ts:512:7
+    510|     expect(
+    511|       await inTenant(x, (trx) => findDocumentRendition(trx, a2.id, CUS…
+    512|     ).toBeNull();
+       |       ^
+    513|     expect(
+    514|       await inTenant(x, (trx) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 skipped (8)
+   Start at  04:39:44
+   Duration  3.71s (transform 976ms, setup 0ms, import 1.79s, tests 1.08s, environment 0ms)
+
