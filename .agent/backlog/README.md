@@ -362,8 +362,8 @@ graph LR
 | [T-0393](T-0393.md) | PDF rendering: a separate locked-down PDF-renderer image (research base images whose Chromium passes the scan; new ADR; owner OK to add it to the scan workflow) | MVP | todo | T-0392 | UC-01 | 0 |
 | [T-0408](T-0408.md) | PDF renderer hardening before any renderer is enabled: relaunch after a disconnect, gate the invoice email like the PDF job, no browser under a writable /tmp, wording and docs fixes | MVP | review | T-0392 | UC-01 | 0 |
 | [T-0414](T-0414.md) | Adjustment notes: count only notes held by the BAS date, refuse future issue dates and a missing supplier ABN, report the decrease to defer | MVP | review | T-0293 | UC-01 | 0 |
-| [T-0419](T-0419.md) | Adjustment notes held as at lodgement: record when a note was issued and when the BAS was lodged | MVP | verifying | T-0414 | UC-04, UC-11 | 0 |
-| [T-0420](T-0420.md) | Show the single-supply BAS lodgement warnings on the BAS preparation route and screen when they are built | MVP | verifying | T-0414 | UC-04, UC-11 | 0 |
+| [T-0419](T-0419.md) | Adjustment notes held as at lodgement: record when a note was issued and when the BAS was lodged | MVP | review | T-0414 | UC-04, UC-11 | 0 |
+| [T-0420](T-0420.md) | Show the single-supply BAS lodgement warnings on the BAS preparation route and screen when they are built | MVP | review | T-0414 | UC-04, UC-11 | 0 |
 | [T-0415](T-0415.md) | Mailgun inbound db test fails intermittently on timing under full-suite load | MVP | review | — | — | 0 |
 | [T-0416](T-0416.md) | Inbound email hardening before ADR-0139 is accepted: SNS topic publish policy as a documented trust root, Postmark auth before the body is read, SES low findings | MVP | review | T-0224 | UC-02 | 1 |
 | [T-0417](T-0417.md) | SES certificate fetch budget per client so forged certificate names cannot stop SES intake; transient fetch failures not cached for 60 s | MVP | review | T-0416 | UC-02 | 1 |
