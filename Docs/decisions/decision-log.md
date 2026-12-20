@@ -7640,3 +7640,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 requires an independent security review to pass; a builder cannot clear its own finding.
 - Alternatives: none.
 - ADR: ADR-0142 amendment 1 · Status: accepted
+
+### DL-1602 — T-0436 independent security re-review PASS (migration 0111 update guard)
+- Date: 2026-12-20 · By: claude · Task: T-0436 · Category: security
+- Decision: Record the re-review of T-0436 at a967952f (`.agent/evidence/T-0436/security-review-2.md`): PASS. Migration 0111 makes unmatched final, allows only matched → unmatched with by/at set, freezes every other column for every role, and refuses undo under a completed reconciliation or a hard-locked period; SECURITY INVOKER, search_path pinned. The reviewer's R3/R4 probes, multi-column, same-value, NULL and trigger-disable bypasses were all refused for lf_app (the owner lf_migrator can disable triggers, but the migration runner and CI gate refuse that DDL). Non-blocking: no common lock between undo and `completeReconciliation` (noted on T-0446); no period check when no fiscal period covers the date (as 0018).
+- Why: DL-0691 requires an independent security review to pass before main.
+- Alternatives: none — the review passed.
+- ADR: ADR-0142 amendment 1 · Status: accepted
