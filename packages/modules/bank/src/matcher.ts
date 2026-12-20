@@ -36,8 +36,13 @@ export interface MatchLine {
   readonly postedOn: string;
 }
 
-/** `stripe_payout` (T-0130, RQ-0241): a posted GP-027 payout entry; matched as a journal entry. */
-export type CandidateKind = 'customer_receipt' | 'supplier_payment' | 'stripe_payout';
+/**
+ * `stripe_payout` (T-0130, RQ-0241): a posted GP-027 payout entry; `stripe_payout_failure`
+ * (T-0436, RQ-0251): the GP-061 entry of a payout that failed after it was paid, for its return
+ * line (money out). Both are matched as a journal entry.
+ */
+export type CandidateKind =
+  'customer_receipt' | 'supplier_payment' | 'stripe_payout' | 'stripe_payout_failure';
 
 export interface MatchCandidate {
   readonly kind: CandidateKind;
@@ -51,6 +56,11 @@ export interface MatchCandidate {
   readonly date: string;
   /** References the bank line may carry (receipt reference / number, batch number / bank ref). */
   readonly references: readonly string[];
+  /**
+   * A Stripe payout that failed (T-0436, RQ-0251 Q4): the failure date, YYYY-MM-DD. The payout is
+   * a candidate only for a line dated before it; on or after it the funds cannot arrive.
+   */
+  readonly failedOn?: string;
 }
 
 export type RuleField = 'description' | 'reference' | 'text';
@@ -221,8 +231,13 @@ export function referenceFound(reference: string, line: MatchLine): boolean {
 const dayNo = (iso: string): number =>
   Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86_400_000;
 
+/** A failed payout cannot explain a line dated on or after its failure (T-0436, RQ-0251 Q4). */
+const afterFailure = (line: MatchLine, c: MatchCandidate): boolean =>
+  c.failedOn !== undefined && line.postedOn >= c.failedOn;
+
 function isExact(line: MatchLine, c: MatchCandidate): boolean {
   return (
+    !afterFailure(line, c) &&
     money(line.amount).equals(money(c.amount)) &&
     Math.abs(dayNo(line.postedOn) - dayNo(c.date)) <= MATCH_WINDOW_DAYS &&
     c.references.some((r) => referenceFound(r, line))
@@ -231,11 +246,13 @@ function isExact(line: MatchLine, c: MatchCandidate): boolean {
 
 /**
  * A Stripe payout of the line's signed amount inside the window (T-0403, RQ-0244 Q2): what Xero,
- * QuickBooks, ERPNext and Odoo propose when there is no reference. Only ever a suggestion.
+ * QuickBooks, ERPNext and Odoo propose when there is no reference. Only ever a suggestion. A
+ * failed payout's GP-061 entry is proposed the same way for a return line (T-0436, RQ-0251 Q2).
  */
 function isSameAmountPayout(line: MatchLine, c: MatchCandidate): boolean {
   return (
-    c.kind === 'stripe_payout' &&
+    (c.kind === 'stripe_payout' || c.kind === 'stripe_payout_failure') &&
+    !afterFailure(line, c) &&
     money(line.amount).equals(money(c.amount)) &&
     Math.abs(dayNo(line.postedOn) - dayNo(c.date)) <= MATCH_WINDOW_DAYS
   );

@@ -920,6 +920,76 @@ export const PREREQUISITES: Readonly<
       );
     });
   },
+  // A book offset (migration 0110 insert guard, T-0436) needs a failed payout of its company whose
+  // payout posted debit_entry_id and whose failure posted credit_entry_id, both posted and moving
+  // the bank account's GL account by +1 and -1: seed the payout and its failure on the generated
+  // entries, then post them with one line each on the bank's GL account (seed step, triggers off).
+  'app.bank_book_offset': async (admin, row) => {
+    const tenant = row.get('tenant_id') ?? '';
+    const company = row.get('company_id') ?? '';
+    const debit = row.get('debit_entry_id') ?? '';
+    const credit = row.get('credit_entry_id') ?? '';
+    const bank = await admin.query<{ gl: string }>(
+      `SELECT gl_account_id::text AS gl FROM app.bank_account WHERE tenant_id = $1 AND id = $2`,
+      [tenant, row.get('bank_account_id')],
+    );
+    const payout = await seedRow(
+      admin,
+      { schema: 'app', table: 'stripe_payout', qualified: 'app.stripe_payout' },
+      tenant,
+      DEFAULT_ROW_OVERRIDES,
+      1,
+      new Map([
+        ['company_id', company],
+        ['entry_id', debit],
+      ]),
+    );
+    const failure = await admin.query<{ id: string }>(
+      `INSERT INTO app.stripe_payout_failure (tenant_id, company_id, stripe_payout_id,
+         failure_balance_transaction, failure_code, failed_on, amount, entry_id)
+       VALUES ($1, $2, $3, $4, 'account_closed', '2026-11-20', 1, $5) RETURNING id::text`,
+      [
+        tenant,
+        company,
+        payout['stripe_payout_id'],
+        `txn_${randomBytes(6).toString('hex')}`,
+        credit,
+      ],
+    );
+    row.set('source_kind', 'stripe_payout_failure');
+    row.set('source_id', failure.rows[0]?.id ?? '');
+    const set = await seedRow(
+      admin,
+      { schema: 'app', table: 'dimension_set', qualified: 'app.dimension_set' },
+      tenant,
+      DEFAULT_ROW_OVERRIDES,
+      1,
+      new Map([
+        ['company_id', company],
+        ['hash', randomBytes(32).toString('hex')],
+      ]),
+    );
+    await asReplica(admin, async (q) => {
+      for (const [entry, dr, cr, lineNo] of [
+        [debit, 1, 0, 9003],
+        [credit, 0, 1, 9004],
+      ] as const) {
+        await q.query(
+          // eslint-disable-next-line lf/no-direct-ledger-write -- superuser seed of generated test rows (DL-0189), as the generic seedRow does
+          `UPDATE app.journal_entry SET status = 'posted', posted_at = coalesce(posted_at, now())
+            WHERE tenant_id = $1 AND id = $2`,
+          [tenant, entry],
+        );
+        await q.query(
+          // eslint-disable-next-line lf/no-direct-ledger-write -- superuser seed of generated test rows (DL-0189), as the generic seedRow does
+          `INSERT INTO app.journal_line (tenant_id, company_id, entry_id, line_no, account_id, debit,
+                                         credit, txn_currency, txn_amount, fx_rate, dimension_set_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, 'AUD', 1, 1, $8)`,
+          [tenant, company, entry, lineNo, bank.rows[0]?.gl ?? '', dr, cr, set['id']],
+        );
+      }
+    });
+  },
   // A rule suggestion names its rule and suggested account (CHECK, migration 0050): seed a rule of
   // the same company and take the rule's account.
   'app.bank_match_suggestion': async (admin, row) => {

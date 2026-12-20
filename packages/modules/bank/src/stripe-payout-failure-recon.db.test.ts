@@ -412,7 +412,8 @@ describe('SS-PLAT-422: a failed payout that never reached the bank is reconciled
     const open = (await matchingOf('STRIPE')).suggestions.find(
       (s) => s.journalEntryId === entryOf[B],
     );
-    expect(open?.status).toBe('open');
+    // Pairing dismissed the open suggestion of B's GP-027 for the +700.00 line.
+    expect(open?.status).toBe('dismissed');
     await expect(
       f.inTenant((trx) =>
         acceptSuggestion(trx, {
@@ -421,22 +422,23 @@ describe('SS-PLAT-422: a failed payout that never reached the bank is reconciled
           by: accountant,
         }),
       ),
-    ).rejects.toMatchObject({ code: 'ALREADY_MATCHED' });
+    ).rejects.toMatchObject({ code: 'SUGGESTION_CLOSED' });
     // The database refuses it too (bank_match_offset guard), whatever the caller.
     await expect(
-      f.inTenant(
-        (trx) => sql`
+      f.inTenant((trx) =>
+        sql`
           INSERT INTO app.bank_match (company_id, bank_account_id, statement_line_id, journal_entry_id,
                                       source_kind, source_id, method, matched_by)
           VALUES (${f.companyId}, ${bankAccountId}, ${line.id}, ${entryOf[B]}, 'journal_entry',
                   ${entryOf[B]}, 'manual', ${accountant})`.execute(trx),
       ),
     ).rejects.toMatchObject({ code: '23514', constraint: 'bank_match_offset' });
-    await f.inTenant((trx) => runMatching(trx, { bankAccountId }));
+    // A new run proposes neither entry again.
+    const run = await f.inTenant((trx) => runMatching(trx, { bankAccountId }));
+    expect(run.suggested).toBe(0);
     expect(
-      (await matchingOf('STRIPE')).suggestions.find((s) => s.journalEntryId === entryOf[B])
-        ?.status,
-    ).toBe('dismissed');
+      (await matchingOf('STRIPE')).suggestions.filter((s) => s.journalEntryId === entryOf[B]),
+    ).toHaveLength(1);
   });
 
   it('SS-PLAT-422 refusals: a matched pair, a payout that did not fail, an unknown payout, another bank account', async () => {
@@ -452,9 +454,14 @@ describe('SS-PLAT-422: a failed payout that never reached the bank is reconciled
 });
 
 describe('SS-PLAT-424: the database guards a book offset [T-0436]', () => {
-  const insertOffset = (debit: string, credit: string, source: string, kind = 'stripe_payout_failure') =>
-    f.inTenant(
-      (trx) => sql`
+  const insertOffset = (
+    debit: string,
+    credit: string,
+    source: string,
+    kind = 'stripe_payout_failure',
+  ) =>
+    f.inTenant((trx) =>
+      sql`
         INSERT INTO app.bank_book_offset (company_id, bank_account_id, source_kind, source_id,
                                           debit_entry_id, credit_entry_id, matched_by)
         VALUES (${f.companyId}, ${bankAccountId}, ${kind}, ${source}, ${debit}, ${credit}, ${accountant})`.execute(
@@ -471,12 +478,14 @@ describe('SS-PLAT-424: the database guards a book offset [T-0436]', () => {
 
   it('SS-PLAT-424 lf_app cannot record a pair that is not one failed payout’s GP-027 and GP-061, or whose entries are matched', async () => {
     const c = await failureRow(C);
-    await expect(insertOffset(failureEntryOf[C] ?? '', entryOf[C] ?? '', c)).rejects.toMatchObject(
-      { code: '23514', constraint: 'bank_book_offset_source' },
-    );
-    await expect(insertOffset(entryOf[D] ?? '', failureEntryOf[C] ?? '', c)).rejects.toMatchObject(
-      { code: '23514', constraint: 'bank_book_offset_source' },
-    );
+    await expect(insertOffset(failureEntryOf[C] ?? '', entryOf[C] ?? '', c)).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'bank_book_offset_source',
+    });
+    await expect(insertOffset(entryOf[D] ?? '', failureEntryOf[C] ?? '', c)).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'bank_book_offset_source',
+    });
     await expect(
       insertOffset(entryOf[C] ?? '', failureEntryOf[C] ?? '', c, 'manual'),
     ).rejects.toMatchObject({ code: '23514', constraint: 'bank_book_offset_source' });

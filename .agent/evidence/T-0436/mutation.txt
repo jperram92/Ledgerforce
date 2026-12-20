@@ -1,0 +1,3 @@
+     × SS-PLAT-422 the paired entries leave the outstanding items once both are dated on or before the as-of date 22ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 9 passed (10)
