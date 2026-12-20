@@ -10,6 +10,8 @@
  * the company has no Stripe clearing account (Stripe retries); 200 otherwise, so Stripe stops.
  * T-0130 (ADR-0138): `payout.paid` / `payout.reconciliation_completed` post the payout as GP-027
  * in the configured company (outcome `payout_posted`, then `payout_duplicate`).
+ * T-0402 (ADR-0142): `payout.failed` posts GP-061 once (outcome `payout_failure_posted`, then
+ * `payout_failure_duplicate`); the nightly worker sweep catches up what this endpoint missed.
  */
 import {
   BadRequestException,

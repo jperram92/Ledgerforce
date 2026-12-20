@@ -1,0 +1,932 @@
+{
+  "source": "Built for T-0402 (RQ-0248) from the Payout object, PayoutListParams (status, arrival_date range, limit/starting_after/has_more) and the BalanceTransaction object / retrieve of the official stripe@19.1.0 type definitions (generated from Stripe's OpenAPI spec). Not recorded from a live account: docs.stripe.com and the API were unreachable and no key exists; ids and amounts are synthetic (redacted by construction). Payouts: GP-061 (1,351.32 paid 2026-11-17, failed 2026-11-20, payout_failure +1,351.32 fee 0), a bad failure transaction (fee 1.00), a payout that failed before it was posted (94.10), the later payout re-paying GP-061's returned funds, the sweep's paid list over two pages (webhook-posted, missed, manual, reconciliation pending) and failed list (late reconciliation), a list whose has_more never ends (bound), a malformed list item and a balance transaction that is not a payout_failure. Read-only: GET only.",
+  "apiVersion": "2026-10-28.endive",
+  "interactions": [
+    {
+      "name": "txns-po_1T0402Gp061Payout1",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions",
+        "form": {
+          "payout": "po_1T0402Gp061Payout1",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "txn_1T0402Gp061Charge",
+              "object": "balance_transaction",
+              "amount": 137500,
+              "available_on": 1794614400,
+              "balance_type": "payments",
+              "created": 1794441600,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 2368,
+              "fee_details": [
+                {
+                  "amount": 2153,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 215,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 135132,
+              "reporting_category": "charge",
+              "source": "ch_1T0402Gp061Charge",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0402Gp061Payout",
+              "object": "balance_transaction",
+              "amount": -135132,
+              "available_on": 1794873600,
+              "balance_type": "payments",
+              "created": 1794873600,
+              "currency": "aud",
+              "description": "STRIPE PAYOUT",
+              "exchange_rate": null,
+              "fee": 0,
+              "fee_details": [],
+              "net": -135132,
+              "reporting_category": "payout",
+              "source": "po_1T0402Gp061Payout1",
+              "status": "available",
+              "type": "payout"
+            }
+          ],
+          "has_more": false,
+          "url": "/v1/balance_transactions"
+        }
+      }
+    },
+    {
+      "name": "retrieve-txn_1T0402Gp061Failure",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions/txn_1T0402Gp061Failure",
+        "form": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "txn_1T0402Gp061Failure",
+          "object": "balance_transaction",
+          "amount": 135132,
+          "available_on": 1795143600,
+          "balance_type": "payments",
+          "created": 1795143600,
+          "currency": "aud",
+          "description": "Payout failure",
+          "exchange_rate": null,
+          "fee": 0,
+          "fee_details": [],
+          "net": 135132,
+          "reporting_category": "payout_reversal",
+          "source": "po_1T0402Gp061Payout1",
+          "status": "available",
+          "type": "payout_failure"
+        }
+      }
+    },
+    {
+      "name": "retrieve-txn_1T0402BadFailure1",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions/txn_1T0402BadFailure1",
+        "form": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "txn_1T0402BadFailure1",
+          "object": "balance_transaction",
+          "amount": 135132,
+          "available_on": 1795143600,
+          "balance_type": "payments",
+          "created": 1795143600,
+          "currency": "aud",
+          "description": "Payout failure",
+          "exchange_rate": null,
+          "fee": 100,
+          "fee_details": [
+            {
+              "amount": 100,
+              "currency": "aud",
+              "description": "Payout failure fee",
+              "type": "stripe_fee",
+              "application": null
+            }
+          ],
+          "net": 135032,
+          "reporting_category": "payout_reversal",
+          "source": "po_1T0402Gp061Payout1",
+          "status": "available",
+          "type": "payout_failure"
+        }
+      }
+    },
+    {
+      "name": "txns-po_1T0402FailNotPost1",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions",
+        "form": {
+          "payout": "po_1T0402FailNotPost1",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "txn_1T0402NotPostChg",
+              "object": "balance_transaction",
+              "amount": 10000,
+              "available_on": 1794009600,
+              "balance_type": "payments",
+              "created": 1793836800,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 590,
+              "fee_details": [
+                {
+                  "amount": 536,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 54,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 9410,
+              "reporting_category": "charge",
+              "source": "ch_1T0402NotPostChg",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0402NotPostPay",
+              "object": "balance_transaction",
+              "amount": -9410,
+              "available_on": 1793923200,
+              "balance_type": "payments",
+              "created": 1793923200,
+              "currency": "aud",
+              "description": "STRIPE PAYOUT",
+              "exchange_rate": null,
+              "fee": 0,
+              "fee_details": [],
+              "net": -9410,
+              "reporting_category": "payout",
+              "source": "po_1T0402FailNotPost1",
+              "status": "available",
+              "type": "payout"
+            }
+          ],
+          "has_more": false,
+          "url": "/v1/balance_transactions"
+        }
+      }
+    },
+    {
+      "name": "retrieve-txn_1T0402NotPostFail",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions/txn_1T0402NotPostFail",
+        "form": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "txn_1T0402NotPostFail",
+          "object": "balance_transaction",
+          "amount": 9410,
+          "available_on": 1793934000,
+          "balance_type": "payments",
+          "created": 1793934000,
+          "currency": "aud",
+          "description": "Payout failure",
+          "exchange_rate": null,
+          "fee": 0,
+          "fee_details": [],
+          "net": 9410,
+          "reporting_category": "payout_reversal",
+          "source": "po_1T0402FailNotPost1",
+          "status": "available",
+          "type": "payout_failure"
+        }
+      }
+    },
+    {
+      "name": "txns-po_1T0402RepayAfter01",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions",
+        "form": {
+          "payout": "po_1T0402RepayAfter01",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "txn_1T0402Gp061Failure",
+              "object": "balance_transaction",
+              "amount": 135132,
+              "available_on": 1795143600,
+              "balance_type": "payments",
+              "created": 1795143600,
+              "currency": "aud",
+              "description": "Payout failure",
+              "exchange_rate": null,
+              "fee": 0,
+              "fee_details": [],
+              "net": 135132,
+              "reporting_category": "payout_reversal",
+              "source": "po_1T0402Gp061Payout1",
+              "status": "available",
+              "type": "payout_failure"
+            },
+            {
+              "id": "txn_1T0402RepayPayout",
+              "object": "balance_transaction",
+              "amount": -135132,
+              "available_on": 1795478400,
+              "balance_type": "payments",
+              "created": 1795478400,
+              "currency": "aud",
+              "description": "STRIPE PAYOUT",
+              "exchange_rate": null,
+              "fee": 0,
+              "fee_details": [],
+              "net": -135132,
+              "reporting_category": "payout",
+              "source": "po_1T0402RepayAfter01",
+              "status": "available",
+              "type": "payout"
+            }
+          ],
+          "has_more": false,
+          "url": "/v1/balance_transactions"
+        }
+      }
+    },
+    {
+      "name": "txns-po_1T0402MissedPaid01",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions",
+        "form": {
+          "payout": "po_1T0402MissedPaid01",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "txn_1T0402MissedChg01",
+              "object": "balance_transaction",
+              "amount": 50000,
+              "available_on": 1795651200,
+              "balance_type": "payments",
+              "created": 1795478400,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 1000,
+              "fee_details": [
+                {
+                  "amount": 909,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 91,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 49000,
+              "reporting_category": "charge",
+              "source": "ch_1T0402MissedChg01",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0402MissedPay01",
+              "object": "balance_transaction",
+              "amount": -49000,
+              "available_on": 1796083200,
+              "balance_type": "payments",
+              "created": 1796083200,
+              "currency": "aud",
+              "description": "STRIPE PAYOUT",
+              "exchange_rate": null,
+              "fee": 0,
+              "fee_details": [],
+              "net": -49000,
+              "reporting_category": "payout",
+              "source": "po_1T0402MissedPaid01",
+              "status": "available",
+              "type": "payout"
+            }
+          ],
+          "has_more": false,
+          "url": "/v1/balance_transactions"
+        }
+      }
+    },
+    {
+      "name": "txns-po_1T0402WebhookPaid1",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions",
+        "form": {
+          "payout": "po_1T0402WebhookPaid1",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "txn_1T0402WebhookChg1",
+              "object": "balance_transaction",
+              "amount": 25500,
+              "available_on": 1795651200,
+              "balance_type": "payments",
+              "created": 1795478400,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 500,
+              "fee_details": [
+                {
+                  "amount": 455,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 45,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 25000,
+              "reporting_category": "charge",
+              "source": "ch_1T0402WebhookChg1",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0402WebhookPay1",
+              "object": "balance_transaction",
+              "amount": -25000,
+              "available_on": 1796083200,
+              "balance_type": "payments",
+              "created": 1796083200,
+              "currency": "aud",
+              "description": "STRIPE PAYOUT",
+              "exchange_rate": null,
+              "fee": 0,
+              "fee_details": [],
+              "net": -25000,
+              "reporting_category": "payout",
+              "source": "po_1T0402WebhookPaid1",
+              "status": "available",
+              "type": "payout"
+            }
+          ],
+          "has_more": false,
+          "url": "/v1/balance_transactions"
+        }
+      }
+    },
+    {
+      "name": "txns-po_1T0402LateRecon01",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions",
+        "form": {
+          "payout": "po_1T0402LateRecon01",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "txn_1T0402LateChg0001",
+              "object": "balance_transaction",
+              "amount": 20000,
+              "available_on": 1795046400,
+              "balance_type": "payments",
+              "created": 1794873600,
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 940,
+              "fee_details": [
+                {
+                  "amount": 855,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 85,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "net": 19060,
+              "reporting_category": "charge",
+              "source": "ch_1T0402LateChg0001",
+              "status": "available",
+              "type": "charge"
+            },
+            {
+              "id": "txn_1T0402LatePay0001",
+              "object": "balance_transaction",
+              "amount": -19060,
+              "available_on": 1795132800,
+              "balance_type": "payments",
+              "created": 1795132800,
+              "currency": "aud",
+              "description": "STRIPE PAYOUT",
+              "exchange_rate": null,
+              "fee": 0,
+              "fee_details": [],
+              "net": -19060,
+              "reporting_category": "payout",
+              "source": "po_1T0402LateRecon01",
+              "status": "available",
+              "type": "payout"
+            }
+          ],
+          "has_more": false,
+          "url": "/v1/balance_transactions"
+        }
+      }
+    },
+    {
+      "name": "retrieve-txn_1T0402LateFailure",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions/txn_1T0402LateFailure",
+        "form": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "txn_1T0402LateFailure",
+          "object": "balance_transaction",
+          "amount": 19060,
+          "available_on": 1795489200,
+          "balance_type": "payments",
+          "created": 1795489200,
+          "currency": "aud",
+          "description": "Payout failure",
+          "exchange_rate": null,
+          "fee": 0,
+          "fee_details": [],
+          "net": 19060,
+          "reporting_category": "payout_reversal",
+          "source": "po_1T0402LateRecon01",
+          "status": "available",
+          "type": "payout_failure"
+        }
+      }
+    },
+    {
+      "name": "list-paid-1",
+      "request": {
+        "method": "GET",
+        "path": "/v1/payouts",
+        "form": {
+          "status": "paid",
+          "arrival_date[gte]": "1794268800",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "po_1T0402WebhookPaid1",
+              "object": "payout",
+              "amount": 25000,
+              "arrival_date": 1796083200,
+              "automatic": true,
+              "balance_transaction": "txn_1T0402WebhookPaid1P",
+              "created": 1795996800,
+              "currency": "aud",
+              "description": "STRIPE PAYOUT",
+              "destination": "ba_1T0402HarbourBank",
+              "failure_balance_transaction": null,
+              "failure_code": null,
+              "failure_message": null,
+              "livemode": false,
+              "metadata": {},
+              "method": "standard",
+              "original_payout": null,
+              "reconciliation_status": "completed",
+              "reversed_by": null,
+              "source_type": "card",
+              "statement_descriptor": "HARBOUR STRIPE",
+              "status": "paid",
+              "trace_id": {
+                "status": "supported",
+                "value": "TRCookPaid1"
+              },
+              "type": "bank_account"
+            },
+            {
+              "id": "po_1T0402MissedPaid01",
+              "object": "payout",
+              "amount": 49000,
+              "arrival_date": 1796083200,
+              "automatic": true,
+              "balance_transaction": "txn_1T0402MissedPaid01P",
+              "created": 1795996800,
+              "currency": "aud",
+              "description": "STRIPE PAYOUT",
+              "destination": "ba_1T0402HarbourBank",
+              "failure_balance_transaction": null,
+              "failure_code": null,
+              "failure_message": null,
+              "livemode": false,
+              "metadata": {},
+              "method": "standard",
+              "original_payout": null,
+              "reconciliation_status": "completed",
+              "reversed_by": null,
+              "source_type": "card",
+              "statement_descriptor": "HARBOUR STRIPE",
+              "status": "paid",
+              "trace_id": {
+                "status": "supported",
+                "value": "TRCedPaid01"
+              },
+              "type": "bank_account"
+            },
+            {
+              "id": "po_1T0402ManualPay01",
+              "object": "payout",
+              "amount": 7000,
+              "arrival_date": 1795478400,
+              "automatic": false,
+              "balance_transaction": "txn_1T0402ManualPay01P",
+              "created": 1795392000,
+              "currency": "aud",
+              "description": "STRIPE PAYOUT",
+              "destination": "ba_1T0402HarbourBank",
+              "failure_balance_transaction": null,
+              "failure_code": null,
+              "failure_message": null,
+              "livemode": false,
+              "metadata": {},
+              "method": "standard",
+              "original_payout": null,
+              "reconciliation_status": "completed",
+              "reversed_by": null,
+              "source_type": "card",
+              "statement_descriptor": "HARBOUR STRIPE",
+              "status": "paid",
+              "trace_id": {
+                "status": "supported",
+                "value": "TRCualPay01"
+              },
+              "type": "bank_account"
+            }
+          ],
+          "has_more": true,
+          "url": "/v1/payouts"
+        }
+      }
+    },
+    {
+      "name": "list-paid-2",
+      "request": {
+        "method": "GET",
+        "path": "/v1/payouts",
+        "form": {
+          "status": "paid",
+          "arrival_date[gte]": "1794268800",
+          "limit": "100",
+          "starting_after": "po_1T0402ManualPay01"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "po_1T0402Pending0001",
+              "object": "payout",
+              "amount": 3000,
+              "arrival_date": 1796083200,
+              "automatic": true,
+              "balance_transaction": "txn_1T0402Pending0001P",
+              "created": 1795996800,
+              "currency": "aud",
+              "description": "STRIPE PAYOUT",
+              "destination": "ba_1T0402HarbourBank",
+              "failure_balance_transaction": null,
+              "failure_code": null,
+              "failure_message": null,
+              "livemode": false,
+              "metadata": {},
+              "method": "standard",
+              "original_payout": null,
+              "reconciliation_status": "in_progress",
+              "reversed_by": null,
+              "source_type": "card",
+              "statement_descriptor": "HARBOUR STRIPE",
+              "status": "paid",
+              "trace_id": {
+                "status": "supported",
+                "value": "TRCding0001"
+              },
+              "type": "bank_account"
+            }
+          ],
+          "has_more": false,
+          "url": "/v1/payouts"
+        }
+      }
+    },
+    {
+      "name": "list-failed-1",
+      "request": {
+        "method": "GET",
+        "path": "/v1/payouts",
+        "form": {
+          "status": "failed",
+          "arrival_date[gte]": "1794268800",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "po_1T0402LateRecon01",
+              "object": "payout",
+              "amount": 19060,
+              "arrival_date": 1795132800,
+              "automatic": true,
+              "balance_transaction": "txn_1T0402LateRecon01P",
+              "created": 1795046400,
+              "currency": "aud",
+              "description": "STRIPE PAYOUT",
+              "destination": "ba_1T0402HarbourBank",
+              "failure_balance_transaction": "txn_1T0402LateFailure",
+              "failure_code": "account_closed",
+              "failure_message": "The bank account has been closed.",
+              "livemode": false,
+              "metadata": {},
+              "method": "standard",
+              "original_payout": null,
+              "reconciliation_status": "completed",
+              "reversed_by": null,
+              "source_type": "card",
+              "statement_descriptor": "HARBOUR STRIPE",
+              "status": "failed",
+              "trace_id": {
+                "status": "supported",
+                "value": "TRCeRecon01"
+              },
+              "type": "bank_account"
+            }
+          ],
+          "has_more": false,
+          "url": "/v1/payouts"
+        }
+      }
+    },
+    {
+      "name": "list-loop-1",
+      "request": {
+        "method": "GET",
+        "path": "/v1/payouts",
+        "form": {
+          "status": "paid",
+          "arrival_date[gte]": "1793836800",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "po_1T0402Loop000001",
+              "object": "payout",
+              "amount": 100,
+              "arrival_date": 1793923200,
+              "automatic": true,
+              "balance_transaction": "txn_1T0402Loop000001P",
+              "created": 1793836800,
+              "currency": "aud",
+              "description": "STRIPE PAYOUT",
+              "destination": "ba_1T0402HarbourBank",
+              "failure_balance_transaction": null,
+              "failure_code": null,
+              "failure_message": null,
+              "livemode": false,
+              "metadata": {},
+              "method": "standard",
+              "original_payout": null,
+              "reconciliation_status": "completed",
+              "reversed_by": null,
+              "source_type": "card",
+              "statement_descriptor": "HARBOUR STRIPE",
+              "status": "paid",
+              "trace_id": {
+                "status": "supported",
+                "value": "TRCop000001"
+              },
+              "type": "bank_account"
+            }
+          ],
+          "has_more": true,
+          "url": "/v1/payouts"
+        }
+      }
+    },
+    {
+      "name": "list-loop-n",
+      "request": {
+        "method": "GET",
+        "path": "/v1/payouts",
+        "form": {
+          "status": "paid",
+          "arrival_date[gte]": "1793836800",
+          "limit": "100",
+          "starting_after": "po_1T0402Loop000001"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "po_1T0402Loop000001",
+              "object": "payout",
+              "amount": 100,
+              "arrival_date": 1793923200,
+              "automatic": true,
+              "balance_transaction": "txn_1T0402Loop000001P",
+              "created": 1793836800,
+              "currency": "aud",
+              "description": "STRIPE PAYOUT",
+              "destination": "ba_1T0402HarbourBank",
+              "failure_balance_transaction": null,
+              "failure_code": null,
+              "failure_message": null,
+              "livemode": false,
+              "metadata": {},
+              "method": "standard",
+              "original_payout": null,
+              "reconciliation_status": "completed",
+              "reversed_by": null,
+              "source_type": "card",
+              "statement_descriptor": "HARBOUR STRIPE",
+              "status": "paid",
+              "trace_id": {
+                "status": "supported",
+                "value": "TRCop000001"
+              },
+              "type": "bank_account"
+            }
+          ],
+          "has_more": true,
+          "url": "/v1/payouts"
+        }
+      }
+    },
+    {
+      "name": "list-malformed",
+      "request": {
+        "method": "GET",
+        "path": "/v1/payouts",
+        "form": {
+          "status": "failed",
+          "arrival_date[gte]": "1793836800",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "po_x",
+              "object": "payout"
+            }
+          ],
+          "has_more": false,
+          "url": "/v1/payouts"
+        }
+      }
+    },
+    {
+      "name": "retrieve-not-failure",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions/txn_1T0402NotAFailure1",
+        "form": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "txn_1T0402NotAFailure1",
+          "object": "balance_transaction",
+          "amount": 1000,
+          "available_on": 1794009600,
+          "balance_type": "payments",
+          "created": 1793836800,
+          "currency": "aud",
+          "description": null,
+          "exchange_rate": null,
+          "fee": 59,
+          "fee_details": [
+            {
+              "amount": 54,
+              "currency": "aud",
+              "description": "Stripe processing fees",
+              "type": "stripe_fee",
+              "application": null
+            },
+            {
+              "amount": 5,
+              "currency": "aud",
+              "description": "GST",
+              "type": "tax",
+              "application": null
+            }
+          ],
+          "net": 941,
+          "reporting_category": "charge",
+          "source": "ch_1T0402NotAFailure1",
+          "status": "available",
+          "type": "charge"
+        }
+      }
+    }
+  ]
+}

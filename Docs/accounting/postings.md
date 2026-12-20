@@ -1444,3 +1444,23 @@ Allowance zero; net impairment expense 1,250.00. No GST on remeasurement; no aut
 - **Subledger:** 60a/60b none (no AR line). 60c as GP-045a: invoice debit item 11,000.11, credit item −6,600.00 allocated at once → open 4,400.11.
 - **Tax/BAS (accruals):** 60a (2026-11) G1 +0.06, 1A +0.01; 60b (2026-12) G1 +0.05, 1A 0.00; 60c none. Under `credit_note_bas = ato_adjustment` a variation with δ ≠ 0.00 dated in a later BAS period than the attribution is coded as GP-058d; 60a is in the attribution's month and 60b has no GST line, so both keep GST.
 - **Decreases** use the same measure with the GP-057b shape (e.g. 10,000.10 → 10,000.05: round(1,000.005) − 1,000.01 = 0.00, coded line only); the final-invoice change of GP-045b/c likewise (10,000.00 → 10,500.00 on the invoice date: round(1,050.00) − 1,000.00 = 50.00, the 45b figures).
+
+## GP-061 — Stripe payout that failed after it was paid: the transfer to the bank undone, fees kept
+
+- **Status: Approved (claude under the owner's standing accounting delegation, DL-0263, DL-1567, 2026-12-15; RQ-0248, ADR-0142)** · Phase: MVP · Source type: `payments.stripe.payout_failure` · Use cases: UC-03, UC-08 · Design: §3.3 (posted entries are never changed), §3.8 row 3, §5.7
+- **Why a new entry:** Stripe documents that a payout can show `paid` and later turn `failed`; the funds then return to the Stripe balance by a `payout_failure` balance transaction and are paid out again by a later payout (RQ-0248 Q2). GP-027 both expensed the fees of the payout's charges and moved the net to the bank; only the transfer failed. A full reversal of GP-027 would un-record fees that were incurred, and the later payout credits Stripe clearing with the returned net only, so the fees would be lost for good (RQ-0248 Q3). Xero and QuickBooks Online likewise undo only the transfer between the Stripe account and the bank (RQ-0248 S7, unverified prior knowledge). GP-027 is unchanged and stays `posted`; GP-061 supersedes no entry.
+- **Scenario:** the GP-027 payout of $1,351.32 (gross 1,375.00, fee 21.53, fee GST 2.15) was posted with arrival date 2026-11-17. On 2026-11-20 (UTC) Stripe reports it `failed` (`failure_code` `account_closed`) by the signed `payout.failed` webhook; its `payout_failure` balance transaction of +1,351.32 (fee 0.00) returns the money to the Stripe balance. The failure is an event of 2026-11-20: the entry is dated the UTC date of the `payout_failure` balance transaction, never before the payout's arrival date.
+
+| # | Account | Ref | Debit | Credit | Tax code | Party |
+|---|---|---|---:|---:|---|---|
+| 1 | setting:stripe.clearing_account | 1120 | 1,351.32 | | — | — |
+| 2 | bank:OPERATING | 1100 | | 1,351.32 | — | — |
+| | **Total** | | **1,351.32** | **1,351.32** | | |
+
+- **Check:** 1,351.32 = 1,351.32 ✓
+- **Balances:** after GP-003 (Dr clearing 1,375.00), GP-027 and GP-061: bank 0.00, Stripe clearing Dr 1,351.32 (= the money back in the Stripe balance), fees 21.53 and GST paid 2.15 unchanged. The later payout that carries the `payout_failure` transaction (GP-027 shape, gross 1,351.32, no fee) credits clearing 1,351.32 → 0.00 and debits the bank 1,351.32.
+- **Failed before it was posted:** if no GP-027 entry exists for the payout (it failed before `paid`, or its `payout.paid` was missed), GP-027 is posted first from its balance transactions (dated the arrival date) and GP-061 right after, in the same transaction, so the fees are expensed and the bank nets to 0.00.
+- **Subledger:** none (no AR/AP line). The failure record (`app.stripe_payout_failure`: payout, failure code, failure balance transaction, entry) is unique per payout: a redelivery, the sibling event or the nightly sweep posts nothing more.
+- **Tax/BAS:** none (a transfer of money; the fee GST of GP-027 is unaffected, GP-028 still applies).
+- **Salesforce:** none.
+- **Bank reconciliation:** if the bank shows the deposit and its return, the return line matches this entry; if it shows neither, the GP-027 and GP-061 bank lines cancel out (follow-up T-0436).

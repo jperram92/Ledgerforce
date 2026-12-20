@@ -88,6 +88,7 @@ export const SOURCE_TYPES: Readonly<
       st('ar.recovery', 'ar'), // cash received on a written-off debt (GP-026)
       st('ar.ecl_adjustment', 'journal'), // period-end allowance movement, no AR lines (GP-025)
       st('payments.stripe.tax_invoice', 'payout'), // monthly fee-GST true-up (GP-028)
+      st('payments.stripe.payout_failure', 'payout'), // a payout that failed after paid (GP-061, T-0402)
       st('ledger.accrual', 'journal'), // accrued expense and its auto-reversal (GP-031)
       st('ledger.prepayment_release', 'journal'), // GP-032b
       st('ledger.recurring.depreciation', 'journal'), // GP-030

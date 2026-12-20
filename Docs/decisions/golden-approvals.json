@@ -3,8 +3,9 @@
   "approvals": [
     {
       "path": "Docs/accounting/postings.md",
-      "commit": "4dfa99fd05b1bd3800cd472b02dd5ec6bc59bb21",
+      "commit": "1bf64e549f07772fcf67f58590700589292d9587",
       "decisions": [
+        "DL-1567",
         "DL-1361",
         "DL-1255",
         "DL-1202",

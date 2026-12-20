@@ -7435,3 +7435,38 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 requires an independent security review before a security ADR is accepted; the review found tenant and company isolation, 404 uniformity, the encoder, the ABA header and SameSite=Lax sound. The lows are same-tenant or need both UUIDs and reveal no content, so they do not block acceptance.
 - Alternatives: hold ADR-0143 Proposed until T-0442 lands (rejected: no finding of medium or above; the residual is recorded in the ADR); fix in the merge commit (rejected: tests first, one card per change).
 - ADR: ADR-0143 · Status: accepted
+
+### DL-1566 — Stripe payout catch-up sweep: List Payouts by status over 30 days of arrival dates, nightly, bounded, GET only
+- Date: 2026-12-15 · By: claude · Task: T-0402 · Category: architecture
+- Decision: a nightly job `stripe.payouts.sweep` (16:05 UTC, scheduled by the owner-side scheduler, run by the worker as lf_app only when the Stripe key and the payout owner are configured) lists `GET /v1/payouts?status=paid` and `status=failed` with `arrival_date[gte]` = now − 30 days, 100 a page, at most 10 pages per status (more is refused, `too_many_payouts`), and runs each payout through the webhook's own `processPayoutObject` (same lock, same dedupe, same audit). One payout's error does not stop the others; the job then fails and pg-boss retries.
+- Why: RQ-0248 Q1/Q6 — the payout's current state is read directly (List Events keeps only 30 days and needs one call per type); 30 days covers Stripe's 3-day webhook retries and 5-business-day final status with a margin; one job because the deployment has one payout owner (DL-1486).
+- Alternatives: List Events (rejected: retention and type fan-out); per-tenant fan-out like the refund sweep (rejected: payouts belong to one configured company); unbounded window (rejected: unbounded work; older misses go to a person, T-0437).
+- ADR: ADR-0142 · Status: accepted
+
+### DL-1567 — GP-061 approved: a payout that fails after paid undoes only the transfer (Dr Stripe clearing / Cr bank)
+- Date: 2026-12-15 · By: claude · Task: T-0402 · Category: accounting
+- Decision: approve GP-061 (source `payments.stripe.payout_failure`, class `payout`) under the owner's standing delegation DL-0263, and accept ADR-0142; GP-027 is neither edited nor reversed.
+- Why: RQ-0248 Q3 — the fees of the payout's charges were incurred whether or not the transfer succeeded; the later payout re-pays only the returned net (`payout_failure`), so a full reversal would lose the fees; Xero and QuickBooks undo only the transfer (S7, unverified prior knowledge). Covered by the golden runner (pure and engine halves) and the payout contract db test asserting the golden lines.
+- Alternatives: full reversal of GP-027 via reverse() (rejected: fees lost); manual journal (rejected: bank overstated until someone notices).
+- ADR: ADR-0142 · Status: accepted
+
+### DL-1568 — A payout that fails before it was posted posts GP-027 and then GP-061 in one transaction
+- Date: 2026-12-15 · By: claude · Task: T-0402 · Category: accounting
+- Decision: on a failed automatic payout with reconciliation `completed` and no GP-027 entry, post GP-027 from its listed balance transactions (dated the arrival date) and GP-061 right after, under the same lock; with reconciliation not completed the event is ignored (`payout_reconciliation_pending`) and the nightly sweep posts both later. No GP-062 is needed.
+- Why: RQ-0248 Q4 — otherwise the fees of its charges would stay in Stripe clearing for good once the later payout pays the returned net.
+- Alternatives: ignore failed payouts that were never posted (rejected: clearing drifts by the fees); a new combined golden GP-062 (rejected: it would duplicate GP-027 + GP-061).
+- ADR: ADR-0142 · Status: accepted
+
+### DL-1569 — The failure entry is dated by the payout_failure balance transaction, which the connector retrieves and checks
+- Date: 2026-12-15 · By: claude · Task: T-0402 · Category: accounting
+- Decision: `StripeClient.retrieveBalanceTransaction(id)` (GET, read-only) fetches the payout's `failure_balance_transaction`; the connector refuses it (INVALID_PAYOUT, Stripe retries) unless it is a `payout_failure` in the payout's currency with amount = net = payout amount and fee 0. The GP-061 entry date is its `created` UTC date, never before the arrival date.
+- Why: RQ-0248 Q5 — the failure is an event of its own date (GP-053 reasoning); the same date is available to the webhook and the sweep (which has no event); a failure fee or partial return has no golden.
+- Alternatives: the event's `created` (rejected: the sweep has no event); the arrival date (rejected: back-dates an event into a possibly reported period).
+- ADR: ADR-0142 · Status: accepted
+
+### DL-1570 — T-0402 scope: migration 0109 (source type + app.stripe_payout_failure); follow-ups T-0436 and T-0437
+- Date: 2026-12-15 · By: claude · Task: T-0402 · Category: scope
+- Decision: migration 0109 (reserved number; the file is `0108_payments_stripe_payout_failure.sql` on this branch because the runner refuses gaps and the base ends at 0107 — the lead renumbers it at merge, as 0087 was) adds `payments_stripe_payout_failure` to `app.source_type_class` (class `payout`, mirroring period-matrix.ts) and the insert-only, RLS ENABLE + FORCE table `app.stripe_payout_failure`. Out of scope, carded: T-0436 bank reconciliation of a failed payout's lines (the return line matched to GP-061; a never-arrived pair cancelled; failed payouts excluded from payout match candidates); T-0437 a person-started catch-up of payouts older than the sweep window.
+- Why: keep the card within its estimate; both follow-ups are independent of the posting. Tooling found on the way: the decision log passed 1 MiB, so the golden guard's `git show` of a recent approval commit failed with ENOBUFS (Node's default spawnSync/execFileSync buffer); `scripts/agent/lib/git.ts` `gitTry` and the approval reader now pass `maxBuffer` 256 MiB (test: golden-approvals.test.ts "larger than 1 MiB"; nothing in the guard's rules changes).
+- Alternatives: widen the bank matcher now (rejected: a separate UC-08 behaviour with its own tests).
+- ADR: ADR-0142 · Status: accepted
