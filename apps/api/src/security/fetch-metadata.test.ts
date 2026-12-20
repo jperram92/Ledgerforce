@@ -5,7 +5,7 @@
  * site (a top-level navigation with user activation) and by clients without Fetch Metadata; a
  * script-driven cross-site or same-site navigation (a popup or window re-navigated from script) is
  * refused without fresh user activation. Correction (DL-1596): activation lasts about five
- * seconds, so one lured click still allows a short burst of probes; see ADR-0143 amendment 1 item 5.
+ * seconds, so one lured click still allows a short burst of probes; see ADR-0143 amendment 1 item 6.
  */
 import { describe, expect, it } from 'vitest';
 import { isSameOriginOrUserNavigation } from './fetch-metadata.ts';

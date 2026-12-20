@@ -15,7 +15,7 @@
  * SS-PLAT-419 — a user's click from another site (Salesforce's LF_PDF_Link__c: cross-site,
  *   navigate, document, Sec-Fetch-User ?1) downloads the PDF (review I-2); a scripted cross-site or
  *   same-site navigation (a popup re-navigated from script, no user activation) gets the same 404
- *   as not-found for an existing invoice, so it cannot be used as an existence oracle (review L-2).
+ *   as not-found for an existing invoice, so it cannot be used as an existence oracle without user activation (review L-2).
  */
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';

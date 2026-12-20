@@ -7547,3 +7547,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 requires residual risks of security decisions to be stated accurately; the review asked for a documentation correction, not a code change, and judged the impact Low.
 - Alternatives: build the interstitial before merging (rejected: Low impact, adds a click to the Salesforce flow and needs its own research; carded); edit DL-1587 (rejected: entries are superseded, not edited).
 - ADR: ADR-0143 amendment 1 item 5 · Status: accepted
+
+### DL-1597 — T-0442 security re-review PASS; ADR-0143 amendment 1 correction renumbered item 6
+- Date: 2026-12-20 · By: claude · Task: T-0442 · Category: security
+- Decision: The independent re-review of T-0442 (`.agent/evidence/T-0442/security-review-2.md`) passes: 3b9892a1 resolves F-1. Its four wording nits are applied: the correction added as "item 5" of ADR-0143 amendment 1 duplicated an existing number and is now item 6 (DL-1596's "item 5" means this item); item 2 points to item 6; the RQ-0250 note says 5 s is Chromium's measured activation duration (the HTML specification leaves it to the browser); the `invoice-pdf.db.test.ts` header says "without user activation".
+- Why: DL-0691 independent review before main; accurate residual statements.
+- Alternatives: leave the nits for the next edit (rejected: cheap, and the duplicate number makes DL-1596's reference ambiguous).
+- ADR: ADR-0143 · Status: accepted

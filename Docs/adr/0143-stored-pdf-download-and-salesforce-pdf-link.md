@@ -123,7 +123,8 @@ Added after acceptance; the accepted text above is unchanged. Research: RQ-0250 
    without Fetch Metadata (browsers before 2023, API clients) is not refused
    (`apps/api/src/security/fetch-metadata.ts`). The Salesforce click (I-2) keeps working.
    - **Residual (accepted):** a hostile page that already knows both UUIDs can still learn
-     existence once per real user click it lures (each probe needs a fresh user activation), and
+     existence once per real user click it lures (each probe needs a fresh user activation — corrected by item 6: one
+     activation allows a burst of about five seconds), and
      browsers without Fetch Metadata are not covered. No content is ever disclosed, and the 401,
      403, CORP, frame-ancestors and SameSite=Lax controls are unchanged.
 3. **Explicit `pdfUrl` (review I-3, DL-1588).** Decision item 4 is extended: an explicit `pdfUrl`
@@ -138,7 +139,7 @@ Added after acceptance; the accepted text above is unchanged. Research: RQ-0250 
    to not-found, legacy and address-bar requests 200), `pdf-link.contract.test.ts` and
    `stale-writebacks.test.ts` (SS-PLAT-420). The file-name note in Validation above
    (`pdf-link.test.ts`) refers to `pdf-link.contract.test.ts` (review I-1).
-5. **Correction to item 2's residual (T-0442 security review F-1, DL-1596).** "Once per real user
+6. **Correction to item 2's residual (T-0442 security review F-1, DL-1596).** "Once per real user
    click" understates it. In Chromium a user activation lasts about five seconds, and a page that
    holds a popup can re-navigate it from script within that window with `Sec-Fetch-User: ?1`
    still sent: the review measured 9 probes in about 4.4 s after one lured click, after which every
