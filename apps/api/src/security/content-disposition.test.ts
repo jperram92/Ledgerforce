@@ -88,6 +88,61 @@ describe('contentDispositionAttachment [T-0391]', () => {
     }
   });
 
+  it('SS-PLAT-418 bidi controls, format characters and line/paragraph separators become _ (T-0442, L-1)', () => {
+    // The spoofing characters the T-0391 review named, one by one.
+    const named = [
+      0x202e, // RIGHT-TO-LEFT OVERRIDE
+      0x202a,
+      0x202b,
+      0x202c,
+      0x202d,
+      0x2066,
+      0x2067,
+      0x2068,
+      0x2069, // isolates
+      0x200b,
+      0x200c,
+      0x200d,
+      0x200e,
+      0x200f, // zero-width and marks
+      0x061c, // ARABIC LETTER MARK
+      0xfeff, // BOM / zero-width no-break space
+      0x00ad, // soft hyphen (Cf)
+      0x2028, // LINE SEPARATOR
+      0x2029, // PARAGRAPH SEPARATOR
+      0xe0001, // LANGUAGE TAG (Cf, astral)
+    ];
+    for (const cp of named) {
+      expect(
+        contentDispositionAttachment(`A${String.fromCodePoint(cp)}B.pdf`),
+        cp.toString(16),
+      ).toBe('attachment; filename="A_B.pdf"');
+    }
+    // Every code point of category Cf, Zl or Zp in all of Unicode: none survives into filename*.
+    const spoof = /[\p{Cf}\p{Zl}\p{Zp}]/u;
+    let seen = 0;
+    for (let cp = 0; cp <= 0x10ffff; cp++) {
+      if (cp >= 0xd800 && cp <= 0xdfff) continue;
+      const ch = String.fromCodePoint(cp);
+      if (!spoof.test(ch)) continue;
+      seen++;
+      const h = contentDispositionAttachment(`inv${ch}x.pdf`);
+      expect(h, cp.toString(16)).toBe('attachment; filename="inv_x.pdf"');
+    }
+    expect(seen).toBeGreaterThan(150);
+    // A real-world spoof: U+202E renders the rest right to left, faking the visible extension.
+    const p = params(contentDispositionAttachment('INV-1\u202Efdp.exe.pdf'));
+    expect(p.params).toEqual([['filename', '"INV-1_fdp.exe.pdf"']]);
+  });
+
+  it('keeps ordinary non-ASCII letters, marks and spaces in filename* (only Cc, Cf, Zl, Zp are replaced)', () => {
+    expect(
+      decodeExt(
+        params(contentDispositionAttachment('Fäktura नमस्ते 請求書.pdf')).params[1]?.[1] ?? '',
+      ),
+    ).toBe('Fäktura नमस्ते 請求書.pdf');
+  });
+
   it('refuses an empty name', () => {
     expect(() => contentDispositionAttachment('')).toThrow(/file name/);
   });

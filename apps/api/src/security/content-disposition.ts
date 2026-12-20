@@ -1,7 +1,9 @@
 /**
  * `Content-Disposition: attachment` for downloads (T-0391, ADR-0143, DL-1577, RQ-0250; T-0392
  * security review L-3). RFC 6266 with RFC 8187 (RFC 5987) extended values:
- *   - control characters, `/` and `\` become `_` (no path parts, nothing dropped);
+ *   - control characters (Cc), format characters (Cf: bidi overrides and isolates, zero-width
+ *     characters, soft hyphen, BOM, tags), line and paragraph separators (Zl, Zp), `/` and `\`
+ *     become `_` (no path parts, no display spoofing, nothing dropped; T-0442, T-0391 review L-1);
  *   - `filename="…"` is an ASCII fallback in which every character outside `[A-Za-z0-9 ._()-]` is
  *     `_`, so it can never hold `"`, `\`, `;`, `%` or a non-ASCII byte;
  *   - `filename*=UTF-8''…` carries the name percent-encoded (RFC 8187 attr-char kept) whenever the
@@ -13,8 +15,8 @@
 const FALLBACK_SAFE = /[A-Za-z0-9 ._()-]/;
 /** RFC 8187 attr-char: ALPHA / DIGIT / "!" / "#" / "$" / "&" / "+" / "-" / "." / "^" / "_" / "`" / "|" / "~" */
 const ATTR_CHAR = /^[A-Za-z0-9!#$&+\-.^_`|~]$/;
-// eslint-disable-next-line no-control-regex -- DL-1577: control characters are replaced, never emitted
-const UNSAFE = /[\x00-\x1f\x7f-\x9f/\\]/g;
+/** Cc (C0, DEL, C1), Cf, Zl, Zp, `/` and `\` (DL-1577, DL-1586). */
+const UNSAFE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}/\\]/gu;
 
 function extValue(name: string): string {
   let out = '';

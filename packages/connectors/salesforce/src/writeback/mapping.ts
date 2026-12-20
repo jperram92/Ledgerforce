@@ -230,7 +230,24 @@ function convert(rule: FieldRule, v: unknown, where: string): SfValue {
 }
 
 /** Map a parsed payload to Salesforce records, in FIELD_MAP order. */
-export function mapToRecords(payload: WriteBackPayloadV1 | null): WriteBackRecord[] {
+const PDF_LINK_FIELD = 'LF_PDF_Link__c';
+const originOf = (url: string): string | null => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Map a parsed payload to Salesforce records. An explicit `pdfUrl` (LF_PDF_Link__c) is accepted
+ * only on `opts.pdfOrigin`, the deployment's https public origin; without it any explicit link is
+ * refused (T-0442, T-0391 security review I-3, DL-1588). `null` (clear the field) is always allowed.
+ */
+export function mapToRecords(
+  payload: WriteBackPayloadV1 | null,
+  opts: { pdfOrigin?: string } = {},
+): WriteBackRecord[] {
   if (!payload) return [];
   const out: WriteBackRecord[] = [];
   for (const section of FIELD_MAP) {
@@ -244,6 +261,10 @@ export function mapToRecords(payload: WriteBackPayloadV1 | null): WriteBackRecor
       for (const rule of section.fields) {
         if (rule.from in row)
           fields[rule.to] = convert(rule, row[rule.from], `${where}.${rule.from}`);
+      }
+      const pdf = fields[PDF_LINK_FIELD];
+      if (typeof pdf === 'string' && originOf(pdf) !== opts.pdfOrigin) {
+        bad(`${where}.pdfUrl must be on the LedgerForce public origin`);
       }
       if (section.match.op === 'upsert') {
         if (typeof rawKey !== 'string' || !UUID_RE.test(rawKey))
@@ -305,20 +326,24 @@ export function invoicePdfLink(publicUrl: string, companyId: string, invoiceId: 
   return link;
 }
 
-const PDF_LINK_FIELD = 'LF_PDF_Link__c';
 const DRAFT_LABEL = INVOICE_STATUS_LABELS['draft'];
 
 /**
  * The records an outbox event writes back (DL-1579): `mapToRecords` of its `writeBack` snapshot,
  * plus LF_PDF_Link__c on each LF_Invoice__c row that has a status other than Draft and no explicit
- * `pdfUrl` — only when the deployment's https `publicUrl` and the event's company are known.
+ * `pdfUrl` — only when the deployment's https `publicUrl` and the event's company are known. An
+ * explicit `pdfUrl` must be on that origin (DL-1588; refused without one).
  * Payloads stay origin-free, so a replayed event gets the current origin.
  */
 export function writeBackRecords(
   event: { companyId: string | null; payload: unknown },
   opts: { publicUrl?: string },
 ): WriteBackRecord[] {
-  const records = mapToRecords(parseWriteBackPayload(event.payload));
+  const pdfOrigin = opts.publicUrl === undefined ? undefined : publicHttpsOrigin(opts.publicUrl);
+  const records = mapToRecords(
+    parseWriteBackPayload(event.payload),
+    pdfOrigin === undefined ? {} : { pdfOrigin },
+  );
   const { companyId } = event;
   if (opts.publicUrl === undefined || !companyId) return records;
   for (const r of records) {

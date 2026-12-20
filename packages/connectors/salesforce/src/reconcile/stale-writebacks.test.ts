@@ -122,4 +122,14 @@ describe('planRepush (stale write-backs, RQ-0110)', () => {
       { eventId: broken.id, error: expect.stringMatching(/must be a decimal string/) },
     ]);
   });
+
+  it('an event with an explicit pdfUrl is unmappable for the re-push (T-0442, review I-3, DL-1588)', () => {
+    const plan = planRepush([
+      ev(1, invoice({ status: 'posted', pdfUrl: 'https://evil.example/pdf' }), null),
+    ]);
+    expect(plan.records).toEqual([]);
+    expect(plan.unmappable).toEqual([
+      { eventId: ev(1, {}, null).id, error: expect.stringMatching(/pdfUrl/) as unknown as string },
+    ]);
+  });
 });
