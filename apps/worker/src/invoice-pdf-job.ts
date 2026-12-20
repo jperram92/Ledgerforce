@@ -1,54 +1,109 @@
 /**
- * The invoice PDF job (T-0119, ADR-0136 rule 5, RQ-0234). `documents.invoice_pdf` is the outbox
- * handler of `ar.invoice.posted`, so its pg-boss job is the outbox delivery job (outbox-worker.ts):
- * - tenant-scoped: `deliver` runs it in a withTenant transaction; RLS hides other tenants' rows;
- * - idempotent: the inbox row makes the effect once per (event, handler), and
- *   storeInvoiceRendition keeps one PDF per invoice across events and Sync-issue retries;
- * - retried: a Chromium failure or timeout fails the delivery, pg-boss retries it (1 min → 6 h);
- * - dead-lettered: a permanent failure (`RenditionError`, retryable false) or exhausted retries
- *   become a Sync issue (sync-issue-worker.ts) with one-click retry.
- * Registered before `email.invoice_posted` so the stored PDF exists by the time email runs.
+ * The invoice PDF job (T-0119, ADR-0136 rule 5, RQ-0234), off the outbox consumer since T-0390
+ * (RQ-0249, DL-1572..DL-1575, security review M-2). Each step is an outbox handler, so every step is
+ * tenant-scoped (withTenant), exactly-once per (event, handler) by the inbox row, retried 1 min → 6 h
+ * and dead-lettered into a Sync issue with one-click retry:
+ *  1. `documents.invoice_pdf_request` on `ar.invoice.posted` (outbox.deliver): publishes
+ *     `documents.invoice_pdf.requested`, which the outbox delivers through its render queue
+ *     (outbox.render, grouped by tenant; the worker consumes it two at a time, one per tenant).
+ *  2. `documents.invoice_pdf` on the request (outbox.render): checks the size cap (TOO_LARGE is
+ *     permanent), renders, stores the PDF once per invoice (storeInvoiceRendition) and publishes
+ *     `documents.invoice_pdf.stored` in the same transaction.
+ *  3. `email.invoice_posted` on the stored event (outbox.deliver): attaches the stored PDF.
  *
- * The worker image ships no Chromium (T-0392, DL-1474, ADR-0136 amendment 1), so main.ts registers
- * the handler only through `invoicePdfHandlerFromEnv`, i.e. when LF_CHROMIUM_EXECUTABLE_PATH names a
- * renderer; otherwise posted invoices are delivered to no PDF handler instead of dead-lettering.
- * The invoice email renders the same PDF, so it is gated the same way (`invoiceHandlersFromEnv`,
- * T-0408, security review L-2, DL-1514): without a renderer no invoice email is sent either, and no
- * renderer is created (L-1).
+ * No image ships Chromium (T-0392, DL-1474, ADR-0136 amendment 1): steps 1-2 are registered only with
+ * a configured renderer (LF_CHROMIUM_EXECUTABLE_PATH); without one nothing is requested, queued or
+ * dead-lettered. The email (step 3) is registered whenever SMTP is configured: it fires only when a
+ * PDF was stored, so no invoice email goes out without the invoice (DL-1514, revisited by DL-1575).
  */
 import { INVOICE_POSTED } from '@ledgerforce/ar';
 import type { PdfRenderer } from '@ledgerforce/documents';
 import {
+  INVOICE_PDF_REQUESTED,
+  INVOICE_PDF_STORED,
   pdfRendererFromEnv,
   pdfRendererOptionsFromEnv,
   RenditionError,
   storeInvoiceRendition,
   type InvoiceDocumentOptions,
   type PdfRenderPort,
+  type RenderLimits,
 } from '@ledgerforce/documents';
-import { invoiceEmailHandler, type EmailSender } from '@ledgerforce/email';
+import type { Database } from '@ledgerforce/db';
+import { storedInvoiceEmailHandler, type EmailSender } from '@ledgerforce/email';
 import type { OutboxHandler } from '@ledgerforce/outbox';
+import type { Transaction } from 'kysely';
 
-export const INVOICE_PDF_HANDLER = 'documents.invoice_pdf';
+/** Publishes an outbox event in the handler's transaction (main.ts wires `enqueue`). */
+export interface InvoiceEventOutbox {
+  publish(
+    trx: Transaction<Database>,
+    e: {
+      companyId: string;
+      topic: string;
+      aggregateType: string;
+      aggregateId: string;
+      payload: Record<string, unknown>;
+    },
+  ): Promise<void>;
+}
 
-export function invoicePdfHandler(deps: {
-  renderer: PdfRenderPort;
-  /** The KMS of the render path: the PDF prints the designated remittance account (ADR-0079). */
-  kms?: InvoiceDocumentOptions['kms'];
-}): OutboxHandler {
+export const INVOICE_PDF_REQUEST_HANDLER = 'documents.invoice_pdf_request';
+
+/** Step 1: a posted invoice asks for its PDF; nothing renders on outbox.deliver. */
+export function invoicePdfRequestHandler(deps: { outbox: InvoiceEventOutbox }): OutboxHandler {
   return {
-    name: INVOICE_PDF_HANDLER,
+    name: INVOICE_PDF_REQUEST_HANDLER,
     topics: [INVOICE_POSTED],
     async handle(trx, event): Promise<void> {
       if (!event.companyId) {
         throw new RenditionError('NOT_FOUND', `event ${event.id} names no company`);
       }
-      await storeInvoiceRendition(trx, {
+      const partyId = event.payload['partyId'];
+      await deps.outbox.publish(trx, {
+        companyId: event.companyId,
+        topic: INVOICE_PDF_REQUESTED,
+        aggregateType: event.aggregateType,
+        aggregateId: event.aggregateId,
+        payload: typeof partyId === 'string' ? { partyId } : {},
+      });
+    },
+  };
+}
+
+export const INVOICE_PDF_HANDLER = 'documents.invoice_pdf';
+
+/** Step 2 (outbox.render): render once, store, and announce the stored PDF. */
+export function invoicePdfHandler(deps: {
+  renderer: PdfRenderPort;
+  outbox: InvoiceEventOutbox;
+  /** The KMS of the render path: the PDF prints the designated remittance account (ADR-0079). */
+  kms?: InvoiceDocumentOptions['kms'];
+  /** Size cap before Chromium; default INVOICE_RENDER_LIMITS (T-0390, DL-1573). */
+  limits?: RenderLimits;
+}): OutboxHandler {
+  return {
+    name: INVOICE_PDF_HANDLER,
+    topics: [INVOICE_PDF_REQUESTED],
+    async handle(trx, event): Promise<void> {
+      if (!event.companyId) {
+        throw new RenditionError('NOT_FOUND', `event ${event.id} names no company`);
+      }
+      const { renditionId } = await storeInvoiceRendition(trx, {
         companyId: event.companyId,
         invoiceId: event.aggregateId,
         renderer: deps.renderer,
         sourceEventId: event.id,
         kms: deps.kms ?? null,
+        ...(deps.limits ? { limits: deps.limits } : {}),
+      });
+      const partyId = event.payload['partyId'];
+      await deps.outbox.publish(trx, {
+        companyId: event.companyId,
+        topic: INVOICE_PDF_STORED,
+        aggregateType: event.aggregateType,
+        aggregateId: event.aggregateId,
+        payload: { ...(typeof partyId === 'string' ? { partyId } : {}), renditionId },
       });
     },
   };
@@ -67,20 +122,29 @@ export function invoicePdfHandlerFromEnv(
 }
 
 /**
- * The invoice handlers of the worker (T-0408, DL-1514). With LF_CHROMIUM_EXECUTABLE_PATH set: one
- * renderer, the PDF job and — when SMTP is configured — the invoice email, in that order so the
- * stored PDF exists when email runs. Unset: no renderer and no handler, so `ar.invoice.posted` is
- * delivered to neither instead of every delivery failing at browser launch, retrying for 6 h and
- * dead-lettering into Sync issues. A malformed or writable path throws at start.
+ * The invoice handlers of the worker (T-0408, T-0390). With LF_CHROMIUM_EXECUTABLE_PATH set: one
+ * renderer, the PDF request and the PDF job. With SMTP: the invoice email, which attaches the
+ * stored PDF, with or without a renderer here (it fires only on a stored PDF; DL-1575). Order:
+ * request, PDF job, email. Unset renderer: no renderer, nothing requested or rendered, so no PDF is
+ * stored and no invoice email is sent; nothing fails into Sync issues. A malformed or writable path
+ * throws at start.
  */
 export function invoiceHandlersFromEnv(
   env: NodeJS.ProcessEnv,
-  deps: { sender: EmailSender | null; kms?: InvoiceDocumentOptions['kms'] },
+  deps: {
+    sender: EmailSender | null;
+    outbox: InvoiceEventOutbox;
+    kms?: InvoiceDocumentOptions['kms'];
+  },
 ): { renderer: PdfRenderer | null; handlers: OutboxHandler[] } {
   const renderer = pdfRendererFromEnv(env);
-  if (!renderer) return { renderer: null, handlers: [] };
   const kms = deps.kms === undefined ? {} : { kms: deps.kms };
-  const handlers = [invoicePdfHandler({ renderer, ...kms })];
-  if (deps.sender) handlers.push(invoiceEmailHandler({ sender: deps.sender, renderer, ...kms }));
+  const handlers: OutboxHandler[] = renderer
+    ? [
+        invoicePdfRequestHandler({ outbox: deps.outbox }),
+        invoicePdfHandler({ renderer, outbox: deps.outbox, ...kms }),
+      ]
+    : [];
+  if (deps.sender) handlers.push(storedInvoiceEmailHandler({ sender: deps.sender, ...kms }));
   return { renderer, handlers };
 }

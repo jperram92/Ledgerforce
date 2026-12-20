@@ -8,7 +8,8 @@
  * - `storeInvoiceRendition` is idempotent per invoice: a stored rendition is returned without
  *   rendering; otherwise the posted invoice is loaded (tenant transaction, RLS), rendered and
  *   inserted; a concurrent insert of the same document loses quietly to the first (UNIQUE key).
- *   A missing or draft invoice is permanent.
+ *   A missing or draft invoice is permanent, and so is an invoice over the size cap
+ *   (`checkRenderSize`, TOO_LARGE before Chromium; T-0390, DL-1573).
  * The row's metadata never contains the remittance account the PDF may print (ADR-0079 control 4).
  */
 import { createHash } from 'node:crypto';
@@ -66,6 +67,51 @@ export async function renderCheckedPdf(
   return { content, sha256: createHash('sha256').update(content).digest('hex') };
 }
 
+/**
+ * The render chain's events (T-0390, RQ-0249 F2/F3, DL-1572): the worker publishes the request when
+ * an invoice is posted (the outbox delivers it through its render queue) and the stored event once
+ * the PDF is in app.document_rendition; the invoice email follows the stored event.
+ */
+export const INVOICE_PDF_REQUESTED = 'documents.invoice_pdf.requested';
+export const INVOICE_PDF_STORED = 'documents.invoice_pdf.stored';
+
+/** Bounds checked before Chromium (T-0390, RQ-0249 F4, DL-1573, security review M-2). */
+export interface RenderLimits {
+  readonly maxLines: number;
+  readonly maxHtmlBytes: number;
+}
+
+/**
+ * At most 1,000 lines (the database's own limit, invoice_line.line_no 1..1000, so no postable
+ * invoice is refused) and 4 MiB of HTML (the largest valid invoice is about 3 MB with escapes and
+ * the largest logo; RQ-0249 X1).
+ */
+export const INVOICE_RENDER_LIMITS: RenderLimits = Object.freeze({
+  maxLines: 1000,
+  maxHtmlBytes: 4 * 1024 * 1024,
+});
+
+/** Refuses an invoice too large to render: a permanent `TOO_LARGE` (dead letter at once). */
+export function checkRenderSize(
+  lines: number,
+  html: string,
+  limits: RenderLimits = INVOICE_RENDER_LIMITS,
+): void {
+  if (lines > limits.maxLines) {
+    throw new RenditionError(
+      'TOO_LARGE',
+      `the invoice has ${String(lines)} lines; at most ${String(limits.maxLines)} are rendered`,
+    );
+  }
+  const bytes = Buffer.byteLength(html, 'utf8');
+  if (bytes > limits.maxHtmlBytes) {
+    throw new RenditionError(
+      'TOO_LARGE',
+      `the invoice HTML has ${String(bytes)} bytes; at most ${String(limits.maxHtmlBytes)} are rendered`,
+    );
+  }
+}
+
 export interface StoredRendition {
   id: string;
   fileName: string;
@@ -108,6 +154,8 @@ export interface StoreInvoiceRenditionInput {
   sourceEventId: string | null;
   /** The KMS of the render path: prints the designated remittance account (ADR-0079). */
   kms?: InvoiceDocumentOptions['kms'];
+  /** Size cap checked before rendering; default INVOICE_RENDER_LIMITS (T-0390). */
+  limits?: RenderLimits;
 }
 
 export async function storeInvoiceRendition(
@@ -130,7 +178,9 @@ export async function storeInvoiceRendition(
     if (e instanceof DocumentError) throw new RenditionError(e.code, e.message);
     throw e;
   }
-  const pdf = await renderCheckedPdf(input.renderer, renderInvoiceHtml(doc));
+  const html = renderInvoiceHtml(doc);
+  checkRenderSize(doc.lines.length, html, input.limits);
+  const pdf = await renderCheckedPdf(input.renderer, html);
   const inserted = await trx
     .insertInto('app.document_rendition')
     .values({
