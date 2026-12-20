@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0391",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-414",
+      "file": ".agent/evidence/T-0391/20261215-181742-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ar/invoice-pdf.db.test.ts › T-0391 stored invoice PDF download › SS-PLAT-414 an ar.read user downloads the stored bytes as an attachment with safe headers",
+      "commit": "6cd632403473-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:17:42.932Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-415",
+      "file": ".agent/evidence/T-0391/20261215-181742-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ar/invoice-pdf.db.test.ts › T-0391 stored invoice PDF download › SS-PLAT-415 refuses without a session (401) and without ar.read (403) | apps/api/src/ar/invoice-pdf.db.test.ts › T-0391 stored invoice PDF download › SS-PLAT-415 the same 404 across tenants and companies, for a draft and an unknown id | apps/api/src/ar/invoice-pdf.db.test.ts › T-0391 stored invoice PDF download › SS-PLAT-415 a malformed id or company id is 400",
+      "commit": "6cd632403473-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:17:42.932Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-416",
+      "file": ".agent/evidence/T-0391/20261215-181742-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ar/invoice-pdf.db.test.ts › T-0391 stored invoice PDF download › SS-PLAT-416 a hostile invoice prefix cannot add or change Content-Disposition parameters",
+      "commit": "6cd632403473-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:17:42.932Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-417",
+      "file": ".agent/evidence/T-0391/20261215-181751-tests-unit.json",
+      "test": "4 test(s): packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts › SS-PLAT-417 write-back PDF link [T-0391] › builds the deep link from the public origin, company and invoice | packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts › SS-PLAT-417 write-back PDF link [T-0391] › SS-PLAT-417 a posted invoice is written with LF_PDF_Link__c; a draft gets none | packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts › SS-PLAT-417 write-back PDF link [T-0391] › adds nothing without a public URL or without the event company, and keeps an explicit link | packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts › SS-PLAT-417 write-back PDF link [T-0391] › the handler refuses a public URL that is not an https origin",
+      "commit": "6cd632403473-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:17:51.312Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-416",
+      "file": ".agent/evidence/T-0391/20261215-181756-tests-api-unit.json",
+      "test": "1 test(s): apps/api/src/security/content-disposition.test.ts › contentDispositionAttachment [T-0391] › SS-PLAT-416 a hostile invoice prefix cannot add or alter parameters (L-3)",
+      "commit": "6cd632403473-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:17:56.778Z",
+      "result": "passed"
+    }
+  ]
+}

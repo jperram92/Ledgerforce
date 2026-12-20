@@ -17,7 +17,7 @@ import type { Database } from '@ledgerforce/db';
 import { sql, type Transaction } from 'kysely';
 import { fromKysely, type PgBoss } from 'pg-boss';
 import type { DeliveryJob } from './deliver.ts';
-import { OUTBOX_QUEUE } from './queue.ts';
+import { deliveryRoute } from './queue.ts';
 
 export type SyncIssueStatus = 'open' | 'retried' | 'resolved' | 'ignored';
 
@@ -345,10 +345,23 @@ export async function recordSyncIssue(
 /** Sends a delivery job for an event in the caller's transaction; returns the job id. */
 export type DeliveryRequeue = (trx: Transaction<Database>, job: DeliveryJob) => Promise<string>;
 
-/** A requeue through a runtime (lf_app) pg-boss instance: new job, full retry policy. */
+/**
+ * A requeue through a runtime (lf_app) pg-boss instance: new job, full retry policy, on the queue
+ * the event's topic is delivered through (a render goes back to outbox.render, grouped by tenant;
+ * T-0390, DL-1572). The topic is read in the caller's tenant transaction.
+ */
 export function bossRequeue(boss: PgBoss): DeliveryRequeue {
   return async (trx, job) => {
-    const id = await boss.send(OUTBOX_QUEUE, job, { db: fromKysely(trx) });
+    const { rows } = await sql<{ topic: string }>`
+      SELECT topic FROM app.outbox_event WHERE id = ${job.eventId}`.execute(trx);
+    const topic = rows[0]?.topic;
+    if (topic === undefined)
+      throw new Error(`outbox: event ${job.eventId} not found for this tenant`);
+    const route = deliveryRoute(topic, job.tenantId);
+    const id = await boss.send(route.queue, job, {
+      db: fromKysely(trx),
+      ...(route.group ? { group: route.group } : {}),
+    });
     if (!id) throw new Error(`outbox: pg-boss did not accept the retry of event ${job.eventId}`);
     return id;
   };

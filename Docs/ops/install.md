@@ -156,6 +156,22 @@ After the Owner's first sign-in, setup refuses to reissue.
     `/webhooks/mailgun/messages.mime` persist for more than about 15 minutes. Mailgun keeps
     retrying for about 8 hours and then drops the message, so a sustained alert means supplier
     bills are at risk; check the client addresses in the log and block or allow-list.
+- **Outgoing email** (T-0390, ADR-0046 amendment 1): the worker sends invoices (with the PDF it
+  stored for the invoice), payment reminders and security notices through your SMTP server. Off by
+  default. The SMTP URL may carry a user and password, so it is a compose file secret mounted into
+  the `worker` only (`LF_SMTP_URL` → `LF_SMTP_URL_FILE`); with nothing set compose mounts the
+  tracked empty `infra/compose/secrets/none` and no email is sent. To enable it:
+  1. Write the URL into `infra/compose/secrets/smtp_url` (one line, e.g.
+     `smtps://user:password@smtp.example.com:465`; `smtp://` uses STARTTLS and TLS is required
+     except to a relay on the loopback address; percent-encode `@`, `:` or `/` in the password).
+  2. In `infra/compose/ledgerforce.env` set `LF_SMTP_URL_SECRET=./secrets/smtp_url` and
+     `LF_SMTP_FROM` (e.g. `Billing <billing@example.com>`; publish SPF, DKIM and DMARC for its
+     domain). One without the other, or a URL that is not `smtp://`/`smtps://`, stops the worker at
+     start-up with an error naming the variable (never the URL).
+  3. `docker compose … up -d` (recreates `worker`).
+  Invoice emails also need a PDF renderer (`LF_CHROMIUM_EXECUTABLE_PATH`, not shipped yet, T-0393):
+  the email attaches the PDF stored for the invoice and is sent only once that PDF exists, so
+  without a renderer invoices are not emailed (reminders and notices are).
 - **Bills inbox providers** (T-0356, T-0224, ADR-0099, ADR-0126, ADR-0139): supplier bills can
   reach the inbox through a mail provider that posts each message to the API. All four are off
   by default (the route answers 503). Each provider key is a compose file secret mounted into the

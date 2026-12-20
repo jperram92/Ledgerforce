@@ -16,10 +16,10 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | blocked | 7 |
 | done | 4 |
 | in_progress | 1 |
-| review | 161 |
-| todo | 37 |
-| verifying | 77 |
-| **total** | **287** |
+| review | 166 |
+| todo | 43 |
+| verifying | 79 |
+| **total** | **300** |
 
 | Phase | Cards |
 |---|---:|
@@ -355,13 +355,15 @@ graph LR
 | [T-0374](T-0374.md) | AR/AP: allocations of documents moved by the redirect lock policy use the entry's date | MVP | verifying | T-0360 | UC-04, UC-05, UC-11 | 0 |
 | [T-0375](T-0375.md) | Single supply: GST correction for a drifted attributed GST (start only if gstDrift ever lists a contract) | MVP | todo | T-0361 | UC-04, UC-11 | 0 |
 | [T-0390](T-0390.md) | Invoice email in the self-hosted stack: SMTP settings as a compose secret; the email attaches the stored PDF | MVP | todo | T-0119 | UC-01, UC-02 | 0 |
+| [T-0391](T-0391.md) | Stored document PDFs: authorised download through the API and the Salesforce PDF link | MVP | review | T-0119 | UC-01, UC-02 | 1 |
+| [T-0390](T-0390.md) | Invoice email in the self-hosted stack: SMTP settings as a compose secret; the email attaches the stored PDF | MVP | review | T-0119 | UC-01, UC-02 | 0 |
 | [T-0391](T-0391.md) | Stored document PDFs: authorised download through the API and the Salesforce PDF link | MVP | todo | T-0119 | UC-01, UC-02 | 0 |
 | [T-0392](T-0392.md) | Worker image: remove Chromium again (image scan Highs with no fix); keep the PDF job and table with rendering off until a separate PDF image exists | MVP | verifying | T-0119 | UC-01 | 1 |
 | [T-0393](T-0393.md) | PDF rendering: a separate locked-down PDF-renderer image (research base images whose Chromium passes the scan; new ADR; owner OK to add it to the scan workflow) | MVP | todo | T-0392 | UC-01 | 0 |
 | [T-0408](T-0408.md) | PDF renderer hardening before any renderer is enabled: relaunch after a disconnect, gate the invoice email like the PDF job, no browser under a writable /tmp, wording and docs fixes | MVP | review | T-0392 | UC-01 | 0 |
 | [T-0414](T-0414.md) | Adjustment notes: count only notes held by the BAS date, refuse future issue dates and a missing supplier ABN, report the decrease to defer | MVP | review | T-0293 | UC-01 | 0 |
-| [T-0419](T-0419.md) | Adjustment notes held as at lodgement: record when a note was issued and when the BAS was lodged | MVP | todo | T-0414 | UC-04, UC-11 | 0 |
-| [T-0420](T-0420.md) | Show the single-supply BAS lodgement warnings on the BAS preparation route and screen when they are built | MVP | todo | T-0414 | UC-04, UC-11 | 0 |
+| [T-0419](T-0419.md) | Adjustment notes held as at lodgement: record when a note was issued and when the BAS was lodged | MVP | review | T-0414 | UC-04, UC-11 | 0 |
+| [T-0420](T-0420.md) | Show the single-supply BAS lodgement warnings on the BAS preparation route and screen when they are built | MVP | review | T-0414 | UC-04, UC-11 | 0 |
 | [T-0415](T-0415.md) | Mailgun inbound db test fails intermittently on timing under full-suite load | MVP | review | — | — | 0 |
 | [T-0416](T-0416.md) | Inbound email hardening before ADR-0139 is accepted: SNS topic publish policy as a documented trust root, Postmark auth before the body is read, SES low findings | MVP | review | T-0224 | UC-02 | 1 |
 | [T-0417](T-0417.md) | SES certificate fetch budget per client so forged certificate names cannot stop SES intake; transient fetch failures not cached for 60 s | MVP | review | T-0416 | UC-02 | 1 |
@@ -375,11 +377,17 @@ graph LR
 | [T-0407](T-0407.md) | Tax research: read GST Act s 29-20(3), 29-75, 29-80 and GSTR 2013/2 from primary text; decide whether the supplier's decrease must wait for an issued note | MVP | review | T-0293 | UC-04, UC-11 | 0 |
 | [T-0427](T-0427.md) | Single-supply BAS preparation applies ADR-0140 R6: a decrease over $75 without a note held at lodgement leaves that BAS and goes to the first BAS lodged while held | MVP | todo | T-0419 | UC-04, UC-11 | 0 |
 | [T-0428](T-0428.md) | Tax research: read GST Act s 29-20(3), 29-75, 29-80, s 195-1 and the 2022 adjustment-note Determination in full once reachable; confirm RQ-0245 and RQ-0246 | MVP | todo | T-0407, T-0350 | UC-04, UC-11 | 0 |
+| [T-0434](T-0434.md) | BAS preparation screen shows every single-supply review list | MVP | todo | T-0420 | UC-04, UC-11 | 0 |
+| [T-0435](T-0435.md) | Decide whether the as-at preview of an unlodged BAS period counts a note only from the day it was recorded | MVP | todo | T-0419 | UC-04, UC-11 | 0 |
 | [T-0429](T-0429.md) | SES certificate budget: deterministic operation-count test replaces the timing ratio gate (SS-PLAT-399); amendment 4 note on evicting SNS's URL entry | MVP | review | T-0422 | UC-02 | 1 |
+| [T-0438](T-0438.md) | Invoice PDF render outside the delivery transaction (connection held only to load and store) | MVP | todo | T-0390 | UC-01, UC-02 | 0 |
+| [T-0439](T-0439.md) | Independent security review of T-0390 (SMTP URL compose secret, render queue, size cap, stored-PDF email) | MVP | todo | T-0390 | UC-01, UC-02 | 0 |
 | [T-0400](T-0400.md) | Setup journey against the real stack: Playwright drives the web app on createApi and a migrated PostgreSQL (follow-up of T-0182, DL-1480) | MVP | todo | T-0182 | UC-SETUP | 0 |
 | [T-0401](T-0401.md) | Shell keyboard-path spec (SS-PLAT-53) fails on the base branch: the first Tab does not focus the skip link | MVP | todo | — | — | 0 |
-| [T-0402](T-0402.md) | Stripe payouts: catch-up sweep of paid payouts (List Payouts) and reversal of a payout that fails after paid | MVP | todo | T-0130 | UC-03, UC-08 | 0 |
+| [T-0402](T-0402.md) | Stripe payouts: catch-up sweep of paid payouts (List Payouts) and reversal of a payout that fails after paid | MVP | review | T-0130 | UC-03, UC-08 | 1 |
 | [T-0403](T-0403.md) | Bank matching: stored suggestions for ambiguous or reference-less Stripe payout lines | MVP | review | T-0130 | UC-08 | 1 |
+| [T-0436](T-0436.md) | Bank reconciliation of a failed Stripe payout: match the return line to GP-061, cancel a never-arrived pair, exclude failed payouts from payout candidates | MVP | verifying | T-0402 | UC-08 | 0 |
+| [T-0437](T-0437.md) | Stripe payouts: a person-started catch-up of payouts older than the nightly sweep window (30 days) | MVP | todo | T-0402 | UC-03, UC-08 | 0 |
 | [T-0401](T-0401.md) | Shell keyboard-path spec (SS-PLAT-53) fails on the base branch: the first Tab does not focus the skip link | MVP | verifying | claude | — | 0 |
 | [T-0334](T-0334.md) | Security notices: pin the accepted time-rule cases and add a seeded SQL-vs-TypeScript fuzz to the note-filter parity test | MVP | verifying | T-0322 | UC-06 | 0 |
 | [T-0322](T-0322.md) | Security notices: note filter also catches combining marks, : and | separators, spaced commas and non-decimal numerals (or document the limit) | MVP | todo | T-0315 | UC-06 | 0 |
@@ -417,6 +425,14 @@ graph LR
 | [T-0287](T-0287.md) | Inbound transports: live confirmation of SendGrid signed Parse and Mailgun retry facts | MVP | todo | T-0223 |
 | [T-0404](T-0404.md) | Bills inbox SES: durable worker fetch from S3 and AWS role credentials | MVP | todo | T-0224 | UC-05 | 0 |
 | [T-0405](T-0405.md) | Bills inbox: live confirmation of the Postmark and SES transports | MVP | todo | T-0224 | UC-05 | 0 |
+| [T-0440](T-0440.md) | Adjustment-note renditions: store the issued adjustment note PDF and download it like the invoice PDF | MVP | todo | T-0391 | UC-11 | 0 |
+| [T-0441](T-0441.md) | Salesforce PDF link end to end: worker registers the write-back handler with LF_PUBLIC_URL; signed-out link opens sign-in and returns; Download PDF on the invoice page | MVP | todo | T-0391, T-0067 | UC-01, UC-02 | 0 |
+| [T-0442](T-0442.md) | Stored-PDF download hardening from the T-0391 security review (bidi names, cross-site popup oracle, pdfUrl origin) | MVP | todo | T-0391 | UC-01, UC-02 | 0 |
+| [T-0448](T-0448.md) | Stripe payout failure hardening from the T-0402 security review (null source, guard lines, stuck payouts raise a Sync issue, log redaction) | MVP | todo | T-0402 | UC-08 | 0 |
+| [T-0442](T-0442.md) | Stored-PDF download hardening from the T-0391 security review (bidi names, cross-site popup oracle, pdfUrl origin) | MVP | verifying | T-0391 | UC-01, UC-02 | 0 |
+| [T-0449](T-0449.md) | Follow-ups from the T-0442 security review: same-origin download interstitial, raw pdfUrl canonical form, paymentUrl origin | MVP | todo | T-0442 | UC-01, UC-02 | 0 |
+| [T-0446](T-0446.md) | Undo a reconciled failed-payout pair: refused under a completed reconciliation or a hard-locked period | MVP | todo | T-0436 | UC-08 | 0 |
+| [T-0447](T-0447.md) | Failed Stripe payouts on the bank reconciliation screen: list pairs still outstanding, reconcile a pair (API route + UI action), screenshots | MVP | todo | T-0436 | UC-08 | 0 |
 
 ## Latest update — 2026-11-01
 Existing T-0095 work saved as WIP at user request:

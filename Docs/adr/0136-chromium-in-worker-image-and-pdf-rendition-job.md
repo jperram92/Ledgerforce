@@ -189,3 +189,62 @@ T-0119/T-0392, `.agent/evidence/T-0392/security-review-1.md`).
 | Writable renderer paths refused; `/tmp` noexec; `PLAYWRIGHT_BROWSERS_PATH` pinned (SS-PLAT-380) | `pdf.test.ts`, `infra/test/install-contract.test.ts` | unit, infra contract tests |
 | Stored sha256 matches content, constraint validated (SS-PLAT-381) | `packages/modules/documents/src/invoice-rendition.db.test.ts` | db tests |
 | file:/http(s) subresources load nothing; data: blocked by the CSP (SS-PLAT-104) | `pdf-renderer.db.test.ts` | db tests |
+
+## Amendment 3 — 2026-12-15: rendering on its own queue; size cap; the email attaches the stored PDF (T-0390, DL-1572..DL-1575)
+
+The text above is kept as written; this section changes how it applies (security review M-2 and
+L-2 of T-0119/T-0392, DL-1507; research RQ-0249).
+
+- **Rule 5 (rendering job), replaced by a chain of outbox handlers.** `documents.invoice_pdf_request`
+  on `ar.invoice.posted` (outbox.deliver, no render) publishes `documents.invoice_pdf.requested`;
+  the outbox delivers that topic through its own queue `outbox.render` (same job shape, retry policy
+  and dead-letter queue, so inbox exactly-once, Sync issues and one-click retry hold), each job
+  grouped by tenant; the worker consumes it with a separate consumer, two at once and at most one per
+  tenant across all workers (pg-boss `groupConcurrency: 1`). `documents.invoice_pdf` now listens to
+  the request, stores the PDF and publishes `documents.invoice_pdf.stored` in the same transaction.
+  Both are registered only with a configured renderer (amendment 1 holds).
+- **Size cap.** Before Chromium, more than 1,000 lines (the database's own limit) or more than 4 MiB
+  of HTML is a permanent `TOO_LARGE` (dead letter at once, no render). The 10 MB PDF limit stays.
+- **Email.** The invoice email (`email.invoice_posted`) follows `documents.invoice_pdf.stored` and
+  attaches the stored rendition byte for byte; it never renders. A payment link is in the email body
+  only. Without a stored rendition it fails retryably and sends nothing. It is registered whenever
+  SMTP is configured; without a renderer no PDF is stored, so no invoice email is sent (amendment 2's
+  "gated like the PDF job" now holds through the stored PDF; DL-1575).
+- **Accepted trade-off, unchanged:** a render still holds its delivery transaction for up to the
+  render timeout; the worker pool grows from 4 to 6 connections (render outside the transaction is
+  T-0438).
+- **Follow-up for T-0393:** a separate renderer container consumes `outbox.render`; the request
+  handler must stay registered where `ar.invoice.posted` is delivered.
+
+| Check | Where | Gate |
+|---|---|---|
+| Render request on `outbox.render`, grouped by tenant; no render on `outbox.deliver`; one render slot per tenant; retried render returns to `outbox.render` (SS-PLAT-411) | `packages/outbox/src/routing.test.ts`, `apps/worker/src/invoice-render-queue.db.test.ts`, `apps/worker/src/invoice-pdf-job.test.ts` | unit, db tests |
+| Email attaches the stored PDF (sha256 equal, renderer fails if called); link in body only; retryable without a rendition (SS-PLAT-412) | `apps/worker/src/invoice-render-queue.db.test.ts` | db tests |
+| Size cap: TOO_LARGE before Chromium, no email, one Sync issue (SS-PLAT-413) | `packages/modules/documents/src/invoice-rendition.test.ts`, `invoice-rendition.db.test.ts`, `apps/worker/src/invoice-render-queue.db.test.ts` | unit, db tests |
+| `outbox.render` installed with the outbox queues (SS-PLAT-69) | `apps/worker/src/queue-admin.db.test.ts` | db tests |
+
+## Amendment 4 — 2026-12-20: render fairness is per worker process (T-0390 security review M-1, L-1, L-2; DL-1582..DL-1584)
+
+The text above, amendment 3 included, is kept as written; this section corrects how it applies.
+
+- **Amendment 3, "at most one per tenant across all workers (pg-boss `groupConcurrency: 1`)", is
+  corrected.** pg-boss 12.37.1 checks `groupConcurrency` with a probe inside each fetch statement and
+  no lock on the group, so two workers fetching at the same moment can both take a job of one tenant.
+  The render consumer now uses `localGroupConcurrency: 1` with `localConcurrency: 2`: at most one
+  render per tenant **per worker process**, counted in memory before any handler runs (a job over the
+  limit is put back with the same retry count). pg-boss refuses both options together. Today the
+  stack runs one worker container, so this is the real bound (DL-1582).
+- **Follow-up for T-0393 (added):** a deployment with more than one container consuming
+  `outbox.render` has no per-tenant bound across containers; T-0393 must add a global mechanism
+  (for example a per-tenant advisory lock in the render handler, or one render consumer per
+  deployment) before running more than one.
+- **Size cap, all render paths.** The legacy rendering `invoiceEmailHandler` (no production caller)
+  also goes through the size cap and the PDF check, so no caller can bypass the cap (DL-1583).
+- **Stored-PDF isolation** is pinned by a cross-tenant and cross-company regression test (DL-1584).
+
+| Check | Where | Gate |
+|---|---|---|
+| Two render workers fetching at the same moment never run one tenant twice; the other tenant takes the second slot (SS-PLAT-411, M-1) | `apps/worker/src/invoice-render-queue.db.test.ts`, `packages/outbox/src/routing.test.ts` | db, unit tests |
+| Legacy rendering email: TOO_LARGE before rendering, NOT_A_PDF, nothing sent (SS-PLAT-413, L-1) | `apps/worker/src/invoice-render-queue.db.test.ts` | db tests |
+| Stored-PDF event cannot attach another tenant's or company's PDF (SS-PLAT-412, L-2) | `apps/worker/src/invoice-render-queue.db.test.ts` | db tests |
+

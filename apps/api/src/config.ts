@@ -19,6 +19,10 @@ import {
 } from '@ledgerforce/db';
 import { readFileSync } from 'node:fs';
 import {
+  StripeConfigError,
+  stripePayoutOwnerFromEnv as connectorPayoutOwnerFromEnv,
+} from '@ledgerforce/connector-stripe';
+import {
   INBOUND_BODY_LIMIT,
   allowPrivateMailHostsFromEnv,
   mailboxOAuthConfigFromEnv,
@@ -419,25 +423,21 @@ function sendgridInbound(
   return { publicKeys, inboundDomain: domain };
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * T-0130 (ADR-0138, DL-1486): the tenant and company that own this deployment's Stripe payouts,
  * LF_STRIPE_PAYOUT_TENANT_ID and LF_STRIPE_PAYOUT_COMPANY_ID (UUIDs, both or neither). Unset:
- * payout events are answered `ignored` and logged.
+ * payout events are answered `ignored` and logged. The parsing lives in the connector since T-0402,
+ * so the worker's nightly payout sweep reads the variables exactly as the API does.
  */
 export function stripePayoutOwnerFromEnv(
   env: Readonly<Record<string, string | undefined>>,
 ): { tenantId: string; companyId: string } | undefined {
-  const tenantId = env['LF_STRIPE_PAYOUT_TENANT_ID'] ?? '';
-  const companyId = env['LF_STRIPE_PAYOUT_COMPANY_ID'] ?? '';
-  if (tenantId === '' && companyId === '') return undefined;
-  if (!UUID_RE.test(tenantId) || !UUID_RE.test(companyId)) {
-    throw new ConfigError(
-      'LF_STRIPE_PAYOUT_TENANT_ID and LF_STRIPE_PAYOUT_COMPANY_ID must both be UUIDs (or both unset)',
-    );
+  try {
+    return connectorPayoutOwnerFromEnv(env);
+  } catch (error) {
+    if (error instanceof StripeConfigError) throw new ConfigError(error.message);
+    throw error;
   }
-  return { tenantId: tenantId.toLowerCase(), companyId: companyId.toLowerCase() };
 }
 
 /**

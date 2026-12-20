@@ -46,14 +46,22 @@
  *   DL-1545): the supplier is bound too, and an unheld decrease belongs to the first BAS lodged
  *   while the note is held; moving it in the prepared labels needs the lodgement record (T-0427).
  *   The posting and the labels are unchanged.
+ * - `lodgement` and `heldOn` (T-0419, RQ-0247, DL-1561, ADR-0140 A2): when the period's BAS
+ *   lodgement is recorded (`app.bas_lodgement`), a note counts as held only when it was recorded
+ *   (`created_at` as a day in the company's report time zone) on or before the lodgement day,
+ *   whatever its printed issue date and the as-at date: a note made after lodgement and dated back
+ *   cannot clear a lodged period, and preparing it again gives the same answer. Without a
+ *   lodgement, `heldOn` is `asAt` and T-0414's issue-date test applies.
  *
  * Every query filters on the company and runs under RLS (tenant isolation).
  */
 import type { Database } from '@ledgerforce/db';
 import { Money } from '@ledgerforce/shared/money';
 import {
+  basLodgementFor,
   BasPreparationError,
   computeTax,
+  type BasLodgement,
   prepareBas,
   type GstBasis,
   type PrepareBas,
@@ -223,7 +231,10 @@ export interface BasLodgementWarning extends MissingAdjustmentNotesTotal {
   readonly code: 'ADJUSTMENT_NOTES_NOT_HELD';
   readonly message: string;
   readonly count: number;
+  /** The day the notes are held at: the lodgement day for a lodged period, else the as-at date. */
   readonly asAt: string;
+  /** The recorded lodgement day of the period, or null when it is not lodged (T-0419). */
+  readonly lodgedOn: string | null;
 }
 
 export interface PrepareSingleSupplyBas extends PrepareBas {
@@ -235,8 +246,12 @@ export interface PrepareSingleSupplyBas extends PrepareBas {
 }
 
 export interface SingleSupplyBasPreparation extends PreparedBas {
-  /** The preparation date the adjustment notes are held at. */
+  /** The preparation date. */
   readonly asAt: string;
+  /** The recorded lodgement of this period, or null (T-0419). */
+  readonly lodgement: BasLodgement | null;
+  /** The day the adjustment notes are held at: the lodgement day, else `asAt` (T-0419). */
+  readonly heldOn: string;
   readonly prepayments: readonly ContributingPrepayment[];
   readonly agedUnbilled: readonly AgedUnbilled[];
   readonly errorCorrections: readonly ErrorCorrection[];
@@ -274,6 +289,12 @@ export async function prepareSingleSupplyBas(
   const bas = await prepareBas(trx, q);
   const { companyId, from, to } = bas;
   const asAt = q.asAt ?? (await companyToday(trx));
+  const lodgement = await basLodgementFor(trx, { companyId, from, to });
+  const heldOn = lodgement?.lodgedOn ?? asAt;
+  // T-0419 (DL-1561): for a lodged period a note is held only if recorded by the lodgement day.
+  const recordedBy = lodgement
+    ? sql`AND (n.created_at AT TIME ZONE app.sod_report_timezone())::date <= ${heldOn}::date`
+    : sql``;
 
   const prepayments = (
     await sql<{
@@ -632,7 +653,7 @@ export async function prepareSingleSupplyBas(
          AND NOT EXISTS (SELECT 1 FROM app.adjustment_note n
                           WHERE n.company_id = ${companyId}::uuid
                             AND n.source_type = d.source_type AND n.source_id = d.source_id
-                            AND n.issue_date <= ${asAt}::date)
+                            AND n.issue_date <= ${heldOn}::date ${recordedBy})
        ORDER BY e.entry_date, d.document_date, c.reference, d.source_type, d.source_id`.execute(trx)
   ).rows;
   const missingAdjustmentNotes: MissingAdjustmentNote[] = [];
@@ -674,11 +695,17 @@ export async function prepareSingleSupplyBas(
           {
             code: 'ADJUSTMENT_NOTES_NOT_HELD',
             count: n,
-            asAt,
+            asAt: heldOn,
+            lodgedOn: lodgement?.lodgedOn ?? null,
             ...missingAdjustmentNotesTotal,
             message:
               `${String(n)} decreasing adjustment${n === 1 ? '' : 's'} with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} ` +
-              `${n === 1 ? 'has' : 'have'} no adjustment note held on ${asAt}, and the prepared figures include ` +
+              `${n === 1 ? 'has' : 'have'} no adjustment note held ` +
+              (lodgement
+                ? `when this BAS was lodged on ${heldOn} (a note recorded after the lodgement does ` +
+                  `not count, whatever its date)`
+                : `on ${heldOn}`) +
+              `, and the prepared figures include ` +
               `${n === 1 ? 'it' : 'them'}: GST ${dollars(totalTax)}, net ${dollars(totalNet)}, ` +
               `GST-inclusive ${dollars(totalGross)}. A decrease with GST over $75 cannot be claimed until ` +
               `the note is held: the supplier must hold the note when it lodges the BAS (GST Act ` +
@@ -690,6 +717,8 @@ export async function prepareSingleSupplyBas(
   return {
     ...bas,
     asAt,
+    lodgement,
+    heldOn,
     prepayments,
     agedUnbilled,
     errorCorrections,

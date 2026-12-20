@@ -1,0 +1,3 @@
+     × SS-PLAT-424 review R4: a pair covered by a completed reconciliation cannot be undone 31ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 13 passed (14)

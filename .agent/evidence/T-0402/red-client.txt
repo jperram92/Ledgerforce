@@ -1,0 +1,72 @@
+
+ RUN  v4.1.12 <worktree>
+
+ ❯ |unit| packages/connectors/stripe/src/payout-list.contract.test.ts (4 tests | 4 failed) 19ms
+     × SS-PLAT-406 lists paid payouts arriving on or after the window start over every page, in order 4ms
+     × SS-PLAT-406 a list that still has more after 10 pages is refused, never swept partially 3ms
+     × SS-PLAT-406 a malformed payout in the list is refused; a bad status or start is refused before any request 1ms
+     × SS-PLAT-407 returns the payout_failure transaction with its created time and source 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/connectors/stripe/src/payout-list.contract.test.ts > SS-PLAT-406: List Payouts is paged, bounded and read-only [T-0402] > SS-PLAT-406 lists paid payouts arriving on or after the window start over every page, in order
+TypeError: client.listPayouts is not a function
+ ❯ packages/connectors/stripe/src/payout-list.contract.test.ts:32:31
+     30| describe('SS-PLAT-406: List Payouts is paged, bounded and read-only [T…
+     31|   it('SS-PLAT-406 lists paid payouts arriving on or after the window s…
+     32|     const paid = await client.listPayouts({ status: 'paid', arrivalFro…
+       |                               ^
+     33|     expect(paid.map((p) => p['id'])).toEqual([
+     34|       'po_1T0402WebhookPaid1',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |unit| packages/connectors/stripe/src/payout-list.contract.test.ts > SS-PLAT-406: List Payouts is paged, bounded and read-only [T-0402] > SS-PLAT-406 a list that still has more after 10 pages is refused, never swept partially
+AssertionError: expected undefined to be 10 // Object.is equality
+
+- Expected:
+10
+
++ Received:
+undefined
+
+ ❯ packages/connectors/stripe/src/payout-list.contract.test.ts:48:35
+     46|
+     47|   it(`SS-PLAT-406 a list that still has more after ${String(10)} pages…
+     48|     expect(MAX_PAYOUT_LIST_PAGES).toBe(10);
+       |                                   ^
+     49|     const before = stub.received.length;
+     50|     const err = await client
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |unit| packages/connectors/stripe/src/payout-list.contract.test.ts > SS-PLAT-406: List Payouts is paged, bounded and read-only [T-0402] > SS-PLAT-406 a malformed payout in the list is refused; a bad status or start is refused before any request
+TypeError: client.listPayouts is not a function
+ ❯ packages/connectors/stripe/src/payout-list.contract.test.ts:62:25
+     60|
+     61|   it('SS-PLAT-406 a malformed payout in the list is refused; a bad sta…
+     62|     await expect(client.listPayouts({ status: 'failed', arrivalFrom: N…
+       |                         ^
+     63|       { code: 'malformed_response' },
+     64|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |unit| packages/connectors/stripe/src/payout-list.contract.test.ts > SS-PLAT-407: the failure balance transaction is retrieved read-only [T-0402] > SS-PLAT-407 returns the payout_failure transaction with its created time and source
+TypeError: client.retrieveBalanceTransaction is not a function
+ ❯ packages/connectors/stripe/src/payout-list.contract.test.ts:79:28
+     77| describe('SS-PLAT-407: the failure balance transaction is retrieved re…
+     78|   it('SS-PLAT-407 returns the payout_failure transaction with its crea…
+     79|     const t = await client.retrieveBalanceTransaction('txn_1T0402Gp061…
+       |                            ^
+     80|     expect(t).toEqual({
+     81|       id: 'txn_1T0402Gp061Failure',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  18:15:21
+   Duration  1.05s (transform 600ms, setup 0ms, import 843ms, tests 19ms, environment 0ms)
+

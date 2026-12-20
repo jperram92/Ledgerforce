@@ -11,7 +11,7 @@ import type { PostingOutbox } from '@ledgerforce/ledger';
 import { sql, type Transaction } from 'kysely';
 import { fromKysely, type PgBoss } from 'pg-boss';
 import type { DeliveryJob } from './deliver.ts';
-import { OUTBOX_QUEUE } from './queue.ts';
+import { deliveryRoute } from './queue.ts';
 
 export interface OutboxMessage {
   companyId: string | null;
@@ -48,9 +48,13 @@ export async function enqueue(
   if (delay !== undefined && (!Number.isInteger(delay) || delay < 1 || delay > 86_400)) {
     throw new Error('outbox: deliverAfterSeconds is a whole number of seconds from 1 to 86400');
   }
-  const jobId = await boss.send(OUTBOX_QUEUE, data, {
+  // Renders go to their own queue, grouped by tenant (T-0390, DL-1572); everything else to
+  // outbox.deliver.
+  const route = deliveryRoute(msg.topic, event.tenant_id);
+  const jobId = await boss.send(route.queue, data, {
     id: event.id,
     db: fromKysely(trx),
+    ...(route.group ? { group: route.group } : {}),
     ...(delay === undefined ? {} : { startAfter: delay }),
   });
   if (jobId !== event.id) {

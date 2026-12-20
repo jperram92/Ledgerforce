@@ -1,0 +1,73 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a799bc21f42019974
+
+ ❯ |unit| packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts (4 tests | 4 failed) 19ms
+     × builds the deep link from the public origin, company and invoice 4ms
+     × SS-PLAT-417 a posted invoice is written with LF_PDF_Link__c; a draft gets none 1ms
+     × adds nothing without a public URL or without the event company, and keeps an explicit link 0ms
+     × the handler refuses a public URL that is not an https origin 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts > SS-PLAT-417 write-back PDF link [T-0391] > builds the deep link from the public origin, company and invoice
+TypeError: invoicePdfLink is not a function
+ ❯ packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts:58:12
+     56| describe('SS-PLAT-417 write-back PDF link [T-0391]', () => {
+     57|   it('builds the deep link from the public origin, company and invoice…
+     58|     expect(invoicePdfLink(PUBLIC, COMPANY, POSTED)).toBe(
+       |            ^
+     59|       `${PUBLIC}/ar/invoices/${POSTED}/pdf?company_id=${COMPANY}`,
+     60|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |unit| packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts > SS-PLAT-417 write-back PDF link [T-0391] > SS-PLAT-417 a posted invoice is written with LF_PDF_Link__c; a draft gets none
+TypeError: writeBackRecords is not a function
+ ❯ packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts:68:21
+     66|
+     67|   it('SS-PLAT-417 a posted invoice is written with LF_PDF_Link__c; a d…
+     68|     const records = writeBackRecords(event([invoice(POSTED, 'posted'),…
+       |                     ^
+     69|       publicUrl: PUBLIC,
+     70|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |unit| packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts > SS-PLAT-417 write-back PDF link [T-0391] > adds nothing without a public URL or without the event company, and keeps an explicit link
+TypeError: writeBackRecords is not a function
+ ❯ packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts:87:19
+     85|   it('adds nothing without a public URL or without the event company, …
+     86|     const fields = (rs: ReturnType<typeof writeBackRecords>) => rs.map…
+     87|     expect(fields(writeBackRecords(event([invoice(POSTED, 'paid')]), {…
+       |                   ^
+     88|       'LF_PDF_Link__c',
+     89|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |unit| packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts > SS-PLAT-417 write-back PDF link [T-0391] > the handler refuses a public URL that is not an https origin
+AssertionError: http://ledgerforce.example: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts:111:82
+    109|     const deps = { kms: {}, tokenHttp: {}, http: {} } as unknown as Wr…
+    110|     for (const bad of ['http://ledgerforce.example', 'https://x.exampl…
+    111|       expect(() => salesforceWriteBackHandler({ ...deps, publicUrl: ba…
+       |                                                                                  ^
+    112|         /publicUrl/,
+    113|       );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  18:13:37
+   Duration  552ms (transform 206ms, setup 0ms, import 355ms, tests 19ms, environment 0ms)
+
+exit 1

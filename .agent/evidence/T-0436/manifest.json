@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0436",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-421",
+      "file": ".agent/evidence/T-0436/20261220-045954-tests-db.json",
+      "test": "2 test(s): packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-421: the return line of a failed payout matches its GP-061 entry [T-0436] › SS-PLAT-421 SS-PLAT-423 a matching run pairs deposit → GP-027 and return → GP-061, suggests E’s failure for the reference-less return, and offers C nothing after its failure | packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-421: the return line of a failed payout matches its GP-061 entry [T-0436] › SS-PLAT-421 a reference-less return line gets the failure as a stored amount suggestion; accepting it matches the GP-061 entry",
+      "commit": "d3899c1ce572-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:59:54.799Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-423",
+      "file": ".agent/evidence/T-0436/20261220-045954-tests-db.json",
+      "test": "2 test(s): packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-421: the return line of a failed payout matches its GP-061 entry [T-0436] › SS-PLAT-421 SS-PLAT-423 a matching run pairs deposit → GP-027 and return → GP-061, suggests E’s failure for the reference-less return, and offers C nothing after its failure | packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-423: a payout that failed is no candidate for a deposit dated on or after the failure [T-0436] › SS-PLAT-423 a suggestion stored before the payout failed cannot be accepted and the next run dismisses it",
+      "commit": "d3899c1ce572-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:59:54.799Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-422",
+      "file": ".agent/evidence/T-0436/20261220-045954-tests-db.json",
+      "test": "5 test(s): packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-422: a failed payout that never reached the bank is reconciled as a pair [T-0436] › SS-PLAT-422 before pairing, both of B’s bank lines are outstanding book items | packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-422: a failed payout that never reached the bank is reconciled as a pair [T-0436] › SS-PLAT-422 pairing records the offset, posts nothing, and is idempotent | packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-422: a failed payout that never reached the bank is reconciled as a pair [T-0436] › SS-PLAT-422 the paired entries leave the outstanding items once both are dated on or before the as-of date | packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-422: a failed payout that never reached the bank is reconciled as a pair [T-0436] › SS-PLAT-422 a paired entry can no longer be matched to a statement line | packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-422: a failed payout that never reached the bank is reconciled as a pair [T-0436] › SS-PLAT-422 refusals: a matched pair, a payout that did not fail, an unknown payout, another bank account",
+      "commit": "d3899c1ce572-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:59:54.799Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-424",
+      "file": ".agent/evidence/T-0436/20261220-045954-tests-db.json",
+      "test": "2 test(s): packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-424: the database guards a book offset [T-0436] › SS-PLAT-424 lf_app cannot record a pair that is not one failed payout’s GP-027 and GP-061, or whose entries are matched | packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-424: the database guards a book offset [T-0436] › SS-PLAT-424 lf_app cannot delete an offset or change anything but the undo columns",
+      "commit": "d3899c1ce572-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:59:54.799Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC08-04",
+      "file": ".agent/evidence/T-0436/20261220-045959-tests-unit.json",
+      "test": "5 test(s): packages/modules/bank/src/matcher.test.ts › SS-UC08-04: Rule match is suggested, not applied › SS-UC08-04 a \"description contains STRIPE → Stripe clearing\" rule creates a suggestion and nothing is auto-confirmed | packages/modules/bank/src/matcher.test.ts › SS-UC08-04: Rule match is suggested, not applied › a rule never turns into an automatic match, even when it is the only possible outcome | packages/modules/bank/src/matcher.test.ts › SS-UC08-04: Rule match is suggested, not applied › only the first matching rule by priority suggests; direction and amount bounds apply | packages/modules/bank/src/matcher.test.ts › SS-UC08-04: Rule match is suggested, not applied › \"any\" rules need one condition; \"all\" rules need every condition; equals is whole-field | packages/modules/bank/src/matcher.test.ts › SS-UC08-04: Rule match is suggested, not applied › refuses malformed rule definitions",
+      "commit": "d3899c1ce572-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:59:59.693Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC08-03",
+      "file": ".agent/evidence/T-0436/20261220-045959-tests-unit.json",
+      "test": "5 test(s): packages/modules/bank/src/matcher.test.ts › exact matching (SS-UC08-03, pure half) › amount + reference on a unique pair auto-matches; rules are not consulted for that line | packages/modules/bank/src/matcher.test.ts › exact matching (SS-UC08-03, pure half) › a different amount, a missing reference, the wrong direction or a far date never auto-matches | packages/modules/bank/src/matcher.test.ts › exact matching (SS-UC08-03, pure half) › two exact candidates for one line (or two lines for one candidate) become suggestions | packages/modules/bank/src/matcher.test.ts › exact matching (SS-UC08-03, pure half) › supplier payments match money out against the batch reference found in the description | packages/modules/bank/src/matcher.test.ts › exact matching (SS-UC08-03, pure half) › a reference is found as a whole token, case- and punctuation-insensitive",
+      "commit": "d3899c1ce572-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:59:59.693Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-396",
+      "file": ".agent/evidence/T-0436/20261220-045959-tests-unit.json",
+      "test": "5 test(s): packages/modules/bank/src/matcher.test.ts › SS-PLAT-396: a reference-less Stripe payout line gets same-amount payout suggestions [T-0403] › SS-PLAT-396 one payout of the same amount inside the window is suggested (basis amount), never auto-matched | packages/modules/bank/src/matcher.test.ts › SS-PLAT-396: a reference-less Stripe payout line gets same-amount payout suggestions [T-0403] › SS-PLAT-396 two payouts of the same amount are both suggested; a rule suggestion still follows | packages/modules/bank/src/matcher.test.ts › SS-PLAT-396: a reference-less Stripe payout line gets same-amount payout suggestions [T-0403] › another amount, money out, a date beyond the window or a receipt of the same amount is not suggested | packages/modules/bank/src/matcher.test.ts › SS-PLAT-396: a reference-less Stripe payout line gets same-amount payout suggestions [T-0403] › a line with an exact candidate gets only that, and a payout auto-matched in the run is not proposed elsewhere | packages/modules/bank/src/matcher.test.ts › SS-PLAT-396: a reference-less Stripe payout line gets same-amount payout suggestions [T-0403] › an amount suggestion never becomes an automatic match",
+      "commit": "d3899c1ce572-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:59:59.693Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-421",
+      "file": ".agent/evidence/T-0436/20261220-045959-tests-unit.json",
+      "test": "5 test(s): packages/modules/bank/src/matcher.test.ts › SS-PLAT-421/423: a failed Stripe payout at the bank — the return line and later deposits [T-0436] › SS-PLAT-421 the return line (money out, same references) matches the GP-061 entry exactly; the deposit before the failure matches GP-027 | packages/modules/bank/src/matcher.test.ts › SS-PLAT-421/423: a failed Stripe payout at the bank — the return line and later deposits [T-0436] › SS-PLAT-421 a reference-less return line of the same amount gets the failure as an amount suggestion | packages/modules/bank/src/matcher.test.ts › SS-PLAT-421/423: a failed Stripe payout at the bank — the return line and later deposits [T-0436] › SS-PLAT-423 a deposit dated on or after the failure is offered the failed payout neither exactly nor by amount | packages/modules/bank/src/matcher.test.ts › SS-PLAT-421/423: a failed Stripe payout at the bank — the return line and later deposits [T-0436] › SS-PLAT-423 a deposit dated before the failure is still offered it (exact, and by amount without a reference) | packages/modules/bank/src/matcher.test.ts › SS-PLAT-421/423: a failed Stripe payout at the bank — the return line and later deposits [T-0436] › SS-PLAT-423 a failed payout never pairs with a line dated on or after its failure",
+      "commit": "d3899c1ce572-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:59:59.693Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-423",
+      "file": ".agent/evidence/T-0436/20261220-045959-tests-unit.json",
+      "test": "3 test(s): packages/modules/bank/src/matcher.test.ts › SS-PLAT-421/423: a failed Stripe payout at the bank — the return line and later deposits [T-0436] › SS-PLAT-423 a deposit dated on or after the failure is offered the failed payout neither exactly nor by amount | packages/modules/bank/src/matcher.test.ts › SS-PLAT-421/423: a failed Stripe payout at the bank — the return line and later deposits [T-0436] › SS-PLAT-423 a deposit dated before the failure is still offered it (exact, and by amount without a reference) | packages/modules/bank/src/matcher.test.ts › SS-PLAT-421/423: a failed Stripe payout at the bank — the return line and later deposits [T-0436] › SS-PLAT-423 a failed payout never pairs with a line dated on or after its failure",
+      "commit": "d3899c1ce572-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-20T04:59:59.693Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-421",
+      "file": ".agent/evidence/T-0436/20261220-182906-tests-db.json",
+      "test": "2 test(s): packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-421: the return line of a failed payout matches its GP-061 entry [T-0436] › SS-PLAT-421 SS-PLAT-423 a matching run pairs deposit → GP-027 and return → GP-061, suggests E’s failure for the reference-less return, and offers C nothing after its failure | packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-421: the return line of a failed payout matches its GP-061 entry [T-0436] › SS-PLAT-421 a reference-less return line gets the failure as a stored amount suggestion; accepting it matches the GP-061 entry",
+      "commit": "54c9d392615c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-20T18:29:06.333Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-423",
+      "file": ".agent/evidence/T-0436/20261220-182906-tests-db.json",
+      "test": "2 test(s): packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-421: the return line of a failed payout matches its GP-061 entry [T-0436] › SS-PLAT-421 SS-PLAT-423 a matching run pairs deposit → GP-027 and return → GP-061, suggests E’s failure for the reference-less return, and offers C nothing after its failure | packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-423: a payout that failed is no candidate for a deposit dated on or after the failure [T-0436] › SS-PLAT-423 a suggestion stored before the payout failed cannot be accepted and the next run dismisses it",
+      "commit": "54c9d392615c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-20T18:29:06.333Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-422",
+      "file": ".agent/evidence/T-0436/20261220-182906-tests-db.json",
+      "test": "5 test(s): packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-422: a failed payout that never reached the bank is reconciled as a pair [T-0436] › SS-PLAT-422 before pairing, both of B’s bank lines are outstanding book items | packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-422: a failed payout that never reached the bank is reconciled as a pair [T-0436] › SS-PLAT-422 pairing records the offset, posts nothing, and is idempotent | packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-422: a failed payout that never reached the bank is reconciled as a pair [T-0436] › SS-PLAT-422 the paired entries leave the outstanding items once both are dated on or before the as-of date | packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-422: a failed payout that never reached the bank is reconciled as a pair [T-0436] › SS-PLAT-422 a paired entry can no longer be matched to a statement line | packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-422: a failed payout that never reached the bank is reconciled as a pair [T-0436] › SS-PLAT-422 refusals: a matched pair, a payout that did not fail, an unknown payout, another bank account",
+      "commit": "54c9d392615c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-20T18:29:06.333Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-424",
+      "file": ".agent/evidence/T-0436/20261220-182906-tests-db.json",
+      "test": "6 test(s): packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-424: the database guards a book offset [T-0436] › SS-PLAT-424 lf_app cannot record a pair that is not one failed payout’s GP-027 and GP-061, or whose entries are matched | packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-424: the database guards a book offset [T-0436] › SS-PLAT-424 lf_app cannot delete an offset or change anything but the undo columns | packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-424: an offset is undone once, never brought back, and not under a completed reconciliation or a hard-locked period [T-0436 review M1, L1] › SS-PLAT-424 review R3: an undone pair cannot be reactivated after one of its entries was matched to a line | packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-424: an offset is undone once, never brought back, and not under a completed reconciliation or a hard-locked period [T-0436 review M1, L1] › SS-PLAT-424 an undo needs unmatched_by, and an active pair keeps its other columns | packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-424: an offset is undone once, never brought back, and not under a completed reconciliation or a hard-locked period [T-0436 review M1, L1] › SS-PLAT-424 review R4: a pair covered by a completed reconciliation cannot be undone | packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts › SS-PLAT-424: an offset is undone once, never brought back, and not under a completed reconciliation or a hard-locked period [T-0436 review M1, L1] › SS-PLAT-424 a pair whose later entry is in a hard-locked period cannot be undone",
+      "commit": "54c9d392615c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-20T18:29:06.333Z",
+      "result": "passed"
+    }
+  ]
+}

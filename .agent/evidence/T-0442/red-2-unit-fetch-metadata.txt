@@ -1,0 +1,25 @@
+
+ RUN  v4.1.12 <repo>
+
+ ❯ |api-unit| apps/api/src/security/fetch-metadata.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-unit| apps/api/src/security/fetch-metadata.test.ts [ apps/api/src/security/fetch-metadata.test.ts ]
+Error: Cannot find module './fetch-metadata.js' imported from <repo>/apps/api/src/security/fetch-metadata.test.ts
+ ❯ apps/api/src/security/fetch-metadata.test.ts:10:1
+      8|  */
+      9| import { describe, expect, it } from 'vitest';
+     10| import { isSameOriginOrUserNavigation } from './fetch-metadata.ts';
+       | ^
+     11|
+     12| const click = {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  04:48:21
+   Duration  172ms (transform 13ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

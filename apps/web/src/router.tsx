@@ -57,6 +57,7 @@ import { BankDetailsPage } from './purchases/BankDetailsPage.tsx';
 import { PaymentBatchPage } from './purchases/PaymentBatchPage.tsx';
 import { PaymentBatchesPage } from './purchases/PaymentBatchesPage.tsx';
 import { AgedPage } from './reports/AgedPage.tsx';
+import { BasPreparationPage } from './reports/BasPreparationPage.tsx';
 import { BalanceSheetPage } from './reports/BalanceSheetPage.tsx';
 import { GlDetailPage } from './reports/GlDetailPage.tsx';
 import { dayParam, glDetailSearch, rangeSearch } from './reports/logic.ts';
@@ -571,6 +572,15 @@ const agedPayablesRoute = createRoute({
   },
 });
 
+const basPreparationRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: 'reports/bas',
+  validateSearch: rangeSearch,
+  component: function BasPreparationRoute() {
+    return <BasPreparationPage search={basPreparationRoute.useSearch()} />;
+  },
+});
+
 const routeTree = rootRoute.addChildren([
   signInRoute,
   shellRoute.addChildren([
@@ -619,6 +629,7 @@ const routeTree = rootRoute.addChildren([
     glDetailRoute,
     agedReceivablesRoute,
     agedPayablesRoute,
+    basPreparationRoute,
     newJournalRoute,
     journalRoute,
     editJournalRoute,

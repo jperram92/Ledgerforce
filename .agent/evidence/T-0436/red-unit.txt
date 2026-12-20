@@ -1,0 +1,147 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ad069f9b86034452d
+
+ ❯ |unit| packages/modules/bank/src/matcher.test.ts (20 tests | 3 failed) 174ms
+     × SS-PLAT-421 a reference-less return line of the same amount gets the failure as an amount suggestion 13ms
+     × SS-PLAT-423 a deposit dated on or after the failure is offered the failed payout neither exactly nor by amount 1ms
+     × SS-PLAT-423 a failed payout never pairs with a line dated on or after its failure 4ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/bank/src/matcher.test.ts > SS-PLAT-421/423: a failed Stripe payout at the bank — the return line and later deposits [T-0436] > SS-PLAT-421 a reference-less return line of the same amount gets the failure as an amount suggestion
+AssertionError: expected [] to deeply equal [ { lineId: 'R', …(3) } ]
+
+- Expected
++ Received
+
+- [
+-   {
+-     "basis": "amount",
+-     "candidate": {
+-       "amount": "-1351.32",
+-       "date": "2026-11-20",
+-       "entryId": "EF9",
+-       "id": "F9",
+-       "kind": "stripe_payout_failure",
+-       "references": [
+-         "po_1T0436Failed0001",
+-         "HARBOUR STRIPE",
+-       ],
+-     },
+-     "kind": "candidate",
+-     "lineId": "R",
+-   },
+- ]
++ []
+
+ ❯ packages/modules/bank/src/matcher.test.ts:377:61
+    375|       postedOn: '2026-11-22',
+    376|     });
+    377|     expect(planMatches([ret], [failure()], []).suggestions).toEqual([
+       |                                                             ^
+    378|       { lineId: 'R', kind: 'candidate', candidate: failure(), basis: '…
+    379|     ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |unit| packages/modules/bank/src/matcher.test.ts > SS-PLAT-421/423: a failed Stripe payout at the bank — the return line and later deposits [T-0436] > SS-PLAT-423 a deposit dated on or after the failure is offered the failed payout neither exactly nor by amount
+AssertionError: expected { auto: [ { …(2) } ], suggestions: [] } to deeply equal { auto: [], suggestions: [] }
+
+- Expected
++ Received
+
+  {
+-   "auto": [],
++   "auto": [
++     {
++       "candidate": {
++         "amount": "1351.32",
++         "date": "2026-11-17",
++         "entryId": "EP9",
++         "failedOn": "2026-11-20",
++         "id": "P9",
++         "kind": "stripe_payout",
++         "references": [
++           "po_1T0436Failed0001",
++           "HARBOUR STRIPE",
++         ],
++       },
++       "lineId": "D2026-11-20",
++     },
++   ],
+    "suggestions": [],
+  }
+
+ ❯ packages/modules/bank/src/matcher.test.ts:386:22
+    384|       for (const ref of ['HARBOUR STRIPE', null]) {
+    385|         const plan = planMatches([deposit(day, ref)], [failedPayout()]…
+    386|         expect(plan).toEqual({ auto: [], suggestions: [] });
+       |                      ^
+    387|       }
+    388|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |unit| packages/modules/bank/src/matcher.test.ts > SS-PLAT-421/423: a failed Stripe payout at the bank — the return line and later deposits [T-0436] > SS-PLAT-423 a failed payout never pairs with a line dated on or after its failure
+Error: Property failed after 1 tests
+{ seed: 1409988586, path: "0", endOnFailure: true }
+Counterexample: [0,false]
+Shrunk 0 time(s)
+
+Hint: Enable verbose mode in order to have the list of all failing values encountered during the run
+ ❯ buildError node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2469:16
+ ❯ throwIfFailed node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2476:8
+ ❯ reportRunDetails node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2492:14
+ ❯ Module.assert node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2662:7
+ ❯ packages/modules/bank/src/matcher.test.ts:401:8
+    399|
+    400|   it('SS-PLAT-423 a failed payout never pairs with a line dated on or …
+    401|     fc.assert(
+       |        ^
+    402|       fc.property(fc.integer({ min: 0, max: 14 }), fc.boolean(), (afte…
+    403|         const day = `2026-11-${String(20 + after).padStart(2, '0')}`;
+
+Caused by: AssertionError: expected [ { lineId: 'D2026-11-20', …(3) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "basis": "amount",
++     "candidate": {
++       "amount": "1351.32",
++       "date": "2026-11-17",
++       "entryId": "EP9",
++       "failedOn": "2026-11-20",
++       "id": "P9",
++       "kind": "stripe_payout",
++       "references": [
++         "po_1T0436Failed0001",
++         "HARBOUR STRIPE",
++       ],
++     },
++     "kind": "candidate",
++     "lineId": "D2026-11-20",
++   },
++ ]
+
+ ❯ packages/modules/bank/src/matcher.test.ts:411:34
+ ❯ Property.predicate node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:1355:99
+ ❯ Property.run node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:1324:24
+ ❯ propertyExecution node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2549:23
+ ❯ run node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2639:91
+ ❯ runIt node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2542:15
+ ❯ check node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2655:14
+ ❯ Module.assert node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2660:14
+ ❯ packages/modules/bank/src/matcher.test.ts:401:8
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 17 passed (20)
+   Start at  04:52:38
+   Duration  596ms (transform 195ms, setup 0ms, import 237ms, tests 174ms, environment 0ms)
+

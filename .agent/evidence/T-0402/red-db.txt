@@ -1,0 +1,267 @@
+
+ RUN  v4.1.12 <worktree>
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:46577
+ ❯ |db| packages/connectors/stripe/src/stripe-payout-sweep.contract.db.test.ts (0 test)
+ ❯ |db| packages/ledger/src/golden/golden-engine.db.test.ts (2 tests | 2 failed) 1446ms
+     × the tables that cannot be replayed yet are exactly the pinned PENDING list 9ms
+     × preview() reproduces every other Approved table line for line 440ms
+ ❯ |db| packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts (8 tests | 8 failed) 1395ms
+     × SS-PLAT-407 a failure balance transaction that is not a clean payout_failure is refused and posts nothing 67ms
+     × SS-PLAT-407 the signed payout.failed posts exactly GP-061 dated the failure (UTC), records it once and leaves GP-027 posted 2ms
+     × SS-PLAT-407 a redelivery and a later event of the failed payout post nothing and call Stripe no more 3ms
+     × failed payouts that must not post are ignored without an API call: manual, reconciliation pending while unposted, no failure transaction, canceled 1ms
+     × SS-PLAT-408 payout.failed for an unposted payout posts GP-027 and then GP-061 in one go; the bank nets to 0.00 1ms
+     × SS-PLAT-408 the later payout that re-pays the returned funds brings Stripe clearing back to where GP-027 alone would leave it 22ms
+     × SS-PLAT-409 RLS is ENABLED and FORCED; lf_app may only SELECT and INSERT 3ms
+     × SS-PLAT-409 the guard refuses an entry that is not its own posted failure entry, a wrong date or amount, and an unknown payout 8ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/connectors/stripe/src/stripe-payout-sweep.contract.db.test.ts [ packages/connectors/stripe/src/stripe-payout-sweep.contract.db.test.ts ]
+Error: Cannot find module './payout-sweep.ts' imported from <worktree>/packages/connectors/stripe/src/stripe-payout-sweep.contract.db.test.ts
+ ❯ packages/connectors/stripe/src/stripe-payout-sweep.contract.db.test.ts:16:1
+     14| import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+     15| import { StripeClient } from './client.ts';
+     16| import { PAYOUT_SWEEP_DAYS, sweepStripePayouts, type PayoutSweepConfig…
+       | ^
+     17| import {
+     18|   loadCassette,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/11]⎯
+
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts > SS-PLAT-407: a payout that fails after paid posts GP-061 once [T-0402] > SS-PLAT-407 a failure balance transaction that is not a clean payout_failure is refused and posts nothing
+AssertionError: promise resolved "{ kind: 'ignored', …(2) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "eventId": "evt_1T0402BadFail001",
++   "kind": "ignored",
++   "reason": "unhandled_event_type",
+  }
+
+ ❯ packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts:217:6
+    215|         ),
+    216|       ),
+    217|     ).rejects.toMatchObject({ name: 'StripePayoutError', code: 'INVALI…
+       |      ^
+    218|     expect(await f.countEntries()).toBe(entries);
+    219|     expect(await failureRows()).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/11]⎯
+
+ FAIL  |db| packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts > SS-PLAT-407: a payout that fails after paid posts GP-061 once [T-0402] > SS-PLAT-407 the signed payout.failed posts exactly GP-061 dated the failure (UTC), records it once and leaves GP-027 posted
+AssertionError: expected { kind: 'ignored', …(2) } to match object { kind: 'payout_failure_posted', …(5) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "entryId": "01a27aec-53cf-7004-8714-b4d934dc610f",
+    "eventId": "evt_1T0402Gp061Fail1",
+-   "failedOn": "2026-11-20",
+-   "kind": "payout_failure_posted",
+-   "payoutPostedNow": false,
+-   "stripePayoutId": "po_1T0402Gp061Payout1",
++   "kind": "ignored",
+  }
+
+ ❯ packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts:224:17
+    222|   it('SS-PLAT-407 the signed payout.failed posts exactly GP-061 dated …
+    223|     const out = await deliver(event('evt_1T0402Gp061Fail1', 'payout.fa…
+    224|     expect(out).toMatchObject({
+       |                 ^
+    225|       kind: 'payout_failure_posted',
+    226|       eventId: 'evt_1T0402Gp061Fail1',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/11]⎯
+
+ FAIL  |db| packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts > SS-PLAT-407: a payout that fails after paid posts GP-061 once [T-0402] > SS-PLAT-407 a redelivery and a later event of the failed payout post nothing and call Stripe no more
+AssertionError: expected { kind: 'ignored', …(2) } to match object { …(5) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "entryId": "01a27aec-53cf-7004-8714-b4d934dc610f",
+    "eventId": "evt_1T0402Gp061Fail1",
+-   "failureEntryId": "",
+-   "kind": "payout_failure_duplicate",
+-   "stripePayoutId": "po_1T0402Gp061Payout1",
++   "kind": "ignored",
+  }
+
+ ❯ packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts:276:56
+    274|       ['evt_1T0402Gp061Recon', 'payout.reconciliation_completed'],
+    275|     ] as const) {
+    276|       expect(await deliver(event(id, type, failed()))).toMatchObject({
+       |                                                        ^
+    277|         kind: 'payout_failure_duplicate',
+    278|         eventId: id,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/11]⎯
+
+ FAIL  |db| packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts > SS-PLAT-407: a payout that fails after paid posts GP-061 once [T-0402] > failed payouts that must not post are ignored without an API call: manual, reconciliation pending while unposted, no failure transaction, canceled
+AssertionError: evt_1T0402FailMan01: expected { kind: 'ignored', …(2) } to deeply equal { kind: 'ignored', …(2) }
+
+- Expected
++ Received
+
+  {
+    "eventId": "evt_1T0402FailMan01",
+    "kind": "ignored",
+-   "reason": "manual_payout",
++   "reason": "unhandled_event_type",
+  }
+
+ ❯ packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts:307:66
+    305|     ];
+    306|     for (const [id, obj, reason] of cases) {
+    307|       expect(await deliver(event(id, 'payout.failed', obj)), id).toEqu…
+       |                                                                  ^
+    308|         kind: 'ignored',
+    309|         eventId: id,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/11]⎯
+
+ FAIL  |db| packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts > SS-PLAT-408: a payout that failed before it was posted still expenses its fees [T-0402] > SS-PLAT-408 payout.failed for an unposted payout posts GP-027 and then GP-061 in one go; the bank nets to 0.00
+AssertionError: expected { kind: 'ignored', …(2) } to match object { kind: 'payout_failure_posted', …(3) }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "failedOn": "2026-11-06",
+-   "kind": "payout_failure_posted",
+-   "payoutPostedNow": true,
+-   "stripePayoutId": "po_1T0402FailNotPost1",
++   "kind": "ignored",
+  }
+
+ ❯ packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts:332:17
+    330|       ),
+    331|     );
+    332|     expect(out).toMatchObject({
+       |                 ^
+    333|       kind: 'payout_failure_posted',
+    334|       stripePayoutId: NOT_POSTED,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/11]⎯
+
+ FAIL  |db| packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts > SS-PLAT-408: a payout that failed before it was posted still expenses its fees [T-0402] > SS-PLAT-408 the later payout that re-pays the returned funds brings Stripe clearing back to where GP-027 alone would leave it
+error: invalid input syntax for type uuid: ""
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts:124:9
+    122|     async (trx) =>
+    123|       (
+    124|         await sql<{ n: string }>`
+       |         ^
+    125|           SELECT coalesce(sum(l.debit - l.credit), 0)::numeric(19,2)::…
+    126|             FROM app.journal_line l JOIN app.account a ON a.id = l.acc…
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts:124:9
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts:373:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/11]⎯
+
+ FAIL  |db| packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts > SS-PLAT-409: app.stripe_payout_failure is guarded, insert-only and tenant-isolated [T-0402] > SS-PLAT-409 RLS is ENABLED and FORCED; lf_app may only SELECT and INSERT
+error: relation "app.stripe_payout_failure" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts:381:15
+    379| describe('SS-PLAT-409: app.stripe_payout_failure is guarded, insert-on…
+    380|   it('SS-PLAT-409 RLS is ENABLED and FORCED; lf_app may only SELECT an…
+    381|     const t = await f.admin.query<{ rls: boolean; force: boolean }>(
+       |               ^
+    382|       `SELECT relrowsecurity AS rls, relforcerowsecurity AS force FROM…
+    383|         WHERE oid = 'app.stripe_payout_failure'::regclass`,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/11]⎯
+
+ FAIL  |db| packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts > SS-PLAT-409: app.stripe_payout_failure is guarded, insert-only and tenant-isolated [T-0402] > SS-PLAT-409 the guard refuses an entry that is not its own posted failure entry, a wrong date or amount, and an unknown payout
+PostingError: source type "payments_stripe_payout_failure" is not in the period matrix
+ ❯ fail packages/ledger/src/posting-command.ts:158:9
+    156|
+    157| function fail(code: PostingErrorCode, message: string, line?: number):…
+    158|   throw new PostingError(code, line === undefined ? message : `line ${…
+       |         ^
+    159|     ...(line === undefined ? {} : { line }),
+    160|   });
+ ❯ checkCommand packages/ledger/src/posting-command.ts:340:5
+ ❯ post packages/ledger/src/posting-engine.ts:733:19
+ ❯ packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts:409:7
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts:408:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/11]⎯
+
+ FAIL  |db| packages/ledger/src/golden/golden-engine.db.test.ts > SS-PLAT-12: Every Approved golden posting is reproduced exactly — engine replay > the tables that cannot be replayed yet are exactly the pinned PENDING list
+AssertionError: expected [ 'GP-061' ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "GP-061",
++ ]
+
+ ❯ packages/ledger/src/golden/golden-engine.db.test.ts:177:40
+    175|       if (why) actual[`${t.entryId}${t.label}`] = why;
+    176|     }
+    177|     expect(Object.keys(actual).sort()).toEqual(Object.keys(PENDING).so…
+       |                                        ^
+    178|     for (const [k, why] of Object.entries(actual)) expect(why, k).toBe…
+    179|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/11]⎯
+
+ FAIL  |db| packages/ledger/src/golden/golden-engine.db.test.ts > SS-PLAT-12: Every Approved golden posting is reproduced exactly — engine replay > preview() reproduces every other Approved table line for line
+AssertionError: expected 64 to be 65 // Object.is equality
+
+- Expected
++ Received
+
+- 65
++ 64
+
+ ❯ packages/ledger/src/golden/golden-engine.db.test.ts:216:22
+    214|       replayed += 1;
+    215|     }
+    216|     expect(replayed).toBe(tables.length - Object.keys(PENDING).length);
+       |                      ^
+    217|   }, 120_000);
+    218| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/11]⎯
+
+
+ Test Files  3 failed (3)
+      Tests  10 failed (10)
+   Start at  18:17:13
+   Duration  4.32s (transform 1.75s, setup 0ms, import 2.44s, tests 2.84s, environment 0ms)
+

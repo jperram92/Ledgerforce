@@ -1,0 +1,5 @@
+mutation M3: the PDF route open to any tenant member (@AnyMember instead of ar.read)
+     × SS-PLAT-415 refuses without a session (401) and without ar.read (403) 27ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 200 to be 403 // Object.is equality
+      Tests  1 failed | 4 passed (5)

@@ -31,6 +31,22 @@ export interface OutboxWorkerOptions {
   /** Kysely as lf_app; every delivery runs in withTenant transactions. */
   db: Kysely<Database>;
   registry: HandlerRegistry;
+  /**
+   * The delivery queue to consume: `outbox.deliver` by default; `outbox.render` for renders
+   * (T-0390, DL-1572, DL-1582), with `OUTBOX_RENDER_WORK` (two at once, at most one per tenant in
+   * this process).
+   */
+  queue?: string;
+  /** pg-boss workers for this queue in this process (default 1). */
+  localConcurrency?: number;
+  /** At most this many jobs of one group (tenant) active across all workers (default: no limit). */
+  groupConcurrency?: number;
+  /**
+   * At most this many jobs of one group (tenant) active in this process, counted in memory before
+   * any handler runs; holds when workers fetch at the same moment (DL-1582). pg-boss refuses it
+   * together with `groupConcurrency`.
+   */
+  localGroupConcurrency?: number;
   /** Seconds between polls when the queue is empty (pg-boss default 2). */
   pollingIntervalSeconds?: number;
   /** Observability hook, called after a delivery's effects committed (before completion). */
@@ -77,15 +93,20 @@ export async function processDelivery(
   }
 }
 
-/** Start consuming the outbox queue; returns the pg-boss worker id (for `offWork`). */
+/** Start consuming an outbox delivery queue; returns the pg-boss worker id (for `offWork`). */
 export async function startOutboxWorker(opts: OutboxWorkerOptions): Promise<string> {
   const options = {
     batchSize: 1,
     pollingIntervalSeconds: opts.pollingIntervalSeconds ?? 2,
     perJobResults: true,
+    ...(opts.localConcurrency === undefined ? {} : { localConcurrency: opts.localConcurrency }),
+    ...(opts.groupConcurrency === undefined ? {} : { groupConcurrency: opts.groupConcurrency }),
+    ...(opts.localGroupConcurrency === undefined
+      ? {}
+      : { localGroupConcurrency: opts.localGroupConcurrency }),
   } as const;
   return opts.boss.work<DeliveryJob, JobResult[], typeof options>(
-    OUTBOX_QUEUE,
+    opts.queue ?? OUTBOX_QUEUE,
     options,
     async (jobs) => {
       const results: JobResult[] = [];

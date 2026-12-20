@@ -153,3 +153,37 @@ the BAS only, so no golden is superseded.
 - shows a reconciliation line between the GST control account and 1A.
 
 R5's flag stays. It is the list of decreases that R6 will move.
+
+## Amendment A2 (2026-12-15, T-0419 and T-0420): held as at lodgement; the BAS lodgement record and route
+
+Accepted by claude under the standing accounting delegation (DL-0263). Research: RQ-0247.
+Decisions: DL-1561 to DL-1564. The rules above and amendment A1 are not edited. This amendment
+supersedes only R5's phrase "as at preparation time" for a period whose lodgement is recorded
+(review finding m7 of T-0293).
+
+**R7.** `app.bas_lodgement` (migration 0109; 0108 is T-0402's) records one
+lodged BAS per company and period: period, lodgement day (after the period end, not later than
+today in the company's report time zone), optional reference, who recorded it and when. It is
+immutable, tenant-owned (RLS ENABLE + FORCE), `lf_app` SELECT and INSERT only, and not a ledger
+table. The tax module's `recordBasLodgement` replays a repeat with the same day and refuses
+ALREADY_LODGED (another day) and PERIOD_OVERLAPS_LODGEMENT (an overlapping different period).
+
+**R8.** For a period with a recorded lodgement, an adjustment note is held for that BAS only when it
+was recorded (`adjustment_note.created_at`, as a day in the company's report time zone) on or before
+the lodgement day. Its printed issue date (T-0414's window, unchanged) does not decide it, nor does
+the as-at date. `prepareSingleSupplyBas` returns `lodgement` and `heldOn`; the warning carries
+`lodgedOn` and names the lodgement. A period without a lodgement keeps the as-at test of DL-1526.
+
+**R9.** The preparation and the warnings are available where a BAS is prepared: the read-only route
+`GET /tax/bas/single-supply` (`tax.read`), `POST /tax/bas/lodgements` (`tax.bas.prepare`,
+Idempotency-Key, audited) and the Reports screen "BAS preparation", which shows each lodgement
+warning beside the labels with its totals and the listed decreases.
+
+Journals and goldens are unchanged. T-0427 applies R6 to the labels using R7's record.
+
+| Check | Where | Gate |
+|---|---|---|
+| Lodgement recorded once, replay, refusals, immutable, cross-tenant | `packages/modules/tax/src/bas-lodgement.db.test.ts`, `packages/db/src/rls.db.test.ts` | `pnpm test:db` |
+| A backdated note recorded after lodgement does not clear the lodged period | `packages/modules/ar/src/adjustment-notes-lodgement.db.test.ts` | `pnpm test:db` |
+| Route returns the warnings; permission, idempotency, tenant isolation | `apps/api/src/tax/bas.db.test.ts` | `pnpm test:db` |
+| Screen shows the warnings at 1440 and 390, axe clean | `tests/e2e/web/bas-preparation.spec.ts` | Playwright |

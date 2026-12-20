@@ -1,0 +1,5 @@
+mutation M2: drafts also get LF_PDF_Link__c
+     × SS-PLAT-417 a posted invoice is written with LF_PDF_Link__c; a draft gets none 46ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [ [ …(3) ], [ …(3) ] ] to deeply equal [ [ …(3) ], [ …(3) ] ]
+      Tests  1 failed | 3 passed (4)

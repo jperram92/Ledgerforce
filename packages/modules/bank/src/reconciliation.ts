@@ -10,6 +10,8 @@
  *     · outstanding book items — entries on the GL account dated from the reconciliation start
  *       (the bank account's first imported line) to as-of, not matched to a line dated on or
  *       before as-of. Entries before the start are the opening position (DL-0326), not items.
+ *     · entries reconciled against each other without a statement line (app.bank_book_offset,
+ *       T-0436) are not items once both are dated on or before as-of;
  *   adjusted statement balance = closing − unreconciled lines + outstanding book items; it ties
  *   when it equals the book balance (difference 0).
  * - completeReconciliation: store the report figures once the statement ties (app.bank_reconciliation).
@@ -245,6 +247,14 @@ async function build(
                          JOIN app.bank_statement_line sl ON sl.tenant_id = m.tenant_id AND sl.id = m.statement_line_id
                         WHERE m.tenant_id = e.tenant_id AND m.journal_entry_id = e.id
                           AND m.status = 'matched' AND sl.posted_on <= ${asOf}::date)
+       -- T-0436 (RQ-0251 Q3): two entries reconciled against each other (a failed payout's GP-027
+       -- and GP-061 that never reached the bank) are no item once both are dated by as-of.
+       AND NOT EXISTS (SELECT 1 FROM app.bank_book_offset o
+                         JOIN app.journal_entry d ON d.tenant_id = o.tenant_id AND d.id = o.debit_entry_id
+                         JOIN app.journal_entry c ON c.tenant_id = o.tenant_id AND c.id = o.credit_entry_id
+                        WHERE o.tenant_id = e.tenant_id AND o.bank_account_id = ${st.bank_account_id}
+                          AND o.status = 'matched' AND e.id IN (o.debit_entry_id, o.credit_entry_id)
+                          AND d.entry_date <= ${asOf}::date AND c.entry_date <= ${asOf}::date)
      GROUP BY e.id, e.entry_no, e.entry_date, e.source_type, e.memo
     HAVING sum(l.debit - l.credit) <> 0
      ORDER BY e.entry_date, e.entry_no, e.id`.execute(trx);

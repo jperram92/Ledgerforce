@@ -69,3 +69,20 @@ Rules:
 
 ## Links
 - Design §5.7, §9.1. Task T-0042. ADR-0008 (outbox), ADR-0045 (PDF). DL-0270.
+
+## Amendment 1 — 2026-12-15: the SMTP URL as a file secret in the self-hosted install (T-0390, DL-1571)
+
+The text above is kept as written; this section changes how rule 4 applies (research RQ-0249 F5).
+
+- `LF_SMTP_URL` may also be given as `LF_SMTP_URL_FILE` (never both). The compose install uses only
+  the file form: the optional secret `smtp_url` (`${LF_SMTP_URL_SECRET:-./secrets/none}`) is mounted
+  into the `worker` only; `LF_SMTP_FROM` stays a plain variable.
+- Both empty means email is not configured (as before). Exactly one set, an unreadable file or a URL
+  that is not `smtp://`/`smtps://` stops the worker at start with an error that names the variable
+  and never contains the URL (Node's URL parse error carries its input, so it is replaced).
+- The worker's invoice email attaches the PDF stored for the invoice (ADR-0136 amendment 3).
+
+| Check | Where | Gate |
+|---|---|---|
+| Config from the file secret; off when empty; half configuration and bad URLs refused without leaking the URL (SS-PLAT-410) | `packages/modules/email/src/smtp-config.test.ts` | unit |
+| Compose: `LF_SMTP_URL_FILE` and `LF_SMTP_FROM` to the worker only, placeholder default, docs (SS-PLAT-410) | `infra/test/install-contract.test.ts` | infra contract tests |

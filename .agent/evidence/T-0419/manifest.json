@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0419",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-403",
+      "file": ".agent/evidence/T-0419/20261215-181217-tests-db.json",
+      "test": "4 test(s): packages/modules/ar/src/adjustment-notes-lodgement.db.test.ts › SS-PLAT-403: a note is held for a lodged BAS only if recorded by the lodgement day [T-0419] › before any lodgement, the T-0414 as-at test applies and nothing is lodged | packages/modules/ar/src/adjustment-notes-lodgement.db.test.ts › SS-PLAT-403: a note is held for a lodged BAS only if recorded by the lodgement day [T-0419] › a note recorded after the October lodgement and dated back does not clear October | packages/modules/ar/src/adjustment-notes-lodgement.db.test.ts › SS-PLAT-403: a note is held for a lodged BAS only if recorded by the lodgement day [T-0419] › a note recorded on or before the lodgement day is held for that BAS | packages/modules/ar/src/adjustment-notes-lodgement.db.test.ts › SS-PLAT-403: a note is held for a lodged BAS only if recorded by the lodgement day [T-0419] › the lodged period answers the same however often it is prepared again",
+      "commit": "b68afd9b70d4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:12:17.334Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-402",
+      "file": ".agent/evidence/T-0419/20261215-181217-tests-db.json",
+      "test": "4 test(s): packages/modules/tax/src/bas-lodgement.db.test.ts › SS-PLAT-402: a BAS lodgement is recorded once per period and never changes [T-0419] › records the lodgement of a period and reads it back; a repeat with the same day replays | packages/modules/tax/src/bas-lodgement.db.test.ts › SS-PLAT-402: a BAS lodgement is recorded once per period and never changes [T-0419] › refuses another day for a lodged period, an overlapping period, a day in or before the period and a future day | packages/modules/tax/src/bas-lodgement.db.test.ts › SS-PLAT-402: a BAS lodgement is recorded once per period and never changes [T-0419] › UPDATE and DELETE of a lodgement raise, for lf_app and for the table owner | packages/modules/tax/src/bas-lodgement.db.test.ts › SS-PLAT-402: a BAS lodgement is recorded once per period and never changes [T-0419] › another tenant neither sees the lodgement nor is blocked by it",
+      "commit": "b68afd9b70d4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-15T18:12:17.334Z",
+      "result": "passed"
+    }
+  ]
+}

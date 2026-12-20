@@ -1,0 +1,276 @@
+/**
+ * SS-PLAT-404 — single-supply BAS preparation and the BAS lodgement over HTTP (T-0420, T-0419,
+ * ADR-0140 amendment A2 R9, RQ-0247, DL-1563), against a real PostgreSQL as lf_app.
+ *
+ * - `GET /tax/bas/single-supply?company_id&from&to[&as_at]` (tax.read) returns the presented labels,
+ *   the lodgement (or null), `held_on`, the adjustment notes not held with their totals and the
+ *   ADJUSTMENT_NOTES_NOT_HELD lodgement warning (message, as-at day, lodgement day, net / GST /
+ *   GST-inclusive totals). Money is a decimal string. Bad dates 400; no tax settings 422; another
+ *   tenant's company 404.
+ * - `POST /tax/bas/lodgements {company_id, from, to, lodged_on, reference?}` (tax.bas.prepare,
+ *   Idempotency-Key, audited) records the lodgement: 201, then 200 `replayed` for the same day,
+ *   409 ALREADY_LODGED for another day, 400 INVALID_LODGEMENT for a day in the period.
+ * - After the lodgement, a note issued later and dated back leaves the warning in place.
+ *
+ * Nothing posts beyond the Approved goldens the fixtures use (GP-040a, GP-057b).
+ */
+import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import {
+  createSingleSupplyContract,
+  issueAdjustmentNote,
+  recordSingleSupplyReceipt,
+  recordSingleSupplyVariation,
+} from '@ledgerforce/ar';
+import { seedBillableCustomers, seedBillingCompany } from '@ledgerforce/ar/testing';
+import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
+import { setTaxSettings } from '@ledgerforce/tax';
+import { sql } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createApi, type Api } from '../app.ts';
+
+let f: LedgerFixture;
+let other: LedgerFixture;
+let api: Api;
+let variation = '';
+let owner = '';
+const cookies = new Map<string, string>();
+const people: Record<string, { id: string; roles: string[] }> = {
+  accountant: { id: randomUUID(), roles: ['accountant'] },
+  clerk: { id: randomUUID(), roles: ['ap_clerk'] },
+};
+
+function call(
+  method: string,
+  path: string,
+  who: string,
+  init: { key?: string | null; body?: unknown } = {},
+) {
+  const h: Record<string, string> = { 'sec-fetch-site': 'same-origin' };
+  const cookie = cookies.get(who);
+  if (cookie) h.cookie = `lf_session=${cookie}`;
+  if (init.body !== undefined) h['content-type'] = 'application/json';
+  const key = init.key === undefined ? `k-${randomUUID()}` : init.key;
+  if (key !== null && method !== 'GET') h['idempotency-key'] = key;
+  return fetch(`${api.url}${path}`, {
+    method,
+    headers: h,
+    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+  });
+}
+const json = async (r: Response) => (await r.json()) as Record<string, unknown>;
+const prepare = (q: string, who = 'accountant') =>
+  call('GET', `/tax/bas/single-supply?company_id=${f.companyId}&${q}`, who);
+const lodge = (body: Record<string, unknown>, who = 'accountant', key?: string | null) =>
+  call('POST', '/tax/bas/lodgements', who, {
+    body: { company_id: f.companyId, ...body },
+    ...(key === undefined ? {} : { key }),
+  });
+
+beforeAll(async () => {
+  f = await createLedgerFixture('01900000-0000-7000-8000-000000042001');
+  other = await createLedgerFixture('01900000-0000-7000-8000-000000042002', { tdb: f.tdb });
+  for (const [who, p] of Object.entries(people)) {
+    await f.admin.query(
+      `INSERT INTO app.app_user (id, tenant_id, email, display_name, status) VALUES ($1, $2, $3, $4, 'active')`,
+      [p.id, f.tenantId, `${who}@bas.test`, who],
+    );
+    for (const role of p.roles)
+      await f.admin.query(
+        'INSERT INTO app.user_role (tenant_id, user_id, role) VALUES ($1, $2, $3)',
+        [f.tenantId, p.id, role],
+      );
+  }
+  owner = await f.addUser('owner');
+  const profiles = await seedBillingCompany(f);
+  const [acme = ''] = await seedBillableCustomers(f, profiles, {
+    count: 1,
+    prefix: 'Acme',
+    billDate: '2026-07-01',
+  });
+  await f.inTenant(async (trx) => {
+    await setTaxSettings(trx, {
+      companyId: f.companyId,
+      effectiveFrom: '2026-07-01',
+      gstBasis: 'accrual',
+      basFrequency: 'monthly',
+    });
+    await sql`UPDATE app.company SET legal_name = 'Northwind Consulting Pty Ltd', abn = '51824753556'
+               WHERE id = ${f.companyId}::uuid`.execute(trx);
+    const c = await createSingleSupplyContract(trx, {
+      companyId: f.companyId,
+      partyId: acme,
+      reference: 'BAS-1',
+      contractDate: '2026-10-01',
+      knownNet: '10000.00',
+      confirmedBy: owner,
+      idempotencyKey: 'bas-api-contract',
+    });
+    await recordSingleSupplyReceipt(trx, {
+      companyId: f.companyId,
+      contractId: c.contractId,
+      receiptDate: '2026-10-01',
+      gross: '3300.00',
+      depositTo: { accountId: f.acct['1010'] ?? '' },
+      idempotencyKey: 'bas-api-receipt',
+    });
+    // GP-057b: 10,000 → 9,000 is a decrease of net 1,000 / GST 100.
+    variation = (
+      await recordSingleSupplyVariation(trx, {
+        companyId: f.companyId,
+        contractId: c.contractId,
+        variationDate: '2026-10-20',
+        variedNet: '9000.00',
+        reason: 'Scope reduced at the customer request',
+        idempotencyKey: 'bas-api-vary',
+        createdBy: owner,
+      })
+    ).variationId;
+  });
+  api = await createApi({ databaseUrl: f.tdb.url('lf_app'), sessions: {} });
+  if (!api.sessions) throw new Error('sessions not configured');
+  for (const [who, p] of Object.entries(people)) {
+    cookies.set(
+      who,
+      await api.sessions.create(f.tenantId, {
+        userId: p.id,
+        amr: ['pwd', 'otp'],
+        acr: null,
+        authTime: new Date(Date.now() - 30 * 60 * 1000),
+      }),
+    );
+  }
+}, 300_000);
+
+afterAll(async () => {
+  await (api as Api | undefined)?.close();
+  await (other as LedgerFixture | undefined)?.close();
+  await (f as LedgerFixture | undefined)?.close();
+});
+
+describe('SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420]', () => {
+  it('GET returns the labels, the notes not held, their totals and the lodgement warning', async () => {
+    const r = await prepare('from=2026-10-01&to=2026-10-31&as_at=2026-11-15');
+    expect(r.status).toBe(200);
+    const b = await json(r);
+    expect(b).toMatchObject({
+      company_id: f.companyId,
+      from: '2026-10-01',
+      to: '2026-10-31',
+      basis: 'accrual',
+      as_at: '2026-11-15',
+      held_on: '2026-11-15',
+      lodgement: null,
+      missing_adjustment_notes_total: {
+        decrease_net: '1000.0000',
+        decrease_tax: '100.0000',
+        decrease_gross: '1100.0000',
+      },
+    });
+    expect(typeof (b['labels'] as Record<string, unknown>)['1A']).toBe('string');
+    expect(b['missing_adjustment_notes']).toEqual([
+      expect.objectContaining({
+        source_type: 'single_supply_variation',
+        source_id: variation,
+        reference: 'BAS-1',
+        document_date: '2026-10-20',
+        entry_date: '2026-10-20',
+        decrease_net: '1000.0000',
+        decrease_tax: '100.0000',
+      }),
+    ]);
+    const warnings = b['lodgement_warnings'] as Record<string, unknown>[];
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatchObject({
+      code: 'ADJUSTMENT_NOTES_NOT_HELD',
+      count: 1,
+      as_at: '2026-11-15',
+      lodged_on: null,
+      decrease_net: '1000.0000',
+      decrease_tax: '100.0000',
+      decrease_gross: '1100.0000',
+    });
+    expect(String(warnings[0]?.['message'])).toContain('GST $100.00');
+  });
+
+  it('refuses bad dates 400, a period without tax settings 422, without permission 403 and another tenant 404', async () => {
+    expect((await prepare('from=2026-10-01&to=2026-10-32')).status).toBe(400);
+    expect((await prepare('from=2026-10-01&to=2026-10-31&as_at=x')).status).toBe(400);
+    const none = await prepare('from=2026-01-01&to=2026-01-31');
+    expect(none.status).toBe(422);
+    expect((await json(none))['error']).toBe('NO_TAX_SETTINGS');
+    expect((await prepare('from=2026-10-01&to=2026-10-31', 'clerk')).status).toBe(403);
+    const foreign = await call(
+      'GET',
+      `/tax/bas/single-supply?company_id=${other.companyId}&from=2026-10-01&to=2026-10-31`,
+      'accountant',
+    );
+    expect(foreign.status).toBe(404);
+  });
+
+  it('records the lodgement (201, audited), replays it (200) and refuses another day 409 and a day in the period 400', async () => {
+    expect(
+      (
+        await lodge(
+          { from: '2026-10-01', to: '2026-10-31', lodged_on: '2026-11-21' },
+          'accountant',
+          null,
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (await lodge({ from: '2026-10-01', to: '2026-10-31', lodged_on: '2026-11-21' }, 'clerk'))
+        .status,
+    ).toBe(403);
+    const r = await lodge({
+      from: '2026-10-01',
+      to: '2026-10-31',
+      lodged_on: '2026-11-21',
+      reference: 'ATO receipt 4711',
+    });
+    expect(r.status).toBe(201);
+    const l = await json(r);
+    expect(l).toMatchObject({
+      from: '2026-10-01',
+      to: '2026-10-31',
+      lodged_on: '2026-11-21',
+      reference: 'ATO receipt 4711',
+      recorded_by: people['accountant']?.id,
+      replayed: false,
+    });
+    const again = await lodge({ from: '2026-10-01', to: '2026-10-31', lodged_on: '2026-11-21' });
+    expect(again.status).toBe(200);
+    expect(await json(again)).toMatchObject({ lodgement_id: l['lodgement_id'], replayed: true });
+    const another = await lodge({ from: '2026-10-01', to: '2026-10-31', lodged_on: '2026-11-22' });
+    expect(another.status).toBe(409);
+    expect((await json(another))['error']).toBe('ALREADY_LODGED');
+    const inside = await lodge({ from: '2026-11-01', to: '2026-11-30', lodged_on: '2026-11-15' });
+    expect(inside.status).toBe(400);
+    expect((await json(inside))['error']).toBe('INVALID_LODGEMENT');
+    const audit = await f.admin.query<{ entity_id: string }>(
+      `SELECT entity_id FROM audit.audit_log WHERE entity_type = 'bas_lodgement' AND tenant_id = $1`,
+      [f.tenantId],
+    );
+    expect(audit.rows.map((a) => a.entity_id)).toEqual([l['lodgement_id']]);
+  });
+
+  it('after the lodgement, a note issued later and dated back leaves the warning, naming the lodgement', async () => {
+    await f.inTenant((trx) =>
+      issueAdjustmentNote(trx, {
+        companyId: f.companyId,
+        sourceType: 'single_supply_variation',
+        sourceId: variation,
+        issueDate: '2026-10-25',
+        issuedBy: owner,
+      }),
+    );
+    const b = await json(await prepare('from=2026-10-01&to=2026-10-31'));
+    expect(b).toMatchObject({
+      held_on: '2026-11-21',
+      lodgement: { lodged_on: '2026-11-21', reference: 'ATO receipt 4711' },
+    });
+    const warnings = b['lodgement_warnings'] as Record<string, unknown>[];
+    expect(warnings[0]).toMatchObject({ lodged_on: '2026-11-21', as_at: '2026-11-21' });
+    expect(String(warnings[0]?.['message'])).toContain('when this BAS was lodged on 2026-11-21');
+  });
+});

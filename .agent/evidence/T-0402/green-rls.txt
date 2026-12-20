@@ -1,0 +1,10 @@
+
+ RUN  v4.1.12 <worktree>
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40827
+
+ Test Files  1 passed (1)
+      Tests  1097 passed (1097)
+   Start at  18:25:50
+   Duration  22.52s (transform 129ms, setup 0ms, import 1.36s, tests 19.65s, environment 0ms)
+

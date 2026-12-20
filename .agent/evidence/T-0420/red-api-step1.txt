@@ -1,0 +1,103 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac8462e14c4f530ce
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44053
+ ❯ |api-db| apps/api/src/tax/bas.db.test.ts (4 tests | 4 failed) 1485ms
+     × GET returns the labels, the notes not held, their totals and the lodgement warning 40ms
+     × refuses bad dates 400, a period without tax settings 422, without permission 403 and another tenant 404 8ms
+     × records the lodgement (201, audited), replays it (200) and refuses another day 409 and a day in the period 400 17ms
+     × after the lodgement, a note issued later and dated back leaves the warning, naming the lodgement 25ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/tax/bas.db.test.ts > SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] > GET returns the labels, the notes not held, their totals and the lodgement warning
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/tax/bas.db.test.ts:154:22
+    152|   it('GET returns the labels, the notes not held, their totals and the…
+    153|     const r = await prepare('from=2026-10-01&to=2026-10-31&as_at=2026-…
+    154|     expect(r.status).toBe(200);
+       |                      ^
+    155|     const b = await json(r);
+    156|     expect(b).toMatchObject({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |api-db| apps/api/src/tax/bas.db.test.ts > SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] > refuses bad dates 400, a period without tax settings 422, without permission 403 and another tenant 404
+AssertionError: expected 404 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 404
+
+ ❯ apps/api/src/tax/bas.db.test.ts:197:69
+    195|
+    196|   it('refuses bad dates 400, a period without tax settings 422, withou…
+    197|     expect((await prepare('from=2026-10-01&to=2026-10-32')).status).to…
+       |                                                                     ^
+    198|     expect((await prepare('from=2026-10-01&to=2026-10-31&as_at=x')).st…
+    199|     const none = await prepare('from=2026-01-01&to=2026-01-31');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |api-db| apps/api/src/tax/bas.db.test.ts > SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] > records the lodgement (201, audited), replays it (200) and refuses another day 409 and a day in the period 400
+AssertionError: expected 404 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 404
+
+ ❯ apps/api/src/tax/bas.db.test.ts:212:121
+    210|
+    211|   it('records the lodgement (201, audited), replays it (200) and refus…
+    212|     expect((await lodge({ from: '2026-10-01', to: '2026-10-31', lodged…
+       |                                                                                                                         ^
+    213|     expect(
+    214|       (await lodge({ from: '2026-10-01', to: '2026-10-31', lodged_on: …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |api-db| apps/api/src/tax/bas.db.test.ts > SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] > after the lodgement, a note issued later and dated back leaves the warning, naming the lodgement
+AssertionError: expected { …(3) } to match object { held_on: '2026-11-21', …(1) }
+(3 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "held_on": "2026-11-21",
+-   "lodgement": {
+-     "lodged_on": "2026-11-21",
+-     "reference": "ATO receipt 4711",
+-   },
++   "error": "Not Found",
++   "message": "Cannot GET /tax/bas/single-supply?company_id=01a27ae9-1fb8-7f6e-9796-e2ee02bfd5a1&from=2026-10-01&to=2026-10-31",
++   "statusCode": 404,
+  }
+
+ ❯ apps/api/src/tax/bas.db.test.ts:260:15
+    258|     );
+    259|     const b = await json(await prepare('from=2026-10-01&to=2026-10-31'…
+    260|     expect(b).toMatchObject({
+       |               ^
+    261|       held_on: '2026-11-21',
+    262|       lodgement: { lodged_on: '2026-11-21', reference: 'ATO receipt 47…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  18:13:42
+   Duration  6.01s (transform 2.23s, setup 0ms, import 3.57s, tests 1.48s, environment 0ms)
+

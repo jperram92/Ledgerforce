@@ -1,0 +1,749 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4
+
+ ❯ |unit| infra/test/install-contract.test.ts (48 tests | 4 failed) 492ms
+     × SS-PLAT-86 each secret reaches only the services that need it 18ms
+     × SS-PLAT-410 the worker gets the SMTP URL as an optional file secret and LF_SMTP_FROM as a plain variable, empty by default; no other service gets either [T-0390] 1ms
+     × SS-PLAT-410 the worker reads SMTP through smtpConfigFromEnv only (the *_FILE secret), never process.env.LF_SMTP_URL directly [T-0390] 30ms
+     × SS-PLAT-410 the env example and the runbook show how to enable SMTP with the secret file [T-0390] 1ms
+ ❯ |unit| packages/modules/email/src/smtp-config.test.ts (7 tests | 7 failed) 20ms
+     × SS-PLAT-410 nothing set, or the empty placeholder file and an empty From, means email is not configured 9ms
+     × SS-PLAT-410 reads the URL from LF_SMTP_URL_FILE (trimmed) and From from the plain variable 1ms
+     × SS-PLAT-410 the plain LF_SMTP_URL still works outside compose (development, tests) 1ms
+     × SS-PLAT-410 a half configuration is a start-up error naming the missing variable 4ms
+     × SS-PLAT-410 both LF_SMTP_URL and LF_SMTP_URL_FILE, or an unreadable file, is refused without the value 1ms
+     × SS-PLAT-410 a malformed or non-SMTP URL is refused at start with an error that never contains the URL or password 1ms
+     × SS-PLAT-410 SmtpSender never puts the URL into a construction error 1ms
+ ❯ |unit| packages/outbox/src/routing.test.ts (4 tests | 4 failed) 18ms
+     × SS-PLAT-411 the render request goes to outbox.render, grouped by tenant 9ms
+     × SS-PLAT-411 every other topic stays on outbox.deliver, ungrouped 2ms
+     × SS-PLAT-411 the render queue keeps the outbox retry policy and dead-letter queue 2ms
+     × SS-PLAT-411 the render consumer runs two renders at once, at most one per tenant 1ms
+ ❯ |unit| packages/modules/documents/src/invoice-rendition.test.ts (11 tests | 5 failed) 36ms
+     × SS-PLAT-413 the default limits are the database line limit and 4 MiB of HTML 5ms
+     × SS-PLAT-413 at the limits the invoice may render 6ms
+     × SS-PLAT-413 one line or one byte over is a permanent TOO_LARGE 1ms
+     × SS-PLAT-413 the HTML bound counts UTF-8 bytes, not characters 1ms
+     × SS-PLAT-413 limits can be lowered per call (tests, a smaller install) 5ms
+ ❯ |unit| apps/worker/src/invoice-pdf-job.test.ts (7 tests | 4 failed) 19ms
+     × SS-PLAT-377 a configured renderer: the handler on the render request (T-0390: was ar.invoice.posted) 9ms
+     × SS-PLAT-379 no renderer configured: no renderer, no PDF request or PDF handler; the stored-PDF email only with SMTP 1ms
+     × SS-PLAT-379 a configured renderer: the PDF request, the PDF job, then the invoice email when SMTP is set 1ms
+     × SS-PLAT-411 each handler listens to the previous step of the chain 1ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 24 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| infra/test/install-contract.test.ts > SS-PLAT-86 compose stack > SS-PLAT-86 each secret reaches only the services that need it
+AssertionError: expected [ 'backup_keyring', …(11) ] to deeply equal [ 'backup_keyring', …(12) ]
+
+- Expected
++ Received
+
+@@ -9,7 +9,6 @@
+    "oidc_client_secret",
+    "postgres_password",
+    "postmark_inbound_credentials",
+    "sendgrid_inbound_public_key",
+    "ses_inbound_aws_secret_access_key",
+-   "smtp_url",
+  ]
+
+ ❯ infra/test/install-contract.test.ts:237:49
+    235|         .map(([n]) => n)
+    236|         .sort();
+    237|     expect(Object.keys(compose.secrets).sort()).toEqual(
+       |                                                 ^
+    238|       [
+    239|         'backup_keyring',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/24]⎯
+
+ FAIL  |unit| infra/test/install-contract.test.ts > SS-PLAT-86 compose stack > SS-PLAT-410 the worker gets the SMTP URL as an optional file secret and LF_SMTP_FROM as a plain variable, empty by default; no other service gets either [T-0390]
+AssertionError: expected undefined to be '/run/secrets/smtp_url' // Object.is equality
+
+- Expected:
+"/run/secrets/smtp_url"
+
++ Received:
+undefined
+
+ ❯ infra/test/install-contract.test.ts:274:54
+    272|   it('SS-PLAT-410 the worker gets the SMTP URL as an optional file sec…
+    273|     const worker = svc('worker');
+    274|     expect(worker.environment?.['LF_SMTP_URL_FILE']).toBe('/run/secret…
+       |                                                      ^
+    275|     expect(worker.environment?.['LF_SMTP_URL']).toBeUndefined();
+    276|     expect(worker.environment?.['LF_SMTP_FROM']).toBe('${LF_SMTP_FROM:…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/24]⎯
+
+ FAIL  |unit| infra/test/install-contract.test.ts > SS-PLAT-86 compose stack > SS-PLAT-410 the worker reads SMTP through smtpConfigFromEnv only (the *_FILE secret), never process.env.LF_SMTP_URL directly [T-0390]
+AssertionError: expected '/**\n * The worker process of the sel…' to contain 'smtpConfigFromEnv(process.env)'
+
+- Expected
++ Received
+
+- smtpConfigFromEnv(process.env)
++ /**
++  * The worker process of the self-hosted install (`worker` service, T-0094): an lf_app pg-boss
++  * instance consuming the outbox (ADR-0008). It never installs, supervises or schedules — those
++  * run as lf_migrator (queue-admin.ts; supervision is an open question, ADR-0029).
++  *
++  * Health: every 10 s the worker runs `SELECT 1` through its pool and, on success, touches
++  * LF_WORKER_HEARTBEAT_FILE (default /tmp/lf-worker-heartbeat); the compose healthcheck checks
++  * that the file is fresh.
++  *
++  * At start it reports pgboss functions whose search_path pin was lost (pgboss-pins.ts, T-0331).
++  */
++ import { writeFileSync } from 'node:fs';
++ import { allowPrivateMailHostsFromEnv, mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
++ import { createDb, databaseUrlFromEnv } from '@ledgerforce/db';
++ import { reminderEmailHandler, SmtpSender } from '@ledgerforce/email';
++ import { StripeClient } from '@ledgerforce/connector-stripe';
++ import { enqueue, HandlerRegistry, ledgerOutbox, runtimeBossOptions } from '@ledgerforce/outbox';
++ import { kmsFromEnv } from '@ledgerforce/shared/crypto';
++ import { sql } from 'kysely';
++ import { PgBoss } from 'pg-boss';
++ import { batchApprovedHandler, startBatchWorker } from './batch-jobs.ts';
++ import { startReminderWorker } from './daily-jobs.ts';
++ import { startInboxPollWorker } from './inbox-poll-jobs.ts';
++ import { invoiceHandlersFromEnv } from './invoice-pdf-job.ts';
++ import { startOutboxWorker } from './outbox-worker.ts';
++ import { checkPgBossPins } from './pgboss-pins.ts';
++ import { startSecurityNoticeWorker } from './security-notices.ts';
++ import { startStripeRefundSweepWorker, stripeRefundHandlers } from './stripe-refund-sweep.ts';
++ import { startSyncIssueWorker } from './sync-issue-worker.ts';
++
++ let url: string;
++ try {
++   url = databaseUrlFromEnv(process.env, 'lf_app');
++ } catch (error) {
++   console.error(`LedgerForce worker: ${(error as Error).message}`);
++   process.exit(1);
++ }
++ const heartbeat = process.env['LF_WORKER_HEARTBEAT_FILE'] ?? '/tmp/lf-worker-heartbeat';
++ // Read-only: logs any pgboss function whose search_path pin was lost since the last
++ // install-queue (a pg-boss repair or upgrade outside it); never stops the worker (T-0331, DL-1390).
++ await checkPgBossPins(url);
++
++ const db = createDb(url, 4);
++ const boss = new PgBoss(runtimeBossOptions(url));
++ boss.on('error', (error: Error) => console.error(`pg-boss: ${error.message}`));
++ await boss.start();
++ const documentOutbox = {
++   publish: async (
++     trx: Parameters<typeof enqueue>[0],
++     e: {
++       companyId: string;
++       topic: string;
++       aggregateType: string;
++       aggregateId: string;
++       payload: Record<string, unknown>;
++       deliverAfterSeconds?: number;
++     },
++   ) => {
++     await enqueue(trx, boss, {
++       companyId: e.companyId,
++       topic: e.topic,
++       aggregateType: e.aggregateType,
++       aggregateId: e.aggregateId,
++       payload: e.payload,
++       ...(e.deliverAfterSeconds === undefined
++         ? {}
++         : { deliverAfterSeconds: e.deliverAfterSeconds }),
++     });
++   },
++ };
++ const registry = new HandlerRegistry();
++ // An approved batch becomes one ar.batch.run job (T-0120).
++ registry.register(batchApprovedHandler({ boss }));
++ // Emails (T-0042 invoices, T-0068 reminders) need SMTP. Without LF_SMTP_URL / LF_SMTP_FROM the events
++ // are delivered to no email handler and recorded as such, and the gap is logged at start.
++ // Security notices (T-0197, ADR-0092) use the same sender; without it they stay pending.
++ const sender: SmtpSender | null =
++   process.env['LF_SMTP_URL'] && process.env['LF_SMTP_FROM']
++     ? SmtpSender.fromEnv(process.env)
++     : null;
++ // The KMS (ADR-0018) lets invoices print the company's designated remittance account (ADR-0079).
++ // Without LF_KMS_PROVIDER they say the bank details are available on request.
++ const kms = await kmsFromEnv(process.env);
++ if (!kms) console.warn('LF_KMS_PROVIDER not set: invoices print no remittance bank account');
++ // Invoice PDFs are rendered with the Chromium named by LF_CHROMIUM_EXECUTABLE_PATH (T-0119), which
++ // must lie outside every writable directory; the worker image ships none (T-0392, DL-1474). Each
++ // posted invoice's PDF is stored once (ADR-0136 rule 5) and the invoice email attaches the same
++ // rendering, so both are registered only with a configured renderer, PDF job first (T-0408,
++ // DL-1514): without one no renderer is created and posted invoices are delivered to neither
++ // handler rather than failing at browser launch into Sync issues.
++ const invoice = invoiceHandlersFromEnv(process.env, { sender, kms });
++ for (const handler of invoice.handlers) registry.register(handler);
++ const renderer = invoice.renderer;
++ if (!renderer) {
++   console.warn(
++     'LF_CHROMIUM_EXECUTABLE_PATH not set: posted invoices get no stored PDF and no invoice email',
++   );
++ }
++ if (sender) {
++   registry.register(reminderEmailHandler({ sender }));
++ } else {
++   console.warn(
++     'LF_SMTP_URL / LF_SMTP_FROM not set: invoice, reminder and security notice emails are not sent',
++   );
++ }
++ // Stripe refunds (security review r14 M1, ADR-0113). The read-only checks and notices are
++ // registered with or without LF_STRIPE_SECRET_KEY: a recorded refund that failed (T-0229), a
++ // refused reversal (review r13 M2), the nightly sweep's reports and the re-check after a withdrawal
++ // (T-0208, T-0255), and the failure sweep (T-0253). Without the key the checks fail permanently
++ // (STRIPE_NOT_CONFIGURED), so each report becomes a Sync issue a person retries once the key is set
++ // or ignores with a note. Approved Stripe refunds whose send failed at approval are retried by the
++ // send handler, registered with or without the key too (T-0257): without it such an approval fails
++ // permanently (STRIPE_NOT_CONFIGURED) into a Sync issue, retried once the key is set; nothing is sent.
++ const stripeClient = process.env['LF_STRIPE_SECRET_KEY'] ? StripeClient.fromEnv(process.env) : null;
++ for (const handler of stripeRefundHandlers({
++   client: stripeClient,
++   outbox: documentOutbox,
++   posting: { outbox: ledgerOutbox(boss) },
++ })) {
++   registry.register(handler);
++ }
++ if (!stripeClient) {
++   console.warn(
++     'LF_STRIPE_SECRET_KEY not set: approved Stripe refunds are not sent or swept nightly; their send retries and Stripe re-checks become Sync issues (STRIPE_NOT_CONFIGURED)',
++   );
++ }
++ await startOutboxWorker({ boss, db, registry });
++ // Approved billing batches, one job per batch (T-0120).
++ await startBatchWorker({ boss, db, outbox: documentOutbox });
++ // The daily overdue-reminder run, one job per tenant fanned out by the scheduler (ADR-0062).
++ await startReminderWorker({ boss, db, outbox: documentOutbox });
++ // Security notices of bank-detail and remittance account changes, one job per tenant a minute.
++ await startSecurityNoticeWorker({ boss, db, sender });
++ // Bills inbox IMAP polling, one job per tenant every 5 minutes (T-0127, ADR-0095). Mailbox
++ // passwords are sealed, so polling needs the KMS; without it no mailbox is read.
++ // OAuth mailboxes (Microsoft 365, Google; ADR-0105) refresh with the install's client
++ // configuration (LF_MAILBOX_OAUTH_*); without it they are recorded as connect_failed.
++ // Every connection goes through the destination guard (port 993, public addresses only; ADR-0111,
++ // security review r13 F2); LF_MAILBOX_ALLOW_PRIVATE_HOSTS=true (single-tenant installs) lifts it.
++ const mailboxOAuth = mailboxOAuthConfigFromEnv(process.env);
++ const allowPrivateHosts = allowPrivateMailHostsFromEnv(process.env);
++ if (kms)
++   await startInboxPollWorker({
++     boss,
++     db,
++     deps: { kms, oauth: mailboxOAuth, allowPrivateHosts },
++   });
++ else console.warn('LF_KMS_PROVIDER not set: bills mailboxes are not polled');
++ // The nightly sweep for Stripe refunds no document records, one job per tenant (T-0208): it only
++ // looks and reports; it records nothing and creates nothing at Stripe.
++ if (stripeClient) {
++   await startStripeRefundSweepWorker({ boss, db, client: stripeClient, outbox: documentOutbox });
++ }
++ // Dead-lettered deliveries become Sync issues (design §5.6 rule 2, T-0071).
++ await startSyncIssueWorker({ boss, db });
++
++ async function beat(): Promise<void> {
++   try {
++     await sql`SELECT 1`.execute(db);
++     writeFileSync(heartbeat, new Date().toISOString());
++   } catch (error) {
++     console.error(`worker health check failed: ${(error as Error).message}`);
++   }
++ }
++ await beat();
++ const timer = setInterval(() => void beat(), 10_000);
++ console.log('LedgerForce worker started (outbox consumer, lf_app)');
++
++ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
++   process.once(signal, () => {
++     clearInterval(timer);
++     void boss
++       .stop({ graceful: true, timeout: 10_000 })
++       .then(() => renderer?.close())
++       .then(() => db.destroy())
++       .then(() => process.exit(0));
++   });
++ }
++
+
+ ❯ infra/test/install-contract.test.ts:290:18
+    288|   it('SS-PLAT-410 the worker reads SMTP through smtpConfigFromEnv only…
+    289|     const main = read('apps/worker/src/main.ts');
+    290|     expect(main).toContain('smtpConfigFromEnv(process.env)');
+       |                  ^
+    291|     expect(main).not.toMatch(/process\.env\['LF_SMTP_URL'\]/);
+    292|     expect(main).not.toMatch(/SmtpSender\.fromEnv\(/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/24]⎯
+
+ FAIL  |unit| infra/test/install-contract.test.ts > SS-PLAT-86 compose stack > SS-PLAT-410 the env example and the runbook show how to enable SMTP with the secret file [T-0390]
+AssertionError: expected '# LedgerForce self-hosted install set…' to match /^# LF_SMTP_URL_SECRET=\.\/sec…/secrets\
+
+- Expected:
+/^# LF_SMTP_URL_SECRET=\.\/secrets\/smtp_url$/m
+
++ Received:
+"# LedgerForce self-hosted install settings (T-0094). Copy to infra/compose/ledgerforce.env (git-
+# ignored) and edit. No secrets here: passwords are files made by infra/compose/init-secrets.sh.
+#
+# Public origin of the install. For a trial on this machine keep http://ledgerforce.localhost:8080
+# (browsers resolve *.localhost to this machine). In production use your https URL, with TLS
+# terminated by a reverse proxy in front of the web service (Docs/ops/install.md).
+LF_PUBLIC_URL=http://ledgerforce.localhost:8080
+# Port the web service listens on (inside the network too) and the address it is published on.
+LF_HTTP_PORT=8080
+LF_HTTP_BIND=127.0.0.1
+
+# The organisation and its first Owner. The Owner's sign-in name is this e-mail address.
+LF_TENANT_SLUG=harbour-co
+LF_TENANT_NAME=Harbour Co
+LF_OWNER_EMAIL=owner@example.com
+LF_OWNER_NAME=Owner Name
+
+# Set to 1 for one run of setup to issue a new one-time owner password (only while the Owner has
+# not completed the first sign-in).
+LF_SETUP_REISSUE=0
+
+# Nightly encrypted backup (Docs/ops/backup-restore.md): daily run time in UTC (HH:MM) and how
+# many days of backups the `backups` volume keeps (the newest is always kept).
+LF_BACKUP_AT=02:30
+LF_BACKUP_RETENTION_DAYS=14
+# Subnet of the internal network shared only by postgres and backup; the database accepts the
+# lf_backup role only from here (ADR-0106). Change it if it collides with a network on your host.
+LF_BACKUP_SUBNET=172.30.227.0/29
+# Fixed address of the backup container inside LF_BACKUP_SUBNET; the database accepts lf_backup
+# only from this one address (a /32, ADR-0109). Change it together with LF_BACKUP_SUBNET (use the
+# last usable address of the subnet), then re-run the upgrade step in Docs/ops/backup-restore.md.
+LF_BACKUP_ADDRESS=172.30.227.6
+
+# Bills inbox by e-mail through a mail provider (optional; Docs/ops/install.md \"Bills inbox
+# providers\"). Off by default: every inbound webhook answers 503. To enable one, put its key in a
+# file under infra/compose/secrets/ (never in this file), uncomment the matching *_SECRET line and
+# set LF_INBOUND_EMAIL_DOMAIN to the domain of your bills-<token>@ addresses.
+# LF_INBOUND_EMAIL_DOMAIN=bills.example.com
+# Mailgun: the account's HTTP webhook signing key.
+# LF_MAILGUN_SIGNING_KEY_SECRET=./secrets/mailgun_signing_key
+# SendGrid Inbound Parse: the security policy's public key.
+# LF_SENDGRID_INBOUND_PUBLIC_KEY_SECRET=./secrets/sendgrid_inbound_public_key
+# Postmark: user:password from the webhook URL (password of 32+ characters), and optionally the
+# addresses Postmark posts from.
+# LF_POSTMARK_INBOUND_CREDENTIALS_SECRET=./secrets/postmark_inbound_credentials
+# LF_POSTMARK_INBOUND_ALLOWED_IPS=
+# AWS SES via S3 + SNS: the IAM user's secret key in the file; the rest here.
+# LF_SES_INBOUND_AWS_SECRET_ACCESS_KEY_SECRET=./secrets/ses_inbound_aws_secret_access_key
+# LF_SES_INBOUND_AWS_ACCESS_KEY_ID=
+# LF_SES_INBOUND_TOPIC_ARNS=arn:aws:sns:ap-southeast-2:<account>:<topic>
+# LF_SES_INBOUND_S3_BUCKET=
+# The prefix must end in / (the receipt rule's ObjectKeyPrefix, e.g. inbound/).
+# LF_SES_INBOUND_S3_PREFIX=
+# LF_SES_INBOUND_S3_REGION=
+# 2 refuses SHA-1 (SignatureVersion 1) notifications; set it once the topic signs with version 2.
+# LF_SES_INBOUND_MIN_SIGNATURE_VERSION=
+"
+
+ ❯ infra/test/install-contract.test.ts:298:21
+    296|     const example = read('infra/compose/ledgerforce.env.example');
+    297|     const runbook = read('Docs/ops/install.md');
+    298|     expect(example).toMatch(/^# LF_SMTP_URL_SECRET=\.\/secrets\/smtp_u…
+       |                     ^
+    299|     expect(example).toMatch(/^# LF_SMTP_FROM=/m);
+    300|     expect(runbook).toContain('`LF_SMTP_URL_SECRET=./secrets/smtp_url`…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/24]⎯
+
+ FAIL  |unit| apps/worker/src/invoice-pdf-job.test.ts > SS-PLAT-377 documents.invoice_pdf only with a configured renderer [T-0392] > SS-PLAT-377 a configured renderer: the handler on the render request (T-0390: was ar.invoice.posted)
+AssertionError: expected [ 'ar.invoice.posted' ] to deeply equal [ undefined ]
+
+- Expected
++ Received
+
+  [
+-   undefined,
++   "ar.invoice.posted",
+  ]
+
+ ❯ apps/worker/src/invoice-pdf-job.test.ts:44:29
+     42|     );
+     43|     expect(handler?.name).toBe(INVOICE_PDF_HANDLER);
+     44|     expect(handler?.topics).toEqual([INVOICE_PDF_REQUESTED]);
+       |                             ^
+     45|   });
+     46|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/24]⎯
+
+ FAIL  |unit| apps/worker/src/invoice-pdf-job.test.ts > SS-PLAT-379 the invoice email is gated like the PDF job [T-0408] > SS-PLAT-379 no renderer configured: no renderer, no PDF request or PDF handler; the stored-PDF email only with SMTP
+AssertionError: expected [] to deeply equal [ [ 'email.invoice_posted', …(1) ] ]
+
+- Expected
++ Received
+
+- [
+-   [
+-     "email.invoice_posted",
+-     [
+-       undefined,
+-     ],
+-   ],
+- ]
++ []
+
+ ❯ apps/worker/src/invoice-pdf-job.test.ts:71:64
+     69|       const withSmtp = invoiceHandlersFromEnv(env, { sender, outbox });
+     70|       expect(withSmtp.renderer).toBeNull();
+     71|       expect(withSmtp.handlers.map((h) => [h.name, h.topics])).toEqual…
+       |                                                                ^
+     72|         ['email.invoice_posted', [INVOICE_PDF_STORED]],
+     73|       ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/24]⎯
+
+ FAIL  |unit| apps/worker/src/invoice-pdf-job.test.ts > SS-PLAT-379 the invoice email is gated like the PDF job [T-0408] > SS-PLAT-379 a configured renderer: the PDF request, the PDF job, then the invoice email when SMTP is set
+AssertionError: expected [ 'documents.invoice_pdf', …(1) ] to deeply equal [ undefined, …(2) ]
+
+- Expected
++ Received
+
+  [
+-   undefined,
+    "documents.invoice_pdf",
+    "email.invoice_posted",
+  ]
+
+ ❯ apps/worker/src/invoice-pdf-job.test.ts:84:50
+     82|     const withSmtp = invoiceHandlersFromEnv(env, { sender, outbox });
+     83|     expect(withSmtp.renderer).toBeInstanceOf(PdfRenderer);
+     84|     expect(withSmtp.handlers.map((h) => h.name)).toEqual([
+       |                                                  ^
+     85|       INVOICE_PDF_REQUEST_HANDLER,
+     86|       INVOICE_PDF_HANDLER,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/24]⎯
+
+ FAIL  |unit| apps/worker/src/invoice-pdf-job.test.ts > SS-PLAT-411 handler topics of the render chain [T-0390] > SS-PLAT-411 each handler listens to the previous step of the chain
+AssertionError: expected [ …(2) ] to deeply equal [ [ undefined, …(1) ], …(2) ]
+
+- Expected
++ Received
+
+  [
+    [
+-     undefined,
++     "documents.invoice_pdf",
+      [
+        "ar.invoice.posted",
+-     ],
+-   ],
+-   [
+-     "documents.invoice_pdf",
+-     [
+-       undefined,
+      ],
+    ],
+    [
+      "email.invoice_posted",
+      [
+-       undefined,
++       "ar.invoice.posted",
+      ],
+    ],
+  ]
+
+ ❯ apps/worker/src/invoice-pdf-job.test.ts:118:55
+    116|     const sender: EmailSender = { send: () => Promise.reject(new Error…
+    117|     const r = invoiceHandlersFromEnv(env, { sender, outbox });
+    118|     expect(r.handlers.map((h) => [h.name, h.topics])).toEqual([
+       |                                                       ^
+    119|       [INVOICE_PDF_REQUEST_HANDLER, [INVOICE_POSTED]],
+    120|       [INVOICE_PDF_HANDLER, [INVOICE_PDF_REQUESTED]],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/24]⎯
+
+ FAIL  |unit| packages/outbox/src/routing.test.ts > SS-PLAT-411 outbox delivery routing [T-0390] > SS-PLAT-411 the render request goes to outbox.render, grouped by tenant
+AssertionError: expected undefined to be 'outbox.render' // Object.is equality
+
+- Expected:
+"outbox.render"
+
++ Received:
+undefined
+
+ ❯ packages/outbox/src/routing.test.ts:22:33
+     20| describe('SS-PLAT-411 outbox delivery routing [T-0390]', () => {
+     21|   it('SS-PLAT-411 the render request goes to outbox.render, grouped by…
+     22|     expect(OUTBOX_RENDER_QUEUE).toBe('outbox.render');
+       |                                 ^
+     23|     expect(deliveryRoute('documents.invoice_pdf.requested', TENANT)).t…
+     24|       queue: OUTBOX_RENDER_QUEUE,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/24]⎯
+
+ FAIL  |unit| packages/outbox/src/routing.test.ts > SS-PLAT-411 outbox delivery routing [T-0390] > SS-PLAT-411 every other topic stays on outbox.deliver, ungrouped
+TypeError: deliveryRoute is not a function
+ ❯ packages/outbox/src/routing.test.ts:31:14
+     29|   it('SS-PLAT-411 every other topic stays on outbox.deliver, ungrouped…
+     30|     for (const topic of ['ar.invoice.posted', 'documents.invoice_pdf.s…
+     31|       expect(deliveryRoute(topic, TENANT)).toEqual({ queue: OUTBOX_QUE…
+       |              ^
+     32|     }
+     33|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/24]⎯
+
+ FAIL  |unit| packages/outbox/src/routing.test.ts > SS-PLAT-411 outbox delivery routing [T-0390] > SS-PLAT-411 the render queue keeps the outbox retry policy and dead-letter queue
+AssertionError: expected undefined to deeply equal { Object (retryLimit, retryDelay, ...) }
+
+- Expected:
+{
+  "deadLetter": "outbox.deliver.dead",
+  "expireInSeconds": 300,
+  "retryBackoff": true,
+  "retryDelay": 60,
+  "retryDelayMax": 21600,
+  "retryLimit": 10,
+}
+
++ Received:
+undefined
+
+ ❯ packages/outbox/src/routing.test.ts:36:41
+     34|
+     35|   it('SS-PLAT-411 the render queue keeps the outbox retry policy and d…
+     36|     expect(OUTBOX_RENDER_QUEUE_OPTIONS).toEqual(OUTBOX_QUEUE_OPTIONS);
+       |                                         ^
+     37|     expect(OUTBOX_RENDER_QUEUE_OPTIONS.deadLetter).toBe(OUTBOX_DEAD_LE…
+     38|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/24]⎯
+
+ FAIL  |unit| packages/outbox/src/routing.test.ts > SS-PLAT-411 outbox delivery routing [T-0390] > SS-PLAT-411 the render consumer runs two renders at once, at most one per tenant
+AssertionError: expected undefined to deeply equal { localConcurrency: 2, …(1) }
+
+- Expected:
+{
+  "groupConcurrency": 1,
+  "localConcurrency": 2,
+}
+
++ Received:
+undefined
+
+ ❯ packages/outbox/src/routing.test.ts:41:32
+     39|
+     40|   it('SS-PLAT-411 the render consumer runs two renders at once, at mos…
+     41|     expect(OUTBOX_RENDER_WORK).toEqual({ localConcurrency: 2, groupCon…
+       |                                ^
+     42|   });
+     43| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/24]⎯
+
+ FAIL  |unit| packages/modules/documents/src/invoice-rendition.test.ts > SS-PLAT-413 invoice render size cap [T-0390] > SS-PLAT-413 the default limits are the database line limit and 4 MiB of HTML
+AssertionError: expected undefined to deeply equal { maxLines: 1000, …(1) }
+
+- Expected:
+{
+  "maxHtmlBytes": 4194304,
+  "maxLines": 1000,
+}
+
++ Received:
+undefined
+
+ ❯ packages/modules/documents/src/invoice-rendition.test.ts:118:35
+    116| describe('SS-PLAT-413 invoice render size cap [T-0390]', () => {
+    117|   it('SS-PLAT-413 the default limits are the database line limit and 4…
+    118|     expect(INVOICE_RENDER_LIMITS).toEqual({ maxLines: 1000, maxHtmlByt…
+       |                                   ^
+    119|   });
+    120|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/24]⎯
+
+ FAIL  |unit| packages/modules/documents/src/invoice-rendition.test.ts > SS-PLAT-413 invoice render size cap [T-0390] > SS-PLAT-413 at the limits the invoice may render
+AssertionError: expected [Function] to not throw an error but 'TypeError: (0 , __vite_ssr_import_3__…' was thrown
+
+- Expected:
+undefined
+
++ Received:
+"TypeError: (0 , __vite_ssr_import_3__.checkRenderSize) is not a function"
+
+ ❯ packages/modules/documents/src/invoice-rendition.test.ts:122:74
+    120|
+    121|   it('SS-PLAT-413 at the limits the invoice may render', () => {
+    122|     expect(() => checkRenderSize(1000, 'x'.repeat(4 * 1024 * 1024))).n…
+       |                                                                          ^
+    123|   });
+    124|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/24]⎯
+
+ FAIL  |unit| packages/modules/documents/src/invoice-rendition.test.ts > SS-PLAT-413 invoice render size cap [T-0390] > SS-PLAT-413 one line or one byte over is a permanent TOO_LARGE
+AssertionError: expected TypeError: (0 , __vite_ssr_import_3__.che… to be an instance of RenditionError
+ ❯ packages/modules/documents/src/invoice-rendition.test.ts:136:21
+    134|         error = e;
+    135|       }
+    136|       expect(error).toBeInstanceOf(RenditionError);
+       |                     ^
+    137|       expect(error).toMatchObject({ code: 'TOO_LARGE', retryable: fals…
+    138|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/24]⎯
+
+ FAIL  |unit| packages/modules/documents/src/invoice-rendition.test.ts > SS-PLAT-413 invoice render size cap [T-0390] > SS-PLAT-413 the HTML bound counts UTF-8 bytes, not characters
+AssertionError: expected error to be instance of RenditionError
+
+- Expected:
+[Function RenditionError]
+
++ Received:
+TypeError {
+  "message": "(0 , __vite_ssr_import_3__.checkRenderSize) is not a function",
+}
+
+ ❯ packages/modules/documents/src/invoice-rendition.test.ts:143:71
+    141|   it('SS-PLAT-413 the HTML bound counts UTF-8 bytes, not characters', …
+    142|     // 'é' is two bytes: 2 Mi characters = 4 MiB + 2 bytes.
+    143|     expect(() => checkRenderSize(1, 'é'.repeat(2 * 1024 * 1024 + 1))).…
+       |                                                                       ^
+    144|   });
+    145|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/24]⎯
+
+ FAIL  |unit| packages/modules/documents/src/invoice-rendition.test.ts > SS-PLAT-413 invoice render size cap [T-0390] > SS-PLAT-413 limits can be lowered per call (tests, a smaller install)
+AssertionError: expected [Function] to throw error matching /3 lines; at most 2/ but got '(0 , __vite_ssr_import_3__.checkRende…'
+
+- Expected:
+/3 lines; at most 2/
+
++ Received:
+"(0 , __vite_ssr_import_3__.checkRenderSize) is not a function"
+
+ ❯ packages/modules/documents/src/invoice-rendition.test.ts:147:82
+    145|
+    146|   it('SS-PLAT-413 limits can be lowered per call (tests, a smaller ins…
+    147|     expect(() => checkRenderSize(3, '<p/>', { maxLines: 2, maxHtmlByte…
+       |                                                                                  ^
+    148|       /3 lines; at most 2/,
+    149|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/24]⎯
+
+ FAIL  |unit| packages/modules/email/src/smtp-config.test.ts > SS-PLAT-410 SMTP settings from a compose file secret [T-0390] > SS-PLAT-410 nothing set, or the empty placeholder file and an empty From, means email is not configured
+TypeError: smtpConfigFromEnv is not a function
+ ❯ packages/modules/email/src/smtp-config.test.ts:44:12
+     42| describe('SS-PLAT-410 SMTP settings from a compose file secret [T-0390…
+     43|   it('SS-PLAT-410 nothing set, or the empty placeholder file and an em…
+     44|     expect(smtpConfigFromEnv({}, readFile)).toBeNull();
+       |            ^
+     45|     expect(
+     46|       smtpConfigFromEnv(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/24]⎯
+
+ FAIL  |unit| packages/modules/email/src/smtp-config.test.ts > SS-PLAT-410 SMTP settings from a compose file secret [T-0390] > SS-PLAT-410 reads the URL from LF_SMTP_URL_FILE (trimmed) and From from the plain variable
+TypeError: smtpConfigFromEnv is not a function
+ ❯ packages/modules/email/src/smtp-config.test.ts:55:7
+     53|   it('SS-PLAT-410 reads the URL from LF_SMTP_URL_FILE (trimmed) and Fr…
+     54|     expect(
+     55|       smtpConfigFromEnv(
+       |       ^
+     56|         { LF_SMTP_URL_FILE: '/run/secrets/smtp_url', LF_SMTP_FROM: 'Bi…
+     57|         readFile,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/24]⎯
+
+ FAIL  |unit| packages/modules/email/src/smtp-config.test.ts > SS-PLAT-410 SMTP settings from a compose file secret [T-0390] > SS-PLAT-410 the plain LF_SMTP_URL still works outside compose (development, tests)
+TypeError: smtpConfigFromEnv is not a function
+ ❯ packages/modules/email/src/smtp-config.test.ts:64:7
+     62|   it('SS-PLAT-410 the plain LF_SMTP_URL still works outside compose (d…
+     63|     expect(
+     64|       smtpConfigFromEnv({ LF_SMTP_URL: 'smtp://127.0.0.1:2525', LF_SMT…
+       |       ^
+     65|     ).toEqual({ url: 'smtp://127.0.0.1:2525', from: 'a@b.example' });
+     66|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/24]⎯
+
+ FAIL  |unit| packages/modules/email/src/smtp-config.test.ts > SS-PLAT-410 SMTP settings from a compose file secret [T-0390] > SS-PLAT-410 a half configuration is a start-up error naming the missing variable
+AssertionError: expected [Function] to throw error matching /LF_SMTP_FROM/ but got '(0 , __vite_ssr_import_1__.smtpConfig…'
+
+- Expected:
+/LF_SMTP_FROM/
+
++ Received:
+"(0 , __vite_ssr_import_1__.smtpConfigFromEnv) is not a function"
+
+ ❯ packages/modules/email/src/smtp-config.test.ts:71:7
+     69|     expect(() =>
+     70|       smtpConfigFromEnv({ LF_SMTP_URL_FILE: '/run/secrets/smtp_url', L…
+     71|     ).toThrow(/LF_SMTP_FROM/);
+       |       ^
+     72|     expect(() =>
+     73|       smtpConfigFromEnv(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/24]⎯
+
+ FAIL  |unit| packages/modules/email/src/smtp-config.test.ts > SS-PLAT-410 SMTP settings from a compose file secret [T-0390] > SS-PLAT-410 both LF_SMTP_URL and LF_SMTP_URL_FILE, or an unreadable file, is refused without the value
+AssertionError: expected '(0 , __vite_ssr_import_1__.smtpConfig…' to match /LF_SMTP_URL and LF_SMTP_URL_FILE/
+
+- Expected:
+/LF_SMTP_URL and LF_SMTP_URL_FILE/
+
++ Received:
+"(0 , __vite_ssr_import_1__.smtpConfigFromEnv) is not a function"
+
+ ❯ packages/modules/email/src/smtp-config.test.ts:91:37
+     89|       ),
+     90|     );
+     91|     expect((both as Error).message).toMatch(/LF_SMTP_URL and LF_SMTP_U…
+       |                                     ^
+     92|     expect(leaks(both)).not.toContain(PASSWORD);
+     93|     const missing = thrown(() =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/24]⎯
+
+ FAIL  |unit| packages/modules/email/src/smtp-config.test.ts > SS-PLAT-410 SMTP settings from a compose file secret [T-0390] > SS-PLAT-410 a malformed or non-SMTP URL is refused at start with an error that never contains the URL or password
+AssertionError: /run/secrets/bad_url: expected '(0 , __vite_ssr_import_1__.smtpConfig…' to match /LF_SMTP_URL/
+
+- Expected:
+/LF_SMTP_URL/
+
++ Received:
+"(0 , __vite_ssr_import_1__.smtpConfigFromEnv) is not a function"
+
+ ❯ packages/modules/email/src/smtp-config.test.ts:107:46
+    105|         smtpConfigFromEnv({ LF_SMTP_URL_FILE: file, LF_SMTP_FROM: 'a@b…
+    106|       );
+    107|       expect((error as Error).message, file).toMatch(/LF_SMTP_URL/);
+       |                                              ^
+    108|       expect(leaks(error), file).not.toContain(PASSWORD);
+    109|       expect(leaks(error), file).not.toContain('smtp.example.net');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/24]⎯
+
+ FAIL  |unit| packages/modules/email/src/smtp-config.test.ts > SS-PLAT-410 SMTP settings from a compose file secret [T-0390] > SS-PLAT-410 SmtpSender never puts the URL into a construction error
+AssertionError: expected 'Invalid URL' to match /LF_SMTP_URL/
+
+- Expected:
+/LF_SMTP_URL/
+
++ Received:
+"Invalid URL"
+
+ ❯ packages/modules/email/src/smtp-config.test.ts:117:38
+    115|       () => new SmtpSender({ url: `smtps://mailer:${PASSWORD}@[x`, fro…
+    116|     );
+    117|     expect((error as Error).message).toMatch(/LF_SMTP_URL/);
+       |                                      ^
+    118|     expect(leaks(error)).not.toContain(PASSWORD);
+    119|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/24]⎯
+
+
+ Test Files  5 failed (5)
+      Tests  24 failed | 53 passed (77)
+   Start at  18:15:49
+   Duration  2.39s (transform 1.71s, setup 0ms, import 4.14s, tests 585ms, environment 1ms)
+

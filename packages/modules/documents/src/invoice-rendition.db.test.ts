@@ -280,3 +280,51 @@ describe('SS-PLAT-381 a stored rendition hash must match its content [T-0408]', 
     expect(r.rows[0]?.def).toMatch(/sha256\(content\)/);
   });
 });
+
+/**
+ * SS-PLAT-413 (T-0390, RQ-0249 F4, DL-1573): the size cap is checked on the loaded invoice before
+ * Chromium: over the limit is a permanent TOO_LARGE, nothing renders and nothing is stored.
+ */
+describe('SS-PLAT-413 the size cap refuses before rendering [T-0390]', () => {
+  it('SS-PLAT-413 an invoice over the line or HTML limit is TOO_LARGE, unrendered and unstored', async () => {
+    const c = await createPostedInvoiceFixture('01900000-0000-7000-8000-000000039013', {
+      tdb: a.f.tdb,
+      prefix: 'CINV-',
+    });
+    try {
+      for (const limits of [
+        { maxLines: 1, maxHtmlBytes: 4 * 1024 * 1024 },
+        { maxLines: 1000, maxHtmlBytes: 1024 },
+      ]) {
+        const r = fakeRenderer();
+        await expect(
+          c.f.inTenant((trx) =>
+            storeInvoiceRendition(trx, {
+              companyId: c.f.companyId,
+              invoiceId: c.invoiceId,
+              renderer: r,
+              sourceEventId: null,
+              limits,
+            }),
+          ),
+        ).rejects.toMatchObject({ name: 'RenditionError', code: 'TOO_LARGE', retryable: false });
+        expect(r.calls).toEqual([]);
+        expect(await rows(c.invoiceId)).toEqual([]);
+      }
+      // Within the default limits the same invoice renders and is stored.
+      const r = fakeRenderer();
+      await c.f.inTenant((trx) =>
+        storeInvoiceRendition(trx, {
+          companyId: c.f.companyId,
+          invoiceId: c.invoiceId,
+          renderer: r,
+          sourceEventId: null,
+        }),
+      );
+      expect(r.calls).toHaveLength(1);
+      expect(await rows(c.invoiceId)).toHaveLength(1);
+    } finally {
+      await c.f.close();
+    }
+  });
+});

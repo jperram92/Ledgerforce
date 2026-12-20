@@ -125,6 +125,74 @@ export interface Aged {
   totals: Record<AgeBucket | 'total', string>;
 }
 
+/** Totals of the decreases whose adjustment note is not held (decimal strings). */
+export interface DecreaseTotals {
+  decrease_net: string;
+  decrease_tax: string;
+  decrease_gross: string;
+}
+
+export interface BasLodgement {
+  lodgement_id: string;
+  company_id: string;
+  from: string;
+  to: string;
+  lodged_on: string;
+  reference: string | null;
+  recorded_by: string | null;
+  recorded_at: string;
+  replayed: boolean;
+}
+
+export interface MissingAdjustmentNote {
+  source_type:
+    | 'single_supply_cancellation'
+    | 'single_supply_refund'
+    | 'single_supply_final_invoice'
+    | 'single_supply_variation';
+  source_id: string;
+  contract_id: string;
+  reference: string;
+  party_id: string;
+  document_date: string;
+  entry_id: string;
+  entry_date: string;
+  decrease_net: string;
+  decrease_tax: string;
+}
+
+export interface BasLodgementWarning extends DecreaseTotals {
+  code: 'ADJUSTMENT_NOTES_NOT_HELD';
+  message: string;
+  count: number;
+  as_at: string;
+  lodged_on: string | null;
+}
+
+/** GET /tax/bas/single-supply (apps/api BasController, T-0420). */
+export interface BasPreparation {
+  company_id: string;
+  from: string;
+  to: string;
+  basis: 'accrual' | 'cash';
+  bas_frequency: string;
+  as_at: string;
+  held_on: string;
+  labels: Record<string, string>;
+  lodgement: BasLodgement | null;
+  missing_adjustment_notes: MissingAdjustmentNote[];
+  missing_adjustment_notes_total: DecreaseTotals;
+  lodgement_warnings: BasLodgementWarning[];
+}
+
+export interface RecordLodgement {
+  company_id: string;
+  from: string;
+  to: string;
+  lodged_on: string;
+  reference?: string;
+}
+
 export interface RangeQuery {
   from?: string | null | undefined;
   to: string;
@@ -143,6 +211,8 @@ export interface ReportsClient {
   glDetail(companyId: string, q: GlDetailQuery): Promise<GlDetail>;
   agedReceivables(companyId: string, asOf: string): Promise<Aged>;
   agedPayables(companyId: string, asOf: string): Promise<Aged>;
+  basPreparation(companyId: string, q: { from: string; to: string }): Promise<BasPreparation>;
+  recordLodgement(body: RecordLodgement, idempotencyKey: string): Promise<BasLodgement>;
 }
 
 /** `?company_id=…&from=…` in the given order, leaving out empty values. */
@@ -153,6 +223,21 @@ export function query(pairs: [string, string | null | undefined][]): string {
 }
 
 export function createReportsClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): ReportsClient {
+  async function post<T>(path: string, body: unknown, key: string): Promise<T> {
+    const res = await env.fetch(`${env.apiBase}${path}`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        'idempotency-key': key,
+      },
+      body: JSON.stringify(body),
+    });
+    const data: unknown = await res.json().catch(() => null);
+    if (!res.ok) throw new AdminApiError(res.status, data);
+    return data as T;
+  }
   async function get<T>(path: string): Promise<T> {
     const res = await env.fetch(`${env.apiBase}${path}`, {
       method: 'GET',
@@ -212,5 +297,14 @@ export function createReportsClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Rep
           ['as_of', asOf],
         ])}`,
       ),
+    basPreparation: (co, q) =>
+      get(
+        `/tax/bas/single-supply${query([
+          ['company_id', co],
+          ['from', q.from],
+          ['to', q.to],
+        ])}`,
+      ),
+    recordLodgement: (body, key) => post('/tax/bas/lodgements', body, key),
   };
 }

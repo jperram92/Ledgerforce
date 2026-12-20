@@ -1,0 +1,34 @@
+
+ RUN  v4.1.12 <repo>
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44883
+ ❯ |api-db| apps/api/src/ar/invoice-pdf.db.test.ts (8 tests | 1 failed) 1409ms
+     × SS-PLAT-419 a user click from another site downloads the PDF (Salesforce link, T-0442, I-2) 17ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf.db.test.ts > T-0391 stored invoice PDF download > SS-PLAT-419 a user click from another site downloads the PDF (Salesforce link, T-0442, I-2)
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/ar/invoice-pdf.db.test.ts:239:22
+    237|   it('SS-PLAT-419 a user click from another site downloads the PDF (Sa…
+    238|     const r = await get(pdfPath(a.invoiceId, a.f.companyId), 'arClerk'…
+    239|     expect(r.status).toBe(200);
+       |                      ^
+    240|     expect(Buffer.from(await r.arrayBuffer()).equals(Buffer.from(pdfOf…
+    241|     expect(r.headers.get('content-disposition')).toBe(`attachment; fil…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+   Start at  04:52:09
+   Duration  5.58s (transform 2.13s, setup 0ms, import 3.31s, tests 1.41s, environment 0ms)
+

@@ -1,0 +1,40 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a7e1ad3d5b150add4
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36191
+(node:15297) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-render-queue.db.test.ts (5 tests | 1 failed | 4 skipped) 1557ms
+     × SS-PLAT-411 with groupConcurrency 1 one tenant takes one render slot; the other tenant renders next 90ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-queue.db.test.ts > SS-PLAT-411 rendering runs on its own queue [T-0390] > SS-PLAT-411 with groupConcurrency 1 one tenant takes one render slot; the other tenant renders next
+AssertionError: expected [ …(4) ] to deeply equal [ …(2) ]
+
+- Expected
++ Received
+
+  [
+    "01a27aee-c763-7558-b196-217b82a5f280",
++   "01a27aee-c770-754f-89fd-b5e17df31523",
++   "01a27aee-c778-77a2-ae30-d0ea6055b54d",
+    "01a27aee-c77c-79a6-aa60-c6d96313ba00",
+  ]
+
+ ❯ apps/worker/src/invoice-render-queue.db.test.ts:295:43
+    293|     const first = await w.fetch<DeliveryJob>(OUTBOX_RENDER_QUEUE, opts…
+    294|     // Tenant A queued three before tenant B's one, yet one fetch take…
+    295|     expect(first.map((j) => j.id).sort()).toEqual([a1, b1].sort());
+       |                                           ^
+    296|     // While both are active, neither tenant gets a second slot.
+    297|     expect(await w.fetch(OUTBOX_RENDER_QUEUE, opts)).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 skipped (5)
+   Start at  18:19:53
+   Duration  4.96s (transform 1.28s, setup 0ms, import 2.20s, tests 1.56s, environment 0ms)
+

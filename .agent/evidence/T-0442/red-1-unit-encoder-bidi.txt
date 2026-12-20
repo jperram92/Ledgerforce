@@ -1,0 +1,30 @@
+
+ RUN  v4.1.12 <repo>
+
+ ❯ |api-unit| apps/api/src/security/content-disposition.test.ts (8 tests | 1 failed) 180ms
+     × SS-PLAT-418 bidi controls, format characters and line/paragraph separators become _ (T-0442, L-1) 4ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-unit| apps/api/src/security/content-disposition.test.ts > contentDispositionAttachment [T-0391] > SS-PLAT-418 bidi controls, format characters and line/paragraph separators become _ (T-0442, L-1)
+AssertionError: 202e: expected 'attachment; filename="A_B.pdf"; filen…' to be 'attachment; filename="A_B.pdf"' // Object.is equality
+
+Expected: "attachment; filename="A_B.pdf""
+Received: "attachment; filename="A_B.pdf"; filename*=UTF-8''A%E2%80%AEB.pdf"
+
+ ❯ apps/api/src/security/content-disposition.test.ts:116:98
+    114|     ];
+    115|     for (const cp of named) {
+    116|       expect(contentDispositionAttachment(`A${String.fromCodePoint(cp)…
+       |                                                                                                  ^
+    117|         'attachment; filename="A_B.pdf"',
+    118|       );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+   Start at  04:48:13
+   Duration  814ms (transform 125ms, setup 0ms, import 169ms, tests 180ms, environment 0ms)
+

@@ -137,3 +137,29 @@
     display: block;
   }
 }
+
+/* BAS preparation (T-0420): the lodgement warning stands out before the labels it qualifies. */
+.bas-warning {
+  border-left: 4px solid var(--now);
+  background: var(--now-soft);
+  padding: var(--s3) var(--s4);
+}
+.bas-warning p {
+  margin: 0 0 var(--s2);
+}
+.bas-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+  margin: 0 0 var(--s2);
+}
+.bas-totals dt {
+  color: var(--ink-2);
+}
+.bas-totals dd {
+  margin: 0;
+  font-weight: 800;
+}
+.bas-lodge {
+  margin-top: var(--s2);
+}

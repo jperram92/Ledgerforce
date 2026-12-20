@@ -24,6 +24,13 @@
  *   payout. Readers use the app.bank_line_suggestion view over both tables; acceptSuggestion takes
  *   an id from either and records a payout as its journal entry (method `suggestion`).
  *
+ * - Failed Stripe payouts (T-0436, RQ-0251, ADR-0142 amendment 1, migration 0110): a payout that
+ *   failed is a candidate only for lines dated before its failure, and its GP-061 entry is a
+ *   candidate (kind `stripe_payout_failure`, money out) for the return line; stale payout
+ *   suggestions are dismissed by the next run. reconcileFailedPayoutPair: when the statement shows
+ *   neither line, a person reconciles the GP-027 and GP-061 entries against each other
+ *   (app.bank_book_offset); nothing is posted.
+ *
  * This module never writes ledger tables; the database guard (0050) re-checks every match.
  */
 import type { Database } from '@ledgerforce/db';
@@ -59,7 +66,8 @@ export type BankMatchErrorCode =
   | 'SUGGESTION_CLOSED'
   | 'NOT_MATCHED'
   | 'NOT_A_CANDIDATE'
-  | 'RECONCILED';
+  | 'RECONCILED'
+  | 'PAYOUT_FAILED';
 
 export class BankMatchError extends DomainError {
   declare readonly code: BankMatchErrorCode;
@@ -151,9 +159,11 @@ async function unmatchedCandidates(
     amount: string;
     date: string;
     refs: (string | null)[];
+    failed_on: string | null;
   }>`
     SELECT 'customer_receipt' AS kind, r.id::text, r.entry_id::text, r.amount::text,
-           to_char(r.receipt_date, 'YYYY-MM-DD') AS date, ARRAY[r.reference, r.receipt_no] AS refs
+           to_char(r.receipt_date, 'YYYY-MM-DD') AS date, ARRAY[r.reference, r.receipt_no] AS refs,
+           NULL::text AS failed_on
       FROM app.customer_receipt r
      WHERE r.company_id = ${bank.company_id} AND r.account_id = ${bank.gl_account_id}
        AND r.receipt_date BETWEEN ${from}::date - ${MATCH_WINDOW_DAYS}::int AND ${to}::date + ${MATCH_WINDOW_DAYS}::int
@@ -161,7 +171,7 @@ async function unmatchedCandidates(
                         WHERE m.tenant_id = r.tenant_id AND m.journal_entry_id = r.entry_id AND m.status = 'matched')
     UNION ALL
     SELECT 'supplier_payment', b.id::text, c.entry_id::text, (-b.total)::text,
-           to_char(c.confirmed_on, 'YYYY-MM-DD'), ARRAY[b.batch_no, c.bank_reference]
+           to_char(c.confirmed_on, 'YYYY-MM-DD'), ARRAY[b.batch_no, c.bank_reference], NULL
       FROM app.payment_batch_confirmation c
       JOIN app.payment_batch b ON b.tenant_id = c.tenant_id AND b.id = c.batch_id
      WHERE c.company_id = ${bank.company_id} AND b.account_id = ${bank.gl_account_id}
@@ -171,9 +181,14 @@ async function unmatchedCandidates(
     UNION ALL
     -- T-0130 (RQ-0241, DL-1487): a posted Stripe payout whose GP-027 entry debits this bank's GL
     -- account by the payout amount; references: payout id, bank trace id, statement descriptor.
+    -- T-0436 (RQ-0251 Q4): a failed payout carries its failure date (no candidate on or after it);
+    -- a payout whose entries were reconciled as a pair is no candidate at all.
     SELECT 'stripe_payout', p.id::text, p.entry_id::text, p.amount::text,
-           to_char(p.arrival_date, 'YYYY-MM-DD'), ARRAY[p.stripe_payout_id, p.trace_id, p.statement_descriptor]
+           to_char(p.arrival_date, 'YYYY-MM-DD'), ARRAY[p.stripe_payout_id, p.trace_id, p.statement_descriptor],
+           to_char(x.failed_on, 'YYYY-MM-DD')
       FROM app.stripe_payout p
+      LEFT JOIN app.stripe_payout_failure x
+        ON x.tenant_id = p.tenant_id AND x.stripe_payout_id = p.stripe_payout_id
      WHERE p.company_id = ${bank.company_id}
        AND p.arrival_date BETWEEN ${from}::date - ${MATCH_WINDOW_DAYS}::int AND ${to}::date + ${MATCH_WINDOW_DAYS}::int
        AND EXISTS (SELECT 1 FROM app.journal_line l
@@ -181,6 +196,25 @@ async function unmatchedCandidates(
                       AND l.account_id = ${bank.gl_account_id} AND l.debit = p.amount)
        AND NOT EXISTS (SELECT 1 FROM app.bank_match m
                         WHERE m.tenant_id = p.tenant_id AND m.journal_entry_id = p.entry_id AND m.status = 'matched')
+       AND NOT EXISTS (SELECT 1 FROM app.bank_book_offset o
+                        WHERE o.tenant_id = p.tenant_id AND o.debit_entry_id = p.entry_id AND o.status = 'matched')
+    UNION ALL
+    -- T-0436 (RQ-0251 Q2): a failed payout's GP-061 entry credits this bank's GL account by the
+    -- payout amount (money out, dated the failure); the return line carries the payout's references.
+    SELECT 'stripe_payout_failure', x.id::text, x.entry_id::text, (-x.amount)::text,
+           to_char(x.failed_on, 'YYYY-MM-DD'), ARRAY[p.stripe_payout_id, p.trace_id, p.statement_descriptor],
+           NULL
+      FROM app.stripe_payout_failure x
+      JOIN app.stripe_payout p ON p.tenant_id = x.tenant_id AND p.stripe_payout_id = x.stripe_payout_id
+     WHERE x.company_id = ${bank.company_id}
+       AND x.failed_on BETWEEN ${from}::date - ${MATCH_WINDOW_DAYS}::int AND ${to}::date + ${MATCH_WINDOW_DAYS}::int
+       AND EXISTS (SELECT 1 FROM app.journal_line l
+                    WHERE l.tenant_id = x.tenant_id AND l.entry_id = x.entry_id
+                      AND l.account_id = ${bank.gl_account_id} AND l.credit = x.amount)
+       AND NOT EXISTS (SELECT 1 FROM app.bank_match m
+                        WHERE m.tenant_id = x.tenant_id AND m.journal_entry_id = x.entry_id AND m.status = 'matched')
+       AND NOT EXISTS (SELECT 1 FROM app.bank_book_offset o
+                        WHERE o.tenant_id = x.tenant_id AND o.credit_entry_id = x.entry_id AND o.status = 'matched')
      ORDER BY 5, 2`.execute(trx);
   return r.rows.map((x) => ({
     kind: x.kind,
@@ -189,7 +223,39 @@ async function unmatchedCandidates(
     amount: x.amount,
     date: x.date,
     references: x.refs.filter((s): s is string => s !== null && s.trim() !== ''),
+    ...(x.failed_on === null ? {} : { failedOn: x.failed_on }),
   }));
+}
+
+/** A Stripe payout candidate is recorded as its journal entry (0056 `journal_entry` source). */
+const isEntrySource = (kind: string | null): kind is 'stripe_payout' | 'stripe_payout_failure' =>
+  kind === 'stripe_payout' || kind === 'stripe_payout_failure';
+
+/**
+ * Open payout suggestions that can no longer be right (T-0436, RQ-0251 Q4): a payout that failed
+ * on or before the line's date, or an entry reconciled against its offsetting entry. Dismissed.
+ */
+async function dismissStaleEntrySuggestions(
+  trx: Trx,
+  bankAccountId: string,
+  by: string | null,
+): Promise<void> {
+  await sql`
+    UPDATE app.bank_match_entry_suggestion s
+       SET status = 'dismissed', decided_by = ${by}, decided_at = clock_timestamp()
+      FROM app.bank_statement_line l
+     WHERE s.bank_account_id = ${bankAccountId} AND s.status = 'open'
+       AND l.tenant_id = s.tenant_id AND l.id = s.statement_line_id
+       AND ((s.source_kind = 'stripe_payout' AND EXISTS (
+              SELECT 1 FROM app.stripe_payout p
+                JOIN app.stripe_payout_failure x
+                  ON x.tenant_id = p.tenant_id AND x.stripe_payout_id = p.stripe_payout_id
+               WHERE p.tenant_id = s.tenant_id AND p.id = s.source_id AND x.failed_on <= l.posted_on))
+         OR EXISTS (SELECT 1 FROM app.bank_book_offset o
+                     WHERE o.tenant_id = s.tenant_id AND o.status = 'matched'
+                       AND s.journal_entry_id IN (o.debit_entry_id, o.credit_entry_id)))`.execute(
+    trx,
+  );
 }
 
 async function activeRules(trx: Trx, bank: BankAccountRow): Promise<MatchRule[]> {
@@ -227,6 +293,7 @@ export async function runMatching(
   const bank = await bankAccount(trx, opts.bankAccountId);
   // One run per bank account at a time, so two runs cannot pair the same transaction twice.
   await sql`SELECT 1 FROM app.bank_account WHERE id = ${bank.id} FOR UPDATE`.execute(trx);
+  await dismissStaleEntrySuggestions(trx, bank.id, opts.runBy ?? null);
   const lines = await unmatchedLines(trx, bank.id);
   if (lines.length === 0) return { linesConsidered: 0, autoMatched: 0, suggested: 0 };
   const dates = lines.map((l) => l.postedOn).sort();
@@ -234,8 +301,9 @@ export async function runMatching(
   const plan = planMatches(lines, candidates, await activeRules(trx, bank));
 
   for (const a of plan.auto) {
-    // A Stripe payout is matched as its journal entry (0056 allows and guards that source).
-    const payout = a.candidate.kind === 'stripe_payout';
+    // A Stripe payout (or its failure, T-0436) is matched as its journal entry (0056 allows and
+    // guards that source).
+    const payout = isEntrySource(a.candidate.kind);
     await recordMatch(trx, bank, {
       lineId: a.lineId,
       entryId: a.candidate.entryId,
@@ -251,11 +319,11 @@ export async function runMatching(
     // The 0056 CHECK has no Stripe payout source and cannot be widened (DL-0304): a payout
     // suggestion goes to the 0107 table, whose guard checks that the payout posted the entry.
     const r =
-      s.kind === 'candidate' && s.candidate.kind === 'stripe_payout'
+      s.kind === 'candidate' && isEntrySource(s.candidate.kind)
         ? await sql`
           INSERT INTO app.bank_match_entry_suggestion (company_id, bank_account_id, statement_line_id,
                                                        source_kind, source_id, journal_entry_id, basis)
-          SELECT ${bank.company_id}, ${bank.id}, ${s.lineId}, 'stripe_payout', ${s.candidate.id},
+          SELECT ${bank.company_id}, ${bank.id}, ${s.lineId}, ${s.candidate.kind}, ${s.candidate.id},
                  ${s.candidate.entryId}, ${s.basis ?? 'reference'}
            WHERE NOT EXISTS (SELECT 1 FROM app.bank_match_entry_suggestion x
                               WHERE x.statement_line_id = ${s.lineId}
@@ -647,7 +715,8 @@ interface CandidateRow {
   id: string;
   kind: 'candidate' | 'rule';
   status: string;
-  source_kind: 'customer_receipt' | 'supplier_payment' | 'stripe_payout' | null;
+  source_kind:
+    'customer_receipt' | 'supplier_payment' | 'stripe_payout' | 'stripe_payout_failure' | null;
   source_id: string | null;
   journal_entry_id: string | null;
 }
@@ -725,9 +794,27 @@ export async function acceptSuggestion(
       `journal entry ${s.journal_entry_id} is already matched to another statement line`,
     );
   }
+  // T-0436 (RQ-0251 Q4): a payout that failed on or before the line's date cannot explain it (the
+  // suggestion predates the failure). An entry reconciled as a pair has its suggestions dismissed
+  // when it is paired, and the 0110 guard refuses its match whatever the caller.
+  if (s.source_kind === 'stripe_payout') {
+    const failed = await sql<{ failed_on: string }>`
+      SELECT to_char(x.failed_on, 'YYYY-MM-DD') AS failed_on
+        FROM app.stripe_payout p
+        JOIN app.stripe_payout_failure x
+          ON x.tenant_id = p.tenant_id AND x.stripe_payout_id = p.stripe_payout_id
+       WHERE p.id = ${s.source_id} AND x.failed_on <= ${line.posted_on}::date`.execute(trx);
+    const f = failed.rows[0];
+    if (f) {
+      throw new BankMatchError(
+        'PAYOUT_FAILED',
+        `the payout of suggestion ${s.id} failed on ${f.failed_on}; it cannot explain a line dated ${line.posted_on}`,
+      );
+    }
+  }
   const bank = await bankAccount(trx, line.bank_account_id);
-  const sourceKind = s.source_kind === 'stripe_payout' ? 'journal_entry' : s.source_kind;
-  const sourceId = s.source_kind === 'stripe_payout' ? s.journal_entry_id : s.source_id;
+  const sourceKind = isEntrySource(s.source_kind) ? 'journal_entry' : s.source_kind;
+  const sourceId = isEntrySource(s.source_kind) ? s.journal_entry_id : s.source_id;
   const matchId = await recordMatch(
     trx,
     bank,
@@ -743,4 +830,120 @@ export async function acceptSuggestion(
     s.id,
   );
   return { matchId, journalEntryId: s.journal_entry_id, sourceKind, sourceId };
+}
+
+export interface ReconcileFailedPayoutPairInput {
+  bankAccountId: string;
+  /** The Stripe payout id (po_…) of a payout that failed after it was paid. */
+  stripePayoutId: string;
+  by: string;
+}
+
+export interface ReconcileFailedPayoutPairResult {
+  offsetId: string;
+  /** The payout's GP-027 entry (money in). */
+  payoutEntryId: string;
+  /** Its GP-061 entry (money out). */
+  failureEntryId: string;
+  /** True when the pair was already reconciled: nothing new was recorded. */
+  replayed: boolean;
+}
+
+const PAYOUT_ID_RE = /^po_[A-Za-z0-9]{8,64}$/;
+
+/**
+ * A failed payout that never reached the bank (T-0436, RQ-0251 Q3): a person reconciles its GP-027
+ * and GP-061 entries against each other on the bank account, with no statement line (as Xero's
+ * Mark as Reconciled, QuickBooks ticking both in the Reconcile window, Odoo reconciling the
+ * journal items). Nothing is posted: the bank already nets to 0.00 (GP-061). The pair then leaves
+ * the outstanding book items and neither entry can be matched to a statement line (migration 0110
+ * guards). Idempotent per payout.
+ *
+ * Refusals: NOT_FOUND (no failed payout of that id in the bank account's company),
+ * NOT_A_CANDIDATE (its entries are not on this bank account's GL account), ALREADY_MATCHED (an
+ * entry is matched to a statement line — reconcile the lines instead).
+ */
+export async function reconcileFailedPayoutPair(
+  trx: Trx,
+  input: ReconcileFailedPayoutPairInput,
+): Promise<ReconcileFailedPayoutPairResult> {
+  const bank = await bankAccount(trx, input.bankAccountId);
+  // Serialise with matching runs of this account (runMatching locks the same row).
+  await sql`SELECT 1 FROM app.bank_account WHERE id = ${bank.id} FOR UPDATE`.execute(trx);
+  const pr = await sql<{ failure_id: string; payout_entry: string; failure_entry: string }>`
+    SELECT x.id::text AS failure_id, p.entry_id::text AS payout_entry, x.entry_id::text AS failure_entry
+      FROM app.stripe_payout_failure x
+      JOIN app.stripe_payout p ON p.tenant_id = x.tenant_id AND p.stripe_payout_id = x.stripe_payout_id
+     WHERE x.company_id = ${bank.company_id}
+       AND x.stripe_payout_id = ${PAYOUT_ID_RE.test(input.stripePayoutId) ? input.stripePayoutId : null}`.execute(
+    trx,
+  );
+  const pair = pr.rows[0];
+  if (!pair) {
+    throw new BankMatchError(
+      'NOT_FOUND',
+      `no failed Stripe payout ${input.stripePayoutId} in this bank account's company`,
+    );
+  }
+  const done = await sql<{ id: string }>`
+    SELECT id::text FROM app.bank_book_offset
+     WHERE source_kind = 'stripe_payout_failure' AND source_id = ${pair.failure_id}
+       AND bank_account_id = ${bank.id} AND status = 'matched'`.execute(trx);
+  const result = (offsetId: string, replayed: boolean): ReconcileFailedPayoutPairResult => ({
+    offsetId,
+    payoutEntryId: pair.payout_entry,
+    failureEntryId: pair.failure_entry,
+    replayed,
+  });
+  if (done.rows[0]) return result(done.rows[0].id, true);
+  const onAccount = await sql<{ n: number }>`
+    SELECT count(DISTINCT l.entry_id)::int AS n FROM app.journal_line l
+     WHERE l.entry_id IN (${pair.payout_entry}::uuid, ${pair.failure_entry}::uuid)
+       AND l.account_id = ${bank.gl_account_id}`.execute(trx);
+  if (onAccount.rows[0]?.n !== 2) {
+    throw new BankMatchError(
+      'NOT_A_CANDIDATE',
+      `the entries of payout ${input.stripePayoutId} are not on this bank account's GL account`,
+    );
+  }
+  const matched = await sql`
+    SELECT 1 FROM app.bank_match
+     WHERE status = 'matched'
+       AND journal_entry_id IN (${pair.payout_entry}::uuid, ${pair.failure_entry}::uuid)`.execute(
+    trx,
+  );
+  if (matched.rows.length > 0) {
+    throw new BankMatchError(
+      'ALREADY_MATCHED',
+      `an entry of payout ${input.stripePayoutId} is matched to a statement line; reconcile the lines instead`,
+    );
+  }
+  const r = await sql<{ id: string }>`
+    INSERT INTO app.bank_book_offset (company_id, bank_account_id, source_kind, source_id,
+                                      debit_entry_id, credit_entry_id, matched_by)
+    VALUES (${bank.company_id}, ${bank.id}, 'stripe_payout_failure', ${pair.failure_id},
+            ${pair.payout_entry}, ${pair.failure_entry}, ${input.by})
+    RETURNING id::text`.execute(trx);
+  const offsetId = r.rows[0]?.id;
+  if (!offsetId) throw new Error('bank book offset insert returned nothing');
+  await dismissStaleEntrySuggestions(trx, bank.id, input.by);
+  await trx
+    .insertInto('audit.audit_log')
+    .values({
+      actor_type: 'user',
+      actor_user_id: input.by,
+      action: 'bank.failed_payout_pair_reconciled',
+      entity_type: 'bank_book_offset',
+      entity_id: offsetId,
+      before: null,
+      after: JSON.stringify({
+        companyId: bank.company_id,
+        bankAccountId: bank.id,
+        stripePayoutId: input.stripePayoutId,
+        payoutEntryId: pair.payout_entry,
+        failureEntryId: pair.failure_entry,
+      }),
+    })
+    .execute();
+  return result(offsetId, false);
 }

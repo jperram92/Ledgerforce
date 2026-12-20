@@ -1,0 +1,12 @@
+
+Running 7 tests using 2 workers
+
+  ✓  2 [chromium] › tests/e2e/web/bas-preparation.spec.ts:333:1 › SS-PLAT-405 a period with every note held shows no warning [T-0420] (4.9s)
+  ✓  1 [chromium] › tests/e2e/web/bas-preparation.spec.ts:252:3 › SS-PLAT-405 BAS preparation shows the lodgement warning beside the labels, with its totals and the decreases @ 1440 [T-0420] (7.3s)
+  ✓  3 [chromium] › tests/e2e/web/bas-preparation.spec.ts:345:1 › SS-PLAT-405 someone without tax.read is told who can prepare the BAS, and sees no figures [T-0420] (2.6s)
+  ✓  5 [chromium] › tests/e2e/web/bas-preparation.spec.ts:357:1 › SS-PLAT-405 the Reports page lists BAS preparation [T-0420] (2.5s)
+  ✓  4 [chromium] › tests/e2e/web/bas-preparation.spec.ts:303:3 › SS-PLAT-405 recording the lodgement shows it, and the warning then names the lodgement day @ 1440 [T-0420] (4.5s)
+  ✓  6 [chromium] › tests/e2e/web/bas-preparation.spec.ts:252:3 › SS-PLAT-405 BAS preparation shows the lodgement warning beside the labels, with its totals and the decreases @ 390 [T-0420] (4.3s)
+  ✓  7 [chromium] › tests/e2e/web/bas-preparation.spec.ts:303:3 › SS-PLAT-405 recording the lodgement shows it, and the warning then names the lodgement day @ 390 [T-0420] (3.8s)
+
+  7 passed (23.1s)

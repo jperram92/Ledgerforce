@@ -10,6 +10,13 @@
  *     ar.invoice.approve; SoD SOD_INVOICE_SELF_APPROVAL with the creator read from the invoice;
  *     Idempotency-Key required; the posted invoice is the replay record (same approver → 200
  *     `replayed: true`, anyone else → 409 already_posted); audited; GP-001 via approveInvoice.
+ *   GET /ar/invoices/:id/pdf?company_id=  — the stored PDF of a posted invoice (T-0391, ADR-0143,
+ *     DL-1578): app.document_rendition read in the session's tenant (RLS; the tenant never comes
+ *     from the URL), ar.read; an attachment with an RFC 6266/8187 file name, application/pdf,
+ *     nosniff, no-store and a sandbox CSP. Another tenant's or company's invoice, a draft and an
+ *     invoice not rendered yet are the same 404. Salesforce's LF_PDF_Link__c points here.
+ *     A cross-site (or same-site) request that is not a user-activated top-level navigation gets
+ *     that same 404 before any lookup (T-0442, review L-2, ADR-0143 amendment 1, DL-1587).
  */
 import {
   BadRequestException,
@@ -24,7 +31,9 @@ import {
   Post,
   Query,
   Req,
+  Res,
   ServiceUnavailableException,
+  StreamableFile,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
@@ -35,10 +44,13 @@ import {
   previewInvoiceJournal,
   type DocumentOutbox,
 } from '@ledgerforce/ar';
+import { CUSTOMER_INVOICE, findDocumentRendition } from '@ledgerforce/documents';
 import { PostingError, type PostingOutbox } from '@ledgerforce/ledger';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { principalOf, tokenPrincipalOf } from '../auth/session-tenant-resolver.ts';
 import { RequirePermission } from '../authz/permission.decorator.ts';
+import { contentDispositionAttachment } from '../security/content-disposition.ts';
+import { isSameOriginOrUserNavigation } from '../security/fetch-metadata.ts';
 import { InvalidSodSubject, SoD, type SubjectFrom } from '../sod/sod.decorator.ts';
 import { sodOutlook } from '../sod/sod.service.ts';
 import { AuditTrail, TenantTx } from '../tenancy/tenant-tx.ts';
@@ -46,6 +58,8 @@ import { DOCUMENT_OUTBOX, POSTING_OUTBOX } from '../tokens.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUSES = new Set(['draft', 'posted', 'void']);
+/** The inbox PDFs' policy (RQ-0148): no script, no framing, an opaque origin if ever rendered. */
+const PDF_CSP = "default-src 'none'; frame-ancestors 'none'; sandbox";
 
 const uuid = (v: unknown, field: string): string => {
   if (typeof v !== 'string' || !UUID.test(v)) {
@@ -223,6 +237,32 @@ export class ArInvoicesController {
         party_id: l.partyId,
       })),
     };
+  }
+
+  /** The stored PDF (T-0391, ADR-0143); see the file comment. */
+  @Get(':id/pdf')
+  @RequirePermission('ar.read')
+  async pdf(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Param('id') id: string,
+    @Query('company_id') companyId: unknown,
+  ): Promise<StreamableFile> {
+    const company = uuid(companyId, 'company_id');
+    const invoiceId = uuid(id, 'id');
+    const notFound = () =>
+      new NotFoundException({ error: 'not_found', message: 'invoice PDF not found' });
+    // A scripted cross-site popup must not tell a download from a 404 (DL-1587).
+    if (!isSameOriginOrUserNavigation(req.headers)) throw notFound();
+    const pdf = await findDocumentRendition(this.tx.get(), company, CUSTOMER_INVOICE, invoiceId);
+    if (!pdf) throw notFound();
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Length', String(pdf.sizeBytes));
+    res.setHeader('Content-Disposition', contentDispositionAttachment(pdf.fileName));
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', PDF_CSP);
+    return new StreamableFile(pdf.content);
   }
 
   @Post(':id/approve')

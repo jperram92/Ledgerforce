@@ -1,0 +1,221 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ad069f9b86034452d
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36605
+ ❯ |db| packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts (10 tests | 9 failed) 1399ms
+     × SS-PLAT-421 SS-PLAT-423 a matching run pairs deposit → GP-027 and return → GP-061, suggests E’s failure for the reference-less return, and offers C nothing after its failure 25ms
+     × SS-PLAT-421 a reference-less return line gets the failure as a stored amount suggestion; accepting it matches the GP-061 entry 17ms
+     × SS-PLAT-423 a suggestion stored before the payout failed cannot be accepted and the next run dismisses it 53ms
+     × SS-PLAT-422 pairing records the offset, posts nothing, and is idempotent 6ms
+     × SS-PLAT-422 the paired entries leave the outstanding items once both are dated on or before the as-of date 16ms
+     × SS-PLAT-422 a paired entry can no longer be matched to a statement line 33ms
+     × SS-PLAT-422 refusals: a matched pair, a payout that did not fail, an unknown payout, another bank account 7ms
+     × SS-PLAT-424 lf_app cannot record a pair that is not one failed payout’s GP-027 and GP-061, or whose entries are matched 12ms
+     × SS-PLAT-424 lf_app cannot delete an offset or change anything but the undo columns 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts > SS-PLAT-421: the return line of a failed payout matches its GP-061 entry [T-0436] > SS-PLAT-421 SS-PLAT-423 a matching run pairs deposit → GP-027 and return → GP-061, suggests E’s failure for the reference-less return, and offers C nothing after its failure
+AssertionError: expected { linesConsidered: 6, …(2) } to deeply equal { linesConsidered: 6, …(2) }
+
+- Expected
++ Received
+
+  {
+-   "autoMatched": 2,
++   "autoMatched": 1,
+    "linesConsidered": 6,
+    "suggested": 3,
+  }
+
+ ❯ packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts:272:17
+    270|     // Auto: A's deposit and A's return. Suggestions: B for the +700.0…
+    271|     // E's failure for −260.00, D (not failed yet) for +450.00. C's +3…
+    272|     expect(run).toEqual({ linesConsidered: 6, autoMatched: 2, suggeste…
+       |                 ^
+    273|     expect(await f.countEntries()).toBe(before);
+    274|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts > SS-PLAT-421: the return line of a failed payout matches its GP-061 entry [T-0436] > SS-PLAT-421 a reference-less return line gets the failure as a stored amount suggestion; accepting it matches the GP-061 entry
+AssertionError: expected [] to deeply equal [ ObjectContaining{…} ]
+
+- Expected
++ Received
+
+- [
+-   ObjectContaining {
+-     "basis": "amount",
+-     "journalEntryId": "01a291cb-6ae8-7d5e-beed-efa423d01769",
+-     "kind": "candidate",
+-     "sourceKind": "stripe_payout_failure",
+-     "status": "open",
+-   },
+- ]
++ []
+
+ ❯ packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts:296:25
+    294|     const line = await lineBy('DISHONOUR');
+    295|     const { suggestions } = await matchingOf('DISHONOUR');
+    296|     expect(suggestions).toEqual([
+       |                         ^
+    297|       expect.objectContaining({
+    298|         kind: 'candidate',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts > SS-PLAT-423: a payout that failed is no candidate for a deposit dated on or after the failure [T-0436] > SS-PLAT-423 a suggestion stored before the payout failed cannot be accepted and the next run dismisses it
+AssertionError: promise resolved "{ …(4) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "journalEntryId": "01a291cb-6aca-766f-9a66-2400f32ee2cb",
++   "matchId": "01a291cb-6b54-7922-a4f6-da92e1f8d621",
++   "sourceId": "01a291cb-6aca-766f-9a66-2400f32ee2cb",
++   "sourceKind": "journal_entry",
+  }
+
+ ❯ packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts:350:6
+    348|         }),
+    349|       ),
+    350|     ).rejects.toMatchObject({ code: 'PAYOUT_FAILED' });
+       |      ^
+    351|
+    352|     const run = await f.inTenant((trx) => runMatching(trx, { bankAccou…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts > SS-PLAT-422: a failed payout that never reached the bank is reconciled as a pair [T-0436] > SS-PLAT-422 pairing records the offset, posts nothing, and is idempotent
+TypeError: reconcileFailedPayoutPair is not a function
+ ❯ packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts:374:7
+    372|     const before = await f.countEntries();
+    373|     const out = await f.inTenant((trx) =>
+    374|       reconcileFailedPayoutPair(trx, { bankAccountId, stripePayoutId: …
+       |       ^
+    375|     );
+    376|     expect(out).toMatchObject({
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts:373:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts > SS-PLAT-422: a failed payout that never reached the bank is reconciled as a pair [T-0436] > SS-PLAT-422 the paired entries leave the outstanding items once both are dated on or before the as-of date
+AssertionError: expected [ …(8) ] to not include '01a291cb-6a8b-7fb7-b835-ea3611a43496'
+ ❯ packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts:399:21
+    397|     );
+    398|     const ids = r.unreconciledBookItems.map((b) => b.entryId);
+    399|     expect(ids).not.toContain(entryOf[B]);
+       |                     ^
+    400|     expect(ids).not.toContain(failureEntryOf[B]);
+    401|     expect(r.balanced).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts > SS-PLAT-422: a failed payout that never reached the bank is reconciled as a pair [T-0436] > SS-PLAT-422 a paired entry can no longer be matched to a statement line
+AssertionError: promise resolved "{ …(4) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "journalEntryId": "01a291cb-6a8b-7fb7-b835-ea3611a43496",
++   "matchId": "01a291cb-6b97-7cf0-99a7-0a616143932e",
++   "sourceId": "01a291cb-6a8b-7fb7-b835-ea3611a43496",
++   "sourceKind": "journal_entry",
+  }
+
+ ❯ packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts:424:6
+    422|         }),
+    423|       ),
+    424|     ).rejects.toMatchObject({ code: 'ALREADY_MATCHED' });
+       |      ^
+    425|     // The database refuses it too (bank_match_offset guard), whatever…
+    426|     await expect(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts > SS-PLAT-422: a failed payout that never reached the bank is reconciled as a pair [T-0436] > SS-PLAT-422 refusals: a matched pair, a payout that did not fail, an unknown payout, another bank account
+AssertionError: expected TypeError: (0 , __vite_ssr_import_9__.rec… to match object { code: 'ALREADY_MATCHED' }
+
+- Expected
++ Received
+
+- {
+-   "code": "ALREADY_MATCHED",
++ TypeError {
++   "message": "(0 , __vite_ssr_import_9__.reconcileFailedPayoutPair) is not a function",
+  }
+
+ ❯ packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts:447:26
+    445|         reconcileFailedPayoutPair(trx, { bankAccountId: bank, stripePa…
+    446|       );
+    447|     await expect(call(A)).rejects.toMatchObject({ code: 'ALREADY_MATCH…
+       |                          ^
+    448|     await expect(call('po_1T0436NoSuchPay1')).rejects.toMatchObject({ …
+    449|     await expect(call(C, otherBankAccountId)).rejects.toMatchObject({ …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts > SS-PLAT-424: the database guards a book offset [T-0436] > SS-PLAT-424 lf_app cannot record a pair that is not one failed payout’s GP-027 and GP-061, or whose entries are matched
+AssertionError: expected error: relation "app.bank_book_offset" do… { …(15) } to match object { code: '23514', …(1) }
+(16 matching properties omitted from actual)
+
+- Expected
++ Received
+
+- {
+-   "code": "23514",
+-   "constraint": "bank_book_offset_source",
++ DatabaseError {
++   "code": "42P01",
++   "constraint": undefined,
+  }
+
+ ❯ packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts:474:77
+    472|   it('SS-PLAT-424 lf_app cannot record a pair that is not one failed p…
+    473|     const c = await failureRow(C);
+    474|     await expect(insertOffset(failureEntryOf[C] ?? '', entryOf[C] ?? '…
+       |                                                                             ^
+    475|       { code: '23514', constraint: 'bank_book_offset_source' },
+    476|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts > SS-PLAT-424: the database guards a book offset [T-0436] > SS-PLAT-424 lf_app cannot delete an offset or change anything but the undo columns
+AssertionError: expected error: relation "app.bank_book_offset" do… { …(15) } to match object { code: '42501' }
+(17 matching properties omitted from actual)
+
+- Expected
++ Received
+
+- {
+-   "code": "42501",
++ DatabaseError {
++   "code": "42P01",
+  }
+
+ ❯ packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts:495:6
+    493|     await expect(
+    494|       f.inTenant((trx) => sql`DELETE FROM app.bank_book_offset`.execut…
+    495|     ).rejects.toMatchObject({ code: '42501' });
+       |      ^
+    496|     await expect(
+    497|       f.inTenant((trx) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  9 failed | 1 passed (10)
+   Start at  04:52:33
+   Duration  3.86s (transform 933ms, setup 0ms, import 1.28s, tests 1.40s, environment 0ms)
+

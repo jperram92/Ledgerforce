@@ -29,6 +29,42 @@ export const OUTBOX_QUEUE_OPTIONS = Object.freeze({
   deadLetter: OUTBOX_DEAD_LETTER_QUEUE,
 } satisfies Omit<Queue, 'name'>);
 
+/**
+ * Renders have their own delivery queue (T-0390, RQ-0249 F2, DL-1572, security review M-2): a
+ * render holds its consumer for up to 30 s, so it must not hold `outbox.deliver`. Same job shape,
+ * retry policy and dead-letter queue as `outbox.deliver`, so Sync issues and one-click retry work
+ * unchanged. Each render job is grouped by tenant (pg-boss `group.id` = the tenant id, an id like
+ * the job data's) and consumed with `OUTBOX_RENDER_WORK`: two renders at once per worker process, at
+ * most one per tenant in that process, so one tenant's backlog cannot starve the others.
+ *
+ * Security review M-1 (DL-1582): pg-boss's global `groupConcurrency` is a probe inside each fetch
+ * statement with no lock on the group, so two workers fetching at the same moment both see no active
+ * job of the tenant and both claim one (both slots to one tenant). `localGroupConcurrency` counts in
+ * memory before any handler runs and puts a job over the limit back (`restore`, same retry count), so
+ * it holds within one process. pg-boss refuses both options together. It does NOT hold across worker
+ * processes: running more than one worker container (T-0393) must revisit this (a global mechanism,
+ * e.g. a per-tenant advisory lock or one render fetcher per deployment).
+ */
+export const OUTBOX_RENDER_QUEUE = 'outbox.render';
+export const OUTBOX_RENDER_QUEUE_OPTIONS = OUTBOX_QUEUE_OPTIONS;
+export const OUTBOX_RENDER_WORK = Object.freeze({ localConcurrency: 2, localGroupConcurrency: 1 });
+
+/** Topics delivered through a queue other than `outbox.deliver`; grouped by tenant. */
+const TOPIC_QUEUES: Readonly<Record<string, string>> = Object.freeze({
+  'documents.invoice_pdf.requested': OUTBOX_RENDER_QUEUE,
+});
+
+export interface DeliveryRoute {
+  queue: string;
+  group?: { id: string };
+}
+
+/** Where the delivery job of an event of `topic` goes (enqueue and one-click retry). */
+export function deliveryRoute(topic: string, tenantId: string): DeliveryRoute {
+  const queue = Object.hasOwn(TOPIC_QUEUES, topic) ? TOPIC_QUEUES[topic] : undefined;
+  return queue ? { queue, group: { id: tenantId } } : { queue: OUTBOX_QUEUE };
+}
+
 type Extra = Omit<ConstructorOptions, 'connectionString' | 'schema'>;
 
 /** An lf_app instance: send, fetch, work, complete. Never installs, supervises or schedules. */

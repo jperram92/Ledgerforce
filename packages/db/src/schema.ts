@@ -656,6 +656,19 @@ export interface SingleSupplyCancellationTable {
   created_at: Timestamp;
 }
 
+/** A BAS period recorded as lodged (migration 0109, T-0419, ADR-0140 A2); immutable. */
+export interface BasLodgementTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  period_from: ColumnType<Date, string, never>;
+  period_to: ColumnType<Date, string, never>;
+  lodged_on: ColumnType<Date, string, never>;
+  reference: string | null;
+  recorded_by: string | null;
+  created_at: Timestamp;
+}
+
 /** Adjustment note issued for a decreasing adjustment (migration 0104, T-0293, ADR-0140); immutable. */
 export interface AdjustmentNoteTable {
   id: Generated<string>;
@@ -929,6 +942,20 @@ export interface StripePayoutTable {
   statement_descriptor: ColumnType<string | null, string | null | undefined, never>;
   trace_id: ColumnType<string | null, string | null | undefined, never>;
   created_at: Timestamp;
+}
+
+/** Migration 0108 (reserved 0109; T-0402, ADR-0142): a payout that failed after paid and its GP-061 entry; insert-only. */
+export interface StripePayoutFailureTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  stripe_payout_id: string;
+  failure_balance_transaction: string;
+  failure_code: string | null;
+  failed_on: ColumnType<Date, string, never>;
+  amount: string;
+  entry_id: string;
+  received_at: Timestamp;
 }
 
 /** Migration 0051 (T-0074, ADR-0049): Stripe events acted on, stored once; insert-only. */
@@ -1834,6 +1861,7 @@ export interface Database {
   'app.single_supply_cancellation': SingleSupplyCancellationTable;
   'app.single_supply_refund': SingleSupplyRefundTable;
   'app.adjustment_note': AdjustmentNoteTable;
+  'app.bas_lodgement': BasLodgementTable;
   'app.single_supply_receipt_reversal': SingleSupplyReceiptReversalTable;
   'app.single_supply_attribution_renewal': SingleSupplyAttributionRenewalTable;
   'app.single_supply_variation': SingleSupplyVariationTable;
@@ -1846,6 +1874,7 @@ export interface Database {
   'app.stripe_payment_link': StripePaymentLinkTable;
   'app.stripe_settings': StripeSettingsTable;
   'app.stripe_payout': StripePayoutTable;
+  'app.stripe_payout_failure': StripePayoutFailureTable;
   'app.stripe_webhook_event': StripeWebhookEventTable;
   'app.stripe_refund': StripeRefundTable;
   'app.stripe_refund_failure': StripeRefundFailureTable;

@@ -6,3 +6,4 @@ export * from './tax-settings.ts';
 export * from './credit-note-bas.ts';
 export * from './bas-presentation.ts';
 export * from './bas-preparation.ts';
+export * from './bas-lodgement.ts';

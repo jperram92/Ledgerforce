@@ -1,0 +1,155 @@
+---
+adr: 0143
+title: "Stored invoice PDFs are downloaded only through an authenticated, RBAC-checked API route; LF_PDF_Link__c is a non-secret deep link to it (no signed URLs); RFC 6266/8187 file names"
+status: Accepted
+date: 2026-12-15
+author: claude
+category: security
+human_gate: yes (delegated, DL-0691) — Proposed until the independent security review of T-0391
+supersedes: none
+superseded_by: none
+---
+
+# ADR-0143: Stored PDF download and the Salesforce PDF link
+
+## Status
+
+Proposed 2026-12-15 by the building agent under the product owner's standing delegation (DL-0691,
+AGENTS.md §6): research RQ-0250, decisions DL-1576..DL-1580, tests listed below. A security ADR
+needs an independent security review; it moves to Accepted when T-0391's review passes.
+
+Accepted 2026-12-20 (DL-1581): the independent security review of T-0391 passed with no
+critical, high or medium findings (`.agent/evidence/T-0391/security-review-1.md`). Its two low
+findings (bidi/format characters in `filename*`; a cross-site popup can tell a download from a
+404 for a signed-in user who already holds both UUIDs) and info items I-2/I-3 are carded as
+T-0442; this ADR accepts the L-2 residual until that card lands.
+
+## Context and problem statement
+
+T-0119 (ADR-0136) stores the PDF of every posted invoice in `app.document_rendition` (RLS,
+append-only). Users need to download it, and Salesforce's `LF_Invoice__c.LF_PDF_Link__c` (design
+§5.4) must point at it without publishing tenant files (RQ-0135 check 4). The file name carries
+the tenant-configured invoice number, which may contain `"`, `;`, `/`, `\` and non-ASCII
+(T-0392 security review L-3).
+
+## Decision drivers
+
+- Tenant isolation and RBAC decide every read (design §6); nothing is readable by URL alone.
+- No bearer secrets at rest in a third-party system (OWASP REST and Session Management cheat
+  sheets, RQ-0250 S1, S2).
+- No CORS (ADR-0054), CSRF rules unchanged (ADR-0076), no new runtime dependency.
+- A tenant-controlled string must never change the structure of a response header.
+
+## Considered options
+
+1. **Short-lived signed URL** written to LF_PDF_Link__c (HMAC over tenant, document, expiry).
+2. **Long-lived signed/unguessable URL** (as Stripe/Xero customer invoice links).
+3. **Apex callout or LWC fetch** from Salesforce to the API (Named Credential / CORS).
+4. **Non-secret deep link** to an authenticated LedgerForce route; the browser's own LedgerForce
+   session (`SameSite=Lax`) authenticates the click.
+
+## Decision outcome
+
+Chosen option: **4**.
+
+1. `GET /ar/invoices/:id/pdf?company_id=` returns the stored rendition. It requires `ar.read`
+   (guard, `@RequirePermission`); the tenant is the authenticated principal's (session or API
+   token) through `TenantTx` and RLS — never a URL parameter. `company_id` only selects one of
+   the tenant's companies. Another tenant's or company's invoice, a draft and an invoice not yet
+   rendered are the same `404 {"error":"not_found"}`; no credentials 401; no permission 403.
+2. Response headers: `Content-Type: application/pdf`, `Content-Length`,
+   `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`,
+   `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox` (as inbox PDFs,
+   RQ-0148) and `Content-Disposition: attachment` — never `inline`.
+3. File names are encoded by `contentDispositionAttachment()` (apps/api/src/security/
+   content-disposition.ts), RFC 6266 with RFC 8187 (RFC 5987) extended values: control
+   characters, `/` and `\` become `_`; `filename="…"` is an ASCII fallback in which every
+   character outside `[A-Za-z0-9 ._()-]` is `_` (so it can never contain `"`, `\`, `;` or `%`);
+   `filename*=UTF-8''…` (percent-encoded UTF-8, `attr-char` kept) is added whenever the fallback
+   differs. The ABA download uses the same function.
+4. `LF_PDF_Link__c` = `https://<LF_PUBLIC_URL origin>/ar/invoices/<invoice id>/pdf?company_id=<company id>`.
+   The write-back handler derives it from its `publicUrl` option (https origin only) and the
+   event's company for every LF_Invoice__c row whose status is not Draft; outbox payloads stay
+   origin-free. The link holds no secret: two UUIDs.
+
+### Consequences
+
+- Good: no new key, no expiry, no revocation problem; Salesforce sharing never decides who reads a
+  LedgerForce document; logs, Referer, bookmarks and CRM exports of the link disclose nothing
+  usable; RBAC changes and user deactivation in LedgerForce take effect at once.
+- Good: a hostile invoice prefix cannot add or alter header parameters; non-ASCII names survive.
+- Bad: the person clicking needs a LedgerForce account with `ar.read` and an open session; a
+  Salesforce-only user cannot open the PDF (intended). A signed-out click shows the API's 401
+  JSON until T-0441 adds the sign-in round trip.
+- Neutral: the link exists in Salesforce only once the write-back handler is registered in the
+  worker with `LF_PUBLIC_URL` (T-0441).
+
+### Why not the others
+
+- 1: a stored field outlives a short expiry; refreshing it costs write-backs (design §5.6) and the
+  window still exposes the PDF to every CRM reader. 2: a bearer credential at rest in a third-party
+  system — exactly the "publish tenant files" RQ-0135 forbids. 3: needs CORS (rejected by
+  ADR-0054) or an integration-user credential that bypasses LedgerForce RBAC and passes the bytes
+  through Salesforce.
+
+## Validation
+
+- `apps/api/src/ar/invoice-pdf.db.test.ts` (api-db, SS-PLAT-414/415/416): bytes and headers for
+  `ar.read`; 403 without it; 401 without a session; 404 for another tenant's user, another
+  company, a draft and an unknown id (a posted invoice whose PDF is not rendered yet takes the
+  same not-found path but has no test of its own — review I-1, added by T-0442); a hostile prefix (`/"; filename=a.exe;`) yields a header
+  with exactly one `filename` and one `filename*` parameter.
+- `apps/api/src/security/content-disposition.test.ts` (unit): the encoding rules over hostile and
+  exhaustive inputs.
+- `packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts` (connector, SS-PLAT-417): the
+  write-back carries the link for posted invoices, none for drafts, none without an https
+  `publicUrl`, and an explicit value is not overwritten.
+- `apps/api/src/ap/payment-batch-aba.db.test.ts`: the ABA header is unchanged.
+
+## Amendment 1 (2026-12-20, T-0442, DL-1586..DL-1588) — hardening from the T-0391 security review
+
+Added after acceptance; the accepted text above is unchanged. Research: RQ-0250 addendum A1.
+
+1. **File names (review L-1, DL-1586).** Decision item 3 is extended: besides control characters
+   (Unicode Cc), `/` and `\`, every format character (Unicode Cf: bidi overrides and isolates
+   U+202A–U+202E and U+2066–U+2069, zero-width U+200B–U+200F, U+061C, soft hyphen, BOM, tags) and
+   the line and paragraph separators (Zl, Zp) become `_` before encoding, so `filename*` can no
+   longer display a spoofed name.
+2. **Cross-site popup oracle (review L-2, DL-1587).** The L-2 residual that the Status section
+   accepted is closed, not carried: `GET /ar/invoices/:id/pdf` answers a request whose
+   `Sec-Fetch-Site` is neither `same-origin` nor `none` with the same `404 {"error":"not_found"}`
+   as not-found, before any lookup, unless it is a user-activated top-level navigation
+   (`Sec-Fetch-Mode: navigate`, `Sec-Fetch-Dest: document`, `Sec-Fetch-User: ?1`). A request
+   without Fetch Metadata (browsers before 2023, API clients) is not refused
+   (`apps/api/src/security/fetch-metadata.ts`). The Salesforce click (I-2) keeps working.
+   - **Residual (accepted):** a hostile page that already knows both UUIDs can still learn
+     existence once per real user click it lures (each probe needs a fresh user activation — corrected by item 6: one
+     activation allows a burst of about five seconds), and
+     browsers without Fetch Metadata are not covered. No content is ever disclosed, and the 401,
+     403, CORP, frame-ancestors and SameSite=Lax controls are unchanged.
+3. **Explicit `pdfUrl` (review I-3, DL-1588).** Decision item 4 is extended: an explicit `pdfUrl`
+   in a write-back payload is accepted only on the deployment's https public origin
+   (`mapToRecords(payload, { pdfOrigin })`); another origin, or any explicit link when no origin
+   is configured, is refused (TypeError, the outbox retries and dead-letters it). The nightly
+   re-push has no origin and reports such an event as unmappable. `null` (clear) is allowed.
+4. **Validation.** I-1: `invoice-pdf.db.test.ts` now has its own case for a posted invoice whose
+   PDF is not rendered yet (same 404). Further tests: `content-disposition.test.ts`
+   (SS-PLAT-418, every Cf/Zl/Zp code point), `fetch-metadata.test.ts` and `invoice-pdf.db.test.ts`
+   (SS-PLAT-419: cross-site click 200, scripted cross-site and same-site navigations 404 identical
+   to not-found, legacy and address-bar requests 200), `pdf-link.contract.test.ts` and
+   `stale-writebacks.test.ts` (SS-PLAT-420). The file-name note in Validation above
+   (`pdf-link.test.ts`) refers to `pdf-link.contract.test.ts` (review I-1).
+6. **Correction to item 2's residual (T-0442 security review F-1, DL-1596).** "Once per real user
+   click" understates it. In Chromium a user activation lasts about five seconds, and a page that
+   holds a popup can re-navigate it from script within that window with `Sec-Fetch-User: ?1`
+   still sent: the review measured 9 probes in about 4.4 s after one lured click, after which every
+   probe gets the uniform 404. The accepted residual is therefore **a short burst of existence
+   checks (about five seconds) per lured user click**, still requiring both UUIDs, disclosing no
+   content and starting a visible download for every hit. The stronger remedy (a same-origin
+   interstitial "Download invoice" page for every cross-site click, at the cost of one extra
+   click) is carded as T-0449 and would close the burst.
+5. **I-4** stays with T-0441 (same-origin relative return path only); **I-5** needs no action.
+
+## Links
+
+RQ-0250, RQ-0148, RQ-0135, ADR-0136, ADR-0054, ADR-0076, ADR-0079, T-0391, T-0440, T-0441, T-0442.

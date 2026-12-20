@@ -1,0 +1,85 @@
+
+ RUN  v4.1.12 <repo>
+
+ ❯ |unit| packages/connectors/salesforce/src/reconcile/stale-writebacks.test.ts (8 tests | 1 failed) 20ms
+     × an event with an explicit pdfUrl is unmappable for the re-push (T-0442, review I-3, DL-1588) 12ms
+ ❯ |unit| packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts (7 tests | 2 failed) 121ms
+     × SS-PLAT-420 refuses an explicit link on any other origin 9ms
+     × SS-PLAT-420 refuses any explicit link when no public origin is configured 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/connectors/salesforce/src/reconcile/stale-writebacks.test.ts > planRepush (stale write-backs, RQ-0110) > an event with an explicit pdfUrl is unmappable for the re-push (T-0442, review I-3, DL-1588)
+AssertionError: expected [ { op: 'upsert', …(4) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "externalIdField": "LF_Id__c",
++     "fields": {
++       "LF_PDF_Link__c": "https://evil.example/pdf",
++       "LF_Status__c": "Posted",
++     },
++     "key": "01900000-0000-7000-8000-000000070001",
++     "op": "upsert",
++     "sobject": "LF_Invoice__c",
++   },
++ ]
+
+ ❯ packages/connectors/salesforce/src/reconcile/stale-writebacks.test.ts:130:26
+    128|       ev(1, invoice({ status: 'posted', pdfUrl: 'https://evil.example/…
+    129|     ]);
+    130|     expect(plan.records).toEqual([]);
+       |                          ^
+    131|     expect(plan.unmappable).toEqual([
+    132|       { eventId: ev(1, {}, null).id, error: expect.stringMatching(/pdf…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |unit| packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts > SS-PLAT-420 an explicit pdfUrl only on the LedgerForce origin [T-0442] > SS-PLAT-420 refuses an explicit link on any other origin
+AssertionError: https://evil.example/ar/invoices/x/pdf: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts:147:89
+    145|       'https://xn--ledgerforce-harbour-example.example/pdf',
+    146|     ]) {
+    147|       expect(() => writeBackRecords(withLink(foreign), { publicUrl: PU…
+       |                                                                                         ^
+    148|         /pdfUrl must be on the LedgerForce public origin/,
+    149|       );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |unit| packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts > SS-PLAT-420 an explicit pdfUrl only on the LedgerForce origin [T-0442] > SS-PLAT-420 refuses any explicit link when no public origin is configured
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/connectors/salesforce/src/writeback/pdf-link.contract.test.ts:154:65
+    152|
+    153|   it('SS-PLAT-420 refuses any explicit link when no public origin is c…
+    154|     expect(() => writeBackRecords(withLink(`${PUBLIC}/x`), {})).toThro…
+       |                                                                 ^
+    155|     // The bare mapper (also used by the nightly re-push, which has no…
+    156|     // too, so a stale event cannot carry a foreign link past the hand…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  3 failed | 12 passed (15)
+   Start at  04:49:40
+   Duration  1.05s (transform 582ms, setup 0ms, import 1.33s, tests 140ms, environment 0ms)
+
