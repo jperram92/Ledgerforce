@@ -241,7 +241,7 @@ async function assertPage(page: Page, width: number) {
     expect(await cell.getAttribute('data-amount')).toMatch(/^-?\d+\.\d{2}$/);
 }
 
-const amounts = (page: Page, scope: ReturnType<Page['getByRole']>) =>
+const amounts = (scope: ReturnType<Page['getByRole']>) =>
   scope
     .locator('[data-amount]')
     .evaluateAll((els) => els.map((e) => e.getAttribute('data-amount')));
@@ -267,7 +267,7 @@ for (const width of [1440, 390]) {
     await expect(warning).toContainText('has no adjustment note held on 2026-11-15');
     await expect(warning).toContainText('the supplier must hold the note when it lodges the BAS');
     await expect(warning).toContainText('Held on 15 Nov 2026');
-    expect(await amounts(page, warning)).toEqual(['100.00', '1000.00', '1100.00']);
+    expect(await amounts(warning)).toEqual(['100.00', '1000.00', '1100.00']);
     // The warning comes before the labels it qualifies.
     const labels = page.getByRole('table', { name: 'BAS labels' });
     const [wTop, lTop] = await Promise.all([
@@ -285,7 +285,7 @@ for (const width of [1440, 390]) {
     await expect(decreases.locator('tbody tr')).toHaveCount(1);
     await expect(decreases.locator('tbody tr').first()).toContainText('BAS-1');
     await expect(decreases.locator('tbody tr').first()).toContainText('Contract variation');
-    expect(await amounts(page, decreases)).toEqual(['1000.00', '100.00']);
+    expect(await amounts(decreases)).toEqual(['1000.00', '100.00']);
 
     await assertPage(page, width);
     await evidence('SS-PLAT-405', `bas-preparation-warning-${String(width)}`);
