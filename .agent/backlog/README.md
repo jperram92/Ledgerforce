@@ -17,9 +17,9 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 4 |
 | in_progress | 1 |
 | review | 166 |
-| todo | 41 |
-| verifying | 78 |
-| **total** | **297** |
+| todo | 43 |
+| verifying | 79 |
+| **total** | **300** |
 
 | Phase | Cards |
 |---|---:|
@@ -386,7 +386,7 @@ graph LR
 | [T-0401](T-0401.md) | Shell keyboard-path spec (SS-PLAT-53) fails on the base branch: the first Tab does not focus the skip link | MVP | todo | — | — | 0 |
 | [T-0402](T-0402.md) | Stripe payouts: catch-up sweep of paid payouts (List Payouts) and reversal of a payout that fails after paid | MVP | review | T-0130 | UC-03, UC-08 | 1 |
 | [T-0403](T-0403.md) | Bank matching: stored suggestions for ambiguous or reference-less Stripe payout lines | MVP | review | T-0130 | UC-08 | 1 |
-| [T-0436](T-0436.md) | Bank reconciliation of a failed Stripe payout: match the return line to GP-061, cancel a never-arrived pair, exclude failed payouts from payout candidates | MVP | todo | T-0402 | UC-08 | 0 |
+| [T-0436](T-0436.md) | Bank reconciliation of a failed Stripe payout: match the return line to GP-061, cancel a never-arrived pair, exclude failed payouts from payout candidates | MVP | verifying | T-0402 | UC-08 | 0 |
 | [T-0437](T-0437.md) | Stripe payouts: a person-started catch-up of payouts older than the nightly sweep window (30 days) | MVP | todo | T-0402 | UC-03, UC-08 | 0 |
 | [T-0401](T-0401.md) | Shell keyboard-path spec (SS-PLAT-53) fails on the base branch: the first Tab does not focus the skip link | MVP | verifying | claude | — | 0 |
 | [T-0334](T-0334.md) | Security notices: pin the accepted time-rule cases and add a seeded SQL-vs-TypeScript fuzz to the note-filter parity test | MVP | verifying | T-0322 | UC-06 | 0 |
@@ -431,6 +431,8 @@ graph LR
 | [T-0448](T-0448.md) | Stripe payout failure hardening from the T-0402 security review (null source, guard lines, stuck payouts raise a Sync issue, log redaction) | MVP | todo | T-0402 | UC-08 | 0 |
 | [T-0442](T-0442.md) | Stored-PDF download hardening from the T-0391 security review (bidi names, cross-site popup oracle, pdfUrl origin) | MVP | verifying | T-0391 | UC-01, UC-02 | 0 |
 | [T-0449](T-0449.md) | Follow-ups from the T-0442 security review: same-origin download interstitial, raw pdfUrl canonical form, paymentUrl origin | MVP | todo | T-0442 | UC-01, UC-02 | 0 |
+| [T-0446](T-0446.md) | Undo a reconciled failed-payout pair: refused under a completed reconciliation or a hard-locked period | MVP | todo | T-0436 | UC-08 | 0 |
+| [T-0447](T-0447.md) | Failed Stripe payouts on the bank reconciliation screen: list pairs still outstanding, reconcile a pair (API route + UI action), screenshots | MVP | todo | T-0436 | UC-08 | 0 |
 
 ## Latest update — 2026-11-01
 Existing T-0095 work saved as WIP at user request:

@@ -51,7 +51,7 @@ missed (or arrived before the payout owner was configured) is never posted.
    the arrival date). The client retrieves that balance transaction read-only; anything but a
    `payout_failure` of the payout's currency with amount = net = payout amount and fee 0 is refused.
    The GP-027 entry stays `posted`.
-3. **Record.** `app.stripe_payout_failure` (migration 0109): tenant-owned, RLS ENABLE + FORCE,
+3. **Record.** `app.stripe_payout_failure` (migration 0108; reserved 0109, landed as 0108): tenant-owned, RLS ENABLE + FORCE,
    insert-only for lf_app, unique per (tenant, company, payout), a guard requiring its entry to be
    the company's own posted `payments_stripe_payout_failure` entry and its payout to have a
    `app.stripe_payout` row. Audit row `stripe.payout_failed`.
@@ -72,3 +72,20 @@ missed (or arrived before the payout owner was configured) is never posted.
 - Negative: payouts older than 30 days missed before configuration still need a person (T-0437);
   the bank reconciliation of a failed payout's lines (deposit + return, or neither) is a follow-up
   (T-0436).
+
+## Amendment 1 — 2026-12-20: bank reconciliation of a failed payout (T-0436, RQ-0251, DL-1590..DL-1593)
+
+No change to GP-027, GP-061 or the posting path; a data-model addition of the bank module
+(migration 0110; renumbered from file 0109 at merge).
+
+1. **Return line.** A posted payout failure is a bank match candidate (`stripe_payout_failure`):
+   its GP-061 entry, −payout amount, dated the failure date, with the payout's references. Exact and
+   unique = automatic; otherwise a stored suggestion (the 0107 guard widened). Recorded as a
+   `journal_entry` match (DL-1590).
+2. **Later deposits.** A failed payout is no candidate (exact or amount) for a line dated on or
+   after its failure; stale open payout suggestions are dismissed by the next run and refused on
+   accept (`PAYOUT_FAILED`) (DL-1591).
+3. **Never arrived.** A person reconciles the payout's GP-027 and GP-061 entries against each other
+   (`app.bank_book_offset`, guarded, insert-only but for the undo columns, RLS ENABLE + FORCE); an
+   entry in an active offset cannot be matched to a statement line; the report leaves both out once
+   both are dated by as-of. Nothing is posted (DL-1592). Undo and screen: T-0446, T-0447 (DL-1593).
