@@ -1,0 +1,102 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ad069f9b86034452d
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44925
+ ❯ |db| packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts (14 tests | 4 failed) 1425ms
+     × SS-PLAT-424 review R3: an undone pair cannot be reactivated after one of its entries was matched to a line 13ms
+     × SS-PLAT-424 an undo needs unmatched_by, and an active pair keeps its other columns 9ms
+     × SS-PLAT-424 review R4: a pair covered by a completed reconciliation cannot be undone 12ms
+     × SS-PLAT-424 a pair whose later entry is in a hard-locked period cannot be undone 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts > SS-PLAT-424: an offset is undone once, never brought back, and not under a completed reconciliation or a hard-locked period [T-0436 review M1, L1] > SS-PLAT-424 review R3: an undone pair cannot be reactivated after one of its entries was matched to a line
+AssertionError: promise resolved "{ numAffectedRows: 1n, rows: [] }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "numAffectedRows": 1n,
++   "rows": [],
+  }
+
+ ❯ packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts:553:6
+    551|            WHERE id = ${id}`.execute(trx),
+    552|       ),
+    553|     ).rejects.toMatchObject({ code: '23514', constraint: 'bank_book_of…
+       |      ^
+    554|     // Not even the undo columns of an undone pair change.
+    555|     await expect(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts > SS-PLAT-424: an offset is undone once, never brought back, and not under a completed reconciliation or a hard-locked period [T-0436 review M1, L1] > SS-PLAT-424 an undo needs unmatched_by, and an active pair keeps its other columns
+AssertionError: promise resolved "{ numAffectedRows: 1n, rows: [] }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "numAffectedRows": 1n,
++   "rows": [],
+  }
+
+ ❯ packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts:586:6
+    584|            WHERE id = ${id}`.execute(trx),
+    585|       ),
+    586|     ).rejects.toMatchObject({ code: '23514', constraint: 'bank_book_of…
+       |      ^
+    587|     await expect(
+    588|       f.inTenant((trx) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts > SS-PLAT-424: an offset is undone once, never brought back, and not under a completed reconciliation or a hard-locked period [T-0436 review M1, L1] > SS-PLAT-424 review R4: a pair covered by a completed reconciliation cannot be undone
+BankReconciliationError: the statement does not tie: adjusted statement balance 700.0000 vs book balance 0.0000 (difference 700.0000)
+ ❯ completeReconciliation packages/modules/bank/src/reconciliation.ts:317:11
+    315|   const report = await build(trx, st, input);
+    316|   if (!report.balanced) {
+    317|     throw new BankReconciliationError(
+       |           ^
+    318|       'NOT_BALANCED',
+    319|       `the statement does not tie: adjusted statement balance ${report…
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts:607:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |db| packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts > SS-PLAT-424: an offset is undone once, never brought back, and not under a completed reconciliation or a hard-locked period [T-0436 review M1, L1] > SS-PLAT-424 a pair whose later entry is in a hard-locked period cannot be undone
+AssertionError: promise resolved "{ numAffectedRows: 1n, rows: [] }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "numAffectedRows": 1n,
++   "rows": [],
+  }
+
+ ❯ packages/modules/bank/src/stripe-payout-failure-recon.db.test.ts:630:42
+    628|       });
+    629|     });
+    630|     await expect(undo(await offsetOf(D))).rejects.toMatchObject({
+       |                                          ^
+    631|       code: '23514',
+    632|       constraint: 'bank_book_offset_period_open',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 10 passed (14)
+   Start at  18:27:04
+   Duration  4.21s (transform 1.34s, setup 0ms, import 1.75s, tests 1.43s, environment 0ms)
+

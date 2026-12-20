@@ -89,3 +89,8 @@ No change to GP-027, GP-061 or the posting path; a data-model addition of the ba
    (`app.bank_book_offset`, guarded, insert-only but for the undo columns, RLS ENABLE + FORCE); an
    entry in an active offset cannot be matched to a statement line; the report leaves both out once
    both are dated by as-of. Nothing is posted (DL-1592). Undo and screen: T-0446, T-0447 (DL-1593).
+4. **Guarded updates (migration 0111, security review 1 M1 and L1).** An undone offset is final.
+   On an active one the only change allowed is the undo (`matched` → `unmatched` with
+   `unmatched_by` and `unmatched_at`), and every other column is immutable. The undo is refused when
+   a completed reconciliation or a hard-locked period covers the pair's later entry date. Enforced
+   for every caller by a BEFORE UPDATE trigger (DL-1594, DL-1598).

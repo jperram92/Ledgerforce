@@ -1931,4 +1931,4 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 
 ### SS-PLAT-424 — The book offset is guarded
 - Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0436 (DL-1592)
-- **Given** migration 0110 (0109 on the branch until renumbered) · **When** lf_app inserts a swapped, foreign or matched pair, a second pair of the same payout, deletes or rewrites an offset, or reads another tenant's · **Then** refused (23514 / 23505 / 42501) or invisible.
+- **Given** migration 0110 (0109 on the branch until renumbered) · **When** lf_app inserts a swapped, foreign or matched pair, a second pair of the same payout, deletes or rewrites an offset, or reads another tenant's · **Then** refused (23514 / 23505 / 42501) or invisible. Since migration 0111 (review M1/L1, DL-1594, DL-1598): an undone offset cannot be reactivated or changed (review probe R3); an undo needs `unmatched_by`; no other column changes, even for the table owner; and an undo is refused under a completed reconciliation (probe R4) or a hard-locked period of the later entry date.

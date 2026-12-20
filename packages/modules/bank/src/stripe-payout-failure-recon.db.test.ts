@@ -20,6 +20,7 @@ import {
   type RetrievedBalanceTransaction,
   type StripeBalanceTransaction,
 } from '@ledgerforce/connector-stripe';
+import { findPeriod, setPeriodStatus } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { LocalKeyringKms } from '@ledgerforce/shared/crypto';
 import { sql } from 'kysely';
@@ -32,7 +33,7 @@ import {
   runMatching,
 } from './matching.ts';
 import { validateCsvMapping } from './parse.ts';
-import { reconciliationReport } from './reconciliation.ts';
+import { completeReconciliation, reconciliationReport } from './reconciliation.ts';
 import { importStatement } from './statements.ts';
 
 let f: LedgerFixture;
@@ -507,5 +508,128 @@ describe('SS-PLAT-424: the database guards a book offset [T-0436]', () => {
         sql`UPDATE app.bank_book_offset SET debit_entry_id = credit_entry_id`.execute(trx),
       ),
     ).rejects.toMatchObject({ code: '42501' });
+  });
+});
+
+describe('SS-PLAT-424: an offset is undone once, never brought back, and not under a completed reconciliation or a hard-locked period [T-0436 review M1, L1]', () => {
+  const offsetOf = async (payoutId: string) =>
+    (
+      await f.admin.query<{ id: string }>(
+        `SELECT o.id::text FROM app.bank_book_offset o
+           JOIN app.stripe_payout_failure x ON x.tenant_id = o.tenant_id AND x.id = o.source_id
+          WHERE o.tenant_id = $1 AND x.stripe_payout_id = $2 ORDER BY o.matched_at DESC LIMIT 1`,
+        [f.tenantId, payoutId],
+      )
+    ).rows[0]?.id ?? '';
+  const undo = (id: string) =>
+    f.inTenant((trx) =>
+      sql`
+        UPDATE app.bank_book_offset
+           SET status = 'unmatched', unmatched_by = ${accountant}, unmatched_at = clock_timestamp()
+         WHERE id = ${id}`.execute(trx),
+    );
+
+  it('SS-PLAT-424 review R3: an undone pair cannot be reactivated after one of its entries was matched to a line', async () => {
+    const id = await offsetOf(B);
+    await undo(id);
+    const line = await lineBy('STRIPE');
+    // B's GP-027 is free again: a person matches it to the +700.00 line (allowed while unpaired).
+    await f.inTenant((trx) =>
+      sql`
+        INSERT INTO app.bank_match (company_id, bank_account_id, statement_line_id, journal_entry_id,
+                                    source_kind, source_id, method, matched_by)
+        VALUES (${f.companyId}, ${bankAccountId}, ${line.id}, ${entryOf[B]}, 'journal_entry',
+                ${entryOf[B]}, 'manual', ${accountant})`.execute(trx),
+    );
+    await f.inTenant((trx) =>
+      sql`UPDATE app.bank_statement_line SET status = 'matched' WHERE id = ${line.id}`.execute(trx),
+    );
+    await expect(
+      f.inTenant((trx) =>
+        sql`
+          UPDATE app.bank_book_offset SET status = 'matched', unmatched_at = NULL, unmatched_by = NULL
+           WHERE id = ${id}`.execute(trx),
+      ),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'bank_book_offset_unmatched_final' });
+    // Not even the undo columns of an undone pair change.
+    await expect(
+      f.inTenant((trx) =>
+        sql`UPDATE app.bank_book_offset SET unmatched_by = NULL WHERE id = ${id}`.execute(trx),
+      ),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'bank_book_offset_unmatched_final' });
+    const state = await f.admin.query<{ matches: string; offsets: string }>(
+      `SELECT (SELECT count(*) FROM app.bank_match WHERE tenant_id = $1 AND journal_entry_id = $2
+                 AND status = 'matched')::text AS matches,
+              (SELECT count(*) FROM app.bank_book_offset WHERE tenant_id = $1 AND debit_entry_id = $2
+                 AND status = 'matched')::text AS offsets`,
+      [f.tenantId, entryOf[B]],
+    );
+    expect(state.rows[0]).toEqual({ matches: '1', offsets: '0' });
+    const r = await f.inTenant((trx) =>
+      reconciliationReport(trx, { statementId: novB, closingBalance: '1190.00' }),
+    );
+    expect(r.unreconciledBookItems.map((b) => b.entryId)).toContain(failureEntryOf[B]);
+    expect(r.balanced).toBe(true);
+  });
+
+  it('SS-PLAT-424 an undo needs unmatched_by, and an active pair keeps its other columns', async () => {
+    await f.inTenant((trx) =>
+      reconcileFailedPayoutPair(trx, { bankAccountId, stripePayoutId: C, by: accountant }),
+    );
+    const id = await offsetOf(C);
+    await expect(
+      f.inTenant((trx) =>
+        sql`
+          UPDATE app.bank_book_offset SET status = 'unmatched', unmatched_at = clock_timestamp()
+           WHERE id = ${id}`.execute(trx),
+      ),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'bank_book_offset_transition' });
+    await expect(
+      f.inTenant((trx) =>
+        sql`UPDATE app.bank_book_offset SET unmatched_by = ${accountant} WHERE id = ${id}`.execute(
+          trx,
+        ),
+      ),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'bank_book_offset_transition' });
+    // The table owner's privileges do not get around the column rule either (trigger, not grant).
+    await expect(
+      f.admin.query(
+        `UPDATE app.bank_book_offset SET matched_at = matched_at - interval '1 day' WHERE id = $1`,
+        [id],
+      ),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'bank_book_offset_immutable' });
+  });
+
+  it('SS-PLAT-424 review R4: a pair covered by a completed reconciliation cannot be undone', async () => {
+    await f.inTenant((trx) =>
+      reconcileFailedPayoutPair(trx, { bankAccountId, stripePayoutId: D, by: accountant }),
+    );
+    await f.inTenant((trx) =>
+      completeReconciliation(trx, {
+        statementId: novB,
+        closingBalance: '1190.00',
+        completedBy: accountant,
+      }),
+    );
+    await expect(undo(await offsetOf(C))).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'bank_book_offset_reconciled',
+    });
+  });
+
+  it('SS-PLAT-424 a pair whose later entry is in a hard-locked period cannot be undone', async () => {
+    const financeAdmin = await f.addUser('finance_admin');
+    await f.inTenant(async (trx) => {
+      const p = await findPeriod(trx, f.companyId, '2026-11-13');
+      await setPeriodStatus(trx, {
+        periodId: p?.id ?? '',
+        status: 'hard_locked',
+        actorId: financeAdmin,
+      });
+    });
+    await expect(undo(await offsetOf(D))).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'bank_book_offset_period_open',
+    });
   });
 });

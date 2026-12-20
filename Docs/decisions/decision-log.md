@@ -7582,3 +7582,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: keep the card within its estimate; the table already carries `status` and `unmatched_*`, so the undo needs no schema change.
 - Alternatives: build the undo and the screen now (rejected: a separate UC-08 behaviour and a UI card with its own evidence).
 - ADR: ADR-0142 amendment 1 · Status: accepted
+
+### DL-1594 — app.bank_book_offset updates are guarded by a trigger: 'unmatched' is final, only matched → unmatched, nothing else changes (T-0436 review M1)
+- Date: 2026-12-20 · By: claude · Task: T-0436 · Category: security
+- Decision: migration 0111 adds `app.bank_book_offset_update_guard` (BEFORE UPDATE, every column and every caller, SECURITY INVOKER, `search_path = pg_catalog, pg_temp`): an undone offset never changes again (`bank_book_offset_unmatched_final`, as 0057 for `bank_match`); on an active offset the only change is status `matched` → `unmatched` with `unmatched_by` and `unmatched_at` set (`bank_book_offset_transition`); any change of the pair, source, company, bank account or match facts is refused (`bank_book_offset_immutable`); a no-op update passes. 0110 is not edited.
+- Why: the T-0436 security review (`.agent/evidence/T-0436/security-review-1.md`, M1, probe R3) reactivated an undone offset with lf_app's UPDATE grant, which skipped every insert check and left an entry both statement-matched and paired, so the report went unbalanced. Re-pairing must go through the insert guard as a new row. The db test reproduces R3 as lf_app (RED: the reactivation succeeded; GREEN: 23514).
+- Alternatives: revoke lf_app's status UPDATE until T-0446 (rejected: the undo then needs a grant migration later, and the column rule would still rest on grants alone, so the owner could still rewrite a pair); a trigger on `UPDATE OF status` only (rejected: an update of `unmatched_by` alone would pass).
+- ADR: ADR-0142 amendment 1 (item 4) · Status: accepted (independent security re-review requested, DL-0691)
+
+### DL-1598 — Undoing an offset is refused under a completed reconciliation or a hard-locked period of the pair's later entry date (T-0436 review L1)
+- Date: 2026-12-20 · By: claude · Task: T-0436 · Category: security
+- Decision: the same 0111 trigger refuses the undo when a completed reconciliation of the bank account has `as_of` on or after the later of the two entry dates (`bank_book_offset_reconciled`), or when the fiscal period containing that date is hard-locked (`bank_book_offset_period_open`, message `PERIOD_LOCKED:`, under the period's shared advisory lock as 0018 does). The module function for the undo, its error mapping and its audit row stay with T-0446.
+- Why: review L1 and probe R4 — from the later entry date on, the report leaves the pair out, so an undo would change the item set of a completed reconciliation or a locked period. This is the rule 0057 and 0018 apply to a statement line's match (DL-0326). The check is small, so it is not deferred.
+- Alternatives: check the earlier entry date (rejected: before the later date the pair is not left out, so no completed report depends on it); refuse only in the module (rejected: the grant lets any lf_app caller do it).
+- ADR: ADR-0142 amendment 1 (item 4) · Status: accepted
+
+### DL-1599 — T-0447 carries review L2 (permission and step-up on the route) and L3 (a database guard for PAYOUT_FAILED)
+- Date: 2026-12-20 · By: claude · Task: T-0436 · Category: security
+- Decision: card T-0447 now requires (L2) the reconcile-pair route to check the bank-rec write permission and step-up before calling `reconcileFailedPayoutPair`, with a 403 test, and (L3) a database guard on `app.bank_match` insert that refuses a statement-line match of a payout's GP-027 entry when the line is dated on or after that payout's failure, under the payout's lock, so `PAYOUT_FAILED` no longer rests on the module check alone.
+- Why: review L2 (the module checks no permission; no route exists yet) and L3 (a failure posted during an accept is not seen, TOCTOU; recoverable, low). Both belong where the route and the next bank_match change are built.
+- Alternatives: add the L3 guard in 0111 now (rejected: it changes the bank_match insert path that the T-0447 route and screen use, and needs its own tests and lock design); leave L3 unrecorded (rejected: the review asked to record it).
+- ADR: none · Status: accepted
+
+### DL-1600 — T-0436 security review 1 recorded as FAIL (M1); fixed test-first on feat/T-0436-offset-update-guard; re-review requested
+- Date: 2026-12-20 · By: claude · Task: T-0436 · Category: process
+- Decision: the review is copied to `.agent/evidence/T-0436/security-review-1.md`. M1 and L1 are fixed in migration 0111 (DL-1594, DL-1598); L2 and L3 are recorded on T-0447 (DL-1599); I1 needs no action. The RED, GREEN and mutation outputs of the fix are in `.agent/evidence/T-0436/fix-m1-*.txt`. T-0436 stays `verifying` until an independent re-review passes.
+- Why: DL-0691 requires an independent security review to pass; a builder cannot clear its own finding.
+- Alternatives: none.
+- ADR: ADR-0142 amendment 1 · Status: accepted
