@@ -1,0 +1,223 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/builder-y-t0427
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34947
+ ❯ |db| packages/modules/ar/src/bas-r6-labels.db.test.ts (7 tests | 7 failed) 887ms
+     × AC-1/AC-3 October before lodgement: $75.01 without a note is excluded, $75.00 stays 23ms
+     × AC-1 October lodged without the note; a note recorded later (dated back) carries it to November 21ms
+     × AC-1 once November is lodged with the note held, it keeps the decrease and December does not 12ms
+     × AC-3 the lodged October answers the same however often it is prepared again 15ms
+     × AC-2 September keeps its $75.01 decrease; no later BAS takes it 12ms
+     × AC-4 October: control −150.01 + excluded 75.01 = reported 1A −75.00 12ms
+     × AC-4 November: control 0.00 − carried 75.01 = reported 1A −75.01 13ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-r6-labels.db.test.ts > SS-PLAT-437: an unheld decrease over $75 leaves its BAS and goes to the first BAS lodged while the note is held [T-0427] > AC-1/AC-3 October before lodgement: $75.01 without a note is excluded, $75.00 stays
+AssertionError: expected undefined to deeply equal { Object (G1, G2, ...) }
+
+- Expected:
+{
+  "1A": "-75.0000",
+  "1B": "0.0000",
+  "G1": "-825.0000",
+  "G10": "0.0000",
+  "G11": "0.0000",
+  "G13": "0.0000",
+  "G14": "0.0000",
+  "G2": "0.0000",
+  "G3": "0.0000",
+  "G4": "0.0000",
+  "W1": "0.0000",
+  "W2": "0.0000",
+}
+
++ Received:
+undefined
+
+ ❯ packages/modules/ar/src/bas-r6-labels.db.test.ts:142:29
+    140|     expect(oct.raw).toEqual(full(BAS_LABELS, { G1: '-1650.1100', '1A':…
+    141|     // R6: only the $75.00 decrease is reported.
+    142|     expect(oct.reportedRaw).toEqual(full(BAS_LABELS, { G1: '-825.0000'…
+       |                             ^
+    143|     expect(oct.labels).toEqual(full(PRESENTED_BAS_LABELS, { G18: '825.…
+    144|     expect(oct.missingAdjustmentNotes.map((m) => [m.sourceId, m.decrea…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-r6-labels.db.test.ts > SS-PLAT-437: an unheld decrease over $75 leaves its BAS and goes to the first BAS lodged while the note is held [T-0427] > AC-1 October lodged without the note; a note recorded later (dated back) carries it to November
+AssertionError: expected undefined to deeply equal [ ObjectContaining{…} ]
+
+- Expected:
+[
+  ObjectContaining {
+    "decreaseNet": "750.1000",
+    "decreaseTax": "75.0100",
+    "entryDate": "2026-10-20",
+    "sourceFrom": "2026-10-01",
+    "sourceId": "374d6809-b731-433c-832e-19d0646daff9",
+    "sourceLodgedOn": "2026-11-21",
+    "sourceTo": "2026-10-31",
+    "sourceType": "single_supply_variation",
+  },
+]
+
++ Received:
+undefined
+
+ ❯ packages/modules/ar/src/bas-r6-labels.db.test.ts:162:27
+    160|     expect(nov.lodgement).toBeNull();
+    161|     expect(nov.raw).toEqual(full(BAS_LABELS, {}));
+    162|     expect(nov.carriedIn).toEqual([
+       |                           ^
+    163|       expect.objectContaining({
+    164|         sourceType: 'single_supply_variation',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-r6-labels.db.test.ts > SS-PLAT-437: an unheld decrease over $75 leaves its BAS and goes to the first BAS lodged while the note is held [T-0427] > AC-1 once November is lodged with the note held, it keeps the decrease and December does not
+TypeError: Cannot read properties of undefined (reading 'map')
+ ❯ packages/modules/ar/src/bas-r6-labels.db.test.ts:185:46
+    183|   it('AC-1 once November is lodged with the note held, it keeps the de…
+    184|     // A December preview before November is lodged also shows it: the…
+    185|     expect((await prepare(...DEC)).carriedIn.map((m) => m.sourceId)).t…
+       |                                              ^
+    186|     await lodge(...NOV, today);
+    187|     const nov = await prepare(...NOV);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-r6-labels.db.test.ts > SS-PLAT-437: an unheld decrease over $75 leaves its BAS and goes to the first BAS lodged while the note is held [T-0427] > AC-3 the lodged October answers the same however often it is prepared again
+AssertionError: expected { G1: '0.0000', G2: '0.0000', …(12) } to deeply equal { G1: '0.0000', G2: '0.0000', …(12) }
+
+- Expected
++ Received
+
+@@ -1,14 +1,14 @@
+  {
+    "1A": "0.0000",
+-   "1B": "75.0000",
++   "1B": "150.0100",
+    "G1": "0.0000",
+    "G10": "0.0000",
+    "G11": "0.0000",
+    "G13": "0.0000",
+    "G14": "0.0000",
+-   "G18": "825.0000",
++   "G18": "1650.1100",
+    "G2": "0.0000",
+    "G3": "0.0000",
+    "G4": "0.0000",
+    "G7": "0.0000",
+    "W1": "0.0000",
+
+ ❯ packages/modules/ar/src/bas-r6-labels.db.test.ts:199:26
+    197|     for (const asAt of [undefined, '2026-11-21', today, '2027-01-31'])…
+    198|       const oct = await prepare(...OCT, asAt);
+    199|       expect(oct.labels).toEqual(full(PRESENTED_BAS_LABELS, { G18: '82…
+       |                          ^
+    200|       expect(oct.missingAdjustmentNotes.map((m) => m.sourceId)).toEqua…
+    201|       expect(oct.carriedIn).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-r6-labels.db.test.ts > SS-PLAT-438: a note issued after the period end but before its lodgement keeps the decrease in its own period [T-0427] > AC-2 September keeps its $75.01 decrease; no later BAS takes it
+AssertionError: expected { G1: '0.0000', G2: '0.0000', …(12) } to deeply equal { G1: '0.0000', G2: '0.0000', …(12) }
+
+- Expected
++ Received
+
+@@ -1,14 +1,14 @@
+  {
+    "1A": "0.0000",
+-   "1B": "0.0000",
++   "1B": "75.0100",
+    "G1": "0.0000",
+    "G10": "0.0000",
+    "G11": "0.0000",
+    "G13": "0.0000",
+    "G14": "0.0000",
+-   "G18": "0.0000",
++   "G18": "825.1100",
+    "G2": "0.0000",
+    "G3": "0.0000",
+    "G4": "0.0000",
+    "G7": "0.0000",
+    "W1": "0.0000",
+
+ ❯ packages/modules/ar/src/bas-r6-labels.db.test.ts:210:27
+    208|     const before = await prepare(...SEP, '2026-09-30');
+    209|     expect(before.missingAdjustmentNotes.map((m) => m.sourceId)).toEqu…
+    210|     expect(before.labels).toEqual(full(PRESENTED_BAS_LABELS, {}));
+       |                           ^
+    211|
+    212|     await issue(b7501, '2026-10-05');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-r6-labels.db.test.ts > SS-PLAT-439: the GST control account is reconciled to 1A with the moved decreases listed [T-0427] > AC-4 October: control −150.01 + excluded 75.01 = reported 1A −75.00
+AssertionError: expected undefined to deeply equal { gstControl: '-150.0100', …(6) }
+
+- Expected:
+{
+  "carriedInTax": "0.0000",
+  "controlAfterMoves": "-75.0000",
+  "excludedTax": "75.0100",
+  "gstControl": "-150.0100",
+  "moved": [
+    ObjectContaining {
+      "decreaseTax": "75.0100",
+      "direction": "excluded",
+      "entryDate": "2026-10-20",
+      "sourceId": "374d6809-b731-433c-832e-19d0646daff9",
+    },
+  ],
+  "reported1A": "-75.0000",
+  "unexplained": "0.0000",
+}
+
++ Received:
+undefined
+
+ ❯ packages/modules/ar/src/bas-r6-labels.db.test.ts:227:35
+    225|   it('AC-4 October: control −150.01 + excluded 75.01 = reported 1A −75…
+    226|     const oct = await prepare(...OCT);
+    227|     expect(oct.gstReconciliation).toEqual({
+       |                                   ^
+    228|       gstControl: '-150.0100',
+    229|       excludedTax: '75.0100',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-r6-labels.db.test.ts > SS-PLAT-439: the GST control account is reconciled to 1A with the moved decreases listed [T-0427] > AC-4 November: control 0.00 − carried 75.01 = reported 1A −75.01
+AssertionError: expected undefined to match object { gstControl: '0.0000', …(5) }
+
+- Expected:
+{
+  "carriedInTax": "75.0100",
+  "controlAfterMoves": "-75.0100",
+  "excludedTax": "0.0000",
+  "gstControl": "0.0000",
+  "reported1A": "-75.0100",
+  "unexplained": "0.0000",
+}
+
++ Received:
+undefined
+
+ ❯ packages/modules/ar/src/bas-r6-labels.db.test.ts:247:35
+    245|   it('AC-4 November: control 0.00 − carried 75.01 = reported 1A −75.01…
+    246|     const nov = await prepare(...NOV);
+    247|     expect(nov.gstReconciliation).toMatchObject({
+       |                                   ^
+    248|       gstControl: '0.0000',
+    249|       excludedTax: '0.0000',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed (7)
+   Start at  01:32:01
+   Duration  2.06s (transform 363ms, setup 0ms, import 510ms, tests 887ms, environment 0ms)
+

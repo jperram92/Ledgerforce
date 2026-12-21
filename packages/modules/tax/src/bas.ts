@@ -47,6 +47,11 @@ export interface BasQuery {
   /** Inclusive YYYY-MM-DD. */
   readonly from: string;
   readonly to: string;
+  /**
+   * Optional (T-0427, DL-1617): only these journal entries' lines. The labels are then the
+   * contribution of those entries to the period, computed exactly as for the whole period.
+   */
+  readonly entryIds?: readonly string[];
 }
 
 /** Source types whose allocations are cash settlement for the cash basis (RQ-0097). */
@@ -58,6 +63,7 @@ export const CASH_SETTLEMENT_SOURCE_TYPES: readonly string[] = [
 ];
 
 interface Row {
+  entry_id: string;
   debit: string;
   credit: string;
   tax_amount: string | null;
@@ -83,7 +89,8 @@ export async function basLabels(
     throw new RangeError(`invalid period ${q.from}..${q.to}`);
   }
   const company = q.companyId.toLowerCase();
-  const rows = (
+  const only = q.entryIds === undefined ? null : new Set(q.entryIds.map((id) => id.toLowerCase()));
+  const all = (
     q.basis === 'accrual'
       ? await sql<Row>`
           ${coded(company)}
@@ -127,6 +134,7 @@ export async function basLabels(
           trx,
         )
   ).rows;
+  const rows = only === null ? all : all.filter((r) => only.has(r.entry_id));
 
   const totals = new Map<BasLabel, Decimal>(BAS_LABELS.map((l) => [l, new Decimal(0)]));
   const add = (label: string, v: Decimal) => {

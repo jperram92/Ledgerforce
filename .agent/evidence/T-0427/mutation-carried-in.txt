@@ -1,0 +1,6 @@
+mutation: drop .plus(carriedInLabels[l]) from reportedRaw (single-supply-bas.ts)
+     × AC-1 October lodged without the note; a note recorded later (dated back) carries it to November 31ms
+     × AC-1 once November is lodged with the note held, it keeps the decrease and December does not 33ms
+     × AC-4 November: control 0.00 − carried 75.01 = reported 1A −75.01 17ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  3 failed | 4 passed (7)
