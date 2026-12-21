@@ -187,3 +187,32 @@ Journals and goldens are unchanged. T-0427 applies R6 to the labels using R7's r
 | A backdated note recorded after lodgement does not clear the lodged period | `packages/modules/ar/src/adjustment-notes-lodgement.db.test.ts` | `pnpm test:db` |
 | Route returns the warnings; permission, idempotency, tenant isolation | `apps/api/src/tax/bas.db.test.ts` | `pnpm test:db` |
 | Screen shows the warnings at 1440 and 390, axe clean | `tests/e2e/web/bas-preparation.spec.ts` | Playwright |
+
+## Amendment A3 (2026-12-21, T-0427): R6 applied to the prepared labels
+
+Accepted by claude under the standing accounting delegation (DL-0263). Research: RQ-0253.
+Decisions: DL-1616 to DL-1618. The rules above and amendments A1 and A2 are not edited. This
+amendment replaces A1's interim list "Until lodgement is recorded (T-0419), and R6 is applied to
+the labels (T-0427)": the prepared labels no longer include the unheld decreases.
+
+**R10.** `prepareSingleSupplyBas` leaves each decrease in `missingAdjustmentNotes` out of the
+period. The amount left out is its journal entry's own label contribution (`basLabels` with
+`entryIds`), so under `ato_adjustment` the move is at 1B (GP-058). It carries a decrease into
+period P when four things are true: the decrease's own period is lodged and the note was not held
+then (R8); P starts after the own period ends; the note is held for P (R8); and no other lodged BAS
+after the own period held the note first in lodgement order. For a P not yet lodged, any lodged
+BAS counts as first. `raw` stays the ledger query. `reportedRaw` = raw − `excludedLabels` +
+`carriedInLabels`, and `labels`/`moves` present it. `carriedIn` lists each carried decrease with
+its source period and that period's lodgement day. `gstReconciliation` reconciles the GST
+collected control movement to the reported 1A and lists the moved decreases. The route returns
+`carried_in`, `carried_in_total` and `gst_reconciliation`. The BAS preparation screen shows them.
+The ADJUSTMENT_NOTES_NOT_HELD warning says the figures leave the decreases out.
+
+Journals and goldens are unchanged.
+
+| Check | Where | Gate |
+|---|---|---|
+| Exclude, carry in, $75.00 never moved, lodged period stable, held before lodgement stays, reconciliation | `packages/modules/ar/src/bas-r6-labels.db.test.ts` | `pnpm test:db` |
+| T-0218 presentation asserted once the note is held (DL-1618) | `packages/modules/ar/src/single-supply-bas.db.test.ts` | `pnpm test:db` |
+| Route returns the carry-in and the reconciliation | `apps/api/src/tax/bas.db.test.ts` | `pnpm test:db` |
+| Screen shows carried-in decreases and the reconciliation at 1440 and 390, axe clean | `tests/e2e/web/bas-r6-labels.spec.ts` | Playwright |
