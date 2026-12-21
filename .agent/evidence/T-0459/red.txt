@@ -1,0 +1,46 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:46249
+(node:15953) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/stripe-refund-sweep-noop.db.test.ts (2 tests | 2 failed) 683ms
+     × SS-PLAT-461 the tenant job completes, one line per batch is logged, nothing is reported 23ms
+     × SS-PLAT-462 the job fails with class and code; no raw text, no UUID fragment, no cause 33ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-sweep-noop.db.test.ts > SS-PLAT-461 an unconfigured worker consumes the refund sweep jobs as a logged no-op [T-0459] > SS-PLAT-461 the tenant job completes, one line per batch is logged, nothing is reported
+TypeError: startStripeRefundSweepNoopWorker is not a function
+ ❯ apps/worker/src/stripe-refund-sweep-noop.db.test.ts:111:11
+    109|       seen = r;
+    110|     });
+    111|     await startStripeRefundSweepNoopWorker({
+       |           ^
+    112|       boss: w,
+    113|       log: (l) => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-sweep-noop.db.test.ts > SS-PLAT-462 a planning error stores no raw database text in pgboss.job.output [T-0459] > SS-PLAT-462 the job fails with class and code; no raw text, no UUID fragment, no cause
+AssertionError: expected 'created' to be 'failed' // Object.is equality
+
+Expected: "failed"
+Received: "created"
+
+ ❯ apps/worker/src/stripe-refund-sweep-noop.db.test.ts:166:24
+    164|     await stop(w);
+    165|     const job = await h.owner.getJobById(STRIPE_REFUND_SWEEP_QUEUE, jo…
+    166|     expect(job?.state).toBe('failed');
+       |                        ^
+    167|     const stored = JSON.stringify(job?.output);
+    168|     expect(stored).toMatch(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  20:56:32
+   Duration  2.03s (transform 508ms, setup 0ms, import 712ms, tests 683ms, environment 0ms)
+

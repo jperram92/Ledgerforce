@@ -110,7 +110,9 @@ export type IgnoredReason =
   | 'refund_mismatch'
   | 'refund_live'
   /** T-0130 (ADR-0138): payout events that do not post (yet). */
-  | PayoutIgnoredReason;
+  | PayoutIgnoredReason
+  /** T-0458 (ADR-0049 amendment 1): an event of a connected account (`event.account`). */
+  | 'connected_account_event';
 
 export type WebhookOutcome =
   | {
@@ -401,6 +403,7 @@ export async function processPaymentSucceeded(
  * (→ 503, Stripe retries) when the company has no clearing account. Refund events
  * (`refund.updated`, `refund.failed`, `charge.refund.updated`) go to processRefundEvent (T-0229,
  * refund-failed.ts); StripeWebhookError NOT_POSTABLE (→ 503) when their reversal is refused.
+ * T-0458: an event that carries `account` (a connected account's) is ignored before any of that.
  */
 export async function handleStripeWebhook(
   db: Kysely<Database>,
@@ -411,6 +414,19 @@ export async function handleStripeWebhook(
   const now = cfg.now ? cfg.now() : Math.floor(Date.now() / 1000);
   verifyStripeSignature(rawBody, signatureHeader, cfg.secrets, now);
   const event = parseStripeEvent(rawBody);
+  if (event.account !== undefined) {
+    // T-0458 (RQ-0248 Q8, ADR-0049 amendment 1, DL-1651): LedgerForce runs on the platform's own
+    // Stripe account (DL-1486). A connected account's event is not the owner company's money:
+    // acknowledged and logged before any database access or Stripe call, whatever its type.
+    (cfg.log ?? defaultLog)({
+      level: 'warn',
+      event: 'stripe.connected_account_event_ignored',
+      stripeEventId: event.id,
+      type: event.type,
+      account: event.account,
+    });
+    return { kind: 'ignored', eventId: event.id, reason: 'connected_account_event' };
+  }
   if (isRefundEventType(event.type)) {
     // T-0229 (ADR-0112): a recorded refund that Stripe failed or canceled.
     const type = event.type;
