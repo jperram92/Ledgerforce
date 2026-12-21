@@ -6,6 +6,7 @@
 import type { Database } from '@ledgerforce/db';
 import type { Kysely } from 'kysely';
 import { describe, expect, it } from 'vitest';
+import { StripeApiError } from './client.ts';
 import { errorSummary } from './payout-not-posted.ts';
 import { sweepStripePayouts } from './payout-sweep.ts';
 
@@ -94,5 +95,10 @@ describe('SS-PLAT-442 the sweep logs an error class and code, not raw error text
       { errorClass: 'Error', errorCode: null },
     );
     expect(errorSummary('a string')).toEqual({ errorClass: 'Error', errorCode: null });
+    // T-0448 review I-a: the Stripe client keeps its code in `stripeCode`.
+    expect(errorSummary(new StripeApiError(400, 'parameter_invalid', `raw ${SENSITIVE}`))).toEqual({
+      errorClass: 'StripeApiError',
+      errorCode: 'parameter_invalid',
+    });
   });
 });

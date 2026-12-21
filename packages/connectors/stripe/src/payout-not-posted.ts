@@ -13,9 +13,12 @@
  * issues inbox naming the payout; once the payout has posted (the cause was fixed and the next
  * sweep or a resent Stripe event posted it) it succeeds and a retried issue resolves.
  *
- * One report per payout, ever (looked up by topic, company and payout id), so the inbox shows one
- * issue per payout however many nights it fails; a later dead letter of the same event re-opens
- * that issue (migration 0030 model).
+ * One report per payout and status, ever (looked up by topic, company, payout id and status), so
+ * the inbox shows one issue per payout and status however many nights it fails; a later dead letter
+ * of the same event re-opens that issue (migration 0030 model). A payout reported `paid` (GP-027
+ * missing) that later fails at Stripe gets its own `failed` report (GP-061 missing), so it is never
+ * silenced by the earlier one (T-0448 security review F1, DL-1628). Each report's handler checks
+ * the posting its own status needs: GP-027 for `paid`, GP-027 and GP-061 for `failed`.
  */
 import type { Database } from '@ledgerforce/db';
 import { sql, type Transaction } from 'kysely';
@@ -56,14 +59,20 @@ export interface PayoutNotPostedReport {
 export function errorSummary(error: unknown): { errorClass: string; errorCode: string | null } {
   const e = (typeof error === 'object' && error !== null ? error : {}) as Record<string, unknown>;
   const name = typeof e['name'] === 'string' && NAME.test(e['name']) ? e['name'] : 'Error';
-  const raw = typeof e['errorCode'] === 'string' ? e['errorCode'] : e['code'];
+  // Our errors carry `errorCode`; the Stripe client's StripeApiError `stripeCode` (review I-a).
+  const raw =
+    typeof e['errorCode'] === 'string'
+      ? e['errorCode']
+      : typeof e['stripeCode'] === 'string'
+        ? e['stripeCode']
+        : e['code'];
   const code = typeof raw === 'string' && CODE.test(raw) ? raw : null;
   return { errorClass: name, errorCode: code };
 }
 
 /**
- * Report a payout that could not be posted, once per payout (in the caller's tenant transaction).
- * Returns false when it was already reported.
+ * Report a payout that could not be posted, once per payout and status (in the caller's tenant
+ * transaction). Returns false when that payout was already reported with that status.
  */
 export async function reportPayoutNotPosted(
   trx: Trx,
@@ -76,6 +85,7 @@ export async function reportPayoutNotPosted(
       SELECT id::text FROM app.outbox_event
        WHERE company_id = ${r.companyId}::uuid AND topic = ${STRIPE_PAYOUT_NOT_POSTED}
          AND payload->>'stripePayoutId' = ${r.stripePayoutId}
+         AND payload->>'status' = ${r.status}
        LIMIT 1`.execute(trx)
   ).rows[0];
   if (seen) return false;
