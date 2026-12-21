@@ -396,3 +396,38 @@ describe('SS-PLAT-442: the not-posted report and its handler [T-0448]', () => {
     ).rejects.toMatchObject({ retryable: false });
   });
 });
+
+describe('SS-PLAT-442: a payout reported as paid and later as failed gets a report for each status [T-0448 review F1]', () => {
+  it('SS-PLAT-442 the report is deduplicated on (payout, status), not on the payout alone', async () => {
+    const statuses: unknown[] = [];
+    const outbox = {
+      publish: async (
+        trx: Parameters<typeof reportPayoutNotPosted>[0],
+        e: Parameters<Parameters<typeof reportPayoutNotPosted>[1]['publish']>[1],
+      ) => {
+        statuses.push(e.payload['status']);
+        await sql`
+          INSERT INTO app.outbox_event (company_id, topic, aggregate_type, aggregate_id, payload)
+          VALUES (${e.companyId}::uuid, ${e.topic}, ${e.aggregateType}, ${e.aggregateId}::uuid,
+                  ${JSON.stringify(e.payload)}::jsonb)`.execute(trx);
+      },
+    };
+    const po = 'po_1T0448PaidThenFail1';
+    const base = { companyId: f.companyId, stripePayoutId: po, errorCode: null };
+    const paid = { ...base, status: 'paid' as const, errorClass: 'StripeApiError' };
+    const failed = {
+      ...base,
+      status: 'failed' as const,
+      errorClass: 'StripePayoutError',
+      errorCode: 'INVALID_PAYOUT',
+    };
+    // Night N: the paid payout cannot post → the paid report.
+    expect(await f.inTenant((trx) => reportPayoutNotPosted(trx, outbox, paid))).toBe(true);
+    // Later Stripe marks it failed and GP-061 is refused → a new report for the failed status.
+    expect(await f.inTenant((trx) => reportPayoutNotPosted(trx, outbox, failed))).toBe(true);
+    // Each status is still reported once, however many nights it fails.
+    expect(await f.inTenant((trx) => reportPayoutNotPosted(trx, outbox, failed))).toBe(false);
+    expect(await f.inTenant((trx) => reportPayoutNotPosted(trx, outbox, paid))).toBe(false);
+    expect(statuses).toEqual(['paid', 'failed']);
+  });
+});

@@ -13,6 +13,7 @@
 import { seedBillingCompany } from '@ledgerforce/ar/testing';
 import {
   setStripeSettings,
+  StripeApiError,
   STRIPE_PAYOUT_NOT_POSTED,
   stripePayoutNotPostedHandler,
   StripeClient,
@@ -41,6 +42,7 @@ import {
   isFinalSweepAttempt,
   runStripePayoutSweep,
   startStripePayoutSweepNoopWorker,
+  startStripePayoutSweepWorker,
   STRIPE_PAYOUT_SWEEP_QUEUE,
   type StripePayoutSweepDeps,
 } from './stripe-payout-sweep.ts';
@@ -233,6 +235,48 @@ describe('SS-PLAT-442 a payout the sweep keeps failing to post raises one Sync i
     expect((failure as Error).message).toMatch(
       /^stripe payout sweep: listing the payouts failed \(StripeApiError[^()]*\); the job is retried$/,
     );
+  });
+
+  it('SS-PLAT-442 a real sweep job whose listing fails stores no raw error text in pgboss.job.output [review F2]', async () => {
+    const RAW = 'RAW-STRIPE-TEXT company 0190aaaa-0000-7000-8000-00000000beef amount 123.45';
+    await installStripePayoutSweepSchedule(h.owner);
+    const jobId = (await h.owner.send(STRIPE_PAYOUT_SWEEP_QUEUE, {}, { retryLimit: 0 })) ?? '';
+    expect(jobId).not.toBe('');
+    const w = await runtime();
+    let listed: () => void = () => {};
+    const called = new Promise<void>((r) => {
+      listed = r;
+    });
+    const base = deps(w, []);
+    await startStripePayoutSweepWorker({
+      boss: w,
+      db: h.app,
+      deps: {
+        ...base,
+        client: {
+          ...base.client,
+          listPayouts: () => {
+            listed();
+            return Promise.reject(new StripeApiError(400, 'parameter_invalid', RAW));
+          },
+          listPayoutBalanceTransactions: (id) => base.client.listPayoutBalanceTransactions(id),
+          retrieveBalanceTransaction: (id) => base.client.retrieveBalanceTransaction(id),
+        },
+      },
+    });
+    await called;
+    // A graceful stop waits for the running job, so its failure is recorded when it returns.
+    await stop(w);
+    const job = await h.owner.getJobById(STRIPE_PAYOUT_SWEEP_QUEUE, jobId);
+    expect(job?.state).toBe('failed');
+    const stored = JSON.stringify(job?.output);
+    expect(stored).toContain(
+      'stripe payout sweep: listing the payouts failed (StripeApiError parameter_invalid); the job is retried',
+    );
+    expect(stored).not.toContain('RAW-STRIPE-TEXT');
+    expect(stored).not.toContain('beef');
+    expect(stored).not.toContain('123.45');
+    expect(stored).not.toContain('"cause"');
   });
 });
 

@@ -7818,3 +7818,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: keeps the lock and in-lock re-read covered; the merged migration must stay byte-stable.
 - Alternatives: edit the 0108 header (rejected: checksum, directive 6).
 - ADR: ADR-0142 · Status: accepted
+
+### DL-1628 — The payout not-posted report is deduplicated on (payout, status) (T-0448 security review F1)
+- Date: 2026-12-21 · By: claude · Task: T-0448 · Category: security
+- Decision: `reportPayoutNotPosted` looks up an earlier report by topic, company, payout id **and status**; a payout reported `paid` (GP-027 missing) that later fails at Stripe gets its own `failed` report (GP-061 missing), and each status is still reported once however many nights it fails. The handler already checks the posting its status needs (GP-027 for `paid`, GP-027 + GP-061 for `failed`), so a resolved `paid` issue no longer hides a missing GP-061. Amends DL-1622 ("once per payout, ever").
+- Why: `.agent/evidence/T-0448/security-review-1.md` F1 and probe P6 — with the payout-only key the paid-then-failed case, the one T-0402 exists for, raised no Sync issue. Committed test reproduces P6 (RED: the failed report returned false).
+- Alternatives: re-report whenever the previous issue is resolved (rejected: needs a join to app.sync_issue and still merges two different missing postings into one issue); a handler that always demands GP-061 once Stripe says failed (rejected: the handler is read-only and does not call Stripe).
+- ADR: ADR-0142 · Status: accepted
+
+### DL-1629 — The sweep's listing-error job error carries no `cause`; StripeApiError codes are read from `stripeCode` (T-0448 security review F2, I-a)
+- Date: 2026-12-21 · By: claude · Task: T-0448 · Category: security
+- Decision: `runStripePayoutSweep` throws the listing failure as `Error("… (<class> <code>) …")` without `cause` (an `eslint-disable-next-line preserve-caught-error` cites this entry). `errorSummary` reads `errorCode`, then StripeApiError's `stripeCode`, then `code`, through the same regex, so Stripe failures show their code (e.g. `parameter_invalid`).
+- Why: probe P8 — pg-boss 12.37.1 stores a failed job's error with serialize-error, which keeps `cause` with its raw message and stack in `pgboss.job.output` (pg-boss tables have no RLS); the old comment said the opposite. A committed db test now runs a real job against a failing listing and asserts the stored output holds the class and code and none of the raw text. Review I-a: codes were empty for Stripe errors.
+- Alternatives: a sanitised `cause` object (rejected: the lint rule wants the caught error itself, and the message already carries class and code); a custom pg-boss error serializer (rejected: global behaviour change for every queue).
+- ADR: none · Status: accepted
+
+### DL-1630 — The API's default Nest error logging of raw webhook errors is carded as T-0463 (T-0448 security review I-b)
+- Date: 2026-12-21 · By: claude · Task: T-0448 · Category: scope
+- Decision: Card T-0463: unexpected errors rethrown by the Stripe webhook controller (and other routes) are logged by Nest's default exception filter with message and stack; add a redacting filter or logger, test-first. Not fixed in T-0448, whose AC-4 covered the sweep.
+- Why: the issue predates T-0448 and touches the whole API's error logging, which needs its own research and tests; the review rated it informational.
+- Alternatives: fold into the review-fixes branch (rejected: outside the card's scope, API-wide change).
+- ADR: none · Status: accepted

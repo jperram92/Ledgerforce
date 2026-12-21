@@ -17,8 +17,9 @@
  *
  * T-0448 (security review L3, L4, I2):
  * - On the job's final attempt (`isFinalSweepAttempt`) each payout that still throws is reported
- *   once as a Sync issue (connector-stripe payout-not-posted.ts); earlier attempts only fail the
- *   job. Errors reach the log and the job's error as class and code only, never their text.
+ *   once per status as a Sync issue (connector-stripe payout-not-posted.ts); earlier attempts only
+ *   fail the job. Errors reach the log and the job's stored error as class and code only, never
+ *   their text, and the job error carries no `cause` (security review F2).
  * - Without the Stripe key or the payout owner, `startStripePayoutSweepNoopWorker` consumes the
  *   nightly job as a logged no-op, so unconsumed jobs never pile up on such deployments.
  */
@@ -92,10 +93,12 @@ export async function runStripePayoutSweep(
     );
   } catch (error) {
     const { errorClass, errorCode } = errorSummary(error);
-    // Class and code only: the job error is stored in pg-boss tables, which have no RLS (T-0448).
+    // Class and code only, and no `cause`: pg-boss stores a failed job's error with
+    // serialize-error, which keeps `cause` (its message and stack) in pgboss.job.output, and the
+    // pg-boss tables have no RLS (T-0448, security review F2, DL-1629).
+    // eslint-disable-next-line preserve-caught-error -- raw cause must not reach pgboss.job.output (DL-1629)
     throw new Error(
       `stripe payout sweep: listing the payouts failed (${errorClass}${errorCode ? ` ${errorCode}` : ''}); the job is retried`,
-      { cause: error },
     );
   }
   if (result.failed.length > 0) {
