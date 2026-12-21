@@ -23,11 +23,12 @@ import { AnyMember } from '../authz/permission.decorator.ts';
 import { AuditTrail, scope, TenantTx } from '../tenancy/tenant-tx.ts';
 import { OIDC_COOKIE, OIDC_COOKIE_PATH, OIDC_SERVICE } from './login.controller.ts';
 import { AUTH_REQUEST_TTL_SECONDS, type OidcService } from './oidc.service.ts';
+import { RETURN_TO } from './return-to.ts';
 import { principalOf } from './session-tenant-resolver.ts';
 import { SessionService } from './session.service.ts';
 
-/** Same-origin absolute path only: no scheme, no `//host`, no backslash (open-redirect guard). */
-export const RETURN_TO = /^\/(?![/\\])[A-Za-z0-9\-._~!$&'()*+,;=:@%/?]{0,511}$/;
+/** Same-origin absolute path only (open-redirect guard); shared with the login route (T-0441). */
+export { RETURN_TO };
 const MAX_AGE = /^[0-9]{1,4}$/;
 
 export const SESSION_SERVICE = Symbol('SESSION_SERVICE');

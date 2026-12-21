@@ -107,10 +107,9 @@ describe('SS-PLAT-428 the worker registers the Salesforce write-back handler [T-
       'https://ledger.example.com/?x=1',
       'javascript:alert(1)',
     ]) {
-      expect(
-        () => salesforceWriteBackFromEnv({ LF_PUBLIC_URL: bad }, { kms }),
-        bad,
-      ).toThrow(/^LF_PUBLIC_URL must be an http\(s\) origin without a path$/);
+      expect(() => salesforceWriteBackFromEnv({ LF_PUBLIC_URL: bad }, { kms }), bad).toThrow(
+        /^LF_PUBLIC_URL must be an http\(s\) origin without a path$/,
+      );
     }
   });
 });

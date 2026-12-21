@@ -35,6 +35,7 @@ import {
   ServiceUnavailableException,
   StreamableFile,
   UnprocessableEntityException,
+  UseFilters,
 } from '@nestjs/common';
 import {
   approveInvoice,
@@ -48,6 +49,7 @@ import { CUSTOMER_INVOICE, findDocumentRendition } from '@ledgerforce/documents'
 import { PostingError, type PostingOutbox } from '@ledgerforce/ledger';
 import type { Request, Response } from 'express';
 import { principalOf, tokenPrincipalOf } from '../auth/session-tenant-resolver.ts';
+import { InvoicePdfSignInFilter } from '../auth/sign-in-redirect.filter.ts';
 import { RequirePermission } from '../authz/permission.decorator.ts';
 import { contentDispositionAttachment } from '../security/content-disposition.ts';
 import { isSameOriginOrUserNavigation } from '../security/fetch-metadata.ts';
@@ -242,6 +244,8 @@ export class ArInvoicesController {
   /** The stored PDF (T-0391, ADR-0143); see the file comment. */
   @Get(':id/pdf')
   @RequirePermission('ar.read')
+  // Signed out, a browser navigation goes to sign-in and back to the invoice page (T-0441).
+  @UseFilters(InvoicePdfSignInFilter)
   async pdf(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
