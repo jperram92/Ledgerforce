@@ -343,6 +343,51 @@
       "provider": "unknown",
       "timestamp": "2026-11-14T01:28:05.492Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-08",
+      "file": ".agent/evidence/T-0085/20261221-014222-SS-UC11-08-credit-note-form-1440.png",
+      "test": "web/credit-notes.spec.ts › SS-UC11-08: Credit note and refund screens @ 1440 [T-0085]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:22.491Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-08",
+      "file": ".agent/evidence/T-0085/20261221-014224-SS-UC11-08-credit-note-journal-preview-1440.png",
+      "test": "web/credit-notes.spec.ts › SS-UC11-08: Credit note and refund screens @ 1440 [T-0085]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:24.164Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-08",
+      "file": ".agent/evidence/T-0085/20261221-014227-SS-UC11-08-credit-note-form-390.png",
+      "test": "web/credit-notes.spec.ts › SS-UC11-08: Credit note and refund screens @ 390 [T-0085]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:27.523Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-08",
+      "file": ".agent/evidence/T-0085/20261221-014229-SS-UC11-08-credit-note-journal-preview-390.png",
+      "test": "web/credit-notes.spec.ts › SS-UC11-08: Credit note and refund screens @ 390 [T-0085]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:29.291Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-08",
+      "file": ".agent/evidence/T-0085/20261221-014232-SS-UC11-08-credit-note-posted-1440.png",
+      "test": "web/credit-notes.spec.ts › SS-UC11-08: an Approver opens the draft, sees the journal and posts it [T-0085]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:32.418Z",
+      "result": "passed"
     }
   ]
 }
