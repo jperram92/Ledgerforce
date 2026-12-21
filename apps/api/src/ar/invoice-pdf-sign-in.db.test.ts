@@ -13,12 +13,17 @@
  * SS-PLAT-430 — the return path is accepted only as a same-origin relative path (T-0391 review
  *   I-4): the login route refuses anything else with 400 before contacting the IdP; the callback
  *   re-checks the stored value and goes to / for a forged one.
+ * SS-PLAT-452 (T-0462, DL-1643, RQ-0250 addendum A3; T-0441 security review L-1, I-1) — the return
+ *   path is bound to its login: `lf_return_to` is the SHA-256 of that login's OIDC state followed
+ *   by the path, and the callback honours only a value bound to its own state. A cookie planted by
+ *   a sibling subdomain (unbound, or bound to the attacker's own login), in any order, cannot
+ *   choose the page; a failed callback clears `lf_oidc` and `lf_return_to`.
  *
  * Requests go through node:http: Node's fetch always sends its own `Sec-Fetch-Mode: cors`, so it
  * cannot stand in for a browser navigation (T-0442, RQ-0250 A1-S9).
  */
 import 'reflect-metadata';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import http, { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import Provider from 'oidc-provider';
@@ -127,6 +132,26 @@ async function authenticateAtIdp(authorize: URL): Promise<URL> {
     next = new URL(location, next);
   }
   throw new Error('IdP redirect loop');
+}
+
+/** The `lf_return_to` value of a login (T-0462, DL-1643): SHA-256 of its state, then the path. */
+function boundTo(oidcCookie: string, path: string): string {
+  const state = decodeURIComponent(oidcCookie).split('.').slice(1).join('.');
+  return createHash('sha256').update(state).digest('base64url') + path;
+}
+
+/** A login started on the tenant's route; its cookies and the IdP authorization URL. */
+async function startLogin(returnTo?: string) {
+  const login = await get(
+    `/t/${SLUG}/auth/login${returnTo === undefined ? '' : `?return_to=${encodeURIComponent(returnTo)}`}`,
+    SAME_ORIGIN_CLICK,
+  );
+  expect(login.status).toBe(302);
+  return {
+    oidc: cookieValue(login, 'lf_oidc') ?? '',
+    back: cookieValue(login, 'lf_return_to') ?? '',
+    authorize: new URL(login.headers.get('location') ?? ''),
+  };
 }
 
 async function authRequestCount(): Promise<number> {
@@ -273,7 +298,7 @@ describe('SS-PLAT-429 a signed-out PDF link goes to sign-in and back to the invo
     );
     const oidc = cookieValue(login, 'lf_oidc') ?? '';
     const back = cookieValue(login, 'lf_return_to') ?? '';
-    expect(decodeURIComponent(back)).toBe(returnTo);
+    expect(decodeURIComponent(back)).toBe(boundTo(oidc, returnTo)); // T-0462: bound to the login
 
     // 3. The IdP returns by an auto-submitted GET form: cross-site, no user activation.
     const callbackUrl = await authenticateAtIdp(new URL(login.headers.get('location') ?? ''));
@@ -372,5 +397,76 @@ describe('SS-PLAT-430 the return path is only a same-origin relative path (I-4) 
     const cb = await get(callbackUrl.href, { ...CROSS_SITE_SCRIPTED, cookie: `lf_oidc=${oidc}` });
     expect(cb.status).toBe(303);
     expect(cb.headers.get('location')).toBe('/');
+  });
+});
+
+describe('SS-PLAT-452 the return path is bound to its login (L-1, I-1) [T-0462]', () => {
+  const PLANTED = '/settings/users';
+
+  it('SS-PLAT-452 a planted lf_return_to, unbound or bound to another login, in any order, cannot choose the page', async () => {
+    const page = invoicePage(fx.invoiceId, fx.f.companyId);
+    // The attacker's own login gives a value bound to the attacker's state.
+    const attacker = await startLogin(PLANTED);
+    for (const planted of [encodeURIComponent(PLANTED), attacker.back]) {
+      for (const order of ['planted-first', 'planted-last'] as const) {
+        const victim = await startLogin(page);
+        const callbackUrl = await authenticateAtIdp(victim.authorize);
+        const jar =
+          order === 'planted-first'
+            ? `lf_oidc=${victim.oidc}; lf_return_to=${planted}; lf_return_to=${victim.back}`
+            : `lf_oidc=${victim.oidc}; lf_return_to=${victim.back}; lf_return_to=${planted}`;
+        const cb = await get(callbackUrl.href, { ...CROSS_SITE_SCRIPTED, cookie: jar });
+        expect(cb.status, `${planted} ${order}`).toBe(303);
+        expect(cb.headers.get('location'), `${planted} ${order}`).toBe(page);
+      }
+    }
+  });
+
+  it('SS-PLAT-452 a login without a return path ignores a planted one and lands on /', async () => {
+    const attacker = await startLogin(PLANTED);
+    for (const planted of [encodeURIComponent(PLANTED), attacker.back]) {
+      const victim = await startLogin();
+      expect(victim.back).toBe(''); // cleared at login
+      const callbackUrl = await authenticateAtIdp(victim.authorize);
+      const cb = await get(callbackUrl.href, {
+        ...CROSS_SITE_SCRIPTED,
+        cookie: `lf_oidc=${victim.oidc}; lf_return_to=${planted}`,
+      });
+      expect(cb.status, planted).toBe(303);
+      expect(cb.headers.get('location'), planted).toBe('/');
+    }
+  });
+
+  it('SS-PLAT-452 two different paths bound to the same login are ambiguous: /', async () => {
+    const victim = await startLogin('/sales/invoices');
+    const other = encodeURIComponent(boundTo(victim.oidc, PLANTED));
+    const callbackUrl = await authenticateAtIdp(victim.authorize);
+    const cb = await get(callbackUrl.href, {
+      ...CROSS_SITE_SCRIPTED,
+      cookie: `lf_oidc=${victim.oidc}; lf_return_to=${victim.back}; lf_return_to=${other}`,
+    });
+    expect(cb.status).toBe(303);
+    expect(cb.headers.get('location')).toBe('/');
+  });
+
+  it('SS-PLAT-452 a failed callback clears lf_oidc and lf_return_to (I-1)', async () => {
+    const victim = await startLogin('/sales/invoices');
+    const callbackUrl = await authenticateAtIdp(victim.authorize);
+    const wrongState = new URL(callbackUrl);
+    wrongState.searchParams.set('state', 'not-the-state');
+    for (const url of [wrongState.href, `${api.url}/auth/callback`]) {
+      const cb = await get(url, {
+        ...CROSS_SITE_SCRIPTED,
+        cookie: `lf_oidc=${victim.oidc}; lf_return_to=${victim.back}`,
+      });
+      expect(cb.status, url).toBe(400);
+      for (const name of ['lf_oidc', 'lf_return_to']) {
+        expect(cookieValue(cb, name), `${url} ${name}`).toBe('');
+        expect(cookieAttributes(cb, name), `${url} ${name}`).toEqual(
+          expect.arrayContaining(['path=/auth', 'expires=thu, 01 jan 1970 00:00:00 gmt']),
+        );
+      }
+      expect(setCookie(cb, 'lf_session'), url).toBeUndefined();
+    }
   });
 });

@@ -5,7 +5,7 @@ status: answered
 opened: 2026-12-15
 resolved: 2026-12-15
 opened_by: claude
-linked_tasks: [T-0391, T-0119, T-0392, T-0440, T-0441]
+linked_tasks: [T-0391, T-0119, T-0392, T-0440, T-0441, T-0462]
 linked_adrs: [ADR-0143, ADR-0136, ADR-0054, ADR-0076, ADR-0079]
 superseded_by:
 ---
@@ -263,3 +263,68 @@ anywhere today (overlap with T-0067)?
 **Conclusion.** Build findings 1–6 (DL-1607..DL-1610). Residual: a browser without Fetch Metadata
 gets the 401 JSON on a signed-out click (as before T-0441). Confidence: high (OWASP, W3C, MDN,
 Django source, repository facts, executed tests).
+
+## Addendum A3 (2026-12-21, T-0462) — binding the return path to the login, dot segments, and the A2 wording
+
+Added after resolution; the record above and addenda A1 and A2 are unchanged. It answers the
+questions of T-0462, the follow-up card of the T-0441 security review
+(`.agent/evidence/T-0441/security-review-1.md`, findings L-1, L-2, I-1, I-4, I-5).
+
+**Questions.** (1) How do comparable systems keep a sign-in return path so that another site or a
+sibling subdomain cannot choose it, and can LedgerForce do the same without a migration? (2) Should
+`lf_return_to` (and the other auth cookies) use the `__Host-` prefix? (3) Which path forms must
+the return-path rule also refuse so that no accepted value resolves to a `//host` pathname?
+(4) Does a malformed `LF_PUBLIC_URL` need to stop a worker that cannot write back at all?
+
+| # | Source | Accessed | Kind | What it says |
+|---|---|---|---|---|
+| A3-S1 | https://raw.githubusercontent.com/mdn/content/main/files/en-us/web/http/reference/headers/set-cookie/index.md (cookie prefixes) | 2026-12-21 | primary (MDN) | `__Host-` cookies "must be set with the `Secure` attribute by a secure page (HTTPS)", "must not have a `Domain` attribute specified, and the `Path` attribute must be set to `/`"; this guarantees they are "only sent to the host that set them" and "cannot be overridden on any path on that host". Browsers without prefix support accept prefixed cookies without these assurances. |
+| A3-S2 | https://raw.githubusercontent.com/OWASP/CheatSheetSeries/master/cheatsheets/Session_Management_Cheat_Sheet.md (Cookies) | 2026-12-21 | primary (OWASP) | `__Host-` "prevents subdomain forgery and HTTPS downgrade attacks" and is "recommended for session IDs"; a permissive `Domain` lets another application on the same domain set the cookie (session fixation); keep `Domain` unset and `Path` narrow. |
+| A3-S3 | https://raw.githubusercontent.com/django/django/main/django/contrib/auth/views.py (`RedirectURLMixin.get_redirect_url`) | 2026-12-21 | source (Django) | `next` comes from the login form's POST field (or GET) and is checked with `url_has_allowed_host_and_scheme`; it is carried through the form, not in a separate cookie. A login that goes to an external IdP (django-allauth) keeps it in the server-side session. |
+| A3-S4 | https://raw.githubusercontent.com/omniauth/omniauth/master/lib/omniauth/strategy.rb (`store_origin`, `callback_call`) | 2026-12-21 | source (Rails/OmniAuth) | The request phase stores `session['omniauth.origin']` only if `safe_origin?`; the callback reads it back from the same Rack session (Rails' default store is a signed and encrypted host-only cookie), i.e. bound to the sign-in transaction, not a free-standing cookie. |
+| A3-S5 | https://raw.githubusercontent.com/keycloak/keycloak/main/services/src/main/java/org/keycloak/protocol/oidc/endpoints/AuthorizationEndpoint.java (`updateAuthenticationSession`) | 2026-12-21 | source (Keycloak) | `authenticationSession.setRedirectUri(redirectUri)` and the `state` as a client note: the return target and the state live together in the server-side authentication session of that one login. |
+| A3-S6 | https://raw.githubusercontent.com/whatwg/url/main/url.bs (path state) | 2026-12-21 | primary (WHATWG URL) | A single-dot segment is "." or "%2e" (ASCII case-insensitive); a double-dot segment is ".." or ".%2e", "%2e." or "%2e%2e". The parser removes them, so `/..//evil.example` becomes the pathname `//evil.example`. |
+| A3-S7 | Repository: `apps/api/src/auth/oidc.service.ts` (`authorize`, `complete`), `login.controller.ts` | 2026-12-21 | source | `lf_oidc` is `<tenant id>.<state>`; `complete` refuses the callback unless the `state` query parameter equals the cookie's state and consumes that one `app.auth_request` row once. The state is 32+ random bytes per login (`client.randomState()`), unknown to anyone but that browser before the login starts. `secureCookies` is true only when the public URL is https; local installs run on `http://ledgerforce.localhost:8080`. |
+| A3-S8 | Probe P3 of the T-0441 security review; `session-tenant-resolver.ts` `readCookie` | 2026-12-21 | spike (reviewer) | With a planted `lf_return_to` (`Domain=<parent>`, more specific path or older) before the real one, the callback landed on the planted page; `readCookie` takes the first match, and the callback clears only the host-only cookie. |
+
+**Findings.**
+1. *Bind to the login (Q1).* Django, OmniAuth and Keycloak all keep the return target inside the
+   state of the one sign-in transaction (A3-S3..S5); none trusts a free-standing cookie. LedgerForce
+   cannot add the path to the login row without a migration (A2-S5), but it can bind the cookie to
+   the row: `lf_return_to` becomes `<binding><path>`, where `<binding>` is the base64url SHA-256 of
+   that login's OIDC `state` (43 characters, then the path starting with `/`). The callback has
+   already proved the state (A3-S7), so it honours a `lf_return_to` value only when its binding is
+   the SHA-256 of the callback's own state, and only when exactly one distinct bound path is
+   present; anything else (unbound, bound to another login, two different values) lands on `/`.
+   A sibling subdomain cannot know a future login's state, so a planted cookie, whatever its
+   `Domain`, `Path` or order, never matches. A digest rather than the state itself keeps a second
+   copy of the state out of the cookie jar. A server secret (HMAC) would add nothing: the value is
+   not secret from the browser that holds it, and integrity comes from the unguessable state.
+2. *`__Host-` (Q2).* Recommended for session cookies (A3-S2), but it needs `Secure` and `Path=/`
+   (A3-S1). `lf_return_to` and `lf_oidc` are deliberately `Path=/auth`, and local installs are
+   plain http (A3-S7), where a `__Host-` cookie is refused. With finding 1 the integrity of the
+   return path no longer depends on the cookie name; the residual the reviewer noted — a sibling
+   subdomain can also plant `lf_session` or `lf_oidc` (login CSRF into the attacker's account) —
+   is a separate, pre-existing class that a `__Host-` rename of all three cookies (https
+   deployments only, Path changes to `/`, every user signs in again once) would close. That is
+   carded as T-0468 rather than folded in here.
+3. *Cleanup (I-1).* A failed callback clears `lf_oidc` and `lf_return_to` before answering, like a
+   successful one; with finding 1 a stale cookie could not be reused anyway (the state is consumed),
+   but nothing should outlive the transaction that it belongs to.
+4. *Dot segments and `//` (Q3).* WHATWG removes dot segments, including the `%2e` spellings
+   (A3-S6), so `/..//x`, `/.//x`, `/%2e%2e//x` resolve to the pathname `//x`. The rule additionally
+   refuses `//` anywhere and any path segment (before `?`) that is a single- or double-dot segment
+   in any of the WHATWG spellings. The query part keeps its own characters (a `..` in a query
+   value is not a path segment), but `//` is refused there too because no LedgerForce page needs
+   it and a single rule is easier to keep identical in the API and web copies. The database CHECK
+   of 0019 refuses only a *leading* `//` (`return_to !~ '^//'`); the step-up route uses the same
+   stricter API rule, so the CHECK stays a backstop (correcting A2-S5, which said "no `//`").
+5. *Worker without KMS (Q4).* `LF_PUBLIC_URL` matters to the worker only for write-back links,
+   which need the KMS. Without the KMS a malformed value now logs that it is ignored and the worker
+   continues (outbox, render, email and Stripe work keep running); with the KMS it still stops the
+   worker at start. The API's `webUrl` is a different contract (it accepts a path prefix for the
+   OIDC redirect URI), so aligning the two forms was rejected.
+
+**Conclusion.** Build findings 1, 3, 4 and 5 (DL-1643..DL-1646); card finding 2 as T-0468.
+Confidence: high (MDN, OWASP, WHATWG, Django, OmniAuth and Keycloak source, the reviewer's probe,
+repository facts).

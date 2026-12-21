@@ -31,11 +31,17 @@ export function tokenPrincipalOf(req: Request): TokenPrincipal | undefined {
 }
 
 export function readCookie(req: Request, name: string): string | undefined {
+  return readCookies(req, name)[0];
+}
+
+/** Every value of a cookie name, in header order (a sibling domain can add more; T-0462). */
+export function readCookies(req: Request, name: string): string[] {
+  const out: string[] = [];
   for (const part of (req.headers.cookie ?? '').split(';')) {
     const [k, ...v] = part.trim().split('=');
-    if (k === name) return v.join('=');
+    if (k === name) out.push(v.join('='));
   }
-  return undefined;
+  return out;
 }
 
 /**
