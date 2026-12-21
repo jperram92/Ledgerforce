@@ -1,0 +1,93 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/builder-v-T-0438
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:41457
+(node:3533) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-render-outside-tx.db.test.ts (5 tests | 3 failed) 11341ms
+     × SS-PLAT-425 while Chromium renders no pooled connection is checked out and no pool backend is in a transaction; the store then commits PDF, stored event and inbox row 123ms
+     × SS-PLAT-426 two concurrent deliveries of one request render side by side but store one PDF and publish one stored event 5098ms
+     × SS-PLAT-427 with both render slots rendering, the worker pool still serves WORKER_DB_POOL_SIZE simultaneous transactions (pool back to the pre-T-0390 4) 5192ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-outside-tx.db.test.ts > SS-PLAT-425 the render holds no connection or transaction [T-0438] > SS-PLAT-425 while Chromium renders no pooled connection is checked out and no pool backend is in a transaction; the store then commits PDF, stored event and inbox row
+AssertionError: expected { checkedOut: 1, inTransaction: 1 } to deeply equal { checkedOut: +0, inTransaction: +0 }
+
+- Expected
++ Received
+
+  {
+-   "checkedOut": 0,
+-   "inTransaction": 0,
++   "checkedOut": 1,
++   "inTransaction": 1,
+  }
+
+ ❯ apps/worker/src/invoice-render-outside-tx.db.test.ts:186:20
+    184|     const result = await delivery;
+    185|
+    186|     expect(during).toEqual({ checkedOut: 0, inTransaction: 0 });
+       |                    ^
+    187|     expect(result).toEqual({ handled: [INVOICE_PDF_HANDLER], skipped: …
+    188|     expect(await stored(x)).toEqual({ renditions: 1, storedEvents: 1, …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-outside-tx.db.test.ts > SS-PLAT-426 exactly-once with the split transaction [T-0438] > SS-PLAT-426 two concurrent deliveries of one request render side by side but store one PDF and publish one stored event
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ apps/worker/src/invoice-render-outside-tx.db.test.ts:221:24
+    219|     const results = await both;
+    220|
+    221|     expect(sideBySide).toBe(true);
+       |                        ^
+    222|     expect(results.map((r) => r.handled.length).sort()).toEqual([0, 1]…
+    223|     expect(results.flatMap((r) => r.skipped)).toEqual([INVOICE_PDF_HAN…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-outside-tx.db.test.ts > SS-PLAT-427 the worker pool size [T-0438] > SS-PLAT-427 with both render slots rendering, the worker pool still serves WORKER_DB_POOL_SIZE simultaneous transactions (pool back to the pre-T-0390 4)
+AssertionError: expected { outcome: [ undefined, …(5) ], …(1) } to deeply equal { outcome: [ true, true, …(4) ], …(1) }
+
+- Expected
++ Received
+
+  {
+    "maxHeld": 6,
+    "outcome": [
+-     true,
+-     true,
+-     true,
+-     true,
++     undefined,
++     undefined,
++     undefined,
++     undefined,
+      true,
+      true,
+    ],
+  }
+
+ ❯ apps/worker/src/invoice-render-outside-tx.db.test.ts:286:34
+    284|     await renders;
+    285|
+    286|     expect({ outcome, maxHeld }).toEqual({
+       |                                  ^
+    287|       outcome: Array.from({ length: WORKER_DB_POOL_SIZE }, () => true),
+    288|       maxHeld: WORKER_DB_POOL_SIZE,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed (5)
+   Start at  01:30:48
+   Duration  12.95s (transform 543ms, setup 0ms, import 1.01s, tests 11.34s, environment 0ms)
+

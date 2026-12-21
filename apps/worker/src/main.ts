@@ -30,6 +30,7 @@ import { startReminderWorker } from './daily-jobs.ts';
 import { startInboxPollWorker } from './inbox-poll-jobs.ts';
 import { invoiceHandlersFromEnv } from './invoice-pdf-job.ts';
 import { startOutboxWorker } from './outbox-worker.ts';
+import { WORKER_DB_POOL_SIZE } from './pool-size.ts';
 import { checkPgBossPins } from './pgboss-pins.ts';
 import { startSecurityNoticeWorker } from './security-notices.ts';
 import { startStripePayoutSweepWorker } from './stripe-payout-sweep.ts';
@@ -48,8 +49,7 @@ const heartbeat = process.env['LF_WORKER_HEARTBEAT_FILE'] ?? '/tmp/lf-worker-hea
 // install-queue (a pg-boss repair or upgrade outside it); never stops the worker (T-0331, DL-1390).
 await checkPgBossPins(url);
 
-// Two render deliveries may each hold a connection for up to the render timeout (T-0390).
-const db = createDb(url, 6);
+const db = createDb(url, WORKER_DB_POOL_SIZE);
 const boss = new PgBoss(runtimeBossOptions(url));
 boss.on('error', (error: Error) => console.error(`pg-boss: ${error.message}`));
 await boss.start();
