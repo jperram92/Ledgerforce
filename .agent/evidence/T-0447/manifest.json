@@ -496,6 +496,87 @@
       "provider": "claude",
       "timestamp": "2026-12-21T10:07:32.704Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-436",
+      "file": ".agent/evidence/T-0447/20261221-201309-SS-PLAT-436-failed-payout-pair-offered-1440.png",
+      "test": "web/bank-failed-payout-pair.spec.ts › SS-PLAT-436: the Accountant reconciles a failed Stripe payout as a pair and undoes it @ 1440 [T-0447]",
+      "commit": "07e8f3a80bff",
+      "provider": "claude",
+      "timestamp": "2026-12-21T20:13:09.941Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-436",
+      "file": ".agent/evidence/T-0447/20261221-201310-SS-PLAT-436-failed-payout-pair-step-up-1440.png",
+      "test": "web/bank-failed-payout-pair.spec.ts › SS-PLAT-436: the Accountant reconciles a failed Stripe payout as a pair and undoes it @ 1440 [T-0447]",
+      "commit": "07e8f3a80bff",
+      "provider": "claude",
+      "timestamp": "2026-12-21T20:13:10.864Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-436",
+      "file": ".agent/evidence/T-0447/20261221-201312-SS-PLAT-436-failed-payout-pair-reconciled-1440.png",
+      "test": "web/bank-failed-payout-pair.spec.ts › SS-PLAT-436: the Accountant reconciles a failed Stripe payout as a pair and undoes it @ 1440 [T-0447]",
+      "commit": "07e8f3a80bff",
+      "provider": "claude",
+      "timestamp": "2026-12-21T20:13:12.183Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-436",
+      "file": ".agent/evidence/T-0447/20261221-201313-SS-PLAT-436-failed-payout-pair-undone-1440.png",
+      "test": "web/bank-failed-payout-pair.spec.ts › SS-PLAT-436: the Accountant reconciles a failed Stripe payout as a pair and undoes it @ 1440 [T-0447]",
+      "commit": "07e8f3a80bff",
+      "provider": "claude",
+      "timestamp": "2026-12-21T20:13:13.214Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-436",
+      "file": ".agent/evidence/T-0447/20261221-201316-SS-PLAT-436-failed-payout-pair-read-only-1440.png",
+      "test": "web/bank-failed-payout-pair.spec.ts › SS-PLAT-436: the Auditor sees the failed payout and its entries without actions @ 1440 [T-0447]",
+      "commit": "07e8f3a80bff-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T20:13:16.986Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-436",
+      "file": ".agent/evidence/T-0447/20261221-201315-SS-PLAT-436-failed-payout-pair-offered-390.png",
+      "test": "web/bank-failed-payout-pair.spec.ts › SS-PLAT-436: the Accountant reconciles a failed Stripe payout as a pair and undoes it @ 390 [T-0447]",
+      "commit": "07e8f3a80bff-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T20:13:15.755Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-436",
+      "file": ".agent/evidence/T-0447/20261221-201316-SS-PLAT-436-failed-payout-pair-step-up-390.png",
+      "test": "web/bank-failed-payout-pair.spec.ts › SS-PLAT-436: the Accountant reconciles a failed Stripe payout as a pair and undoes it @ 390 [T-0447]",
+      "commit": "07e8f3a80bff-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T20:13:16.746Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-436",
+      "file": ".agent/evidence/T-0447/20261221-201317-SS-PLAT-436-failed-payout-pair-reconciled-390.png",
+      "test": "web/bank-failed-payout-pair.spec.ts › SS-PLAT-436: the Accountant reconciles a failed Stripe payout as a pair and undoes it @ 390 [T-0447]",
+      "commit": "07e8f3a80bff-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T20:13:17.869Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-436",
+      "file": ".agent/evidence/T-0447/20261221-201318-SS-PLAT-436-failed-payout-pair-undone-390.png",
+      "test": "web/bank-failed-payout-pair.spec.ts › SS-PLAT-436: the Accountant reconciles a failed Stripe payout as a pair and undoes it @ 390 [T-0447]",
+      "commit": "07e8f3a80bff-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T20:13:18.873Z",
+      "result": "passed"
     }
   ]
 }
