@@ -11,7 +11,8 @@ import { createHash } from 'node:crypto';
  * `%2e%2e`, any case), so no accepted value resolves to a `//host` pathname. The web copy
  * (apps/web/src/return-to.ts) is kept identical; return-to.test.ts fuzzes both.
  */
-export const RETURN_TO = /^(?!.*\/\/)(?![^?]*\/(?:\.|%2e){1,2}(?:[/?]|$))\/[A-Za-z0-9\-._~!$&'()*+,;=:@%/?]{0,511}$/i;
+export const RETURN_TO =
+  /^(?!.*\/\/)(?![^?]*\/(?:\.|%2e){1,2}(?:[/?]|$))\/[A-Za-z0-9\-._~!$&'()*+,;=:@%/?]{0,511}$/i;
 
 /** The value when it is a same-origin return path, else null (arrays and non-strings too). */
 export function sameOriginReturnPath(value: unknown): string | null {

@@ -109,7 +109,10 @@ export class LoginController {
     // has just proved (DL-1643): a planted cookie, unbound or from another login, in any order, is
     // ignored, and the path is checked again (DL-1608); otherwise /.
     const state = callbackUrl.searchParams.get('state') ?? '';
-    const loginReturn = boundReturnPath(readCookies(req, RETURN_TO_COOKIE).map(decodeCookie), state);
+    const loginReturn = boundReturnPath(
+      readCookies(req, RETURN_TO_COOKIE).map(decodeCookie),
+      state,
+    );
     // Login: a new session. Step-up: the session was rotated (ADR-0087, ASVS 5.0 7.2.4); the old
     // cookie no longer works, so the browser gets the new one before it goes back to return_to.
     res.cookie(SESSION_COOKIE, result.cookie, this.cookie({ path: '/' }));

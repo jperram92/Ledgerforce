@@ -39,6 +39,7 @@ import { ApprovalSettingsPage } from './settings/ApprovalSettingsPage.tsx';
 import { BillsMailboxPage } from './settings/BillsMailboxPage.tsx';
 import { Shell } from './Shell.tsx';
 import { sameOriginReturnPath } from './return-to.ts';
+import { everyKey } from './search.ts';
 import { SignInPage, type SignInReason } from './SignIn.tsx';
 import { inboxSearch } from './sync/logic.ts';
 import { SecurityNoticesPage } from './notices/SecurityNoticesPage.tsx';
@@ -71,20 +72,21 @@ const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'sign-in',
   // `return_to` (T-0441, DL-1608): kept only as a same-origin relative path (review I-4).
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { reason?: SignInReason; return_to?: string } => {
-    const returnTo = sameOriginReturnPath(search['return_to']);
-    return {
-      ...(search['reason'] === 'signed-out' || search['reason'] === 'expired'
-        ? { reason: search['reason'] }
-        : {}),
-      ...(returnTo === null ? {} : { return_to: returnTo }),
-    };
-  },
+  validateSearch: everyKey(
+    ['reason', 'return_to'],
+    (search): { reason?: SignInReason; return_to?: string } => {
+      const returnTo = sameOriginReturnPath(search['return_to']);
+      return {
+        ...(search['reason'] === 'signed-out' || search['reason'] === 'expired'
+          ? { reason: search['reason'] }
+          : {}),
+        ...(returnTo === null ? {} : { return_to: returnTo }),
+      };
+    },
+  ),
   component: function SignInRoute() {
     const { reason, return_to: raw } = signInRoute.useSearch();
-    // Checked again here: the router also keeps search keys its validateSearch dropped.
+    // Checked again here (defence in depth; everyKey already overrides a dropped key, T-0462).
     const returnTo = sameOriginReturnPath(raw) ?? undefined;
     return <SignInPage reason={reason} returnTo={returnTo} />;
   },
@@ -122,8 +124,9 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const exceptionsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'reports/control-exceptions',
-  validateSearch: (search: Record<string, unknown>): { week?: string } =>
+  validateSearch: everyKey(['week'], (search): { week?: string } =>
     typeof search['week'] === 'string' && DAY.test(search['week']) ? { week: search['week'] } : {},
+  ),
   component: function ExceptionsRoute() {
     const { week } = exceptionsRoute.useSearch();
     return <ControlExceptionsPage week={week} />;
@@ -133,14 +136,14 @@ const exceptionsRoute = createRoute({
 const auditRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'reports/audit-log',
-  validateSearch: (search: Record<string, unknown>): AuditQuery => {
+  validateSearch: everyKey(AUDIT_FILTER_KEYS, (search): AuditQuery => {
     const out: AuditQuery = {};
     for (const k of AUDIT_FILTER_KEYS) {
       const v = search[k];
       if (typeof v === 'string' && v !== '') out[k] = v;
     }
     return out;
-  },
+  }),
   component: function AuditRoute() {
     return <AuditLogPage search={auditRoute.useSearch()} />;
   },
@@ -151,7 +154,7 @@ const auditRoute = createRoute({
 const syncIssuesRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'settings/sync-issues',
-  validateSearch: inboxSearch,
+  validateSearch: everyKey(['status', 'after'], inboxSearch),
   component: function SyncIssuesRoute() {
     return <SyncIssuesPage search={syncIssuesRoute.useSearch()} />;
   },
@@ -216,15 +219,16 @@ const remittanceSettingsRoute = createRoute({
 const billsMailboxRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'settings/bills-mailbox',
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { mailbox?: string; mailbox_error?: string } => ({
-    ...(search['mailbox'] === 'connected' ? { mailbox: 'connected' } : {}),
-    ...(typeof search['mailbox_error'] === 'string' &&
-    /^[a-z_]{1,40}$/.test(search['mailbox_error'])
-      ? { mailbox_error: search['mailbox_error'] }
-      : {}),
-  }),
+  validateSearch: everyKey(
+    ['mailbox', 'mailbox_error'],
+    (search): { mailbox?: string; mailbox_error?: string } => ({
+      ...(search['mailbox'] === 'connected' ? { mailbox: 'connected' } : {}),
+      ...(typeof search['mailbox_error'] === 'string' &&
+      /^[a-z_]{1,40}$/.test(search['mailbox_error'])
+        ? { mailbox_error: search['mailbox_error'] }
+        : {}),
+    }),
+  ),
   component: function BillsMailboxRoute() {
     const search = billsMailboxRoute.useSearch();
     return <BillsMailboxPage search={search} />;
@@ -260,8 +264,11 @@ const postingProfilesRoute = createRoute({
 const closeRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'accounting/close',
-  validateSearch: (search: Record<string, unknown>): { period?: string } =>
-    typeof search['period'] === 'string' ? { period: search['period'] } : {},
+  validateSearch: everyKey(['period'], (search): { period?: string } =>
+    typeof search['period'] === 'string' && search['period'] !== ''
+      ? { period: search['period'] }
+      : {},
+  ),
   component: function CloseRoute() {
     const { period } = closeRoute.useSearch();
     return <ClosePage {...(period ? { periodId: period } : {})} />;
@@ -276,7 +283,8 @@ interface BankSearch {
   line?: string;
   closing?: string;
 }
-function bankSearch(search: Record<string, unknown>): BankSearch {
+const bankSearch = everyKey(['account', 'statement', 'line', 'closing'], parseBankSearch);
+function parseBankSearch(search: Record<string, unknown>): BankSearch {
   const out: BankSearch = {};
   for (const k of ['account', 'statement', 'line'] as const) {
     const v = search[k];
@@ -346,8 +354,9 @@ const bankReconciliationRoute = createRoute({
 const journalsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'accounting/journals',
-  validateSearch: (search: Record<string, unknown>): { status?: JournalStatus } =>
+  validateSearch: everyKey(['status'], (search): { status?: JournalStatus } =>
     isJournalStatus(search['status']) ? { status: search['status'] } : {},
+  ),
   component: function JournalsRoute() {
     const { status } = journalsRoute.useSearch();
     return <JournalsPage status={status} />;
@@ -394,10 +403,11 @@ const invoiceRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'sales/invoices/$invoiceId',
   // `company_id` (T-0441, DL-1610): the company of a Salesforce PDF link's landing page.
-  validateSearch: (search: Record<string, unknown>): { company_id?: string } =>
+  validateSearch: everyKey(['company_id'], (search): { company_id?: string } =>
     typeof search['company_id'] === 'string' && UUID.test(search['company_id'])
       ? { company_id: search['company_id'] }
       : {},
+  ),
   component: function InvoiceRoute() {
     const { invoiceId } = invoiceRoute.useParams();
     const { company_id: companyId } = invoiceRoute.useSearch();
@@ -426,18 +436,19 @@ const uuidParam = (v: unknown): string | undefined =>
 const creditNotesRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'sales/credit-notes',
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { invoice?: string; credit_note?: string; refund?: string } => {
-    const invoice = uuidParam(search['invoice']);
-    const note = uuidParam(search['credit_note']);
-    const refund = uuidParam(search['refund']);
-    return {
-      ...(invoice ? { invoice } : {}),
-      ...(note ? { credit_note: note } : {}),
-      ...(refund ? { refund } : {}),
-    };
-  },
+  validateSearch: everyKey(
+    ['invoice', 'credit_note', 'refund'],
+    (search): { invoice?: string; credit_note?: string; refund?: string } => {
+      const invoice = uuidParam(search['invoice']);
+      const note = uuidParam(search['credit_note']);
+      const refund = uuidParam(search['refund']);
+      return {
+        ...(invoice ? { invoice } : {}),
+        ...(note ? { credit_note: note } : {}),
+        ...(refund ? { refund } : {}),
+      };
+    },
+  ),
   component: function CreditNotesRoute() {
     const { invoice, credit_note, refund } = creditNotesRoute.useSearch();
     return (
@@ -472,10 +483,11 @@ const billsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'purchases/bills',
   // ?coded=<bill id>: the bill just coded from the inbox (T-0136), announced on the list.
-  validateSearch: (s: Record<string, unknown>): { coded?: string } =>
+  validateSearch: everyKey(['coded'], (s): { coded?: string } =>
     typeof s['coded'] === 'string' && /^[0-9a-f-]{36}$/i.test(s['coded'])
       ? { coded: s['coded'] }
       : {},
+  ),
   component: function BillsRoute() {
     const { coded } = billsRoute.useSearch();
     return <BillsPage {...(coded ? { coded } : {})} />;
@@ -532,10 +544,11 @@ const paymentBatchRoute = createRoute({
 const bankDetailsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'purchases/bank-details',
-  validateSearch: (search: Record<string, unknown>): { change?: string } =>
+  validateSearch: everyKey(['change'], (search): { change?: string } =>
     typeof search['change'] === 'string' && search['change'] !== ''
       ? { change: search['change'] }
       : {},
+  ),
   component: function BankDetailsRoute() {
     const { change } = bankDetailsRoute.useSearch();
     return <BankDetailsPage {...(change ? { changeId: change } : {})} />;
@@ -546,7 +559,7 @@ const bankDetailsRoute = createRoute({
 const trialBalanceRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'reports/trial-balance',
-  validateSearch: rangeSearch,
+  validateSearch: everyKey(['from', 'to'], rangeSearch),
   component: function TrialBalanceRoute() {
     return <TrialBalancePage search={trialBalanceRoute.useSearch()} />;
   },
@@ -555,7 +568,7 @@ const trialBalanceRoute = createRoute({
 const profitAndLossRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'reports/profit-and-loss',
-  validateSearch: rangeSearch,
+  validateSearch: everyKey(['from', 'to'], rangeSearch),
   component: function ProfitAndLossRoute() {
     return <ProfitAndLossPage search={profitAndLossRoute.useSearch()} />;
   },
@@ -564,7 +577,7 @@ const profitAndLossRoute = createRoute({
 const balanceSheetRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'reports/balance-sheet',
-  validateSearch: dayParam('as_at'),
+  validateSearch: everyKey(['as_at'], dayParam('as_at')),
   component: function BalanceSheetRoute() {
     return <BalanceSheetPage search={balanceSheetRoute.useSearch()} />;
   },
@@ -573,7 +586,7 @@ const balanceSheetRoute = createRoute({
 const glDetailRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'reports/gl-detail',
-  validateSearch: glDetailSearch,
+  validateSearch: everyKey(['from', 'to', 'account_id', 'party_id'], glDetailSearch),
   component: function GlDetailRoute() {
     return <GlDetailPage search={glDetailRoute.useSearch()} />;
   },
@@ -582,7 +595,7 @@ const glDetailRoute = createRoute({
 const agedReceivablesRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'reports/aged-receivables',
-  validateSearch: dayParam('as_of'),
+  validateSearch: everyKey(['as_of'], dayParam('as_of')),
   component: function AgedReceivablesRoute() {
     return <AgedPage kind="receivables" search={agedReceivablesRoute.useSearch()} />;
   },
@@ -591,7 +604,7 @@ const agedReceivablesRoute = createRoute({
 const agedPayablesRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'reports/aged-payables',
-  validateSearch: dayParam('as_of'),
+  validateSearch: everyKey(['as_of'], dayParam('as_of')),
   component: function AgedPayablesRoute() {
     return <AgedPage kind="payables" search={agedPayablesRoute.useSearch()} />;
   },
@@ -600,7 +613,7 @@ const agedPayablesRoute = createRoute({
 const basPreparationRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'reports/bas',
-  validateSearch: rangeSearch,
+  validateSearch: everyKey(['from', 'to'], rangeSearch),
   component: function BasPreparationRoute() {
     return <BasPreparationPage search={basPreparationRoute.useSearch()} />;
   },
