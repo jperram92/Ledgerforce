@@ -184,6 +184,18 @@ describe('SS-PLAT-440: a payout_failure balance transaction must name its payout
     ).rejects.toMatchObject({ name: 'StripePayoutError', code: 'INVALID_PAYOUT' });
     expect(await f.countEntries()).toBe(entries);
     expect(await failureRows(NULLSRC)).toEqual([]);
+    // SS-PLAT-442: with GP-027 but no GP-061 the failed payout is still not posted; as a paid
+    // payout it would be.
+    const handler = stripePayoutNotPostedHandler();
+    const ev = (status: 'paid' | 'failed') => ({
+      companyId: f.companyId,
+      aggregateId: f.companyId,
+      payload: { version: 1, stripePayoutId: NULLSRC, status },
+    });
+    await expect(f.inTenant((trx) => handler.handle(trx, ev('failed')))).rejects.toMatchObject({
+      errorCode: 'PAYOUT_NOT_POSTED',
+    });
+    await f.inTenant((trx) => handler.handle(trx, ev('paid')));
   });
 });
 
@@ -365,7 +377,7 @@ describe('SS-PLAT-442: the not-posted report and its handler [T-0448]', () => {
       errorCode: 'PAYOUT_NOT_POSTED',
       message: expect.stringContaining(STUCK),
     });
-    // A failed payout with only its GP-027 (no GP-061) is still not posted.
+    // A payout LedgerForce never saw at all is not posted either.
     await expect(
       f.inTenant((trx) => handler.handle(trx, ev('po_1T0448NeverPosted1', 'failed'))),
     ).rejects.toMatchObject({ errorCode: 'PAYOUT_NOT_POSTED' });

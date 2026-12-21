@@ -1891,6 +1891,30 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 - Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0402 (DL-1570)
 - **Given** migration 0109 (0108 on the branch until renumbered) · **When** lf_app inserts a failure row for a foreign or non-failure entry, updates or deletes one, or reads another tenant's · **Then** refused (23514 / 42501) or invisible; **and when** the scheduler starts twice · **Then** one nightly schedule for `stripe.payouts.sweep`
 
+| SS-PLAT-440 | A `payout_failure` balance transaction whose `source` is null (or another payout) is refused with INVALID_PAYOUT and nothing posts: the failure must name its own payout (T-0402 review L1, RQ-0248 Q7, DL-1620) | UC-03 | MVP | db-integration (contract) | no | packages/connectors/stripe/src/stripe-payout-hardening.contract.db.test.ts | T-0448 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0448/manifest.json](../../.agent/evidence/T-0448/manifest.json) | pending (T-0448 branch) |
+
+### SS-PLAT-440 — A payout failure must name its payout
+- Phase: MVP · Layer: **db-integration** contract · Screenshot evidence: no · Task(s): T-0448 (DL-1620)
+- **Given** a posted GP-027 payout of 200.00 · **When** its `payout.failed` names a `payout_failure` transaction with a null source · **Then** INVALID_PAYOUT (5xx, Stripe retries), no entry, no failure row
+
+| SS-PLAT-441 | The database refuses an `app.stripe_payout_failure` row whose entry is not exactly Dr the payout's GP-027 clearing account / Cr its GP-027 bank account for the amount, or whose failure date is before the payout's arrival date; the exact GP-061 shape on or after arrival is accepted (migration 0113, 0112 on the branch; review L2, DL-1621) | UC-03 | MVP | db-integration | no | packages/connectors/stripe/src/stripe-payout-hardening.contract.db.test.ts | T-0448 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0448/manifest.json](../../.agent/evidence/T-0448/manifest.json) | pending (T-0448 branch) |
+
+### SS-PLAT-441 — The failure record is tied to its payout's GP-027 accounts and dates
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0448 (DL-1621)
+- **Given** a GP-027 payout arriving 2026-12-01 · **When** lf_app records a failure whose entry credits the fees account, swaps bank and clearing, or is dated 2026-11-30 · **Then** refused (23514 `stripe_payout_failure_lines` / `stripe_payout_failure_date`); dated 2026-12-01 with the GP-061 shape · **Then** accepted
+
+| SS-PLAT-442 | A payout the nightly sweep still cannot post on the job's final attempt is reported once (outbox `payments.stripe_payout.not_posted`) and becomes one open Sync issue naming the payout, with the error class and code; earlier attempts report nothing; the report's handler succeeds once the payout is fully posted; the sweep logs class and code only, never raw error text; an unconfigured worker consumes the nightly job as a logged no-op (review L3, L4, I2; DL-1622) | UC-03 | MVP | db-integration + unit | no | apps/worker/src/stripe-payout-stuck.db.test.ts; packages/connectors/stripe/src/stripe-payout-hardening.contract.db.test.ts; packages/connectors/stripe/src/payout-sweep.test.ts | T-0448 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0448/manifest.json](../../.agent/evidence/T-0448/manifest.json) | pending (T-0448 branch) |
+
+### SS-PLAT-442 — A payout that keeps failing to post raises one Sync issue
+- Phase: MVP · Layer: **db-integration** + unit · Screenshot evidence: no · Task(s): T-0448 (DL-1622)
+- **Given** a failed payout whose failure carries a fee (no golden) · **When** the sweep job fails on its first attempts · **Then** nothing is reported; **when** the final attempt fails, twice · **Then** one report, dead-lettered at once into one open Sync issue (`stripe.payout.not_posted`, PAYOUT_NOT_POSTED, message names the payout and INVALID_PAYOUT); log lines carry only payout id, class and code
+
+| SS-PLAT-443 | Three webhook and three sweep calls at once on one failed, unposted payout give one GP-027, one GP-061 and one failure record (one `payout_failure_posted`, five duplicates); without the advisory lock the test fails (review I4, DL-1624) | UC-03 | MVP | db-integration (contract) | no | packages/connectors/stripe/src/stripe-payout-hardening.contract.db.test.ts | T-0448 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0448/manifest.json](../../.agent/evidence/T-0448/manifest.json) | pending (T-0448 branch) |
+
+### SS-PLAT-443 — Webhook and sweep racing on one failed payout post once
+- Phase: MVP · Layer: **db-integration** contract · Screenshot evidence: no · Task(s): T-0448 (DL-1624)
+- **Given** a failed payout of 150.00 never posted · **When** three signed `payout.failed` deliveries and three sweep calls run concurrently · **Then** exactly one GP-027, one GP-061 and one `app.stripe_payout_failure` row
+
 | SS-PLAT-402 | A BAS lodgement is recorded once per company and period, after the period end and not later than today (company time zone); the same day again replays; another day is ALREADY_LODGED, an overlapping period PERIOD_OVERLAPS_LODGEMENT; the record is immutable (also for the table owner) and another tenant neither sees nor is blocked by it (ADR-0140 A2 R7, DL-1562) | UC-04, UC-11 | MVP | db | no | packages/modules/tax/src/bas-lodgement.db.test.ts, packages/db/src/rls.db.test.ts | T-0419 | green (local; verify.sh 2026-12-20 green except gate 4 base-branch GP-061 and gate 8 review pending) | [.agent/evidence/T-0419/manifest.json](../../.agent/evidence/T-0419/manifest.json) | pending (T-0419 branch) |
 
 ### SS-PLAT-402 — A BAS lodgement is recorded once and never changes

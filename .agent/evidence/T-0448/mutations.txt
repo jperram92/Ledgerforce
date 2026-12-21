@@ -1,0 +1,22 @@
+M1 no advisory lock:
+     × SS-PLAT-443 three webhook and three sweep calls at once give one GP-027, one GP-061 and one failure record 123ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 8 skipped (9)
+M2 no date check:
+     × SS-PLAT-441 a failure dated before the payout arrival date is refused 13ms
+     × SS-PLAT-441 the exact GP-061 shape on or after arrival is accepted (the guard is not over-tight) 15ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 7 passed (9)
+M3 handler ignores the GP-061 half:
+ packages/connectors/stripe/src/payout-not-posted.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+     × SS-PLAT-442 the handler succeeds once the payout is fully posted (a retried issue resolves) 4ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 3 passed | 5 skipped (9)
+M3b handler ignores the GP-061 half (full file):
+ packages/connectors/stripe/src/payout-not-posted.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+     × SS-PLAT-440 a failure transaction with a null source is refused (INVALID_PAYOUT) and posts nothing 52ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 8 passed (9)
+      Tests  9 passed (9)

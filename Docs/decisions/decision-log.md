@@ -7647,3 +7647,38 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 requires an independent security review to pass before main.
 - Alternatives: none — the review passed.
 - ADR: ADR-0142 amendment 1 · Status: accepted
+
+### DL-1620 — A Stripe `payout_failure` balance transaction must name its payout as `source`; null is refused (T-0448, review L1)
+- Date: 2026-12-21 · By: claude · Task: T-0448 · Category: security
+- Decision: `checkedFailure` now requires `source === payout id`; a null or any other source is refused with INVALID_PAYOUT and nothing posts (SS-PLAT-440).
+- Why: RQ-0248 addendum Q7 — in the stripe@19.1.0 types `source` is nullable for all transaction types, `Payout` is a balance-transaction source and the failure transaction is defined as reversing that payout; nothing documents a null source for `payout_failure`. Accepting null made the DL-1569 binding check weaker than its comment. If Stripe ever sends null, the payout is not posted wrongly and the sweep's final attempt raises a Sync issue (DL-1622). docs.stripe.com is blocked by the proxy; the SDK types were read instead (npm pack, read only).
+- Alternatives: keep accepting null and document it (rejected: no source supports it, and fail-closed is visible through DL-1622).
+- ADR: ADR-0142 · Status: accepted
+
+### DL-1621 — Migration 0113 (0112 on the branch) adds a second insert guard on app.stripe_payout_failure: GP-027 accounts and arrival date (T-0448, review L2)
+- Date: 2026-12-21 · By: claude · Task: T-0448 · Category: security
+- Decision: A new BEFORE INSERT trigger function `app.stripe_payout_failure_lines_guard()` (search_path pinned, not SECURITY DEFINER, other tenants left to RLS) refuses a failure record dated before the payout's arrival date (`stripe_payout_failure_date`) or whose entry is not exactly two lines, Dr the account the payout's GP-027 credited last (clearing) and Cr the account it debited first (bank), each for the amount (`stripe_payout_failure_lines`). The accounts come from the GP-027 entry, not today's settings. 0108 and its guard are not edited. The round reserved 0113 but the base ends at 0111 and the runner refuses gaps, so the file is 0112 here; the lead renumbers it at merge (header and COMMENT already say 0113).
+- Why: defence in depth under the engine — the connector already enforces both rules (payout-webhook.ts), and the review asked for the same in the database; SS-PLAT-441 tests it as lf_app, including the accepted GP-061 shape.
+- Alternatives: CREATE OR REPLACE the 0108 guard (rejected: an additive second trigger keeps the merged function byte-stable); read the accounts from Stripe settings (rejected: settings may change after GP-027).
+- ADR: ADR-0142 · Status: accepted
+
+### DL-1622 — A payout the nightly sweep still cannot post on its final attempt raises one Sync issue; sweep errors are logged as class and code only (T-0448, review L3, L4)
+- Date: 2026-12-21 · By: claude · Task: T-0448 · Category: architecture
+- Decision: On the `stripe.payouts.sweep` job's final attempt (`retryCount >= retryLimit`) each payout that still throws is reported once per payout, ever (outbox event `payments.stripe_payout.not_posted`, aggregate = owner company, payload = payout id, status, error class and code). Its handler `stripe.payout.not_posted` is read-only: it fails permanently (`StripePayoutNotPosted`, PAYOUT_NOT_POSTED) while the payout lacks GP-027 (or GP-061 when failed), so the dead letter becomes one Sync issue naming the payout, and succeeds once it is posted, so a retried issue resolves. The sweep logs, returns and stores only `errorClass`/`errorCode` (no message); the listing error in the job's error text likewise (pg-boss tables have no RLS).
+- Why: the existing Sync issues inbox is built on dead-lettered outbox deliveries (migration 0030); the refund "not postable" report (review r13 M2, refund-failed.ts) is the same pattern. Reporting only on the final attempt avoids issues for transient Stripe errors that the pg-boss retries clear; the webhook's own 5xx retries are covered because the sweep re-lists every payout of 30 days nightly. Raw guard text can carry company UUIDs and amounts.
+- Alternatives: report on the first failure (rejected: noisy for transient errors); a new issues table outside the outbox (rejected: a second inbox); re-run the posting from the handler (rejected: the handler would need the Stripe client and could post outside the sweep's schedule; read-only matches the refund precedent); keep 500 chars of text (rejected by L4).
+- ADR: ADR-0142 · Status: accepted
+
+### DL-1623 — Unconfigured workers consume the payout sweep as a logged no-op; Connect-account events and the refund sweep are carded (T-0448, review I1, I2)
+- Date: 2026-12-21 · By: claude · Task: T-0448 · Category: scope
+- Decision: (I2) Without LF_STRIPE_SECRET_KEY or the payout owner the worker starts `startStripePayoutSweepNoopWorker`, which completes `stripe.payouts.sweep` jobs and logs `stripe.payout_sweep_not_configured`; the scheduler keeps installing the schedule. (I1) RQ-0248 Q8 concludes payout (and refund) events carrying `event.account` must be answered `ignored` before any Stripe call; carded as T-0458 because it changes the webhook contract. The refund sweep's identical I2 pattern is carded as T-0459.
+- Why: the scheduler runs as lf_migrator and does not hold the Stripe key, so it cannot know whether the worker will sweep; a no-op consumer is the smallest change that stops jobs piling up. Connect events cannot post wrongly today (404 → 5xx), so a separate card with its own tests is proportionate.
+- Alternatives: skip installing the schedule when the scheduler lacks Stripe variables (rejected: the scheduler would need Stripe configuration it does not otherwise read); fold the Connect refusal into T-0448 (rejected: card scope, contract change).
+- ADR: none · Status: accepted
+
+### DL-1624 — Concurrent webhook + sweep test committed; T-0448 fixture; the 0108 header number (T-0448, review I3, I4)
+- Date: 2026-12-21 · By: claude · Task: T-0448 · Category: process
+- Decision: (I4) SS-PLAT-443 commits the review's probe P2: three signed `payout.failed` deliveries and three sweep calls at once on one failed, unposted payout give one GP-027, one GP-061, one failure row; disabling the advisory lock turns it red (mutation run recorded in the T-0448 evidence). A documented synthetic fixture `stripe-payouts-hardening-20261221.json` (from the stripe@19.1.0 types, GET only) serves T-0448's tests. (I3) The header of `0108_payments_stripe_payout_failure.sql` says `-- 0109` and its COMMENT says 0109: that was the round's reservation; the file name (0108 on main) is authoritative. The applied migration's text is left alone (the runner checksums it), and this entry is the correction.
+- Why: keeps the lock and in-lock re-read covered; the merged migration must stay byte-stable.
+- Alternatives: edit the 0108 header (rejected: checksum, directive 6).
+- ADR: ADR-0142 · Status: accepted
