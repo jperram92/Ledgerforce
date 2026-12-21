@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0459",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-461",
+      "file": ".agent/evidence/T-0459/20261221-210327-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-sweep-noop.db.test.ts › SS-PLAT-461 an unconfigured worker consumes the refund sweep jobs as a logged no-op [T-0459] › SS-PLAT-461 the tenant job completes, one line per batch is logged, nothing is reported",
+      "commit": "3f317380bfb3-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:03:27.158Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-462",
+      "file": ".agent/evidence/T-0459/20261221-210327-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-sweep-noop.db.test.ts › SS-PLAT-462 a planning error stores no raw database text in pgboss.job.output [T-0459] › SS-PLAT-462 the job fails with class and code; no raw text, no UUID fragment, no cause",
+      "commit": "3f317380bfb3-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:03:27.158Z",
+      "result": "passed"
+    }
+  ]
+}

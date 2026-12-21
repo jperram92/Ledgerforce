@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0463",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-460",
+      "file": ".agent/evidence/T-0463/20261221-210333-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/security/error-log.db.test.ts › SS-PLAT-460 unexpected API errors are logged without raw text or stack [T-0463] › SS-PLAT-460 a Stripe error from the webhook answers 500; the log has class, code, route and request id only | apps/api/src/security/error-log.db.test.ts › SS-PLAT-460 unexpected API errors are logged without raw text or stack [T-0463] › SS-PLAT-460 a 400 keeps its body and is not logged | apps/api/src/security/error-log.db.test.ts › SS-PLAT-460 unexpected API errors are logged without raw text or stack [T-0463] › SS-PLAT-460 a 503 HttpException keeps its body and is not logged",
+      "commit": "3f317380bfb3-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:03:33.483Z",
+      "result": "passed"
+    }
+  ]
+}

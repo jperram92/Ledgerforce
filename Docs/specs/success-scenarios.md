@@ -1916,6 +1916,30 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 - Phase: MVP · Layer: **db-integration** contract · Screenshot evidence: no · Task(s): T-0448 (DL-1624)
 - **Given** a failed payout of 150.00 never posted · **When** three signed `payout.failed` deliveries and three sweep calls run concurrently · **Then** exactly one GP-027, one GP-061 and one `app.stripe_payout_failure` row
 
+| SS-PLAT-459 | A signed Stripe event that carries `account` (a connected account's) is answered `ignored` / `connected_account_event` and logged (event id, type, account) before any database access or Stripe call — payout, refund and payment_intent events alike; `account` must be absent or an `acct_` id, anything else is `malformed_event` (T-0402 review I1, RQ-0248 Q8, ADR-0049 amendment 1, DL-1651) | UC-03, UC-08 | MVP | unit (contract) | no | packages/connectors/stripe/src/connected-account.contract.test.ts | T-0458 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0458/manifest.json](../../.agent/evidence/T-0458/manifest.json) | pending (T-0458 branch) |
+
+### SS-PLAT-459 — Connected-account events never reach a tenant or Stripe
+- Phase: MVP · Layer: **unit** contract · Screenshot evidence: no · Task(s): T-0458 (DL-1651)
+- **Given** signed `payout.paid`, `payout.reconciliation_completed`, `payout.failed`, `refund.updated`, `refund.failed`, `charge.refund.updated` and `payment_intent.succeeded` events with `account: acct_…` · **When** they are delivered · **Then** each answers ignored (`connected_account_event`), one warn line names the event id, type and account, and a database guard and a Stripe stub record no use; the same payout and refund events without `account` go on to the database
+
+| SS-PLAT-460 | An unexpected error in an API route (here a StripeApiError from the Stripe webhook's payout client, its text carrying a company UUID and an amount) answers Nest's unchanged 500 body and is logged as one line with class, code, method, route pattern and request id — no message text, no stack; 4xx and 503 HttpException answers keep their bodies and are not logged (T-0448 review I-b, RQ-0255, DL-1653) | UC-03, UC-08 | MVP | api-db + unit | no | apps/api/src/security/error-log.db.test.ts; apps/api/src/security/redacting-exception.filter.test.ts | T-0463 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0463/manifest.json](../../.agent/evidence/T-0463/manifest.json) | pending (T-0463 branch) |
+
+### SS-PLAT-460 — Unexpected API errors are logged without raw text or stack
+- Phase: MVP · Layer: **api-db** + unit · Screenshot evidence: no · Task(s): T-0463 (DL-1653)
+- **Given** a payout owner whose Stripe client fails with `RAW-STRIPE-TEXT company 0190aaaa-… amount 123.45` · **When** a signed `payout.paid` is delivered with `x-request-id: req-t0463-sentinel` · **Then** 500 `{statusCode: 500, message: 'Internal server error'}` and the captured stdout/stderr hold `unexpected error StripeApiError api_error on POST /webhooks/stripe (request req-t0463-sentinel)` and none of the raw text, UUID fragment, amount or stack frames
+
+| SS-PLAT-461 | Without LF_STRIPE_SECRET_KEY the worker consumes `stripe.refunds.sweep` jobs as a logged no-op: one `stripe.refund_sweep_not_configured` line per batch, the job completes, nothing is read, reported or sent (T-0402 review I2, DL-1623, DL-1652) | UC-08 | MVP | db-integration | no | apps/worker/src/stripe-refund-sweep-noop.db.test.ts | T-0459 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0459/manifest.json](../../.agent/evidence/T-0459/manifest.json) | pending (T-0459 branch) |
+
+### SS-PLAT-461 — The refund sweep never piles up on deployments without Stripe
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0459 (DL-1652)
+- **Given** a tenant job on `stripe.refunds.sweep` and a worker without the Stripe key · **When** the no-op worker takes it · **Then** one warn line `{event: 'stripe.refund_sweep_not_configured', jobs: 1}`, the job is `completed` and the tenant has no new outbox event
+
+| SS-PLAT-462 | A database error while the refund sweep plans its work (the candidate queries) fails the job with class and code only: `pgboss.job.output` (no RLS) holds `… planning the sweep failed (error 42P01) …` and no raw database text, UUID fragment or `cause`; Stripe is never called (T-0448 security re-review, DL-1632, DL-1652) | UC-08 | MVP | db-integration | no | apps/worker/src/stripe-refund-sweep-noop.db.test.ts | T-0459 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0459/manifest.json](../../.agent/evidence/T-0459/manifest.json) | pending (T-0459 branch) |
+
+### SS-PLAT-462 — A refund sweep planning error stores no raw text in the job
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0459 (DL-1652)
+- **Given** a real sweep job whose planning query hits a missing relation named `zz_raw_db_text_0190aaaa_beef` · **When** the worker runs it (retryLimit 0) · **Then** the job is `failed`, its stored output has the class and SQLSTATE and none of the relation name, `does not exist` or `"cause"`, and the Stripe client was never touched
+
 | SS-PLAT-402 | A BAS lodgement is recorded once per company and period, after the period end and not later than today (company time zone); the same day again replays; another day is ALREADY_LODGED, an overlapping period PERIOD_OVERLAPS_LODGEMENT; the record is immutable (also for the table owner) and another tenant neither sees nor is blocked by it (ADR-0140 A2 R7, DL-1562) | UC-04, UC-11 | MVP | db | no | packages/modules/tax/src/bas-lodgement.db.test.ts, packages/db/src/rls.db.test.ts | T-0419 | green (local; verify.sh 2026-12-20 green except gate 4 base-branch GP-061 and gate 8 review pending) | [.agent/evidence/T-0419/manifest.json](../../.agent/evidence/T-0419/manifest.json) | pending (T-0419 branch) |
 
 ### SS-PLAT-402 — A BAS lodgement is recorded once and never changes

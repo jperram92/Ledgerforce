@@ -6,7 +6,7 @@
  *
  * The bodies are signed here with a per-run secret (node:crypto, independent of the verifier). The
  * database is a guard that counts every use and refuses it; the payout client is a stub that
- * counts every call. SS-PLAT-459 (payouts), SS-PLAT-460 (refunds and every other event type).
+ * counts every call. SS-PLAT-459 (payouts, refunds and every other event type).
  */
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import type { Database } from '@ledgerforce/db';
@@ -162,9 +162,9 @@ describe('SS-PLAT-459 a payout event of a connected account is ignored before an
   });
 });
 
-describe('SS-PLAT-460 refund and other events of a connected account are ignored the same way [T-0458]', () => {
+describe('SS-PLAT-459 refund and other events of a connected account are ignored the same way [T-0458]', () => {
   for (const type of ['refund.updated', 'refund.failed', 'charge.refund.updated']) {
-    it(`SS-PLAT-460 ${type}: ignored, logged, no database and no Stripe call`, async () => {
+    it(`SS-PLAT-459 ${type}: ignored, logged, no database and no Stripe call`, async () => {
       const h = harness();
       const id = `evt_1T0458Refund${String(type.length)}`;
       const out = await h.deliver(event(id, type, refund, { account: ACCOUNT }));
@@ -182,7 +182,7 @@ describe('SS-PLAT-460 refund and other events of a connected account are ignored
     });
   }
 
-  it('SS-PLAT-460 the same refund event without `account` goes on to its tenant', async () => {
+  it('SS-PLAT-459 the same refund event without `account` goes on to its tenant', async () => {
     const h = harness();
     await expect(
       h.deliver(event('evt_1T0458RefundOwn01', 'refund.failed', refund)),
@@ -190,7 +190,7 @@ describe('SS-PLAT-460 refund and other events of a connected account are ignored
     expect(h.used.db).toBeGreaterThan(0);
   });
 
-  it('SS-PLAT-460 payment_intent.succeeded of a connected account never reaches a tenant', async () => {
+  it('SS-PLAT-459 payment_intent.succeeded of a connected account never reaches a tenant', async () => {
     const h = harness();
     const id = 'evt_1T0458PaymentIntent1';
     const out = await h.deliver(

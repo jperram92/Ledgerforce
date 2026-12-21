@@ -7853,3 +7853,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 independent re-review before main.
 - Alternatives: none — the review passed.
 - ADR: ADR-0142 · Status: accepted
+
+### DL-1651 — Every Stripe event that carries `account` (a connected account's) is ignored before any database access or Stripe call (T-0458, T-0402 review I1)
+- Date: 2026-12-21 · By: claude · Task: T-0458 · Category: security
+- Decision: `parseStripeEvent` keeps `account` (absent, or `^acct_[A-Za-z0-9]{1,250}$`; any other value, null included, is `malformed_event` → 400). `handleStripeWebhook` answers `200 {outcome: ignored, reason: connected_account_event}` for any event with `account`, right after the signature check and parse, and logs one warn line `stripe.connected_account_event_ignored` (event id, type, account). The rule covers payout and refund events (the card's ACs) and also `payment_intent.succeeded` and every other type. Recorded as ADR-0049 amendment 1.
+- Why: RQ-0248 Q8 and the stripe@19.1.0 types (`Event.account`: "The connected account that originates the event"; `WebhookEndpointCreateParams.connect`), read from `npm pack stripe@19.1.0` because docs.stripe.com is blocked by the proxy. LedgerForce runs on the platform's own account (DL-1486), so a connected account's payout, refund or payment is never the owner company's money. A connected account's `payment_intent.succeeded` that carried copied `lf_*` metadata would otherwise reach a tenant and could post a receipt (the invoice check needs only a Payment Link row, not the PaymentIntent id), so limiting the rule to payouts and refunds would leave the more serious case open. Covered by SS-PLAT-459: signed events, a database guard and a Stripe stub that count every use.
+- Alternatives: payout and refund types only (rejected: the payment case above); answer 400 (rejected: Stripe would retry a correctly signed event for days); look the account up (rejected: there is nothing to look up, there is one platform account).
+- ADR: ADR-0049 amendment 1 (security; needs the independent security review under DL-0691 before main) · Status: accepted
+
+### DL-1652 — The refund sweep consumes its jobs as a logged no-op without the Stripe key; planning errors reach the job as class and code only (T-0459, T-0402 review I2, T-0448 re-review)
+- Date: 2026-12-21 · By: claude · Task: T-0459 · Category: security
+- Decision: Without LF_STRIPE_SECRET_KEY the worker starts `startStripeRefundSweepNoopWorker`. It completes every `stripe.refunds.sweep` job, logs `{level: 'warn', event: 'stripe.refund_sweep_not_configured', jobs}` once per batch, and reads, reports and sends nothing. The scheduler keeps fanning out (same as DL-1623). `runTenantStripeRefundSweep` wraps the planning transaction (company list and both candidate queries). An error there is rethrown as `stripe refund sweep: planning the sweep failed (<class> <code>); the job is retried`, built with `errorSummary`, with no `cause`; an `eslint-disable-next-line preserve-caught-error` cites this entry.
+- Why: The jobs otherwise wait until they expire (I2). pg-boss stores a failed job's error with serialize-error in `pgboss.job.output`, which has no RLS (DL-1629). The RED run stored the raw `relation "app.zz_raw_db_text_0190aaaa_beef" does not exist` text and the stack there. SS-PLAT-461/462 assert on the stored job and the captured log.
+- Alternatives: skip the fan-out when the scheduler lacks the key (rejected as in DL-1623); wrap the whole job, including per-document errors (rejected: those already reduce to a count without `cause`).
+- ADR: none · Status: accepted
+
+### DL-1653 — A global exception filter logs unexpected API errors as class, code, method, route pattern and request id only (T-0463, T-0448 review I-b)
+- Date: 2026-12-21 · By: claude · Task: T-0463 · Category: security
+- Decision: `RedactingExceptionFilter` (apps/api/src/security/redacting-exception.filter.ts) is registered as `APP_FILTER`. It extends Nest's `BaseExceptionFilter` and overrides only `handleUnknownError`. The reply stays the one Nest builds (500 `{statusCode, message: 'Internal server error'}`, or an http-errors status), and the log line becomes `unexpected error <class> [<code>] on <METHOD> <route pattern> (request <id>)`. The class and code each pass a strict pattern, the code read from `errorCode`, then `stripeCode`, then `code`. `HttpException` answers are inherited unchanged and stay unlogged. `IntrinsicException` stays unlogged.
+- Why: RQ-0255. Nest 12.1.2's default filter logs the whole error, message and stack included. The RED run showed a StripeApiError's company UUID and amount in the API log (OWASP Logging Cheat Sheet; CWE-532). Pattern redaction (pino `redact`, Sentry scrubbing) cannot clean free text; a facts-only line plus the echoed request id can. Covered by SS-PLAT-460 at the API: a sentinel through the Stripe webhook, with stdout and stderr captured; a 400 and a 503 keep their bodies; api-db and api-unit 88 files / 915 tests green.
+- Alternatives: a redacting Nest logger (rejected: it has to guess at free text and changes every log line); try/catch in each controller as the inbound webhooks do (rejected: per-route duplication; those stay as they are).
+- ADR: none · Status: accepted
+
+### DL-1654 — Errors from plain Express middleware, outside Nest's filters, are carded as T-0472 (T-0463 residual)
+- Date: 2026-12-21 · By: claude · Task: T-0463 · Category: scope
+- Decision: Card T-0472: an error that plain `app.use` middleware passes to `next(err)` (for example a body-parser `SyntaxError` on malformed JSON) is answered by Express's final handler, which logs `err.stack` outside the test env. Nest filters never see it. Add an Express error-handling middleware with the same facts-only line, test first.
+- Why: RQ-0255 Q4/S7. This is a different mechanism (Express, not Nest) that needs its own ordering and its own tests, and the card's ACs name the Nest path.
+- Alternatives: fold into T-0463 (rejected: scope; a 4xx whose answer must stay unchanged needs its own test).
+- ADR: none · Status: accepted

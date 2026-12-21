@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0458",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-459",
+      "file": ".agent/evidence/T-0458/20261221-210324-tests-unit.json",
+      "test": "11 test(s): packages/connectors/stripe/src/connected-account.contract.test.ts › SS-PLAT-459 parseStripeEvent keeps the connected account [T-0458] › SS-PLAT-459 keeps a string `account` and leaves it absent otherwise | packages/connectors/stripe/src/connected-account.contract.test.ts › SS-PLAT-459 parseStripeEvent keeps the connected account [T-0458] › SS-PLAT-459 refuses an `account` that is not a connected account id | packages/connectors/stripe/src/connected-account.contract.test.ts › SS-PLAT-459 a payout event of a connected account is ignored before any Stripe call [T-0458] › SS-PLAT-459 payout.paid: ignored, logged, no database and no Stripe call | packages/connectors/stripe/src/connected-account.contract.test.ts › SS-PLAT-459 a payout event of a connected account is ignored before any Stripe call [T-0458] › SS-PLAT-459 payout.reconciliation_completed: ignored, logged, no database and no Stripe call | packages/connectors/stripe/src/connected-account.contract.test.ts › SS-PLAT-459 a payout event of a connected account is ignored before any Stripe call [T-0458] › SS-PLAT-459 payout.failed: ignored, logged, no database and no Stripe call | packages/connectors/stripe/src/connected-account.contract.test.ts › SS-PLAT-459 a payout event of a connected account is ignored before any Stripe call [T-0458] › SS-PLAT-459 the same payout event without `account` goes on (the guards see it) | packages/connectors/stripe/src/connected-account.contract.test.ts › SS-PLAT-459 refund and other events of a connected account are ignored the same way [T-0458] › SS-PLAT-459 refund.updated: ignored, logged, no database and no Stripe call | packages/connectors/stripe/src/connected-account.contract.test.ts › SS-PLAT-459 refund and other events of a connected account are ignored the same way [T-0458] › SS-PLAT-459 refund.failed: ignored, logged, no database and no Stripe call | packages/connectors/stripe/src/connected-account.contract.test.ts › SS-PLAT-459 refund and other events of a connected account are ignored the same way [T-0458] › SS-PLAT-459 charge.refund.updated: ignored, logged, no database and no Stripe call | packages/connectors/stripe/src/connected-account.contract.test.ts › SS-PLAT-459 refund and other events of a connected account are ignored the same way [T-0458] › SS-PLAT-459 the same refund event without `account` goes on to its tenant | packages/connectors/stripe/src/connected-account.contract.test.ts › SS-PLAT-459 refund and other events of a connected account are ignored the same way [T-0458] › SS-PLAT-459 payment_intent.succeeded of a connected account never reaches a tenant",
+      "commit": "3f317380bfb3-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:03:24.086Z",
+      "result": "passed"
+    }
+  ]
+}
