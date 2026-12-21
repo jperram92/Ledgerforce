@@ -14,7 +14,10 @@
  * `ctx.read`, a tenant transaction of its own). Its result is passed to `handle` in the inbox
  * transaction, which still does the effect. A short check skips the whole handler when its inbox row
  * already exists; a concurrent delivery may prepare twice, and the loser's inbox insert conflicts and
- * skips, so `prepare` must have no effect.
+ * skips, so `prepare` must have no effect. `deliver` enforces that (T-0461, security review L-2,
+ * DL-1647): every `ctx.read` transaction is READ ONLY (`transaction_read_only = on` right after the
+ * tenant is set), so a write in `prepare` fails with SQLSTATE 25006 and the transaction cannot be
+ * switched back to read-write.
  */
 import { withTenant, type Database } from '@ledgerforce/db';
 import { sql, type Kysely, type Transaction } from 'kysely';
@@ -36,7 +39,10 @@ export interface OutboxEvent {
   createdAt: Date;
 }
 
-/** What `prepare` may use: tenant-scoped reads, each in a transaction that ends before it returns. */
+/**
+ * What `prepare` may use: tenant-scoped reads, each in a READ ONLY transaction that ends before it
+ * returns (a write fails; T-0461, DL-1647).
+ */
 export interface PrepareContext {
   read<T>(fn: (trx: Transaction<Database>) => Promise<T>): Promise<T>;
 }
@@ -149,6 +155,17 @@ async function inboxRowExists(
   return rows.length > 0;
 }
 
+/** `ctx.read` of `prepare`: a tenant transaction made read-only before `fn` runs (DL-1647). */
+function readOnlyContext(db: Kysely<Database>, tenantId: string): PrepareContext {
+  return {
+    read: (fn) =>
+      withTenant(db, tenantId, async (trx) => {
+        await sql`SET LOCAL transaction_read_only = on`.execute(trx);
+        return fn(trx);
+      }),
+  };
+}
+
 /** One handler, at most once: true if its effect committed now, false if it had already run. */
 async function deliverToHandler(
   db: Kysely<Database>,
@@ -162,7 +179,7 @@ async function deliverToHandler(
       return false;
     }
     // No transaction and no pooled connection are held here (RQ-0252 F2).
-    prepared = await handler.prepare({ read: (fn) => withTenant(db, tenantId, fn) }, event);
+    prepared = await handler.prepare(readOnlyContext(db, tenantId), event);
   }
   return withTenant(db, tenantId, async (trx) => {
     const { rows } = await sql<{ handler: string }>`
