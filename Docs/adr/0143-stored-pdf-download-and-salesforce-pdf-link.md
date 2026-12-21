@@ -150,6 +150,36 @@ Added after acceptance; the accepted text above is unchanged. Research: RQ-0250 
    click) is carded as T-0449 and would close the burst.
 5. **I-4** stays with T-0441 (same-origin relative return path only); **I-5** needs no action.
 
+## Amendment 2 (2026-12-21, T-0441, DL-1607..DL-1610) — the sign-in round trip and the worker wiring
+
+Added after acceptance; the accepted text and amendment 1 are unchanged. Research: RQ-0250
+addendum A2. It replaces the Consequences notes "A signed-out click shows the API's 401 JSON until
+T-0441 adds the sign-in round trip" and "the link exists in Salesforce only once the write-back
+handler is registered" for deployments that run this version.
+
+1. **Signed-out click (DL-1607).** A 401 of `unauthenticated` or `session_expired` on a GET
+   top-level document navigation (`Sec-Fetch-Mode: navigate`, `Sec-Fetch-Dest: document`, no
+   `Authorization` header) to `GET /ar/invoices/:id/pdf` with UUID `id` and `company_id` becomes
+   `303 See Other` to `/sign-in?return_to=/sales/invoices/<id>?company_id=<company>`
+   (`Cache-Control: no-store`; `apps/api/src/auth/sign-in-redirect.filter.ts`). Every other 401 is
+   unchanged. The redirect precedes the Fetch Metadata check and the lookup and is identical for
+   every id.
+2. **Return path (DL-1608, review I-4).** Accepted only as a same-origin relative path
+   (`RETURN_TO`, `apps/api/src/auth/return-to.ts`) by the web sign-in page, by
+   `GET /t/:slug/auth/login?return_to=` (else 400 `invalid_request` before the IdP) and again by
+   `/auth/callback`, which redirects a login there (invalid → `/`). It travels in the cookie
+   `lf_return_to` (HttpOnly, SameSite=Lax, Path=/auth, 10 minutes), because login rows of
+   `app.auth_request` cannot hold it (migration 0019).
+3. **Landing page (review F-4).** The round trip lands on the web invoice page, not the PDF route;
+   its "Download PDF" link is a same-origin request that the amendment 1 item 2 policy allows. The
+   policy itself is unchanged (T-0449).
+4. **Worker (DL-1609).** The worker registers `salesforceWriteBackHandler` when the KMS is
+   configured, with `publicUrl` = `LF_PUBLIC_URL` when it is an https origin (else no link, logged).
+5. **Validation.** `apps/api/src/ar/invoice-pdf-sign-in.db.test.ts` (SS-PLAT-429/430, real OpenID
+   Provider, script-submitted IdP return), `apps/web/src/return-to.test.tsx` (SS-PLAT-430),
+   `tests/e2e/web/invoice-pdf.spec.ts` (SS-PLAT-429/431), `apps/worker/src/salesforce-writeback.test.ts`
+   (SS-PLAT-428). An independent security review of T-0441 is required before main (DL-0691).
+
 ## Links
 
-RQ-0250, RQ-0148, RQ-0135, ADR-0136, ADR-0054, ADR-0076, ADR-0079, T-0391, T-0440, T-0441, T-0442.
+RQ-0250, RQ-0148, RQ-0135, ADR-0136, ADR-0054, ADR-0076, ADR-0079, T-0391, T-0440, T-0441, T-0442, T-0449.

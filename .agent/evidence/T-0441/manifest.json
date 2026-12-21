@@ -181,6 +181,87 @@
       "provider": "unknown",
       "timestamp": "2026-12-21T01:41:36.261Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-429",
+      "file": ".agent/evidence/T-0441/20261221-014409-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ar/invoice-pdf-sign-in.db.test.ts › SS-PLAT-429 a signed-out PDF link goes to sign-in and back to the invoice page [T-0441] › SS-PLAT-429 a signed-out navigation is sent to sign-in with the invoice page as return path, the same for every id | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts › SS-PLAT-429 a signed-out PDF link goes to sign-in and back to the invoice page [T-0441] › SS-PLAT-429 fetches, API clients and requests without Fetch Metadata keep the 401 JSON | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts › SS-PLAT-429 a signed-out PDF link goes to sign-in and back to the invoice page [T-0441] › SS-PLAT-429 sign-in returns to the same-origin invoice page even by a script-submitted IdP form, and the click there downloads the PDF (F-4)",
+      "commit": "2b63a49fd1c4",
+      "provider": "claude",
+      "timestamp": "2026-12-21T01:44:09.481Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-430",
+      "file": ".agent/evidence/T-0441/20261221-014409-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ar/invoice-pdf-sign-in.db.test.ts › SS-PLAT-430 the return path is only a same-origin relative path (I-4) [T-0441] › SS-PLAT-430 the login route refuses any other return path with 400, before the IdP and without cookies | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts › SS-PLAT-430 the return path is only a same-origin relative path (I-4) [T-0441] › SS-PLAT-430 the callback re-checks the stored return path: a forged one goes to / | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts › SS-PLAT-430 the return path is only a same-origin relative path (I-4) [T-0441] › SS-PLAT-430 a login without a return path clears an old one and lands on /",
+      "commit": "2b63a49fd1c4",
+      "provider": "claude",
+      "timestamp": "2026-12-21T01:44:09.481Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-428",
+      "file": ".agent/evidence/T-0441/20261221-014419-tests-unit.json",
+      "test": "5 test(s): apps/worker/src/salesforce-writeback.test.ts › SS-PLAT-428 the worker registers the Salesforce write-back handler [T-0441] › SS-PLAT-428 an https LF_PUBLIC_URL is the PDF link base of the registered handler | apps/worker/src/salesforce-writeback.test.ts › SS-PLAT-428 the worker registers the Salesforce write-back handler [T-0441] › SS-PLAT-428 an http LF_PUBLIC_URL is refused as the link base: handler without links, reason logged | apps/worker/src/salesforce-writeback.test.ts › SS-PLAT-428 the worker registers the Salesforce write-back handler [T-0441] › SS-PLAT-428 no LF_PUBLIC_URL (unset or empty): handler without links, reason logged | apps/worker/src/salesforce-writeback.test.ts › SS-PLAT-428 the worker registers the Salesforce write-back handler [T-0441] › SS-PLAT-428 without the KMS no handler is registered and the gap is logged | apps/worker/src/salesforce-writeback.test.ts › SS-PLAT-428 the worker registers the Salesforce write-back handler [T-0441] › SS-PLAT-428 a value that is not an http(s) origin stops the worker at start",
+      "commit": "2b63a49fd1c4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T01:44:19.671Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-430",
+      "file": ".agent/evidence/T-0441/20261221-014423-tests-web.json",
+      "test": "4 test(s): apps/web/src/return-to.test.tsx › SS-PLAT-430 sameOriginReturnPath [T-0441] › SS-PLAT-430 accepts same-origin relative paths | apps/web/src/return-to.test.tsx › SS-PLAT-430 sameOriginReturnPath [T-0441] › SS-PLAT-430 refuses everything else | apps/web/src/return-to.test.tsx › SS-PLAT-430 the sign-in page carries a safe return path to the login URL [T-0441] › SS-PLAT-430 a same-origin return path goes to the tenant login, and the page says where it leads | apps/web/src/return-to.test.tsx › SS-PLAT-430 the sign-in page carries a safe return path to the login URL [T-0441] › SS-PLAT-430 any other return path is dropped: plain login, no notice",
+      "commit": "2b63a49fd1c4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T01:44:23.342Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-431",
+      "file": ".agent/evidence/T-0441/20261221-022935-SS-PLAT-431-invoice-download-pdf-1440.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-431: a posted invoice downloads its PDF from the invoice page @ 1440 [T-0441]",
+      "commit": "2b63a49fd1c4-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T02:29:35.782Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-429",
+      "file": ".agent/evidence/T-0441/20261221-022939-SS-PLAT-429-sign-in-return-1440.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-429: the sign-in page from a signed-out PDF link says the person comes back @ 1440 [T-0441]",
+      "commit": "2b63a49fd1c4-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T02:29:39.416Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-431",
+      "file": ".agent/evidence/T-0441/20261221-022943-SS-PLAT-431-invoice-download-pdf-390.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-431: a posted invoice downloads its PDF from the invoice page @ 390 [T-0441]",
+      "commit": "2b63a49fd1c4-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T02:29:43.953Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-429",
+      "file": ".agent/evidence/T-0441/20261221-022946-SS-PLAT-429-landing-invoice-company-1440.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-429: after sign-in the invoice page opens the company named in its URL [T-0441]",
+      "commit": "2b63a49fd1c4-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T02:29:46.334Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-429",
+      "file": ".agent/evidence/T-0441/20261221-022947-SS-PLAT-429-sign-in-return-390.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-429: the sign-in page from a signed-out PDF link says the person comes back @ 390 [T-0441]",
+      "commit": "2b63a49fd1c4-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T02:29:47.877Z",
+      "result": "passed"
     }
   ]
 }
