@@ -1,0 +1,10 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/builder-y-t0427
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:39143
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  01:38:35
+   Duration  6.34s (transform 3.12s, setup 0ms, import 4.57s, tests 1.07s, environment 0ms)
+

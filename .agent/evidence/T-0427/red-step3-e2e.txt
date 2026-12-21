@@ -1,0 +1,12 @@
+RED: tests/e2e/web/bas-r6-labels.spec.ts against BasPreparationPage.tsx at 60b17536 (before the T-0427 screen change)
+  ✘  1 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:301:3 › SS-PLAT-437 November lists the decrease carried in from the lodged October BAS, with the reconciliation @ 1440 [T-0427] (8.4s)
+  ✘  2 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:301:3 › SS-PLAT-437 November lists the decrease carried in from the lodged October BAS, with the reconciliation @ 390 [T-0427] (8.3s)
+  ✘  3 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:334:3 › SS-PLAT-439 October shows the decrease left out and the reconciliation of GST collected to 1A @ 1440 [T-0427] (8.4s)
+  ✘  4 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:334:3 › SS-PLAT-439 October shows the decrease left out and the reconciliation of GST collected to 1A @ 390 [T-0427] (8.3s)
+    Error: expect(locator).toHaveCount(expected) failed
+    Error: expect(locator).toBeVisible() failed
+    Error: element(s) not found
+    Error: expect(locator).toHaveCount(expected) failed
+    Error: expect(locator).toBeVisible() failed
+    Error: element(s) not found
+  4 failed

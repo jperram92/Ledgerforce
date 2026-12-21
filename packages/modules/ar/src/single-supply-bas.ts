@@ -927,7 +927,7 @@ export async function prepareSingleSupplyBas(
               `the note is held: the supplier must hold the note when it lodges the BAS (GST Act ` +
               `s 29-20(3), GSTR 2013/2). Issue the notes before you lodge, or ` +
               `claim them in the first BAS you lodge while you hold the note: once this BAS is ` +
-              `recorded as lodged, that BAS's preparation carries them in.`,
+              `recorded as lodged, the preparation of that BAS carries them in.`,
           },
         ];
 

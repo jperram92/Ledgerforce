@@ -274,3 +274,56 @@ describe('SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement
     expect(String(warnings[0]?.['message'])).toContain('when this BAS was lodged on 2026-11-21');
   });
 });
+
+describe('SS-PLAT-437/439: the route returns the R6 carry-in and the GST reconciliation [T-0427]', () => {
+  it('November (not lodged) carries in the October decrease, with its source period and the reconciliation', async () => {
+    const b = await json(await prepare('from=2026-11-01&to=2026-11-30'));
+    expect(b['carried_in']).toEqual([
+      expect.objectContaining({
+        source_type: 'single_supply_variation',
+        source_id: variation,
+        reference: 'BAS-1',
+        entry_date: '2026-10-20',
+        decrease_net: '1000.0000',
+        decrease_tax: '100.0000',
+        source_from: '2026-10-01',
+        source_to: '2026-10-31',
+        source_lodged_on: '2026-11-21',
+      }),
+    ]);
+    expect(b['carried_in_total']).toEqual({
+      decrease_net: '1000.0000',
+      decrease_tax: '100.0000',
+      decrease_gross: '1100.0000',
+    });
+    expect(b['labels']).toMatchObject({ G18: '1100.0000', '1B': '100.0000', G1: '0.0000' });
+    expect(b['gst_reconciliation']).toMatchObject({
+      gst_control: '0.0000',
+      excluded_tax: '0.0000',
+      carried_in_tax: '100.0000',
+      control_after_moves: '-100.0000',
+      reported_1a: '-100.0000',
+      unexplained: '0.0000',
+    });
+    expect((b['gst_reconciliation'] as Record<string, unknown>)['moved']).toEqual([
+      expect.objectContaining({
+        direction: 'carried_in',
+        source_id: variation,
+        source_from: '2026-10-01',
+        decrease_tax: '100.0000',
+      }),
+    ]);
+  });
+
+  it('October (lodged) lists the decrease as excluded in its reconciliation', async () => {
+    const b = await json(await prepare('from=2026-10-01&to=2026-10-31'));
+    expect(b['carried_in']).toEqual([]);
+    expect(b['gst_reconciliation']).toMatchObject({
+      excluded_tax: '100.0000',
+      unexplained: '0.0000',
+    });
+    expect((b['gst_reconciliation'] as Record<string, unknown>)['moved']).toEqual([
+      expect.objectContaining({ direction: 'excluded', source_id: variation, source_from: null }),
+    ]);
+  });
+});

@@ -1,0 +1,66 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/builder-y-t0427
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37735
+ ❯ |api-db| apps/api/src/tax/bas.db.test.ts (6 tests | 2 failed) 1289ms
+     × November (not lodged) carries in the October decrease, with its source period and the reconciliation 35ms
+     × October (lodged) lists the decrease as excluded in its reconciliation 30ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/tax/bas.db.test.ts > SS-PLAT-437/439: the route returns the R6 carry-in and the GST reconciliation [T-0427] > November (not lodged) carries in the October decrease, with its source period and the reconciliation
+AssertionError: expected undefined to deeply equal [ ObjectContaining{…} ]
+
+- Expected:
+[
+  ObjectContaining {
+    "decrease_net": "1000.0000",
+    "decrease_tax": "100.0000",
+    "entry_date": "2026-10-20",
+    "reference": "BAS-1",
+    "source_from": "2026-10-01",
+    "source_id": "c51c9bbd-2217-4170-b32a-45e83795d8e8",
+    "source_lodged_on": "2026-11-21",
+    "source_to": "2026-10-31",
+    "source_type": "single_supply_variation",
+  },
+]
+
++ Received:
+undefined
+
+ ❯ apps/api/src/tax/bas.db.test.ts:281:29
+    279|   it('November (not lodged) carries in the October decrease, with its …
+    280|     const b = await json(await prepare('from=2026-11-01&to=2026-11-30'…
+    281|     expect(b['carried_in']).toEqual([
+       |                             ^
+    282|       expect.objectContaining({
+    283|         source_type: 'single_supply_variation',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |api-db| apps/api/src/tax/bas.db.test.ts > SS-PLAT-437/439: the route returns the R6 carry-in and the GST reconciliation [T-0427] > October (lodged) lists the decrease as excluded in its reconciliation
+AssertionError: expected undefined to deeply equal []
+
+- Expected:
+[]
+
++ Received:
+undefined
+
+ ❯ apps/api/src/tax/bas.db.test.ts:320:29
+    318|   it('October (lodged) lists the decrease as excluded in its reconcili…
+    319|     const b = await json(await prepare('from=2026-10-01&to=2026-10-31'…
+    320|     expect(b['carried_in']).toEqual([]);
+       |                             ^
+    321|     expect(b['gst_reconciliation']).toMatchObject({ excluded_tax: '100…
+    322|     expect((b['gst_reconciliation'] as Record<string, unknown>)['moved…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 4 passed (6)
+   Start at  01:38:17
+   Duration  5.39s (transform 2.08s, setup 0ms, import 3.17s, tests 1.29s, environment 0ms)
+
