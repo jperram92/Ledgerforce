@@ -75,3 +75,9 @@ export const PAYOUT_FAILURE_SWEEP_FIXTURE = new URL(
   '../../fixtures/documented/stripe-payouts-failure-sweep-20261215.json',
   import.meta.url,
 );
+
+/** The documented fixture of the payout failure hardening (T-0448, RQ-0248 addendum). */
+export const PAYOUT_HARDENING_FIXTURE = new URL(
+  '../../fixtures/documented/stripe-payouts-hardening-20261221.json',
+  import.meta.url,
+);

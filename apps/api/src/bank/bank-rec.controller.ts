@@ -26,6 +26,15 @@
  * - `POST /bank-rec/statements/:id/reconciliation` completes a statement that ties
  *   (bank.reconcile). The completed row is the replay record: same user 200, anyone else 409.
  *
+ * - `POST /bank-rec/accounts/:id/failed-payouts/:payoutId/reconcile` reconciles a failed Stripe
+ *   payout's GP-027 and GP-061 entries against each other, nothing posted (bank.reconcile **and** a
+ *   fresh step-up, T-0447, T-0436 security review L2). The module is idempotent per payout: 201,
+ *   a replay 200.
+ * - `POST /bank-rec/accounts/:id/failed-payouts/:payoutId/undo` undoes that pair (bank.reconcile
+ *   and step-up, T-0446). The replay record is the kept offset: the same user 200, anyone else 409
+ *   NOT_MATCHED. Refused 422 RECONCILED / PERIOD_LOCKED under a completed reconciliation or a
+ *   hard-locked period.
+ *
  * Every other POST needs an Idempotency-Key and is audited. Money is a decimal string. Rows of another
  * company or tenant are 404. Module refusals are 422 with the module's code and message.
  */
@@ -56,11 +65,15 @@ import {
   importStatement,
   listCompanyBankAccounts,
   previewTransactionFromLine,
+  reconcileFailedPayoutPair,
   reconciliationReport,
   runMatching,
   StatementImportError,
+  undoFailedPayoutPair,
   unmatchLine,
   type CounterLine,
+  type FailedPayoutPair,
+  type PairEntry,
   type PreviewTransactionInput,
   type ReconciliationReport,
   type StatementFormat,
@@ -70,7 +83,7 @@ import { DomainError } from '@ledgerforce/shared';
 import type { Request, Response } from 'express';
 import { sql } from 'kysely';
 import { principalOf, tokenPrincipalOf } from '../auth/session-tenant-resolver.ts';
-import { RequirePermission } from '../authz/permission.decorator.ts';
+import { RequirePermission, RequireStepUp } from '../authz/permission.decorator.ts';
 import { loadSodSettings } from '../sod/sod.service.ts';
 import { AuditTrail, TenantTx } from '../tenancy/tenant-tx.ts';
 import { POSTING_OUTBOX } from '../tokens.ts';
@@ -79,6 +92,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const FORMATS: readonly StatementFormat[] = ['csv', 'ofx', 'camt053'];
+const PAYOUT_ID = /^po_[A-Za-z0-9]{8,64}$/;
+/** Step-up age for pairing and undoing a failed payout (as the other money-control routes). */
+const STEP_UP_SECONDS = 300;
 
 const bad = (message: string): never => {
   throw new BadRequestException({ error: 'invalid_request', message });
@@ -111,6 +127,24 @@ function refusal(e: unknown): never {
   throw e;
 }
 
+const payoutId = (v: unknown): string =>
+  typeof v === 'string' && PAYOUT_ID.test(v)
+    ? v
+    : bad('payoutId must be a Stripe payout id (po_…)');
+const pairEntryView = (e: PairEntry) => ({
+  entry_id: e.entryId,
+  entry_no: e.entryNo,
+  entry_date: e.entryDate,
+  amount: e.amount.toNumericString(),
+});
+const pairView = (p: FailedPayoutPair) => ({
+  stripe_payout_id: p.stripePayoutId,
+  failed_on: p.failedOn,
+  amount: p.amount.toNumericString(),
+  payout_entry: pairEntryView(p.payoutEntry),
+  failure_entry: pairEntryView(p.failureEntry),
+});
+
 const reportView = (r: ReconciliationReport) => ({
   company_id: r.companyId,
   bank_account_id: r.bankAccountId,
@@ -140,6 +174,12 @@ const reportView = (r: ReconciliationReport) => ({
     amount: b.amount.toNumericString(),
   })),
   unreconciled_book_total: r.unreconciledBookTotal.toNumericString(),
+  failed_payout_pairs: r.failedPayoutPairs.map(pairView),
+  reconciled_pairs: r.reconciledPairs.map((p) => ({
+    offset_id: p.offsetId,
+    matched_at: p.matchedAt,
+    ...pairView(p),
+  })),
   adjusted_statement_balance: r.adjustedStatementBalance.toNumericString(),
   difference: r.difference.toNumericString(),
   balanced: r.balanced,
@@ -600,6 +640,114 @@ export class BankRecController {
             true,
           );
         }
+      }
+      return refusal(e);
+    }
+  }
+
+  /**
+   * Reconcile a failed Stripe payout's pair (T-0447, RQ-0251 Q3): nothing is posted. The module
+   * checks no permission, so this route needs bank.reconcile and a fresh step-up (review L2).
+   */
+  @Post('accounts/:id/failed-payouts/:payoutId/reconcile')
+  @HttpCode(201)
+  @RequirePermission('bank.reconcile')
+  @RequireStepUp(STEP_UP_SECONDS)
+  async reconcileFailedPayout(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Param('id') idParam: string,
+    @Param('payoutId') payoutParam: string,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: unknown,
+  ) {
+    requireKey(key);
+    const company = uuid(obj(body)['company_id'], 'company_id');
+    const id = uuid(idParam, 'id');
+    const stripePayoutId = payoutId(payoutParam);
+    const actor = actorOf(req);
+    await this.owned('app.bank_account', id, company, 'bank account');
+    const r = await reconcileFailedPayoutPair(this.tx.get(), {
+      bankAccountId: id,
+      stripePayoutId,
+      by: actor,
+    }).catch(refusal);
+    const view = {
+      offset_id: r.offsetId,
+      stripe_payout_id: stripePayoutId,
+      payout_entry_id: r.payoutEntryId,
+      failure_entry_id: r.failureEntryId,
+      replayed: r.replayed,
+    };
+    if (r.replayed) res.status(200);
+    else this.audit.describe({ entityType: 'bank_book_offset', entityId: r.offsetId, after: view });
+    return view;
+  }
+
+  /**
+   * Undo a reconciled failed-payout pair (T-0446): the offset is kept as unmatched and both
+   * entries are outstanding again. bank.reconcile and a fresh step-up, as the pairing.
+   */
+  @Post('accounts/:id/failed-payouts/:payoutId/undo')
+  @HttpCode(200)
+  @RequirePermission('bank.reconcile')
+  @RequireStepUp(STEP_UP_SECONDS)
+  async undoFailedPayout(
+    @Req() req: Request,
+    @Param('id') idParam: string,
+    @Param('payoutId') payoutParam: string,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: unknown,
+  ) {
+    requireKey(key);
+    const company = uuid(obj(body)['company_id'], 'company_id');
+    const id = uuid(idParam, 'id');
+    const stripePayoutId = payoutId(payoutParam);
+    const actor = actorOf(req);
+    await this.owned('app.bank_account', id, company, 'bank account');
+    const trx = this.tx.get();
+    try {
+      const r = await undoFailedPayoutPair(trx, { bankAccountId: id, stripePayoutId, by: actor });
+      const view = {
+        offset_id: r.offsetId,
+        stripe_payout_id: stripePayoutId,
+        payout_entry_id: r.payoutEntryId,
+        failure_entry_id: r.failureEntryId,
+        replayed: false,
+      };
+      this.audit.describe({ entityType: 'bank_book_offset', entityId: r.offsetId, after: view });
+      return view;
+    } catch (e) {
+      if (e instanceof BankMatchError && e.code === 'NOT_MATCHED') {
+        // The replay record: this payout's latest undone pair on this account, undone by the caller.
+        const last = await sql<{
+          id: string;
+          unmatched_by: string | null;
+          debit: string;
+          credit: string;
+        }>`
+          SELECT o.id::text, o.unmatched_by::text, o.debit_entry_id::text AS debit,
+                 o.credit_entry_id::text AS credit
+            FROM app.bank_book_offset o
+            JOIN app.stripe_payout_failure x ON x.tenant_id = o.tenant_id AND x.id = o.source_id
+           WHERE o.bank_account_id = ${id} AND o.source_kind = 'stripe_payout_failure'
+             AND x.stripe_payout_id = ${stripePayoutId}
+             AND NOT EXISTS (SELECT 1 FROM app.bank_book_offset a
+                              WHERE a.tenant_id = o.tenant_id AND a.source_id = o.source_id
+                                AND a.bank_account_id = o.bank_account_id AND a.status = 'matched')
+             AND o.status = 'unmatched'
+           ORDER BY o.unmatched_at DESC, o.id DESC LIMIT 1`.execute(trx);
+        const o = last.rows[0];
+        if (o && o.unmatched_by === actor) {
+          return {
+            offset_id: o.id,
+            stripe_payout_id: stripePayoutId,
+            payout_entry_id: o.debit,
+            failure_entry_id: o.credit,
+            replayed: true,
+          };
+        }
+        throw new ConflictException({ error: e.code, message: e.message });
       }
       return refusal(e);
     }

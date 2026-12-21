@@ -1,0 +1,120 @@
+
+Running 3 tests using 2 workers
+
+  ✘  1 [chromium] › tests/e2e/web/bank-failed-payout-pair.spec.ts:274:3 › SS-PLAT-436: the Accountant reconciles a failed Stripe payout as a pair and undoes it @ 1440 [T-0447] (8.1s)
+  ✘  2 [chromium] › tests/e2e/web/bank-failed-payout-pair.spec.ts:329:1 › SS-PLAT-436: the Auditor sees the failed payout and its entries without actions @ 1440 [T-0447] (8.3s)
+  ✘  3 [chromium] › tests/e2e/web/bank-failed-payout-pair.spec.ts:274:3 › SS-PLAT-436: the Accountant reconciles a failed Stripe payout as a pair and undoes it @ 390 [T-0447] (6.8s)
+
+
+  1) [chromium] › tests/e2e/web/bank-failed-payout-pair.spec.ts:274:3 › SS-PLAT-436: the Accountant reconciles a failed Stripe payout as a pair and undoes it @ 1440 [T-0447] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('heading', { name: 'Failed Stripe payouts', level: 2 })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('heading', { name: 'Failed Stripe payouts', level: 2 }) with timeout 5000ms
+      - waiting for getByRole('heading', { name: 'Failed Stripe payouts', level: 2 })
+
+
+      244 |   await expect(
+      245 |     page.getByRole('heading', { level: 2, name: 'Failed Stripe payouts' }),
+    > 246 |   ).toBeVisible();
+          |     ^
+      247 |   await page.evaluate(() => document.fonts.ready);
+      248 | }
+      249 |
+        at open (/home/user/Ledgerforce/.claude/worktrees/agent-ab259de40b8cd4441/tests/e2e/web/bank-failed-payout-pair.spec.ts:246:5)
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ab259de40b8cd4441/tests/e2e/web/bank-failed-payout-pair.spec.ts:280:5
+
+    Error Context: test-results/web-bank-failed-payout-pai-94e0c--and-undoes-it-1440-T-0447--chromium/error-context.md
+
+    Error Context: test-results/web-bank-failed-payout-pai-94e0c--and-undoes-it-1440-T-0447--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bank-failed-payout-pai-94e0c--and-undoes-it-1440-T-0447--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-bank-failed-payout-pai-94e0c--and-undoes-it-1440-T-0447--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/web/bank-failed-payout-pair.spec.ts:274:3 › SS-PLAT-436: the Accountant reconciles a failed Stripe payout as a pair and undoes it @ 390 [T-0447] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('heading', { name: 'Failed Stripe payouts', level: 2 })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('heading', { name: 'Failed Stripe payouts', level: 2 }) with timeout 5000ms
+      - waiting for getByRole('heading', { name: 'Failed Stripe payouts', level: 2 })
+
+
+      244 |   await expect(
+      245 |     page.getByRole('heading', { level: 2, name: 'Failed Stripe payouts' }),
+    > 246 |   ).toBeVisible();
+          |     ^
+      247 |   await page.evaluate(() => document.fonts.ready);
+      248 | }
+      249 |
+        at open (/home/user/Ledgerforce/.claude/worktrees/agent-ab259de40b8cd4441/tests/e2e/web/bank-failed-payout-pair.spec.ts:246:5)
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ab259de40b8cd4441/tests/e2e/web/bank-failed-payout-pair.spec.ts:280:5
+
+    Error Context: test-results/web-bank-failed-payout-pai-9db25-r-and-undoes-it-390-T-0447--chromium/error-context.md
+
+    Error Context: test-results/web-bank-failed-payout-pai-9db25-r-and-undoes-it-390-T-0447--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bank-failed-payout-pai-9db25-r-and-undoes-it-390-T-0447--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-bank-failed-payout-pai-9db25-r-and-undoes-it-390-T-0447--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › tests/e2e/web/bank-failed-payout-pair.spec.ts:329:1 › SS-PLAT-436: the Auditor sees the failed payout and its entries without actions @ 1440 [T-0447] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('heading', { name: 'Failed Stripe payouts', level: 2 })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('heading', { name: 'Failed Stripe payouts', level: 2 }) with timeout 5000ms
+      - waiting for getByRole('heading', { name: 'Failed Stripe payouts', level: 2 })
+
+
+      244 |   await expect(
+      245 |     page.getByRole('heading', { level: 2, name: 'Failed Stripe payouts' }),
+    > 246 |   ).toBeVisible();
+          |     ^
+      247 |   await page.evaluate(() => document.fonts.ready);
+      248 | }
+      249 |
+        at open (/home/user/Ledgerforce/.claude/worktrees/agent-ab259de40b8cd4441/tests/e2e/web/bank-failed-payout-pair.spec.ts:246:5)
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ab259de40b8cd4441/tests/e2e/web/bank-failed-payout-pair.spec.ts:334:3
+
+    Error Context: test-results/web-bank-failed-payout-pai-9e548-ithout-actions-1440-T-0447--chromium/error-context.md
+
+    Error Context: test-results/web-bank-failed-payout-pai-9e548-ithout-actions-1440-T-0447--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bank-failed-payout-pai-9e548-ithout-actions-1440-T-0447--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-bank-failed-payout-pai-9e548-ithout-actions-1440-T-0447--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3 failed
+    [chromium] › tests/e2e/web/bank-failed-payout-pair.spec.ts:274:3 › SS-PLAT-436: the Accountant reconciles a failed Stripe payout as a pair and undoes it @ 1440 [T-0447] 
+    [chromium] › tests/e2e/web/bank-failed-payout-pair.spec.ts:274:3 › SS-PLAT-436: the Accountant reconciles a failed Stripe payout as a pair and undoes it @ 390 [T-0447] 
+    [chromium] › tests/e2e/web/bank-failed-payout-pair.spec.ts:329:1 › SS-PLAT-436: the Auditor sees the failed payout and its entries without actions @ 1440 [T-0447] 

@@ -3,7 +3,8 @@
  * statement's closing balance, the lines not yet matched, the book entries the bank has not
  * cleared, the adjusted balance, the book balance and the difference. Every figure comes from the
  * API (T-0149, the bank module); the screen formats decimal strings only. A statement that ties
- * can be completed, after which its lines can no longer be unmatched.
+ * can be completed, after which its lines can no longer be unmatched. Failed Stripe payouts whose
+ * two entries are outstanding can be reconciled as a pair, and undone (T-0447, T-0446).
  */
 import { Money } from '@ledgerforce/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,6 +14,7 @@ import { Empty, Failure, Loading, PageHead, useFailureRouting } from '../admin/c
 import { useServices } from '../env.tsx';
 import { accountLabel, closingBalanceText, LINE_STATUS_WORD, newKey } from './bank-logic.ts';
 import { BankForbidden, BankRefusal, dateText, Region, useBankContext } from './common.tsx';
+import { FailedPayoutsRegion } from './FailedPayoutsRegion.tsx';
 import type { Report } from './client.ts';
 
 const TITLE = 'Reconciliation report';
@@ -242,6 +244,14 @@ export function ReportPage({
               </table>
             )}
           </Region>
+
+          <FailedPayoutsRegion
+            report={r}
+            bank={bank}
+            companyId={ctx.companyId}
+            canReconcile={canReconcile}
+            onChanged={() => queryClient.invalidateQueries({ queryKey: reportKey })}
+          />
 
           <Region heading="Complete">
             {r.reconciliation_id ? (

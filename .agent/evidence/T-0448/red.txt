@@ -1,0 +1,67 @@
+# RED captures (before the fixes)
+## z-red1
+     × SS-PLAT-440 a failure transaction with a null source is refused (INVALID_PAYOUT) and posts nothing 60ms
+     × SS-PLAT-441 an entry whose lines are not Dr the GP-027 clearing / Cr the GP-027 bank account is refused 8ms
+     × SS-PLAT-441 a failure dated before the payout arrival date is refused 6ms
+     × SS-PLAT-441 the exact GP-061 shape on or after arrival is accepted (the guard is not over-tight) 6ms
+     × SS-PLAT-442 the report is written once per payout, however often it is raised 1ms
+     × SS-PLAT-442 the handler fails permanently while the payout is not posted, naming it 2ms
+     × SS-PLAT-442 the handler succeeds once the payout is fully posted (a retried issue resolves) 3ms
+     × SS-PLAT-442 a report event without a valid payout id is refused permanently 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |db| packages/connectors/stripe/src/stripe-payout-hardening.contract.db.test.ts > SS-PLAT-440: a payout_failure balance transaction must name its payout [T-0448] > SS-PLAT-440 a failure transaction with a null source is refused (INVALID_PAYOUT) and posts nothing
+AssertionError: promise resolved "{ kind: 'payout_failure_posted', …(6) }" instead of rejecting
+ FAIL  |db| packages/connectors/stripe/src/stripe-payout-hardening.contract.db.test.ts > SS-PLAT-441: the failure record is tied to its payout GP-027 accounts and dates [T-0448] > SS-PLAT-441 an entry whose lines are not Dr the GP-027 clearing / Cr the GP-027 bank account is refused
+AssertionError: expected [Function] to throw error matching /stripe_payout_failure_lines|GP-027/ but got 'duplicate key value violates unique c…'
+ FAIL  |db| packages/connectors/stripe/src/stripe-payout-hardening.contract.db.test.ts > SS-PLAT-441: the failure record is tied to its payout GP-027 accounts and dates [T-0448] > SS-PLAT-441 a failure dated before the payout arrival date is refused
+AssertionError: expected [Function] to throw error matching /stripe_payout_failure_date|arrival/ but got 'duplicate key value violates unique c…'
+ FAIL  |db| packages/connectors/stripe/src/stripe-payout-hardening.contract.db.test.ts > SS-PLAT-441: the failure record is tied to its payout GP-027 accounts and dates [T-0448] > SS-PLAT-441 the exact GP-061 shape on or after arrival is accepted (the guard is not over-tight)
+ FAIL  |db| packages/connectors/stripe/src/stripe-payout-hardening.contract.db.test.ts > SS-PLAT-442: the not-posted report and its handler [T-0448] > SS-PLAT-442 the report is written once per payout, however often it is raised
+Error: not implemented
+ FAIL  |db| packages/connectors/stripe/src/stripe-payout-hardening.contract.db.test.ts > SS-PLAT-442: the not-posted report and its handler [T-0448] > SS-PLAT-442 the handler fails permanently while the payout is not posted, naming it
+AssertionError: expected Error: not implemented to match object { name: 'StripePayoutNotPosted', …(3) }
+ FAIL  |db| packages/connectors/stripe/src/stripe-payout-hardening.contract.db.test.ts > SS-PLAT-442: the not-posted report and its handler [T-0448] > SS-PLAT-442 the handler succeeds once the payout is fully posted (a retried issue resolves)
+Error: not implemented
+ FAIL  |db| packages/connectors/stripe/src/stripe-payout-hardening.contract.db.test.ts > SS-PLAT-442: the not-posted report and its handler [T-0448] > SS-PLAT-442 a report event without a valid payout id is refused permanently
+AssertionError: expected Error: not implemented to match object { retryable: false }
+      Tests  8 failed | 1 passed (9)
+## z-red2
+     × SS-PLAT-441 an entry whose lines are not Dr the GP-027 clearing / Cr the GP-027 bank account is refused 12ms
+     × SS-PLAT-441 a failure dated before the payout arrival date is refused 8ms
+     × SS-PLAT-441 the exact GP-061 shape on or after arrival is accepted (the guard is not over-tight) 6ms
+     × SS-PLAT-442 the report is written once per payout, however often it is raised 1ms
+     × SS-PLAT-442 the handler fails permanently while the payout is not posted, naming it 3ms
+     × SS-PLAT-442 the handler succeeds once the payout is fully posted (a retried issue resolves) 1ms
+     × SS-PLAT-442 a report event without a valid payout id is refused permanently 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: promise resolved "undefined" instead of rejecting
+AssertionError: expected [Function] to throw error matching /stripe_payout_failure_date|arrival/ but got 'duplicate key value violates unique c…'
+AssertionError: expected Error: not implemented to match object { name: 'StripePayoutNotPosted', …(3) }
+AssertionError: expected Error: not implemented to match object { retryable: false }
+      Tests  7 failed | 2 passed (9)
+## z-red-l4
+     × SS-PLAT-442 a payout that throws is logged and returned with class and code only 7ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [ { …(2) } ] to deeply equal [ { …(4) } ]
+- Expected
++ Received
+-     "errorClass": "GuardError",
+-     "errorCode": "23514",
+-     "status": "paid",
++     "error": "payout failure amount 1.00 must equal company 0190aaaa-0000-7000-8000-00000000beef amount 1351.32",
+      Tests  1 failed | 1 passed (2)
+## z-red-l3
+     × SS-PLAT-442 only the final attempt counts as final 11ms
+     × SS-PLAT-442 earlier attempts fail the job and report nothing; the final attempt reports the payout once 107ms
+     × a listing error fails the job with the error class and code, not its text 25ms
+     × SS-PLAT-442 the job completes and the gap is logged; nothing is swept 79ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+TypeError: isFinalSweepAttempt is not a function
+AssertionError: expected [] to have a length of 1 but got +0
+AssertionError: expected 'stripe payout sweep: listing the payo…' to match /^stripe payout sweep: listing the pay…/
+/^stripe payout sweep: listing the payouts failed \(StripeApiError[^()]*\); the job is retried$/
+    228|     ).catch((e: unknown) => e as Error);
+    229|     expect(failure).toBeInstanceOf(Error);
+    230|     expect((failure as Error).message).toMatch(
+TypeError: startStripePayoutSweepNoopWorker is not a function
+      Tests  4 failed (4)

@@ -1,0 +1,132 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ab259de40b8cd4441
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:43045
+ ❯ |api-db| apps/api/src/bank/failed-payout-pair.db.test.ts (5 tests | 5 failed) 891ms
+     × SS-PLAT-435 the report lists P with both entries as decimal strings 35ms
+     × SS-PLAT-435 reconcile needs an Idempotency-Key, bank.reconcile (403) and a fresh step-up (401) 31ms
+     × SS-PLAT-435 after step-up: reconciled (201, audited, nothing posted), a replay is 200, refusals are 404/422 9ms
+     × SS-PLAT-435 undo needs bank.reconcile and step-up; undone (200, audited); same user replays 200, another gets 409 2ms
+     × SS-PLAT-435 an undo under a completed reconciliation is 422 RECONCILED 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/bank/failed-payout-pair.db.test.ts > SS-PLAT-435: failed Stripe payouts over HTTP [T-0447, T-0446] > SS-PLAT-435 the report lists P with both entries as decimal strings
+AssertionError: expected undefined to deeply equal [ { …(5) } ]
+
+- Expected:
+[
+  {
+    "amount": "600.0000",
+    "failed_on": "2026-11-09",
+    "failure_entry": {
+      "amount": "-600.0000",
+      "entry_date": "2026-11-09",
+      "entry_id": "01a2963d-660d-7c69-9a43-58ca11385f6c",
+      "entry_no": Any<String>,
+    },
+    "payout_entry": {
+      "amount": "600.0000",
+      "entry_date": "2026-11-05",
+      "entry_id": "01a2963d-6601-7290-8d2f-69fa35bfef6e",
+      "entry_no": Any<String>,
+    },
+    "stripe_payout_id": "po_1T0447HttpP0001",
+  },
+]
+
++ Received:
+undefined
+
+ ❯ apps/api/src/bank/failed-payout-pair.db.test.ts:305:35
+    303|     const r = await report();
+    304|     expect(r.balanced).toBe(true);
+    305|     expect(r.failed_payout_pairs).toEqual([
+       |                                   ^
+    306|       {
+    307|         stripe_payout_id: P,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |api-db| apps/api/src/bank/failed-payout-pair.db.test.ts > SS-PLAT-435: failed Stripe payouts over HTTP [T-0447, T-0446] > SS-PLAT-435 reconcile needs an Idempotency-Key, bank.reconcile (403) and a fresh step-up (401)
+AssertionError: expected 404 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 404
+
+ ❯ apps/api/src/bank/failed-payout-pair.db.test.ts:328:87
+    326|
+    327|   it('SS-PLAT-435 reconcile needs an Idempotency-Key, bank.reconcile (…
+    328|     expect((await call('POST', reconcilePath(), 'accountant', { key: n…
+       |                                                                                       ^
+    329|     expect((await call('POST', reconcilePath(), 'clerk')).status).toBe…
+    330|     const stale = await call('POST', reconcilePath(), 'accountant');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |api-db| apps/api/src/bank/failed-payout-pair.db.test.ts > SS-PLAT-435: failed Stripe payouts over HTTP [T-0447, T-0446] > SS-PLAT-435 after step-up: reconciled (201, audited, nothing posted), a replay is 200, refusals are 404/422
+AssertionError: expected 404 to be 201 // Object.is equality
+
+- Expected
++ Received
+
+- 201
++ 404
+
+ ❯ apps/api/src/bank/failed-payout-pair.db.test.ts:342:22
+    340|     const key = nextKey();
+    341|     const r = await call('POST', reconcilePath(), 'accountant', { key …
+    342|     expect(r.status).toBe(201);
+       |                      ^
+    343|     const body = await json(r);
+    344|     expect(body).toEqual({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |api-db| apps/api/src/bank/failed-payout-pair.db.test.ts > SS-PLAT-435: failed Stripe payouts over HTTP [T-0447, T-0446] > SS-PLAT-435 undo needs bank.reconcile and step-up; undone (200, audited); same user replays 200, another gets 409
+AssertionError: expected 404 to be 403 // Object.is equality
+
+- Expected
++ Received
+
+- 403
++ 404
+
+ ❯ apps/api/src/bank/failed-payout-pair.db.test.ts:377:62
+    375|
+    376|   it('SS-PLAT-435 undo needs bank.reconcile and step-up; undone (200, …
+    377|     expect((await call('POST', undoPath(), 'clerk')).status).toBe(403);
+       |                                                              ^
+    378|     expect((await call('POST', undoPath(), 'accountant2')).status).toB…
+    379|     const r = await call('POST', undoPath(), 'accountant');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |api-db| apps/api/src/bank/failed-payout-pair.db.test.ts > SS-PLAT-435: failed Stripe payouts over HTTP [T-0447, T-0446] > SS-PLAT-435 an undo under a completed reconciliation is 422 RECONCILED
+AssertionError: expected 404 to be 201 // Object.is equality
+
+- Expected
++ Received
+
+- 201
++ 404
+
+ ❯ apps/api/src/bank/failed-payout-pair.db.test.ts:401:72
+    399|
+    400|   it('SS-PLAT-435 an undo under a completed reconciliation is 422 RECO…
+    401|     expect((await call('POST', reconcilePath(), 'accountant')).status)…
+       |                                                                        ^
+    402|     const done = await fetch(`${api.url}/bank-rec/statements/${stateme…
+    403|       method: 'POST',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  01:35:31
+   Duration  4.93s (transform 2.03s, setup 0ms, import 3.00s, tests 891ms, environment 0ms)
+

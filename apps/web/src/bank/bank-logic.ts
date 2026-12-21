@@ -89,7 +89,7 @@ const PAYOUT_BASIS_WORD = {
   reference: 'reference shared by several payouts',
 } as const;
 
-/** The words for a suggestion on the match screen (T-0088, T-0160, T-0403). */
+/** The words for a suggestion on the match screen (T-0088, T-0160, T-0403, T-0447). */
 export function suggestionText(
   s: Pick<
     Suggestion,
@@ -103,5 +103,8 @@ export function suggestionText(
   const entry = s.entry_no ?? 'a posted entry';
   if (s.source_kind === 'stripe_payout')
     return `Suggested: Stripe payout ${entry} (${PAYOUT_BASIS_WORD[s.basis ?? 'reference']})`;
+  // T-0447: a failed payout's GP-061 entry, proposed for its return line (T-0436).
+  if (s.source_kind === 'stripe_payout_failure')
+    return `Suggested: returned Stripe payout ${entry} (${PAYOUT_BASIS_WORD[s.basis ?? 'reference']})`;
   return `Suggested: ${entry}`;
 }

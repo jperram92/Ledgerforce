@@ -101,3 +101,23 @@ describe('T-0403 suggestion wording on the match screen', () => {
     ).toBe('Suggested: 6100 Bank fees (rule Fees)');
   });
 });
+
+describe('T-0447 a failed payout’s return suggestion reads like a payout suggestion', () => {
+  it('names the returned Stripe payout and why it was proposed', () => {
+    const s = {
+      kind: 'candidate' as const,
+      source_kind: 'stripe_payout_failure',
+      entry_no: 'JE-000207',
+      rule_name: null,
+      account_code: null,
+      account_name: null,
+      basis: 'amount' as const,
+    };
+    expect(suggestionText(s)).toBe(
+      'Suggested: returned Stripe payout JE-000207 (same amount, no reference)',
+    );
+    expect(suggestionText({ ...s, basis: 'reference' })).toBe(
+      'Suggested: returned Stripe payout JE-000207 (reference shared by several payouts)',
+    );
+  });
+});

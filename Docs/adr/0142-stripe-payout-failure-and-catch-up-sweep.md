@@ -94,3 +94,27 @@ No change to GP-027, GP-061 or the posting path; a data-model addition of the ba
    `unmatched_by` and `unmatched_at`), and every other column is immutable. The undo is refused when
    a completed reconciliation or a hard-locked period covers the pair's later entry date. Enforced
    for every caller by a BEFORE UPDATE trigger (DL-1594, DL-1598).
+
+## Amendment 2 — 2026-12-21: undo, routes and screen for a failed payout's pair; database guard for a failed payout's deposit match (T-0446, T-0447, DL-1611..DL-1615)
+
+No change to GP-027, GP-061 or the posting path; nothing is posted by any of this.
+
+5. **Undo (T-0446).** `undoFailedPayoutPair({ bankAccountId, stripePayoutId, by })` sets the active
+   offset to `unmatched`; the 0111 trigger stays the rule and its refusals are mapped
+   (`RECONCILED`, `PERIOD_LOCKED`, `NOT_MATCHED`). It locks the bank account row first, and
+   `completeReconciliation` now locks the same row before the statement, so an undo never commits
+   during a completion (DL-1602 note). Audited `bank.failed_payout_pair_undone` (DL-1611).
+6. **Database guard for a failed payout's deposit (migration 0112, T-0436 review L3).** A BEFORE
+   INSERT trigger on `app.bank_match` refuses a Stripe payout's GP-027 entry for a statement line
+   dated on or after the payout's `failed_on` (`bank_match_payout_failed`, mapped to
+   `PAYOUT_FAILED`), after taking the connector's payout advisory lock, so a failure being posted
+   is seen (DL-1612).
+7. **Routes (public API).** `POST /bank-rec/accounts/:id/failed-payouts/:payoutId/reconcile` and
+   `.../undo` need `bank.reconcile` **and** a fresh step-up (300 s), an Idempotency-Key, and are
+   audited; the report gains `failed_payout_pairs` and `reconciled_pairs` (decimal strings)
+   (T-0436 review L2, DL-1613).
+8. **Screen.** The reconciliation report shows the failed payouts with both entries, "Reconcile as
+   a pair" and, for reconciled pairs, "Undo"; the step-up prompt is the shared one (DL-1614).
+
+Security-relevant (a new guard and two step-up routes): an independent security review is
+requested before merge (DL-0691, DL-1615).

@@ -1,0 +1,199 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ab259de40b8cd4441
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40853
+stderr | packages/modules/bank/src/failed-payout-pair-undo.db.test.ts
+pg pool: pool end() timed out; destroyed the remaining connections {"destroyed":2,"endTimeoutMs":5000}
+
+stdout | packages/modules/bank/src/failed-payout-pair-undo.db.test.ts
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+
+stdout | packages/modules/bank/src/failed-payout-pair-undo.db.test.ts
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+
+ ❯ |db| packages/modules/bank/src/failed-payout-pair-undo.db.test.ts (8 tests | 8 failed) 5720ms
+     × SS-PLAT-435 P and Q are listed with both entries; R (after the as-of date) is not 10ms
+     × SS-PLAT-434 lf_app cannot match Q’s GP-027 to a line on or after Q failed; a line before is fine and Q leaves the pair list 5ms
+     × SS-PLAT-434 the guard waits for the payout’s lock (the connector’s key), so a failure posted meanwhile is seen 11ms
+     × SS-PLAT-432 pairing P moves it from the pair list to the reconciled pairs 11ms
+     × SS-PLAT-432 undo: the offset is kept as unmatched, both entries are outstanding again, audited, nothing posted 5ms
+     × SS-PLAT-432 refusals: nothing to undo (NOT_MATCHED), an unknown payout (NOT_FOUND), another bank account (NOT_MATCHED) 2ms
+     × SS-PLAT-433 an undo waits for a reconciliation being completed (shared bank-account lock) and is then refused RECONCILED 7ms
+     × SS-PLAT-433 a pair whose later entry is in a hard-locked period cannot be undone (PERIOD_LOCKED) 16ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/failed-payout-pair-undo.db.test.ts > SS-PLAT-435: the report lists failed payouts whose pair is still outstanding [T-0447] > SS-PLAT-435 P and Q are listed with both entries; R (after the as-of date) is not
+AssertionError: expected undefined to deeply equal [ ObjectContaining{…}, …(1) ]
+
+- Expected:
+[
+  ObjectContaining {
+    "failedOn": "2026-11-09",
+    "failureEntry": ObjectContaining {
+      "entryDate": "2026-11-09",
+      "entryId": "01a29638-441d-719e-a52e-eff0a8352b53",
+    },
+    "payoutEntry": ObjectContaining {
+      "entryDate": "2026-11-03",
+      "entryId": "01a29638-4411-75f9-825f-f01af8389e8b",
+    },
+    "stripePayoutId": "po_1T0446PairP0001",
+  },
+  ObjectContaining {
+    "failedOn": "2026-11-06",
+    "stripePayoutId": "po_1T0446PairQ0001",
+  },
+]
+
++ Received:
+undefined
+
+ ❯ packages/modules/bank/src/failed-payout-pair-undo.db.test.ts:287:33
+    285|     const r = await report();
+    286|     expect(r.asOf).toBe('2026-11-12');
+    287|     expect(r.failedPayoutPairs).toEqual([
+       |                                 ^
+    288|       expect.objectContaining({
+    289|         stripePayoutId: P,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  |db| packages/modules/bank/src/failed-payout-pair-undo.db.test.ts > SS-PLAT-434: the database refuses matching a failed payout’s deposit entry to a line dated on or after the failure [T-0447 L3] > SS-PLAT-434 lf_app cannot match Q’s GP-027 to a line on or after Q failed; a line before is fine and Q leaves the pair list
+AssertionError: promise resolved "{ numAffectedRows: 1n, rows: [] }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "numAffectedRows": 1n,
++   "rows": [],
+  }
+
+ ❯ packages/modules/bank/src/failed-payout-pair-undo.db.test.ts:309:76
+    307| describe('SS-PLAT-434: the database refuses matching a failed payout’s…
+    308|   it('SS-PLAT-434 lf_app cannot match Q’s GP-027 to a line on or after…
+    309|     await expect(matchEntry(await lineBy('STRIPE LATE'), entryOf[Q] ??…
+       |                                                                            ^
+    310|       code: '23514',
+    311|       constraint: 'bank_match_payout_failed',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  |db| packages/modules/bank/src/failed-payout-pair-undo.db.test.ts > SS-PLAT-434: the database refuses matching a failed payout’s deposit entry to a line dated on or after the failure [T-0447 L3] > SS-PLAT-434 the guard waits for the payout’s lock (the connector’s key), so a failure posted meanwhile is seen
+AssertionError: expected 'settled' to be 'pending' // Object.is equality
+
+Expected: "pending"
+Received: "settled"
+
+ ❯ packages/modules/bank/src/failed-payout-pair-undo.db.test.ts:344:40
+    342|       throw new Error('roll back');
+    343|     });
+    344|     expect(await stillPending(insert)).toBe('pending');
+       |                                        ^
+    345|     release.open();
+    346|     await holder;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  |db| packages/modules/bank/src/failed-payout-pair-undo.db.test.ts > SS-PLAT-432: a reconciled failed-payout pair can be undone [T-0446] > SS-PLAT-432 pairing P moves it from the pair list to the reconciled pairs
+AssertionError: expected undefined to deeply equal []
+
+- Expected:
+[]
+
++ Received:
+undefined
+
+ ❯ packages/modules/bank/src/failed-payout-pair-undo.db.test.ts:356:33
+    354|     const out = await pair(P);
+    355|     const r = await report();
+    356|     expect(r.failedPayoutPairs).toEqual([]);
+       |                                 ^
+    357|     expect(r.reconciledPairs).toEqual([
+    358|       expect.objectContaining({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  |db| packages/modules/bank/src/failed-payout-pair-undo.db.test.ts > SS-PLAT-432: a reconciled failed-payout pair can be undone [T-0446] > SS-PLAT-432 undo: the offset is kept as unmatched, both entries are outstanding again, audited, nothing posted
+TypeError: Cannot read properties of undefined (reading '0')
+ ❯ packages/modules/bank/src/failed-payout-pair-undo.db.test.ts:369:43
+    367|   it('SS-PLAT-432 undo: the offset is kept as unmatched, both entries …
+    368|     const before = await f.countEntries();
+    369|     const { offsetId } = (await report()).reconciledPairs[0] ?? { offs…
+       |                                           ^
+    370|     const out = await undo(P);
+    371|     expect(out).toEqual({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  |db| packages/modules/bank/src/failed-payout-pair-undo.db.test.ts > SS-PLAT-432: a reconciled failed-payout pair can be undone [T-0446] > SS-PLAT-432 refusals: nothing to undo (NOT_MATCHED), an unknown payout (NOT_FOUND), another bank account (NOT_MATCHED)
+AssertionError: expected TypeError: (0 , __vite_ssr_import_12__.un… to match object { code: 'NOT_MATCHED' }
+
+- Expected
++ Received
+
+- {
+-   "code": "NOT_MATCHED",
++ TypeError {
++   "message": "(0 , __vite_ssr_import_12__.undoFailedPayoutPair) is not a function",
+  }
+
+ ❯ packages/modules/bank/src/failed-payout-pair-undo.db.test.ts:401:26
+    399|
+    400|   it('SS-PLAT-432 refusals: nothing to undo (NOT_MATCHED), an unknown …
+    401|     await expect(undo(P)).rejects.toMatchObject({ code: 'NOT_MATCHED' …
+       |                          ^
+    402|     await expect(undo('po_1T0446NoSuchPay1')).rejects.toMatchObject({ …
+    403|     await expect(undo('not a payout')).rejects.toMatchObject({ code: '…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  |db| packages/modules/bank/src/failed-payout-pair-undo.db.test.ts > SS-PLAT-433: an undo is refused under a completed reconciliation or a hard-locked period, and waits for a completion in progress [T-0446] > SS-PLAT-433 an undo waits for a reconciliation being completed (shared bank-account lock) and is then refused RECONCILED
+AssertionError: expected 'settled' to be 'pending' // Object.is equality
+
+Expected: "pending"
+Received: "settled"
+
+ ❯ packages/modules/bank/src/failed-payout-pair-undo.db.test.ts:425:41
+    423|     await done.opened;
+    424|     const undoing = undo(P);
+    425|     expect(await stillPending(undoing)).toBe('pending');
+       |                                         ^
+    426|     release.open();
+    427|     expect((await completing).report.balanced).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  |db| packages/modules/bank/src/failed-payout-pair-undo.db.test.ts > SS-PLAT-433: an undo is refused under a completed reconciliation or a hard-locked period, and waits for a completion in progress [T-0446] > SS-PLAT-433 a pair whose later entry is in a hard-locked period cannot be undone (PERIOD_LOCKED)
+AssertionError: expected TypeError: (0 , __vite_ssr_import_12__.un… to match object { code: 'PERIOD_LOCKED' }
+
+- Expected
++ Received
+
+- {
+-   "code": "PERIOD_LOCKED",
++ TypeError {
++   "message": "(0 , __vite_ssr_import_12__.undoFailedPayoutPair) is not a function",
+  }
+
+ ❯ packages/modules/bank/src/failed-payout-pair-undo.db.test.ts:445:26
+    443|       });
+    444|     });
+    445|     await expect(undo(R)).rejects.toMatchObject({ code: 'PERIOD_LOCKED…
+       |                          ^
+    446|   });
+    447| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  8 failed (8)
+   Start at  01:29:57
+   Duration  7.01s (transform 499ms, setup 0ms, import 678ms, tests 5.72s, environment 0ms)
+

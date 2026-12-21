@@ -1,0 +1,22 @@
+# verify-3 gate 2a: the one failing test (excerpt of its 2a log), then the same file re-run alone 3x
+103:# Subtest: a concurrent reader never sees a partial or empty file while writes are in progress
+104:not ok 2 - a concurrent reader never sees a partial or empty file while writes are in progress
+105-  ---
+106-  duration_ms: 1560.569353
+107-  type: 'test'
+108-  location: '/home/user/Ledgerforce/.claude/worktrees/agent-ab259de40b8cd4441/scripts/agent/test/atomic-write.test.ts:22:1'
+109-  failureType: 'testCodeFailure'
+110-  error: 'too few iterations to be meaningful (reads 3501, writes 24)'
+111-  code: 'ERR_ASSERTION'
+112-  name: 'AssertionError'
+113-  expected: true
+114-  actual: false
+115-  operator: '=='
+116-  stack: |-
+ Test Files  161 passed (161)
+      Tests  1925 passed (1925)
+# pass 103
+# fail 1
+# pass 2 # fail 0 
+# pass 2 # fail 0 
+# pass 2 # fail 0 

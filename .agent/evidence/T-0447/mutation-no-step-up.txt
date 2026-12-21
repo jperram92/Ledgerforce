@@ -1,0 +1,6 @@
+# MUTATION: reconcile route without @RequireStepUp
+     × SS-PLAT-435 reconcile needs bank.reconcile (403) and a fresh step-up (401) before anything else 34ms
+     × SS-PLAT-435 after step-up: an Idempotency-Key is needed (400); reconciled (201, audited, nothing posted), a replay is 200, refusals are 404/422 35ms
+AssertionError: expected 201 to be 401 // Object.is equality
+AssertionError: expected 200 to be 201 // Object.is equality
+      Tests  2 failed | 3 passed (5)

@@ -7748,3 +7748,108 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 requires an independent review before a security ADR amendment is accepted; nothing blocks.
 - Alternatives: fix before merge (rejected: no medium or above; residuals are same-origin).
 - ADR: ADR-0143 amendment 2 · Status: accepted
+
+### DL-1611 — Undoing a failed payout's pair: one module function keyed by payout, the 0111 trigger as the rule, and a bank-account row lock shared with completeReconciliation (T-0446)
+- Date: 2026-12-21 · By: claude · Task: T-0446 · Category: architecture
+- Decision: `undoFailedPayoutPair({ bankAccountId, stripePayoutId, by })` (packages/modules/bank/src/reconciliation.ts) locks the bank account row (`FOR UPDATE`), finds the payout's failure in the account's company (`NOT_FOUND` otherwise) and its active offset on that account (`NOT_MATCHED` otherwise, locked), and sets it to `unmatched` with `unmatched_by`/`unmatched_at`. It does not repeat the 0111 checks; it maps the trigger's constraints: `bank_book_offset_reconciled` → `RECONCILED`, `bank_book_offset_period_open` → `PERIOD_LOCKED` (PeriodLockedError, as `unmatchLine`), `bank_book_offset_unmatched_final` / `_transition` → `NOT_MATCHED`. Audit `bank.failed_payout_pair_undone` (before/after status, payout, entries). `completeReconciliation` now locks the bank account row before the statement row. The report gains `failedPayoutPairs` (failed payouts of the company whose GP-027 and GP-061 are both outstanding items of this account) and `reconciledPairs` (active offsets on the account with both entries dated by as-of).
+- Why: the card and the T-0436 re-review note (DL-1602): without a common lock an undo could commit between a completion's report and its insert, leaving the stored item list out of step. The bank account row is the one lock both already know (runMatching and reconcileFailedPayoutPair take it), and the order bank account → statement leaves no cycle. Keying by payout matches `reconcileFailedPayoutPair` and the route. One source of truth for the refusals (the trigger) avoids a check that drifts from it. A db test holds a completion open and shows the undo waiting, then refused; removing the completion's lock turns it red (evidence `mutation-complete-lock.txt`).
+- Alternatives: lock the statement row (rejected: the undo would have to find and lock every statement whose as-of covers the pair); a transaction advisory lock per bank account (rejected: a second lock vocabulary beside the row lock the module already uses); take the lock inside the 0111 trigger and a new trigger on `bank_reconciliation` (rejected for now: 0111 has just passed its re-review and the module is the only writer of both; noted for the security review); pre-checking the reconciliation and period in the module as `unmatchLine` does (rejected: duplicates the trigger).
+- ADR: ADR-0142 amendment 2 · Status: accepted
+
+### DL-1612 — Migration 0112: the database refuses matching a failed payout's GP-027 entry to a line dated on or after its failure, under the connector's payout lock (T-0447, T-0436 review L3)
+- Date: 2026-12-21 · By: claude · Task: T-0447 · Category: security
+- Decision: `app.bank_match_payout_failure_guard` (BEFORE INSERT on `app.bank_match`, SECURITY INVOKER, `search_path = pg_catalog, pg_temp`, skips other tenants' rows for RLS): when the entry is a Stripe payout's GP-027 (`app.stripe_payout.entry_id`), it takes `pg_advisory_xact_lock(hashtextextended('stripe_payout:' || payout id, 0))` — the key the connector's `lockPayout` takes before posting a payout or its failure — and refuses (`bank_match_payout_failed`, 23514) when that payout has a failure with `failed_on <= ` the line's `posted_on`. `recordMatch` maps it to `PAYOUT_FAILED`. Migration 0112 is the next number on the base (0111 last).
+- Why: review L3 — `PAYOUT_FAILED` rested on the module check alone, and a failure posted during an accept was not seen. With the shared key the failure either commits first and is seen (each plpgsql statement takes a fresh snapshot under READ COMMITTED) or waits for the match. The failure date itself counts as after (DL-1591). The db test proves the refusal on and after the failure date, acceptance before it, and the wait on the lock; without the lock the wait test turns red (evidence `mutation-guard-lock.txt`).
+- Alternatives: lock the `app.stripe_payout` row FOR SHARE (rejected: the connector does not lock that row when it inserts the failure, so nothing would serialise); `app.bank_entry_lock_key` (rejected: the connector does not take it); a shared SQL function for the key (rejected: the connector is another builder's area this round; the literal is documented on both sides and the test uses the connector's expression).
+- ADR: ADR-0142 amendment 2 · Status: accepted (independent security review requested, DL-1615)
+
+### DL-1613 — Failed-payout routes live under /bank-rec, need bank.reconcile and a 300 s step-up, and replay like unmatch (T-0447, T-0446, T-0436 review L2)
+- Date: 2026-12-21 · By: claude · Task: T-0447 · Category: security
+- Decision: `POST /bank-rec/accounts/:id/failed-payouts/:payoutId/reconcile` (201; module replay → 200) and `POST /bank-rec/accounts/:id/failed-payouts/:payoutId/undo` (200; `NOT_MATCHED` → the latest undone offset of that payout on that account with no active one, undone by the caller → 200 `replayed`, else 409), both `@RequirePermission('bank.reconcile')` and `@RequireStepUp(300)`, Idempotency-Key, `AuditTrail.describe` on `bank_book_offset`, other module refusals 422, another company's account 404, a malformed payout id 400. The report response gains `failed_payout_pairs` and `reconciled_pairs`. The step-up check runs in the interceptor before the handler, so a stale session gets 401 even without a key.
+- Why: review L2 asked for permission and step-up because the module checks neither; the card's `/bank/...` path is served by the web app, the API's bank routes are `/bank-rec` (DL-0313). 300 s is the age the other money-control routes use (bank details, period reopen, bills mailbox). Undo gets the same gate because it changes what a reconciliation counts as cleared.
+- Alternatives: step-up only on reconcile (rejected: undo is the same kind of change); no step-up, as the other bank-rec writes (rejected: the review asked for it).
+- ADR: ADR-0142 amendment 2 · Status: accepted (independent security review requested, DL-1615)
+
+### DL-1614 — The report screen shows failed payouts with both entries, "Reconcile as a pair" and "Undo" as secondary actions, and the shared step-up prompt (T-0447)
+- Date: 2026-12-21 · By: claude · Task: T-0447 · Category: ui
+- Decision: `FailedPayoutsRegion` on the reconciliation report (only when the report lists a failed or reconciled pair): a note that nothing is posted, per payout a table of its two posted entries (date, entry no, what, amount from the API), a secondary "Reconcile as a pair" button (accessible name "Reconcile as a pair, payout po_…"), and "Reconciled as a pair" with "Undo" ("Undo, pair of payout po_…"). Actions are hidden without bank.reconcile and once the statement is reconciled. A 401 `step_up_required` shows `StepUpPrompt`; nothing is retried by itself. Success is announced in a `role="status"` line after the report reloads. The match screen words a `stripe_payout_failure` suggestion "Suggested: returned Stripe payout JE-… (…)".
+- Why: card T-0447 ("journal shown, no posting"): nothing is posted, so the "journal" is the two entries already posted, shown as the API gives them (no browser arithmetic). Secondary buttons keep one primary action (Complete reconciliation) per page; names that start with the visible text keep label-in-name. Xero/QuickBooks put this on the reconcile screen too (RQ-0251 S3, S4).
+- Alternatives: a separate page per failed payout (rejected: the person decides while looking at the outstanding items); a preview call to the posting engine (rejected: nothing would be posted).
+- ADR: ADR-0142 amendment 2 · Status: accepted
+
+### DL-1615 — T-0446 + T-0447 built together on one branch; ADR-0142 amendment 2; independent security review requested; unmatchLine's lock carded as T-0454
+- Date: 2026-12-21 · By: claude · Task: T-0447 · Category: process
+- Decision: both cards are built on `feat/T-0446-T-0447-failed-payout-pair-ui` (the undo needs the route and screen of T-0447) and set to `verifying`. ADR-0142 amendment 2 records the undo, migration 0112, the routes and the screen. Because 0112 is a new database guard and the routes add step-up, an independent security review is requested before merge (DL-0691). `unmatchLine` (0057) still shares no lock with `completeReconciliation` (the same race DL-1602 noted); it is carded as T-0454 because it touches a different path and needs the lock order bank account → line.
+- Why: keep the cards' scope honest and the review requirement visible.
+- Alternatives: fix `unmatchLine` here (rejected: outside both cards, and its lock order needs its own test).
+- ADR: ADR-0142 amendment 2 · Status: accepted
+
+### DL-1620 — A Stripe `payout_failure` balance transaction must name its payout as `source`; null is refused (T-0448, review L1)
+- Date: 2026-12-21 · By: claude · Task: T-0448 · Category: security
+- Decision: `checkedFailure` now requires `source === payout id`; a null or any other source is refused with INVALID_PAYOUT and nothing posts (SS-PLAT-440).
+- Why: RQ-0248 addendum Q7 — in the stripe@19.1.0 types `source` is nullable for all transaction types, `Payout` is a balance-transaction source and the failure transaction is defined as reversing that payout; nothing documents a null source for `payout_failure`. Accepting null made the DL-1569 binding check weaker than its comment. If Stripe ever sends null, the payout is not posted wrongly and the sweep's final attempt raises a Sync issue (DL-1622). docs.stripe.com is blocked by the proxy; the SDK types were read instead (npm pack, read only).
+- Alternatives: keep accepting null and document it (rejected: no source supports it, and fail-closed is visible through DL-1622).
+- ADR: ADR-0142 · Status: accepted
+
+### DL-1621 — Migration 0113 (0112 on the branch) adds a second insert guard on app.stripe_payout_failure: GP-027 accounts and arrival date (T-0448, review L2)
+- Date: 2026-12-21 · By: claude · Task: T-0448 · Category: security
+- Decision: A new BEFORE INSERT trigger function `app.stripe_payout_failure_lines_guard()` (search_path pinned, not SECURITY DEFINER, other tenants left to RLS) refuses a failure record dated before the payout's arrival date (`stripe_payout_failure_date`) or whose entry is not exactly two lines, Dr the account the payout's GP-027 credited last (clearing) and Cr the account it debited first (bank), each for the amount (`stripe_payout_failure_lines`). The accounts come from the GP-027 entry, not today's settings. 0108 and its guard are not edited. The round reserved 0113 but the base ends at 0111 and the runner refuses gaps, so the file is 0112 here; the lead renumbers it at merge (header and COMMENT already say 0113).
+- Why: defence in depth under the engine — the connector already enforces both rules (payout-webhook.ts), and the review asked for the same in the database; SS-PLAT-441 tests it as lf_app, including the accepted GP-061 shape.
+- Alternatives: CREATE OR REPLACE the 0108 guard (rejected: an additive second trigger keeps the merged function byte-stable); read the accounts from Stripe settings (rejected: settings may change after GP-027).
+- ADR: ADR-0142 · Status: accepted
+
+### DL-1622 — A payout the nightly sweep still cannot post on its final attempt raises one Sync issue; sweep errors are logged as class and code only (T-0448, review L3, L4)
+- Date: 2026-12-21 · By: claude · Task: T-0448 · Category: architecture
+- Decision: On the `stripe.payouts.sweep` job's final attempt (`retryCount >= retryLimit`) each payout that still throws is reported once per payout, ever (outbox event `payments.stripe_payout.not_posted`, aggregate = owner company, payload = payout id, status, error class and code). Its handler `stripe.payout.not_posted` is read-only: it fails permanently (`StripePayoutNotPosted`, PAYOUT_NOT_POSTED) while the payout lacks GP-027 (or GP-061 when failed), so the dead letter becomes one Sync issue naming the payout, and succeeds once it is posted, so a retried issue resolves. The sweep logs, returns and stores only `errorClass`/`errorCode` (no message); the listing error in the job's error text likewise (pg-boss tables have no RLS).
+- Why: the existing Sync issues inbox is built on dead-lettered outbox deliveries (migration 0030); the refund "not postable" report (review r13 M2, refund-failed.ts) is the same pattern. Reporting only on the final attempt avoids issues for transient Stripe errors that the pg-boss retries clear; the webhook's own 5xx retries are covered because the sweep re-lists every payout of 30 days nightly. Raw guard text can carry company UUIDs and amounts.
+- Alternatives: report on the first failure (rejected: noisy for transient errors); a new issues table outside the outbox (rejected: a second inbox); re-run the posting from the handler (rejected: the handler would need the Stripe client and could post outside the sweep's schedule; read-only matches the refund precedent); keep 500 chars of text (rejected by L4).
+- ADR: ADR-0142 · Status: accepted
+
+### DL-1623 — Unconfigured workers consume the payout sweep as a logged no-op; Connect-account events and the refund sweep are carded (T-0448, review I1, I2)
+- Date: 2026-12-21 · By: claude · Task: T-0448 · Category: scope
+- Decision: (I2) Without LF_STRIPE_SECRET_KEY or the payout owner the worker starts `startStripePayoutSweepNoopWorker`, which completes `stripe.payouts.sweep` jobs and logs `stripe.payout_sweep_not_configured`; the scheduler keeps installing the schedule. (I1) RQ-0248 Q8 concludes payout (and refund) events carrying `event.account` must be answered `ignored` before any Stripe call; carded as T-0458 because it changes the webhook contract. The refund sweep's identical I2 pattern is carded as T-0459.
+- Why: the scheduler runs as lf_migrator and does not hold the Stripe key, so it cannot know whether the worker will sweep; a no-op consumer is the smallest change that stops jobs piling up. Connect events cannot post wrongly today (404 → 5xx), so a separate card with its own tests is proportionate.
+- Alternatives: skip installing the schedule when the scheduler lacks Stripe variables (rejected: the scheduler would need Stripe configuration it does not otherwise read); fold the Connect refusal into T-0448 (rejected: card scope, contract change).
+- ADR: none · Status: accepted
+
+### DL-1624 — Concurrent webhook + sweep test committed; T-0448 fixture; the 0108 header number (T-0448, review I3, I4)
+- Date: 2026-12-21 · By: claude · Task: T-0448 · Category: process
+- Decision: (I4) SS-PLAT-443 commits the review's probe P2: three signed `payout.failed` deliveries and three sweep calls at once on one failed, unposted payout give one GP-027, one GP-061, one failure row; disabling the advisory lock turns it red (mutation run recorded in the T-0448 evidence). A documented synthetic fixture `stripe-payouts-hardening-20261221.json` (from the stripe@19.1.0 types, GET only) serves T-0448's tests. (I3) The header of `0108_payments_stripe_payout_failure.sql` says `-- 0109` and its COMMENT says 0109: that was the round's reservation; the file name (0108 on main) is authoritative. The applied migration's text is left alone (the runner checksums it), and this entry is the correction.
+- Why: keeps the lock and in-lock re-read covered; the merged migration must stay byte-stable.
+- Alternatives: edit the 0108 header (rejected: checksum, directive 6).
+- ADR: ADR-0142 · Status: accepted
+
+### DL-1631 — T-0446/T-0447 independent security review PASS; ADR-0142 amendment 2 accepted; findings added to T-0454
+- Date: 2026-12-21 · By: claude · Task: T-0447 · Category: security
+- Decision: Record the independent security review of T-0446/T-0447 (head 8e515fb3, `.agent/evidence/T-0447/security-review-1.md`): PASS, no high or medium. Permission and 300 s step-up are checked before any lookup; CSRF covered; no cross-company or cross-tenant leak; migration 0112 is SECURITY INVOKER, pinned, refuses GP-027 for any match source under READ COMMITTED; lock order creates no new deadlock; the e2e fixture change weakens nothing. Accept ADR-0142 amendment 2. Add L1 (0112 lock key not pinned to the connector's), L2 (failure posted after a same-day match), L3 (undo lock in module code only), L4 (REPEATABLE READ bypasses 0110/0112), I1 and I2 to T-0454.
+- Why: DL-0691 independent review before main; nothing blocks.
+- Alternatives: fix before merge (rejected: all low; the app uses READ COMMITTED and the module lock).
+- ADR: ADR-0142 amendment 2 · Status: accepted
+
+### DL-1628 — The payout not-posted report is deduplicated on (payout, status) (T-0448 security review F1)
+- Date: 2026-12-21 · By: claude · Task: T-0448 · Category: security
+- Decision: `reportPayoutNotPosted` looks up an earlier report by topic, company, payout id **and status**; a payout reported `paid` (GP-027 missing) that later fails at Stripe gets its own `failed` report (GP-061 missing), and each status is still reported once however many nights it fails. The handler already checks the posting its status needs (GP-027 for `paid`, GP-027 + GP-061 for `failed`), so a resolved `paid` issue no longer hides a missing GP-061. Amends DL-1622 ("once per payout, ever").
+- Why: `.agent/evidence/T-0448/security-review-1.md` F1 and probe P6 — with the payout-only key the paid-then-failed case, the one T-0402 exists for, raised no Sync issue. Committed test reproduces P6 (RED: the failed report returned false).
+- Alternatives: re-report whenever the previous issue is resolved (rejected: needs a join to app.sync_issue and still merges two different missing postings into one issue); a handler that always demands GP-061 once Stripe says failed (rejected: the handler is read-only and does not call Stripe).
+- ADR: ADR-0142 · Status: accepted
+
+### DL-1629 — The sweep's listing-error job error carries no `cause`; StripeApiError codes are read from `stripeCode` (T-0448 security review F2, I-a)
+- Date: 2026-12-21 · By: claude · Task: T-0448 · Category: security
+- Decision: `runStripePayoutSweep` throws the listing failure as `Error("… (<class> <code>) …")` without `cause` (an `eslint-disable-next-line preserve-caught-error` cites this entry). `errorSummary` reads `errorCode`, then StripeApiError's `stripeCode`, then `code`, through the same regex, so Stripe failures show their code (e.g. `parameter_invalid`).
+- Why: probe P8 — pg-boss 12.37.1 stores a failed job's error with serialize-error, which keeps `cause` with its raw message and stack in `pgboss.job.output` (pg-boss tables have no RLS); the old comment said the opposite. A committed db test now runs a real job against a failing listing and asserts the stored output holds the class and code and none of the raw text. Review I-a: codes were empty for Stripe errors.
+- Alternatives: a sanitised `cause` object (rejected: the lint rule wants the caught error itself, and the message already carries class and code); a custom pg-boss error serializer (rejected: global behaviour change for every queue).
+- ADR: none · Status: accepted
+
+### DL-1630 — The API's default Nest error logging of raw webhook errors is carded as T-0463 (T-0448 security review I-b)
+- Date: 2026-12-21 · By: claude · Task: T-0448 · Category: scope
+- Decision: Card T-0463: unexpected errors rethrown by the Stripe webhook controller (and other routes) are logged by Nest's default exception filter with message and stack; add a redacting filter or logger, test-first. Not fixed in T-0448, whose AC-4 covered the sweep.
+- Why: the issue predates T-0448 and touches the whole API's error logging, which needs its own research and tests; the review rated it informational.
+- Alternatives: fold into the review-fixes branch (rejected: outside the card's scope, API-wide change).
+- ADR: none · Status: accepted
+
+### DL-1632 — T-0448 independent security re-review PASS
+- Date: 2026-12-21 · By: claude · Task: T-0448 · Category: security
+- Decision: Record the re-review of T-0448 at bf01acd7 (`.agent/evidence/T-0448/security-review-2.md`, first report plus re-review): PASS. F1 fixed (not-posted reports dedupe per payout and status; probe P6 now true then true; the `failed` handler still needs GP-061). F2 fixed (probe P8: stored job output carries the sanitised message only — no cause, raw text, UUID or amount; the stack holds only that message). The eslint-disable for `preserve-caught-error` is justified and cites DL-1629; the `stripeCode` order is sound. Informational: the refund sweep's planning queries can leak a raw database error to job output — added to T-0459.
+- Why: DL-0691 independent re-review before main.
+- Alternatives: none — the review passed.
+- ADR: ADR-0142 · Status: accepted

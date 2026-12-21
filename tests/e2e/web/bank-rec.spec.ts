@@ -195,6 +195,9 @@ async function fakeApi(page: Page, who: keyof typeof ME, opts: { imported?: bool
       unreconciled_lines_total: '10000.0000',
       unreconciled_book_items: [],
       unreconciled_book_total: '0.0000',
+      // T-0447: the report route also lists failed Stripe payouts; none in this book.
+      failed_payout_pairs: [],
+      reconciled_pairs: [],
       adjusted_statement_balance: ties ? '3394.4300' : '3000.0000',
       difference: ties ? '0.0000' : '-394.4300',
       balanced: ties,

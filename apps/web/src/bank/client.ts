@@ -115,6 +115,36 @@ export interface AcceptedSuggestion {
 /** The posting engine's preview of a transaction from a line: same shape as a journal preview. */
 export type TransactionPreview = Preview;
 
+/** One posted entry of a failed payout's pair (T-0447). */
+export interface PairEntry {
+  entry_id: string;
+  entry_no: string | null;
+  entry_date: string;
+  amount: string;
+}
+
+/** A failed Stripe payout whose GP-027 and GP-061 entries are both outstanding (T-0447). */
+export interface FailedPayoutPair {
+  stripe_payout_id: string;
+  failed_on: string;
+  amount: string;
+  payout_entry: PairEntry;
+  failure_entry: PairEntry;
+}
+
+export interface ReconciledPair extends FailedPayoutPair {
+  offset_id: string;
+  matched_at: string;
+}
+
+export interface FailedPayoutResult {
+  offset_id: string;
+  stripe_payout_id: string;
+  payout_entry_id: string;
+  failure_entry_id: string;
+  replayed: boolean;
+}
+
 export interface Report {
   statement_id: string;
   bank_account_id: string;
@@ -141,6 +171,8 @@ export interface Report {
     amount: string;
   }[];
   unreconciled_book_total: string;
+  failed_payout_pairs: FailedPayoutPair[];
+  reconciled_pairs: ReconciledPair[];
   adjusted_statement_balance: string;
   difference: string;
   balanced: boolean;
@@ -184,6 +216,20 @@ export interface BankClient {
     key: string,
   ): Promise<AcceptedSuggestion>;
   report(companyId: string, statementId: string, closingBalance?: string): Promise<Report>;
+  /** Reconcile a failed payout's two entries against each other; nothing is posted (T-0447). */
+  reconcileFailedPayout(
+    companyId: string,
+    accountId: string,
+    payoutId: string,
+    key: string,
+  ): Promise<FailedPayoutResult>;
+  /** Undo a failed payout's reconciled pair (T-0446). */
+  undoFailedPayout(
+    companyId: string,
+    accountId: string,
+    payoutId: string,
+    key: string,
+  ): Promise<FailedPayoutResult>;
   complete(
     companyId: string,
     statementId: string,
@@ -264,6 +310,20 @@ export function createBankClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): BankCl
         `/bank-rec/statements/${seg(statementId)}/report?${co(companyId)}${
           closingBalance ? `&closing_balance=${seg(closingBalance)}` : ''
         }`,
+      ),
+    reconcileFailedPayout: (companyId, accountId, payoutId, key) =>
+      send(
+        'POST',
+        `/bank-rec/accounts/${seg(accountId)}/failed-payouts/${seg(payoutId)}/reconcile`,
+        { company_id: companyId },
+        key,
+      ),
+    undoFailedPayout: (companyId, accountId, payoutId, key) =>
+      send(
+        'POST',
+        `/bank-rec/accounts/${seg(accountId)}/failed-payouts/${seg(payoutId)}/undo`,
+        { company_id: companyId },
+        key,
       ),
     complete: (companyId, statementId, closingBalance, key) =>
       send(

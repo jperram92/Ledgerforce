@@ -373,7 +373,15 @@ async function recordMatch(
                                 source_kind, source_id, method, rule_id, matched_by)
     VALUES (${bank.company_id}, ${bank.id}, ${m.lineId}, ${m.entryId}, ${m.sourceKind}, ${m.sourceId},
             ${m.method}, ${m.ruleId}, ${m.by})
-    RETURNING id::text`.execute(trx);
+    RETURNING id::text`
+    .execute(trx)
+    .catch((e: unknown) => {
+      // 0112 (T-0447 L3): a payout that failed on or before the line's date, posted meanwhile.
+      if ((e as { constraint?: string } | null)?.constraint === 'bank_match_payout_failed') {
+        throw new BankMatchError('PAYOUT_FAILED', (e as Error).message, { cause: e });
+      }
+      throw e;
+    });
   await sql`UPDATE app.bank_statement_line SET status = 'matched' WHERE id = ${m.lineId}`.execute(
     trx,
   );

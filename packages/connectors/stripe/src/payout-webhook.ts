@@ -407,7 +407,8 @@ export async function processPayoutObject(
 
 /**
  * The failure balance transaction must return exactly the payout (RQ-0248 Q5): a `payout_failure`
- * in the payout's currency, amount = net = the payout amount, no fee, about this payout. Anything
+ * in the payout's currency, amount = net = the payout amount, no fee, whose `source` is this payout
+ * (a null source is refused, T-0448, RQ-0248 Q7). Anything
  * else (a failure fee, a partial return) has no golden posting and is refused.
  */
 function checkedFailure(
@@ -421,7 +422,8 @@ function checkedFailure(
     t.net !== p.amountCents ||
     t.fee !== 0 ||
     t.fee_details.length !== 0 ||
-    (t.source !== null && t.source !== p.id)
+    // T-0448 (review L1, RQ-0248 Q7): the failure must name this payout; null is refused too.
+    t.source !== p.id
   ) {
     throw new StripePayoutError(
       'INVALID_PAYOUT',
