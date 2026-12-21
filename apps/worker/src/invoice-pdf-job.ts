@@ -80,8 +80,7 @@ export const INVOICE_PDF_HANDLER = 'documents.invoice_pdf';
 
 /** What the PDF handler's `prepare` hands to its `handle` (T-0438). */
 type PreparedRendition =
-  | { kind: 'stored'; renditionId: string }
-  | { kind: 'rendered'; rendered: RenderedInvoice };
+  { kind: 'stored'; renditionId: string } | { kind: 'rendered'; rendered: RenderedInvoice };
 
 function isPreparedRendition(p: unknown): p is PreparedRendition {
   const k = (p as { kind?: unknown } | null | undefined)?.kind;
@@ -147,7 +146,9 @@ export function invoicePdfHandler(deps: {
         }
         // Stores only a checked render, re-checks the invoice and the printed remittance account;
         // a changed account is retryable and the retry renders again (T-0461, DL-1648, DL-1650).
-        ({ renditionId } = await insertInvoiceRendition(trx, rendered, { sourceEventId: event.id }));
+        ({ renditionId } = await insertInvoiceRendition(trx, rendered, {
+          sourceEventId: event.id,
+        }));
       }
       const partyId = event.payload['partyId'];
       await deps.outbox.publish(trx, {

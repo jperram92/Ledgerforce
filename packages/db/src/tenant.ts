@@ -100,12 +100,26 @@ export class TenantContextLeakError extends Error {
 export function createDb(
   connectionString: string,
   poolSize = 10,
-  options: { logger?: PoolLogger } = {},
+  options: {
+    logger?: PoolLogger;
+    /**
+     * How long a checkout may wait for a free (or new) connection before it fails with pg-pool's
+     * "timeout exceeded when trying to connect" (pg `connectionTimeoutMillis`). Unset: no bound
+     * (T-0461, DL-1649).
+     */
+    acquireTimeoutMs?: number;
+  } = {},
 ): Kysely<Database> {
   return new Kysely<Database>({
     dialect: new PostgresDialect({
       pool: createPool(
-        { connectionString, max: poolSize },
+        {
+          connectionString,
+          max: poolSize,
+          ...(options.acquireTimeoutMs === undefined
+            ? {}
+            : { connectionTimeoutMillis: options.acquireTimeoutMs }),
+        },
         { connectionErrors: 'log', ...(options.logger ? { logger: options.logger } : {}) },
       ),
     }),

@@ -290,7 +290,10 @@ async function recheckForStore(trx: Trx, r: RenderedInvoice): Promise<void> {
      WHERE company_id = ${r.companyId} AND id = ${r.invoiceId}::uuid`.execute(trx);
   const inv = rows[0];
   if (!inv) {
-    throw new RenditionError('NOT_FOUND', `invoice ${r.invoiceId} is not in company ${r.companyId}`);
+    throw new RenditionError(
+      'NOT_FOUND',
+      `invoice ${r.invoiceId} is not in company ${r.companyId}`,
+    );
   }
   if (inv.status === 'draft' || !inv.invoice_no) {
     throw new RenditionError('NOT_POSTED', `invoice ${r.invoiceId} is not posted`);

@@ -62,7 +62,11 @@ async function designate(x: PostedInvoiceFixture, bankAccountId: string): Promis
     }),
   );
   await x.f.inTenant((trx) =>
-    approveRemittanceAccountChange(trx, { companyId: x.f.companyId, changeId, approvedBy: checker }),
+    approveRemittanceAccountChange(trx, {
+      companyId: x.f.companyId,
+      changeId,
+      approvedBy: checker,
+    }),
   );
 }
 
@@ -130,15 +134,13 @@ const store = (x: PostedInvoiceFixture, rendered: RenderedInvoice) =>
     insertInvoiceRendition(trx, rendered, { sourceEventId: null }),
   );
 
-const renditions = async (x: PostedInvoiceFixture) =>
-  Number(
-    (
-      await base.f.admin.query<{ n: string }>(
-        `SELECT count(*) AS n FROM app.document_rendition WHERE tenant_id = $1`,
-        [x.f.tenantId],
-      )
-    ).rows[0]?.n,
-  );
+const renditions = async (x: PostedInvoiceFixture): Promise<number | undefined> =>
+  (
+    await base.f.admin.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM app.document_rendition WHERE tenant_id = $1`,
+      [x.f.tenantId],
+    )
+  ).rows[0]?.n;
 
 beforeAll(async () => {
   base = await createPostedInvoiceFixture('01900000-0000-7000-8000-000000461100');

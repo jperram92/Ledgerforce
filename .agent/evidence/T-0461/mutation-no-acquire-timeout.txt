@@ -1,0 +1,4 @@
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |db| apps/worker/src/pool-acquire-timeout.db.test.ts > SS-PLAT-458 the worker pool has an acquire timeout [T-0461] > SS-PLAT-458 with every connection held, a further transaction fails retryably within the bound instead of waiting for ever
+AssertionError: expected Symbol(waited for ever) to be an instance of Error
+      Tests  1 failed (1)
