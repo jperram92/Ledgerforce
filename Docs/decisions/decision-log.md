@@ -7846,3 +7846,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the issue predates T-0448 and touches the whole API's error logging, which needs its own research and tests; the review rated it informational.
 - Alternatives: fold into the review-fixes branch (rejected: outside the card's scope, API-wide change).
 - ADR: none · Status: accepted
+
+### DL-1632 — T-0448 independent security re-review PASS
+- Date: 2026-12-21 · By: claude · Task: T-0448 · Category: security
+- Decision: Record the re-review of T-0448 at bf01acd7 (`.agent/evidence/T-0448/security-review-2.md`, first report plus re-review): PASS. F1 fixed (not-posted reports dedupe per payout and status; probe P6 now true then true; the `failed` handler still needs GP-061). F2 fixed (probe P8: stored job output carries the sanitised message only — no cause, raw text, UUID or amount; the stack holds only that message). The eslint-disable for `preserve-caught-error` is justified and cites DL-1629; the `stripeCode` order is sound. Informational: the refund sweep's planning queries can leak a raw database error to job output — added to T-0459.
+- Why: DL-0691 independent re-review before main.
+- Alternatives: none — the review passed.
+- ADR: ADR-0142 · Status: accepted
