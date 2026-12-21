@@ -7818,3 +7818,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: keeps the lock and in-lock re-read covered; the merged migration must stay byte-stable.
 - Alternatives: edit the 0108 header (rejected: checksum, directive 6).
 - ADR: ADR-0142 · Status: accepted
+
+### DL-1631 — T-0446/T-0447 independent security review PASS; ADR-0142 amendment 2 accepted; findings added to T-0454
+- Date: 2026-12-21 · By: claude · Task: T-0447 · Category: security
+- Decision: Record the independent security review of T-0446/T-0447 (head 8e515fb3, `.agent/evidence/T-0447/security-review-1.md`): PASS, no high or medium. Permission and 300 s step-up are checked before any lookup; CSRF covered; no cross-company or cross-tenant leak; migration 0112 is SECURITY INVOKER, pinned, refuses GP-027 for any match source under READ COMMITTED; lock order creates no new deadlock; the e2e fixture change weakens nothing. Accept ADR-0142 amendment 2. Add L1 (0112 lock key not pinned to the connector's), L2 (failure posted after a same-day match), L3 (undo lock in module code only), L4 (REPEATABLE READ bypasses 0110/0112), I1 and I2 to T-0454.
+- Why: DL-0691 independent review before main; nothing blocks.
+- Alternatives: fix before merge (rejected: all low; the app uses READ COMMITTED and the module lock).
+- ADR: ADR-0142 amendment 2 · Status: accepted
