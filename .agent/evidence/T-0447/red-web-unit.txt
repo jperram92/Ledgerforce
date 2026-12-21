@@ -1,0 +1,4 @@
+     × names the returned Stripe payout and why it was proposed 4ms
+Expected: "Suggested: returned Stripe payout JE-000207 (same amount, no reference)"
+Received: "Suggested: JE-000207"
+      Tests  1 failed | 7 passed (8)
