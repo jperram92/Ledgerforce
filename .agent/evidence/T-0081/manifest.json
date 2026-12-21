@@ -2215,6 +2215,177 @@
       "provider": "unknown",
       "timestamp": "2026-12-14T09:05:17.850Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-53",
+      "file": ".agent/evidence/T-0081/20261221-014251-SS-PLAT-53-shell-home-390-light.png",
+      "test": "web/shell.spec.ts › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: shell home @ 390 light [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:51.814Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-52",
+      "file": ".agent/evidence/T-0081/20261221-014251-SS-PLAT-52-sign-in-1440-light.png",
+      "test": "web/shell.spec.ts › SS-PLAT-52 sign-in and session handling › SS-PLAT-52: a visitor without a session signs in through the tenant login URL [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:51.623Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-52",
+      "file": ".agent/evidence/T-0081/20261221-014252-SS-PLAT-52-sign-in-invalid-name-1440.png",
+      "test": "web/shell.spec.ts › SS-PLAT-52 sign-in and session handling › SS-PLAT-52: a visitor without a session signs in through the tenant login URL [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:52.407Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-53",
+      "file": ".agent/evidence/T-0081/20261221-014254-SS-PLAT-53-shell-home-390-dark.png",
+      "test": "web/shell.spec.ts › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: shell home @ 390 dark [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:54.017Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-52",
+      "file": ".agent/evidence/T-0081/20261221-014254-SS-PLAT-52-sign-in-390-light.png",
+      "test": "web/shell.spec.ts › SS-PLAT-52 sign-in and session handling › SS-PLAT-52: sign-in page @ 390 light [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:54.754Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-52",
+      "file": ".agent/evidence/T-0081/20261221-014256-SS-PLAT-52-sign-in-390-dark.png",
+      "test": "web/shell.spec.ts › SS-PLAT-52 sign-in and session handling › SS-PLAT-52: sign-in page @ 390 dark [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:56.736Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-52",
+      "file": ".agent/evidence/T-0081/20261221-014258-SS-PLAT-52-user-menu-open-1440.png",
+      "test": "web/shell.spec.ts › SS-PLAT-52 sign-in and session handling › SS-PLAT-52: sign-out from the user menu by keyboard ends the session [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:58.991Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-52",
+      "file": ".agent/evidence/T-0081/20261221-014259-SS-PLAT-52-signed-out-1440.png",
+      "test": "web/shell.spec.ts › SS-PLAT-52 sign-in and session handling › SS-PLAT-52: sign-out from the user menu by keyboard ends the session [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:59.216Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-53",
+      "file": ".agent/evidence/T-0081/20261221-014257-SS-PLAT-53-section-sales-1440.png",
+      "test": "web/shell.spec.ts › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: every section renders its empty state and becomes current [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:57.062Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-53",
+      "file": ".agent/evidence/T-0081/20261221-014257-SS-PLAT-53-section-purchases-1440.png",
+      "test": "web/shell.spec.ts › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: every section renders its empty state and becomes current [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:57.794Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-53",
+      "file": ".agent/evidence/T-0081/20261221-014258-SS-PLAT-53-section-bank-1440.png",
+      "test": "web/shell.spec.ts › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: every section renders its empty state and becomes current [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:58.512Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-53",
+      "file": ".agent/evidence/T-0081/20261221-014259-SS-PLAT-53-section-reports-1440.png",
+      "test": "web/shell.spec.ts › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: every section renders its empty state and becomes current [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:59.618Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-53",
+      "file": ".agent/evidence/T-0081/20261221-014300-SS-PLAT-53-section-settings-1440.png",
+      "test": "web/shell.spec.ts › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: every section renders its empty state and becomes current [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:43:00.739Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-52",
+      "file": ".agent/evidence/T-0081/20261221-014301-SS-PLAT-52-session-check-error-1440.png",
+      "test": "web/shell.spec.ts › SS-PLAT-52 sign-in and session handling › SS-PLAT-52: a failing session check shows an error with Retry, not a loop [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:43:01.484Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-53",
+      "file": ".agent/evidence/T-0081/20261221-014302-SS-PLAT-53-keyboard-focus-nav-1440.png",
+      "test": "web/shell.spec.ts › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: keyboard path: skip link, navigation and focus on the new heading [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:43:02.295Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-53",
+      "file": ".agent/evidence/T-0081/20261221-014304-SS-PLAT-53-shell-home-1440-light.png",
+      "test": "web/shell.spec.ts › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: shell home @ 1440 light [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:43:04.219Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-53",
+      "file": ".agent/evidence/T-0081/20261221-014304-SS-PLAT-53-not-found-390.png",
+      "test": "web/shell.spec.ts › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: an unknown path shows not-found inside the shell [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:43:04.591Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-53",
+      "file": ".agent/evidence/T-0081/20261221-014306-SS-PLAT-53-shell-home-1440-dark.png",
+      "test": "web/shell.spec.ts › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: shell home @ 1440 dark [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:43:06.507Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-53",
+      "file": ".agent/evidence/T-0081/20261221-014307-SS-PLAT-53-user-menu-390-dark.png",
+      "test": "web/shell.spec.ts › SS-PLAT-53 authenticated shell, navigation and states › SS-PLAT-53: user menu at 390 dark stays inside the screen [T-0081]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:43:07.397Z",
+      "result": "passed"
     }
   ]
 }

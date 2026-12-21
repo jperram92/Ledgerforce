@@ -197,3 +197,69 @@ re-navigated from script kept `Sec-Fetch-User: ?1` for about five seconds (9 pro
 lifetime of transient user activation in the HTML specification. The residual is a burst of
 existence checks per lured click (`.agent/evidence/T-0442/security-review-1.md`, F-1); T-0449
 evaluates the interstitial remedy.
+
+## Addendum A2 (2026-12-21, T-0441) — the sign-in round trip for a signed-out PDF link
+
+Added after resolution; the record above and addendum A1 are unchanged. No new RQ number was
+reserved for T-0441, so its questions are answered here, where the route was decided.
+
+**Questions.** (1) How does a signed-out click on `LF_PDF_Link__c` reach sign-in and come back
+without opening a redirect (T-0391 review I-4)? (2) Where does the return path live during the
+IdP round trip? (3) An IdP that returns by a script-submitted form drops `Sec-Fetch-User`, so the
+Fetch Metadata policy of DL-1587 would answer the PDF route with the not-found 404 (T-0442 review
+F-4): where must the round trip land? (4) Does the worker register the write-back handler
+anywhere today (overlap with T-0067)?
+
+| # | Source | Accessed | Kind | What it says |
+|---|---|---|---|---|
+| A2-S1 | https://raw.githubusercontent.com/OWASP/CheatSheetSeries/master/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.md | 2026-12-21 | primary (OWASP) | "Where possible, have the user provide short name, ID or token which is mapped server-side to a full target URL"; "For local return URLs, use a framework helper that rejects non-local destinations, such as ASP.NET Core LocalRedirect or IsLocalUrl"; do not use raw prefix matching. |
+| A2-S2 | https://raw.githubusercontent.com/django/django/main/django/utils/http.py (`url_has_allowed_host_and_scheme`) | 2026-12-21 | source (Django) | Comparable framework check for `next=`: "Chrome treats \ completely as / in paths"; "Chrome considers any URL with more than two slashes to be absolute"; refuses URLs starting with `//` or `///`, with a scheme, or starting with control characters "Some browsers (like Chrome) ignore". |
+| A2-S3 | https://raw.githubusercontent.com/w3c/webappsec-fetch-metadata/main/index.bs §Redirects | 2026-12-21 | primary (W3C spec) | `Sec-Fetch-Site` "walks the request's entire url list, and will send `cross-site` if any URL in the list is cross-site"; a chain that passes through another site and "redirects all the way back" is still `cross-site`. `Sec-Fetch-User` is sent only when the navigation's user-activation flag is true. |
+| A2-S4 | https://raw.githubusercontent.com/mdn/content/main/files/en-us/web/http/reference/headers/set-cookie/index.md | 2026-12-21 | primary (MDN) | `SameSite=Lax` cookies are sent on a cross-site top-level navigation with a safe method, including "an assignment to document.location, or a form submission" (GET), not on cross-site POST. |
+| A2-S5 | Repository: `packages/db/migrations/0019_auth_mfa_step_up.sql` | 2026-12-21 | source | `auth_request_step_up_shape` allows `return_to` only on step-up rows (`session_id IS NULL … AND return_to IS NULL` for logins); `auth_request_return_to_path` requires `^/`, no `//`, no `\`, ≤ 512. |
+| A2-S6 | Repository: `apps/api/src/auth/auth.controller.ts` (`RETURN_TO`, ADR-0025 step-up) | 2026-12-21 | source | The step-up route already accepts only `^\/(?![/\\])[A-Za-z0-9\-._~!$&'()*+,;=:@%/?]{0,511}$`: one leading slash, no second `/` or `\`, no scheme, no control or space characters, no `#`. |
+| A2-S7 | Repository: `apps/worker/src/main.ts`; `.agent/backlog/T-0067.md` notes | 2026-12-21 | source | The worker registers no `salesforceWriteBackHandler`; T-0067's notes say "Wire it in when the worker gets its runtime config (kms, http clients)". `fetchHttpPost` / `fetchHttpRequest` are the production clients exported by the connector. |
+| A2-S8 | Repository: `infra/docker/nginx/default.conf.template` | 2026-12-21 | source | `/ar/…` goes to the API; `/sign-in` and `/sales/…` are web routes (`try_files … /index.html`) on the same origin. |
+
+**Findings.**
+1. *Server-derived target (Q1).* The API builds the return path itself from the two UUIDs it has
+   already validated: `/sales/invoices/<invoice id>?company_id=<company id>` (the web invoice
+   page), never from the raw request URL (A2-S1 "mapped server-side"). Only a signed-out
+   top-level document navigation (`Sec-Fetch-Mode: navigate`, `Sec-Fetch-Dest: document`) whose
+   401 is "no session" or "session expired" gets `303 See Other` to
+   `/sign-in?return_to=<that path>`; API clients, bearer tokens, `fetch()` and requests without
+   Fetch Metadata keep the 401 JSON. The redirect happens before the Fetch Metadata check and
+   before any lookup, and is identical for every id, so it tells a signed-out caller nothing.
+2. *Validation at every hop (Q1).* The web sign-in page, `GET /t/:slug/auth/login?return_to=` and
+   `/auth/callback` each accept the return path only if it matches the step-up `RETURN_TO` rule
+   (A2-S6), which already covers Django's cases (A2-S2: `//`, `///`, `\`, schemes, leading
+   control characters, whitespace) and the database CHECK (A2-S5). The login route refuses an
+   invalid value with 400 `invalid_request` before contacting the IdP; the callback ignores an
+   invalid stored value and goes to `/`.
+3. *Transport (Q2).* The database cannot hold it: login rows must have `return_to IS NULL`
+   (A2-S5), and T-0441 has no migration. The value travels in its own cookie `lf_return_to`
+   (HttpOnly, SameSite=Lax, Path=/auth, the 10-minute pre-auth lifetime, Secure as the session
+   cookie), set by the login route and cleared by the callback. A Lax cookie reaches the GET
+   callback after an IdP redirect or a script-submitted GET form (A2-S4), like `lf_oidc` already
+   does. A forged or injected cookie can only name another same-origin path, because the callback
+   re-validates it (finding 2). Step-up keeps its database `return_to` and ignores the cookie.
+4. *Landing page (Q3).* After an IdP on another site the whole chain is `cross-site` (A2-S3), and
+   a script-submitted return carries no `Sec-Fetch-User`; the PDF route would refuse it under
+   DL-1587. The round trip therefore lands on the same-origin web invoice page, which offers a
+   "Download PDF" link; the user's click there is a new navigation from a LedgerForce document
+   (`Sec-Fetch-Site: same-origin`), which DL-1587 allows. This is also the interstitial shape
+   T-0449 evaluates for the signed-in case; T-0441 does not change the Fetch Metadata policy.
+5. *Web invoice page.* The page today uses the first company; with `company_id` in the return
+   path it must use that company when it is one of the user's companies (otherwise the first, as
+   before), so the link from Salesforce opens the right invoice in a multi-company tenant.
+6. *Worker (Q4).* No overlap with T-0067 (A2-S7): T-0441 adds the registration. The handler needs
+   the KMS (sealed Salesforce tokens), so without `LF_KMS_PROVIDER` it is not registered and the
+   gap is logged, as for mailbox polling. `LF_PUBLIC_URL` must be an https origin to become the
+   link base (the handler refuses anything else, DL-1579); local installs use
+   `http://ledgerforce.localhost:8080` (accepted by the API for localhost), so an `http:` value
+   registers the handler without links and logs why, and a value that is not an origin at all
+   stops the worker at start, like other malformed configuration.
+
+**Conclusion.** Build findings 1–6 (DL-1607..DL-1610). Residual: a browser without Fetch Metadata
+gets the 401 JSON on a signed-out click (as before T-0441). Confidence: high (OWASP, W3C, MDN,
+Django source, repository facts, executed tests).

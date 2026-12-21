@@ -38,6 +38,7 @@ import { BillingSettingsPage } from './settings/BillingSettingsPage.tsx';
 import { ApprovalSettingsPage } from './settings/ApprovalSettingsPage.tsx';
 import { BillsMailboxPage } from './settings/BillsMailboxPage.tsx';
 import { Shell } from './Shell.tsx';
+import { sameOriginReturnPath } from './return-to.ts';
 import { SignInPage, type SignInReason } from './SignIn.tsx';
 import { inboxSearch } from './sync/logic.ts';
 import { SecurityNoticesPage } from './notices/SecurityNoticesPage.tsx';
@@ -69,13 +70,23 @@ const rootRoute = createRootRoute({ component: Outlet });
 const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'sign-in',
-  validateSearch: (search: Record<string, unknown>): { reason?: SignInReason } =>
-    search['reason'] === 'signed-out' || search['reason'] === 'expired'
-      ? { reason: search['reason'] }
-      : {},
+  // `return_to` (T-0441, DL-1608): kept only as a same-origin relative path (review I-4).
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { reason?: SignInReason; return_to?: string } => {
+    const returnTo = sameOriginReturnPath(search['return_to']);
+    return {
+      ...(search['reason'] === 'signed-out' || search['reason'] === 'expired'
+        ? { reason: search['reason'] }
+        : {}),
+      ...(returnTo === null ? {} : { return_to: returnTo }),
+    };
+  },
   component: function SignInRoute() {
-    const { reason } = signInRoute.useSearch();
-    return <SignInPage reason={reason} />;
+    const { reason, return_to: raw } = signInRoute.useSearch();
+    // Checked again here: the router also keeps search keys its validateSearch dropped.
+    const returnTo = sameOriginReturnPath(raw) ?? undefined;
+    return <SignInPage reason={reason} returnTo={returnTo} />;
   },
 });
 
@@ -382,9 +393,23 @@ const invoicesRoute = createRoute({
 const invoiceRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'sales/invoices/$invoiceId',
+  // `company_id` (T-0441, DL-1610): the company of a Salesforce PDF link's landing page.
+  validateSearch: (search: Record<string, unknown>): { company_id?: string } =>
+    typeof search['company_id'] === 'string' && UUID.test(search['company_id'])
+      ? { company_id: search['company_id'] }
+      : {},
   component: function InvoiceRoute() {
     const { invoiceId } = invoiceRoute.useParams();
-    return <InvoicePage key={invoiceId} invoiceId={invoiceId} />;
+    const { company_id: companyId } = invoiceRoute.useSearch();
+    return (
+      <InvoicePage
+        key={invoiceId}
+        invoiceId={invoiceId}
+        companyIdHint={
+          typeof companyId === 'string' && UUID.test(companyId) ? companyId : undefined
+        }
+      />
+    );
   },
 });
 

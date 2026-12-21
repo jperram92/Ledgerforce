@@ -253,6 +253,42 @@
       "provider": "unknown",
       "timestamp": "2026-11-13T09:44:09.898Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-UC01-10",
+      "file": ".agent/evidence/T-0083/20261221-014243-SS-UC01-10-invoice-list-1440.png",
+      "test": "web/invoices.spec.ts › SS-UC01-10: Invoice detail shows mapped lines and journal preview @ 1440 [T-0083]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:43.844Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC01-10",
+      "file": ".agent/evidence/T-0083/20261221-014245-SS-UC01-10-invoice-journal-preview-1440.png",
+      "test": "web/invoices.spec.ts › SS-UC01-10: Invoice detail shows mapped lines and journal preview @ 1440 [T-0083]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:45.275Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC01-10",
+      "file": ".agent/evidence/T-0083/20261221-014247-SS-UC01-10-invoice-list-390.png",
+      "test": "web/invoices.spec.ts › SS-UC01-10: Invoice detail shows mapped lines and journal preview @ 390 [T-0083]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:47.400Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC01-10",
+      "file": ".agent/evidence/T-0083/20261221-014248-SS-UC01-10-invoice-journal-preview-390.png",
+      "test": "web/invoices.spec.ts › SS-UC01-10: Invoice detail shows mapped lines and journal preview @ 390 [T-0083]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:48.628Z",
+      "result": "passed"
     }
   ]
 }

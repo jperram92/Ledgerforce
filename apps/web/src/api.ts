@@ -30,7 +30,8 @@ export interface ApiClient {
   me(): Promise<Me>;
   /** Ends this session. Resolves when signed out, including when it had already ended (401). */
   logout(): Promise<void>;
-  loginUrl(slug: string): string;
+  /** `returnTo` must already be a same-origin path (sameOriginReturnPath); the API checks it again. */
+  loginUrl(slug: string, returnTo?: string): string;
 }
 
 function isMe(v: unknown): v is Me {
@@ -64,8 +65,9 @@ export function createApiClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): ApiClie
       if (res.status === 204 || res.status === 401) return;
       throw new ApiError(res.status, `POST /auth/logout answered ${String(res.status)}`);
     },
-    loginUrl(slug) {
-      return `${env.apiBase}/t/${encodeURIComponent(slug)}/auth/login`;
+    loginUrl(slug, returnTo) {
+      const base = `${env.apiBase}/t/${encodeURIComponent(slug)}/auth/login`;
+      return returnTo === undefined ? base : `${base}?return_to=${encodeURIComponent(returnTo)}`;
     },
   };
 }

@@ -234,6 +234,9 @@ importers:
       '@ledgerforce/ar':
         specifier: workspace:*
         version: link:../../packages/modules/ar
+      '@ledgerforce/connector-salesforce':
+        specifier: workspace:*
+        version: link:../../packages/connectors/salesforce
       '@ledgerforce/connector-stripe':
         specifier: workspace:*
         version: link:../../packages/connectors/stripe
@@ -265,9 +268,6 @@ importers:
         specifier: 12.37.1
         version: 12.37.1(@opentelemetry/api@1.9.1)
     devDependencies:
-      '@ledgerforce/connector-salesforce':
-        specifier: workspace:*
-        version: link:../../packages/connectors/salesforce
       '@ledgerforce/parties':
         specifier: workspace:*
         version: link:../../packages/modules/parties

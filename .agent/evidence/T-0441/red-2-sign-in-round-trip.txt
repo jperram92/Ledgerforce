@@ -1,0 +1,130 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/builder-w-t0441
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40277
+stdout | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts > SS-PLAT-430 the return path is only a same-origin relative path (I-4) [T-0441] > SS-PLAT-430 the callback re-checks the stored return path: a forged one goes to /
+oidc-provider NOTICE: default ttl.Interaction function called, you SHOULD change it in order to define the expiration for Interaction artifacts.
+
+stdout | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts > SS-PLAT-430 the return path is only a same-origin relative path (I-4) [T-0441] > SS-PLAT-430 the callback re-checks the stored return path: a forged one goes to /
+oidc-provider NOTICE: default ttl.Grant function called, you SHOULD change it in order to define the expiration for Grant artifacts.
+
+stdout | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts > SS-PLAT-430 the return path is only a same-origin relative path (I-4) [T-0441] > SS-PLAT-430 the callback re-checks the stored return path: a forged one goes to /
+oidc-provider NOTICE: default ttl.Session function called, you SHOULD change it in order to define the expiration for Session artifacts.
+
+stdout | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts > SS-PLAT-430 the return path is only a same-origin relative path (I-4) [T-0441] > SS-PLAT-430 the callback re-checks the stored return path: a forged one goes to /
+oidc-provider NOTICE: default ttl.AccessToken function called, you SHOULD change it in order to define the expiration for AccessToken artifacts.
+
+stdout | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts > SS-PLAT-430 the return path is only a same-origin relative path (I-4) [T-0441] > SS-PLAT-430 the callback re-checks the stored return path: a forged one goes to /
+oidc-provider NOTICE: default ttl.IdToken function called, you SHOULD change it in order to define the expiration for IdToken artifacts.
+
+stderr | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts
+oidc-provider WARNING: a quick start development-only in-memory adapter is used, you MUST change it in order to not lose all stateful provider data upon restart and to be able to share these between processes
+oidc-provider WARNING: quick start development-only signing keys are used, you are expected to provide your own in the configuration "jwks" property
+
+ ❯ |api-db| apps/api/src/ar/invoice-pdf-sign-in.db.test.ts (6 tests | 5 failed) 1162ms
+     × SS-PLAT-429 a signed-out navigation is sent to sign-in with the invoice page as return path, the same for every id 17ms
+     × SS-PLAT-429 sign-in returns to the same-origin invoice page even by a script-submitted IdP form, and the click there downloads the PDF (F-4) 2ms
+     × SS-PLAT-430 the login route refuses any other return path with 400, before the IdP and without cookies 29ms
+     × SS-PLAT-430 the callback re-checks the stored return path: a forged one goes to / 63ms
+     × SS-PLAT-430 a login without a return path clears an old one and lands on / 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-sign-in.db.test.ts > SS-PLAT-429 a signed-out PDF link goes to sign-in and back to the invoice page [T-0441] > SS-PLAT-429 a signed-out navigation is sent to sign-in with the invoice page as return path, the same for every id
+AssertionError: 01a2963b-a469-79e3-b6c5-25cbfe76b5e2: expected 401 to be 303 // Object.is equality
+
+- Expected
++ Received
+
+- 303
++ 401
+
+ ❯ apps/api/src/ar/invoice-pdf-sign-in.db.test.ts:228:35
+    226|     ] as const) {
+    227|       const r = await get(pdfPath(invoiceId, fx.f.companyId), headers);
+    228|       expect(r.status, invoiceId).toBe(303);
+       |                                   ^
+    229|       expect(r.headers.get('location'), invoiceId).toBe(
+    230|         signInFor(invoicePage(invoiceId, fx.f.companyId)),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-sign-in.db.test.ts > SS-PLAT-429 a signed-out PDF link goes to sign-in and back to the invoice page [T-0441] > SS-PLAT-429 sign-in returns to the same-origin invoice page even by a script-submitted IdP form, and the click there downloads the PDF (F-4)
+AssertionError: expected '/' to be '/sign-in' // Object.is equality
+
+Expected: "/sign-in"
+Received: "/"
+
+ ❯ apps/api/src/ar/invoice-pdf-sign-in.db.test.ts:260:29
+    258|     const first = await get(pdfPath(fx.invoiceId, fx.f.companyId), CRO…
+    259|     const signIn = new URL(first.headers.get('location') ?? '', api.ur…
+    260|     expect(signIn.pathname).toBe('/sign-in');
+       |                             ^
+    261|     const returnTo = signIn.searchParams.get('return_to') ?? '';
+    262|     expect(returnTo).toBe(invoicePage(fx.invoiceId, fx.f.companyId));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-sign-in.db.test.ts > SS-PLAT-430 the return path is only a same-origin relative path (I-4) [T-0441] > SS-PLAT-430 the login route refuses any other return path with 400, before the IdP and without cookies
+AssertionError: "https://evil.example/": expected 302 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 302
+
+ ❯ apps/api/src/ar/invoice-pdf-sign-in.db.test.ts:333:45
+    331|         SAME_ORIGIN_CLICK,
+    332|       );
+    333|       expect(r.status, JSON.stringify(bad)).toBe(400);
+       |                                             ^
+    334|       expect(await r.json(), JSON.stringify(bad)).toEqual({ error: 'in…
+    335|       expect(r.headers.get('location'), JSON.stringify(bad)).toBeNull(…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-sign-in.db.test.ts > SS-PLAT-430 the return path is only a same-origin relative path (I-4) [T-0441] > SS-PLAT-430 the callback re-checks the stored return path: a forged one goes to /
+AssertionError: //evil.example: expected undefined to be '' // Object.is equality
+
+- Expected:
+""
+
++ Received:
+undefined
+
+ ❯ apps/api/src/ar/invoice-pdf-sign-in.db.test.ts:360:55
+    358|       expect(cb.status, forged).toBe(303);
+    359|       expect(cb.headers.get('location'), forged).toBe('/');
+    360|       expect(cookieValue(cb, 'lf_return_to'), forged).toBe('');
+       |                                                       ^
+    361|     }
+    362|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-sign-in.db.test.ts > SS-PLAT-430 the return path is only a same-origin relative path (I-4) [T-0441] > SS-PLAT-430 a login without a return path clears an old one and lands on /
+AssertionError: expected undefined to be '' // Object.is equality
+
+- Expected:
+""
+
++ Received:
+undefined
+
+ ❯ apps/api/src/ar/invoice-pdf-sign-in.db.test.ts:367:48
+    365|     const login = await get(`/t/${SLUG}/auth/login`, SAME_ORIGIN_CLICK…
+    366|     expect(login.status).toBe(302);
+    367|     expect(cookieValue(login, 'lf_return_to')).toBe('');
+       |                                                ^
+    368|     const oidc = cookieValue(login, 'lf_oidc') ?? '';
+    369|     const callbackUrl = await authenticateAtIdp(new URL(login.headers.…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 1 passed (6)
+   Start at  01:33:34
+   Duration  6.76s (transform 3.10s, setup 0ms, import 4.58s, tests 1.16s, environment 0ms)
+
