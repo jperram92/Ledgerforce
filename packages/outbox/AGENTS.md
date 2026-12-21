@@ -20,6 +20,10 @@ pg-boss queue options and install, and a test harness with a pg-boss `TestClock`
   "delivered" flag to update: the inbox row is the record.
 - A handler does its effect in the `trx` it is given, so the effect and the inbox row commit
   together. Effects outside the database must be keyed by the event id at the remote end.
+- Slow pure work (a render) goes in the handler's optional `prepare`, which `deliver` runs before the
+  inbox transaction with no connection held; it reads only through `ctx.read` and has **no effect**
+  (it may run twice under a concurrent delivery). Its result is stored by `handle` in the inbox
+  transaction (T-0438, RQ-0252, DL-1603).
 - Handler names are the inbox key: never rename a registered handler (it would see old events
   as new); add a new one and retire the old.
 - Runtime pg-boss instances run as `lf_app` (`runtimeBossOptions`); install and supervision run

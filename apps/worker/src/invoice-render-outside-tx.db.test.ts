@@ -28,6 +28,7 @@ import {
   HandlerRegistry,
   OUTBOX_QUEUE,
   OUTBOX_RENDER_QUEUE,
+  type OutboxHandler,
 } from '@ledgerforce/outbox';
 import { createOutboxHarness, type OutboxHarness } from '@ledgerforce/outbox/testing';
 import { Kysely, PostgresDialect, type Transaction } from 'kysely';
@@ -100,8 +101,19 @@ const outbox = (fail?: { next: boolean }) => ({
   },
 });
 
-const registry = (renderer: PdfRenderPort, fail?: { next: boolean }) =>
-  new HandlerRegistry().register(invoicePdfHandler({ renderer, outbox: outbox(fail) }));
+/** How often the PDF handler's load-and-render phase (`prepare`) ran. */
+let prepares = 0;
+const registry = (renderer: PdfRenderPort, fail?: { next: boolean }) => {
+  const inner = invoicePdfHandler({ renderer, outbox: outbox(fail) });
+  const counted: OutboxHandler = {
+    ...inner,
+    prepare: async (ctx, event) => {
+      prepares++;
+      return inner.prepare?.(ctx, event);
+    },
+  };
+  return new HandlerRegistry().register(counted);
+};
 
 async function requestEvent(x: PostedInvoiceFixture): Promise<string> {
   return withTenant(db, x.f.tenantId, (trx) =>
@@ -150,7 +162,11 @@ beforeAll(async () => {
   h = await createOutboxHarness(base.f.tdb);
   publisher = await h.startRuntime();
   pool = createPool(
-    { connectionString: base.f.tdb.url('lf_app'), max: WORKER_DB_POOL_SIZE, application_name: APP_NAME },
+    {
+      connectionString: base.f.tdb.url('lf_app'),
+      max: WORKER_DB_POOL_SIZE,
+      application_name: APP_NAME,
+    },
     { connectionErrors: 'log' },
   );
   db = new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
@@ -195,12 +211,14 @@ describe('SS-PLAT-426 exactly-once with the split transaction [T-0438]', () => {
     const eventId = await requestEvent(x);
     const renderer = new GateRenderer();
     renderer.release();
+    prepares = 0;
     await deliver(db, registry(renderer), { tenantId: x.f.tenantId, eventId });
-    expect(renderer.calls).toBe(1);
+    expect({ renders: renderer.calls, prepares }).toEqual({ renders: 1, prepares: 1 });
 
     const again = await deliver(db, registry(renderer), { tenantId: x.f.tenantId, eventId });
     expect(again).toEqual({ handled: [], skipped: [INVOICE_PDF_HANDLER] });
-    expect(renderer.calls).toBe(1);
+    // The inbox check skips before the invoice is loaded.
+    expect({ renders: renderer.calls, prepares }).toEqual({ renders: 1, prepares: 1 });
     expect(await stored(x)).toEqual({ renditions: 1, storedEvents: 1, inbox: 1 });
   }, 60_000);
 

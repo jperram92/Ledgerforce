@@ -7647,3 +7647,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 requires an independent security review to pass before main.
 - Alternatives: none — the review passed.
 - ADR: ADR-0142 amendment 1 · Status: accepted
+
+### DL-1603 — The invoice PDF renders outside its delivery transaction through an optional `prepare` phase of outbox handlers (T-0438)
+- Date: 2026-12-21 · By: claude · Task: T-0438 · Category: architecture
+- Decision: `OutboxHandler` gains an optional `prepare(ctx, event)` and `handle` an optional third argument `prepared`. For a handler with `prepare`, `deliver` (1) checks the inbox row in a short tenant transaction and skips the handler if it exists, (2) runs `prepare` with no transaction or pooled connection held (reads go through `ctx.read`, a `withTenant` transaction of its own), (3) runs the usual inbox transaction (`INSERT ... ON CONFLICT DO NOTHING`, then `handle(trx, event, prepared)`). Handlers without `prepare` are delivered exactly as before; errors in either phase go through `onHandlerError`. `documents.invoice_pdf` uses it: `prepare` calls `loadInvoiceRenditionSource` (existing rendition, or HTML after the size cap) and `renderCheckedPdf`; `handle` calls `insertInvoiceRendition` (ON CONFLICT, winner's id) and publishes the stored event. `storeInvoiceRendition` is now those two halves in one transaction (unchanged behaviour for direct callers, and `handle` without a prepared value uses it).
+- Why: card AC-1/AC-2 and RQ-0249's residual risk: each render slot held a connection in an open transaction for up to 30 s. Exactly-once rests on the effect (rendition row + stored event) committing with the inbox row, not on rendering inside that transaction (RQ-0252 F1-F3). SS-PLAT-425 shows `{checkedOut 0, inTransaction 0}` during the render (was 1/1); mutations removing the pre-check, ignoring the inbox conflict, or committing the inbox row before the effect each turn SS-PLAT-426 red.
+- Alternatives: the handler opening its own transactions (rejected: handlers get only `trx`, and `deliver` would still hold the inbox transaction around it); a separate render job type with its own dedupe table (rejected: duplicates the inbox and Sync-issue machinery, as in DL-1572); `commitAndContinue` inside the handler (rejected: the connection stays checked out during the render).
+- ADR: ADR-0136 amendment 5 · Status: accepted
+
+### DL-1604 — The worker's lf_app pool returns to 4 connections (`WORKER_DB_POOL_SIZE`) (T-0438)
+- Date: 2026-12-21 · By: claude · Task: T-0438 · Category: architecture
+- Decision: `apps/worker/src/pool-size.ts` exports `WORKER_DB_POOL_SIZE = 4` (was an inline 6 in main.ts since T-0390); main.ts uses it.
+- Why: the only reason for 6 was two renders each holding a connection for up to the render timeout (main.ts comment, commit 1482f5b5). With DL-1603 a render slot holds a connection only for the inbox check, the load and the store; SS-PLAT-427 shows a pool of 4 still serves 4 simultaneous transactions while both render slots render (with in-transaction renders only 4 of 6 got one).
+- Alternatives: keep 6 (rejected: card AC-3 asks to return or justify, and nothing needs it now); a separate pool for renders (rejected: unnecessary once renders hold no connection).
+- ADR: ADR-0136 amendment 5 · Status: accepted
+
+### DL-1605 — ADR-0136 amendment 5 records that the in-transaction render trade-off is removed; T-0438 security review requested at cross-review (T-0438)
+- Date: 2026-12-21 · By: claude · Task: T-0438 · Category: security
+- Decision: Add ADR-0136 amendment 5 (render outside the delivery transaction, guarantees kept, pool 4, residual double render under a concurrent delivery). ADR-0136 is a security ADR, so the change goes to the independent reviewer with the cross-review of T-0438; no security control (size cap, PDF check, RLS, tenant transaction, fairness) is changed.
+- Why: amendment 3 named the in-transaction render as an accepted trade-off to be removed by T-0438; the ADR must say what now holds (AGENTS.md: ADRs and code change together). DL-0691 requires an independent review for security ADR changes.
+- Alternatives: a new ADR (rejected: same decision area, amended in place by appending as amendments 1-4 were).
+- ADR: ADR-0136 amendment 5 · Status: accepted (pending the independent review of T-0438)

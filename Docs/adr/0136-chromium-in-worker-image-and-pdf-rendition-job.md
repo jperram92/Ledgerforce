@@ -248,3 +248,28 @@ The text above, amendment 3 included, is kept as written; this section corrects 
 | Legacy rendering email: TOO_LARGE before rendering, NOT_A_PDF, nothing sent (SS-PLAT-413, L-1) | `apps/worker/src/invoice-render-queue.db.test.ts` | db tests |
 | Stored-PDF event cannot attach another tenant's or company's PDF (SS-PLAT-412, L-2) | `apps/worker/src/invoice-render-queue.db.test.ts` | db tests |
 
+
+## Amendment 5 — 2026-12-21: the render runs outside its delivery transaction (T-0438, RQ-0252, DL-1603..DL-1605)
+
+The text above, amendments 3 and 4 included, is kept as written; this section changes how it applies.
+
+- **Amendment 3's "Accepted trade-off, unchanged" no longer applies.** `documents.invoice_pdf` loads
+  the invoice and checks the size cap in one tenant transaction, renders with no transaction or
+  pooled connection held, and stores the PDF and publishes `documents.invoice_pdf.stored` in the
+  inbox transaction. The mechanism is an optional, effect-free `prepare` phase of an outbox handler
+  that `deliver` runs before the inbox transaction, after a short check that skips a handler whose
+  inbox row already exists (DL-1603).
+- **Guarantees kept:** one stored PDF and one stored event per request on redelivery, on two
+  concurrent deliveries (both may render; the second's inbox insert conflicts and its PDF is
+  discarded) and after a crash between render and store (nothing committed; the retry stores).
+  Size cap, PDF check, Sync issues, retry and dead-letter rules are unchanged. Fairness is unchanged:
+  the pg-boss job stays active, and counted by `localGroupConcurrency: 1`, for the whole delivery.
+- **Worker pool back to 4** (`WORKER_DB_POOL_SIZE`, DL-1604).
+- **Residual:** a concurrent delivery of one request may render twice (one PDF discarded). The
+  PDF reflects invoice settings as loaded, up to the render timeout before the store (RQ-0252 F6).
+
+| Check | Where | Gate |
+|---|---|---|
+| No pooled connection checked out and no pool backend in a transaction while Chromium renders; PDF, stored event and inbox row committed after (SS-PLAT-425) | `apps/worker/src/invoice-render-outside-tx.db.test.ts` | db tests |
+| Redelivery skips before loading; concurrent deliveries render side by side and store one PDF and one stored event; a crash between render and store commits nothing and the retry stores once (SS-PLAT-426) | `apps/worker/src/invoice-render-outside-tx.db.test.ts` | db tests |
+| The pool of `WORKER_DB_POOL_SIZE` (4) serves that many simultaneous transactions while both render slots render (SS-PLAT-427) | `apps/worker/src/invoice-render-outside-tx.db.test.ts` | db tests |

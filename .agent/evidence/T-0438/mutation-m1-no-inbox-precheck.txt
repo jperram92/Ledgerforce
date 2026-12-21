@@ -1,0 +1,40 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/builder-v-T-0438
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36691
+(node:5555) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-render-outside-tx.db.test.ts (5 tests | 1 failed) 1535ms
+     × SS-PLAT-426 a redelivery skips without loading or rendering 140ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-outside-tx.db.test.ts > SS-PLAT-426 exactly-once with the split transaction [T-0438] > SS-PLAT-426 a redelivery skips without loading or rendering
+AssertionError: expected { renders: 1, prepares: 2 } to deeply equal { renders: 1, prepares: 1 }
+
+- Expected
++ Received
+
+  {
+-   "prepares": 1,
++   "prepares": 2,
+    "renders": 1,
+  }
+
+ ❯ apps/worker/src/invoice-render-outside-tx.db.test.ts:217:51
+    215|     expect(again).toEqual({ handled: [], skipped: [INVOICE_PDF_HANDLER…
+    216|     // The inbox check skips before the invoice is loaded.
+    217|     expect({ renders: renderer.calls, prepares }).toEqual({ renders: 1…
+       |                                                   ^
+    218|     expect(await stored(x)).toEqual({ renditions: 1, storedEvents: 1, …
+    219|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  01:32:45
+   Duration  3.22s (transform 614ms, setup 0ms, import 1.10s, tests 1.54s, environment 0ms)
+
+exit=1
