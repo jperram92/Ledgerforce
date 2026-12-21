@@ -7668,3 +7668,13 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: ADR-0140 A1 said T-0427 would change the labels of unheld decreases; the T-0218 test predates R5/R6. Keeping its presentation assertions behind an issued note preserves what it proves (no negative label).
 - Alternatives: leave the old expectation (impossible: it contradicts R6); delete the test (forbidden, directive 6).
 - ADR: ADR-0140 (amendment A1) · Status: accepted
+
+### DL-1619 — T-0427 follow-ups carded: T-0456 (ato_adjustment and cash basis) and T-0457 (late-recorded lodgement); AC-5 accounting review left to the review phase
+- Date: 2026-12-21 · By: claude · Task: T-0427 · Category: scope
+- Decision:
+  - T-0456: prove R6's moved labels and the GST reconciliation under `credit_note_bas = ato_adjustment` (move at 1B) and on the cash basis. T-0427 tests only accruals with `net`.
+  - T-0457: warn when a lodgement recorded late changes which lodged BAS took a carried decrease (the DL-1617 limitation).
+  - AC-5 (accounting review of the presentation) is not done by the builder. It goes with the independent cross-review, and the card stays `verifying`.
+- Why: both cases are outside T-0427's 300-line estimate, and both need their own fixtures. A builder cannot review its own accounting presentation.
+- Alternatives: assume `entryIds` covers both cases without tests (rejected: directive 3, no unverified claims); refuse backdated lodgements now (rejected: needs research of how a late record should behave).
+- ADR: ADR-0140 (amendment A3) · Status: accepted

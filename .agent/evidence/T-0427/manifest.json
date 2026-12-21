@@ -154,6 +154,42 @@
       "provider": "claude",
       "timestamp": "2026-12-21T01:42:22.596Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-437",
+      "file": ".agent/evidence/T-0427/20261221-022422-SS-PLAT-437-bas-r6-carried-in-1440.png",
+      "test": "web/bas-r6-labels.spec.ts › SS-PLAT-437 November lists the decrease carried in from the lodged October BAS, with the reconciliation @ 1440 [T-0427]",
+      "commit": "28d25fdcde9b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T02:24:22.524Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-439",
+      "file": ".agent/evidence/T-0427/20261221-022428-SS-PLAT-439-bas-r6-reconciliation-1440.png",
+      "test": "web/bas-r6-labels.spec.ts › SS-PLAT-439 October shows the decrease left out and the reconciliation of GST collected to 1A @ 1440 [T-0427]",
+      "commit": "28d25fdcde9b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T02:24:28.833Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-437",
+      "file": ".agent/evidence/T-0427/20261221-022435-SS-PLAT-437-bas-r6-carried-in-390.png",
+      "test": "web/bas-r6-labels.spec.ts › SS-PLAT-437 November lists the decrease carried in from the lodged October BAS, with the reconciliation @ 390 [T-0427]",
+      "commit": "28d25fdcde9b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T02:24:35.111Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-439",
+      "file": ".agent/evidence/T-0427/20261221-022440-SS-PLAT-439-bas-r6-reconciliation-390.png",
+      "test": "web/bas-r6-labels.spec.ts › SS-PLAT-439 October shows the decrease left out and the reconciliation of GST collected to 1A @ 390 [T-0427]",
+      "commit": "28d25fdcde9b-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T02:24:40.584Z",
+      "result": "passed"
     }
   ]
 }
