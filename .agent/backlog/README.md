@@ -446,3 +446,4 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0456](T-0456.md) | R6 BAS labels under credit_note_bas = ato_adjustment and on the cash basis: prove the moved labels and the GST reconciliation | MVP | todo | T-0427 | UC-04, UC-11 | 0 |
 | [T-0457](T-0457.md) | BAS lodgement recorded late for an earlier period: warn when it changes which lodged BAS took a carried decrease | MVP | todo | T-0427 | UC-04, UC-11 | 0 |
 | [T-0460](T-0460.md) | BAS preparation lists decreases still waiting for an adjustment note from earlier periods; time-limit research | MVP | todo | T-0427 | UC-01 | 0 |
+| [T-0461](T-0461.md) | Outbox prepare and rendition hardening from the T-0438 security review (read-only prepare, guarded insertInvoiceRendition, pool acquire timeout) | MVP | todo | T-0438 | UC-01, UC-02 | 0 |

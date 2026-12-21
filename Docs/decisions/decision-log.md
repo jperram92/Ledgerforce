@@ -7734,3 +7734,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: Card AC-3 and RQ-0250 addendum A2 findings 4 and 5: the landing page of the sign-in round trip must offer the download as a same-origin user click and must open the invoice of the linked company.
 - Alternatives: a button that fetches the bytes and builds a blob URL (rejected: the browser's own download keeps `Content-Disposition` and needs no script); showing the link on drafts (rejected: drafts have no PDF, always 404).
 - ADR: none · Status: accepted
+
+### DL-1626 — T-0438 independent security review PASS; low findings carded as T-0461
+- Date: 2026-12-21 · By: claude · Task: T-0438 · Category: security
+- Decision: Record the independent security review of T-0438 (head afdd8721, `.agent/evidence/T-0438/security-review-1.md`): PASS, no critical/high/medium. Exactly-once holds under redelivery, concurrency and a crash between prepare and handle; `ctx.read` stays in the event's tenant; errors keep tenant isolation; the size cap still precedes Chromium; render fairness holds; pool 4 cannot deadlock. Card L-1 (exported `insertInvoiceRendition` stores without checks), L-2 (`prepare` read-only rule not enforced), L-3 (no pool acquire timeout) and I-1 (stale remittance account in a render) as T-0461. ADR-0136 amendment 5 is accepted with that card as its follow-up (DL-1605's "no control changed" is accurate in substance).
+- Why: DL-0691 requires an independent review for changes under a security ADR before main.
+- Alternatives: fix before merge (rejected: no medium or above; only caller is safe).
+- ADR: ADR-0136 amendment 5 · Status: accepted
