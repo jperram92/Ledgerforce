@@ -1,0 +1,14 @@
+T-0427 / RQ-0253 primary-source probe, 2026-12-21 (claude)
+
+Plain curl (no special headers beyond a generic browser User-Agent), HTTP status only:
+403 https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/adjusting-gst/adjustment-notes
+403 https://www.ato.gov.au/law/view/document?docid=GST/GSTR200029/NAT/ATO/00001
+403 https://www.ato.gov.au/law/view/document?DocID=GST/GSTR20132/NAT/ATO/00001
+
+WebFetch:
+403 https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/adjusting-gst/adjustment-notes
+403 https://www.ato.gov.au/api/public/content/0-1f178076-a97c-41d1-8f9a-2ad9412c6aa6
+403 https://www.ato.gov.au/law/view/pdf?DocID=GST%2FGSTR200029%2FNAT%2FATO%2F00001&filename=law%2Fview%2Fpdf%2Fpbr%2Fgstr2000-029c1.pdf&PiT=20091123000001
+
+No attempt was made to circumvent the CDN refusal. The ATO text in RQ-0253 is from web-search
+extracts restricted to the ato.gov.au domain.
