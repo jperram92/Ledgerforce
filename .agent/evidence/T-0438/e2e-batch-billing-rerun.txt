@@ -1,0 +1,11 @@
+
+Running 6 tests using 2 workers
+
+  ✓  2 [chromium] › tests/e2e/web/batch-billing.spec.ts:382:1 › T-0084: someone without ar.read cannot open a batch (3.8s)
+  ✓  3 [chromium] › tests/e2e/web/batch-billing.spec.ts:390:1 › T-0084: a period that ends before it starts is caught before anything is sent (2.1s)
+  ✓  4 [chromium] › tests/e2e/web/batch-billing.spec.ts:403:1 › T-0084: an approval the API refuses explains why and leaves the batch as it was (2.9s)
+  ✓  1 [chromium] › tests/e2e/web/batch-billing.spec.ts:282:3 › SS-UC02-08: Batch screens show preview and exception list @ 1440 [T-0084] (18.2s)
+  ✓  5 [chromium] › tests/e2e/web/batch-billing.spec.ts:282:3 › SS-UC02-08: Batch screens show preview and exception list @ 390 [T-0084] (14.8s)
+  ✓  6 [chromium] › tests/e2e/web/batch-billing.spec.ts:370:1 › T-0084: someone without ar.batch.run is told who can run a batch, and nothing is sent (1.6s)
+
+  6 passed (44.1s)
