@@ -153,7 +153,8 @@ if (!stripeClient) {
 }
 // Salesforce write-back (T-0067, T-0441, DL-1609): needs the KMS for the sealed Salesforce tokens.
 // With an https LF_PUBLIC_URL, posted invoices carry LF_PDF_Link__c (ADR-0143 item 4); unset or
-// http registers the handler without links; a value that is not an origin stops the worker.
+// http registers the handler without links; a value that is not an origin stops the worker when
+// the KMS is configured, and is only logged without it (T-0462, DL-1646).
 let salesforce: ReturnType<typeof salesforceWriteBackFromEnv>;
 try {
   salesforce = salesforceWriteBackFromEnv(process.env, { kms });

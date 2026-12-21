@@ -1,0 +1,16 @@
+
+Running 10 tests using 2 workers
+
+  ✓   1 [chromium] › tests/e2e/web/invoice-company-hint.spec.ts:163:3 › SS-PLAT-455: the invoice page names the hinted company when other pages show another @ 1440 [T-0462] (4.6s)
+  ✓   2 [chromium] › tests/e2e/web/invoice-company-hint.spec.ts:189:1 › SS-PLAT-455: no note without a hint, with the default company, or with a foreign company [T-0462] (6.7s)
+  ✓   3 [chromium] › tests/e2e/web/invoice-company-hint.spec.ts:163:3 › SS-PLAT-455: the invoice page names the hinted company when other pages show another @ 390 [T-0462] (3.1s)
+  ✓   4 [chromium] › tests/e2e/web/invoice-pdf.spec.ts:194:3 › SS-PLAT-431: a posted invoice downloads its PDF from the invoice page @ 1440 [T-0441] (4.7s)
+  ✓   5 [chromium] › tests/e2e/web/invoice-pdf.spec.ts:262:1 › SS-PLAT-429: after sign-in the invoice page opens the company named in its URL [T-0441] (3.7s)
+  ✓   7 [chromium] › tests/e2e/web/invoice-pdf.spec.ts:277:1 › SS-PLAT-429: a company_id that is not one of the user companies falls back to the first [T-0441] (2.4s)
+  ✓   6 [chromium] › tests/e2e/web/invoice-pdf.spec.ts:229:3 › SS-PLAT-429: the sign-in page from a signed-out PDF link says the person comes back @ 1440 [T-0441] (3.3s)
+  ✓   8 [chromium] › tests/e2e/web/invoice-pdf.spec.ts:287:1 › SS-PLAT-431: a draft offers no PDF download [T-0441] (2.4s)
+  ✓   9 [chromium] › tests/e2e/web/invoice-pdf.spec.ts:194:3 › SS-PLAT-431: a posted invoice downloads its PDF from the invoice page @ 390 [T-0441] (3.6s)
+  ✓  10 [chromium] › tests/e2e/web/invoice-pdf.spec.ts:229:3 › SS-PLAT-429: the sign-in page from a signed-out PDF link says the person comes back @ 390 [T-0441] (2.8s)
+
+  10 passed (24.2s)
+exit=0
