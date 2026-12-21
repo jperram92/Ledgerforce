@@ -1,0 +1,82 @@
+LedgerForce verify — 2026-12-21T09:21:40Z — task T-0447
+GATE 1 typecheck: PASS (pnpm typecheck)
+GATE 1 lint: PASS (pnpm lint)
+GATE 1 format: PASS (pnpm format:check)
+GATE 2a unit-tests: PASS (pnpm test + node --test scripts/agent/test)
+GATE 2b db-tests: FAIL (pnpm test:db)
+----- output (last 40 lines) -----
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:6840) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:6961) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:7917) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:9897) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:12394) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| packages/modules/ap/src/inbox-mailbox-guard.db.test.ts (2 tests | 2 skipped) 1802ms
+ ❯ |db| packages/modules/ap/src/aged.db.test.ts (3 tests | 3 skipped) 3836ms
+ ❯ |db| packages/modules/tax/src/credit-note-bas.db.test.ts (6 tests |node:events:497
+      throw er; // Unhandled 'error' event
+      ^
+
+Error: ENOSPC: no space left on device, write
+    at writeSync (node:fs:916:3)
+    at SyncWriteStream._write (node:internal/fs/sync_write_stream:27:5)
+    at writeOrBuffer (node:internal/streams/writable:572:12)
+    at _write (node:internal/streams/writable:501:10)
+    at Writable.write (node:internal/streams/writable:510:10)
+    at Console.value (node:internal/console/constructor:303:16)
+    at Console.log (node:internal/console/constructor:405:26)
+    at Logger.log (file:///home/user/Ledgerforce/.claude/worktrees/agent-ab259de40b8cd4441/node_modules/.pnpm/vitest@4.1.12_@opentelemetry+api@1.9.1_@types+node@22.20.5_@vitest+coverage-v8@4.1.12_j_fb65c21c8e71efd1e33d79ed77baf9a3/node_modules/vitest/dist/chunks/cli-api.B0Pz1_R7.js:1898:16)
+    at MinimalReporter.log (file:///home/user/Ledgerforce/.claude/worktrees/agent-ab259de40b8cd4441/node_modules/.pnpm/vitest@4.1.12_@opentelemetry+api@1.9.1_@types+node@22.20.5_@vitest+coverage-v8@4.1.12_j_fb65c21c8e71efd1e33d79ed77baf9a3/node_modules/vitest/dist/chunks/index.UpGiHP7g.js:2209:19)
+    at MinimalReporter.printTestModule (file:///home/user/Ledgerforce/.claude/worktrees/agent-ab259de40b8cd4441/node_modules/.pnpm/vitest@4.1.12_@opentelemetry+api@1.9.1_@types+node@22.20.5_@vitest+coverage-v8@4.1.12_j_fb65c21c8e71efd1e33d79ed77baf9a3/node_modules/vitest/dist/chunks/index.UpGiHP7g.js:2276:8)
+Emitted 'error' event on SyncWriteStream instance at:
+    at SyncWriteStream.onerror (node:internal/streams/readable:1028:14)
+    at SyncWriteStream.emit (node:events:531:35)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3)
+    at process.processTicksAndRejections (node:internal/process/task_queues:89:21) {
+  errno: -28,
+  syscall: 'write',
+  code: 'ENOSPC'
+}
+
+Node.js v22.23.5
+----------------------------------
+GATE 2c coverage: PASS (unit+db lines 94.36% vs main 93.65%)
+GATE 3 accounting-invariants: PASS (2 property test file(s) ran in gate 2a)
+GATE 4 golden-postings: PASS (2 golden test file(s) ran in gate 2a; Docs/accounting unchanged vs 48e3370)
+GATE 5 cross-tenant-rls: FAIL (1 cross-tenant RLS test file(s); gate 2b failed)
+GATE 6 migrations-forward: FAIL (gate 2b failed; 1 new/changed .sql file(s); no DROP/RENAME/TRUNCATE/DISABLE TRIGGER)
+GATE 7 security: PASS (secrets scan clean; pnpm audit --prod clean; SAST skipped locally (no semgrep — runs in CI))
+GATE 8 cross-review: NOT YET AVAILABLE (no review report by a provider other than the builder (claude) in .agent/evidence/T-0447/review-*.md)
+GATE 9 e2e-evidence: PASS (pnpm test:e2e; 3 scenario(s) with passed evidence)
+GATE 10 no-shortcuts: PASS (492 test file(s) scanned; diff vs 48e3370 clean)
+GATE 11 no-delete: PASS (vs merge-base 48e3370, staged + working tree)
+GATE 12 memory: PASS (T-0447: required steps ticked for status verifying, 1 linked RQ(s) resolved, HANDOVER present)
+
+=== SUMMARY ===
+ #   | gate                  | result
+ 1   | typecheck             | PASS (pnpm typecheck)
+ 1   | lint                  | PASS (pnpm lint)
+ 1   | format                | PASS (pnpm format:check)
+ 2a  | unit-tests            | PASS (pnpm test + node --test scripts/agent/test)
+ 2b  | db-tests              | FAIL (pnpm test:db)
+ 2c  | coverage              | PASS (unit+db lines 94.36% vs main 93.65%)
+ 3   | accounting-invariants | PASS (2 property test file(s) ran in gate 2a)
+ 4   | golden-postings       | PASS (2 golden test file(s) ran in gate 2a; Docs/accounting unchanged vs 48e3370)
+ 5   | cross-tenant-rls      | FAIL (1 cross-tenant RLS test file(s); gate 2b failed)
+ 6   | migrations-forward    | FAIL (gate 2b failed; 1 new/changed .sql file(s); no DROP/RENAME/TRUNCATE/DISABLE TRIGGER)
+ 7   | security              | PASS (secrets scan clean; pnpm audit --prod clean; SAST skipped locally (no semgrep — runs in CI))
+ 8   | cross-review          | PENDING (no review report by a provider other than the builder (claude) in .agent/evidence/T-0447/review-*.md)
+ 9   | e2e-evidence          | PASS (pnpm test:e2e; 3 scenario(s) with passed evidence)
+ 10  | no-shortcuts          | PASS (492 test file(s) scanned; diff vs 48e3370 clean)
+ 11  | no-delete             | PASS (vs merge-base 48e3370, staged + working tree)
+ 12  | memory                | PASS (T-0447: required steps ticked for status verifying, 1 linked RQ(s) resolved, HANDOVER present)
+PASS: 12   FAIL: 3   PENDING: 1
+!!! 1 gate(s) PENDING — not yet verifiable. PENDING is NOT a pass: a task cannot be 'done' on a gate that applies to it and is pending. !!!
+VERIFY: FAIL
+exit=1

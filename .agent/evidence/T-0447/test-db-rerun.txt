@@ -1,0 +1,4 @@
+# pnpm test:db re-run after verify-2 (LF_TEST_DB_MODE=local)
+ Test Files  262 passed (262)
+      Tests  2915 passed (2915)
+   Duration  676.46s (transform 39.99s, setup 0ms, import 463.74s, tests 1462.19s, environment 64ms)
