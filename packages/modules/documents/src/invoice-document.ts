@@ -60,6 +60,20 @@ export async function loadInvoiceDocument(
   invoiceId: string,
   opts: InvoiceDocumentOptions = {},
 ): Promise<InvoiceDocument> {
+  return (await loadInvoiceDocumentForRendition(trx, companyId, invoiceId, opts)).doc;
+}
+
+/**
+ * `loadInvoiceDocument` plus the id of the remittance account the document prints (null when it
+ * prints none), from the same read, so a stored rendition can check the account is still the
+ * designated, active one when it is stored (T-0461 AC-4, DL-1650). The id is never printed.
+ */
+export async function loadInvoiceDocumentForRendition(
+  trx: Transaction<Database>,
+  companyId: string,
+  invoiceId: string,
+  opts: InvoiceDocumentOptions = {},
+): Promise<{ doc: InvoiceDocument; remittanceBankAccountId: string | null }> {
   const h = (
     await sql<{
       status: string;
@@ -110,12 +124,15 @@ export async function loadInvoiceDocument(
         }
       : null;
   let bankTransfer: InvoiceRemittanceView | null = null;
+  let remittanceBankAccountId: string | null = null;
   if (opts.kms && settings.acceptedPaymentMethods?.includes('bank_transfer')) {
     const r = await remittanceDetailsOf(trx, opts.kms, companyId, { currency: h.currency });
-    if (r)
+    if (r) {
       bankTransfer = { accountName: r.accountName, bsb: r.bsb, accountNumber: r.accountNumber };
+      remittanceBankAccountId = r.bankAccountId;
+    }
   }
-  return {
+  const doc: InvoiceDocument = {
     supplier: { legalName: h.supplier, abn: h.supplier_abn },
     customer: { name: h.customer, abn: h.customer_abn },
     invoiceNo: h.invoice_no,
@@ -139,4 +156,5 @@ export async function loadInvoiceDocument(
     acceptedPaymentMethods: settings.acceptedPaymentMethods,
     bankTransfer,
   };
+  return { doc, remittanceBankAccountId };
 }

@@ -1,0 +1,3 @@
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |db| packages/modules/documents/src/invoice-rendition-guard.db.test.ts > SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] > SS-PLAT-457 an object renderInvoiceRendition did not return is refused permanently, even with real PDF bytes
+      Tests  1 failed | 5 passed (6)

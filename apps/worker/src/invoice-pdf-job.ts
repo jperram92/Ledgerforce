@@ -27,10 +27,11 @@ import {
   pdfRendererFromEnv,
   pdfRendererOptionsFromEnv,
   RenditionError,
-  renderCheckedPdf,
+  renderInvoiceRendition,
   storeInvoiceRendition,
   type InvoiceDocumentOptions,
   type PdfRenderPort,
+  type RenderedInvoice,
   type RenderLimits,
 } from '@ledgerforce/documents';
 import type { Database } from '@ledgerforce/db';
@@ -80,7 +81,7 @@ export const INVOICE_PDF_HANDLER = 'documents.invoice_pdf';
 /** What the PDF handler's `prepare` hands to its `handle` (T-0438). */
 type PreparedRendition =
   | { kind: 'stored'; renditionId: string }
-  | { kind: 'rendered'; fileName: string; content: Uint8Array; sha256: string };
+  | { kind: 'rendered'; rendered: RenderedInvoice };
 
 function isPreparedRendition(p: unknown): p is PreparedRendition {
   const k = (p as { kind?: unknown } | null | undefined)?.kind;
@@ -123,8 +124,7 @@ export function invoicePdfHandler(deps: {
       );
       if (source.kind === 'stored') return source;
       // Chromium runs here, with no transaction or pooled connection held (RQ-0252 F2).
-      const pdf = await renderCheckedPdf(deps.renderer, source.html);
-      return { kind: 'rendered', fileName: source.fileName, ...pdf };
+      return { kind: 'rendered', rendered: await renderInvoiceRendition(deps.renderer, source) };
     },
     async handle(trx, event, prepared): Promise<void> {
       const companyId = companyOf(event);
@@ -141,13 +141,13 @@ export function invoicePdfHandler(deps: {
       } else if (prepared.kind === 'stored') {
         renditionId = prepared.renditionId; // append-only row: the id stays valid
       } else {
-        ({ renditionId } = await insertInvoiceRendition(trx, {
-          companyId,
-          invoiceId: event.aggregateId,
-          fileName: prepared.fileName,
-          pdf: { content: prepared.content, sha256: prepared.sha256 },
-          sourceEventId: event.id,
-        }));
+        const { rendered } = prepared;
+        if (rendered.companyId !== companyId || rendered.invoiceId !== event.aggregateId) {
+          throw new RenditionError('NOT_FOUND', `event ${event.id}: render of another invoice`);
+        }
+        // Stores only a checked render, re-checks the invoice and the printed remittance account;
+        // a changed account is retryable and the retry renders again (T-0461, DL-1648, DL-1650).
+        ({ renditionId } = await insertInvoiceRendition(trx, rendered, { sourceEventId: event.id }));
       }
       const partyId = event.payload['partyId'];
       await deps.outbox.publish(trx, {
