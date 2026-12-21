@@ -13,7 +13,11 @@ import { writeFileSync } from 'node:fs';
 import { allowPrivateMailHostsFromEnv, mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
 import { createDb, databaseUrlFromEnv } from '@ledgerforce/db';
 import { reminderEmailHandler, SmtpSender, smtpConfigFromEnv } from '@ledgerforce/email';
-import { StripeClient, stripePayoutOwnerFromEnv } from '@ledgerforce/connector-stripe';
+import {
+  StripeClient,
+  stripePayoutNotPostedHandler,
+  stripePayoutOwnerFromEnv,
+} from '@ledgerforce/connector-stripe';
 import {
   enqueue,
   HandlerRegistry,
@@ -32,7 +36,10 @@ import { invoiceHandlersFromEnv } from './invoice-pdf-job.ts';
 import { startOutboxWorker } from './outbox-worker.ts';
 import { checkPgBossPins } from './pgboss-pins.ts';
 import { startSecurityNoticeWorker } from './security-notices.ts';
-import { startStripePayoutSweepWorker } from './stripe-payout-sweep.ts';
+import {
+  startStripePayoutSweepNoopWorker,
+  startStripePayoutSweepWorker,
+} from './stripe-payout-sweep.ts';
 import { startStripeRefundSweepWorker, stripeRefundHandlers } from './stripe-refund-sweep.ts';
 import { startSyncIssueWorker } from './sync-issue-worker.ts';
 
@@ -135,6 +142,9 @@ for (const handler of stripeRefundHandlers({
 })) {
   registry.register(handler);
 }
+// A payout the nightly sweep still cannot post on its final attempt is reported once; this
+// read-only handler turns the report into a Sync issue naming the payout (T-0448, review L3).
+registry.register(stripePayoutNotPostedHandler());
 if (!stripeClient) {
   console.warn(
     'LF_STRIPE_SECRET_KEY not set: approved Stripe refunds are not sent or swept nightly; their send retries and Stripe re-checks become Sync issues (STRIPE_NOT_CONFIGURED)',
@@ -191,12 +201,19 @@ if (stripeClient && payoutOwner) {
       owner: payoutOwner,
       posting: { outbox: ledgerOutbox(boss) },
       log: (line) => console.log(JSON.stringify(line)),
+      outbox: documentOutbox,
     },
   });
 } else {
   console.warn(
     'LF_STRIPE_SECRET_KEY or LF_STRIPE_PAYOUT_TENANT_ID / LF_STRIPE_PAYOUT_COMPANY_ID not set: Stripe payouts are not swept nightly',
   );
+  // The scheduler installs the nightly job on every deployment; consume it as a logged no-op
+  // so it never piles up (T-0448, review I2).
+  await startStripePayoutSweepNoopWorker({
+    boss,
+    log: (line) => console.log(JSON.stringify(line)),
+  });
 }
 // Dead-lettered deliveries become Sync issues (design §5.6 rule 2, T-0071).
 await startSyncIssueWorker({ boss, db });
