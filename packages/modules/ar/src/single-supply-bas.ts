@@ -52,14 +52,26 @@
  *   whatever its printed issue date and the as-at date: a note made after lodgement and dated back
  *   cannot clear a lodged period, and preparing it again gives the same answer. Without a
  *   lodgement, `heldOn` is `asAt` and T-0414's issue-date test applies.
+ * - R6 applied to the labels (T-0427, ADR-0140 A1, RQ-0253, DL-1616, DL-1617): the decreases in
+ *   `missingAdjustmentNotes` are left out of the period (`excludedLabels`: their entries' own label
+ *   contribution), and `carriedIn` lists each decrease left out of an earlier lodged period whose
+ *   note is held for this BAS and that no other lodged BAS after its own period took first (in
+ *   lodgement order; for a BAS not yet lodged, any lodged BAS). `reportedRaw` = `raw` (the ledger)
+ *   − excluded + carried in; `labels` and `moves` present it. `gstReconciliation` reconciles the
+ *   GST collected control movement to the reported 1A and lists the moved decreases. No journal
+ *   changes: the Approved goldens record each event on its date.
  *
  * Every query filters on the company and runs under RLS (tenant isolation).
  */
 import type { Database } from '@ledgerforce/db';
 import { Money } from '@ledgerforce/shared/money';
 import {
+  BAS_LABELS,
+  basLabels,
+  type BasLabel,
   basLodgementFor,
   BasPreparationError,
+  presentBas,
   computeTax,
   type BasLodgement,
   prepareBas,
@@ -68,7 +80,7 @@ import {
   type PreparedBas,
 } from '@ledgerforce/tax';
 import { Decimal } from 'decimal.js';
-import { sql, type Transaction } from 'kysely';
+import { sql, type RawBuilder, type Transaction } from 'kysely';
 import { companyToday } from './adjustment-notes.ts';
 import { singleSupplyContract } from './single-supply.ts';
 import { finalInvoiceOf } from './single-supply-final.ts';
@@ -237,6 +249,41 @@ export interface BasLodgementWarning extends MissingAdjustmentNotesTotal {
   readonly lodgedOn: string | null;
 }
 
+/** A decrease carried into this BAS from an earlier lodged period (ADR-0140 R6, T-0427). */
+export interface CarriedDecrease extends MissingAdjustmentNote {
+  /** The period whose BAS was lodged without the note. */
+  readonly sourceFrom: string;
+  readonly sourceTo: string;
+  readonly sourceLodgedOn: string;
+}
+
+/** One decrease moved by R6, as listed in the reconciliation. */
+export interface MovedDecrease extends MissingAdjustmentNote {
+  /** `excluded`: left out of this BAS; `carried_in`: brought in from an earlier lodged period. */
+  readonly direction: 'excluded' | 'carried_in';
+  readonly sourceFrom: string | null;
+  readonly sourceTo: string | null;
+}
+
+/**
+ * GST control account (GST collected) movement of the period reconciled to the reported 1A
+ * (T-0427 AC-4, RQ-0253 Finding 5). NUMERIC(19,4) text; signed as 1A (credit − debit).
+ */
+export interface GstReconciliation {
+  readonly gstControl: string;
+  /** GST of the decreases left out of this BAS (added back). */
+  readonly excludedTax: string;
+  /** GST of the decreases carried in (deducted). */
+  readonly carriedInTax: string;
+  /** gstControl + excludedTax − carriedInTax. */
+  readonly controlAfterMoves: string;
+  /** 1A as reported, before presentation (`reportedRaw`). */
+  readonly reported1A: string;
+  /** reported1A − controlAfterMoves: differences R6 does not explain (GST-ADJ coding, cash basis). */
+  readonly unexplained: string;
+  readonly moved: readonly MovedDecrease[];
+}
+
 export interface PrepareSingleSupplyBas extends PrepareBas {
   /**
    * YYYY-MM-DD preparation date: an adjustment note counts as held only when issued on or before
@@ -263,6 +310,19 @@ export interface SingleSupplyBasPreparation extends PreparedBas {
   readonly missingAdjustmentNotes: readonly MissingAdjustmentNote[];
   readonly missingAdjustmentNotesTotal: MissingAdjustmentNotesTotal;
   readonly lodgementWarnings: readonly BasLodgementWarning[];
+  /**
+   * R6 (T-0427): `raw` stays the code-driven query of the ledger; `reportedRaw` is raw − the
+   * excluded decreases' labels + the carried-in decreases' labels, and `labels`/`moves` present it.
+   */
+  readonly reportedRaw: Record<BasLabel, string>;
+  /** Label contribution of the excluded decreases (`missingAdjustmentNotes`) in this period. */
+  readonly excludedLabels: Record<BasLabel, string>;
+  /** Decreases carried into this BAS (first BAS lodged while the note is held). */
+  readonly carriedIn: readonly CarriedDecrease[];
+  readonly carriedInTotal: MissingAdjustmentNotesTotal;
+  /** Label contribution of the carried-in decreases, as in their own periods. */
+  readonly carriedInLabels: Record<BasLabel, string>;
+  readonly gstReconciliation: GstReconciliation;
 }
 
 const AS_AT_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -279,6 +339,131 @@ const dollars = (v: Decimal) =>
 
 const numeric = (v: string) => Money.of(v, 'AUD').toNumericString();
 
+/**
+ * The decreases of the four sources (ADR-0140 R5) as CTE `decreases`: source type and id, contract,
+ * document date, entry, and the positive net and GST of the decrease.
+ */
+const decreasesCte = (companyId: string) => sql`
+      WITH decreases AS (
+        SELECT 'single_supply_cancellation'::text AS source_type, x.contract_id AS source_id,
+               x.contract_id, x.cancel_date AS document_date, x.entry_id,
+               x.decrease_net AS net, x.decrease_tax AS tax
+          FROM app.single_supply_cancellation x
+         WHERE x.company_id = ${companyId}::uuid AND x.entry_id IS NOT NULL
+        UNION ALL
+        SELECT 'single_supply_refund', r.contract_id, r.contract_id, r.refund_date, r.entry_id,
+               r.net, r.tax
+          FROM app.single_supply_refund r
+         WHERE r.company_id = ${companyId}::uuid
+        UNION ALL
+        SELECT 'single_supply_final_invoice', z.contract_id, z.contract_id, z.invoice_date,
+               z.entry_id, -z.price_change_net, -z.price_change_tax
+          FROM app.single_supply_finalisation z
+         WHERE z.company_id = ${companyId}::uuid AND z.price_change_net < 0
+        UNION ALL
+        SELECT 'single_supply_variation', w.id, w.contract_id, w.variation_date, w.entry_id,
+               -w.change_net, -w.change_tax
+          FROM app.single_supply_variation w
+         WHERE w.company_id = ${companyId}::uuid AND w.entry_id IS NOT NULL AND w.change_net < 0)`;
+
+/**
+ * An adjustment note for decrease `d` is held on `day` (ADR-0140 R8, DL-1561): issued (printed date)
+ * on or before it and, for a lodged BAS, also recorded (`created_at` as a day in the company's
+ * report time zone) on or before it.
+ */
+const held = (companyId: string, day: RawBuilder<unknown>, lodged: boolean) => sql`
+  EXISTS (SELECT 1 FROM app.adjustment_note n
+           WHERE n.company_id = ${companyId}::uuid
+             AND n.source_type = d.source_type AND n.source_id = d.source_id
+             AND n.issue_date <= ${day}
+             ${lodged ? sql`AND (n.created_at AT TIME ZONE app.sod_report_timezone())::date <= ${day}` : sql``})`;
+
+interface DecreaseRow {
+  source_type: DecreaseSource;
+  source_id: string;
+  contract_id: string;
+  reference: string;
+  party_id: string;
+  document_date: string;
+  entry_id: string;
+  entry_date: string;
+  net: string;
+  tax: string;
+  /** Carried-in rows only (T-0427): the lodged period the decrease was left out of. */
+  source_from: string | null;
+  source_to: string | null;
+  source_lodged_on: string | null;
+}
+
+/** Columns of a decrease row over `decreases d`, contract `c` and entry `e`. */
+const DECREASE_COLUMNS = sql`
+  d.source_type, d.source_id::text AS source_id, d.contract_id::text AS contract_id, c.reference,
+  c.party_id::text AS party_id, to_char(d.document_date, 'YYYY-MM-DD') AS document_date,
+  d.entry_id::text AS entry_id, to_char(e.entry_date, 'YYYY-MM-DD') AS entry_date,
+  d.net::text AS net, d.tax::text AS tax`;
+
+/** The rows that are adjustments needing a note: a final-invoice price change only where GST was attributed (GP-045c). */
+async function adjustable(trx: Trx, companyId: string, rows: readonly DecreaseRow[]) {
+  const kept: DecreaseRow[] = [];
+  for (const r of rows) {
+    if (
+      r.source_type === 'single_supply_final_invoice' &&
+      (await finalInvoiceOf(trx, companyId, r.contract_id)).priceChange?.adjustmentNote == null
+    ) {
+      continue;
+    }
+    kept.push(r);
+  }
+  return kept;
+}
+
+const noteOf = (r: DecreaseRow): MissingAdjustmentNote => ({
+  sourceType: r.source_type,
+  sourceId: r.source_id,
+  contractId: r.contract_id,
+  reference: r.reference,
+  partyId: r.party_id,
+  documentDate: r.document_date,
+  entryId: r.entry_id,
+  entryDate: r.entry_date,
+  decreaseNet: numeric(r.net),
+  decreaseTax: numeric(r.tax),
+});
+
+const totalsOf = (ms: readonly MissingAdjustmentNote[]): MissingAdjustmentNotesTotal => {
+  const net = ms.reduce((t, m) => t.plus(m.decreaseNet), new Decimal(0));
+  const tax = ms.reduce((t, m) => t.plus(m.decreaseTax), new Decimal(0));
+  return {
+    decreaseNet: numeric(net.toString()),
+    decreaseTax: numeric(tax.toString()),
+    decreaseGross: numeric(net.plus(tax).toString()),
+  };
+};
+
+/** Sum of the label contributions of some entries, each group in its own period (DL-1617). */
+async function entryLabels(
+  trx: Trx,
+  companyId: string,
+  basis: GstBasis,
+  groups: readonly { from: string; to: string; entryIds: readonly string[] }[],
+): Promise<Record<BasLabel, string>> {
+  const sum = new Map<BasLabel, Decimal>(BAS_LABELS.map((l) => [l, new Decimal(0)]));
+  for (const g of groups) {
+    if (g.entryIds.length === 0) continue;
+    const got = await basLabels(trx, {
+      companyId,
+      basis,
+      from: g.from,
+      to: g.to,
+      entryIds: g.entryIds,
+    });
+    for (const l of BAS_LABELS) sum.set(l, (sum.get(l) ?? new Decimal(0)).plus(got[l]));
+  }
+  return Object.fromEntries(
+    BAS_LABELS.map((l) => [l, numeric((sum.get(l) ?? new Decimal(0)).toString())]),
+  ) as Record<BasLabel, string>;
+}
+
 export async function prepareSingleSupplyBas(
   trx: Trx,
   q: PrepareSingleSupplyBas,
@@ -291,10 +476,6 @@ export async function prepareSingleSupplyBas(
   const asAt = q.asAt ?? (await companyToday(trx));
   const lodgement = await basLodgementFor(trx, { companyId, from, to });
   const heldOn = lodgement?.lodgedOn ?? asAt;
-  // T-0419 (DL-1561): for a lodged period a note is held only if recorded by the lodgement day.
-  const recordedBy = lodgement
-    ? sql`AND (n.created_at AT TIME ZONE app.sod_report_timezone())::date <= ${heldOn}::date`
-    : sql``;
 
   const prepayments = (
     await sql<{
@@ -608,85 +789,120 @@ export async function prepareSingleSupplyBas(
   }
 
   const decreases = (
-    await sql<{
-      source_type: DecreaseSource;
-      source_id: string;
-      contract_id: string;
-      reference: string;
-      party_id: string;
-      document_date: string;
-      entry_id: string;
-      entry_date: string;
-      net: string;
-      tax: string;
-    }>`
-      WITH decreases AS (
-        SELECT 'single_supply_cancellation'::text AS source_type, x.contract_id AS source_id,
-               x.contract_id, x.cancel_date AS document_date, x.entry_id,
-               x.decrease_net AS net, x.decrease_tax AS tax
-          FROM app.single_supply_cancellation x
-         WHERE x.company_id = ${companyId}::uuid AND x.entry_id IS NOT NULL
-        UNION ALL
-        SELECT 'single_supply_refund', r.contract_id, r.contract_id, r.refund_date, r.entry_id,
-               r.net, r.tax
-          FROM app.single_supply_refund r
-         WHERE r.company_id = ${companyId}::uuid
-        UNION ALL
-        SELECT 'single_supply_final_invoice', z.contract_id, z.contract_id, z.invoice_date,
-               z.entry_id, -z.price_change_net, -z.price_change_tax
-          FROM app.single_supply_finalisation z
-         WHERE z.company_id = ${companyId}::uuid AND z.price_change_net < 0
-        UNION ALL
-        SELECT 'single_supply_variation', w.id, w.contract_id, w.variation_date, w.entry_id,
-               -w.change_net, -w.change_tax
-          FROM app.single_supply_variation w
-         WHERE w.company_id = ${companyId}::uuid AND w.entry_id IS NOT NULL AND w.change_net < 0)
-      SELECT d.source_type, d.source_id::text, d.contract_id::text, c.reference,
-             c.party_id::text, to_char(d.document_date, 'YYYY-MM-DD') AS document_date,
-             d.entry_id::text, to_char(e.entry_date, 'YYYY-MM-DD') AS entry_date,
-             d.net::text, d.tax::text
+    await sql<DecreaseRow>`
+      ${decreasesCte(companyId)}
+      SELECT ${DECREASE_COLUMNS}, NULL::text AS source_from, NULL::text AS source_to,
+             NULL::text AS source_lodged_on
         FROM decreases d
         JOIN app.single_supply_contract c ON c.company_id = ${companyId}::uuid AND c.id = d.contract_id
         JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
        WHERE e.entry_date BETWEEN ${from}::date AND ${to}::date
          AND d.tax > ${ADJUSTMENT_NOTE_REQUIRED_OVER}::numeric
-         AND NOT EXISTS (SELECT 1 FROM app.adjustment_note n
-                          WHERE n.company_id = ${companyId}::uuid
-                            AND n.source_type = d.source_type AND n.source_id = d.source_id
-                            AND n.issue_date <= ${heldOn}::date ${recordedBy})
+         AND NOT ${held(companyId, sql`${heldOn}::date`, lodgement !== null)}
        ORDER BY e.entry_date, d.document_date, c.reference, d.source_type, d.source_id`.execute(trx)
   ).rows;
-  const missingAdjustmentNotes: MissingAdjustmentNote[] = [];
-  for (const r of decreases) {
-    // A final-invoice price change is an adjustment only where GST was attributed (GP-045c).
-    if (
-      r.source_type === 'single_supply_final_invoice' &&
-      (await finalInvoiceOf(trx, companyId, r.contract_id)).priceChange?.adjustmentNote == null
-    ) {
-      continue;
-    }
-    missingAdjustmentNotes.push({
-      sourceType: r.source_type,
-      sourceId: r.source_id,
-      contractId: r.contract_id,
-      reference: r.reference,
-      partyId: r.party_id,
-      documentDate: r.document_date,
-      entryId: r.entry_id,
-      entryDate: r.entry_date,
-      decreaseNet: numeric(r.net),
-      decreaseTax: numeric(r.tax),
-    });
-  }
+  const missingAdjustmentNotes = (await adjustable(trx, companyId, decreases)).map(noteOf);
+  const missingAdjustmentNotesTotal = totalsOf(missingAdjustmentNotes);
 
-  const totalNet = missingAdjustmentNotes.reduce((t, m) => t.plus(m.decreaseNet), new Decimal(0));
-  const totalTax = missingAdjustmentNotes.reduce((t, m) => t.plus(m.decreaseTax), new Decimal(0));
-  const totalGross = totalNet.plus(totalTax);
-  const missingAdjustmentNotesTotal: MissingAdjustmentNotesTotal = {
-    decreaseNet: numeric(totalNet.toString()),
-    decreaseTax: numeric(totalTax.toString()),
-    decreaseGross: numeric(totalGross.toString()),
+  // T-0427 (ADR-0140 R6, RQ-0253, DL-1616): a decrease left out of the BAS of its own lodged period
+  // goes to the first BAS lodged while its note is held. For this BAS: the own period is lodged
+  // and ends before this one starts, the note was not held at the own lodgement, it is held for
+  // this BAS (R8), and no other lodged BAS after the own period held it first in lodgement order
+  // (for a BAS not lodged yet: any lodged BAS).
+  const carriedRows = (
+    await sql<DecreaseRow>`
+      ${decreasesCte(companyId)},
+      lodged AS (
+        SELECT period_from, period_to, lodged_on FROM app.bas_lodgement
+         WHERE company_id = ${companyId}::uuid)
+      SELECT ${DECREASE_COLUMNS},
+             to_char(own.period_from, 'YYYY-MM-DD') AS source_from,
+             to_char(own.period_to, 'YYYY-MM-DD') AS source_to,
+             to_char(own.lodged_on, 'YYYY-MM-DD') AS source_lodged_on
+        FROM decreases d
+        JOIN app.single_supply_contract c ON c.company_id = ${companyId}::uuid AND c.id = d.contract_id
+        JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
+        JOIN lodged own ON e.entry_date BETWEEN own.period_from AND own.period_to
+       WHERE own.period_to < ${from}::date
+         AND d.tax > ${ADJUSTMENT_NOTE_REQUIRED_OVER}::numeric
+         AND NOT ${held(companyId, sql`own.lodged_on`, true)}
+         AND ${held(companyId, sql`${heldOn}::date`, lodgement !== null)}
+         AND NOT EXISTS (
+               SELECT 1 FROM lodged l
+                WHERE l.period_from > own.period_to
+                  AND NOT (l.period_from = ${from}::date AND l.period_to = ${to}::date)
+                  AND ${lodgement ? sql`(l.lodged_on, l.period_from) < (${heldOn}::date, ${from}::date)` : sql`TRUE`}
+                  AND ${held(companyId, sql`l.lodged_on`, true)})
+       ORDER BY e.entry_date, d.document_date, c.reference, d.source_type, d.source_id`.execute(trx)
+  ).rows;
+  const carriedIn = (await adjustable(trx, companyId, carriedRows)).map((r): CarriedDecrease => ({
+    ...noteOf(r),
+    sourceFrom: r.source_from ?? '',
+    sourceTo: r.source_to ?? '',
+    sourceLodgedOn: r.source_lodged_on ?? '',
+  }));
+  const carriedInTotal = totalsOf(carriedIn);
+
+  // The moved amounts are each entry's own label contribution, on this period's basis (DL-1617).
+  const excludedLabels = await entryLabels(trx, companyId, bas.basis, [
+    { from, to, entryIds: missingAdjustmentNotes.map((m) => m.entryId) },
+  ]);
+  const byPeriod = new Map<string, { from: string; to: string; entryIds: string[] }>();
+  for (const m of carriedIn) {
+    const k = `${m.sourceFrom}..${m.sourceTo}`;
+    const g = byPeriod.get(k) ?? { from: m.sourceFrom, to: m.sourceTo, entryIds: [] };
+    g.entryIds.push(m.entryId);
+    byPeriod.set(k, g);
+  }
+  const carriedInLabels = await entryLabels(trx, companyId, bas.basis, [...byPeriod.values()]);
+  const reportedRaw = Object.fromEntries(
+    BAS_LABELS.map((l) => [
+      l,
+      numeric(new Decimal(bas.raw[l]).minus(excludedLabels[l]).plus(carriedInLabels[l]).toString()),
+    ]),
+  ) as Record<BasLabel, string>;
+  const { labels, moves } = presentBas(reportedRaw);
+
+  const gstControl = new Decimal(
+    (
+      await sql<{ movement: string | null }>`
+        SELECT sum(l.credit - l.debit)::text AS movement
+          FROM app.journal_line l
+          JOIN app.journal_entry e ON e.tenant_id = l.tenant_id AND e.id = l.entry_id
+         WHERE l.company_id = ${companyId}::uuid AND e.status <> 'draft'
+           AND e.entry_date BETWEEN ${from}::date AND ${to}::date
+           AND l.account_id IN (SELECT account_id FROM app.account_system_role
+                                 WHERE company_id = ${companyId}::uuid AND role = 'GST_COLLECTED')`.execute(
+        trx,
+      )
+    ).rows[0]?.movement ?? '0',
+  );
+  const controlAfterMoves = gstControl
+    .plus(missingAdjustmentNotesTotal.decreaseTax)
+    .minus(carriedInTotal.decreaseTax);
+  const gstReconciliation: GstReconciliation = {
+    gstControl: numeric(gstControl.toString()),
+    excludedTax: missingAdjustmentNotesTotal.decreaseTax,
+    carriedInTax: carriedInTotal.decreaseTax,
+    controlAfterMoves: numeric(controlAfterMoves.toString()),
+    reported1A: reportedRaw['1A'],
+    unexplained: numeric(new Decimal(reportedRaw['1A']).minus(controlAfterMoves).toString()),
+    moved: [
+      ...missingAdjustmentNotes.map((m): MovedDecrease => ({
+        ...m,
+        direction: 'excluded',
+        sourceFrom: null,
+        sourceTo: null,
+      })),
+      ...carriedIn.map(({ sourceLodgedOn: _lodged, ...m }): MovedDecrease => ({
+        ...m,
+        direction: 'carried_in',
+      })),
+    ],
   };
+  const totalTax = new Decimal(missingAdjustmentNotesTotal.decreaseTax);
+  const totalNet = new Decimal(missingAdjustmentNotesTotal.decreaseNet);
+  const totalGross = new Decimal(missingAdjustmentNotesTotal.decreaseGross);
   const n = missingAdjustmentNotes.length;
   const lodgementWarnings: BasLodgementWarning[] =
     n === 0
@@ -705,12 +921,13 @@ export async function prepareSingleSupplyBas(
                 ? `when this BAS was lodged on ${heldOn} (a note recorded after the lodgement does ` +
                   `not count, whatever its date)`
                 : `on ${heldOn}`) +
-              `, and the prepared figures include ` +
-              `${n === 1 ? 'it' : 'them'}: GST ${dollars(totalTax)}, net ${dollars(totalNet)}, ` +
+              `, and the prepared figures leave ${n === 1 ? 'it' : 'them'} out (ADR-0140 R6): ` +
+              `GST ${dollars(totalTax)}, net ${dollars(totalNet)}, ` +
               `GST-inclusive ${dollars(totalGross)}. A decrease with GST over $75 cannot be claimed until ` +
               `the note is held: the supplier must hold the note when it lodges the BAS (GST Act ` +
-              `s 29-20(3), GSTR 2013/2). Issue the notes before you lodge, or add these amounts back ` +
-              `and claim them in the first BAS you lodge while you hold the note.`,
+              `s 29-20(3), GSTR 2013/2). Issue the notes before you lodge, or ` +
+              `claim them in the first BAS you lodge while you hold the note: once this BAS is ` +
+              `recorded as lodged, the preparation of that BAS carries them in.`,
           },
         ];
 
@@ -730,5 +947,13 @@ export async function prepareSingleSupplyBas(
     missingAdjustmentNotes,
     missingAdjustmentNotesTotal,
     lodgementWarnings,
+    labels,
+    moves,
+    reportedRaw,
+    excludedLabels,
+    carriedIn,
+    carriedInTotal,
+    carriedInLabels,
+    gstReconciliation,
   };
 }

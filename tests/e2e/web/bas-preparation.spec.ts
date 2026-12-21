@@ -117,11 +117,23 @@ const PREPARED = {
   lodgement: null,
   missing_adjustment_notes: [DECREASE],
   missing_adjustment_notes_total: TOTALS,
+  // T-0427 (ADR-0140 R6): nothing carried in; the decrease is left out of the labels.
+  carried_in: [],
+  carried_in_total: { decrease_net: '0.0000', decrease_tax: '0.0000', decrease_gross: '0.0000' },
+  gst_reconciliation: {
+    gst_control: '800.0000',
+    excluded_tax: '100.0000',
+    carried_in_tax: '0.0000',
+    control_after_moves: '900.0000',
+    reported_1a: '900.0000',
+    unexplained: '0.0000',
+    moved: [{ direction: 'excluded', ...DECREASE, source_from: null, source_to: null }],
+  },
   lodgement_warnings: [
     {
       code: 'ADJUSTMENT_NOTES_NOT_HELD',
       message:
-        '1 decreasing adjustment with GST over $75.00 has no adjustment note held on 2026-11-15, and the prepared figures include it: GST $100.00, net $1000.00, GST-inclusive $1100.00. A decrease with GST over $75 cannot be claimed until the note is held: the supplier must hold the note when it lodges the BAS (GST Act s 29-20(3), GSTR 2013/2). Issue the notes before you lodge, or add these amounts back and claim them in the first BAS you lodge while you hold the note.',
+        '1 decreasing adjustment with GST over $75.00 has no adjustment note held on 2026-11-15, and the prepared figures leave it out (ADR-0140 R6): GST $100.00, net $1000.00, GST-inclusive $1100.00. A decrease with GST over $75 cannot be claimed until the note is held: the supplier must hold the note when it lodges the BAS (GST Act s 29-20(3), GSTR 2013/2). Issue the notes before you lodge, or claim them in the first BAS you lodge while you hold the note: once this BAS is recorded as lodged, the preparation of that BAS carries them in.',
       count: 1,
       as_at: '2026-11-15',
       lodged_on: null,
@@ -139,7 +151,7 @@ const LODGED = {
     {
       ...PREPARED.lodgement_warnings[0],
       message:
-        '1 decreasing adjustment with GST over $75.00 has no adjustment note held when this BAS was lodged on 2026-11-21 (a note recorded after the lodgement does not count, whatever its date), and the prepared figures include it: GST $100.00, net $1000.00, GST-inclusive $1100.00. A decrease with GST over $75 cannot be claimed until the note is held: the supplier must hold the note when it lodges the BAS (GST Act s 29-20(3), GSTR 2013/2). Issue the notes before you lodge, or add these amounts back and claim them in the first BAS you lodge while you hold the note.',
+        '1 decreasing adjustment with GST over $75.00 has no adjustment note held when this BAS was lodged on 2026-11-21 (a note recorded after the lodgement does not count, whatever its date), and the prepared figures leave it out (ADR-0140 R6): GST $100.00, net $1000.00, GST-inclusive $1100.00. A decrease with GST over $75 cannot be claimed until the note is held: the supplier must hold the note when it lodges the BAS (GST Act s 29-20(3), GSTR 2013/2). Issue the notes before you lodge, or claim them in the first BAS you lodge while you hold the note: once this BAS is recorded as lodged, the preparation of that BAS carries them in.',
       as_at: '2026-11-21',
       lodged_on: '2026-11-21',
     },

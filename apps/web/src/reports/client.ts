@@ -183,6 +183,33 @@ export interface BasPreparation {
   missing_adjustment_notes: MissingAdjustmentNote[];
   missing_adjustment_notes_total: DecreaseTotals;
   lodgement_warnings: BasLodgementWarning[];
+  /** T-0427 (ADR-0140 R6): decreases brought in from an earlier lodged period. */
+  carried_in: CarriedDecrease[];
+  carried_in_total: DecreaseTotals;
+  gst_reconciliation: GstReconciliation;
+}
+
+export interface CarriedDecrease extends MissingAdjustmentNote {
+  source_from: string;
+  source_to: string;
+  source_lodged_on: string;
+}
+
+export interface MovedDecrease extends MissingAdjustmentNote {
+  direction: 'excluded' | 'carried_in';
+  source_from: string | null;
+  source_to: string | null;
+}
+
+/** GST collected control movement reconciled to the reported 1A (T-0427 AC-4). */
+export interface GstReconciliation {
+  gst_control: string;
+  excluded_tax: string;
+  carried_in_tax: string;
+  control_after_moves: string;
+  reported_1a: string;
+  unexplained: string;
+  moved: MovedDecrease[];
 }
 
 export interface RecordLodgement {
