@@ -8,6 +8,13 @@
  * A concurrent second delivery waits on the first's uncommitted inbox row, then skips.
  * Handlers must do their work in `trx`; an effect outside the database (e.g. a Salesforce upsert)
  * must itself be keyed by the event id.
+ *
+ * Slow pure work (T-0438, RQ-0252, DL-1603): a handler may also have `prepare`, which `deliver` runs
+ * before the inbox transaction with no transaction or pooled connection held (it reads through
+ * `ctx.read`, a tenant transaction of its own). Its result is passed to `handle` in the inbox
+ * transaction, which still does the effect. A short check skips the whole handler when its inbox row
+ * already exists; a concurrent delivery may prepare twice, and the loser's inbox insert conflicts and
+ * skips, so `prepare` must have no effect.
  */
 import { withTenant, type Database } from '@ledgerforce/db';
 import { sql, type Kysely, type Transaction } from 'kysely';
@@ -29,11 +36,25 @@ export interface OutboxEvent {
   createdAt: Date;
 }
 
+/** What `prepare` may use: tenant-scoped reads, each in a transaction that ends before it returns. */
+export interface PrepareContext {
+  read<T>(fn: (trx: Transaction<Database>) => Promise<T>): Promise<T>;
+}
+
 export interface OutboxHandler {
   /** Stable name; the inbox key. Renaming a handler makes it see old events as new. */
   name: string;
   topics: readonly string[];
-  handle(trx: Transaction<Database>, event: OutboxEvent): Promise<void>;
+  /**
+   * The effect, in the inbox transaction. `prepared` is what `prepare` returned when the handler
+   * has one and `deliver` ran it; it is undefined when the handler is called directly.
+   */
+  handle(trx: Transaction<Database>, event: OutboxEvent, prepared?: unknown): Promise<void>;
+  /**
+   * Optional slow, effect-free work run before the inbox transaction with no connection held
+   * (T-0438, DL-1603). It may run more than once for one (event, handler).
+   */
+  prepare?(ctx: PrepareContext, event: OutboxEvent): Promise<unknown>;
 }
 
 export interface DeliveryResult {
@@ -116,6 +137,43 @@ async function loadEvent(trx: Transaction<Database>, eventId: string): Promise<O
   };
 }
 
+async function inboxRowExists(
+  trx: Transaction<Database>,
+  eventId: string,
+  handler: string,
+): Promise<boolean> {
+  const { rows } = await sql<{ one: number }>`
+    SELECT 1 AS one FROM app.outbox_inbox WHERE event_id = ${eventId} AND handler = ${handler}`.execute(
+    trx,
+  );
+  return rows.length > 0;
+}
+
+/** One handler, at most once: true if its effect committed now, false if it had already run. */
+async function deliverToHandler(
+  db: Kysely<Database>,
+  tenantId: string,
+  event: OutboxEvent,
+  handler: OutboxHandler,
+): Promise<boolean> {
+  let prepared: unknown;
+  if (handler.prepare) {
+    if (await withTenant(db, tenantId, (trx) => inboxRowExists(trx, event.id, handler.name))) {
+      return false;
+    }
+    // No transaction and no pooled connection are held here (RQ-0252 F2).
+    prepared = await handler.prepare({ read: (fn) => withTenant(db, tenantId, fn) }, event);
+  }
+  return withTenant(db, tenantId, async (trx) => {
+    const { rows } = await sql<{ handler: string }>`
+      INSERT INTO app.outbox_inbox (event_id, handler) VALUES (${event.id}, ${handler.name})
+      ON CONFLICT DO NOTHING RETURNING handler`.execute(trx);
+    if (rows.length === 0) return false;
+    await (handler.prepare ? handler.handle(trx, event, prepared) : handler.handle(trx, event));
+    return true;
+  });
+}
+
 export interface DeliverHooks {
   /** Called when a handler's transaction rolled back, before the error is rethrown. */
   onHandlerError?: (handler: string, error: unknown) => void;
@@ -135,14 +193,7 @@ export async function deliver(
   const event = await withTenant(db, tenantId, (trx) => loadEvent(trx, eventId));
   const result: DeliveryResult = { handled: [], skipped: [] };
   for (const handler of registry.forTopic(event.topic)) {
-    const ran = await withTenant(db, tenantId, async (trx) => {
-      const { rows } = await sql<{ handler: string }>`
-        INSERT INTO app.outbox_inbox (event_id, handler) VALUES (${eventId}, ${handler.name})
-        ON CONFLICT DO NOTHING RETURNING handler`.execute(trx);
-      if (rows.length === 0) return false;
-      await handler.handle(trx, event);
-      return true;
-    }).catch((error: unknown) => {
+    const ran = await deliverToHandler(db, tenantId, event, handler).catch((error: unknown) => {
       hooks.onHandlerError?.(handler.name, error);
       throw error;
     });

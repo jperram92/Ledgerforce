@@ -1954,3 +1954,20 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-439 — The GST control account is reconciled to 1A with the moved decreases
 - Phase: MVP · Layer: **db-integration + api-db + e2e-playwright** · Screenshot evidence: yes · Task(s): T-0427 (DL-1617)
 - **Given** the SS-PLAT-437 data · **When** October and November are prepared · **Then** October shows GST collected −150.01 + left out 75.01 = −75.00 = reported 1A (difference 0.00, the 75.01 decrease listed as left out), and November shows 0.00 − carried in 75.01 = −75.01 = reported 1A, the decrease listed as carried in from October.
+| SS-PLAT-425 | While Chromium renders an invoice PDF, its outbox delivery holds no pooled connection and no backend of the pool is in a transaction; afterwards the PDF, the `documents.invoice_pdf.stored` event and the inbox row are committed together (RQ-0252, DL-1603, ADR-0136 amendment 5) | UC-01, UC-02 | MVP | db-integration | no | apps/worker/src/invoice-render-outside-tx.db.test.ts | T-0438 | green (local; verify.sh and review pending) | [.agent/evidence/T-0438/manifest.json](../../.agent/evidence/T-0438/manifest.json) | pending (T-0438 branch) |
+
+### SS-PLAT-425 — The render holds no connection or transaction
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0438 (DL-1603)
+- **Given** a render request for a posted invoice and a renderer that blocks · **When** `deliver` runs the PDF handler and the render is blocked · **Then** the lf_app pool has no checked-out client and `pg_stat_activity` shows no pool backend with an open transaction; after release, one rendition, one stored event and one inbox row exist.
+
+| SS-PLAT-426 | Exactly-once with the split transaction: a redelivery skips before the invoice is loaded; two concurrent deliveries of one request render side by side but store one PDF and publish one stored event; a crash between render and store commits nothing and the next attempt stores once (RQ-0252 F3, DL-1603) | UC-01, UC-02 | MVP | db-integration | no | apps/worker/src/invoice-render-outside-tx.db.test.ts | T-0438 | green (local; verify.sh and review pending) | [.agent/evidence/T-0438/manifest.json](../../.agent/evidence/T-0438/manifest.json) | pending (T-0438 branch) |
+
+### SS-PLAT-426 — One PDF and one stored event per request with the split
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0438 (DL-1603)
+- **Given** a render request · **When** it is redelivered after it stored, delivered twice at once, or its store fails after the render · **Then** redelivery runs no load or render; the concurrent pair renders twice but yields one rendition, one stored event, one handled and one skipped; the failed attempt leaves no rendition, event or inbox row, and the retry stores exactly one of each.
+
+| SS-PLAT-427 | The worker's lf_app pool is back to the pre-T-0390 4 connections (`WORKER_DB_POOL_SIZE`) and still serves 4 simultaneous transactions while both render slots are rendering (RQ-0252 F5, DL-1604) | UC-01, UC-02 | MVP | db-integration | no | apps/worker/src/invoice-render-outside-tx.db.test.ts | T-0438 | green (local; verify.sh and review pending) | [.agent/evidence/T-0438/manifest.json](../../.agent/evidence/T-0438/manifest.json) | pending (T-0438 branch) |
+
+### SS-PLAT-427 — The worker pool is 4 and renders do not drain it
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0438 (DL-1604)
+- **Given** a pool of `WORKER_DB_POOL_SIZE` and two renders blocked in Chromium · **When** that many tenant transactions each wait until all of them hold a connection · **Then** all of them get one at once (with in-transaction renders only pool − 2 did), and the size is at most 4.

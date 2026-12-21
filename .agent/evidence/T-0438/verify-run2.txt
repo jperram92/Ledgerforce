@@ -1,0 +1,124 @@
+LedgerForce verify — 2026-12-21T09:24:38Z — task T-0438
+GATE 1 typecheck: PASS (pnpm typecheck)
+GATE 1 lint: PASS (pnpm lint)
+GATE 1 format: PASS (pnpm format:check)
+GATE 2a unit-tests: PASS (pnpm test + node --test scripts/agent/test)
+GATE 2b db-tests: FAIL (pnpm test:db)
+----- output (last 40 lines) -----
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/19]⎯
+
+ FAIL  |db| packages/modules/ar/src/credit-note-bas.db.test.ts [ packages/modules/ar/src/credit-note-bas.db.test.ts ]
+error: could not extend file "base/175218/2602": No space left on device
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ createTestDatabase packages/db/src/testing/test-db.ts:49:5
+     47|   await root.connect();
+     48|   try {
+     49|     await root.query(`CREATE DATABASE ${name}`);
+       |     ^
+     50|   } finally {
+     51|     await root.end();
+ ❯ createLedgerFixture packages/ledger/src/testing/journal-fixture.ts:77:28
+ ❯ packages/modules/ar/src/credit-note-bas.db.test.ts:192:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/19]⎯
+
+ FAIL  |db| packages/modules/documents/src/invoice-pdf.db.test.ts [ packages/modules/documents/src/invoice-pdf.db.test.ts ]
+error: could not extend file "base/175156/2665": No space left on device
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ migrate packages/db/src/migrate.ts:234:9
+    232|       await client.query('BEGIN');
+    233|       try {
+    234|         await client.query(f.sql);
+       |         ^
+    235|         await client.query(
+    236|           'INSERT INTO public.schema_migrations (version, name, checks…
+ ❯ createTestDatabase packages/db/src/testing/test-db.ts:61:7
+ ❯ createLedgerFixture packages/ledger/src/testing/journal-fixture.ts:77:28
+ ❯ packages/modules/documents/src/invoice-pdf.db.test.ts:39:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/19]⎯
+
+
+ Test Files  14 failed | 247 passed (261)
+      Tests  2784 passed | 110 skipped (2894)
+   Start at  09:33:42
+   Duration  956.77s (transform 51.73s, setup 0ms, import 773.82s, tests 1972.89s, environment 77ms)
+
+[vitest-pool]: Timeout terminating forks worker for test files /home/user/Ledgerforce/.claude/worktrees/builder-v-T-0438/packages/modules/ap/src/mailbox-destination.db.test.ts.
+----------------------------------
+GATE 2c coverage: PASS (unit+db lines 94.41% vs main 93.65%)
+GATE 3 accounting-invariants: PASS (2 property test file(s) ran in gate 2a)
+GATE 4 golden-postings: PASS (2 golden test file(s) ran in gate 2a; Docs/accounting unchanged vs 48e3370)
+GATE 5 cross-tenant-rls: FAIL (1 cross-tenant RLS test file(s); gate 2b failed)
+GATE 6 migrations-forward: FAIL (gate 2b failed; 0 new/changed .sql file(s); no DROP/RENAME/TRUNCATE/DISABLE TRIGGER)
+GATE 7 security: PASS (secrets scan clean; pnpm audit --prod clean; SAST skipped locally (no semgrep — runs in CI))
+GATE 8 cross-review: NOT YET AVAILABLE (no review report by a provider other than the builder (claude) in .agent/evidence/T-0438/review-*.md)
+----- output (last 40 lines) -----
+        pnpm exec playwright show-trace test-results/web-batch-billing-SS-UC02--02dde-exception-list-1440-T-0084--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/web/batch-billing.spec.ts:282:3 › SS-UC02-08: Batch screens show preview and exception list @ 390 [T-0084] 
+
+    Test timeout of 30000ms exceeded.
+
+    attachment #1: SS-UC02-08-batch-start-390 (image/png) ──────────────────────────────────────────
+    test-results/web-batch-billing-SS-UC02--2b8ad--exception-list-390-T-0084--chromium/attachments/SS-UC02-08-batch-start-390-17b8b870c988d39281fca271515de88c03cd4bca.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: SS-UC02-08-batch-preview-exceptions-390 (image/png) ─────────────────────────────
+    test-results/web-batch-billing-SS-UC02--2b8ad--exception-list-390-T-0084--chromium/attachments/SS-UC02-08-batch-preview-exceptions-390-696e7905ef4d051cd667bcfd4dbbf89d3542aeb4.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: SS-UC02-08-batch-approved-390 (image/png) ───────────────────────────────────────
+    test-results/web-batch-billing-SS-UC02--2b8ad--exception-list-390-T-0084--chromium/attachments/SS-UC02-08-batch-approved-390-7141f5e3760a97b50b04a9e01243261e14f813fe.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: SS-UC02-08-batch-posted-exceptions-390 (image/png) ──────────────────────────────
+    test-results/web-batch-billing-SS-UC02--2b8ad--exception-list-390-T-0084--chromium/attachments/SS-UC02-08-batch-posted-exceptions-390-0ed1a57bfab26fa458d8e01ada4652f582520ac9.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/web-batch-billing-SS-UC02--2b8ad--exception-list-390-T-0084--chromium/error-context.md
+
+    Error Context: test-results/web-batch-billing-SS-UC02--2b8ad--exception-list-390-T-0084--chromium/error-context.md
+
+    attachment #7: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-batch-billing-SS-UC02--2b8ad--exception-list-390-T-0084--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-batch-billing-SS-UC02--2b8ad--exception-list-390-T-0084--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › tests/e2e/web/batch-billing.spec.ts:282:3 › SS-UC02-08: Batch screens show preview and exception list @ 1440 [T-0084] 
+    [chromium] › tests/e2e/web/batch-billing.spec.ts:282:3 › SS-UC02-08: Batch screens show preview and exception list @ 390 [T-0084] 
+  353 passed (18.9m)
+----------------------------------
+GATE 9 e2e-evidence: FAIL (pnpm test:e2e failed; 3 scenario(s) with passed evidence)
+GATE 10 no-shortcuts: PASS (490 test file(s) scanned; diff vs 48e3370 clean)
+GATE 11 no-delete: PASS (vs merge-base 48e3370, staged + working tree)
+GATE 12 memory: PASS (T-0438: required steps ticked for status verifying, 2 linked RQ(s) resolved, HANDOVER present)
+
+=== SUMMARY ===
+ #   | gate                  | result
+ 1   | typecheck             | PASS (pnpm typecheck)
+ 1   | lint                  | PASS (pnpm lint)
+ 1   | format                | PASS (pnpm format:check)
+ 2a  | unit-tests            | PASS (pnpm test + node --test scripts/agent/test)
+ 2b  | db-tests              | FAIL (pnpm test:db)
+ 2c  | coverage              | PASS (unit+db lines 94.41% vs main 93.65%)
+ 3   | accounting-invariants | PASS (2 property test file(s) ran in gate 2a)
+ 4   | golden-postings       | PASS (2 golden test file(s) ran in gate 2a; Docs/accounting unchanged vs 48e3370)
+ 5   | cross-tenant-rls      | FAIL (1 cross-tenant RLS test file(s); gate 2b failed)
+ 6   | migrations-forward    | FAIL (gate 2b failed; 0 new/changed .sql file(s); no DROP/RENAME/TRUNCATE/DISABLE TRIGGER)
+ 7   | security              | PASS (secrets scan clean; pnpm audit --prod clean; SAST skipped locally (no semgrep — runs in CI))
+ 8   | cross-review          | PENDING (no review report by a provider other than the builder (claude) in .agent/evidence/T-0438/review-*.md)
+ 9   | e2e-evidence          | FAIL (pnpm test:e2e failed; 3 scenario(s) with passed evidence)
+ 10  | no-shortcuts          | PASS (490 test file(s) scanned; diff vs 48e3370 clean)
+ 11  | no-delete             | PASS (vs merge-base 48e3370, staged + working tree)
+ 12  | memory                | PASS (T-0438: required steps ticked for status verifying, 2 linked RQ(s) resolved, HANDOVER present)
+PASS: 11   FAIL: 4   PENDING: 1
+!!! 1 gate(s) PENDING — not yet verifiable. PENDING is NOT a pass: a task cannot be 'done' on a gate that applies to it and is pending. !!!
+VERIFY: FAIL
+verify=1

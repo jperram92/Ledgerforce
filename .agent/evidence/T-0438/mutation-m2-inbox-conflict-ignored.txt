@@ -1,0 +1,40 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/builder-v-T-0438
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42857
+(node:5772) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-render-outside-tx.db.test.ts (5 tests | 1 failed) 1363ms
+     × SS-PLAT-426 two concurrent deliveries of one request render side by side but store one PDF and publish one stored event 120ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-outside-tx.db.test.ts > SS-PLAT-426 exactly-once with the split transaction [T-0438] > SS-PLAT-426 two concurrent deliveries of one request render side by side but store one PDF and publish one stored event
+AssertionError: expected [ 1, 1 ] to deeply equal [ +0, 1 ]
+
+- Expected
++ Received
+
+  [
+-   0,
++   1,
+    1,
+  ]
+
+ ❯ apps/worker/src/invoice-render-outside-tx.db.test.ts:236:57
+    234|
+    235|     expect(sideBySide).toBe(true);
+    236|     expect(results.map((r) => r.handled.length).sort()).toEqual([0, 1]…
+       |                                                         ^
+    237|     expect(results.flatMap((r) => r.skipped)).toEqual([INVOICE_PDF_HAN…
+    238|     expect(await stored(x)).toEqual({ renditions: 1, storedEvents: 1, …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  01:32:49
+   Duration  2.99s (transform 524ms, setup 0ms, import 1.02s, tests 1.36s, environment 0ms)
+
+exit=1

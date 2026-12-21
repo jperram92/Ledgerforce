@@ -1,0 +1,114 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/builder-v-T-0438
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35019
+(node:5878) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-render-outside-tx.db.test.ts (5 tests | 4 failed) 6361ms
+     × SS-PLAT-425 while Chromium renders no pooled connection is checked out and no pool backend is in a transaction; the store then commits PDF, stored event and inbox row 112ms
+     × SS-PLAT-426 a redelivery skips without loading or rendering 100ms
+     × SS-PLAT-426 two concurrent deliveries of one request render side by side but store one PDF and publish one stored event 5085ms
+     × SS-PLAT-426 a crash between render and store commits nothing; the next attempt stores once 121ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-outside-tx.db.test.ts > SS-PLAT-425 the render holds no connection or transaction [T-0438] > SS-PLAT-425 while Chromium renders no pooled connection is checked out and no pool backend is in a transaction; the store then commits PDF, stored event and inbox row
+AssertionError: expected { handled: [], …(1) } to deeply equal { …(2) }
+
+- Expected
++ Received
+
+  {
+-   "handled": [
++   "handled": [],
++   "skipped": [
+      "documents.invoice_pdf",
+    ],
+-   "skipped": [],
+  }
+
+ ❯ apps/worker/src/invoice-render-outside-tx.db.test.ts:199:20
+    197|
+    198|     expect(during).toEqual({ checkedOut: 0, inTransaction: 0 });
+    199|     expect(result).toEqual({ handled: [INVOICE_PDF_HANDLER], skipped: …
+       |                    ^
+    200|     expect(await stored(x)).toEqual({ renditions: 1, storedEvents: 1, …
+    201|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-outside-tx.db.test.ts > SS-PLAT-426 exactly-once with the split transaction [T-0438] > SS-PLAT-426 a redelivery skips without loading or rendering
+AssertionError: expected { renditions: +0, …(2) } to deeply equal { Object (renditions, storedEvents, ...) }
+
+- Expected
++ Received
+
+  {
+    "inbox": 1,
+-   "renditions": 1,
+-   "storedEvents": 1,
++   "renditions": 0,
++   "storedEvents": 0,
+  }
+
+ ❯ apps/worker/src/invoice-render-outside-tx.db.test.ts:218:29
+    216|     // The inbox check skips before the invoice is loaded.
+    217|     expect({ renders: renderer.calls, prepares }).toEqual({ renders: 1…
+    218|     expect(await stored(x)).toEqual({ renditions: 1, storedEvents: 1, …
+       |                             ^
+    219|   }, 60_000);
+    220|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-outside-tx.db.test.ts > SS-PLAT-426 exactly-once with the split transaction [T-0438] > SS-PLAT-426 two concurrent deliveries of one request render side by side but store one PDF and publish one stored event
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ apps/worker/src/invoice-render-outside-tx.db.test.ts:235:24
+    233|     const results = await both;
+    234|
+    235|     expect(sideBySide).toBe(true);
+       |                        ^
+    236|     expect(results.map((r) => r.handled.length).sort()).toEqual([0, 1]…
+    237|     expect(results.flatMap((r) => r.skipped)).toEqual([INVOICE_PDF_HAN…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |db| apps/worker/src/invoice-render-outside-tx.db.test.ts > SS-PLAT-426 exactly-once with the split transaction [T-0438] > SS-PLAT-426 a crash between render and store commits nothing; the next attempt stores once
+AssertionError: expected { handled: [], …(1) } to match object { Object (message) }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "message": "worker killed between render and store",
++   "handled": [],
++   "skipped": [
++     "documents.invoice_pdf",
++   ],
+  }
+
+ ❯ apps/worker/src/invoice-render-outside-tx.db.test.ts:253:21
+    251|       onHandlerError: (handler) => errors.push(handler),
+    252|     }).catch((e: unknown) => e);
+    253|     expect(crashed).toMatchObject({ message: 'worker killed between re…
+       |                     ^
+    254|     expect(errors).toEqual([INVOICE_PDF_HANDLER]);
+    255|     expect(await stored(x)).toEqual({ renditions: 0, storedEvents: 0, …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 1 passed (5)
+   Start at  01:32:53
+   Duration  8.04s (transform 535ms, setup 0ms, import 1.05s, tests 6.36s, environment 0ms)
+
+exit=1
