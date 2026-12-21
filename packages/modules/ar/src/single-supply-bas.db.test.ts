@@ -17,7 +17,9 @@
 import { generateFiscalYear } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { BAS_LABELS, PRESENTED_BAS_LABELS, setTaxSettings } from '@ledgerforce/tax';
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { issueAdjustmentNote } from './adjustment-notes.ts';
 import { recordPrepayment } from './prepayments.ts';
 import { createSingleSupplyContract, recordSingleSupplyReceipt } from './single-supply.ts';
 import { prepareSingleSupplyBas } from './single-supply-bas.ts';
@@ -166,8 +168,28 @@ afterAll(async () => {
 
 describe('SS-PLAT-232: single-supply BAS preparation', () => {
   it('SS-PLAT-232 AC-7 GP-044a alone in December: raw G1 −11,000.00 / 1A −1,000.00, presented as a decreasing adjustment G18 11,000.00 / 1B 1,000.00, never a negative label [T-0218]', async () => {
+    // T-0427 (ADR-0140 R6, DL-1618): without an adjustment note held, the GST 1,000.00 decrease is
+    // left out of December's labels; the ledger (raw) still has it.
+    const unheld = await prepare('2026-12-01', '2026-12-31');
+    expect(unheld.raw).toEqual(full(BAS_LABELS, { G1: '-11000.0000', '1A': '-1000.0000' }));
+    expect(unheld.missingAdjustmentNotes.map((m) => m.sourceId)).toEqual([c.C1]);
+    expect(unheld.labels).toEqual(full(PRESENTED_BAS_LABELS, {}));
+    expect(unheld.moves).toEqual([]);
+    // With the note issued (held as at today), the presentation of T-0218 applies.
+    await f.inTenant(async (trx) => {
+      await sql`UPDATE app.company SET legal_name = 'Northwind Consulting Pty Ltd', abn = '51824753556'
+                 WHERE id = ${f.companyId}::uuid`.execute(trx);
+      await issueAdjustmentNote(trx, {
+        companyId: f.companyId,
+        sourceType: 'single_supply_cancellation',
+        sourceId: c.C1 ?? '',
+        issueDate: '2026-12-05',
+        issuedBy: owner,
+      });
+    });
     const p = await prepare('2026-12-01', '2026-12-31');
     expect(p.basis).toBe('accrual');
+    expect(p.missingAdjustmentNotes).toEqual([]);
     expect(p.raw).toEqual(full(BAS_LABELS, { G1: '-11000.0000', '1A': '-1000.0000' }));
     expect(p.labels).toEqual(full(PRESENTED_BAS_LABELS, { G18: '11000.0000', '1B': '1000.0000' }));
     expect(p.moves).toEqual([

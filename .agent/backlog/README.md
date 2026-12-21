@@ -18,8 +18,8 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | in_progress | 1 |
 | review | 166 |
 | todo | 43 |
-| verifying | 79 |
-| **total** | **300** |
+| verifying | 82 |
+| **total** | **303** |
 
 | Phase | Cards |
 |---|---:|
@@ -375,7 +375,7 @@ graph LR
 | [T-0424](T-0424.md) | Security contract tests: a failed temp-folder removal warns instead of failing the gate run | MVP | review | T-0370 | — | 0 |
 | [T-0406](T-0406.md) | Documents: email delivery and stored PDF of credit notes and adjustment notes (ar.credit_note.posted, ar.adjustment_note.issued) | MVP | todo | T-0293, T-0393 | UC-11 | 0 |
 | [T-0407](T-0407.md) | Tax research: read GST Act s 29-20(3), 29-75, 29-80 and GSTR 2013/2 from primary text; decide whether the supplier's decrease must wait for an issued note | MVP | review | T-0293 | UC-04, UC-11 | 0 |
-| [T-0427](T-0427.md) | Single-supply BAS preparation applies ADR-0140 R6: a decrease over $75 without a note held at lodgement leaves that BAS and goes to the first BAS lodged while held | MVP | todo | T-0419 | UC-04, UC-11 | 0 |
+| [T-0427](T-0427.md) | Single-supply BAS preparation applies ADR-0140 R6: a decrease over $75 without a note held at lodgement leaves that BAS and goes to the first BAS lodged while held | MVP | verifying | T-0419 | UC-04, UC-11 | 1 |
 | [T-0428](T-0428.md) | Tax research: read GST Act s 29-20(3), 29-75, 29-80, s 195-1 and the 2022 adjustment-note Determination in full once reachable; confirm RQ-0245 and RQ-0246 | MVP | todo | T-0407, T-0350 | UC-04, UC-11 | 0 |
 | [T-0434](T-0434.md) | BAS preparation screen shows every single-supply review list | MVP | todo | T-0420 | UC-04, UC-11 | 0 |
 | [T-0435](T-0435.md) | Decide whether the as-at preview of an unlodged BAS period counts a note only from the day it was recorded | MVP | todo | T-0419 | UC-04, UC-11 | 0 |
@@ -443,3 +443,8 @@ Existing T-0095 work saved as WIP at user request:
 - Not run: real Docker scanner tests, digest verification, full verifier, independent review. Original RED-before-implementation sequence is not established.
 - Next: reclaim T-0095, implement authorized workflow and prove seeded failures before full verification/review. Released to todo; no green checkpoint or completed acceptance criteria.
 - ADR-0043 was accepted in DL-0241; historical approval blockers below are superseded.
+| [T-0456](T-0456.md) | R6 BAS labels under credit_note_bas = ato_adjustment and on the cash basis: prove the moved labels and the GST reconciliation | MVP | todo | T-0427 | UC-04, UC-11 | 0 |
+| [T-0457](T-0457.md) | BAS lodgement recorded late for an earlier period: warn when it changes which lodged BAS took a carried decrease | MVP | todo | T-0427 | UC-04, UC-11 | 0 |
+| [T-0460](T-0460.md) | BAS preparation lists decreases still waiting for an adjustment note from earlier periods; time-limit research | MVP | todo | T-0427 | UC-01 | 0 |
+| [T-0461](T-0461.md) | Outbox prepare and rendition hardening from the T-0438 security review (read-only prepare, guarded insertInvoiceRendition, pool acquire timeout) | MVP | todo | T-0438 | UC-01, UC-02 | 0 |
+| [T-0462](T-0462.md) | Sign-in return path hardening from the T-0441 security review (planted lf_return_to cookie, dot segments, failed-callback cleanup, router search keys) | MVP | todo | T-0441 | UC-01, UC-02 | 0 |

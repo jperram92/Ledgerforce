@@ -10,6 +10,8 @@
  *   inserted; a concurrent insert of the same document loses quietly to the first (UNIQUE key).
  *   A missing or draft invoice is permanent, and so is an invoice over the size cap
  *   (`checkRenderSize`, TOO_LARGE before Chromium; T-0390, DL-1573).
+ * - Its halves `loadInvoiceRenditionSource` and `insertInvoiceRendition` let the outbox PDF handler
+ *   render between two transactions, holding no connection while Chromium runs (T-0438, DL-1603).
  * The row's metadata never contains the remittance account the PDF may print (ADR-0079 control 4).
  */
 import { createHash } from 'node:crypto';
@@ -158,17 +160,25 @@ export interface StoreInvoiceRenditionInput {
   limits?: RenderLimits;
 }
 
-export async function storeInvoiceRendition(
+/**
+ * What to render for an invoice, or its stored rendition (T-0438, RQ-0252): the first half of
+ * `storeInvoiceRendition`, in a tenant transaction. Missing, draft and oversized invoices are
+ * permanent `RenditionError`s, as there. Writes nothing.
+ */
+export type InvoiceRenditionSource =
+  { kind: 'stored'; renditionId: string } | { kind: 'source'; fileName: string; html: string };
+
+export async function loadInvoiceRenditionSource(
   trx: Trx,
-  input: StoreInvoiceRenditionInput,
-): Promise<{ stored: boolean; renditionId: string }> {
+  input: Pick<StoreInvoiceRenditionInput, 'companyId' | 'invoiceId' | 'kms' | 'limits'>,
+): Promise<InvoiceRenditionSource> {
   const existing = await findDocumentRendition(
     trx,
     input.companyId,
     CUSTOMER_INVOICE,
     input.invoiceId,
   );
-  if (existing) return { stored: false, renditionId: existing.id };
+  if (existing) return { kind: 'stored', renditionId: existing.id };
   let doc;
   try {
     doc = await loadInvoiceDocument(trx, input.companyId, input.invoiceId, {
@@ -180,18 +190,34 @@ export async function storeInvoiceRendition(
   }
   const html = renderInvoiceHtml(doc);
   checkRenderSize(doc.lines.length, html, input.limits);
-  const pdf = await renderCheckedPdf(input.renderer, html);
+  return { kind: 'source', fileName: `${doc.invoiceNo}.pdf`, html };
+}
+
+/**
+ * Stores a rendered, checked PDF once per invoice (the second half of `storeInvoiceRendition`): a
+ * concurrent insert of the same document loses quietly and returns the winner's id (T-0438).
+ */
+export async function insertInvoiceRendition(
+  trx: Trx,
+  input: {
+    companyId: string;
+    invoiceId: string;
+    fileName: string;
+    pdf: { content: Uint8Array; sha256: string };
+    sourceEventId: string | null;
+  },
+): Promise<{ stored: boolean; renditionId: string }> {
   const inserted = await trx
     .insertInto('app.document_rendition')
     .values({
       company_id: input.companyId,
       document_type: CUSTOMER_INVOICE,
       document_id: input.invoiceId,
-      file_name: `${doc.invoiceNo}.pdf`,
+      file_name: input.fileName,
       content_type: 'application/pdf',
-      size_bytes: pdf.content.length,
-      sha256: pdf.sha256,
-      content: Buffer.from(pdf.content),
+      size_bytes: input.pdf.content.length,
+      sha256: input.pdf.sha256,
+      content: Buffer.from(input.pdf.content),
       source_event_id: input.sourceEventId,
     })
     .onConflict((oc) =>
@@ -208,4 +234,21 @@ export async function storeInvoiceRendition(
   );
   if (!winner) throw new Error(`invoice ${input.invoiceId}: rendition conflict without a row`);
   return { stored: false, renditionId: winner.id };
+}
+
+/** Load, render and store in one transaction (callers outside the split outbox delivery). */
+export async function storeInvoiceRendition(
+  trx: Trx,
+  input: StoreInvoiceRenditionInput,
+): Promise<{ stored: boolean; renditionId: string }> {
+  const source = await loadInvoiceRenditionSource(trx, input);
+  if (source.kind === 'stored') return { stored: false, renditionId: source.renditionId };
+  const pdf = await renderCheckedPdf(input.renderer, source.html);
+  return insertInvoiceRendition(trx, {
+    companyId: input.companyId,
+    invoiceId: input.invoiceId,
+    fileName: source.fileName,
+    pdf,
+    sourceEventId: input.sourceEventId,
+  });
 }

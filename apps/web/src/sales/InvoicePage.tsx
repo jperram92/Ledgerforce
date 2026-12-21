@@ -126,16 +126,28 @@ function Approve({
   );
 }
 
-export function InvoicePage({ invoiceId }: { invoiceId: string }) {
+/**
+ * `companyIdHint` (T-0441, DL-1610): the company named in the page URL — the landing page of a
+ * signed-out Salesforce PDF link — used when it is one of the user's companies; otherwise the
+ * first company, as before.
+ */
+export function InvoicePage({
+  invoiceId,
+  companyIdHint,
+}: {
+  invoiceId: string;
+  companyIdHint?: string | undefined;
+}) {
   const access = useAccess();
-  const { sales } = useServices();
+  const { sales, env } = useServices();
   const canRead = access.can('ar.read');
   const company = useCompany();
-  const companyId = company.company?.id ?? '';
+  const named = company.data?.find((c) => c.id === companyIdHint);
+  const companyId = (named ?? company.company)?.id ?? '';
   const [wantJournal, setWantJournal] = useState(false);
   const [approved, setApproved] = useState<ApprovedInvoice | null>(null);
   const doc = useQuery({
-    queryKey: ['ar', 'invoice', invoiceId],
+    queryKey: ['ar', 'invoice', invoiceId, companyId],
     queryFn: () => sales.invoice(companyId, invoiceId),
     enabled: canRead && !!companyId,
   });
@@ -273,6 +285,21 @@ export function InvoicePage({ invoiceId }: { invoiceId: string }) {
           />
         )}
       </Region>
+      {inv.status !== 'draft' ? (
+        <Region heading="Documents">
+          {/* A same-origin link the user clicks: the browser's own download, allowed by the
+              Fetch Metadata policy (DL-1587); the landing page of the sign-in round trip (DL-1607). */}
+          <p className="admin-note">
+            <a
+              href={`${env.apiBase}/ar/invoices/${encodeURIComponent(inv.id)}/pdf?company_id=${encodeURIComponent(companyId)}`}
+              download
+            >
+              Download PDF
+            </a>{' '}
+            of the invoice as issued.
+          </p>
+        </Region>
+      ) : null}
       {inv.status === 'posted' && access.can('ar.credit_note.create') ? (
         <p className="admin-note">
           <Link to="/sales/credit-notes" search={{ invoice: inv.id }}>

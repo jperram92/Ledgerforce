@@ -6,7 +6,8 @@
  * - `GET /tax/bas/single-supply?company_id&from&to[&as_at]` (tax.read): `prepareSingleSupplyBas` —
  *   the presented labels, the recorded lodgement (or null), `held_on`, the decreases with GST over
  *   $75 whose adjustment note is not held, their totals and the ADJUSTMENT_NOTES_NOT_HELD lodgement
- *   warnings. INVALID_PERIOD 400; NO_TAX_SETTINGS, BASIS_CHANGED_IN_PERIOD and the other
+ *   warnings; since T-0427 (ADR-0140 R6) also `carried_in` (decreases brought in from an earlier
+ *   lodged period, with that period), `carried_in_total` and `gst_reconciliation`. INVALID_PERIOD 400; NO_TAX_SETTINGS, BASIS_CHANGED_IN_PERIOD and the other
  *   preparation refusals 422; another tenant's company 404.
  * - `POST /tax/bas/lodgements {company_id, from, to, lodged_on, reference?}` (tax.bas.prepare,
  *   Idempotency-Key, audited): `recordBasLodgement`. 201 when recorded; 200 with `replayed` for
@@ -79,6 +80,20 @@ const totalsView = (t: { decreaseNet: string; decreaseTax: string; decreaseGross
   decrease_gross: t.decreaseGross,
 });
 
+type Decrease = SingleSupplyBasPreparation['missingAdjustmentNotes'][number];
+const decreaseView = (m: Decrease) => ({
+  source_type: m.sourceType,
+  source_id: m.sourceId,
+  contract_id: m.contractId,
+  reference: m.reference,
+  party_id: m.partyId,
+  document_date: m.documentDate,
+  entry_id: m.entryId,
+  entry_date: m.entryDate,
+  decrease_net: m.decreaseNet,
+  decrease_tax: m.decreaseTax,
+});
+
 function preparationView(p: SingleSupplyBasPreparation) {
   return {
     company_id: p.companyId,
@@ -90,18 +105,7 @@ function preparationView(p: SingleSupplyBasPreparation) {
     held_on: p.heldOn,
     labels: p.labels,
     lodgement: p.lodgement ? lodgementView(p.lodgement) : null,
-    missing_adjustment_notes: p.missingAdjustmentNotes.map((m) => ({
-      source_type: m.sourceType,
-      source_id: m.sourceId,
-      contract_id: m.contractId,
-      reference: m.reference,
-      party_id: m.partyId,
-      document_date: m.documentDate,
-      entry_id: m.entryId,
-      entry_date: m.entryDate,
-      decrease_net: m.decreaseNet,
-      decrease_tax: m.decreaseTax,
-    })),
+    missing_adjustment_notes: p.missingAdjustmentNotes.map(decreaseView),
     missing_adjustment_notes_total: totalsView(p.missingAdjustmentNotesTotal),
     lodgement_warnings: p.lodgementWarnings.map((w) => ({
       code: w.code,
@@ -111,6 +115,28 @@ function preparationView(p: SingleSupplyBasPreparation) {
       lodged_on: w.lodgedOn,
       ...totalsView(w),
     })),
+    // T-0427 (ADR-0140 R6, DL-1616, DL-1617): decreases carried in and the GST reconciliation.
+    carried_in: p.carriedIn.map((m) => ({
+      ...decreaseView(m),
+      source_from: m.sourceFrom,
+      source_to: m.sourceTo,
+      source_lodged_on: m.sourceLodgedOn,
+    })),
+    carried_in_total: totalsView(p.carriedInTotal),
+    gst_reconciliation: {
+      gst_control: p.gstReconciliation.gstControl,
+      excluded_tax: p.gstReconciliation.excludedTax,
+      carried_in_tax: p.gstReconciliation.carriedInTax,
+      control_after_moves: p.gstReconciliation.controlAfterMoves,
+      reported_1a: p.gstReconciliation.reported1A,
+      unexplained: p.gstReconciliation.unexplained,
+      moved: p.gstReconciliation.moved.map((m) => ({
+        direction: m.direction,
+        ...decreaseView(m),
+        source_from: m.sourceFrom,
+        source_to: m.sourceTo,
+      })),
+    },
   };
 }
 

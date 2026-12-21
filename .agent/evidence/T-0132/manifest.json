@@ -235,6 +235,78 @@
       "provider": "unknown",
       "timestamp": "2026-11-14T03:02:22.252Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-UC01-13",
+      "file": ".agent/evidence/T-0132/20261221-014232-SS-UC01-13-invoice-ready-to-approve-1440.png",
+      "test": "web/invoice-approve.spec.ts › SS-UC01-13: an Approver approves and posts a draft invoice from its screen @ 1440 [T-0132]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:32.160Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC01-13",
+      "file": ".agent/evidence/T-0132/20261221-014233-SS-UC01-13-invoice-posted-1440.png",
+      "test": "web/invoice-approve.spec.ts › SS-UC01-13: an Approver approves and posts a draft invoice from its screen @ 1440 [T-0132]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:33.077Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC01-13",
+      "file": ".agent/evidence/T-0132/20261221-014236-SS-UC01-13-invoice-ready-to-approve-390.png",
+      "test": "web/invoice-approve.spec.ts › SS-UC01-13: an Approver approves and posts a draft invoice from its screen @ 390 [T-0132]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:36.299Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC01-13",
+      "file": ".agent/evidence/T-0132/20261221-014237-SS-UC01-13-invoice-posted-390.png",
+      "test": "web/invoice-approve.spec.ts › SS-UC01-13: an Approver approves and posts a draft invoice from its screen @ 390 [T-0132]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:37.329Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC01-13",
+      "file": ".agent/evidence/T-0132/20261221-014237-SS-UC01-13-invoice-creator-cannot-approve.png",
+      "test": "web/invoice-approve.spec.ts › SS-UC01-13: the draft's creator is told beforehand that someone else must approve it [T-0132]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:37.304Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC01-13",
+      "file": ".agent/evidence/T-0132/20261221-014240-SS-UC01-13-invoice-no-approve-permission.png",
+      "test": "web/invoice-approve.spec.ts › SS-UC01-13: without ar.invoice.approve there is no approve action, and the screen says who approves [T-0132]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:40.114Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC01-13",
+      "file": ".agent/evidence/T-0132/20261221-014240-SS-UC01-13-invoice-approve-refused.png",
+      "test": "web/invoice-approve.spec.ts › SS-UC01-13: refusals from the API are explained in plain words [T-0132]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:40.613Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC01-13",
+      "file": ".agent/evidence/T-0132/20261221-014243-SS-UC01-13-invoice-small-team-reason.png",
+      "test": "web/invoice-approve.spec.ts › SS-UC01-13: in small-team mode the only user approves their own draft with a recorded reason [T-0132]",
+      "commit": "00c8ef21769d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T01:42:43.948Z",
+      "result": "passed"
     }
   ]
 }

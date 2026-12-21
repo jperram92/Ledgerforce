@@ -7647,3 +7647,104 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 requires an independent security review to pass before main.
 - Alternatives: none — the review passed.
 - ADR: ADR-0142 amendment 1 · Status: accepted
+
+### DL-1616 — ADR-0140 R6 applied to the prepared labels: an unheld decrease leaves its period and goes to the first BAS lodged while the note is held
+- Date: 2026-12-21 · By: claude · Task: T-0427 · Category: accounting
+- Decision: `prepareSingleSupplyBas` leaves out of a period's labels every decrease in `missingAdjustmentNotes` (GST over $75.00, note not held per R8). It carries a decrease into period P when four things are true: the decrease's own period has a recorded lodgement and the note was not held then; P starts after the own period ends; the note is held for P (R8: recorded and issued by P's lodgement day, or issued by the as-at date for a P not yet lodged); and no other lodged BAS after the own period held the note earlier in lodgement order (lodgement day, then period start). For a P not yet lodged, any such lodged BAS counts as earlier. The decrease is listed in `carriedIn` with its source period and that period's lodgement day. Two unlodged previews can both show a decrease until one is lodged, and the first one lodged keeps it. $75.00 or less is never moved. No journal and no golden changes, as ADR-0140 A1 states.
+- Why: RQ-0253 Findings 1, 3, 4 (GSTR 2000/29 "first tax period for which you have an adjustment note when you lodge"; ATO adjustment-notes page "first activity statement you lodge after receiving the adjustment note"; GSTR 2000/37 "at a time when ... holds"). T-0427 AC-1..AC-3.
+- Alternatives: carry into the period in which the note is dated (rejected: S1–S3 test the time of lodgement, not the note's date); require the own period to be lodged before excluding (rejected: R8's as-at preview of DL-1526 already excludes in an unlodged period); a pending-note clearing account in the ledger (rejected: changes Approved goldens; ADR-0140 A1 makes R6 a presentation rule).
+- ADR: ADR-0140 (amendment A1 R6, A2 R8) · Status: accepted
+
+### DL-1617 — R6 moves each decrease entry's own label contribution; `raw` stays the ledger; GST control reconciliation; known limitation
+- Date: 2026-12-21 · By: claude · Task: T-0427 · Category: accounting
+- Decision: The amount moved is the label contribution of the decrease's journal entry, computed by `basLabels` restricted to that entry (new optional `entryIds` in `BasQuery`). It is taken in the excluded period, and for a carried decrease in its own period, on the period's basis. So under `net` the move is G1 and 1A, and under `ato_adjustment` it is 1B (GP-058). `raw` stays the code-driven query of the ledger. The new `reportedRaw` = raw − `excludedLabels` + `carriedInLabels`, and `labels`/`moves` present it with `presentBas`. `gstReconciliation` shows: the GST collected control movement of the period (credit − debit, non-draft entries); plus excluded GST; less carried-in GST; then the reported 1A (raw, before presentation); then any difference "not explained by the moved decreases", with every moved decrease listed. Limitation: recording a missing lodgement of an earlier period after the fact, with a lodgement day before a lodged period's own, can change which BAS took a decrease. This follows what was really lodged, and it is the preparer's correction.
+- Why: RQ-0253 Findings 2, 5, 6. Moving the entry's own labels keeps 1A − 1B moving by exactly the decrease's GST, whatever the setting, and it reuses the one query that built the labels. A separate `reportedRaw` keeps `raw` meaning what the tax module documents.
+- Alternatives: move net + GST into G1/1A always (rejected: wrong under `ato_adjustment`); put carried decreases at G18/1B directly (rejected: no source sets a special label; `presentBas` already does this when the period nets negative); redefine `raw` (rejected: it is the documented ledger query).
+- ADR: ADR-0140 (amendment A1) · Status: accepted
+
+### DL-1618 — SS-PLAT-232 AC-7 expectation under R6: December's GP-044a without a note is left out, and the T-0218 presentation is asserted once the note is issued
+- Date: 2026-12-21 · By: claude · Task: T-0427 · Category: accounting
+- Decision: The SS-PLAT-232 AC-7 test (T-0218) prepared December with a GP-044a cancellation of GST 1,000.00 and no adjustment note, and expected G18 11,000.00 / 1B 1,000.00. Under R6 that decrease cannot be claimed in December without the note. The test now asserts the R6 outcome first (raw unchanged, the decrease listed, labels nil). It then issues the note (company ABN recorded, as every note needs) and asserts the original raw, labels and moves unchanged. Nothing is skipped or loosened: every T-0218 assertion still runs.
+- Why: ADR-0140 A1 said T-0427 would change the labels of unheld decreases; the T-0218 test predates R5/R6. Keeping its presentation assertions behind an issued note preserves what it proves (no negative label).
+- Alternatives: leave the old expectation (impossible: it contradicts R6); delete the test (forbidden, directive 6).
+- ADR: ADR-0140 (amendment A1) · Status: accepted
+
+### DL-1619 — T-0427 follow-ups carded: T-0456 (ato_adjustment and cash basis) and T-0457 (late-recorded lodgement); AC-5 accounting review left to the review phase
+- Date: 2026-12-21 · By: claude · Task: T-0427 · Category: scope
+- Decision:
+  - T-0456: prove R6's moved labels and the GST reconciliation under `credit_note_bas = ato_adjustment` (move at 1B) and on the cash basis. T-0427 tests only accruals with `net`.
+  - T-0457: warn when a lodgement recorded late changes which lodged BAS took a carried decrease (the DL-1617 limitation).
+  - AC-5 (accounting review of the presentation) is not done by the builder. It goes with the independent cross-review, and the card stays `verifying`.
+- Why: both cases are outside T-0427's 300-line estimate, and both need their own fixtures. A builder cannot review its own accounting presentation.
+- Alternatives: assume `entryIds` covers both cases without tests (rejected: directive 3, no unverified claims); refuse backdated lodgements now (rejected: needs research of how a late record should behave).
+- ADR: ADR-0140 (amendment A3) · Status: accepted
+
+### DL-1625 — T-0427 accounting review: PASS with majors; release conditions carded (T-0457 widened, T-0456, T-0428, T-0460)
+- Date: 2026-12-21 · By: claude · Task: T-0427 · Category: accounting
+- Decision: Record the independent accounting review of T-0427 (head 26ef0ee0, `.agent/evidence/T-0427/accounting-review-1.md`): PASS with three majors, no blocker. Confirmed: the $75 per-decrease GST test, held at lodgement (R8), carry into the first BAS lodged while the note is held, a note issued before lodgement keeps the decrease in its own period, G1/1A moves under `net`, the reconciliation sums, the SS-PLAT-232 AC-7 change is a consequence of R6 and not a weakened test, and no journal or golden change. Release conditions carded: M1 (carry-forward recomputed from lodgement days rather than what was actually lodged) widens T-0457 with an immutable lodged snapshot; M2 (`ato_adjustment` and cash basis untested) adds a "verified for accruals with net only" notice and tests to T-0456, with the m3 test gaps; M3 (statute not read directly; first-by-lodgement vs first-by-period-date) goes to T-0428, which needs legislation.gov.au on the network allowlist; m2 (decreases still waiting for a note) is new card T-0460; m1 (G1/1A vs G18/1B under `net`) is consistent with the approved `net` policy (GP-029) and needs no change.
+- Why: AC-5 of T-0427; DL-0263 requires accounting decisions to be backed by research and review. The reviewer is the same provider as the builder, so this is additional evidence, not the cross-provider review (gate 8 stays pending).
+- Alternatives: hold T-0427 off main until M1/M2 are built (rejected: correct for the tested setup, no blocker, and the majors are release conditions recorded on cards; T-0457 and T-0456 must be done before a release); revert R6 (rejected: R6 is the law as researched).
+- ADR: ADR-0140 amendment A3 · Status: accepted
+
+### DL-1603 — The invoice PDF renders outside its delivery transaction through an optional `prepare` phase of outbox handlers (T-0438)
+- Date: 2026-12-21 · By: claude · Task: T-0438 · Category: architecture
+- Decision: `OutboxHandler` gains an optional `prepare(ctx, event)` and `handle` an optional third argument `prepared`. For a handler with `prepare`, `deliver` (1) checks the inbox row in a short tenant transaction and skips the handler if it exists, (2) runs `prepare` with no transaction or pooled connection held (reads go through `ctx.read`, a `withTenant` transaction of its own), (3) runs the usual inbox transaction (`INSERT ... ON CONFLICT DO NOTHING`, then `handle(trx, event, prepared)`). Handlers without `prepare` are delivered exactly as before; errors in either phase go through `onHandlerError`. `documents.invoice_pdf` uses it: `prepare` calls `loadInvoiceRenditionSource` (existing rendition, or HTML after the size cap) and `renderCheckedPdf`; `handle` calls `insertInvoiceRendition` (ON CONFLICT, winner's id) and publishes the stored event. `storeInvoiceRendition` is now those two halves in one transaction (unchanged behaviour for direct callers, and `handle` without a prepared value uses it).
+- Why: card AC-1/AC-2 and RQ-0249's residual risk: each render slot held a connection in an open transaction for up to 30 s. Exactly-once rests on the effect (rendition row + stored event) committing with the inbox row, not on rendering inside that transaction (RQ-0252 F1-F3). SS-PLAT-425 shows `{checkedOut 0, inTransaction 0}` during the render (was 1/1); mutations removing the pre-check, ignoring the inbox conflict, or committing the inbox row before the effect each turn SS-PLAT-426 red.
+- Alternatives: the handler opening its own transactions (rejected: handlers get only `trx`, and `deliver` would still hold the inbox transaction around it); a separate render job type with its own dedupe table (rejected: duplicates the inbox and Sync-issue machinery, as in DL-1572); `commitAndContinue` inside the handler (rejected: the connection stays checked out during the render).
+- ADR: ADR-0136 amendment 5 · Status: accepted
+
+### DL-1604 — The worker's lf_app pool returns to 4 connections (`WORKER_DB_POOL_SIZE`) (T-0438)
+- Date: 2026-12-21 · By: claude · Task: T-0438 · Category: architecture
+- Decision: `apps/worker/src/pool-size.ts` exports `WORKER_DB_POOL_SIZE = 4` (was an inline 6 in main.ts since T-0390); main.ts uses it.
+- Why: the only reason for 6 was two renders each holding a connection for up to the render timeout (main.ts comment, commit 1482f5b5). With DL-1603 a render slot holds a connection only for the inbox check, the load and the store; SS-PLAT-427 shows a pool of 4 still serves 4 simultaneous transactions while both render slots render (with in-transaction renders only 4 of 6 got one).
+- Alternatives: keep 6 (rejected: card AC-3 asks to return or justify, and nothing needs it now); a separate pool for renders (rejected: unnecessary once renders hold no connection).
+- ADR: ADR-0136 amendment 5 · Status: accepted
+
+### DL-1605 — ADR-0136 amendment 5 records that the in-transaction render trade-off is removed; T-0438 security review requested at cross-review (T-0438)
+- Date: 2026-12-21 · By: claude · Task: T-0438 · Category: security
+- Decision: Add ADR-0136 amendment 5 (render outside the delivery transaction, guarantees kept, pool 4, residual double render under a concurrent delivery). ADR-0136 is a security ADR, so the change goes to the independent reviewer with the cross-review of T-0438; no security control (size cap, PDF check, RLS, tenant transaction, fairness) is changed.
+- Why: amendment 3 named the in-transaction render as an accepted trade-off to be removed by T-0438; the ADR must say what now holds (AGENTS.md: ADRs and code change together). DL-0691 requires an independent review for security ADR changes.
+- Alternatives: a new ADR (rejected: same decision area, amended in place by appending as amendments 1-4 were).
+- ADR: ADR-0136 amendment 5 · Status: accepted (pending the independent review of T-0438)
+
+### DL-1607 — A signed-out click on the PDF link goes to sign-in and comes back to the same-origin invoice page, not to the PDF route (T-0441)
+- Date: 2026-12-21 · By: claude · Task: T-0441 · Category: security
+- Decision: `GET /ar/invoices/:id/pdf` answers a 401 of "no session" or "session expired" with `303 See Other` to `/sign-in?return_to=/sales/invoices/<id>?company_id=<company>` when the request is a top-level document navigation (`Sec-Fetch-Mode: navigate`, `Sec-Fetch-Dest: document`) and both ids are UUIDs; every other 401 (fetch, bearer token, no Fetch Metadata, step-up) keeps the JSON body. The return path is built by the API from the validated ids, never copied from the request. After sign-in the browser lands on the web invoice page, whose "Download PDF" link the user clicks (a same-origin navigation), so an IdP that returns by a script-submitted form (no `Sec-Fetch-User`, chain `cross-site`) never meets the DL-1587 refusal. The Fetch Metadata policy and the pdfUrl origin rule are unchanged (T-0449 owns them).
+- Why: RQ-0250 addendum A2 findings 1 and 4; T-0391 review I-4 (no open redirect) and T-0442 review F-4 (land on a same-origin page first). The redirect is the same for every id and precedes any lookup, so it is no oracle.
+- Alternatives: return straight to the PDF route (rejected: F-4, a cross-site chain without user activation gets the 404); auto-start the download on the landing page by script (rejected: surprising, and it is T-0449's interstitial question for the signed-in case); a redirect for any request with `Accept: text/html` (rejected: browsers without Fetch Metadata are the documented residual; fewer heuristics).
+- ADR: ADR-0143 amendment 2 · Status: accepted (security, delegated under DL-0691; independent security review of T-0441 pending)
+
+### DL-1608 — The login return path travels in an `lf_return_to` cookie and is checked as a same-origin relative path at the sign-in page, the login route and the callback (T-0441)
+- Date: 2026-12-21 · By: claude · Task: T-0441 · Category: security
+- Decision: `GET /t/:slug/auth/login?return_to=` accepts the value only if it matches the step-up rule `RETURN_TO` (one leading `/`, no second `/` or `\`, no scheme, no space, control character or `#`, ≤ 512 characters), now in `apps/api/src/auth/return-to.ts`; otherwise 400 `invalid_request` and no IdP request. A valid value is set as the cookie `lf_return_to` (URI-encoded, HttpOnly, SameSite=Lax, Path=/auth, 10-minute pre-auth lifetime, Secure as the session cookie); a login without it clears any old one. `/auth/callback` reads it for a login, re-checks it (invalid → `/`), redirects 303 there and always clears it; a step-up keeps its stored `return_to`. The web sign-in page keeps `return_to` from its URL only when it passes the same rule and passes it to the login URL.
+- Why: RQ-0250 addendum A2 findings 2 and 3: the 0019 CHECK allows `return_to` only on step-up rows and T-0441 has no migration; OWASP and Django check local return URLs exactly like this; a forged cookie can only name another same-origin path because the callback re-validates.
+- Alternatives: a migration relaxing `auth_request_step_up_shape` (rejected: no migration reserved, and the value needs no database); keeping it in the web app's sessionStorage (rejected: the callback cannot validate it and it is lost across tabs); signing the cookie (rejected: the value grants nothing and is re-validated).
+- ADR: ADR-0143 amendment 2 · Status: accepted (security, delegated under DL-0691; independent security review of T-0441 pending)
+
+### DL-1609 — The worker registers the Salesforce write-back handler when the KMS is configured; LF_PUBLIC_URL becomes the PDF link base only as an https origin (T-0441)
+- Date: 2026-12-21 · By: claude · Task: T-0441 · Category: architecture
+- Decision: `salesforceWriteBackFromEnv(env, { kms })` (the worker now declares `@ledgerforce/connector-salesforce` under `dependencies`, a workspace package, no new third-party dependency) in `apps/worker/src/salesforce-writeback.ts` returns the handler (production `fetchHttpPost` / `fetchHttpRequest`) and the messages to log; `main.ts` registers it. Without the KMS there is no handler (Salesforce tokens are sealed) and a warning. `LF_PUBLIC_URL` (trailing slashes removed, as the API does) that is an https origin becomes `publicUrl`; unset or `http:` registers the handler without links and logs why; anything that is not an http(s) origin stops the worker at start. Compose passes `LF_PUBLIC_URL` to the worker.
+- Why: RQ-0250 addendum A2 finding 6; T-0067 left the registration for when the worker has its runtime config; the handler itself refuses a non-https link base (DL-1579), and local installs run on `http://ledgerforce.localhost:8080`.
+- Alternatives: stop the worker on an `http:` URL (rejected: breaks every local install that sets a KMS); register without the KMS (rejected: every delivery would fail on sealed tokens and dead-letter).
+- ADR: none (ADR-0143 decision item 4 already covers the link) · Status: accepted
+
+### DL-1610 — "Download PDF" on the web invoice page; the page honours `company_id` from its URL (T-0441)
+- Date: 2026-12-21 · By: claude · Task: T-0441 · Category: ui
+- Decision: A posted (non-draft) invoice's page shows a "Download PDF" link to `/ar/invoices/<id>/pdf?company_id=<company>` with the `download` attribute, in a "Documents" region, for users who can read invoices; drafts show none. The invoice route accepts an optional `company_id` search value and the page uses that company when it is one of the user's companies, otherwise the first company as before.
+- Why: Card AC-3 and RQ-0250 addendum A2 findings 4 and 5: the landing page of the sign-in round trip must offer the download as a same-origin user click and must open the invoice of the linked company.
+- Alternatives: a button that fetches the bytes and builds a blob URL (rejected: the browser's own download keeps `Content-Disposition` and needs no script); showing the link on drafts (rejected: drafts have no PDF, always 404).
+- ADR: none · Status: accepted
+
+### DL-1626 — T-0438 independent security review PASS; low findings carded as T-0461
+- Date: 2026-12-21 · By: claude · Task: T-0438 · Category: security
+- Decision: Record the independent security review of T-0438 (head afdd8721, `.agent/evidence/T-0438/security-review-1.md`): PASS, no critical/high/medium. Exactly-once holds under redelivery, concurrency and a crash between prepare and handle; `ctx.read` stays in the event's tenant; errors keep tenant isolation; the size cap still precedes Chromium; render fairness holds; pool 4 cannot deadlock. Card L-1 (exported `insertInvoiceRendition` stores without checks), L-2 (`prepare` read-only rule not enforced), L-3 (no pool acquire timeout) and I-1 (stale remittance account in a render) as T-0461. ADR-0136 amendment 5 is accepted with that card as its follow-up (DL-1605's "no control changed" is accurate in substance).
+- Why: DL-0691 requires an independent review for changes under a security ADR before main.
+- Alternatives: fix before merge (rejected: no medium or above; only caller is safe).
+- ADR: ADR-0136 amendment 5 · Status: accepted
+
+### DL-1627 — T-0441 independent security review PASS; ADR-0143 amendment 2 accepted; findings carded as T-0462
+- Date: 2026-12-21 · By: claude · Task: T-0441 · Category: security
+- Decision: Record the independent security review of T-0441 (head 16bc0172, `.agent/evidence/T-0441/security-review-1.md`): PASS, no critical/high/medium. The 303 is not an open redirect, is built only from validated UUIDs, does not reveal existence and leaves the 401 contract unchanged; `return_to` rejects the dangerous forms; write-back registration leaks no token. Accept ADR-0143 amendment 2 with its follow-up card T-0462: L-1 (a sibling subdomain can plant `lf_return_to`; the callback re-check limits it to a same-origin page), L-2 (`/..//x` and `/.//x` accepted, same-origin today), I-1 (failed callback leaves cookies), I-2 (TanStack keeps raw search keys dropped by `validateSearch`, plus the pre-existing `__proto__` crash), I-3, I-4, I-5 (wording).
+- Why: DL-0691 requires an independent review before a security ADR amendment is accepted; nothing blocks.
+- Alternatives: fix before merge (rejected: no medium or above; residuals are same-origin).
+- ADR: ADR-0143 amendment 2 · Status: accepted

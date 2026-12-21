@@ -1,0 +1,15 @@
+  ✘  1 [chromium] › tests/e2e/web/invoice-pdf.spec.ts:243:1 › SS-PLAT-429: after sign-in the invoice page opens the company named in its URL [T-0441] (7.7s)
+  ✘  2 [chromium] › tests/e2e/web/invoice-pdf.spec.ts:179:3 › SS-PLAT-431: a posted invoice downloads its PDF from the invoice page @ 1440 [T-0441] (7.9s)
+  ✓  3 [chromium] › tests/e2e/web/invoice-pdf.spec.ts:258:1 › SS-PLAT-429: a company_id that is not one of the user companies falls back to the first [T-0441] (2.9s)
+  ✓  4 [chromium] › tests/e2e/web/invoice-pdf.spec.ts:210:3 › SS-PLAT-429: the sign-in page from a signed-out PDF link says the person comes back @ 1440 [T-0441] (4.0s)
+  ✓  5 [chromium] › tests/e2e/web/invoice-pdf.spec.ts:268:1 › SS-PLAT-431: a draft offers no PDF download [T-0441] (2.0s)
+  ✘  6 [chromium] › tests/e2e/web/invoice-pdf.spec.ts:179:3 › SS-PLAT-431: a posted invoice downloads its PDF from the invoice page @ 390 [T-0441] (6.9s)
+  ✓  7 [chromium] › tests/e2e/web/invoice-pdf.spec.ts:210:3 › SS-PLAT-429: the sign-in page from a signed-out PDF link says the person comes back @ 390 [T-0441] (2.7s)
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Error: element(s) not found
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Error: element(s) not found
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Error: element(s) not found
+  3 failed
+  4 passed (25.5s)

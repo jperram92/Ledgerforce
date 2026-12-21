@@ -4,7 +4,9 @@
  * with GST over $75 whose adjustment note is not held, the day held is tested on (the lodgement
  * day once recorded, T-0419), and the GST / net / GST-inclusive totals to add back or defer — with
  * a link to the listed decreases. Each decrease opens its customer's ledger lines on its entry date
- * (P1). The lodgement is shown once recorded and can be recorded here (tax.bas.prepare). Every
+ * (P1). Since T-0427 (ADR-0140 R6, DL-1616, DL-1617) the labels leave those decreases out; the
+ * screen lists the decreases carried in from an earlier lodged period, with that period, and
+ * reconciles the GST collected control account to 1A with every moved decrease. The lodgement is shown once recorded and can be recorded here (tax.bas.prepare). Every
  * figure is the API's decimal string; nothing is added up in the browser.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,7 +15,12 @@ import { Money } from '@ledgerforce/ui';
 import { useId, useState, type FormEvent } from 'react';
 import { PageHead, useAccess } from '../admin/common.tsx';
 import { useServices } from '../env.tsx';
-import type { BasLodgementWarning, BasPreparation, MissingAdjustmentNote } from './client.ts';
+import type {
+  BasLodgementWarning,
+  BasPreparation,
+  GstReconciliation,
+  MissingAdjustmentNote,
+} from './client.ts';
 import { queryState, ReportFilters, ReportScope, useReportGate } from './common.tsx';
 import { basPeriod, dayWords, localToday, reportMessage, type RangeSearch } from './logic.ts';
 
@@ -62,7 +69,7 @@ function Warning({ w }: { w: BasLodgementWarning }) {
       </p>
       <dl className="bas-totals">
         <div>
-          <dt>GST to add back or defer</dt>
+          <dt>GST left out of this BAS</dt>
           <dd>
             <Money value={w.decrease_tax} />
           </dd>
@@ -85,6 +92,73 @@ function Warning({ w }: { w: BasLodgementWarning }) {
           See the {String(w.count)} decrease{w.count === 1 ? '' : 's'}
         </a>
       </p>
+    </section>
+  );
+}
+
+const ledgerLink = (m: MissingAdjustmentNote) => (
+  <Link
+    to="/reports/gl-detail"
+    search={{ from: m.entry_date, to: m.entry_date, party_id: m.party_id }}
+  >
+    {m.reference}
+  </Link>
+);
+
+function Reconciliation({ r }: { r: GstReconciliation }) {
+  const id = useId();
+  const rows: readonly (readonly [string, string])[] = [
+    ['GST collected in the ledger for this period', r.gst_control],
+    ['Add: GST of decreases left out of this BAS', r.excluded_tax],
+    ['Less: GST of decreases carried in', r.carried_in_tax],
+    ['GST collected after the moved decreases', r.control_after_moves],
+    ['1A as reported, before presentation', r.reported_1a],
+    ['Difference not explained by the moved decreases', r.unexplained],
+  ];
+  return (
+    <section className="admin-block" aria-labelledby={id}>
+      <h2 id={id}>GST reconciliation</h2>
+      <p className="admin-note">
+        Decreases with GST over $75 are reported in the first BAS lodged while their adjustment note
+        is held, so the GST collected account and 1A can differ by those decreases.
+      </p>
+      <table className="admin-table report-aged bas-recon" aria-label="GST reconciliation">
+        <thead>
+          <tr>
+            <th scope="col">Line</th>
+            <th scope="col" className="num">
+              Amount
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([name, value]) => (
+            <tr key={name}>
+              <th scope="row" data-label="Line">
+                {name}
+              </th>
+              <td data-label="Amount" className="num">
+                <Money value={value} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {r.moved.length > 0 ? (
+        <ul className="bas-moved">
+          {r.moved.map((m) => (
+            <li key={`${m.direction}:${m.source_type}:${m.source_id}`}>
+              {m.direction === 'excluded' ? 'Left out: ' : 'Carried in: '}
+              {ledgerLink(m)}, {SOURCE_WORDS[m.source_type].toLowerCase()} of{' '}
+              {dayWords(m.entry_date)}
+              {m.source_from && m.source_to
+                ? `, from the BAS for ${dayWords(m.source_from)} to ${dayWords(m.source_to)}`
+                : ''}
+              , GST <Money value={m.decrease_tax} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }
@@ -170,6 +244,7 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
   const bas = q.data;
   const labelsId = useId();
   const notesHeadingId = useId();
+  const carriedHeadingId = useId();
 
   let body = gate.blocked;
   if (!body) {
@@ -249,9 +324,62 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   </tbody>
                 </table>
               </div>
+              {bas.carried_in.length > 0 ? (
+                <div className="admin-block">
+                  <h2 id={carriedHeadingId}>Decreases carried in</h2>
+                  <p className="admin-note">
+                    Left out of an earlier lodged BAS because the adjustment note was not held then;
+                    the note is held for this BAS. Included in the labels above.
+                  </p>
+                  <table
+                    className="admin-table report-aged bas-carried"
+                    aria-label="Decreases carried in"
+                  >
+                    <thead>
+                      <tr>
+                        <th scope="col">Contract</th>
+                        <th scope="col">Decrease</th>
+                        <th scope="col">From the BAS for</th>
+                        <th scope="col">Entry date</th>
+                        <th scope="col" className="num">
+                          Net
+                        </th>
+                        <th scope="col" className="num">
+                          GST
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {bas.carried_in.map((m) => (
+                        <tr key={`${m.source_type}:${m.source_id}`}>
+                          <th scope="row" data-label="Contract">
+                            {ledgerLink(m)}
+                          </th>
+                          <td data-label="Decrease">{SOURCE_WORDS[m.source_type]}</td>
+                          <td data-label="From the BAS for">
+                            {dayWords(m.source_from)} to {dayWords(m.source_to)}, lodged{' '}
+                            {dayWords(m.source_lodged_on)}
+                          </td>
+                          <td data-label="Entry date">{dayWords(m.entry_date)}</td>
+                          <td data-label="Net" className="num">
+                            <Money value={m.decrease_net} />
+                          </td>
+                          <td data-label="GST" className="num">
+                            <Money value={m.decrease_tax} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
               {bas.missing_adjustment_notes.length > 0 ? (
                 <div className="admin-block" id={NOTES_ID}>
                   <h2 id={notesHeadingId}>Decreases without an adjustment note held</h2>
+                  <p className="admin-note">
+                    Left out of the labels above (ADR-0140 R6). Each goes to the first BAS lodged
+                    while its note is held.
+                  </p>
                   <table
                     className="admin-table report-aged bas-notes"
                     aria-label="Decreases without an adjustment note held"
@@ -274,16 +402,7 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                       {bas.missing_adjustment_notes.map((m) => (
                         <tr key={`${m.source_type}:${m.source_id}`}>
                           <th scope="row" data-label="Contract">
-                            <Link
-                              to="/reports/gl-detail"
-                              search={{
-                                from: m.entry_date,
-                                to: m.entry_date,
-                                party_id: m.party_id,
-                              }}
-                            >
-                              {m.reference}
-                            </Link>
+                            {ledgerLink(m)}
                           </th>
                           <td data-label="Decrease">{SOURCE_WORDS[m.source_type]}</td>
                           <td data-label="Document date">{dayWords(m.document_date)}</td>
@@ -300,6 +419,7 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   </table>
                 </div>
               ) : null}
+              <Reconciliation r={bas.gst_reconciliation} />
             </>
           ) : null)}
       </>

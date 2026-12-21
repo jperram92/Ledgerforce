@@ -14,7 +14,17 @@ const NOTICE: Record<SignInReason, string> = {
   expired: 'Sign in to continue. If you were signed in, your session has ended.',
 };
 
-export function SignInPage({ reason }: { reason?: SignInReason | undefined }) {
+/**
+ * `returnTo` (T-0441): a same-origin path checked by the route (sameOriginReturnPath), e.g. the
+ * invoice page a signed-out Salesforce PDF link was sent to; the login URL carries it.
+ */
+export function SignInPage({
+  reason,
+  returnTo,
+}: {
+  reason?: SignInReason | undefined;
+  returnTo?: string | undefined;
+}) {
   const { api, env } = useServices();
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +43,7 @@ export function SignInPage({ reason }: { reason?: SignInReason | undefined }) {
       return;
     }
     setError(null);
-    env.goExternal(api.loginUrl(checked.slug));
+    env.goExternal(api.loginUrl(checked.slug, returnTo));
   }
 
   return (
@@ -46,6 +56,10 @@ export function SignInPage({ reason }: { reason?: SignInReason | undefined }) {
         {reason ? (
           <p className="notice" role="status">
             {NOTICE[reason]}
+          </p>
+        ) : returnTo !== undefined ? (
+          <p className="notice" role="status">
+            Sign in to continue. You will come back to the page you opened.
           </p>
         ) : null}
         <p>You sign in on your organisation's own sign-in page. Tell us which one.</p>

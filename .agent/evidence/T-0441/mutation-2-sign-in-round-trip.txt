@@ -1,0 +1,55 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/builder-w-t0441
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34837
+stderr | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts
+oidc-provider WARNING: a quick start development-only in-memory adapter is used, you MUST change it in order to not lose all stateful provider data upon restart and to be able to share these between processes
+oidc-provider WARNING: quick start development-only signing keys are used, you are expected to provide your own in the configuration "jwks" property
+
+ ❯ |api-db| apps/api/src/ar/invoice-pdf-sign-in.db.test.ts (6 tests | 2 failed) 1459ms
+     × SS-PLAT-429 fetches, API clients and requests without Fetch Metadata keep the 401 JSON 15ms
+     × SS-PLAT-430 the callback re-checks the stored return path: a forged one goes to / 73ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-sign-in.db.test.ts > SS-PLAT-429 a signed-out PDF link goes to sign-in and back to the invoice page [T-0441] > SS-PLAT-429 fetches, API clients and requests without Fetch Metadata keep the 401 JSON
+AssertionError: {}: expected 303 to be 401 // Object.is equality
+
+- Expected
++ Received
+
+- 401
++ 303
+
+ ❯ apps/api/src/ar/invoice-pdf-sign-in.db.test.ts:246:49
+    244|     ]) {
+    245|       const r = await get(path, headers);
+    246|       expect(r.status, JSON.stringify(headers)).toBe(401);
+       |                                                 ^
+    247|       expect(r.headers.get('location')).toBeNull();
+    248|       expect(r.headers.get('content-type')).toMatch(/^application\/jso…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-sign-in.db.test.ts > SS-PLAT-430 the return path is only a same-origin relative path (I-4) [T-0441] > SS-PLAT-430 the callback re-checks the stored return path: a forged one goes to /
+AssertionError: //evil.example: expected '//evil.example' to be '/' // Object.is equality
+
+Expected: "/"
+Received: "//evil.example"
+
+ ❯ apps/api/src/ar/invoice-pdf-sign-in.db.test.ts:359:50
+    357|       });
+    358|       expect(cb.status, forged).toBe(303);
+    359|       expect(cb.headers.get('location'), forged).toBe('/');
+       |                                                  ^
+    360|       expect(cookieValue(cb, 'lf_return_to'), forged).toBe('');
+    361|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 4 passed (6)
+   Start at  01:35:23
+   Duration  6.83s (transform 3.17s, setup 0ms, import 4.54s, tests 1.46s, environment 0ms)
+

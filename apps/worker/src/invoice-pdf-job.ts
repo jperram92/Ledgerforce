@@ -6,9 +6,10 @@
  *  1. `documents.invoice_pdf_request` on `ar.invoice.posted` (outbox.deliver): publishes
  *     `documents.invoice_pdf.requested`, which the outbox delivers through its render queue
  *     (outbox.render, grouped by tenant; the worker consumes it two at a time, one per tenant).
- *  2. `documents.invoice_pdf` on the request (outbox.render): checks the size cap (TOO_LARGE is
- *     permanent), renders, stores the PDF once per invoice (storeInvoiceRendition) and publishes
- *     `documents.invoice_pdf.stored` in the same transaction.
+ *  2. `documents.invoice_pdf` on the request (outbox.render): loads the invoice and checks the size
+ *     cap (TOO_LARGE is permanent) in one tenant transaction, renders with no transaction or
+ *     connection held (the outbox's `prepare` phase; T-0438, RQ-0252, DL-1603), then stores the PDF
+ *     once per invoice and publishes `documents.invoice_pdf.stored` in the inbox transaction.
  *  3. `email.invoice_posted` on the stored event (outbox.deliver): attaches the stored PDF.
  *
  * No image ships Chromium (T-0392, DL-1474, ADR-0136 amendment 1): steps 1-2 are registered only with
@@ -21,9 +22,12 @@ import type { PdfRenderer } from '@ledgerforce/documents';
 import {
   INVOICE_PDF_REQUESTED,
   INVOICE_PDF_STORED,
+  insertInvoiceRendition,
+  loadInvoiceRenditionSource,
   pdfRendererFromEnv,
   pdfRendererOptionsFromEnv,
   RenditionError,
+  renderCheckedPdf,
   storeInvoiceRendition,
   type InvoiceDocumentOptions,
   type PdfRenderPort,
@@ -31,7 +35,7 @@ import {
 } from '@ledgerforce/documents';
 import type { Database } from '@ledgerforce/db';
 import { storedInvoiceEmailHandler, type EmailSender } from '@ledgerforce/email';
-import type { OutboxHandler } from '@ledgerforce/outbox';
+import type { OutboxEvent, OutboxHandler } from '@ledgerforce/outbox';
 import type { Transaction } from 'kysely';
 
 /** Publishes an outbox event in the handler's transaction (main.ts wires `enqueue`). */
@@ -73,7 +77,22 @@ export function invoicePdfRequestHandler(deps: { outbox: InvoiceEventOutbox }): 
 
 export const INVOICE_PDF_HANDLER = 'documents.invoice_pdf';
 
-/** Step 2 (outbox.render): render once, store, and announce the stored PDF. */
+/** What the PDF handler's `prepare` hands to its `handle` (T-0438). */
+type PreparedRendition =
+  | { kind: 'stored'; renditionId: string }
+  | { kind: 'rendered'; fileName: string; content: Uint8Array; sha256: string };
+
+function isPreparedRendition(p: unknown): p is PreparedRendition {
+  const k = (p as { kind?: unknown } | null | undefined)?.kind;
+  return k === 'stored' || k === 'rendered';
+}
+
+/**
+ * Step 2 (outbox.render): render once, store, and announce the stored PDF. `prepare` loads the
+ * invoice in its own tenant transaction and renders with none open; `handle` stores the PDF and
+ * publishes the stored event with the inbox row (T-0438, DL-1603). Called directly without a
+ * prepared value, `handle` loads, renders and stores in its transaction (storeInvoiceRendition).
+ */
 export function invoicePdfHandler(deps: {
   renderer: PdfRenderPort;
   outbox: InvoiceEventOutbox;
@@ -82,24 +101,57 @@ export function invoicePdfHandler(deps: {
   /** Size cap before Chromium; default INVOICE_RENDER_LIMITS (T-0390, DL-1573). */
   limits?: RenderLimits;
 }): OutboxHandler {
+  const companyOf = (event: OutboxEvent): string => {
+    if (!event.companyId) {
+      throw new RenditionError('NOT_FOUND', `event ${event.id} names no company`);
+    }
+    return event.companyId;
+  };
+  const limits = deps.limits ? { limits: deps.limits } : {};
   return {
     name: INVOICE_PDF_HANDLER,
     topics: [INVOICE_PDF_REQUESTED],
-    async handle(trx, event): Promise<void> {
-      if (!event.companyId) {
-        throw new RenditionError('NOT_FOUND', `event ${event.id} names no company`);
+    async prepare(ctx, event): Promise<PreparedRendition> {
+      const companyId = companyOf(event);
+      const source = await ctx.read((trx) =>
+        loadInvoiceRenditionSource(trx, {
+          companyId,
+          invoiceId: event.aggregateId,
+          kms: deps.kms ?? null,
+          ...limits,
+        }),
+      );
+      if (source.kind === 'stored') return source;
+      // Chromium runs here, with no transaction or pooled connection held (RQ-0252 F2).
+      const pdf = await renderCheckedPdf(deps.renderer, source.html);
+      return { kind: 'rendered', fileName: source.fileName, ...pdf };
+    },
+    async handle(trx, event, prepared): Promise<void> {
+      const companyId = companyOf(event);
+      let renditionId: string;
+      if (!isPreparedRendition(prepared)) {
+        ({ renditionId } = await storeInvoiceRendition(trx, {
+          companyId,
+          invoiceId: event.aggregateId,
+          renderer: deps.renderer,
+          sourceEventId: event.id,
+          kms: deps.kms ?? null,
+          ...limits,
+        }));
+      } else if (prepared.kind === 'stored') {
+        renditionId = prepared.renditionId; // append-only row: the id stays valid
+      } else {
+        ({ renditionId } = await insertInvoiceRendition(trx, {
+          companyId,
+          invoiceId: event.aggregateId,
+          fileName: prepared.fileName,
+          pdf: { content: prepared.content, sha256: prepared.sha256 },
+          sourceEventId: event.id,
+        }));
       }
-      const { renditionId } = await storeInvoiceRendition(trx, {
-        companyId: event.companyId,
-        invoiceId: event.aggregateId,
-        renderer: deps.renderer,
-        sourceEventId: event.id,
-        kms: deps.kms ?? null,
-        ...(deps.limits ? { limits: deps.limits } : {}),
-      });
       const partyId = event.payload['partyId'];
       await deps.outbox.publish(trx, {
-        companyId: event.companyId,
+        companyId,
         topic: INVOICE_PDF_STORED,
         aggregateType: event.aggregateType,
         aggregateId: event.aggregateId,

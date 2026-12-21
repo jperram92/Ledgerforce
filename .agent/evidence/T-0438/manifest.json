@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0438",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-425",
+      "file": ".agent/evidence/T-0438/20261221-013728-tests-db.json",
+      "test": "1 test(s): apps/worker/src/invoice-render-outside-tx.db.test.ts › SS-PLAT-425 the render holds no connection or transaction [T-0438] › SS-PLAT-425 while Chromium renders no pooled connection is checked out and no pool backend is in a transaction; the store then commits PDF, stored event and inbox row",
+      "commit": "c33abf543051-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T01:37:28.798Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-426",
+      "file": ".agent/evidence/T-0438/20261221-013728-tests-db.json",
+      "test": "3 test(s): apps/worker/src/invoice-render-outside-tx.db.test.ts › SS-PLAT-426 exactly-once with the split transaction [T-0438] › SS-PLAT-426 a redelivery skips without loading or rendering | apps/worker/src/invoice-render-outside-tx.db.test.ts › SS-PLAT-426 exactly-once with the split transaction [T-0438] › SS-PLAT-426 two concurrent deliveries of one request render side by side but store one PDF and publish one stored event | apps/worker/src/invoice-render-outside-tx.db.test.ts › SS-PLAT-426 exactly-once with the split transaction [T-0438] › SS-PLAT-426 a crash between render and store commits nothing; the next attempt stores once",
+      "commit": "c33abf543051-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T01:37:28.798Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-427",
+      "file": ".agent/evidence/T-0438/20261221-013728-tests-db.json",
+      "test": "1 test(s): apps/worker/src/invoice-render-outside-tx.db.test.ts › SS-PLAT-427 the worker pool size [T-0438] › SS-PLAT-427 with both render slots rendering, the worker pool still serves WORKER_DB_POOL_SIZE simultaneous transactions (pool back to the pre-T-0390 4)",
+      "commit": "c33abf543051-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T01:37:28.798Z",
+      "result": "passed"
+    }
+  ]
+}
