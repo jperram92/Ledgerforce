@@ -262,6 +262,51 @@
       "provider": "unknown",
       "timestamp": "2026-12-21T02:29:47.877Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-431",
+      "file": ".agent/evidence/T-0441/20261221-101110-SS-PLAT-431-invoice-download-pdf-1440.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-431: a posted invoice downloads its PDF from the invoice page @ 1440 [T-0441]",
+      "commit": "c66e293e22db",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T10:11:10.135Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-429",
+      "file": ".agent/evidence/T-0441/20261221-101114-SS-PLAT-429-sign-in-return-1440.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-429: the sign-in page from a signed-out PDF link says the person comes back @ 1440 [T-0441]",
+      "commit": "c66e293e22db-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T10:11:14.729Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-431",
+      "file": ".agent/evidence/T-0441/20261221-101120-SS-PLAT-431-invoice-download-pdf-390.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-431: a posted invoice downloads its PDF from the invoice page @ 390 [T-0441]",
+      "commit": "c66e293e22db-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T10:11:20.717Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-429",
+      "file": ".agent/evidence/T-0441/20261221-101120-SS-PLAT-429-landing-invoice-company-1440.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-429: after sign-in the invoice page opens the company named in its URL [T-0441]",
+      "commit": "c66e293e22db-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T10:11:20.866Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-429",
+      "file": ".agent/evidence/T-0441/20261221-101125-SS-PLAT-429-sign-in-return-390.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-429: the sign-in page from a signed-out PDF link says the person comes back @ 390 [T-0441]",
+      "commit": "c66e293e22db-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T10:11:25.711Z",
+      "result": "passed"
     }
   ]
 }

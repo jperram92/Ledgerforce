@@ -1,0 +1,85 @@
+LedgerForce verify — 2026-12-21T09:21:27Z — task T-0441
+GATE 1 typecheck: PASS (pnpm typecheck)
+GATE 1 lint: PASS (pnpm lint)
+GATE 1 format: PASS (pnpm format:check)
+GATE 2a unit-tests: PASS (pnpm test + node --test scripts/agent/test)
+GATE 2b db-tests: FAIL (pnpm test:db)
+----- output (last 40 lines) -----
+     51|     await root.end();
+ ❯ packages/db/src/migrate.db.test.ts:26:9
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/23]⎯
+
+ FAIL  |db| packages/db/src/testing/start-test-database.db.test.ts > startTestDatabase() > starts a real PostgreSQL >= 16 and tears it down completely
+Error: /usr/lib/postgresql/16/bin/initdb -D /tmp/lf-testrun-VCWdQ1/lf-pg-Z20wPy/data -U postgres --auth=trust -E UTF8 --locale=C --no-sync failed (1):
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/lf-testrun-VCWdQ1/lf-pg-Z20wPy/data ... ok
+creating subdirectories ... 
+initdb: error: could not create directory "/tmp/lf-testrun-VCWdQ1/lf-pg-Z20wPy/data/pg_logical": No space left on device
+initdb: removing data directory "/tmp/lf-testrun-VCWdQ1/lf-pg-Z20wPy/data"
+
+ ❯ run packages/db/src/testing/start-test-database.ts:180:11
+    178|   });
+    179|   if (r.status !== 0) {
+    180|     throw new Error(
+       |           ^
+    181|       `${bin} ${args.join(' ')} failed (${String(r.status)}):\n${r.std…
+    182|     );
+ ❯ startLocal packages/db/src/testing/start-test-database.ts:213:5
+ ❯ startTestDatabase packages/db/src/testing/start-test-database.ts:321:10
+ ❯ packages/db/src/testing/start-test-database.db.test.ts:8:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/23]⎯
+
+
+ Test Files  13 failed | 248 passed (261)
+      Tests  8 failed | 2847 passed | 47 skipped (2902)
+   Start at  09:29:03
+   Duration  1087.17s (transform 41.08s, setup 0ms, import 743.59s, tests 2347.68s, environment 209ms)
+
+[vitest-pool]: Timeout terminating forks worker for test files /home/user/Ledgerforce/.claude/worktrees/builder-w-t0441/packages/db/src/pool.db.test.ts.
+----------------------------------
+GATE 2c coverage: PASS (unit+db lines 94.4% vs main 93.65%)
+GATE 3 accounting-invariants: PASS (2 property test file(s) ran in gate 2a)
+GATE 4 golden-postings: PASS (2 golden test file(s) ran in gate 2a; Docs/accounting unchanged vs 48e3370)
+GATE 5 cross-tenant-rls: FAIL (1 cross-tenant RLS test file(s); gate 2b failed)
+GATE 6 migrations-forward: FAIL (gate 2b failed; 0 new/changed .sql file(s); no DROP/RENAME/TRUNCATE/DISABLE TRIGGER)
+GATE 7 security: PASS (secrets scan clean; pnpm audit --prod clean; SAST skipped locally (no semgrep — runs in CI))
+GATE 8 cross-review: NOT YET AVAILABLE (no review report by a provider other than the builder (claude) in .agent/evidence/T-0441/review-*.md)
+GATE 9 e2e-evidence: PASS (pnpm test:e2e; 4 scenario(s) with passed evidence)
+GATE 10 no-shortcuts: PASS (493 test file(s) scanned; diff vs 48e3370 clean)
+GATE 11 no-delete: PASS (vs merge-base 48e3370, staged + working tree)
+GATE 12 memory: FAIL (T-0441: status "in_progress" (expected verifying, review or done when verifying))
+  T-0441: unticked step: - [ ] 2. `bash scripts/agent/verify.sh` green [phase: verify]
+  T-0441: unticked step: - [ ] 3. Cross-provider review [phase: review]
+  T-0441: unticked step: - [ ] 4. Register, decision log, HANDOVER [phase: finish]
+
+=== SUMMARY ===
+ #   | gate                  | result
+ 1   | typecheck             | PASS (pnpm typecheck)
+ 1   | lint                  | PASS (pnpm lint)
+ 1   | format                | PASS (pnpm format:check)
+ 2a  | unit-tests            | PASS (pnpm test + node --test scripts/agent/test)
+ 2b  | db-tests              | FAIL (pnpm test:db)
+ 2c  | coverage              | PASS (unit+db lines 94.4% vs main 93.65%)
+ 3   | accounting-invariants | PASS (2 property test file(s) ran in gate 2a)
+ 4   | golden-postings       | PASS (2 golden test file(s) ran in gate 2a; Docs/accounting unchanged vs 48e3370)
+ 5   | cross-tenant-rls      | FAIL (1 cross-tenant RLS test file(s); gate 2b failed)
+ 6   | migrations-forward    | FAIL (gate 2b failed; 0 new/changed .sql file(s); no DROP/RENAME/TRUNCATE/DISABLE TRIGGER)
+ 7   | security              | PASS (secrets scan clean; pnpm audit --prod clean; SAST skipped locally (no semgrep — runs in CI))
+ 8   | cross-review          | PENDING (no review report by a provider other than the builder (claude) in .agent/evidence/T-0441/review-*.md)
+ 9   | e2e-evidence          | PASS (pnpm test:e2e; 4 scenario(s) with passed evidence)
+ 10  | no-shortcuts          | PASS (493 test file(s) scanned; diff vs 48e3370 clean)
+ 11  | no-delete             | PASS (vs merge-base 48e3370, staged + working tree)
+ 12  | memory                | FAIL (T-0441: status "in_progress" (expected verifying, review or done when verifying))
+PASS: 11   FAIL: 4   PENDING: 1
+!!! 1 gate(s) PENDING — not yet verifiable. PENDING is NOT a pass: a task cannot be 'done' on a gate that applies to it and is pending. !!!
+VERIFY: FAIL
+exit=1
