@@ -669,6 +669,39 @@ export interface BasLodgementTable {
   created_at: Timestamp;
 }
 
+/** What a lodged BAS reported (migration 0114, T-0457, ADR-0140 A4); immutable. */
+export interface BasLodgementSnapshotTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  lodgement_id: string;
+  origin: 'at_lodgement' | 'preparer_confirmed';
+  recorded_by: string | null;
+  created_at: Timestamp;
+}
+
+/** Reported labels of an at_lodgement snapshot (migration 0114, T-0457); immutable. */
+export interface BasLodgementSnapshotLabelTable {
+  tenant_id: TenantId;
+  snapshot_id: string;
+  label: string;
+  amount: string;
+}
+
+/** Decreases a lodged BAS left out, claimed in period or carried in (migration 0114); immutable. */
+export interface BasLodgementSnapshotDecreaseTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  snapshot_id: string;
+  treatment: 'excluded' | 'claimed_in_period' | 'carried_in';
+  source_type: string;
+  source_id: string;
+  entry_id: string;
+  decrease_net: string;
+  decrease_tax: string;
+}
+
 /** Adjustment note issued for a decreasing adjustment (migration 0104, T-0293, ADR-0140); immutable. */
 export interface AdjustmentNoteTable {
   id: Generated<string>;
@@ -1862,6 +1895,9 @@ export interface Database {
   'app.single_supply_refund': SingleSupplyRefundTable;
   'app.adjustment_note': AdjustmentNoteTable;
   'app.bas_lodgement': BasLodgementTable;
+  'app.bas_lodgement_snapshot': BasLodgementSnapshotTable;
+  'app.bas_lodgement_snapshot_label': BasLodgementSnapshotLabelTable;
+  'app.bas_lodgement_snapshot_decrease': BasLodgementSnapshotDecreaseTable;
   'app.single_supply_receipt_reversal': SingleSupplyReceiptReversalTable;
   'app.single_supply_attribution_renewal': SingleSupplyAttributionRenewalTable;
   'app.single_supply_variation': SingleSupplyVariationTable;

@@ -374,6 +374,15 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     period_to: () => '2026-10-31',
     lodged_on: () => '2026-11-21',
   },
+  // T-0457: lodged BAS snapshot (origin, label code, treatment and source CHECKs; positive amounts).
+  'app.bas_lodgement_snapshot': { origin: () => 'at_lodgement' },
+  'app.bas_lodgement_snapshot_label': { label: () => 'G1', amount: () => '1' },
+  'app.bas_lodgement_snapshot_decrease': {
+    treatment: () => 'excluded',
+    source_type: () => 'single_supply_variation',
+    decrease_net: () => '1',
+    decrease_tax: () => '1',
+  },
   // T-0046: customer receipts (method CHECK, amount > 0).
   'app.customer_receipt': { method: () => 'eft', amount: () => '1' },
   // T-0045: credit notes (reason CHECK; gross > 0; draft so lines may be inserted).
