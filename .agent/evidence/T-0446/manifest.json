@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0446",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-435",
+      "file": ".agent/evidence/T-0446/20261221-014147-tests-db.json",
+      "test": "1 test(s): packages/modules/bank/src/failed-payout-pair-undo.db.test.ts › SS-PLAT-435: the report lists failed payouts whose pair is still outstanding [T-0447] › SS-PLAT-435 P and Q are listed with both entries; R (after the as-of date) is not",
+      "commit": "d9eb7c4d4384-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T01:41:47.002Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-434",
+      "file": ".agent/evidence/T-0446/20261221-014147-tests-db.json",
+      "test": "2 test(s): packages/modules/bank/src/failed-payout-pair-undo.db.test.ts › SS-PLAT-434: the database refuses matching a failed payout’s deposit entry to a line dated on or after the failure [T-0447 L3] › SS-PLAT-434 lf_app cannot match Q’s GP-027 to a line on or after Q failed; a line before is fine and Q leaves the pair list | packages/modules/bank/src/failed-payout-pair-undo.db.test.ts › SS-PLAT-434: the database refuses matching a failed payout’s deposit entry to a line dated on or after the failure [T-0447 L3] › SS-PLAT-434 the guard waits for the payout’s lock (the connector’s key), so a failure posted meanwhile is seen",
+      "commit": "d9eb7c4d4384-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T01:41:47.002Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-432",
+      "file": ".agent/evidence/T-0446/20261221-014147-tests-db.json",
+      "test": "3 test(s): packages/modules/bank/src/failed-payout-pair-undo.db.test.ts › SS-PLAT-432: a reconciled failed-payout pair can be undone [T-0446] › SS-PLAT-432 pairing P moves it from the pair list to the reconciled pairs | packages/modules/bank/src/failed-payout-pair-undo.db.test.ts › SS-PLAT-432: a reconciled failed-payout pair can be undone [T-0446] › SS-PLAT-432 undo: the offset is kept as unmatched, both entries are outstanding again, audited, nothing posted | packages/modules/bank/src/failed-payout-pair-undo.db.test.ts › SS-PLAT-432: a reconciled failed-payout pair can be undone [T-0446] › SS-PLAT-432 refusals: nothing to undo (NOT_MATCHED), an unknown payout (NOT_FOUND), another bank account (NOT_MATCHED)",
+      "commit": "d9eb7c4d4384-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T01:41:47.002Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-433",
+      "file": ".agent/evidence/T-0446/20261221-014147-tests-db.json",
+      "test": "2 test(s): packages/modules/bank/src/failed-payout-pair-undo.db.test.ts › SS-PLAT-433: an undo is refused under a completed reconciliation or a hard-locked period, and waits for a completion in progress [T-0446] › SS-PLAT-433 an undo waits for a reconciliation being completed (shared bank-account lock) and is then refused RECONCILED | packages/modules/bank/src/failed-payout-pair-undo.db.test.ts › SS-PLAT-433: an undo is refused under a completed reconciliation or a hard-locked period, and waits for a completion in progress [T-0446] › SS-PLAT-433 a pair whose later entry is in a hard-locked period cannot be undone (PERIOD_LOCKED)",
+      "commit": "d9eb7c4d4384-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T01:41:47.002Z",
+      "result": "passed"
+    }
+  ]
+}

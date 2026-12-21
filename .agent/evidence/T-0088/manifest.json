@@ -415,6 +415,96 @@
       "provider": "unknown",
       "timestamp": "2026-11-13T15:43:31.406Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-UC08-08",
+      "file": ".agent/evidence/T-0088/20261221-092102-SS-UC08-08-statement-imported-1440.png",
+      "test": "web/bank-rec.spec.ts › SS-UC08-08: Reconciliation screens @ 1440 [T-0088]",
+      "commit": "af00bf56475a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T09:21:02.297Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC08-08",
+      "file": ".agent/evidence/T-0088/20261221-092104-SS-UC08-08-match-lines-suggestion-1440.png",
+      "test": "web/bank-rec.spec.ts › SS-UC08-08: Reconciliation screens @ 1440 [T-0088]",
+      "commit": "af00bf56475a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T09:21:04.088Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC08-08",
+      "file": ".agent/evidence/T-0088/20261221-092105-SS-UC08-08-create-transaction-form-1440.png",
+      "test": "web/bank-rec.spec.ts › SS-UC08-08: Reconciliation screens @ 1440 [T-0088]",
+      "commit": "af00bf56475a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T09:21:05.717Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC08-08",
+      "file": ".agent/evidence/T-0088/20261221-092108-SS-UC08-08-reconciliation-report-ties-1440.png",
+      "test": "web/bank-rec.spec.ts › SS-UC08-08: Reconciliation screens @ 1440 [T-0088]",
+      "commit": "af00bf56475a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T09:21:08.018Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC08-08",
+      "file": ".agent/evidence/T-0088/20261221-092109-SS-UC08-08-reconciliation-completed-1440.png",
+      "test": "web/bank-rec.spec.ts › SS-UC08-08: Reconciliation screens @ 1440 [T-0088]",
+      "commit": "af00bf56475a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T09:21:09.056Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC08-08",
+      "file": ".agent/evidence/T-0088/20261221-092112-SS-UC08-08-statement-imported-390.png",
+      "test": "web/bank-rec.spec.ts › SS-UC08-08: Reconciliation screens @ 390 [T-0088]",
+      "commit": "af00bf56475a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T09:21:12.630Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC08-08",
+      "file": ".agent/evidence/T-0088/20261221-092114-SS-UC08-08-match-lines-suggestion-390.png",
+      "test": "web/bank-rec.spec.ts › SS-UC08-08: Reconciliation screens @ 390 [T-0088]",
+      "commit": "af00bf56475a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T09:21:14.471Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC08-08",
+      "file": ".agent/evidence/T-0088/20261221-092115-SS-UC08-08-create-transaction-form-390.png",
+      "test": "web/bank-rec.spec.ts › SS-UC08-08: Reconciliation screens @ 390 [T-0088]",
+      "commit": "af00bf56475a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T09:21:15.861Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC08-08",
+      "file": ".agent/evidence/T-0088/20261221-092117-SS-UC08-08-reconciliation-report-ties-390.png",
+      "test": "web/bank-rec.spec.ts › SS-UC08-08: Reconciliation screens @ 390 [T-0088]",
+      "commit": "af00bf56475a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T09:21:17.595Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC08-08",
+      "file": ".agent/evidence/T-0088/20261221-092118-SS-UC08-08-reconciliation-completed-390.png",
+      "test": "web/bank-rec.spec.ts › SS-UC08-08: Reconciliation screens @ 390 [T-0088]",
+      "commit": "af00bf56475a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T09:21:18.722Z",
+      "result": "passed"
     }
   ]
 }

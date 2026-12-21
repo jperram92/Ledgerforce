@@ -15,6 +15,13 @@
  *   adjusted statement balance = closing − unreconciled lines + outstanding book items; it ties
  *   when it equals the book balance (difference 0).
  * - completeReconciliation: store the report figures once the statement ties (app.bank_reconciliation).
+ * - Failed Stripe payouts (T-0447, RQ-0251 Q3): the report lists the failed payouts whose GP-027
+ *   and GP-061 entries are both outstanding book items (candidates for reconcileFailedPayoutPair)
+ *   and the pairs already reconciled against each other as at as-of.
+ * - undoFailedPayoutPair (T-0446): undo a reconciled pair (the offset is kept as unmatched). The
+ *   0111 trigger refuses it under a completed reconciliation or a hard-locked period; the refusals
+ *   are mapped to RECONCILED / PERIOD_LOCKED / NOT_MATCHED. It locks the bank account row, as
+ *   completeReconciliation now does, so an undo cannot commit during a completion (DL-1602).
  * - unmatchLine: undo a line's active match. Refused when the line's period is hard-locked
  *   (SS-UC08-07, also enforced by the 0018 trigger) or a completed reconciliation covers the line
  *   (DL-0326, also enforced by the 0057 trigger). The posted entry stays posted (posted =
@@ -67,6 +74,30 @@ export interface OutstandingBookItem {
   amount: Money;
 }
 
+/** One book entry of a failed payout's pair. */
+export interface PairEntry {
+  entryId: string;
+  entryNo: string | null;
+  entryDate: string;
+  /** Net movement of the bank GL account: + for GP-027, − for GP-061. */
+  amount: Money;
+}
+
+/** A failed Stripe payout whose GP-027 and GP-061 are both outstanding (T-0447). */
+export interface FailedPayoutPair {
+  stripePayoutId: string;
+  failedOn: string;
+  amount: Money;
+  payoutEntry: PairEntry;
+  failureEntry: PairEntry;
+}
+
+/** A failed payout's pair reconciled against each other (app.bank_book_offset), as at as-of. */
+export interface ReconciledPair extends FailedPayoutPair {
+  offsetId: string;
+  matchedAt: string;
+}
+
 export interface ReconciliationReport {
   companyId: string;
   bankAccountId: string;
@@ -82,6 +113,10 @@ export interface ReconciliationReport {
   unreconciledLinesTotal: Money;
   unreconciledBookItems: OutstandingBookItem[];
   unreconciledBookTotal: Money;
+  /** Failed payouts whose two entries are both outstanding items above (T-0447). */
+  failedPayoutPairs: FailedPayoutPair[];
+  /** Failed payouts reconciled as a pair on this bank account, both entries by as-of (T-0446). */
+  reconciledPairs: ReconciledPair[];
   adjustedStatementBalance: Money;
   /** adjusted statement balance − book balance; 0 when the statement ties. */
   difference: Money;
@@ -267,6 +302,13 @@ async function build(
     amount: Money.of(x.amount, cur),
   }));
 
+  const { failedPayoutPairs, reconciledPairs } = await failedPayouts(
+    trx,
+    st,
+    asOf,
+    unreconciledBookItems,
+  );
+
   const unreconciledLinesTotal = unreconciledLines.reduce((s, l) => s.add(l.amount), zero);
   const unreconciledBookTotal = unreconciledBookItems.reduce((s, b) => s.add(b.amount), zero);
   const adjustedStatementBalance = closing.sub(unreconciledLinesTotal).add(unreconciledBookTotal);
@@ -285,12 +327,101 @@ async function build(
     unreconciledLinesTotal,
     unreconciledBookItems,
     unreconciledBookTotal,
+    failedPayoutPairs,
+    reconciledPairs,
     adjustedStatementBalance,
     difference,
     balanced: difference.isZero(),
     unreconciledCount: unreconciledLines.length + unreconciledBookItems.length,
     reconciliationId: st.reconciliation_id,
   };
+}
+
+interface PairRow {
+  stripe_payout_id: string;
+  failed_on: string;
+  amount: string;
+  payout_entry: string;
+  payout_no: string | null;
+  payout_date: string;
+  failure_entry: string;
+  failure_no: string | null;
+  failure_date: string;
+  offset_id: string | null;
+  matched_at: string | null;
+}
+
+/**
+ * The failed payouts of the report (T-0447): those whose GP-027 and GP-061 are both outstanding
+ * items, and the pairs reconciled on this bank account with both entries dated by as-of (the
+ * report leaves those out of the items, T-0436). Read-only.
+ */
+async function failedPayouts(
+  trx: Trx,
+  st: StatementRow,
+  asOf: string,
+  items: OutstandingBookItem[],
+): Promise<{ failedPayoutPairs: FailedPayoutPair[]; reconciledPairs: ReconciledPair[] }> {
+  const { rows } = await sql<PairRow>`
+    SELECT x.stripe_payout_id, to_char(x.failed_on, 'YYYY-MM-DD') AS failed_on, x.amount::text,
+           d.id::text AS payout_entry, d.entry_no AS payout_no,
+           to_char(d.entry_date, 'YYYY-MM-DD') AS payout_date,
+           c.id::text AS failure_entry, c.entry_no AS failure_no,
+           to_char(c.entry_date, 'YYYY-MM-DD') AS failure_date,
+           o.id::text AS offset_id,
+           to_char(o.matched_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS matched_at
+      FROM app.stripe_payout_failure x
+      JOIN app.stripe_payout p ON p.tenant_id = x.tenant_id AND p.stripe_payout_id = x.stripe_payout_id
+      JOIN app.journal_entry d ON d.tenant_id = p.tenant_id AND d.id = p.entry_id
+      JOIN app.journal_entry c ON c.tenant_id = x.tenant_id AND c.id = x.entry_id
+      LEFT JOIN app.bank_book_offset o
+        ON o.tenant_id = x.tenant_id AND o.source_kind = 'stripe_payout_failure' AND o.source_id = x.id
+       AND o.bank_account_id = ${st.bank_account_id} AND o.status = 'matched'
+     WHERE x.company_id = ${st.company_id}
+       AND d.entry_date <= ${asOf}::date AND c.entry_date <= ${asOf}::date
+     ORDER BY x.failed_on, x.stripe_payout_id`.execute(trx);
+  const cur = st.currency;
+  const outstanding = new Map(items.map((i) => [i.entryId, i]));
+  const pairOf = (r: PairRow): FailedPayoutPair => {
+    const amount = Money.of(r.amount, cur);
+    return {
+      stripePayoutId: r.stripe_payout_id,
+      failedOn: r.failed_on,
+      amount,
+      payoutEntry: {
+        entryId: r.payout_entry,
+        entryNo: r.payout_no,
+        entryDate: r.payout_date,
+        amount,
+      },
+      failureEntry: {
+        entryId: r.failure_entry,
+        entryNo: r.failure_no,
+        entryDate: r.failure_date,
+        amount: amount.negate(),
+      },
+    };
+  };
+  const failedPayoutPairs: FailedPayoutPair[] = [];
+  const reconciledPairs: ReconciledPair[] = [];
+  for (const r of rows) {
+    if (r.offset_id !== null && r.matched_at !== null) {
+      reconciledPairs.push({ ...pairOf(r), offsetId: r.offset_id, matchedAt: r.matched_at });
+    } else if (outstanding.has(r.payout_entry) && outstanding.has(r.failure_entry)) {
+      // Both entries are outstanding items of this bank account's GL account.
+      failedPayoutPairs.push(pairOf(r));
+    }
+  }
+  return { failedPayoutPairs, reconciledPairs };
+}
+
+/**
+ * Lock the bank account row (T-0446, DL-1602): taken by completeReconciliation and
+ * undoFailedPayoutPair (and by runMatching / reconcileFailedPayoutPair), so an undo never commits
+ * while a reconciliation of the account is being completed.
+ */
+async function lockBankAccount(trx: Trx, bankAccountId: string): Promise<void> {
+  await sql`SELECT 1 FROM app.bank_account WHERE id = ${bankAccountId} FOR UPDATE`.execute(trx);
 }
 
 export interface CompleteReconciliationInput extends ReportInput {
@@ -305,6 +436,10 @@ export async function completeReconciliation(
   trx: Trx,
   input: CompleteReconciliationInput,
 ): Promise<{ reconciliationId: string; report: ReconciliationReport }> {
+  // Lock order: the bank account, then the statement (no deadlock with undoFailedPayoutPair or
+  // runMatching, which lock the bank account first).
+  const of = await statement(trx, input.statementId);
+  await lockBankAccount(trx, of.bank_account_id);
   const st = await statement(trx, input.statementId, true);
   if (st.reconciliation_id !== null) {
     throw new BankReconciliationError(
@@ -396,6 +531,120 @@ export async function unmatchLine(
     throw e;
   }
   return { matchId: line.match_id };
+}
+
+export interface UndoFailedPayoutPairInput {
+  bankAccountId: string;
+  /** The Stripe payout id (po_…) whose pair was reconciled. */
+  stripePayoutId: string;
+  by: string;
+}
+
+export interface UndoFailedPayoutPairResult {
+  offsetId: string;
+  stripePayoutId: string;
+  payoutEntryId: string;
+  failureEntryId: string;
+}
+
+const PAYOUT_ID_RE = /^po_[A-Za-z0-9]{8,64}$/;
+
+/**
+ * Undo a failed payout's pair reconciled on a bank account (T-0446, UC-08 A2): the offset is kept
+ * as history (status unmatched, unmatched_by/at) and both entries are outstanding book items and
+ * match candidates again. Nothing is posted (posted = immutable). Audited
+ * (`bank.failed_payout_pair_undone`).
+ *
+ * The bank account row is locked first, as completeReconciliation does, so the 0111 trigger's
+ * check for a completed reconciliation sees any completion of this account (DL-1602). The 0111
+ * trigger is the rule; its refusals are mapped: RECONCILED (bank_book_offset_reconciled),
+ * PERIOD_LOCKED (bank_book_offset_period_open), NOT_MATCHED (no active pair of this payout on
+ * this bank account, or bank_book_offset_unmatched_final / _transition). NOT_FOUND: no failed
+ * payout of that id in the bank account's company.
+ */
+export async function undoFailedPayoutPair(
+  trx: Trx,
+  input: UndoFailedPayoutPairInput,
+): Promise<UndoFailedPayoutPairResult> {
+  const bank = await sql<{ id: string; company_id: string }>`
+    SELECT id::text, company_id::text FROM app.bank_account
+     WHERE id = ${UUID_RE.test(input.bankAccountId) ? input.bankAccountId : null}`.execute(trx);
+  const b = bank.rows[0];
+  if (!b) throw new BankMatchError('NOT_FOUND', `bank account ${input.bankAccountId} not found`);
+  await lockBankAccount(trx, b.id);
+  const fr = await sql<{ failure_id: string }>`
+    SELECT x.id::text AS failure_id FROM app.stripe_payout_failure x
+     WHERE x.company_id = ${b.company_id}
+       AND x.stripe_payout_id = ${PAYOUT_ID_RE.test(input.stripePayoutId) ? input.stripePayoutId : null}`.execute(
+    trx,
+  );
+  const failure = fr.rows[0];
+  if (!failure) {
+    throw new BankMatchError(
+      'NOT_FOUND',
+      `no failed Stripe payout ${input.stripePayoutId} in this bank account's company`,
+    );
+  }
+  const or = await sql<{ id: string; debit: string; credit: string }>`
+    SELECT id::text, debit_entry_id::text AS debit, credit_entry_id::text AS credit
+      FROM app.bank_book_offset
+     WHERE source_kind = 'stripe_payout_failure' AND source_id = ${failure.failure_id}
+       AND bank_account_id = ${b.id} AND status = 'matched'
+       FOR UPDATE`.execute(trx);
+  const offset = or.rows[0];
+  if (!offset) {
+    throw new BankMatchError(
+      'NOT_MATCHED',
+      `payout ${input.stripePayoutId} has no reconciled pair on this bank account`,
+    );
+  }
+  try {
+    await sql`
+      UPDATE app.bank_book_offset
+         SET status = 'unmatched', unmatched_by = ${input.by}, unmatched_at = clock_timestamp()
+       WHERE id = ${offset.id}`.execute(trx);
+  } catch (e) {
+    const err = e as { constraint?: string; message?: string } | null;
+    switch (err?.constraint) {
+      case 'bank_book_offset_reconciled':
+        throw new BankMatchError('RECONCILED', err.message ?? 'reconciled', { cause: e });
+      case 'bank_book_offset_period_open':
+        throw new PeriodLockedError('PERIOD_LOCKED', err.message ?? 'period locked', {
+          periodStatus: 'hard_locked',
+          cause: e,
+        });
+      case 'bank_book_offset_unmatched_final':
+      case 'bank_book_offset_transition':
+        throw new BankMatchError('NOT_MATCHED', err.message ?? 'not matched', { cause: e });
+      default:
+        throw e;
+    }
+  }
+  await trx
+    .insertInto('audit.audit_log')
+    .values({
+      actor_type: 'user',
+      actor_user_id: input.by,
+      action: 'bank.failed_payout_pair_undone',
+      entity_type: 'bank_book_offset',
+      entity_id: offset.id,
+      before: JSON.stringify({ status: 'matched' }),
+      after: JSON.stringify({
+        status: 'unmatched',
+        companyId: b.company_id,
+        bankAccountId: b.id,
+        stripePayoutId: input.stripePayoutId,
+        payoutEntryId: offset.debit,
+        failureEntryId: offset.credit,
+      }),
+    })
+    .execute();
+  return {
+    offsetId: offset.id,
+    stripePayoutId: input.stripePayoutId,
+    payoutEntryId: offset.debit,
+    failureEntryId: offset.credit,
+  };
 }
 
 export interface UnreconciledBankAccountRow {

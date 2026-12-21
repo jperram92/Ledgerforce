@@ -1,0 +1,82 @@
+LedgerForce verify — 2026-12-21T01:44:14Z — task T-0447
+GATE 1 typecheck: PASS (pnpm typecheck)
+GATE 1 lint: PASS (pnpm lint)
+GATE 1 format: PASS (pnpm format:check)
+GATE 2a unit-tests: PASS (pnpm test + node --test scripts/agent/test)
+GATE 2b db-tests: PASS (pnpm test:db)
+GATE 2c coverage: PASS (unit+db lines 94.36% vs main 93.65%)
+GATE 3 accounting-invariants: PASS (2 property test file(s) ran in gate 2a)
+GATE 4 golden-postings: PASS (2 golden test file(s) ran in gate 2a; Docs/accounting unchanged vs 48e3370)
+GATE 5 cross-tenant-rls: PASS (1 cross-tenant RLS test file(s) ran in gate 2b)
+GATE 6 migrations-forward: PASS (applied in 2b; 1 new/changed .sql file(s); no DROP/RENAME/TRUNCATE/DISABLE TRIGGER)
+GATE 7 security: PASS (secrets scan clean; pnpm audit --prod clean; SAST skipped locally (no semgrep — runs in CI))
+GATE 8 cross-review: NOT YET AVAILABLE (no review report by a provider other than the builder (claude) in .agent/evidence/T-0447/review-*.md)
+----- output (last 40 lines) -----
+      - waiting for getByRole('table', { name: 'Reconciliation' })
+
+
+      516 |     await page.getByRole('button', { name: 'Show report' }).click();
+      517 |     const figures = page.getByRole('table', { name: 'Reconciliation' });
+    > 518 |     await expect(figures).toContainText('13,394.43');
+          |                           ^
+      519 |     await expect(figures).toContainText('3,394.43');
+      520 |     await expect(page.getByText('The statement ties to the books')).toBeVisible();
+      521 |     await expect(page.getByRole('table', { name: 'Unreconciled statement lines' })).toContainText(
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ab259de40b8cd4441/tests/e2e/web/bank-rec.spec.ts:518:27
+
+    attachment #1: SS-UC08-08-statement-imported-390 (image/png) ───────────────────────────────────
+    test-results/web-bank-rec-SS-UC08-08-Reconciliation-screens-390-T-0088--chromium/attachments/SS-UC08-08-statement-imported-390-21d4a484908a9879873f64054fd35d154b9fb347.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: SS-UC08-08-match-lines-suggestion-390 (image/png) ───────────────────────────────
+    test-results/web-bank-rec-SS-UC08-08-Reconciliation-screens-390-T-0088--chromium/attachments/SS-UC08-08-match-lines-suggestion-390-8ecaa53a3fba38583b5b0ac3b910d1041df2a112.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: SS-UC08-08-create-transaction-form-390 (image/png) ──────────────────────────────
+    test-results/web-bank-rec-SS-UC08-08-Reconciliation-screens-390-T-0088--chromium/attachments/SS-UC08-08-create-transaction-form-390-b3bd85323b85ee40f72c8443badaf8691e60a7df.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/web-bank-rec-SS-UC08-08-Reconciliation-screens-390-T-0088--chromium/error-context.md
+
+    Error Context: test-results/web-bank-rec-SS-UC08-08-Reconciliation-screens-390-T-0088--chromium/error-context.md
+
+    attachment #6: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bank-rec-SS-UC08-08-Reconciliation-screens-390-T-0088--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bank-rec-SS-UC08-08-Reconciliation-screens-390-T-0088--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › tests/e2e/web/bank-rec.spec.ts:432:3 › SS-UC08-08: Reconciliation screens @ 1440 [T-0088] 
+    [chromium] › tests/e2e/web/bank-rec.spec.ts:432:3 › SS-UC08-08: Reconciliation screens @ 390 [T-0088] 
+  356 passed (16.3m)
+----------------------------------
+GATE 9 e2e-evidence: FAIL (pnpm test:e2e failed; 3 scenario(s) with passed evidence)
+GATE 10 no-shortcuts: PASS (492 test file(s) scanned; diff vs 48e3370 clean)
+GATE 11 no-delete: PASS (vs merge-base 48e3370, staged + working tree)
+GATE 12 memory: PASS (T-0447: required steps ticked for status verifying, 1 linked RQ(s) resolved, HANDOVER present)
+
+=== SUMMARY ===
+ #   | gate                  | result
+ 1   | typecheck             | PASS (pnpm typecheck)
+ 1   | lint                  | PASS (pnpm lint)
+ 1   | format                | PASS (pnpm format:check)
+ 2a  | unit-tests            | PASS (pnpm test + node --test scripts/agent/test)
+ 2b  | db-tests              | PASS (pnpm test:db)
+ 2c  | coverage              | PASS (unit+db lines 94.36% vs main 93.65%)
+ 3   | accounting-invariants | PASS (2 property test file(s) ran in gate 2a)
+ 4   | golden-postings       | PASS (2 golden test file(s) ran in gate 2a; Docs/accounting unchanged vs 48e3370)
+ 5   | cross-tenant-rls      | PASS (1 cross-tenant RLS test file(s) ran in gate 2b)
+ 6   | migrations-forward    | PASS (applied in 2b; 1 new/changed .sql file(s); no DROP/RENAME/TRUNCATE/DISABLE TRIGGER)
+ 7   | security              | PASS (secrets scan clean; pnpm audit --prod clean; SAST skipped locally (no semgrep — runs in CI))
+ 8   | cross-review          | PENDING (no review report by a provider other than the builder (claude) in .agent/evidence/T-0447/review-*.md)
+ 9   | e2e-evidence          | FAIL (pnpm test:e2e failed; 3 scenario(s) with passed evidence)
+ 10  | no-shortcuts          | PASS (492 test file(s) scanned; diff vs 48e3370 clean)
+ 11  | no-delete             | PASS (vs merge-base 48e3370, staged + working tree)
+ 12  | memory                | PASS (T-0447: required steps ticked for status verifying, 1 linked RQ(s) resolved, HANDOVER present)
+PASS: 14   FAIL: 1   PENDING: 1
+!!! 1 gate(s) PENDING — not yet verifiable. PENDING is NOT a pass: a task cannot be 'done' on a gate that applies to it and is pending. !!!
+VERIFY: FAIL
+exit=1
