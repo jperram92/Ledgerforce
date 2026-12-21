@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0454",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-449",
+      "file": ".agent/evidence/T-0454/20261221-210507-tests-db.json",
+      "test": "2 test(s): packages/modules/bank/src/bank-locks.db.test.ts › SS-PLAT-449: one payout lock key, shared by the 0112 guard and the connector [T-0454 L1] › SS-PLAT-449 while the connector’s own lockPayout holds T, a match of T’s deposit waits; then it is recorded | packages/modules/bank/src/bank-locks.db.test.ts › SS-PLAT-449: one payout lock key, shared by the 0112 guard and the connector [T-0454 L1] › SS-PLAT-449 the key is the SQL function app.stripe_payout_lock_key, and the 0112 guard calls it",
+      "commit": "42fab6dbc685-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:05:07.244Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-451",
+      "file": ".agent/evidence/T-0454/20261221-210507-tests-db.json",
+      "test": "1 test(s): packages/modules/bank/src/bank-locks.db.test.ts › SS-PLAT-451: pairing a failed payout while its deposit is being matched does not deadlock [T-0454 I2] › SS-PLAT-451 a match holding Q’s entry lock completes; the pairing then waits and is refused ALREADY_MATCHED",
+      "commit": "42fab6dbc685-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:05:07.244Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-450",
+      "file": ".agent/evidence/T-0454/20261221-210507-tests-db.json",
+      "test": "2 test(s): packages/modules/bank/src/bank-locks.db.test.ts › SS-PLAT-450: the guards need READ COMMITTED; a failure posted after a same-day match leaves the match [T-0454 L2, L4] › SS-PLAT-450 S’s deposit matched on 08/11, then S fails on 08/11: the failure posts and the match stands (DL-1640) | packages/modules/bank/src/bank-locks.db.test.ts › SS-PLAT-450: the guards need READ COMMITTED; a failure posted after a same-day match leaves the match [T-0454 L2, L4] › SS-PLAT-450 under REPEATABLE READ or SERIALIZABLE, matching, pairing, unmatching, undoing and completing are refused",
+      "commit": "42fab6dbc685-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:05:07.244Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-448",
+      "file": ".agent/evidence/T-0454/20261221-210507-tests-db.json",
+      "test": "3 test(s): packages/modules/bank/src/bank-locks.db.test.ts › SS-PLAT-448: unmatching and undoing wait for a reconciliation being completed [T-0454, L3] › SS-PLAT-448 a direct lf_app unmatch waits for the completion (database lock) | packages/modules/bank/src/bank-locks.db.test.ts › SS-PLAT-448: unmatching and undoing wait for a reconciliation being completed [T-0454, L3] › SS-PLAT-448 a direct lf_app undo of a pair waits for the completion (database lock in the 0111 path) | packages/modules/bank/src/bank-locks.db.test.ts › SS-PLAT-448: unmatching and undoing wait for a reconciliation being completed [T-0454, L3] › SS-PLAT-448 unmatchLine of a covered line waits for the completion, then is refused RECONCILED",
+      "commit": "42fab6dbc685-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:05:07.244Z",
+      "result": "passed"
+    }
+  ]
+}

@@ -416,12 +416,17 @@ async function failedPayouts(
 }
 
 /**
- * Lock the bank account row (T-0446, DL-1602): taken by completeReconciliation and
- * undoFailedPayoutPair (and by runMatching / reconcileFailedPayoutPair), so an undo never commits
- * while a reconciliation of the account is being completed.
+ * Lock the bank account row (T-0446, DL-1602): taken by completeReconciliation, unmatchLine and
+ * undoFailedPayoutPair (and by runMatching / reconcileFailedPayoutPair), so an unmatch or an undo
+ * never commits while a reconciliation of the account is being completed. Migration 0114 takes the
+ * same lock in the database for a direct caller. FOR NO KEY UPDATE (T-0454, DL-1639) conflicts
+ * with itself but not with the FOR KEY SHARE of a bank_match insert's foreign-key check, so a
+ * match in progress never deadlocks against a lock holder.
  */
 async function lockBankAccount(trx: Trx, bankAccountId: string): Promise<void> {
-  await sql`SELECT 1 FROM app.bank_account WHERE id = ${bankAccountId} FOR UPDATE`.execute(trx);
+  await sql`SELECT 1 FROM app.bank_account WHERE id = ${bankAccountId} FOR NO KEY UPDATE`.execute(
+    trx,
+  );
 }
 
 export interface CompleteReconciliationInput extends ReportInput {
@@ -472,6 +477,7 @@ export async function completeReconciliation(
 /**
  * Undo a statement line's active match: the match is kept as history (status unmatched) and the
  * line is unmatched again. Refused in a hard-locked period and under a completed reconciliation.
+ * The bank account row is locked first (T-0454), so a completion in progress is waited for.
  */
 export async function unmatchLine(
   trx: Trx,
@@ -480,6 +486,13 @@ export async function unmatchLine(
   const lineId = input.statementLineId;
   if (!UUID_RE.test(lineId))
     throw new BankMatchError('NOT_FOUND', `statement line ${lineId} not found`);
+  // Lock order: the bank account, then the line (as completeReconciliation, runMatching and
+  // undoFailedPayoutPair), so a completion in progress is waited for and then seen (T-0454).
+  const acct = await sql<{ bank_account_id: string }>`
+    SELECT bank_account_id::text FROM app.bank_statement_line WHERE id = ${lineId}`.execute(trx);
+  const acctId = acct.rows[0]?.bank_account_id;
+  if (!acctId) throw new BankMatchError('NOT_FOUND', `statement line ${lineId} not found`);
+  await lockBankAccount(trx, acctId);
   const lr = await sql<{
     company_id: string;
     bank_account_id: string;

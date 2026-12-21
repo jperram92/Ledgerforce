@@ -220,10 +220,13 @@ async function payoutState(
   return { entryId, failure: failure ? { entryId: failure.entry_id } : undefined };
 }
 
-const lockPayout = (trx: Transaction<Database>, payoutId: string) =>
-  sql`SELECT pg_advisory_xact_lock(hashtextextended(${`stripe_payout:${payoutId}`}, 0))`.execute(
-    trx,
-  );
+/**
+ * The payout's transaction advisory lock, taken before its GP-027 or its failure is posted. The key
+ * is the SQL function app.stripe_payout_lock_key (migration 0114, T-0454 L1), which the bank_match
+ * guard of 0112 takes too, so a failure posted while a deposit match is inserted is serialised.
+ */
+export const lockPayout = (trx: Transaction<Database>, payoutId: string) =>
+  sql`SELECT pg_advisory_xact_lock(app.stripe_payout_lock_key(${payoutId}))`.execute(trx);
 
 /** Where a payout object came from, for the audit rows and the log. */
 export interface PayoutOrigin {
