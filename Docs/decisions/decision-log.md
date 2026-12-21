@@ -7741,3 +7741,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 requires an independent review for changes under a security ADR before main.
 - Alternatives: fix before merge (rejected: no medium or above; only caller is safe).
 - ADR: ADR-0136 amendment 5 · Status: accepted
+
+### DL-1627 — T-0441 independent security review PASS; ADR-0143 amendment 2 accepted; findings carded as T-0462
+- Date: 2026-12-21 · By: claude · Task: T-0441 · Category: security
+- Decision: Record the independent security review of T-0441 (head 16bc0172, `.agent/evidence/T-0441/security-review-1.md`): PASS, no critical/high/medium. The 303 is not an open redirect, is built only from validated UUIDs, does not reveal existence and leaves the 401 contract unchanged; `return_to` rejects the dangerous forms; write-back registration leaks no token. Accept ADR-0143 amendment 2 with its follow-up card T-0462: L-1 (a sibling subdomain can plant `lf_return_to`; the callback re-check limits it to a same-origin page), L-2 (`/..//x` and `/.//x` accepted, same-origin today), I-1 (failed callback leaves cookies), I-2 (TanStack keeps raw search keys dropped by `validateSearch`, plus the pre-existing `__proto__` crash), I-3, I-4, I-5 (wording).
+- Why: DL-0691 requires an independent review before a security ADR amendment is accepted; nothing blocks.
+- Alternatives: fix before merge (rejected: no medium or above; residuals are same-origin).
+- ADR: ADR-0143 amendment 2 · Status: accepted
