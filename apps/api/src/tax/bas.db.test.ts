@@ -275,8 +275,8 @@ describe('SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement
   });
 });
 
-describe('SS-PLAT-437/439: the route returns the R6 carry-in and the GST reconciliation [T-0427]', () => {
-  it('November (not lodged) carries in the October decrease, with its source period and the reconciliation', async () => {
+describe('T-0427: the route returns the R6 carry-in and the GST reconciliation', () => {
+  it('SS-PLAT-437 November (not lodged) carries in the October decrease, with its source period and the reconciliation', async () => {
     const b = await json(await prepare('from=2026-11-01&to=2026-11-30'));
     expect(b['carried_in']).toEqual([
       expect.objectContaining({
@@ -315,7 +315,7 @@ describe('SS-PLAT-437/439: the route returns the R6 carry-in and the GST reconci
     ]);
   });
 
-  it('October (lodged) lists the decrease as excluded in its reconciliation', async () => {
+  it('SS-PLAT-439 October (lodged) lists the decrease as excluded in its reconciliation', async () => {
     const b = await json(await prepare('from=2026-10-01&to=2026-10-31'));
     expect(b['carried_in']).toEqual([]);
     expect(b['gst_reconciliation']).toMatchObject({
