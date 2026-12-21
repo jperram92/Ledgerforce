@@ -13,10 +13,20 @@
  * A listing error propagates (the job fails and is retried). An error on one payout (a closed
  * period, a payout no golden covers) is recorded in `failed` and does not stop the others; the
  * worker then fails the job so pg-boss retries it, and the retry is idempotent.
+ *
+ * T-0448 (security review L3, L4): an error is logged and returned as its class and code only,
+ * never its text (a guard message can carry company UUIDs and amounts). With `notPosted` (the
+ * worker passes it on the job's final attempt) each payout that still throws is reported once as
+ * a Sync issue (payout-not-posted.ts), in its own tenant transaction.
  */
-import type { Database } from '@ledgerforce/db';
+import { withTenant, type Database } from '@ledgerforce/db';
 import type { Kysely } from 'kysely';
 import type { StripeClient } from './client.ts';
+import {
+  errorSummary,
+  reportPayoutNotPosted,
+  type PayoutNotPostedOutbox,
+} from './payout-not-posted.ts';
 import {
   processPayoutObject,
   type PayoutIgnoredReason,
@@ -32,6 +42,16 @@ export interface PayoutSweepConfig extends Omit<PayoutProcessConfig, 'payouts' |
   readonly payouts?:
     | (StripePayoutWebhookConfig & { readonly client: Pick<StripeClient, 'listPayouts'> })
     | undefined;
+  /** T-0448: report each payout that throws as a Sync issue (once per payout). */
+  readonly notPosted?: { readonly outbox: PayoutNotPostedOutbox } | undefined;
+}
+
+/** A payout whose processing threw: ids, the listed status, the error's class and code. */
+export interface PayoutSweepFailure {
+  readonly stripePayoutId: string;
+  readonly status: 'paid' | 'failed';
+  readonly errorClass: string;
+  readonly errorCode: string | null;
 }
 
 export type PayoutSweepOutcome =
@@ -51,7 +71,9 @@ export interface PayoutSweepResult {
   /** One per listed payout, paid list first, in Stripe's order. */
   readonly outcomes: readonly PayoutSweepOutcome[];
   /** Payouts whose processing threw; the job is retried. */
-  readonly failed: readonly { readonly stripePayoutId: string; readonly error: string }[];
+  readonly failed: readonly PayoutSweepFailure[];
+  /** T-0448: payouts reported as a Sync issue by this run (only with `notPosted`). */
+  readonly reported?: readonly string[];
 }
 
 /** 00:00 UTC of the day PAYOUT_SWEEP_DAYS before `now`, in seconds. */
@@ -73,7 +95,7 @@ export async function sweepStripePayouts(
     return { window, outcomes: [], failed: [] };
   }
   const outcomes: PayoutSweepOutcome[] = [];
-  const failed: { stripePayoutId: string; error: string }[] = [];
+  const failed: PayoutSweepFailure[] = [];
   for (const status of ['paid', 'failed'] as const) {
     const listed = await owner.client.listPayouts({ status, arrivalFrom: from });
     for (const object of listed) {
@@ -88,16 +110,37 @@ export async function sweepStripePayouts(
             : { stripePayoutId: object.id, kind: out.kind },
         );
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        failed.push({ stripePayoutId: object.id, error: message.slice(0, 500) });
+        const summary = errorSummary(error);
+        failed.push({ stripePayoutId: object.id, status, ...summary });
         cfg.log({
           level: 'error',
           event: 'stripe.payout_sweep_failed',
           stripePayoutId: object.id,
-          error: message.slice(0, 500),
+          ...summary,
         });
       }
     }
   }
-  return { window, outcomes, failed };
+  const notPosted = cfg.notPosted;
+  if (!notPosted) return { window, outcomes, failed };
+  const reported: string[] = [];
+  for (const f of failed) {
+    try {
+      const fresh = await withTenant(db, owner.tenantId, (trx) =>
+        reportPayoutNotPosted(trx, notPosted.outbox, {
+          companyId: owner.companyId.toLowerCase(),
+          ...f,
+        }),
+      );
+      if (fresh) reported.push(f.stripePayoutId);
+    } catch (error) {
+      cfg.log({
+        level: 'error',
+        event: 'stripe.payout_not_posted_report_failed',
+        stripePayoutId: f.stripePayoutId,
+        ...errorSummary(error),
+      });
+    }
+  }
+  return { window, outcomes, failed, reported };
 }

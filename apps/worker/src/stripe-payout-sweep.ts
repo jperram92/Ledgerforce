@@ -14,9 +14,18 @@
  *   pg-boss retries it (3 times, backoff from 10 minutes); the retry is idempotent.
  *
  * STRIPE_PAYOUT_SWEEP_CRON (16:05 UTC) is 02:05 or 03:05 in Sydney, after the refund sweep.
+ *
+ * T-0448 (security review L3, L4, I2):
+ * - On the job's final attempt (`isFinalSweepAttempt`) each payout that still throws is reported
+ *   once as a Sync issue (connector-stripe payout-not-posted.ts); earlier attempts only fail the
+ *   job. Errors reach the log and the job's error as class and code only, never their text.
+ * - Without the Stripe key or the payout owner, `startStripePayoutSweepNoopWorker` consumes the
+ *   nightly job as a logged no-op, so unconsumed jobs never pile up on such deployments.
  */
 import {
+  errorSummary,
   sweepStripePayouts,
+  type PayoutNotPostedOutbox,
   type PayoutSweepResult,
   type StripeClient,
 } from '@ledgerforce/connector-stripe';
@@ -49,6 +58,16 @@ export interface StripePayoutSweepDeps {
   readonly owner: { readonly tenantId: string; readonly companyId: string };
   readonly posting: PostOptions;
   readonly log: (line: Record<string, unknown>) => void;
+  /** T-0448: where a payout that never posts is reported (the worker's outbox). */
+  readonly outbox?: PayoutNotPostedOutbox | undefined;
+}
+
+/** T-0448: the attempt pg-boss will not retry (retryCount has reached retryLimit). */
+export function isFinalSweepAttempt(job: {
+  readonly retryCount: number;
+  readonly retryLimit: number;
+}): boolean {
+  return job.retryCount >= job.retryLimit;
 }
 
 /** Worker (lf_app): one sweep of the configured owner's payouts; throws so the job is retried. */
@@ -56,6 +75,7 @@ export async function runStripePayoutSweep(
   db: Kysely<Database>,
   deps: StripePayoutSweepDeps,
   now: Date,
+  opts: { readonly finalAttempt?: boolean } = {},
 ): Promise<PayoutSweepResult> {
   let result: PayoutSweepResult;
   try {
@@ -66,12 +86,15 @@ export async function runStripePayoutSweep(
         posting: deps.posting,
         log: deps.log,
         payouts: { ...deps.owner, client: deps.client },
+        notPosted: opts.finalAttempt && deps.outbox ? { outbox: deps.outbox } : undefined,
       },
       now,
     );
   } catch (error) {
+    const { errorClass, errorCode } = errorSummary(error);
+    // Class and code only: the job error is stored in pg-boss tables, which have no RLS (T-0448).
     throw new Error(
-      `stripe payout sweep: listing the payouts failed (${error instanceof Error ? error.message : String(error)}); the job is retried`,
+      `stripe payout sweep: listing the payouts failed (${errorClass}${errorCode ? ` ${errorCode}` : ''}); the job is retried`,
       { cause: error },
     );
   }
@@ -100,7 +123,29 @@ export async function startStripePayoutSweepWorker(opts: {
   db: Kysely<Database>;
   deps: StripePayoutSweepDeps;
 }): Promise<string> {
+  return opts.boss.work(
+    STRIPE_PAYOUT_SWEEP_QUEUE,
+    { batchSize: 1, includeMetadata: true },
+    async (jobs) => {
+      for (const job of jobs) {
+        await runStripePayoutSweep(opts.db, opts.deps, new Date(), {
+          finalAttempt: isFinalSweepAttempt(job),
+        });
+      }
+    },
+  );
+}
+
+/**
+ * Worker without the Stripe key or the payout owner (T-0448, review I2): consume the nightly job
+ * as a logged no-op so it never piles up; nothing is listed or posted.
+ */
+export async function startStripePayoutSweepNoopWorker(opts: {
+  boss: PgBoss;
+  log: (line: Record<string, unknown>) => void;
+}): Promise<string> {
   return opts.boss.work(STRIPE_PAYOUT_SWEEP_QUEUE, { batchSize: 1 }, async (jobs) => {
-    for (const _job of jobs) await runStripePayoutSweep(opts.db, opts.deps, new Date());
+    opts.log({ level: 'warn', event: 'stripe.payout_sweep_not_configured', jobs: jobs.length });
+    await Promise.resolve();
   });
 }

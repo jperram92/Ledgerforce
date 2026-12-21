@@ -5,7 +5,7 @@ status: resolved
 opened: 2026-12-15
 resolved: 2026-12-15
 opened_by: claude
-linked_tasks: [T-0402, T-0130, T-0075]
+linked_tasks: [T-0402, T-0130, T-0075, T-0448]
 linked_adrs: [ADR-0138, ADR-0142]
 superseded_by:
 ---
@@ -111,3 +111,38 @@ transfer leg only), DL-1568 (failed before posted: GP-027 then GP-061), DL-1569 
 the failure balance transaction check), DL-1570 (scope and follow-up cards T-0436, T-0437).
 ADR-0142 records the accounting treatment and the integration-contract change (`payout.failed`,
 the sweep). Migration 0109 adds the source type and `app.stripe_payout_failure`.
+
+## Addendum 2026-12-21 (T-0448) — Q7 failure `source`, Q8 Connect `account`
+
+Opened by the T-0402 security review (`.agent/evidence/T-0402/security-review-1.md`, L1 and I1).
+`docs.stripe.com` is still blocked by the agent proxy (403), so, as above, the facts come from the
+`stripe@19.1.0` type definitions (`npm pack` into the session scratchpad, read only, never
+installed or imported).
+
+| # | Source | Date | Finding |
+|---|---|---|---|
+| S8 | `stripe@19.1.0` `types/BalanceTransactions.d.ts` | 2026-12-21 | `source: string \| Stripe.BalanceTransactionSource \| null` — "This transaction relates to the Stripe object." The type is nullable because some transaction types relate to no object (e.g. `adjustment`, `stripe_fee`); nothing says a `payout_failure` may lack one. |
+| S9 | `stripe@19.1.0` `types/BalanceTransactionSources.d.ts` | 2026-12-21 | `BalanceTransactionSource` includes `Payout`: the object a payout's balance transactions relate to is the payout. |
+| S10 | `stripe@19.1.0` `types/Payouts.d.ts` `failure_balance_transaction` | 2026-12-21 | "the ID of the balance transaction that reverses the initial balance transaction and returns the funds from the failed payout back in your balance" — it is about that payout. |
+| S11 | `stripe@19.1.0` `types/Events.d.ts` `interface Event` | 2026-12-21 | `account?: string` — "The connected account that originates the event." Present only on events of connected accounts. |
+| S12 | `stripe@19.1.0` `types/WebhookEndpointsResource.d.ts` `WebhookEndpointCreateParams.connect` | 2026-12-21 | "Whether this endpoint should receive events from connected accounts (`true`), or from your account (`false`). Defaults to `false`." |
+| S13 | `stripe@19.1.0` `types/lib.d.ts` `stripeAccount` | 2026-12-21 | Requests on behalf of a connected account carry that account (the `Stripe-Account` header); without it a request reads the platform's own objects. |
+
+- **Q7 — may a `payout_failure` balance transaction have a null `source`?** No source says so.
+  The nullable type is shared by every transaction type (S8); the payout is a listed source type
+  (S9) and the failure transaction is defined as reversing *that payout* (S10). Accepting null
+  only widened the check, against its own comment. **Conclusion:** require `source` to equal the
+  payout id; a null or other source is refused (`INVALID_PAYOUT`). If Stripe ever sends null, the
+  payout is not posted wrongly: the webhook answers 5xx and the nightly sweep's final attempt
+  raises a Sync issue for it (T-0448 AC-3), so a person sees it. The client already refuses an
+  expanded object (only a string or null passes its shape check).
+- **Q8 — must payout events of a Connect `account` be refused?** LedgerForce runs on the
+  platform's own Stripe account (DL-1486, one payout owner per deployment). A connected
+  account's event reaches the endpoint only when the endpoint was created with `connect: true`
+  (S12), and carries `account` (S11). Processing one would read the payout's balance transactions
+  with the platform key and no `Stripe-Account` (S13): Stripe answers 404, the webhook 5xx, and
+  Stripe retries; nothing posts wrongly. A Connect payout is not the owner company's money and
+  must never post to its books. **Conclusion:** yes — a payout event that carries `account` should
+  be answered `ignored` (a new reason, e.g. `connected_account_event`) before any Stripe call, and
+  logged; the refund events should get the same rule. It changes the webhook's integration
+  contract, so it is carded as T-0458 rather than folded into this hardening card (DL-1623).

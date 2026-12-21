@@ -1,0 +1,386 @@
+{
+  "source": "Built for T-0448 (RQ-0248 addendum Q7) from the Payout and BalanceTransaction objects and PayoutListParams of the official stripe@19.1.0 type definitions (generated from Stripe's OpenAPI spec). Not recorded from a live account: docs.stripe.com and the API were unreachable and no key exists; ids and amounts are synthetic (redacted by construction). Payouts: one paid 2026-12-01 whose payout_failure transaction has a null source (refused), one failed before it was posted whose failure transaction carries a failure fee (no golden: it never posts, so the sweep's final attempt raises a Sync issue), and one failed before it was posted with a clean failure (webhook and sweep race on it). The sweep window of 2026-12-21 lists no paid and one failed payout. Read-only: GET only.",
+  "apiVersion": "2026-10-28.endive",
+  "interactions": [
+    {
+      "name": "txns-po_1T0448NullSource01",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions",
+        "form": {
+          "payout": "po_1T0448NullSource01",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "object": "balance_transaction",
+              "balance_type": "payments",
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 600,
+              "fee_details": [
+                {
+                  "amount": 545,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 55,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "status": "available",
+              "id": "txn_1T0448NullSrcChg",
+              "amount": 20600,
+              "available_on": 1795996800,
+              "created": 1795824000,
+              "net": 20000,
+              "reporting_category": "charge",
+              "source": "ch_1T0448NullSrcChg",
+              "type": "charge"
+            },
+            {
+              "object": "balance_transaction",
+              "balance_type": "payments",
+              "currency": "aud",
+              "description": "STRIPE PAYOUT",
+              "exchange_rate": null,
+              "fee": 0,
+              "fee_details": [],
+              "status": "available",
+              "id": "txn_1T0448NullSrcPay",
+              "amount": -20000,
+              "available_on": 1796083200,
+              "created": 1796083200,
+              "net": -20000,
+              "reporting_category": "payout",
+              "source": "po_1T0448NullSource01",
+              "type": "payout"
+            }
+          ],
+          "has_more": false,
+          "url": "/v1/balance_transactions"
+        }
+      }
+    },
+    {
+      "name": "retrieve-txn_1T0448NullSource1",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions/txn_1T0448NullSource1",
+        "form": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "balance_transaction",
+          "balance_type": "payments",
+          "currency": "aud",
+          "description": "Payout failure",
+          "exchange_rate": null,
+          "fee": 0,
+          "fee_details": [],
+          "status": "available",
+          "reporting_category": "payout_reversal",
+          "type": "payout_failure",
+          "id": "txn_1T0448NullSource1",
+          "amount": 20000,
+          "net": 20000,
+          "available_on": 1796266800,
+          "created": 1796266800,
+          "source": null
+        }
+      }
+    },
+    {
+      "name": "txns-po_1T0448StuckFee0001",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions",
+        "form": {
+          "payout": "po_1T0448StuckFee0001",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "object": "balance_transaction",
+              "balance_type": "payments",
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 300,
+              "fee_details": [
+                {
+                  "amount": 273,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 27,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "status": "available",
+              "id": "txn_1T0448StuckChg",
+              "amount": 9300,
+              "available_on": 1796083200,
+              "created": 1795910400,
+              "net": 9000,
+              "reporting_category": "charge",
+              "source": "ch_1T0448StuckChg",
+              "type": "charge"
+            },
+            {
+              "object": "balance_transaction",
+              "balance_type": "payments",
+              "currency": "aud",
+              "description": "STRIPE PAYOUT",
+              "exchange_rate": null,
+              "fee": 0,
+              "fee_details": [],
+              "status": "available",
+              "id": "txn_1T0448StuckPay",
+              "amount": -9000,
+              "available_on": 1796169600,
+              "created": 1796169600,
+              "net": -9000,
+              "reporting_category": "payout",
+              "source": "po_1T0448StuckFee0001",
+              "type": "payout"
+            }
+          ],
+          "has_more": false,
+          "url": "/v1/balance_transactions"
+        }
+      }
+    },
+    {
+      "name": "retrieve-txn_1T0448StuckFee001",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions/txn_1T0448StuckFee001",
+        "form": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "balance_transaction",
+          "balance_type": "payments",
+          "currency": "aud",
+          "description": "Payout failure",
+          "exchange_rate": null,
+          "fee": 150,
+          "fee_details": [
+            {
+              "amount": 150,
+              "currency": "aud",
+              "description": "Payout failure fee",
+              "type": "stripe_fee",
+              "application": null
+            }
+          ],
+          "status": "available",
+          "reporting_category": "payout_reversal",
+          "type": "payout_failure",
+          "id": "txn_1T0448StuckFee001",
+          "amount": 9000,
+          "net": 8850,
+          "available_on": 1796353200,
+          "created": 1796353200,
+          "source": "po_1T0448StuckFee0001"
+        }
+      }
+    },
+    {
+      "name": "txns-po_1T0448Concurrent01",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions",
+        "form": {
+          "payout": "po_1T0448Concurrent01",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "object": "balance_transaction",
+              "balance_type": "payments",
+              "currency": "aud",
+              "description": null,
+              "exchange_rate": null,
+              "fee": 450,
+              "fee_details": [
+                {
+                  "amount": 409,
+                  "currency": "aud",
+                  "description": "Stripe processing fees",
+                  "type": "stripe_fee",
+                  "application": null
+                },
+                {
+                  "amount": 41,
+                  "currency": "aud",
+                  "description": "GST",
+                  "type": "tax",
+                  "application": null
+                }
+              ],
+              "status": "available",
+              "id": "txn_1T0448ConcChg",
+              "amount": 15450,
+              "available_on": 1796169600,
+              "created": 1795996800,
+              "net": 15000,
+              "reporting_category": "charge",
+              "source": "ch_1T0448ConcChg",
+              "type": "charge"
+            },
+            {
+              "object": "balance_transaction",
+              "balance_type": "payments",
+              "currency": "aud",
+              "description": "STRIPE PAYOUT",
+              "exchange_rate": null,
+              "fee": 0,
+              "fee_details": [],
+              "status": "available",
+              "id": "txn_1T0448ConcPay",
+              "amount": -15000,
+              "available_on": 1796256000,
+              "created": 1796256000,
+              "net": -15000,
+              "reporting_category": "payout",
+              "source": "po_1T0448Concurrent01",
+              "type": "payout"
+            }
+          ],
+          "has_more": false,
+          "url": "/v1/balance_transactions"
+        }
+      }
+    },
+    {
+      "name": "retrieve-txn_1T0448Concurrent1",
+      "request": {
+        "method": "GET",
+        "path": "/v1/balance_transactions/txn_1T0448Concurrent1",
+        "form": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "balance_transaction",
+          "balance_type": "payments",
+          "currency": "aud",
+          "description": "Payout failure",
+          "exchange_rate": null,
+          "fee": 0,
+          "fee_details": [],
+          "status": "available",
+          "reporting_category": "payout_reversal",
+          "type": "payout_failure",
+          "id": "txn_1T0448Concurrent1",
+          "amount": 15000,
+          "net": 15000,
+          "available_on": 1796439600,
+          "created": 1796439600,
+          "source": "po_1T0448Concurrent01"
+        }
+      }
+    },
+    {
+      "name": "sweep-paid",
+      "request": {
+        "method": "GET",
+        "path": "/v1/payouts",
+        "form": {
+          "status": "paid",
+          "arrival_date[gte]": "1795219200",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [],
+          "has_more": false,
+          "url": "/v1/payouts"
+        }
+      }
+    },
+    {
+      "name": "sweep-failed",
+      "request": {
+        "method": "GET",
+        "path": "/v1/payouts",
+        "form": {
+          "status": "failed",
+          "arrival_date[gte]": "1795219200",
+          "limit": "100"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "object": "payout",
+              "automatic": true,
+              "currency": "aud",
+              "description": "STRIPE PAYOUT",
+              "destination": "ba_1T0448HarbourBank",
+              "failure_balance_transaction": "txn_1T0448StuckFee001",
+              "failure_code": "account_closed",
+              "failure_message": "The bank account has been closed.",
+              "livemode": false,
+              "metadata": {},
+              "method": "standard",
+              "original_payout": null,
+              "reconciliation_status": "completed",
+              "reversed_by": null,
+              "source_type": "card",
+              "statement_descriptor": "HARBOUR STRIPE",
+              "status": "failed",
+              "trace_id": null,
+              "type": "bank_account",
+              "id": "po_1T0448StuckFee0001",
+              "amount": 9000,
+              "arrival_date": 1796169600,
+              "balance_transaction": "txn_1T0448StuckPay",
+              "created": 1796083200
+            }
+          ],
+          "has_more": false,
+          "url": "/v1/payouts"
+        }
+      }
+    }
+  ]
+}
