@@ -1,0 +1,6 @@
+# MUTATION: completeReconciliation without lockBankAccount
+     × SS-PLAT-433 an undo waits for a reconciliation being completed (shared bank-account lock) and is then refused RECONCILED 13ms
+AssertionError: expected 'settled' to be 'pending' // Object.is equality
+Expected: "pending"
+Received: "settled"
+      Tests  1 failed | 7 passed (8)

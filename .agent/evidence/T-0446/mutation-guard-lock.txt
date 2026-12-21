@@ -1,0 +1,6 @@
+# MUTATION: 0112 guard without the payout advisory lock
+     × SS-PLAT-434 the guard waits for the payout’s lock (the connector’s key), so a failure posted meanwhile is seen 15ms
+AssertionError: expected 'settled' to be 'pending' // Object.is equality
+Expected: "pending"
+Received: "settled"
+      Tests  1 failed | 7 passed (8)
