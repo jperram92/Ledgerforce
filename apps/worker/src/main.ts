@@ -31,6 +31,7 @@ import { startInboxPollWorker } from './inbox-poll-jobs.ts';
 import { invoiceHandlersFromEnv } from './invoice-pdf-job.ts';
 import { startOutboxWorker } from './outbox-worker.ts';
 import { checkPgBossPins } from './pgboss-pins.ts';
+import { salesforceWriteBackFromEnv } from './salesforce-writeback.ts';
 import { startSecurityNoticeWorker } from './security-notices.ts';
 import { startStripePayoutSweepWorker } from './stripe-payout-sweep.ts';
 import { startStripeRefundSweepWorker, stripeRefundHandlers } from './stripe-refund-sweep.ts';
@@ -140,6 +141,18 @@ if (!stripeClient) {
     'LF_STRIPE_SECRET_KEY not set: approved Stripe refunds are not sent or swept nightly; their send retries and Stripe re-checks become Sync issues (STRIPE_NOT_CONFIGURED)',
   );
 }
+// Salesforce write-back (T-0067, T-0441, DL-1609): needs the KMS for the sealed Salesforce tokens.
+// With an https LF_PUBLIC_URL, posted invoices carry LF_PDF_Link__c (ADR-0143 item 4); unset or
+// http registers the handler without links; a value that is not an origin stops the worker.
+let salesforce: ReturnType<typeof salesforceWriteBackFromEnv>;
+try {
+  salesforce = salesforceWriteBackFromEnv(process.env, { kms });
+} catch (error) {
+  console.error(`LedgerForce worker: ${(error as Error).message}`);
+  process.exit(1);
+}
+if (salesforce.handler) registry.register(salesforce.handler);
+for (const warning of salesforce.warnings) console.warn(warning);
 await startOutboxWorker({ boss, db, registry });
 // Renders (T-0390, DL-1572): their own consumer, so a slow render never holds outbox.deliver.
 if (renderer) {

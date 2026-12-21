@@ -1,0 +1,15 @@
+     17| import type { Kms } from '@ledgerforce/shared/crypto';
+     18| import { describe, expect, it } from 'vitest';
+     19| import { salesforceWriteBackFromEnv } from './salesforce-writeback.ts';
+       | ^
+     20|
+     21| const kms: Kms = {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  01:31:34
+   Duration  964ms (transform 448ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

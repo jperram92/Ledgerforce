@@ -218,6 +218,9 @@ services:
       # (LF_SMTP_URL_SECRET), together with LF_SMTP_FROM. One without the other stops the worker.
       LF_SMTP_URL_FILE: /run/secrets/smtp_url
       LF_SMTP_FROM: ${LF_SMTP_FROM:-}
+      # The Salesforce PDF link base (T-0441, DL-1609): only an https origin is used for
+      # LF_PDF_Link__c; an http value (local installs) writes back without the link.
+      LF_PUBLIC_URL: ${LF_PUBLIC_URL}
     secrets: [lf_app_password, smtp_url]
     depends_on:
       setup: { condition: service_completed_successfully }
