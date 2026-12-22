@@ -37,6 +37,33 @@
       "provider": "claude",
       "timestamp": "2026-12-21T21:05:07.244Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-465",
+      "file": ".agent/evidence/T-0454/20261222-044122-tests-db.json",
+      "test": "1 test(s): packages/modules/bank/src/bank-locks-review.db.test.ts › SS-PLAT-465: a failure ingested late leaves a match on a later line standing [T-0454 F3] › SS-PLAT-465 D (arrived 05/11) matched to the 08/11 line, then reported failed on 06/11: the failure posts and the match stays (T-0466 will raise a Sync issue)",
+      "commit": "42c0d0486125-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-22T04:41:22.802Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-463",
+      "file": ".agent/evidence/T-0454/20261222-044122-tests-db.json",
+      "test": "3 test(s): packages/modules/bank/src/bank-locks-review.db.test.ts › SS-PLAT-463: a match committed during a completion cannot make a statement that does not tie look balanced [T-0454 F1] › SS-PLAT-463 serially, the closing balance out by 300.00 is NOT_BALANCED | packages/modules/bank/src/bank-locks-review.db.test.ts › SS-PLAT-463: a match committed during a completion cannot make a statement that does not tie look balanced [T-0454 F1] › SS-PLAT-463 with B’s 300.00 match started between the report’s queries, the completion is still NOT_BALANCED and no reconciliation is stored | packages/modules/bank/src/bank-locks-review.db.test.ts › SS-PLAT-463: a match committed during a completion cannot make a statement that does not tie look balanced [T-0454 F1] › SS-PLAT-463 with the true closing balance the statement completes",
+      "commit": "42c0d0486125-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-22T04:41:22.802Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-464",
+      "file": ".agent/evidence/T-0454/20261222-044122-tests-db.json",
+      "test": "3 test(s): packages/modules/bank/src/bank-locks-review.db.test.ts › SS-PLAT-464: a completed reconciliation never changes [T-0454 F2] › SS-PLAT-464 lf_app cannot reopen it, change its figures or set it back to completed (23514 bank_reconciliation_immutable) | packages/modules/bank/src/bank-locks-review.db.test.ts › SS-PLAT-464: a completed reconciliation never changes [T-0454 F2] › SS-PLAT-464 under REPEATABLE READ or SERIALIZABLE any UPDATE of it is refused (25000 bank_read_committed) | packages/modules/bank/src/bank-locks-review.db.test.ts › SS-PLAT-464: a completed reconciliation never changes [T-0454 F2] › SS-PLAT-464 an UPDATE waits for a holder of the bank-account lock (the December completion), then is refused",
+      "commit": "42c0d0486125-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-22T04:41:22.802Z",
+      "result": "passed"
     }
   ]
 }

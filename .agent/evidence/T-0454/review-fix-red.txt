@@ -1,0 +1,159 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae86f4972bb94dc45
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42699
+ ❯ |db| packages/modules/bank/src/bank-locks-review.db.test.ts (7 tests | 5 failed) 1910ms
+     × SS-PLAT-463 with B’s 300.00 match started between the report’s queries, the completion is still NOT_BALANCED and no reconciliation is stored 49ms
+     × SS-PLAT-463 with the true closing balance the statement completes 11ms
+     × SS-PLAT-464 lf_app cannot reopen it, change its figures or set it back to completed (23514 bank_reconciliation_immutable) 4ms
+     × SS-PLAT-464 under REPEATABLE READ or SERIALIZABLE any UPDATE of it is refused (25000 bank_read_committed) 3ms
+     × SS-PLAT-464 an UPDATE waits for a holder of the bank-account lock (the December completion), then is refused 16ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/bank-locks-review.db.test.ts > SS-PLAT-463: a match committed during a completion cannot make a statement that does not tie look balanced [T-0454 F1] > SS-PLAT-463 with B’s 300.00 match started between the report’s queries, the completion is still NOT_BALANCED and no reconciliation is stored
+AssertionError: promise resolved "{ …(2) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "reconciliationId": "01a29c07-c369-72f7-ad8a-78dd898e042e",
++   "report": {
++     "adjustedStatementBalance": Money {},
++     "asOf": "2026-11-10",
++     "balanced": true,
++     "bankAccountId": "01a29c07-c27d-7513-830f-531ddbd2ee05",
++     "bookBalance": Money {},
++     "companyId": "01a29c07-c1fa-7a43-8337-46ee5085648a",
++     "currency": "AUD",
++     "difference": Money {},
++     "failedPayoutPairs": [],
++     "glAccountId": "01a29c07-c201-78b7-bf83-62df2300bf79",
++     "reconciledPairs": [],
++     "reconciliationId": "01a29c07-c369-72f7-ad8a-78dd898e042e",
++     "startDate": "2026-11-04",
++     "statementClosingBalance": Money {},
++     "statementId": "01a29c07-c302-7e34-9fb6-3b68c5a17f45",
++     "unreconciledBookItems": [
++       {
++         "amount": Money {},
++         "entryDate": "2026-11-06",
++         "entryId": "01a29c07-c32b-7e1c-8b5d-6c40afee3109",
++         "entryNo": "J18-000001",
++         "memo": "Stripe payout po_1T0454RevwD0001 failed (account_closed)",
++         "sourceType": "payments_stripe_payout_failure",
++       },
++     ],
++     "unreconciledBookTotal": Money {},
++     "unreconciledCount": 2,
++     "unreconciledLines": [
++       {
++         "amount": Money {},
++         "description": "STRIPE B",
++         "id": "01a29c07-c307-7c36-9c2e-984a5e6a6279",
++         "postedOn": "2026-11-10",
++         "reference": null,
++         "statementId": "01a29c07-c302-7e34-9fb6-3b68c5a17f45",
++         "status": "unmatched",
++       },
++     ],
++     "unreconciledLinesTotal": Money {},
++   },
+  }
+
+ ❯ packages/modules/bank/src/bank-locks-review.db.test.ts:378:29
+    376|       pause.resume();
+    377|     }
+    378|     await expect(completing).rejects.toMatchObject({ code: 'NOT_BALANC…
+       |                             ^
+    379|     // The match waited for the completion (account FOR UPDATE vs its …
+    380|     expect(waited).toBe('pending');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |db| packages/modules/bank/src/bank-locks-review.db.test.ts > SS-PLAT-463: a match committed during a completion cannot make a statement that does not tie look balanced [T-0454 F1] > SS-PLAT-463 with the true closing balance the statement completes
+BankReconciliationError: statement 01a29c07-c302-7e34-9fb6-3b68c5a17f45 is already reconciled (01a29c07-c369-72f7-ad8a-78dd898e042e)
+ ❯ completeReconciliation packages/modules/bank/src/reconciliation.ts:450:11
+    448|   const st = await statement(trx, input.statementId, true);
+    449|   if (st.reconciliation_id !== null) {
+    450|     throw new BankReconciliationError(
+       |           ^
+    451|       'ALREADY_RECONCILED',
+    452|       `statement ${st.id} is already reconciled (${st.reconciliation_i…
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/bank/src/bank-locks-review.db.test.ts:387:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |db| packages/modules/bank/src/bank-locks-review.db.test.ts > SS-PLAT-464: a completed reconciliation never changes [T-0454 F2] > SS-PLAT-464 lf_app cannot reopen it, change its figures or set it back to completed (23514 bank_reconciliation_immutable)
+AssertionError: promise resolved "{ numAffectedRows: 1n, rows: [] }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "numAffectedRows": 1n,
++   "rows": [],
+  }
+
+ ❯ packages/modules/bank/src/bank-locks-review.db.test.ts:398:55
+    396|     const id = rec?.id ?? '';
+    397|     const refused = { code: '23514', constraint: 'bank_reconciliation_…
+    398|     await expect(f.inTenant((trx) => reopen(trx, id))).rejects.toMatch…
+       |                                                       ^
+    399|     await expect(
+    400|       f.inTenant((trx) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |db| packages/modules/bank/src/bank-locks-review.db.test.ts > SS-PLAT-464: a completed reconciliation never changes [T-0454 F2] > SS-PLAT-464 under REPEATABLE READ or SERIALIZABLE any UPDATE of it is refused (25000 bank_read_committed)
+AssertionError: promise resolved "{ numAffectedRows: 1n, rows: [] }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "numAffectedRows": 1n,
++   "rows": [],
+  }
+
+ ❯ packages/modules/bank/src/bank-locks-review.db.test.ts:428:8
+    426|           sql`UPDATE app.bank_reconciliation SET status = status WHERE…
+    427|         ),
+    428|       ).rejects.toMatchObject({ code: '25000', constraint: 'bank_read_…
+       |        ^
+    429|     }
+    430|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |db| packages/modules/bank/src/bank-locks-review.db.test.ts > SS-PLAT-464: a completed reconciliation never changes [T-0454 F2] > SS-PLAT-464 an UPDATE waits for a holder of the bank-account lock (the December completion), then is refused
+AssertionError: expected 'settled' to be 'pending' // Object.is equality
+
+Expected: "pending"
+Received: "settled"
+
+ ❯ packages/modules/bank/src/bank-locks-review.db.test.ts:452:20
+    450|     }
+    451|     expect((await completing).report.balanced).toBe(true);
+    452|     expect(waited).toBe('pending');
+       |                    ^
+    453|     await expect(updating).rejects.toMatchObject({
+    454|       code: '23514',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 2 passed (7)
+   Start at  04:34:38
+   Duration  6.09s (transform 2.18s, setup 0ms, import 2.90s, tests 1.91s, environment 0ms)
+

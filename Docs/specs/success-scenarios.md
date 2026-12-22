@@ -2092,3 +2092,21 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-451 — Pairing and matching the same entry do not deadlock
 - Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0454 (DL-1639)
 - **Given** a transaction holding Q's GP-027 entry lock · **When** Q is paired in another (it waits) and the first inserts the match of Q's GP-027 to the 04/11 line · **Then** the match commits and the pairing is refused `ALREADY_MATCHED`. With FOR UPDATE (before T-0454) PostgreSQL reports `deadlock detected`.
+
+| SS-PLAT-463 | A match committed while `completeReconciliation` builds its report cannot make a statement that does not tie read as balanced: the completion locks the bank account FOR UPDATE, so a `bank_match` insert waits; with the closing balance out by 300.00 and B's 300.00 match started between the report's queries, the completion is NOT_BALANCED (as serially) and nothing is stored; the true closing balance completes (T-0454 review F1, DL-1642) | UC-08 | MVP | db-integration | no | packages/modules/bank/src/bank-locks-review.db.test.ts | T-0454 | green (local; verify.sh and re-review pending) | [.agent/evidence/T-0454/manifest.json](../../.agent/evidence/T-0454/manifest.json) | pending (fix/T-0454-review-findings) |
+
+### SS-PLAT-463 — A completion cannot be torn by a concurrent match
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0454 (DL-1642)
+- **Given** November with B (10/11, 300.00) outstanding and a closing balance of 1,451.00 (true 1,151.00) · **When** the completion is paused after its unreconciled-lines query and B's match is started · **Then** the match waits, the completion is refused `NOT_BALANCED`, no reconciliation row exists, and the match then commits. A mutation back to FOR NO KEY UPDATE stores a balanced completion.
+
+| SS-PLAT-464 | A completed `app.bank_reconciliation` row never changes (migration 0115): any column change is refused (23514 `bank_reconciliation_immutable`), so reopen → unmatch → re-complete stops at its first step; a no-op passes; at REPEATABLE READ or SERIALIZABLE any UPDATE is refused (25000 `bank_read_committed`); an UPDATE waits for a holder of the bank-account lock, then is refused (T-0454 review F2, DL-1657) | UC-08 | MVP | db-integration | no | packages/modules/bank/src/bank-locks-review.db.test.ts | T-0454 | green (local; verify.sh and re-review pending) | [.agent/evidence/T-0454/manifest.json](../../.agent/evidence/T-0454/manifest.json) | pending (fix/T-0454-review-findings) |
+
+### SS-PLAT-464 — A completed reconciliation is immutable
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0454 (DL-1657)
+- **Given** November completed · **When** lf_app sets it `reopened` (with reason, by, at), changes its reason, or reopens and sets it back to `completed` in one transaction · **Then** 23514 `bank_reconciliation_immutable`; at REPEATABLE READ / SERIALIZABLE · **Then** 25000; **while** the December completion is held open · **Then** the reopen waits and is refused after it commits.
+
+| SS-PLAT-465 | A Stripe failure ingested after its payout's GP-027 was matched to a line dated after the failure posts and leaves the match active (0112 governs new matches only); T-0466 will raise a Sync issue for `posted_on > failed_on` (T-0454 review F3, DL-1658) | UC-08 | MVP | db-integration | no | packages/modules/bank/src/bank-locks-review.db.test.ts | T-0454 | green (local; verify.sh and re-review pending) | [.agent/evidence/T-0454/manifest.json](../../.agent/evidence/T-0454/manifest.json) | pending (fix/T-0454-review-findings) |
+
+### SS-PLAT-465 — A late failure leaves an earlier match standing
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0454 (DL-1658), T-0466
+- **Given** payout D (arrived 05/11) matched to the 08/11 line · **When** Stripe's failure on 06/11 is processed · **Then** the GP-061 posts with `failed_on` 06/11 and the match stays active (pinned until T-0466 adds the Sync issue).
