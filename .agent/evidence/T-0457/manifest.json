@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0457",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261221-211251-SS-PLAT-447-bas-lodged-attribution-390.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 a lodged October shows what it stored and the attribution warning naming August @ 390 [T-0457]",
+      "commit": "b7b3d0730aa9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T21:12:51.869Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261221-211252-SS-PLAT-447-bas-lodged-attribution-1440.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 a lodged October shows what it stored and the attribution warning naming August @ 1440 [T-0457]",
+      "commit": "b7b3d0730aa9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T21:12:52.259Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261221-211257-SS-PLAT-447-bas-lodged-confirm-390.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 390 [T-0457]",
+      "commit": "b7b3d0730aa9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T21:12:57.205Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261221-211259-SS-PLAT-447-bas-lodged-confirmed-390.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 390 [T-0457]",
+      "commit": "b7b3d0730aa9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T21:12:59.136Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261221-211257-SS-PLAT-447-bas-lodged-confirm-1440.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 1440 [T-0457]",
+      "commit": "b7b3d0730aa9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T21:12:57.826Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261221-211300-SS-PLAT-447-bas-lodged-confirmed-1440.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 1440 [T-0457]",
+      "commit": "b7b3d0730aa9-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T21:13:00.141Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-444",
+      "file": ".agent/evidence/T-0457/20261221-211307-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/bas-lodged-snapshot.db.test.ts › SS-PLAT-444: a lodged BAS stores what it reported; a decrease is carried only while no snapshot claims it [T-0457] › AC-3 recording August stores the reported labels and the decrease it left out | packages/modules/ar/src/bas-lodged-snapshot.db.test.ts › SS-PLAT-444: a lodged BAS stores what it reported; a decrease is carried only while no snapshot claims it [T-0457] › AC-3 once the note is held, September carries it and its snapshot claims it; October does not carry it again | packages/modules/ar/src/bas-lodged-snapshot.db.test.ts › SS-PLAT-444: a lodged BAS stores what it reported; a decrease is carried only while no snapshot claims it [T-0457] › AC-3 the database refuses a second claim of a decrease and any change to a snapshot",
+      "commit": "b7b3d0730aa9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:13:07.808Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-445",
+      "file": ".agent/evidence/T-0457/20261221-211307-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/bas-lodged-snapshot.db.test.ts › SS-PLAT-445: a late, backdated lodgement record warns and never loses a decrease [T-0457] › AC-1 October is lodged first; August has a decrease and no lodgement record | packages/modules/ar/src/bas-lodged-snapshot.db.test.ts › SS-PLAT-445: a late, backdated lodgement record warns and never loses a decrease [T-0457] › AC-1 recording August late and backdated is accepted with warnings naming October | packages/modules/ar/src/bas-lodged-snapshot.db.test.ts › SS-PLAT-445: a late, backdated lodgement record warns and never loses a decrease [T-0457] › AC-1/AC-2 October keeps what it lodged and warns; the decrease is not lost: November carries it",
+      "commit": "b7b3d0730aa9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:13:07.808Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-446",
+      "file": ".agent/evidence/T-0457/20261221-211307-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/bas-lodged-snapshot.db.test.ts › SS-PLAT-446: missing lodgement records warn; lodgements without a snapshot are confirmed by the preparer [T-0457] › AC-5 July was lodged before snapshots: its preparation asks to confirm both decreases | packages/modules/ar/src/bas-lodged-snapshot.db.test.ts › SS-PLAT-446: missing lodgement records warn; lodgements without a snapshot are confirmed by the preparer [T-0457] › AC-5 the preparer confirms one was claimed in July; the other is carried once its note is held | packages/modules/ar/src/bas-lodged-snapshot.db.test.ts › SS-PLAT-446: missing lodgement records warn; lodgements without a snapshot are confirmed by the preparer [T-0457] › AC-4 a later preparation warns about an earlier period with a decrease and no lodgement record",
+      "commit": "b7b3d0730aa9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:13:07.808Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-404",
+      "file": ".agent/evidence/T-0457/20261221-211316-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › GET returns the labels, the notes not held, their totals and the lodgement warning | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › refuses bad dates 400, a period without tax settings 422, without permission 403 and another tenant 404 | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › records the lodgement (201, audited), replays it (200) and refuses another day 409 and a day in the period 400 | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › after the lodgement, a note issued later and dated back leaves the warning, naming the lodgement",
+      "commit": "b7b3d0730aa9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:13:16.682Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-437",
+      "file": ".agent/evidence/T-0457/20261221-211316-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/tax/bas.db.test.ts › T-0427: the route returns the R6 carry-in and the GST reconciliation › SS-PLAT-437 November (not lodged) carries in the October decrease, with its source period and the reconciliation",
+      "commit": "b7b3d0730aa9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:13:16.682Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-439",
+      "file": ".agent/evidence/T-0457/20261221-211316-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/tax/bas.db.test.ts › T-0427: the route returns the R6 carry-in and the GST reconciliation › SS-PLAT-439 October (lodged) lists the decrease as excluded in its reconciliation",
+      "commit": "b7b3d0730aa9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:13:16.682Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261221-211316-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457] › a late, backdated lodgement returns its snapshot and LODGEMENT_RECORDED_LATE naming October | apps/api/src/tax/bas.db.test.ts › SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457] › GET October returns what it lodged: the decrease left out, no confirmation needed | apps/api/src/tax/bas.db.test.ts › SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457] › confirms a lodgement recorded without a snapshot: 422, 201 (audited), 200 replay, 409, 404, 403, 400",
+      "commit": "b7b3d0730aa9-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:13:16.682Z",
+      "result": "passed"
+    }
+  ]
+}

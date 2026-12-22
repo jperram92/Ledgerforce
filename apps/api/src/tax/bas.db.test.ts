@@ -11,6 +11,11 @@
  *   Idempotency-Key, audited) records the lodgement: 201, then 200 `replayed` for the same day,
  *   409 ALREADY_LODGED for another day, 400 INVALID_LODGEMENT for a day in the period.
  * - After the lodgement, a note issued later and dated back leaves the warning in place.
+ * - SS-PLAT-447 (T-0457, ADR-0140 A4): the lodgement response carries the stored snapshot and the
+ *   lodged-BAS warnings; the preparation returns `snapshot`, `confirmation_candidates` and
+ *   `lodged_bas_warnings`; `POST /tax/bas/lodgements/:id/confirmation` (tax.bas.prepare,
+ *   Idempotency-Key, audited) stores the preparer's confirmation for a lodgement recorded without a
+ *   snapshot: 201, 200 replay, 409 ALREADY_CONFIRMED, 422 NOT_A_CANDIDATE, 404 unknown, 403.
  *
  * Nothing posts beyond the Approved goldens the fixtures use (GP-040a, GP-057b).
  */
@@ -24,7 +29,7 @@ import {
 } from '@ledgerforce/ar';
 import { seedBillableCustomers, seedBillingCompany } from '@ledgerforce/ar/testing';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
-import { setTaxSettings } from '@ledgerforce/tax';
+import { recordBasLodgement, setTaxSettings } from '@ledgerforce/tax';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApi, type Api } from '../app.ts';
@@ -325,5 +330,95 @@ describe('T-0427: the route returns the R6 carry-in and the GST reconciliation',
     expect((b['gst_reconciliation'] as Record<string, unknown>)['moved']).toEqual([
       expect.objectContaining({ direction: 'excluded', source_id: variation, source_from: null }),
     ]);
+  });
+});
+
+describe('SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457]', () => {
+  it('a late, backdated lodgement returns its snapshot and LODGEMENT_RECORDED_LATE naming October', async () => {
+    const r = await lodge({ from: '2026-09-01', to: '2026-09-30', lodged_on: '2026-10-21' });
+    expect(r.status).toBe(201);
+    const b = await json(r);
+    expect(b['snapshot']).toMatchObject({ origin: 'at_lodgement', decreases: [] });
+    expect((b['snapshot'] as Record<string, unknown>)['labels']).toMatchObject({ G1: '0.0000' });
+    expect(b['warnings']).toEqual([
+      expect.objectContaining({
+        code: 'LODGEMENT_RECORDED_LATE',
+        from: '2026-10-01',
+        to: '2026-10-31',
+        decreases: [],
+        decrease_tax: '0.0000',
+      }),
+    ]);
+  });
+
+  it('GET October returns what it lodged: the decrease left out, no confirmation needed', async () => {
+    const b = await json(await prepare('from=2026-10-01&to=2026-10-31'));
+    expect(b['snapshot']).toMatchObject({
+      origin: 'at_lodgement',
+      decreases: [
+        expect.objectContaining({
+          source_id: variation,
+          treatment: 'excluded',
+          decrease_tax: '100.0000',
+        }),
+      ],
+    });
+    expect(b['confirmation_candidates']).toEqual([]);
+    expect(Array.isArray(b['lodged_bas_warnings'])).toBe(true);
+  });
+
+  it('confirms a lodgement recorded without a snapshot: 422, 201 (audited), 200 replay, 409, 404, 403, 400', async () => {
+    const legacy = await f.inTenant((trx) =>
+      recordBasLodgement(trx, {
+        companyId: f.companyId,
+        from: '2026-08-01',
+        to: '2026-08-31',
+        lodgedOn: '2026-09-21',
+      }),
+    );
+    const aug = await json(await prepare('from=2026-08-01&to=2026-08-31'));
+    expect(aug['snapshot']).toBeNull();
+    const path = `/tax/bas/lodgements/${legacy.lodgementId}/confirmation`;
+    const confirm = (claimed: unknown[], who = 'accountant', key?: string | null) =>
+      call('POST', path, who, {
+        body: { company_id: f.companyId, claimed },
+        ...(key === undefined ? {} : { key }),
+      });
+    const bogus = await confirm([{ source_type: 'single_supply_variation', source_id: variation }]);
+    expect(bogus.status).toBe(422);
+    expect((await json(bogus))['error']).toBe('NOT_A_CANDIDATE');
+    expect((await confirm([], 'clerk')).status).toBe(403);
+    expect((await confirm([], 'accountant', null)).status).toBe(400);
+    const ok = await confirm([]);
+    expect(ok.status).toBe(201);
+    const snap = await json(ok);
+    expect(snap).toMatchObject({
+      lodgement_id: legacy.lodgementId,
+      origin: 'preparer_confirmed',
+      labels: null,
+      decreases: [],
+      recorded_by: people['accountant']?.id,
+      replayed: false,
+    });
+    const again = await confirm([]);
+    expect(again.status).toBe(200);
+    expect(await json(again)).toMatchObject({ snapshot_id: snap['snapshot_id'], replayed: true });
+    const other = await confirm([{ source_type: 'single_supply_variation', source_id: variation }]);
+    expect(other.status).toBe(409);
+    expect((await json(other))['error']).toBe('ALREADY_CONFIRMED');
+    const unknown = await call(
+      'POST',
+      `/tax/bas/lodgements/${randomUUID()}/confirmation`,
+      'accountant',
+      {
+        body: { company_id: f.companyId, claimed: [] },
+      },
+    );
+    expect(unknown.status).toBe(404);
+    const audit = await f.admin.query<{ entity_id: string }>(
+      `SELECT entity_id FROM audit.audit_log WHERE entity_type = 'bas_lodgement_snapshot' AND tenant_id = $1`,
+      [f.tenantId],
+    );
+    expect(audit.rows.map((a) => a.entity_id)).toEqual([snap['snapshot_id']]);
   });
 });

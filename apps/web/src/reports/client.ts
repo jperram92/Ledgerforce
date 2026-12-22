@@ -187,6 +187,53 @@ export interface BasPreparation {
   carried_in: CarriedDecrease[];
   carried_in_total: DecreaseTotals;
   gst_reconciliation: GstReconciliation;
+  /** T-0457 (ADR-0140 A4): what this lodged BAS reported, or null. Optional for older servers. */
+  snapshot?: LodgedBasSnapshot | null;
+  /** T-0457: decreases to confirm for a lodgement recorded without a snapshot. */
+  confirmation_candidates?: ConfirmationCandidate[];
+  /** T-0457: late, backdated, missing and unconfirmed lodgements; attribution differences. */
+  lodged_bas_warnings?: LodgedBasWarning[];
+}
+
+export interface SnapshotDecrease {
+  source_type: MissingAdjustmentNote['source_type'];
+  source_id: string;
+  entry_id: string;
+  treatment: 'excluded' | 'claimed_in_period' | 'carried_in';
+  decrease_net: string;
+  decrease_tax: string;
+}
+
+/** What a lodged BAS reported (T-0457, migration 0114). */
+export interface LodgedBasSnapshot {
+  snapshot_id: string;
+  lodgement_id: string;
+  origin: 'at_lodgement' | 'preparer_confirmed';
+  labels: Record<string, string> | null;
+  decreases: SnapshotDecrease[];
+  recorded_by: string | null;
+  recorded_at: string;
+}
+
+export interface ConfirmationCandidate extends MissingAdjustmentNote {
+  kind: 'own_period' | 'carried_in';
+}
+
+export interface LodgedBasWarning extends DecreaseTotals {
+  code:
+    | 'LODGED_ATTRIBUTION_DIFFERS'
+    | 'LODGEMENT_RECORDED_LATE'
+    | 'EARLIER_PERIOD_NOT_LODGED'
+    | 'LODGEMENT_NEEDS_CONFIRMATION';
+  message: string;
+  from: string | null;
+  to: string | null;
+  decreases: MissingAdjustmentNote[];
+}
+
+export interface ConfirmLodgement {
+  company_id: string;
+  claimed: { source_type: string; source_id: string }[];
 }
 
 export interface CarriedDecrease extends MissingAdjustmentNote {
@@ -240,6 +287,11 @@ export interface ReportsClient {
   agedPayables(companyId: string, asOf: string): Promise<Aged>;
   basPreparation(companyId: string, q: { from: string; to: string }): Promise<BasPreparation>;
   recordLodgement(body: RecordLodgement, idempotencyKey: string): Promise<BasLodgement>;
+  confirmLodgement(
+    lodgementId: string,
+    body: ConfirmLodgement,
+    idempotencyKey: string,
+  ): Promise<LodgedBasSnapshot>;
 }
 
 /** `?company_id=…&from=…` in the given order, leaving out empty values. */
@@ -333,5 +385,7 @@ export function createReportsClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Rep
         ])}`,
       ),
     recordLodgement: (body, key) => post('/tax/bas/lodgements', body, key),
+    confirmLodgement: (lodgementId, body, key) =>
+      post(`/tax/bas/lodgements/${encodeURIComponent(lodgementId)}/confirmation`, body, key),
   };
 }

@@ -1,0 +1,2 @@
+[6/6] [chromium] › tests/e2e/web/bas-lodged-snapshot.spec.ts:355:3 › SS-PLAT-447 an auditor (tax.read only) sees the confirmation warning without the form @ 1440 [T-0457]
+  6 passed (23.8s)
