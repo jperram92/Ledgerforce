@@ -423,10 +423,13 @@ async function failedPayouts(
  * with itself but not with the FOR KEY SHARE of a bank_match insert's foreign-key check, so a
  * match in progress never deadlocks against a lock holder.
  */
-async function lockBankAccount(trx: Trx, bankAccountId: string): Promise<void> {
-  await sql`SELECT 1 FROM app.bank_account WHERE id = ${bankAccountId} FOR NO KEY UPDATE`.execute(
-    trx,
-  );
+async function lockBankAccount(
+  trx: Trx,
+  bankAccountId: string,
+  mode: 'no key update' | 'update' = 'no key update',
+): Promise<void> {
+  await sql`SELECT 1 FROM app.bank_account WHERE id = ${bankAccountId}
+              ${mode === 'update' ? sql`FOR UPDATE` : sql`FOR NO KEY UPDATE`}`.execute(trx);
 }
 
 export interface CompleteReconciliationInput extends ReportInput {
@@ -442,9 +445,13 @@ export async function completeReconciliation(
   input: CompleteReconciliationInput,
 ): Promise<{ reconciliationId: string; report: ReconciliationReport }> {
   // Lock order: the bank account, then the statement (no deadlock with undoFailedPayoutPair or
-  // runMatching, which lock the bank account first).
+  // runMatching, which lock the bank account first). FOR UPDATE here only (T-0454 review F1,
+  // DL-1642): it also excludes the FOR KEY SHARE of a bank_match insert's foreign-key check, so no
+  // match commits between the report's statements and a statement that does not tie can never
+  // read as balanced. The completion waits for no line, entry or payout lock, so a match holding
+  // those and waiting here forms no cycle.
   const of = await statement(trx, input.statementId);
-  await lockBankAccount(trx, of.bank_account_id);
+  await lockBankAccount(trx, of.bank_account_id, 'update');
   const st = await statement(trx, input.statementId, true);
   if (st.reconciliation_id !== null) {
     throw new BankReconciliationError(
