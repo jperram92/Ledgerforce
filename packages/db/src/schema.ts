@@ -669,7 +669,7 @@ export interface BasLodgementTable {
   created_at: Timestamp;
 }
 
-/** What a lodged BAS reported (migration 0114, T-0457, ADR-0140 A4); immutable. */
+/** What a lodged BAS reported (migration 0116, T-0457, ADR-0140 A4); immutable. */
 export interface BasLodgementSnapshotTable {
   id: Generated<string>;
   tenant_id: TenantId;
@@ -680,7 +680,7 @@ export interface BasLodgementSnapshotTable {
   created_at: Timestamp;
 }
 
-/** Reported labels of an at_lodgement snapshot (migration 0114, T-0457); immutable. */
+/** Reported labels of an at_lodgement snapshot (migration 0116, T-0457); immutable. */
 export interface BasLodgementSnapshotLabelTable {
   tenant_id: TenantId;
   snapshot_id: string;
@@ -688,7 +688,7 @@ export interface BasLodgementSnapshotLabelTable {
   amount: string;
 }
 
-/** Decreases a lodged BAS left out, claimed in period or carried in (migration 0114); immutable. */
+/** Decreases a lodged BAS left out, claimed in period or carried in (migration 0116); immutable. */
 export interface BasLodgementSnapshotDecreaseTable {
   id: Generated<string>;
   tenant_id: TenantId;

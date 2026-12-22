@@ -204,7 +204,7 @@ export interface SnapshotDecrease {
   decrease_tax: string;
 }
 
-/** What a lodged BAS reported (T-0457, migration 0114). */
+/** What a lodged BAS reported (T-0457, migration 0116). */
 export interface LodgedBasSnapshot {
   snapshot_id: string;
   lodgement_id: string;

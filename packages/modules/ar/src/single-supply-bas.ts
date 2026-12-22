@@ -397,7 +397,7 @@ const decreasesCte = (companyId: string) => sql`
 
 /**
  * CTEs `lodged` (each lodgement of the company with its snapshot id, or null) and `claims` (each
- * decrease a snapshot lists, with its lodgement and treatment) (T-0457, migration 0114).
+ * decrease a snapshot lists, with its lodgement and treatment) (T-0457, migration 0116).
  */
 const lodgedCtes = (companyId: string) => sql`
       lodged AS (

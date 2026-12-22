@@ -1,6 +1,6 @@
 /**
  * Reading what a lodged BAS reported (T-0457, RQ-0254, DL-1633, ADR-0140 amendment A4): the
- * snapshot stored by `recordLodgedBas` or `confirmLodgedBasDecreases` (migration 0114). Read-only;
+ * snapshot stored by `recordLodgedBas` or `confirmLodgedBasDecreases` (migration 0116). Read-only;
  * every query filters on the company and runs under RLS.
  */
 import type { Database } from '@ledgerforce/db';

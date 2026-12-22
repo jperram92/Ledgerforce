@@ -103,7 +103,7 @@ a reading of the GST Act itself (T-0428 owns that).
 
 ## Conclusion / decision
 
-- New immutable tables (migration 0114): `app.bas_lodgement_snapshot` (one per lodgement; origin
+- New immutable tables (migration 0116): `app.bas_lodgement_snapshot` (one per lodgement; origin
   `at_lodgement` or `preparer_confirmed`), `app.bas_lodgement_snapshot_label` (reported labels,
   NUMERIC(19,4)) and `app.bas_lodgement_snapshot_decrease` (excluded, claimed in period, carried
   in), with a unique claim per decrease per company. Tenant-owned, RLS ENABLE + FORCE. No ledger

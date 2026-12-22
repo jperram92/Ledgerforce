@@ -224,7 +224,7 @@ Decisions: DL-1633 to DL-1636. Review: T-0427 accounting review M1 (DL-1625). Th
 amendments A1 to A3 are not edited. This amendment supersedes only the part of R10 that decides
 carry-forward by recomputing from lodgement days, for lodgements that have a snapshot.
 
-**R11.** `app.bas_lodgement_snapshot` (migration 0114, with `_label` and `_decrease`) stores what a
+**R11.** `app.bas_lodgement_snapshot` (migration 0116, with `_label` and `_decrease`) stores what a
 lodged BAS reported. `recordLodgedBas` (ar) records the lodgement (R7) and, in the same transaction,
 an `at_lodgement` snapshot: the reported labels (`reportedRaw`) and each decrease with GST over $75
 of its own period (`claimed_in_period` when the note was held, `excluded` otherwise) and each
