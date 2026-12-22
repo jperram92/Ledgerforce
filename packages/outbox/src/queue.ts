@@ -30,6 +30,21 @@ export const OUTBOX_QUEUE_OPTIONS = Object.freeze({
 } satisfies Omit<Queue, 'name'>);
 
 /**
+ * The dead-letter queue's own retries (T-0461 security review L-1, DL-1659). Its consumer records the
+ * Sync issue in a tenant transaction, so it needs a pooled connection; with pg-boss's defaults (2
+ * retries, no delay) three 30 s acquire timeouts in a row (a busy worker pool, a short database
+ * outage) marked the dead letter `failed` and the Sync issue was never recorded. 20 retries from
+ * 30 s with backoff capped at 1 h span about 14 h. No dead letter of its own: a dead letter that
+ * still fails stays `failed` in pg-boss (kept for the queue's retention).
+ */
+export const OUTBOX_DEAD_LETTER_QUEUE_OPTIONS = Object.freeze({
+  retryLimit: 20,
+  retryDelay: 30,
+  retryBackoff: true,
+  retryDelayMax: 60 * 60,
+} satisfies Omit<Queue, 'name'>);
+
+/**
  * Renders have their own delivery queue (T-0390, RQ-0249 F2, DL-1572, security review M-2): a
  * render holds its consumer for up to 30 s, so it must not hold `outbox.deliver`. Same job shape,
  * retry policy and dead-letter queue as `outbox.deliver`, so Sync issues and one-click retry work
