@@ -238,3 +238,63 @@ describe('SS-PLAT-457 insertInvoiceRendition stores only a checked render of a p
     expect(again.html[0]).not.toContain('062-000');
   }, 60_000);
 });
+
+/**
+ * T-0461 security review L-2 and the hash comparison (DL-1660). SS-PLAT-467 — `renderInvoiceRendition`
+ * renders only a source `loadInvoiceRenditionSource` returned in this process: a hand-built source
+ * (never loaded, over the size cap, printing other bank details) or a copy of a loaded one is refused
+ * before the renderer runs; a byte changed after the check anywhere but the header is caught by the
+ * sha256 comparison in `insertInvoiceRendition`.
+ */
+describe('SS-PLAT-467 only a loaded source is rendered; changed bytes fail the hash [T-0461]', () => {
+  it('SS-PLAT-467 a hand-built source is refused before the renderer runs and nothing is stored', async () => {
+    const { x } = await scenario();
+    const r = renderer();
+    const handBuilt = {
+      kind: 'source' as const,
+      companyId: x.f.companyId,
+      invoiceId: x.invoiceId,
+      fileName: 'x.pdf',
+      html: `PAY BSB 999-999 ${'x'.repeat(5_000_000)}`,
+      remittanceBankAccountId: null,
+    };
+    const err = await renderInvoiceRendition(r, handBuilt).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(RenditionError);
+    expect(err).toMatchObject({ code: 'UNCHECKED_SOURCE', retryable: false });
+    expect(r.html).toEqual([]);
+    expect(await renditions(x)).toBe(0);
+  }, 60_000);
+
+  it('SS-PLAT-467 a copy of a loaded source, even with only the HTML changed, is refused', async () => {
+    const { x } = await scenario();
+    const source = await x.f.inTenant((trx) =>
+      loadInvoiceRenditionSource(trx, { companyId: x.f.companyId, invoiceId: x.invoiceId, kms }),
+    );
+    if (source.kind !== 'source') throw new Error('expected an invoice to render');
+    const r = renderer();
+    for (const copy of [{ ...source }, { ...source, html: '<p>PAY BSB 999-999</p>' }]) {
+      expect(await renderInvoiceRendition(r, copy).catch((e: unknown) => e)).toMatchObject({
+        code: 'UNCHECKED_SOURCE',
+      });
+    }
+    expect(Object.isFrozen(source)).toBe(true);
+    expect(r.html).toEqual([]);
+    // The loaded source itself renders.
+    expect((await renderInvoiceRendition(r, source)).invoiceId).toBe(x.invoiceId);
+  }, 60_000);
+
+  it('SS-PLAT-467 a byte changed after the check past the %PDF- header fails the sha256 comparison', async () => {
+    const { x } = await scenario();
+    const rendered = await prepare(x, renderer());
+    const last = rendered.pdf.content.length - 1;
+    rendered.pdf.content[last] = (rendered.pdf.content[last] ?? 0) ^ 0xff;
+    const err = await store(x, rendered).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(RenditionError);
+    expect(err).toMatchObject({
+      code: 'NOT_A_PDF',
+      retryable: false,
+      message: 'the PDF changed after it was checked',
+    });
+    expect(await renditions(x)).toBe(0);
+  }, 60_000);
+});

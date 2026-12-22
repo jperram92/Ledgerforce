@@ -47,7 +47,9 @@ export type RenditionErrorCode =
   | 'NOT_FOUND'
   | 'NOT_POSTED'
   /** Not a `RenderedInvoice` from `renderInvoiceRendition` (T-0461, DL-1648). */
-  | 'UNCHECKED_PDF';
+  | 'UNCHECKED_PDF'
+  /** Not a source from `loadInvoiceRenditionSource` (T-0461 security review L-2, DL-1660). */
+  | 'UNCHECKED_SOURCE';
 
 /** A failure no retry can fix: the outbox dead-letters it at once (describeFailure). */
 export class RenditionError extends Error {
@@ -211,6 +213,13 @@ export type InvoiceRenditionSource =
       remittanceBankAccountId: string | null;
     };
 
+/**
+ * The sources `loadInvoiceRenditionSource` returned in this process (frozen): the only ones
+ * `renderInvoiceRendition` renders, so a render is always of a loaded posted invoice, within the
+ * size cap, with the remittance account it really prints (T-0461 security review L-2, DL-1660).
+ */
+const loadedSources = new WeakSet<object>();
+
 export async function loadInvoiceRenditionSource(
   trx: Trx,
   input: Pick<StoreInvoiceRenditionInput, 'companyId' | 'invoiceId' | 'kms' | 'limits'>,
@@ -234,14 +243,16 @@ export async function loadInvoiceRenditionSource(
   const { doc, remittanceBankAccountId } = loaded;
   const html = renderInvoiceHtml(doc);
   checkRenderSize(doc.lines.length, html, input.limits);
-  return {
-    kind: 'source',
+  const source = Object.freeze({
+    kind: 'source' as const,
     companyId: input.companyId,
     invoiceId: input.invoiceId,
     fileName: `${doc.invoiceNo}.pdf`,
     html,
     remittanceBankAccountId,
-  };
+  });
+  loadedSources.add(source);
+  return source;
 }
 
 /**
@@ -266,6 +277,12 @@ export async function renderInvoiceRendition(
   renderer: PdfRenderPort,
   source: Extract<InvoiceRenditionSource, { kind: 'source' }>,
 ): Promise<RenderedInvoice> {
+  if (!loadedSources.has(source)) {
+    throw new RenditionError(
+      'UNCHECKED_SOURCE',
+      'renderInvoiceRendition renders only what loadInvoiceRenditionSource returned',
+    );
+  }
   const pdf = await renderCheckedPdf(renderer, source.html);
   const rendered = Object.freeze({
     companyId: source.companyId,
