@@ -2014,6 +2014,18 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-458 — A full worker pool fails retryably instead of waiting for ever
 - Phase: MVP · Layer: **db-integration + unit** · Screenshot evidence: no · Task(s): T-0461 (DL-1649)
 - **Given** `createWorkerDb` with a 300 ms acquire timeout and all `WORKER_DB_POOL_SIZE` connections held in open transactions · **When** one more tenant transaction starts · **Then** it rejects in under 3 s with "timeout exceeded when trying to connect", `isPermanentFailure` is false, and after the holders release the pool serves again; main.ts builds its pool with `createWorkerDb(url)` and the timeout is 30 s.
+
+| SS-PLAT-466 | The outbox dead-letter queue retries 20 times from 30 s with backoff (capped at 1 h), so a busy pool does not lose the Sync issue; `installOutboxQueues` applies the policy on a fresh install and on upgrade over a queue with the old defaults (T-0461 security review L-1, DL-1659) | UC-01, UC-02 | MVP | db-integration | no | packages/outbox/src/dead-letter-policy.db.test.ts | T-0461 | green (local; verify.sh and review pending) | [.agent/evidence/T-0461/manifest.json](../../.agent/evidence/T-0461/manifest.json) | pending (T-0461 branch) |
+
+### SS-PLAT-466 — The dead-letter queue survives a busy pool
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0461 (DL-1659)
+- **Given** the outbox queues installed, or the dead-letter queue reset to pg-boss's defaults (2 retries, no delay) and installed again · **When** the queue is read and a dead letter is sent · **Then** queue and job carry 20 retries, 30 s delay, backoff and a 1 h cap, a retry span of more than an hour.
+
+| SS-PLAT-467 | `renderInvoiceRendition` renders only a source `loadInvoiceRenditionSource` returned: a hand-built source (5 MB of HTML printing other bank details, null remittance id) or a copy of a loaded source is refused (UNCHECKED_SOURCE) before the renderer runs; a byte changed after the check past the `%PDF-` header fails the sha256 comparison and nothing is stored (T-0461 security review L-2, DL-1660) | UC-01, UC-02 | MVP | db-integration | no | packages/modules/documents/src/invoice-rendition-guard.db.test.ts | T-0461 | green (local; verify.sh and review pending) | [.agent/evidence/T-0461/manifest.json](../../.agent/evidence/T-0461/manifest.json) | pending (T-0461 branch) |
+
+### SS-PLAT-467 — Only a loaded source is rendered; a changed byte fails the hash
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0461 (DL-1660)
+- **Given** a posted invoice · **When** a hand-built source, or a copy of the loaded source with or without other HTML, is rendered · **Then** UNCHECKED_SOURCE, permanent, the renderer was not called and no row exists; the loaded source itself renders. **When** the last byte of a checked PDF is changed before the insert · **Then** NOT_A_PDF "the PDF changed after it was checked" and no row.
 | SS-PLAT-428 | The worker registers the Salesforce write-back handler when the KMS is configured; an https `LF_PUBLIC_URL` is its PDF link base (LF_PDF_Link__c); an unset or `http:` value registers it without links and logs why; a value that is not an http(s) origin stops the worker; without the KMS nothing is registered and the gap is logged (DL-1609) | UC-02 | MVP | unit | no | apps/worker/src/salesforce-writeback.test.ts | T-0441 | green (local; verify.sh and review pending) | [.agent/evidence/T-0441/manifest.json](../../.agent/evidence/T-0441/manifest.json) | pending (T-0441 branch) |
 
 ### SS-PLAT-428 — The worker writes the PDF link to Salesforce

@@ -302,3 +302,31 @@ are now guaranteed rather than conventions:
 | A write in `prepare` fails 25006; no inbox row, no `handle`; no switch back to read-write (SS-PLAT-456) | `packages/outbox/src/prepare-read-only.db.test.ts` | db tests |
 | Unchecked, altered or other-tenant renders refused; stale remittance account refused as retryable, next render current (SS-PLAT-457) | `packages/modules/documents/src/invoice-rendition-guard.db.test.ts` | db tests |
 | Full worker pool fails retryably within the bound (SS-PLAT-458) | `apps/worker/src/pool-acquire-timeout.db.test.ts`, `apps/worker/src/pool-size.test.ts` | db + unit tests |
+
+## Amendment 5 note — correction, 2026-12-22 (T-0461 security review, DL-1659..DL-1661)
+
+The note above is kept as written; the independent review of T-0461
+(`.agent/evidence/T-0461/security-review-1.md`) found three of its statements stronger than the code.
+They are corrected here.
+
+- **L-2 bullet ("cannot be switched back").** SET cannot switch the transaction back, and now
+  `commitAndContinue` is refused in a read-only transaction and a `prepare` that returns in another
+  transaction (raw `COMMIT; BEGIN`) fails permanently with that transaction rolled back. SQL that
+  commits twice or more on its own inside `prepare` is not caught; it is deliberate code (DL-1661).
+- **L-1 bullet ("only a `RenderedInvoice`").** It held for the render, not for its input: a hand-built
+  source was rendered and stored. `renderInvoiceRendition` now renders only a source that
+  `loadInvoiceRenditionSource` returned (DL-1660).
+- **I-1 bullet (stale remittance account).** The guard covers the render-to-store window only. The
+  invoice email is a later event and attaches the stored PDF without checking the account, so if the
+  remittance account is replaced between the store and the email, the customer gets a PDF with the
+  old account while the email body shows the new one. A customer could pay into the old account.
+  Open; carded as **T-0470** (DL-1661).
+- **L-3 bullet (pool acquire timeout), side effect.** With the 30 s acquire timeout, the dead-letter
+  queue's pg-boss default policy (2 immediate retries) could lose a Sync issue during about 90 s of a
+  full pool; it now retries 20 times from 30 s with backoff, applied on upgrade too (DL-1659).
+
+| Check | Where | Gate |
+|---|---|---|
+| `commitAndContinue` and `COMMIT; BEGIN` in `prepare` refused, no row (SS-PLAT-456) | `packages/outbox/src/prepare-read-only.db.test.ts` | db tests |
+| Dead-letter queue policy on install and on upgrade (SS-PLAT-466) | `packages/outbox/src/dead-letter-policy.db.test.ts` | db tests |
+| Hand-built or copied source refused before render; changed byte fails the hash (SS-PLAT-467) | `packages/modules/documents/src/invoice-rendition-guard.db.test.ts` | db tests |

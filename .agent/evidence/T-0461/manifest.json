@@ -37,6 +37,51 @@
       "provider": "claude",
       "timestamp": "2026-12-21T21:02:35.907Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-458",
+      "file": ".agent/evidence/T-0461/20261222-044558-tests-db.json",
+      "test": "1 test(s): apps/worker/src/pool-acquire-timeout.db.test.ts › SS-PLAT-458 the worker pool has an acquire timeout [T-0461] › SS-PLAT-458 with every connection held, a further transaction fails retryably within the bound instead of waiting for ever",
+      "commit": "73682c0ffd1c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-22T04:45:58.653Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-466",
+      "file": ".agent/evidence/T-0461/20261222-044558-tests-db.json",
+      "test": "3 test(s): packages/outbox/src/dead-letter-policy.db.test.ts › SS-PLAT-466 the dead-letter queue retries long enough to survive a busy pool [T-0461] › SS-PLAT-466 the policy retries with delay and backoff for more than an hour | packages/outbox/src/dead-letter-policy.db.test.ts › SS-PLAT-466 the dead-letter queue retries long enough to survive a busy pool [T-0461] › SS-PLAT-466 a fresh install gives the queue and its jobs the policy | packages/outbox/src/dead-letter-policy.db.test.ts › SS-PLAT-466 the dead-letter queue retries long enough to survive a busy pool [T-0461] › SS-PLAT-466 re-installing over a queue with the old defaults upgrades it",
+      "commit": "73682c0ffd1c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-22T04:45:58.653Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-456",
+      "file": ".agent/evidence/T-0461/20261222-044558-tests-db.json",
+      "test": "5 test(s): packages/outbox/src/prepare-read-only.db.test.ts › SS-PLAT-456 prepare is read-only [T-0461] › SS-PLAT-456 a write through ctx.read is refused; no write, no inbox row, handle never runs | packages/outbox/src/prepare-read-only.db.test.ts › SS-PLAT-456 prepare is read-only [T-0461] › SS-PLAT-456 prepare cannot switch its transaction back to read-write | packages/outbox/src/prepare-read-only.db.test.ts › SS-PLAT-456 prepare is read-only [T-0461] › SS-PLAT-456 reads in prepare still work, in the event tenant, and the effect commits in handle | packages/outbox/src/prepare-read-only.db.test.ts › SS-PLAT-456 prepare is read-only [T-0461] › SS-PLAT-456 commitAndContinue inside prepare is refused and its write never commits | packages/outbox/src/prepare-read-only.db.test.ts › SS-PLAT-456 prepare is read-only [T-0461] › SS-PLAT-456 a prepare that ends its transaction (COMMIT; BEGIN) fails permanently and its write is rolled back",
+      "commit": "73682c0ffd1c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-22T04:45:58.653Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-457",
+      "file": ".agent/evidence/T-0461/20261222-044558-tests-db.json",
+      "test": "6 test(s): packages/modules/documents/src/invoice-rendition-guard.db.test.ts › SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] › SS-PLAT-457 an object renderInvoiceRendition did not return is refused permanently, even with real PDF bytes | packages/modules/documents/src/invoice-rendition-guard.db.test.ts › SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] › SS-PLAT-457 bytes changed after the check are refused | packages/modules/documents/src/invoice-rendition-guard.db.test.ts › SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] › SS-PLAT-457 a render stored under another tenant finds no posted invoice there | packages/modules/documents/src/invoice-rendition-guard.db.test.ts › SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] › SS-PLAT-457 with the remittance account unchanged the render is stored once | packages/modules/documents/src/invoice-rendition-guard.db.test.ts › SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] › SS-PLAT-457 a remittance account replaced during the render is refused as retryable; the next render prints the new account | packages/modules/documents/src/invoice-rendition-guard.db.test.ts › SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] › SS-PLAT-457 a remittance account archived during the render is refused as retryable; the next render prints no account",
+      "commit": "73682c0ffd1c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-22T04:45:58.653Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-467",
+      "file": ".agent/evidence/T-0461/20261222-044558-tests-db.json",
+      "test": "3 test(s): packages/modules/documents/src/invoice-rendition-guard.db.test.ts › SS-PLAT-467 only a loaded source is rendered; changed bytes fail the hash [T-0461] › SS-PLAT-467 a hand-built source is refused before the renderer runs and nothing is stored | packages/modules/documents/src/invoice-rendition-guard.db.test.ts › SS-PLAT-467 only a loaded source is rendered; changed bytes fail the hash [T-0461] › SS-PLAT-467 a copy of a loaded source, even with only the HTML changed, is refused | packages/modules/documents/src/invoice-rendition-guard.db.test.ts › SS-PLAT-467 only a loaded source is rendered; changed bytes fail the hash [T-0461] › SS-PLAT-467 a byte changed after the check past the %PDF- header fails the sha256 comparison",
+      "commit": "73682c0ffd1c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-22T04:45:58.653Z",
+      "result": "passed"
     }
   ]
 }
