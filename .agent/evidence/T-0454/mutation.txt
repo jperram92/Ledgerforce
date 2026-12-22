@@ -1,0 +1,42 @@
+=== mutation: 0114 bank_match_account_lock trigger removed (direct unmatch)
+     × SS-PLAT-450 under REPEATABLE READ or SERIALIZABLE, matching, pairing, unmatching, undoing and completing are refused 10ms
+     × SS-PLAT-448 a direct lf_app unmatch waits for the completion (database lock) 11ms
+     × SS-PLAT-448 unmatchLine of a covered line waits for the completion, then is refused RECONCILED 616ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  3 failed | 5 passed (8)
+exit=1
+=== mutation: 0114 bank_match trigger and unmatchLine lockBankAccount removed
+     × SS-PLAT-450 under REPEATABLE READ or SERIALIZABLE, matching, pairing, unmatching, undoing and completing are refused 11ms
+     × SS-PLAT-448 a direct lf_app unmatch waits for the completion (database lock) 13ms
+     × SS-PLAT-448 unmatchLine of a covered line waits for the completion, then is refused RECONCILED 17ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  3 failed | 5 passed (8)
+exit=1
+=== mutation: 0114 bank_book_offset_account_lock trigger removed (direct undo)
+     × SS-PLAT-450 under REPEATABLE READ or SERIALIZABLE, matching, pairing, unmatching, undoing and completing are refused 47ms
+     × SS-PLAT-448 a direct lf_app undo of a pair waits for the completion (database lock in the 0111 path) 21ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 6 passed (8)
+exit=1
+=== mutation: matching.ts bank-account lock back to FOR UPDATE (I2)
+     × SS-PLAT-451 a match holding Q’s entry lock completes; the pairing then waits and is refused ALREADY_MATCHED 1017ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 7 passed (8)
+exit=1
+=== mutation: connector lockPayout key drifts from app.stripe_payout_lock_key (L1)
+     × SS-PLAT-449 while the connector’s own lockPayout holds T, a match of T’s deposit waits; then it is recorded 20ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 7 passed (8)
+exit=1
+=== mutation: 0114 isolation checks disabled (L4)
+     × SS-PLAT-450 under REPEATABLE READ or SERIALIZABLE, matching, pairing, unmatching, undoing and completing are refused 6ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 7 passed (8)
+exit=1
+DONE
+# Notes (claude): each mutation was applied to a fresh copy and restored after its run
+# (scripted). Mutations 1-3 also break the isolation test (the removed trigger carries the
+# READ COMMITTED check for that write) and, in 1, the REPEATABLE READ unmatch then commits, so
+# the later unmatchLine test fails on NOT_MATCHED (state cascade). Mutation 2 removes both the
+# database and the module lock: unmatchLine no longer waits (17 ms). With only the module lock
+# removed the database lock alone keeps the module test green (defence in depth, DL-1638).

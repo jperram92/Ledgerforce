@@ -292,7 +292,9 @@ export async function runMatching(
 ): Promise<MatchingRunResult> {
   const bank = await bankAccount(trx, opts.bankAccountId);
   // One run per bank account at a time, so two runs cannot pair the same transaction twice.
-  await sql`SELECT 1 FROM app.bank_account WHERE id = ${bank.id} FOR UPDATE`.execute(trx);
+  // FOR NO KEY UPDATE (T-0454, DL-1639): serialises the bank-account lockers without blocking the
+  // FOR KEY SHARE of a bank_match insert's foreign-key check.
+  await sql`SELECT 1 FROM app.bank_account WHERE id = ${bank.id} FOR NO KEY UPDATE`.execute(trx);
   await dismissStaleEntrySuggestions(trx, bank.id, opts.runBy ?? null);
   const lines = await unmatchedLines(trx, bank.id);
   if (lines.length === 0) return { linesConsidered: 0, autoMatched: 0, suggested: 0 };
@@ -876,8 +878,10 @@ export async function reconcileFailedPayoutPair(
   input: ReconcileFailedPayoutPairInput,
 ): Promise<ReconcileFailedPayoutPairResult> {
   const bank = await bankAccount(trx, input.bankAccountId);
-  // Serialise with matching runs of this account (runMatching locks the same row).
-  await sql`SELECT 1 FROM app.bank_account WHERE id = ${bank.id} FOR UPDATE`.execute(trx);
+  // Serialise with matching runs of this account (runMatching locks the same row). FOR NO KEY
+  // UPDATE (T-0454 I2, DL-1639): a match holding an entry lock while its foreign-key check takes
+  // FOR KEY SHARE on the account is not blocked, so the two never deadlock.
+  await sql`SELECT 1 FROM app.bank_account WHERE id = ${bank.id} FOR NO KEY UPDATE`.execute(trx);
   const pr = await sql<{ failure_id: string; payout_entry: string; failure_entry: string }>`
     SELECT x.id::text AS failure_id, p.entry_id::text AS payout_entry, x.entry_id::text AS failure_entry
       FROM app.stripe_payout_failure x
@@ -931,7 +935,19 @@ export async function reconcileFailedPayoutPair(
                                       debit_entry_id, credit_entry_id, matched_by)
     VALUES (${bank.company_id}, ${bank.id}, 'stripe_payout_failure', ${pair.failure_id},
             ${pair.payout_entry}, ${pair.failure_entry}, ${input.by})
-    RETURNING id::text`.execute(trx);
+    RETURNING id::text`
+    .execute(trx)
+    .catch((e: unknown) => {
+      // 0110: an entry matched to a statement line meanwhile (seen once its entry lock was free).
+      if ((e as { constraint?: string } | null)?.constraint === 'bank_book_offset_matched') {
+        throw new BankMatchError(
+          'ALREADY_MATCHED',
+          `an entry of payout ${input.stripePayoutId} is matched to a statement line; reconcile the lines instead`,
+          { cause: e },
+        );
+      }
+      throw e;
+    });
   const offsetId = r.rows[0]?.id;
   if (!offsetId) throw new Error('bank book offset insert returned nothing');
   await dismissStaleEntrySuggestions(trx, bank.id, input.by);

@@ -1,0 +1,198 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae86f4972bb94dc45
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42391
+stderr | packages/modules/bank/src/bank-locks.db.test.ts
+pg pool: pool end() timed out; destroyed the remaining connections {"destroyed":2,"endTimeoutMs":5000}
+
+stdout | packages/modules/bank/src/bank-locks.db.test.ts
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+
+stdout | packages/modules/bank/src/bank-locks.db.test.ts
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+
+ ❯ |db| packages/modules/bank/src/bank-locks.db.test.ts (8 tests | 7 failed) 126845ms
+     × SS-PLAT-449 while the connector’s own lockPayout holds T, a match of T’s deposit waits; then it is recorded 60052ms
+     × SS-PLAT-449 the key is the SQL function app.stripe_payout_lock_key, and the 0112 guard calls it 6ms
+     × SS-PLAT-451 a match holding Q’s entry lock completes; the pairing then waits and is refused ALREADY_MATCHED 1023ms
+     × SS-PLAT-450 under REPEATABLE READ or SERIALIZABLE, matching, pairing, unmatching, undoing and completing are refused 4ms
+     × SS-PLAT-448 a direct lf_app unmatch waits for the completion (database lock) 13ms
+     × SS-PLAT-448 a direct lf_app undo of a pair waits for the completion (database lock in the 0111 path) 1ms
+     × SS-PLAT-448 unmatchLine of a covered line waits for the completion, then is refused RECONCILED 60002ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/bank-locks.db.test.ts > SS-PLAT-449: one payout lock key, shared by the 0112 guard and the connector [T-0454 L1] > SS-PLAT-449 while the connector’s own lockPayout holds T, a match of T’s deposit waits; then it is recorded
+Error: Test timed out in 60000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ packages/modules/bank/src/bank-locks.db.test.ts:299:3
+    297|
+    298| describe('SS-PLAT-449: one payout lock key, shared by the 0112 guard a…
+    299|   it('SS-PLAT-449 while the connector’s own lockPayout holds T, a matc…
+       |   ^
+    300|     const held = gate();
+    301|     const release = gate();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |db| packages/modules/bank/src/bank-locks.db.test.ts > SS-PLAT-449: one payout lock key, shared by the 0112 guard and the connector [T-0454 L1] > SS-PLAT-449 the key is the SQL function app.stripe_payout_lock_key, and the 0112 guard calls it
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ packages/modules/bank/src/bank-locks.db.test.ts:325:27
+    323|               to_regprocedure('app.stripe_payout_lock_key(text)') IS N…
+    324|     );
+    325|     expect(r.rows[0]?.fn).toBe(true);
+       |                           ^
+    326|     expect(r.rows[0]?.guard).toContain('app.stripe_payout_lock_key(pay…
+    327|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |db| packages/modules/bank/src/bank-locks.db.test.ts > SS-PLAT-451: pairing a failed payout while its deposit is being matched does not deadlock [T-0454 I2] > SS-PLAT-451 a match holding Q’s entry lock completes; the pairing then waits and is refused ALREADY_MATCHED
+AssertionError: expected error: deadlock detected { …(15) } to match object { code: 'ALREADY_MATCHED' }
+(17 matching properties omitted from actual)
+
+- Expected
++ Received
+
+- {
+-   "code": "ALREADY_MATCHED",
++ DatabaseError {
++   "code": "40P01",
+  }
+
+ ❯ packages/modules/bank/src/bank-locks.db.test.ts:354:26
+    352|     go.open();
+    353|     await expect(matching).resolves.toBeUndefined();
+    354|     await expect(pairing).rejects.toMatchObject({ code: 'ALREADY_MATCH…
+       |                          ^
+    355|     expect(await activeMatch(line)).not.toBeNull();
+    356|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |db| packages/modules/bank/src/bank-locks.db.test.ts > SS-PLAT-450: the guards need READ COMMITTED; a failure posted after a same-day match leaves the match [T-0454 L2, L4] > SS-PLAT-450 under REPEATABLE READ or SERIALIZABLE, matching, pairing, unmatching, undoing and completing are refused
+AssertionError: expected error: journal entry 01a29a64-39ee-7655-b… { …(15) } to match object { code: '25000', …(1) }
+(16 matching properties omitted from actual)
+
+- Expected
++ Received
+
+- {
+-   "code": "25000",
+-   "constraint": "bank_read_committed",
++ DatabaseError {
++   "code": "23514",
++   "constraint": "bank_match_amount",
+  }
+
+ ❯ packages/modules/bank/src/bank-locks.db.test.ts:389:8
+    387|       await expect(
+    388|         atIsolation(level, (trx) => insertMatch(trx, interest, entryOf…
+    389|       ).rejects.toMatchObject(refused);
+       |        ^
+    390|       // Insert of an offset (the 0110 guard).
+    391|       await expect(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |db| packages/modules/bank/src/bank-locks.db.test.ts > SS-PLAT-448: unmatching and undoing wait for a reconciliation being completed [T-0454, L3] > SS-PLAT-448 a direct lf_app unmatch waits for the completion (database lock)
+AssertionError: expected 'settled' to be 'pending' // Object.is equality
+
+Expected: "pending"
+Received: "settled"
+
+ ❯ packages/modules/bank/src/bank-locks.db.test.ts:444:40
+    442|       throw new Error('unmatch rolled back');
+    443|     });
+    444|     expect(await stillPending(direct)).toBe('pending');
+       |                                        ^
+    445|     h.release();
+    446|     await expect(h.completing).rejects.toThrow('completion rolled back…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |db| packages/modules/bank/src/bank-locks.db.test.ts > SS-PLAT-448: unmatching and undoing wait for a reconciliation being completed [T-0454, L3] > SS-PLAT-448 a direct lf_app undo of a pair waits for the completion (database lock in the 0111 path)
+AssertionError: expected undefined to deeply equal Any<String>
+
+- Expected:
+Any<String>
+
++ Received:
+undefined
+
+ ❯ packages/modules/bank/src/bank-locks.db.test.ts:458:20
+    456|       )
+    457|     ).rows[0]?.id;
+    458|     expect(offset).toEqual(expect.any(String));
+       |                    ^
+    459|     const h = holdCompletion(true);
+    460|     await h.done;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |db| packages/modules/bank/src/bank-locks.db.test.ts > SS-PLAT-448: unmatching and undoing wait for a reconciliation being completed [T-0454, L3] > SS-PLAT-448 unmatchLine of a covered line waits for the completion, then is refused RECONCILED
+Error: Test timed out in 60000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ packages/modules/bank/src/bank-locks.db.test.ts:472:3
+    470|   });
+    471|
+    472|   it('SS-PLAT-448 unmatchLine of a covered line waits for the completi…
+       |   ^
+    473|     const line = await lineBy('STRIPE T');
+    474|     const match = await activeMatch(line);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 2 unhandled errors during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+TypeError: lockPayout is not a function
+ ❯ packages/modules/bank/src/bank-locks.db.test.ts:303:13
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+
+This error originated in "packages/modules/bank/src/bank-locks.db.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The latest test that might've caused the error is "SS-PLAT-449 while the connector’s own lockPayout holds T, a match of T’s deposit waits; then it is recorded". It might mean one of the following:
+- The error was thrown, while Vitest was running this test.
+- If the error occurred after the test had been completed, this was the last documented test before it was thrown.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: Client has encountered a connection error and is not queryable
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ PostgresDriver.rollbackTransaction node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:64:9
+ ❯ RuntimeDriver.rollbackTransaction node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/runtime-driver.js:76:16
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:697:21
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5
+ ❯ PostgresDriver.rollbackTransaction node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:64:9
+ ❯ RuntimeDriver.rollbackTransaction node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/runtime-driver.js:76:16
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:697:21
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+
+This error originated in "packages/modules/bank/src/bank-locks.db.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 1 passed (8)
+     Errors  2 errors
+   Start at  20:56:27
+   Duration  128.23s (transform 545ms, setup 0ms, import 738ms, tests 126.84s, environment 0ms)
+
