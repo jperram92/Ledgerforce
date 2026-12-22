@@ -7944,3 +7944,39 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: T-0474's race is older than this card, needs an exact amount within milliseconds and leaves the ledger correct, so it does not hold the merge; but 0115 makes a wrong completed row permanent, so it must be fixed before a release.
 - Alternatives: fix it inside T-0454 (rejected: it rewrites the report query, which deserves its own RED test and review).
 - ADR: ADR-0142 · Status: accepted
+
+### DL-1633 — Store an immutable snapshot of each lodged BAS when its lodgement is recorded (migration 0114)
+- Date: 2026-12-21 · By: claude · Task: T-0457 · Category: accounting
+- Decision: `recordLodgedBas` (ar) records the lodgement through the tax module and, in the same transaction, an `at_lodgement` snapshot: the reported labels (`reportedRaw`, NUMERIC(19,4) rows) and each decrease with GST over $75 it dealt with (`claimed_in_period`, `excluded`, `carried_in`). Three new tables (`app.bas_lodgement_snapshot`, `_label`, `_decrease`), immutable, RLS ENABLE + FORCE, lf_app SELECT/INSERT. The HTTP route `POST /tax/bas/lodgements` now uses it and returns `snapshot` and `warnings`. The migration is owned by ar (the preparation lives there; tax cannot depend on ar).
+- Why: T-0427 accounting review M1 (DL-1625): carry-forward recomputed from lodgement days can lose or double-claim a decrease. QuickBooks and Xero keep each lodged statement as lodged and compare against it (RQ-0254 S6, S7, Finding 1).
+- Alternatives: keep recomputing (rejected: M1); store labels as jsonb (rejected: money must be NUMERIC); put the snapshot in the tax module (rejected: the decreases and `reportedRaw` are computed in ar); let the preparer enter differing lodged figures now (deferred to T-0464).
+- ADR: ADR-0140 amendment A4 (R11) · Status: accepted
+
+### DL-1634 — A decrease is carried only while no snapshot claims it; one claim per decrease in the database
+- Date: 2026-12-21 · By: claude · Task: T-0457 · Category: accounting
+- Decision: A snapshotted lodged BAS carries exactly what its snapshot claims `carried_in` and reports its own-period decreases it claimed. Otherwise a decrease is carried into P when its own period left it out (snapshot `excluded`, or no listing and the note was not held at that lodgement), its note is held for P, no snapshot claims it, and no lodgement without a snapshot took it first under R10. A partial unique index allows one claim per decrease per company.
+- Why: RQ-0254 Finding 2 and S2 (an error is corrected once); SS-PLAT-445/446 show the two M1 failures (a decrease lost after a late record; a decrease claimed twice after a pre-T-0427 lodgement) fixed.
+- Alternatives: refuse to carry until every earlier lodgement is snapshotted (rejected: blocks existing companies; R10 is kept for those, with a confirmation warning); enforce one claim only in code (rejected: the database is the last line, tdd.md).
+- ADR: ADR-0140 amendment A4 (R12) · Status: accepted
+
+### DL-1635 — Late, backdated and missing lodgement records warn, never refuse; attribution differences point to the ATO correction route
+- Date: 2026-12-21 · By: claude · Task: T-0457 · Category: accounting
+- Decision: `lodgedBasWarnings`: LODGED_ATTRIBUTION_DIFFERS (law's BAS vs the claiming snapshot; shown on the own, attributed and claiming periods, with the amount and the ATO credit/debit error route), LODGEMENT_RECORDED_LATE (a later period's lodgement was recorded first; says when backdated), EARLIER_PERIOD_NOT_LODGED (decreases over $75 in unrecorded periods before the latest lodged BAS), LODGEMENT_NEEDS_CONFIRMATION. Card AC-1 asked for "a warning or a refusal decided with research": warning. LedgerForce does not compute the debit-error time and value limits (turnover and due dates are not in the module); the message names them.
+- Why: RQ-0254 Finding 3 (S1, S2, S4, S5): the record is a fact, refusing it hides what happened and blocks R8 for that period; the ATO correcting-GST-errors rules decide what the preparer does next.
+- Alternatives: refuse a backdated record (rejected: hides reality, review Q4.3); silently re-attribute (rejected: changes a lodged BAS's figures without notice, the original T-0457 problem).
+- ADR: ADR-0140 amendment A4 (R13) · Status: accepted
+
+### DL-1636 — The preparer confirms the decreases of a lodgement recorded without a snapshot; `POST /tax/bas/lodgements/:id/confirmation`
+- Date: 2026-12-21 · By: claude · Task: T-0457 · Category: accounting
+- Decision: For a lodgement without a snapshot the preparation lists `confirmationCandidates` (own-period decreases over $75, held or not, and the decreases R10 would carry in). `confirmLodgedBasDecreases` stores a `preparer_confirmed` snapshot (no labels): ticked own decreases `claimed_in_period`, unticked `excluded`, ticked carried ones `carried_in`. Refusals: UNKNOWN_LODGEMENT (404), ALREADY_CONFIRMED (409; the same confirmation again is a 200 replay), NOT_A_CANDIDATE (422), ALREADY_CLAIMED (409). Route permission `tax.bas.prepare`, Idempotency-Key, audited as `bas_lodgement_snapshot`. The screen shows a checkbox per decrease and "Confirm decreases" for users with tax.bas.prepare.
+- Why: RQ-0254 Finding 5 and review Q4.5: pre-T-0427 preparations included unheld decreases, so only the preparer knows what was lodged.
+- Alternatives: assume old lodgements reported as R10 recomputes (rejected: review M1 case (b), double claim); ask for full lodged labels (deferred to T-0464).
+- ADR: ADR-0140 amendment A4 (R11) · Status: accepted
+
+### DL-1637 — T-0457 follow-ups carded: T-0464 (enter lodged figures that differ from the preparation) and T-0465 (changes to a lodged period after lodgement); migration number 0114 as reserved
+- Date: 2026-12-21 · By: claude · Task: T-0457 · Category: scope
+- Decision: T-0464: let the preparer enter the lodged labels and claimed decreases when they differ from the preparation (a late record snapshots today's preparation). T-0465: compare a snapshotted BAS with its current recomputation and list ledger changes to a lodged period (as QuickBooks' amendments / Xero's prior-period variances, RQ-0254 S6, S7). The re-run regression screenshots of T-0420/T-0427 were not kept (their evidence folders are unchanged).
+- Why: both exceed this card's scope; RQ-0254 Finding 1.
+- Alternatives: build them here (rejected: card size and separate research on entered figures).
+- ADR: ADR-0140 amendment A4 · Status: accepted
+

@@ -13,6 +13,16 @@
  *   Idempotency-Key, audited): `recordBasLodgement`. 201 when recorded; 200 with `replayed` for
  *   the same period and day again (nothing written, not audited again); ALREADY_LODGED and
  *   PERIOD_OVERLAPS_LODGEMENT 409; INVALID_LODGEMENT and INVALID_PERIOD 400.
+ *   Since T-0457 (ADR-0140 A4, DL-1633) it calls the ar module's `recordLodgedBas`, which also
+ *   stores the snapshot of what was lodged; the response adds `snapshot` and `warnings` (late or
+ *   backdated record, attribution differences, earlier periods without a record). A late record is
+ *   accepted with warnings, never refused. The preparation adds `snapshot`,
+ *   `confirmation_candidates` and `lodged_bas_warnings`.
+ * - `POST /tax/bas/lodgements/:id/confirmation {company_id, claimed: [{source_type, source_id}]}`
+ *   (tax.bas.prepare, Idempotency-Key, audited; T-0457, DL-1636): `confirmLodgedBasDecreases` for a
+ *   lodgement recorded without a snapshot. 201 when stored; 200 with `replayed` when the same
+ *   confirmation is already stored; ALREADY_CONFIRMED (a different one) and ALREADY_CLAIMED 409;
+ *   NOT_A_CANDIDATE 422; unknown lodgement 404.
  *
  * Money in responses is a decimal string ("100.0000").
  */
@@ -24,18 +34,24 @@ import {
   Get,
   Headers,
   HttpCode,
+  NotFoundException,
+  Param,
   Post,
   Query,
   Res,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { prepareSingleSupplyBas, type SingleSupplyBasPreparation } from '@ledgerforce/ar';
 import {
-  BasLodgementError,
-  BasPreparationError,
-  recordBasLodgement,
-  type BasLodgement,
-} from '@ledgerforce/tax';
+  confirmLodgedBasDecreases,
+  LodgedBasError,
+  lodgedBasSnapshot,
+  prepareSingleSupplyBas,
+  recordLodgedBas,
+  type LodgedBasSnapshot,
+  type LodgedBasWarning,
+  type SingleSupplyBasPreparation,
+} from '@ledgerforce/ar';
+import { BasLodgementError, BasPreparationError, type BasLodgement } from '@ledgerforce/tax';
 import type { Response } from 'express';
 import { Authz } from '../authz/authz.ts';
 import { RequirePermission } from '../authz/permission.decorator.ts';
@@ -57,6 +73,13 @@ const refusal = (e: unknown): never => {
   }
   if (e instanceof BasLodgementError) {
     if (e.code === 'INVALID_LODGEMENT') bad(e.message, e.code);
+    throw new ConflictException({ error: e.code, message: e.message });
+  }
+  if (e instanceof LodgedBasError) {
+    if (e.code === 'UNKNOWN_LODGEMENT')
+      throw new NotFoundException({ error: e.code, message: e.message });
+    if (e.code === 'NOT_A_CANDIDATE')
+      throw new UnprocessableEntityException({ error: e.code, message: e.message });
     throw new ConflictException({ error: e.code, message: e.message });
   }
   throw e;
@@ -92,6 +115,32 @@ const decreaseView = (m: Decrease) => ({
   entry_date: m.entryDate,
   decrease_net: m.decreaseNet,
   decrease_tax: m.decreaseTax,
+});
+
+const snapshotView = (s: LodgedBasSnapshot) => ({
+  snapshot_id: s.snapshotId,
+  lodgement_id: s.lodgementId,
+  origin: s.origin,
+  labels: s.labels,
+  decreases: s.decreases.map((d) => ({
+    source_type: d.sourceType,
+    source_id: d.sourceId,
+    entry_id: d.entryId,
+    treatment: d.treatment,
+    decrease_net: d.decreaseNet,
+    decrease_tax: d.decreaseTax,
+  })),
+  recorded_by: s.recordedBy,
+  recorded_at: s.recordedAt,
+});
+
+const lodgedWarningView = (w: LodgedBasWarning) => ({
+  code: w.code,
+  message: w.message,
+  from: w.from,
+  to: w.to,
+  decreases: w.decreases.map(decreaseView),
+  ...totalsView(w),
 });
 
 function preparationView(p: SingleSupplyBasPreparation) {
@@ -137,6 +186,13 @@ function preparationView(p: SingleSupplyBasPreparation) {
         source_to: m.sourceTo,
       })),
     },
+    // T-0457 (ADR-0140 A4, DL-1633..DL-1636): what the lodged BAS reported and the warnings.
+    snapshot: p.snapshot ? snapshotView(p.snapshot) : null,
+    confirmation_candidates: p.confirmationCandidates.map((m) => ({
+      ...decreaseView(m),
+      kind: m.kind,
+    })),
+    lodged_bas_warnings: p.lodgedBasWarnings.map(lodgedWarningView),
   };
 }
 
@@ -190,7 +246,11 @@ export class BasController {
       bad('reference must be text', 'INVALID_LODGEMENT');
     const trx = this.tx.get();
     await companyOf(trx, companyId);
-    const l = await recordBasLodgement(trx, {
+    const {
+      lodgement: l,
+      snapshot,
+      warnings,
+    } = await recordLodgedBas(trx, {
       companyId,
       from,
       to,
@@ -205,6 +265,64 @@ export class BasController {
         entityId: l.lodgementId,
         after: { from: l.from, to: l.to, lodged_on: l.lodgedOn, reference: l.reference },
       });
-    return lodgementView(l);
+    return {
+      ...lodgementView(l),
+      snapshot: snapshot ? snapshotView(snapshot) : null,
+      warnings: warnings.map(lodgedWarningView),
+    };
+  }
+
+  @Post('lodgements/:id/confirmation')
+  @HttpCode(201)
+  @RequirePermission('tax.bas.prepare')
+  async confirm(
+    @Res({ passthrough: true }) res: Response,
+    @Headers('idempotency-key') key: string | undefined,
+    @Param('id') idIn: unknown,
+    @Body() body: unknown,
+  ) {
+    requireKey(key);
+    const b = bodyOf(body);
+    const companyId = uuid(b['company_id'], 'company_id');
+    const lodgementId = uuid(idIn, 'id');
+    const claimedIn = b['claimed'];
+    if (!Array.isArray(claimedIn)) bad('claimed must be a list', 'INVALID_CONFIRMATION');
+    const claimed = (claimedIn as unknown[]).map((x) => {
+      const o = typeof x === 'object' && x !== null ? (x as Record<string, unknown>) : {};
+      const sourceType = o['source_type'];
+      if (typeof sourceType !== 'string') bad('source_type must be text', 'INVALID_CONFIRMATION');
+      return { sourceType: sourceType as string, sourceId: uuid(o['source_id'], 'source_id') };
+    });
+    const trx = this.tx.get();
+    await companyOf(trx, companyId);
+    const existing = await lodgedBasSnapshot(trx, { companyId, lodgementId });
+    if (existing?.origin === 'preparer_confirmed') {
+      // A replay: the same confirmation is already stored (nothing written, not audited again).
+      const stored = existing.decreases
+        .filter((d) => d.treatment !== 'excluded')
+        .map((d) => `${d.sourceType}:${d.sourceId}`)
+        .sort();
+      const asked = claimed.map((c) => `${c.sourceType}:${c.sourceId.toLowerCase()}`).sort();
+      if (stored.join(',') === asked.join(',')) {
+        res.status(200);
+        return { ...snapshotView(existing), replayed: true };
+      }
+    }
+    const s = await confirmLodgedBasDecreases(trx, {
+      companyId,
+      lodgementId,
+      claimed,
+      confirmedBy: this.authz.userId(),
+    }).catch(refusal);
+    this.audit.describe({
+      entityType: 'bas_lodgement_snapshot',
+      entityId: s.snapshotId,
+      after: {
+        lodgement_id: s.lodgementId,
+        origin: s.origin,
+        claimed: claimed.map((c) => ({ source_type: c.sourceType, source_id: c.sourceId })),
+      },
+    });
+    return { ...snapshotView(s), replayed: false };
   }
 }

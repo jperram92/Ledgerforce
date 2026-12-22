@@ -1,0 +1,8 @@
+     × a late, backdated lodgement returns its snapshot and LODGEMENT_RECORDED_LATE naming October 17ms
+     × GET October returns what it lodged: the decrease left out, no confirmation needed 33ms
+     × confirms a lodgement recorded without a snapshot: 422, 201 (audited), 200 replay, 409, 404, 403, 400 30ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected undefined to match object { origin: 'at_lodgement', …(1) }
+AssertionError: expected undefined to match object { origin: 'at_lodgement', …(1) }
+AssertionError: expected undefined to be null
+      Tests  3 failed | 6 passed (9)

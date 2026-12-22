@@ -8,17 +8,26 @@
  * screen lists the decreases carried in from an earlier lodged period, with that period, and
  * reconciles the GST collected control account to 1A with every moved decrease. The lodgement is shown once recorded and can be recorded here (tax.bas.prepare). Every
  * figure is the API's decimal string; nothing is added up in the browser.
+ *
+ * T-0457 (ADR-0140 A4, RQ-0254, DL-1635, DL-1636): the lodgement block says whether what the BAS
+ * reported is stored (at lodgement, or confirmed by the preparer). The lodged-BAS warnings (an
+ * attribution that differs from what was claimed, a late or backdated record, an earlier period
+ * without a lodgement record, a lodgement to confirm) are shown before the labels, each naming the
+ * other period with a link to it and listing its decreases. For a lodgement recorded without a
+ * snapshot, a preparer with tax.bas.prepare ticks the decreases that BAS claimed and confirms.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Money } from '@ledgerforce/ui';
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { PageHead, useAccess } from '../admin/common.tsx';
 import { useServices } from '../env.tsx';
 import type {
   BasLodgementWarning,
   BasPreparation,
+  ConfirmationCandidate,
   GstReconciliation,
+  LodgedBasWarning,
   MissingAdjustmentNote,
 } from './client.ts';
 import { queryState, ReportFilters, ReportScope, useReportGate } from './common.tsx';
@@ -163,6 +172,157 @@ function Reconciliation({ r }: { r: GstReconciliation }) {
   );
 }
 
+const LODGED_TITLES: Record<LodgedBasWarning['code'], string> = {
+  LODGED_ATTRIBUTION_DIFFERS: 'Lodged BAS: attribution differs',
+  LODGEMENT_RECORDED_LATE: 'Lodged BAS: recorded late',
+  EARLIER_PERIOD_NOT_LODGED: 'Earlier period without a lodgement record',
+  LODGEMENT_NEEDS_CONFIRMATION: 'Lodged BAS: confirm its decreases',
+};
+
+function ConfirmForm({
+  bas,
+  candidates,
+  onDone,
+}: {
+  bas: BasPreparation;
+  candidates: readonly ConfirmationCandidate[];
+  onDone: () => void;
+}) {
+  const { reports } = useServices();
+  const base = useId();
+  const [claimed, setClaimed] = useState<ReadonlySet<string>>(() => new Set());
+  const [key] = useState(() => `bas-confirm-${crypto.randomUUID()}`);
+  const keyOf = (c: ConfirmationCandidate) => `${c.source_type}:${c.source_id}`;
+  const m = useMutation({
+    mutationFn: () =>
+      reports.confirmLodgement(
+        bas.lodgement?.lodgement_id ?? '',
+        {
+          company_id: bas.company_id,
+          claimed: candidates
+            .filter((c) => claimed.has(keyOf(c)))
+            .map((c) => ({ source_type: c.source_type, source_id: c.source_id })),
+        },
+        key,
+      ),
+    onSuccess: onDone,
+  });
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    m.mutate();
+  };
+  return (
+    <form
+      className="bas-confirm"
+      aria-label="Confirm the decreases this BAS claimed"
+      onSubmit={submit}
+    >
+      <p className="admin-note">
+        Tick each decrease that was included in the figures you lodged. Leave it unticked if it was
+        left out: it is then carried into the first BAS lodged while its note is held.
+      </p>
+      <ul className="bas-confirm-list">
+        {candidates.map((c, i) => (
+          <li key={keyOf(c)}>
+            <input
+              id={`${base}-${String(i)}`}
+              type="checkbox"
+              checked={claimed.has(keyOf(c))}
+              onChange={(e) => {
+                const next = new Set(claimed);
+                if (e.target.checked) next.add(keyOf(c));
+                else next.delete(keyOf(c));
+                setClaimed(next);
+              }}
+            />{' '}
+            <label htmlFor={`${base}-${String(i)}`}>
+              {c.reference}, {SOURCE_WORDS[c.source_type].toLowerCase()} of {dayWords(c.entry_date)}
+              {c.kind === 'carried_in' ? ' (from an earlier BAS)' : ''}, GST{' '}
+              <Money value={c.decrease_tax} />: claimed in this BAS
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="actions">
+        <button type="submit" className="secondary" disabled={m.isPending}>
+          Confirm decreases
+        </button>
+      </div>
+      {m.isError ? (
+        <p className="admin-note" role="alert">
+          {reportMessage(m.error)}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
+function LodgedWarning({
+  w,
+  here,
+  confirm,
+}: {
+  w: LodgedBasWarning;
+  /** The period on screen: a warning naming it does not link to itself. */
+  here: { from: string; to: string };
+  confirm?: ReactNode | undefined;
+}) {
+  const id = useId();
+  return (
+    <section className="admin-block bas-warning" aria-labelledby={id}>
+      <h2 id={id}>{LODGED_TITLES[w.code]}</h2>
+      <p>{w.message}</p>
+      {w.from && w.to && !(w.from === here.from && w.to === here.to) ? (
+        <p className="admin-note">
+          See the{' '}
+          <Link to="/reports/bas" search={{ from: w.from, to: w.to }}>
+            BAS for {dayWords(w.from)} to {dayWords(w.to)}
+          </Link>
+          .
+        </p>
+      ) : null}
+      {w.decreases.length > 0 ? (
+        <table
+          className="admin-table report-aged bas-notes"
+          aria-label="Decreases named in this warning"
+        >
+          <thead>
+            <tr>
+              <th scope="col">Contract</th>
+              <th scope="col">Decrease</th>
+              <th scope="col">Entry date</th>
+              <th scope="col" className="num">
+                Net
+              </th>
+              <th scope="col" className="num">
+                GST
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {w.decreases.map((m) => (
+              <tr key={`${m.source_type}:${m.source_id}`}>
+                <th scope="row" data-label="Contract">
+                  {ledgerLink(m)}
+                </th>
+                <td data-label="Decrease">{SOURCE_WORDS[m.source_type]}</td>
+                <td data-label="Entry date">{dayWords(m.entry_date)}</td>
+                <td data-label="Net" className="num">
+                  <Money value={m.decrease_net} />
+                </td>
+                <td data-label="GST" className="num">
+                  <Money value={m.decrease_tax} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+      {confirm}
+    </section>
+  );
+}
+
 function LodgementForm({ bas, onDone }: { bas: BasPreparation; onDone: () => void }) {
   const { reports } = useServices();
   const base = useId();
@@ -274,10 +434,19 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                 </ReportScope>
                 <h2>Lodgement</h2>
                 {bas.lodgement ? (
-                  <p>
-                    Lodged on {dayWords(bas.lodgement.lodged_on)}
-                    {bas.lodgement.reference ? ` (${bas.lodgement.reference})` : ''}.
-                  </p>
+                  <>
+                    <p>
+                      Lodged on {dayWords(bas.lodgement.lodged_on)}
+                      {bas.lodgement.reference ? ` (${bas.lodgement.reference})` : ''}.
+                    </p>
+                    {bas.snapshot ? (
+                      <p className="admin-note">
+                        {bas.snapshot.origin === 'at_lodgement'
+                          ? 'What this BAS reported is stored: its labels and the decreases it claimed, left out or carried in, as prepared when the lodgement was recorded.'
+                          : 'Decreases confirmed by the preparer: the decreases this BAS claimed are stored; its labels were not recorded.'}
+                      </p>
+                    ) : null}
+                  </>
                 ) : (
                   <>
                     <p>Not recorded as lodged.</p>
@@ -290,6 +459,27 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   </>
                 )}
               </div>
+              {(bas.lodged_bas_warnings ?? []).map((w) => (
+                <LodgedWarning
+                  key={`${w.code}:${w.from ?? ''}`}
+                  w={w}
+                  here={bas}
+                  confirm={
+                    w.code === 'LODGEMENT_NEEDS_CONFIRMATION' &&
+                    w.from === bas.from &&
+                    w.to === bas.to &&
+                    bas.lodgement &&
+                    !bas.snapshot &&
+                    access.can('tax.bas.prepare') ? (
+                      <ConfirmForm
+                        bas={bas}
+                        candidates={bas.confirmation_candidates ?? []}
+                        onDone={() => void qc.invalidateQueries({ queryKey })}
+                      />
+                    ) : undefined
+                  }
+                />
+              ))}
               {bas.lodgement_warnings.length > 0 ? (
                 bas.lodgement_warnings.map((w) => <Warning key={w.code} w={w} />)
               ) : (

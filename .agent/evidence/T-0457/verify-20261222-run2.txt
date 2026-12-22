@@ -1,0 +1,15 @@
+T-0457 verify, run 2 (2026-12-22): the gates verify.sh run 1 could not finish
+(run 1: .agent/evidence/T-0457/verify-20261222-run1.txt; gate 2b failed on "No space left on device"
+from the shared machine; the run hit a 3500 s timeout at gate 9).
+
+GATE 2b db-tests (pnpm test:db): exit 0
+ Test Files  268 passed (268)
+      Tests  2986 passed (2986)
+exit=0
+  -> gates 5 cross-tenant-rls and 6 migrations-forward depend on 2b: their tests ran in this suite and passed.
+GATE 9 e2e (LF_EVIDENCE_ONLY_TASK=T-0457 pnpm test:e2e): 375 passed (20.3m), exit 0
+GATE 9 evidence (conductor gate evidence T-0457): PASS: 4 scenario(s) with passed evidence
+GATE 10 no-shortcuts (conductor gate shortcuts): PASS: 504 test file(s) scanned; diff vs 42fab6d clean
+GATE 11 no-delete (git diff --diff-filter=D vs merge-base with origin/main): 0 files
+GATE 12 memory (conductor gate memory T-0457): PASS
+GATE 8 cross-review: PENDING (needs a review by a provider other than claude)

@@ -216,3 +216,50 @@ Journals and goldens are unchanged.
 | T-0218 presentation asserted once the note is held (DL-1618) | `packages/modules/ar/src/single-supply-bas.db.test.ts` | `pnpm test:db` |
 | Route returns the carry-in and the reconciliation | `apps/api/src/tax/bas.db.test.ts` | `pnpm test:db` |
 | Screen shows carried-in decreases and the reconciliation at 1440 and 390, axe clean | `tests/e2e/web/bas-r6-labels.spec.ts` | Playwright |
+
+## Amendment A4 (2026-12-21, T-0457): carry-forward decided from what each lodged BAS reported
+
+Accepted by claude under the standing accounting delegation (DL-0263). Research: RQ-0254.
+Decisions: DL-1633 to DL-1636. Review: T-0427 accounting review M1 (DL-1625). The rules above and
+amendments A1 to A3 are not edited. This amendment supersedes only the part of R10 that decides
+carry-forward by recomputing from lodgement days, for lodgements that have a snapshot.
+
+**R11.** `app.bas_lodgement_snapshot` (migration 0114, with `_label` and `_decrease`) stores what a
+lodged BAS reported. `recordLodgedBas` (ar) records the lodgement (R7) and, in the same transaction,
+an `at_lodgement` snapshot: the reported labels (`reportedRaw`) and each decrease with GST over $75
+of its own period (`claimed_in_period` when the note was held, `excluded` otherwise) and each
+carried in (`carried_in`). For a lodgement recorded without a snapshot (before T-0457, or through
+the tax module alone), `confirmLodgedBasDecreases` stores a `preparer_confirmed` snapshot of the
+decreases the preparer says that BAS claimed, without labels. Snapshots are immutable,
+tenant-owned (RLS ENABLE + FORCE), `lf_app` SELECT and INSERT only, and not ledger tables. A
+decrease is claimed (`claimed_in_period` or `carried_in`) by at most one snapshot per company; the
+database refuses a second claim.
+
+**R12.** Carry-forward: a lodged BAS with a snapshot carries exactly the decreases its snapshot
+claims `carried_in`, and leaves out its missing-note decreases except those it claimed in period.
+Otherwise a decrease of an earlier lodged period is carried into P when its own period left it out
+(its snapshot lists it `excluded`, or, with no listing there, the note was not held at that
+lodgement, R8), the note is held for P (R8), **no snapshot claims it**, and no lodgement *without* a
+snapshot after its own period held the note first in lodgement order (R10, kept for those).
+
+**R13.** Warnings, never refusals (`lodgedBasWarnings`, returned by the preparation and by
+`recordLodgedBas`): LODGED_ATTRIBUTION_DIFFERS when the BAS the law attributes a decrease to (its own
+if the note was held at its lodgement, else the first lodged after it while held) differs from the
+snapshot that claims it, shown on the own, attributed and claiming periods with the amount and the
+ATO correcting-GST-errors route (credit error: later BAS within the 4-year period of review; debit
+error: time and value limits, else revise); LODGEMENT_RECORDED_LATE when a later period's lodgement
+was recorded first (and whether it is backdated); EARLIER_PERIOD_NOT_LODGED for decreases over $75
+in periods with no lodgement record before the latest lodged BAS; LODGEMENT_NEEDS_CONFIRMATION for a
+lodgement without a snapshot. `POST /tax/bas/lodgements` returns `snapshot` and `warnings`;
+`POST /tax/bas/lodgements/:id/confirmation` (tax.bas.prepare, Idempotency-Key, audited) records a
+confirmation. The BAS preparation screen shows the warnings and the confirmation form.
+
+Journals and goldens are unchanged. Known limitation (T-0464): a late record snapshots the
+preparation as it stands when recorded, which may differ from the figures actually lodged.
+
+| Check | Where | Gate |
+|---|---|---|
+| Snapshot stored, one claim, immutable; carry from snapshots; late record warns and loses nothing; missing records; confirmation | `packages/modules/ar/src/bas-lodged-snapshot.db.test.ts` | `pnpm test:db` |
+| Cross-tenant isolation of the three tables | `packages/db/src/rls.db.test.ts` (generated) | `pnpm test:db` |
+| Routes: snapshot and warnings; confirmation 201/200/409/422/404/403/400, audited | `apps/api/src/tax/bas.db.test.ts` | `pnpm test:db` |
+| Screen at 1440 and 390, axe clean | `tests/e2e/web/bas-lodged-snapshot.spec.ts` | Playwright |
