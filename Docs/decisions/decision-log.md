@@ -7881,3 +7881,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: RQ-0250 A3 finding 5: the worker uses the value only for write-back links, which need the KMS; stopping outbox, render, email and Stripe work for an unused value is an availability cost with no security gain. Aligning the forms with the API was rejected because the API accepts a path prefix for its OIDC redirect URI, which a link origin must not have. Test: `apps/worker/src/salesforce-writeback.test.ts` (RED: threw).
 - Alternatives: accept the API's forms in the worker (rejected: a path-prefixed link base would break `invoicePdfLink`'s origin check); keep it fatal and document it (rejected: the card prefers continuing).
 - ADR: ADR-0143 (note to amendment 2) · Status: accepted
+
+### DL-1656 — T-0462 independent security review PASS; the L-1 residual is named in ADR-0143
+- Date: 2026-12-22 · By: claude · Task: T-0462 · Category: security
+- Decision: accept T-0462 and the ADR-0143 note to amendment 2 on the independent review (`.agent/evidence/T-0462/security-review-1.md`: PASS, three Info items). N-1: the note, and DL-1643 and RQ-0250 A3 where they imply the same, are corrected by point 5 of the note: a sibling subdomain that also plants `lf_oidc` can still sign the victim in to the attacker's account; open until T-0468. N-2 (clear the pre-auth cookies only on a state match) is added to T-0468 as AC-4. N-3 (`//` is refused in the query too) is accepted: no caller builds such a path.
+- Why: the reviewer re-ran the planted-cookie probe and a 300,000-value fuzz of both return-path rules without a bypass. The N-1 class predates T-0441 and needs the cookie-name change; breaking a login in progress costs a retry and was already possible by navigating to the login URL.
+- Alternatives: hold T-0462 until `__Host-` names exist (rejected: it strictly improves the current state).
+- ADR: ADR-0143 (note to amendment 2, point 5) · Status: accepted

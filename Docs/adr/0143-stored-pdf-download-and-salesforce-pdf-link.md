@@ -202,6 +202,11 @@ changed. Research: RQ-0250 addendum A3.
 4. *Web (review I-2, I-3; DL-1645).* Every route's `validateSearch` names every key it knows, so
    TanStack never keeps a raw value it dropped; the invoice page names the hinted company when it
    differs from the company the other pages use.
+5. *Correction to point 2 (T-0462 security review N-1, DL-1656).* "Closes L-1" holds for the
+   victim's own login: a planted `lf_return_to` alone is never used. It does not hold when the
+   sibling subdomain also plants `lf_oidc` from a login the attacker started: the victim is then
+   signed in to the attacker's account and lands on the attacker's chosen in-app page. That is
+   login CSRF by cookie tossing; it existed before T-0441 and stays open until T-0468 (`__Host-`).
 
 ## Links
 
