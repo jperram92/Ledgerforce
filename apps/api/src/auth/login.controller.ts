@@ -2,9 +2,19 @@ import { Controller, Get, HttpException, Inject, Param, Query, Req, Res } from '
 import type { CookieOptions, Request, Response } from 'express';
 import { requestIdOf } from '../audit/request-id.ts';
 import { Public } from '../tenancy/public.decorator.ts';
-import { AUTH_REQUEST_TTL_SECONDS, LoginError, type OidcService } from './oidc.service.ts';
-import { RETURN_TO_COOKIE, sameOriginReturnPath } from './return-to.ts';
-import { SESSION_COOKIE, readCookie } from './session-tenant-resolver.ts';
+import {
+  AUTH_REQUEST_TTL_SECONDS,
+  LoginError,
+  parseOidcCookie,
+  type OidcService,
+} from './oidc.service.ts';
+import {
+  bindReturnPath,
+  boundReturnPath,
+  RETURN_TO_COOKIE,
+  sameOriginReturnPath,
+} from './return-to.ts';
+import { SESSION_COOKIE, readCookie, readCookies } from './session-tenant-resolver.ts';
 
 export const OIDC_SERVICE = Symbol('OIDC_SERVICE');
 export const OIDC_COOKIE = 'lf_oidc';
@@ -49,8 +59,8 @@ export class LoginController {
   /**
    * `return_to` (T-0441, DL-1608): where to land after sign-in, only a same-origin relative path
    * (review I-4), refused with 400 before the IdP is contacted. It travels in `lf_return_to`
-   * (login rows of app.auth_request cannot hold it, migration 0019); without it any old one is
-   * cleared.
+   * (login rows of app.auth_request cannot hold it, migration 0019), bound to this login's state
+   * (T-0462, DL-1643); without it any old one is cleared.
    */
   @Public()
   @Get('t/:slug/auth/login')
@@ -64,10 +74,12 @@ export class LoginController {
       throw new HttpException({ error: 'invalid_request' }, 400);
     }
     const { location, cookie } = await this.oidc.begin(slug).catch(refuse);
+    const state = parseOidcCookie(cookie)?.state;
+    if (state === undefined) throw new Error('begin() returned a malformed lf_oidc value');
     const preAuth = { path: OIDC_COOKIE_PATH, maxAge: AUTH_REQUEST_TTL_SECONDS * 1000 };
     res.cookie(OIDC_COOKIE, cookie, this.cookie(preAuth));
     if (back === null) res.clearCookie(RETURN_TO_COOKIE, this.cookie({ path: OIDC_COOKIE_PATH }));
-    else res.cookie(RETURN_TO_COOKIE, back, this.cookie(preAuth)); // Express URI-encodes it
+    else res.cookie(RETURN_TO_COOKIE, bindReturnPath(state, back), this.cookie(preAuth)); // URI-encoded
     res.redirect(302, location);
   }
 
@@ -77,6 +89,10 @@ export class LoginController {
     // The token request must name the registered redirect URI, so rebuild it from the public URL.
     const q = req.originalUrl.indexOf('?');
     const callbackUrl = new URL(this.oidc.redirectUri + (q >= 0 ? req.originalUrl.slice(q) : ''));
+    // Both pre-auth cookies belong to this one transaction: cleared whether it succeeds or fails
+    // (T-0462, DL-1643, review I-1). The headers are only sent with the redirect or the error.
+    res.clearCookie(OIDC_COOKIE, this.cookie({ path: OIDC_COOKIE_PATH }));
+    res.clearCookie(RETURN_TO_COOKIE, this.cookie({ path: OIDC_COOKIE_PATH }));
     const result = await this.oidc
       .complete(
         readCookie(req, OIDC_COOKIE),
@@ -89,11 +105,14 @@ export class LoginController {
         readCookie(req, SESSION_COOKIE),
       )
       .catch(refuse);
-    res.clearCookie(OIDC_COOKIE, this.cookie({ path: OIDC_COOKIE_PATH }));
-    // A login goes back to its lf_return_to, checked again here: a forged cookie can only name
-    // another same-origin path, and an invalid one means / (DL-1608).
-    const loginReturn = sameOriginReturnPath(decodeCookie(readCookie(req, RETURN_TO_COOKIE)));
-    res.clearCookie(RETURN_TO_COOKIE, this.cookie({ path: OIDC_COOKIE_PATH }));
+    // A login goes back to its lf_return_to only when the value is bound to the state complete()
+    // has just proved (DL-1643): a planted cookie, unbound or from another login, in any order, is
+    // ignored, and the path is checked again (DL-1608); otherwise /.
+    const state = callbackUrl.searchParams.get('state') ?? '';
+    const loginReturn = boundReturnPath(
+      readCookies(req, RETURN_TO_COOKIE).map(decodeCookie),
+      state,
+    );
     // Login: a new session. Step-up: the session was rotated (ADR-0087, ASVS 5.0 7.2.4); the old
     // cookie no longer works, so the browser gets the new one before it goes back to return_to.
     res.cookie(SESSION_COOKIE, result.cookie, this.cookie({ path: '/' }));

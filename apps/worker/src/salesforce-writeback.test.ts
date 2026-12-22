@@ -4,7 +4,9 @@
  * LF_Invoice__c.LF_PDF_Link__c is written in a deployment. An http (or missing) LF_PUBLIC_URL is
  * refused as the link base: the handler is still registered, without links, and the reason is
  * logged. Without the KMS (sealed Salesforce tokens) nothing is registered. A value that is not an
- * http(s) origin stops the worker at start.
+ * http(s) origin stops the worker at start — only when the KMS is configured (T-0462, DL-1646,
+ * T-0441 security review I-4): without it the value is never used, so it is logged as ignored and
+ * the worker's other work (outbox, renders, email, Stripe) keeps running.
  */
 import {
   fetchHttpPost,
@@ -110,6 +112,27 @@ describe('SS-PLAT-428 the worker registers the Salesforce write-back handler [T-
       expect(() => salesforceWriteBackFromEnv({ LF_PUBLIC_URL: bad }, { kms }), bad).toThrow(
         /^LF_PUBLIC_URL must be an http\(s\) origin without a path$/,
       );
+    }
+  });
+
+  it('SS-PLAT-428 without the KMS a malformed LF_PUBLIC_URL is logged as ignored, not fatal [T-0462]', () => {
+    for (const bad of [
+      'ledger.example.com',
+      'https://ledger.example.com/app',
+      'https://user:pw@ledger.example.com',
+      'javascript:alert(1)',
+    ]) {
+      const s = spy();
+      const out = salesforceWriteBackFromEnv({ LF_PUBLIC_URL: bad }, { kms: null, build: s.build });
+      expect(out.handler, bad).toBeNull();
+      expect(out.publicUrl, bad).toBeNull();
+      expect(s.seen, bad).toEqual([]);
+      expect(out.warnings, bad).toEqual([
+        'LF_KMS_PROVIDER not set: nothing is written back to Salesforce',
+        'LF_PUBLIC_URL is not an http(s) origin without a path: ignored, because nothing is written back',
+      ]);
+      // The value itself is never echoed (secrets or credentials may be in it).
+      expect(out.warnings.join(' '), bad).not.toContain(bad);
     }
   });
 });

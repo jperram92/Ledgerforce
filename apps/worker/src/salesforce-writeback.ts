@@ -6,7 +6,9 @@
  * - Without the KMS there is no handler: the Salesforce tokens are sealed (ADR-0007).
  * - LF_PUBLIC_URL (trailing slashes removed, as the API reads it) that is an https origin becomes
  *   the PDF link base. Unset, empty or `http:` (local installs) registers the handler without
- *   links and says why. Anything that is not an http(s) origin stops the worker at start.
+ *   links and says why. Anything that is not an http(s) origin stops the worker at start — when
+ *   the KMS is configured; without it the value is never used, so it is logged as ignored and
+ *   the worker keeps running (T-0462, DL-1646, T-0441 security review I-4).
  */
 import {
   fetchHttpPost,
@@ -49,6 +51,15 @@ function originOf(raw: string): URL {
   return u;
 }
 
+function isOrigin(raw: string): boolean {
+  try {
+    originOf(raw);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function salesforceWriteBackFromEnv(
   env: Record<string, string | undefined>,
   deps: {
@@ -57,14 +68,16 @@ export function salesforceWriteBackFromEnv(
   },
 ): SalesforceWriteBackConfig {
   const raw = (env['LF_PUBLIC_URL'] ?? '').trim().replace(/\/+$/, '');
-  const url = raw === '' ? null : originOf(raw);
   if (!deps.kms) {
-    return {
-      handler: null,
-      publicUrl: null,
-      warnings: ['LF_KMS_PROVIDER not set: nothing is written back to Salesforce'],
-    };
+    const warnings = ['LF_KMS_PROVIDER not set: nothing is written back to Salesforce'];
+    if (raw !== '' && !isOrigin(raw)) {
+      warnings.push(
+        'LF_PUBLIC_URL is not an http(s) origin without a path: ignored, because nothing is written back',
+      );
+    }
+    return { handler: null, publicUrl: null, warnings };
   }
+  const url = raw === '' ? null : originOf(raw);
   const publicUrl = url?.protocol === 'https:' ? url.origin : null;
   const warnings =
     url === null

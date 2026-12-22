@@ -129,7 +129,9 @@ function Approve({
 /**
  * `companyIdHint` (T-0441, DL-1610): the company named in the page URL — the landing page of a
  * signed-out Salesforce PDF link — used when it is one of the user's companies; otherwise the
- * first company, as before.
+ * first company, as before. When it is not the first company, which every other page uses, the
+ * page says so before Approve and Download PDF, which run in the hinted company (T-0462,
+ * DL-1645, T-0441 security review I-3).
  */
 export function InvoicePage({
   invoiceId,
@@ -144,6 +146,7 @@ export function InvoicePage({
   const company = useCompany();
   const named = company.data?.find((c) => c.id === companyIdHint);
   const companyId = (named ?? company.company)?.id ?? '';
+  const otherCompany = named && company.company && named.id !== company.company.id;
   const [wantJournal, setWantJournal] = useState(false);
   const [approved, setApproved] = useState<ApprovedInvoice | null>(null);
   const doc = useQuery({
@@ -194,6 +197,12 @@ export function InvoicePage({
         title={title}
         gloss={`To ${inv.party_name}, issued ${inv.issue_date}, due ${inv.due_date}. Prices ${inv.pricing === 'inclusive' ? 'include' : 'exclude'} GST.`}
       />
+      {otherCompany ? (
+        <p className="admin-note" role="note" aria-label="Company">
+          This invoice is in {named.name}, opened from its link. Other pages show{' '}
+          {company.company?.name}.
+        </p>
+      ) : null}
 
       <Region heading="Lines">
         <table className="admin-table" aria-label="Invoice lines">

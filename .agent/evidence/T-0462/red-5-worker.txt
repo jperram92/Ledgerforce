@@ -1,0 +1,29 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae281930e25af0853
+
+ ❯ |unit| apps/worker/src/salesforce-writeback.test.ts (6 tests | 1 failed) 18ms
+     × SS-PLAT-428 without the KMS a malformed LF_PUBLIC_URL is logged as ignored, not fatal [T-0462] 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| apps/worker/src/salesforce-writeback.test.ts > SS-PLAT-428 the worker registers the Salesforce write-back handler [T-0441] > SS-PLAT-428 without the KMS a malformed LF_PUBLIC_URL is logged as ignored, not fatal [T-0462]
+Error: LF_PUBLIC_URL must be an http(s) origin without a path
+ ❯ originOf apps/worker/src/salesforce-writeback.ts:35:11
+     33|     u = new URL(raw);
+     34|   } catch {
+     35|     throw new Error(NOT_AN_ORIGIN);
+       |           ^
+     36|   }
+     37|   if (
+ ❯ salesforceWriteBackFromEnv apps/worker/src/salesforce-writeback.ts:60:35
+ ❯ apps/worker/src/salesforce-writeback.test.ts:126:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  21:03:56
+   Duration  2.04s (transform 1.22s, setup 0ms, import 1.74s, tests 18ms, environment 0ms)
+
+exit=1

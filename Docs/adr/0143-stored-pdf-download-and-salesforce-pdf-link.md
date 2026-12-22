@@ -180,6 +180,29 @@ handler is registered" for deployments that run this version.
    `tests/e2e/web/invoice-pdf.spec.ts` (SS-PLAT-429/431), `apps/worker/src/salesforce-writeback.test.ts`
    (SS-PLAT-428). An independent security review of T-0441 is required before main (DL-0691).
 
+## Note to amendment 2 (2026-12-21, T-0462, DL-1643..DL-1646) — wording and the review residuals
+
+Added after amendment 2 was accepted (DL-1627); the accepted text, amendment 1 and amendment 2 are
+unchanged. It records the wording corrections of the T-0441 security review (I-5) and what T-0462
+changed. Research: RQ-0250 addendum A3.
+
+1. *Item 1, "identical for every id".* Read: the status, headers and shape are **the same whether
+   or not the invoice exists**; the Location echoes only the ids the caller sent.
+2. *Item 2, cookie attributes.* `lf_return_to` is also `Secure` whenever the session cookie is
+   (https public URL). Since T-0462 (DL-1643) its value is bound to the login: the base64url
+   SHA-256 of that login's OIDC state followed by the path, and the callback honours only a value
+   bound to the state it has just proved (exactly one distinct path, else `/`). This closes the
+   review's L-1 residual (a sibling subdomain planting `lf_return_to`). A failed callback now
+   clears `lf_oidc` and `lf_return_to` too (I-1; before T-0462 it left them until they expired).
+   The return-path rule also refuses `//` anywhere and `.`/`..` path segments in every WHATWG
+   spelling (DL-1644, L-2). `__Host-` cookie names are carded as T-0468.
+3. *Item 4, worker.* Before T-0462 a value that is not an http(s) origin stopped the worker
+   whether or not the KMS was configured. Since T-0462 (DL-1646) it stops the worker only with the
+   KMS; without it the value is unused and is logged as ignored.
+4. *Web (review I-2, I-3; DL-1645).* Every route's `validateSearch` names every key it knows, so
+   TanStack never keeps a raw value it dropped; the invoice page names the hinted company when it
+   differs from the company the other pages use.
+
 ## Links
 
 RQ-0250, RQ-0148, RQ-0135, ADR-0136, ADR-0054, ADR-0076, ADR-0079, T-0391, T-0440, T-0441, T-0442, T-0449.

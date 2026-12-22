@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0462",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-455",
+      "file": ".agent/evidence/T-0462/20261221-210459-SS-PLAT-455-invoice-company-hint-1440.png",
+      "test": "web/invoice-company-hint.spec.ts › SS-PLAT-455: the invoice page names the hinted company when other pages show another @ 1440 [T-0462]",
+      "commit": "3ec3d1c6572c",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:04:59.587Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-455",
+      "file": ".agent/evidence/T-0462/20261221-210501-SS-PLAT-455-invoice-company-hint-390.png",
+      "test": "web/invoice-company-hint.spec.ts › SS-PLAT-455: the invoice page names the hinted company when other pages show another @ 390 [T-0462]",
+      "commit": "3ec3d1c6572c",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:05:01.559Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-429",
+      "file": ".agent/evidence/T-0462/20261221-210505-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ar/invoice-pdf-sign-in.db.test.ts › SS-PLAT-429 a signed-out PDF link goes to sign-in and back to the invoice page [T-0441] › SS-PLAT-429 a signed-out navigation is sent to sign-in with the invoice page as return path, the same for every id | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts › SS-PLAT-429 a signed-out PDF link goes to sign-in and back to the invoice page [T-0441] › SS-PLAT-429 fetches, API clients and requests without Fetch Metadata keep the 401 JSON | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts › SS-PLAT-429 a signed-out PDF link goes to sign-in and back to the invoice page [T-0441] › SS-PLAT-429 sign-in returns to the same-origin invoice page even by a script-submitted IdP form, and the click there downloads the PDF (F-4)",
+      "commit": "3ec3d1c6572c",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:05:05.319Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-430",
+      "file": ".agent/evidence/T-0462/20261221-210505-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/ar/invoice-pdf-sign-in.db.test.ts › SS-PLAT-430 the return path is only a same-origin relative path (I-4) [T-0441] › SS-PLAT-430 the login route refuses any other return path with 400, before the IdP and without cookies | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts › SS-PLAT-430 the return path is only a same-origin relative path (I-4) [T-0441] › SS-PLAT-430 the callback re-checks the stored return path: a forged one goes to / | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts › SS-PLAT-430 the return path is only a same-origin relative path (I-4) [T-0441] › SS-PLAT-430 a login without a return path clears an old one and lands on /",
+      "commit": "3ec3d1c6572c",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:05:05.319Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-452",
+      "file": ".agent/evidence/T-0462/20261221-210505-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/ar/invoice-pdf-sign-in.db.test.ts › SS-PLAT-452 the return path is bound to its login (L-1, I-1) [T-0462] › SS-PLAT-452 a planted lf_return_to, unbound or bound to another login, in any order, cannot choose the page | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts › SS-PLAT-452 the return path is bound to its login (L-1, I-1) [T-0462] › SS-PLAT-452 a login without a return path ignores a planted one and lands on / | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts › SS-PLAT-452 the return path is bound to its login (L-1, I-1) [T-0462] › SS-PLAT-452 two different paths bound to the same login are ambiguous: / | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts › SS-PLAT-452 the return path is bound to its login (L-1, I-1) [T-0462] › SS-PLAT-452 a failed callback clears lf_oidc and lf_return_to (I-1)",
+      "commit": "3ec3d1c6572c",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:05:05.319Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-453",
+      "file": ".agent/evidence/T-0462/20261221-210511-tests-api-unit.json",
+      "test": "5 test(s): apps/api/src/auth/return-to.test.ts › SS-PLAT-453 the return path refuses dot segments and `//` [T-0462] › SS-PLAT-453 keeps ordinary same-origin paths | apps/api/src/auth/return-to.test.ts › SS-PLAT-453 the return path refuses dot segments and `//` [T-0462] › SS-PLAT-453 refuses `//` anywhere and dot segments in every WHATWG spelling (L-2) | apps/api/src/auth/return-to.test.ts › SS-PLAT-453 the return path refuses dot segments and `//` [T-0462] › SS-PLAT-453 fuzz: every accepted value resolves to this origin, unchanged, with no `//` pathname | apps/api/src/auth/return-to.test.ts › SS-PLAT-453 the return path refuses dot segments and `//` [T-0462] › SS-PLAT-453 the web copy decides every input like the API | apps/api/src/auth/return-to.test.ts › SS-PLAT-453 the return path refuses dot segments and `//` [T-0462] › SS-PLAT-453 the step-up route uses the same rule (RETURN_TO)",
+      "commit": "3ec3d1c6572c",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:05:11.542Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-454",
+      "file": ".agent/evidence/T-0462/20261221-210512-tests-web.json",
+      "test": "55 test(s): apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 the table covers every route with a validator, with exactly its keys | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /sign-in ?reason=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /sign-in ?return_to=\"/..//evil.example\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/control-exceptions ?week=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/audit-log ?actor=\"\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/audit-log ?action=\"\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/audit-log ?entity_type=\"\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/audit-log ?entity_id=\"\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/audit-log ?from=\"\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/audit-log ?to=\"\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/audit-log ?before=\"\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /settings/sync-issues ?status=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /settings/sync-issues ?after=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /settings/bills-mailbox ?mailbox=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /settings/bills-mailbox ?mailbox_error=\"Evil!\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /accounting/close ?period=\"\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /bank/statements ?account=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /bank/statements ?statement=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /bank/statements ?line=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /bank/statements ?closing=\"1e9\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /bank/match ?account=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /bank/match ?statement=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /bank/match ?line=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /bank/match ?closing=\"1e9\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /bank/match/transaction ?account=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /bank/match/transaction ?statement=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /bank/match/transaction ?line=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /bank/match/transaction ?closing=\"1e9\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /bank/reconciliation ?account=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /bank/reconciliation ?statement=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /bank/reconciliation ?line=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /bank/reconciliation ?closing=\"1e9\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /accounting/journals ?status=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /sales/invoices/$invoiceId ?company_id=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /sales/credit-notes ?invoice=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /sales/credit-notes ?credit_note=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /sales/credit-notes ?refund=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /purchases/bills ?coded=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /purchases/bank-details ?change=\"\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/trial-balance ?from=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/trial-balance ?to=\"2026-13-01\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/profit-and-loss ?from=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/profit-and-loss ?to=\"2026-13-01\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/balance-sheet ?as_at=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/gl-detail ?from=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/gl-detail ?to=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/gl-detail ?account_id=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/gl-detail ?party_id=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/aged-receivables ?as_of=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/aged-payables ?as_of=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/bas ?from=\"evil\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 /reports/bas ?to=\"2026-13-01\" reaches the page as undefined, not raw | apps/web/src/router-search.test.ts › SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] › SS-PLAT-454 a valid value still reaches the page | apps/web/src/router-search.test.ts › SS-PLAT-454 mailbox words never index Object.prototype [T-0462] › SS-PLAT-454 ?mailbox_error=__proto__ (and constructor) gives the generic text, a string | apps/web/src/router-search.test.ts › SS-PLAT-454 mailbox words never index Object.prototype [T-0462] › SS-PLAT-454 a poll error named like an Object.prototype member gives the generic text",
+      "commit": "3ec3d1c6572c",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:05:12.551Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-428",
+      "file": ".agent/evidence/T-0462/20261221-210515-tests-unit.json",
+      "test": "6 test(s): apps/worker/src/salesforce-writeback.test.ts › SS-PLAT-428 the worker registers the Salesforce write-back handler [T-0441] › SS-PLAT-428 an https LF_PUBLIC_URL is the PDF link base of the registered handler | apps/worker/src/salesforce-writeback.test.ts › SS-PLAT-428 the worker registers the Salesforce write-back handler [T-0441] › SS-PLAT-428 an http LF_PUBLIC_URL is refused as the link base: handler without links, reason logged | apps/worker/src/salesforce-writeback.test.ts › SS-PLAT-428 the worker registers the Salesforce write-back handler [T-0441] › SS-PLAT-428 no LF_PUBLIC_URL (unset or empty): handler without links, reason logged | apps/worker/src/salesforce-writeback.test.ts › SS-PLAT-428 the worker registers the Salesforce write-back handler [T-0441] › SS-PLAT-428 without the KMS no handler is registered and the gap is logged | apps/worker/src/salesforce-writeback.test.ts › SS-PLAT-428 the worker registers the Salesforce write-back handler [T-0441] › SS-PLAT-428 a value that is not an http(s) origin stops the worker at start | apps/worker/src/salesforce-writeback.test.ts › SS-PLAT-428 the worker registers the Salesforce write-back handler [T-0441] › SS-PLAT-428 without the KMS a malformed LF_PUBLIC_URL is logged as ignored, not fatal [T-0462]",
+      "commit": "3ec3d1c6572c",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:05:15.272Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-455",
+      "file": ".agent/evidence/T-0462/20261221-214509-SS-PLAT-455-invoice-company-hint-1440.png",
+      "test": "web/invoice-company-hint.spec.ts › SS-PLAT-455: the invoice page names the hinted company when other pages show another @ 1440 [T-0462]",
+      "commit": "cbd178d97d51",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T21:45:09.390Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-455",
+      "file": ".agent/evidence/T-0462/20261221-214512-SS-PLAT-455-invoice-company-hint-390.png",
+      "test": "web/invoice-company-hint.spec.ts › SS-PLAT-455: the invoice page names the hinted company when other pages show another @ 390 [T-0462]",
+      "commit": "cbd178d97d51-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-21T21:45:12.650Z",
+      "result": "passed"
+    }
+  ]
+}

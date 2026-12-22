@@ -1,0 +1,1084 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae281930e25af0853
+
+ ❯ |web| apps/web/src/router-search.test.ts (55 tests | 54 failed) 71ms
+     × SS-PLAT-454 the table covers every route with a validator, with exactly its keys 4ms
+     × SS-PLAT-454 /sign-in ?reason="evil" reaches the page as undefined, not raw 5ms
+     × SS-PLAT-454 /sign-in ?return_to="/..//evil.example" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /reports/control-exceptions ?week="evil" reaches the page as undefined, not raw 2ms
+     × SS-PLAT-454 /reports/audit-log ?actor="" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /reports/audit-log ?action="" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /reports/audit-log ?entity_type="" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /reports/audit-log ?entity_id="" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /reports/audit-log ?from="" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /reports/audit-log ?to="" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /reports/audit-log ?before="" reaches the page as undefined, not raw 2ms
+     × SS-PLAT-454 /settings/sync-issues ?status="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /settings/sync-issues ?after="evil" reaches the page as undefined, not raw 2ms
+     × SS-PLAT-454 /settings/bills-mailbox ?mailbox="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /settings/bills-mailbox ?mailbox_error="Evil!" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /accounting/close ?period="" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /bank/statements ?account="evil" reaches the page as undefined, not raw 2ms
+     × SS-PLAT-454 /bank/statements ?statement="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /bank/statements ?line="evil" reaches the page as undefined, not raw 14ms
+     × SS-PLAT-454 /bank/statements ?closing="1e9" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /bank/match ?account="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /bank/match ?statement="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /bank/match ?line="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /bank/match ?closing="1e9" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /bank/match/transaction ?account="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /bank/match/transaction ?statement="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /bank/match/transaction ?line="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /bank/match/transaction ?closing="1e9" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /bank/reconciliation ?account="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /bank/reconciliation ?statement="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /bank/reconciliation ?line="evil" reaches the page as undefined, not raw 2ms
+     × SS-PLAT-454 /bank/reconciliation ?closing="1e9" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /accounting/journals ?status="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /sales/invoices/$invoiceId ?company_id="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /sales/credit-notes ?invoice="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /sales/credit-notes ?credit_note="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /sales/credit-notes ?refund="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /purchases/bills ?coded="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /purchases/bank-details ?change="" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /reports/trial-balance ?from="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /reports/trial-balance ?to="2026-13-01" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /reports/profit-and-loss ?from="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /reports/profit-and-loss ?to="2026-13-01" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /reports/balance-sheet ?as_at="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /reports/gl-detail ?from="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /reports/gl-detail ?to="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /reports/gl-detail ?account_id="evil" reaches the page as undefined, not raw 0ms
+     × SS-PLAT-454 /reports/gl-detail ?party_id="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /reports/aged-receivables ?as_of="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /reports/aged-payables ?as_of="evil" reaches the page as undefined, not raw 0ms
+     × SS-PLAT-454 /reports/bas ?from="evil" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 /reports/bas ?to="2026-13-01" reaches the page as undefined, not raw 1ms
+     × SS-PLAT-454 ?mailbox_error=__proto__ (and constructor) gives the generic text, a string 1ms
+     × SS-PLAT-454 a poll error named like an Object.prototype member gives the generic text 1ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 54 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 the table covers every route with a validator, with exactly its keys
+AssertionError: /sign-in: validator built with everyKey(): expected undefined to be defined
+ ❯ apps/web/src/router-search.test.ts:68:64
+     66|     expect(Object.keys(covered).sort()).toEqual(Object.keys(INVALID).s…
+     67|     for (const [path, keys] of Object.entries(covered)) {
+     68|       expect(keys, `${path}: validator built with everyKey()`).toBeDef…
+       |                                                                ^
+     69|       expect([...(keys ?? [])].sort(), path).toEqual(Object.keys(INVAL…
+     70|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /sign-in ?reason="evil" reaches the page as undefined, not raw
+AssertionError: /sign-in?reason=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /sign-in ?return_to="/..//evil.example" reaches the page as undefined, not raw
+AssertionError: /sign-in?return_to=%2F..%2F%2Fevil.example: expected '/..//evil.example' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"/..//evil.example"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/control-exceptions ?week="evil" reaches the page as undefined, not raw
+AssertionError: /reports/control-exceptions?week=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/audit-log ?actor="" reaches the page as undefined, not raw
+AssertionError: /reports/audit-log?actor=: expected '' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+""
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/audit-log ?action="" reaches the page as undefined, not raw
+AssertionError: /reports/audit-log?action=: expected '' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+""
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/audit-log ?entity_type="" reaches the page as undefined, not raw
+AssertionError: /reports/audit-log?entity_type=: expected '' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+""
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/audit-log ?entity_id="" reaches the page as undefined, not raw
+AssertionError: /reports/audit-log?entity_id=: expected '' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+""
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/audit-log ?from="" reaches the page as undefined, not raw
+AssertionError: /reports/audit-log?from=: expected '' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+""
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/audit-log ?to="" reaches the page as undefined, not raw
+AssertionError: /reports/audit-log?to=: expected '' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+""
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/audit-log ?before="" reaches the page as undefined, not raw
+AssertionError: /reports/audit-log?before=: expected '' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+""
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /settings/sync-issues ?status="evil" reaches the page as undefined, not raw
+AssertionError: /settings/sync-issues?status=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /settings/sync-issues ?after="evil" reaches the page as undefined, not raw
+AssertionError: /settings/sync-issues?after=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /settings/bills-mailbox ?mailbox="evil" reaches the page as undefined, not raw
+AssertionError: /settings/bills-mailbox?mailbox=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /settings/bills-mailbox ?mailbox_error="Evil!" reaches the page as undefined, not raw
+AssertionError: /settings/bills-mailbox?mailbox_error=Evil%21: expected 'Evil!' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"Evil!"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /accounting/close ?period="" reaches the page as undefined, not raw
+AssertionError: /accounting/close?period=: expected '' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+""
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /bank/statements ?account="evil" reaches the page as undefined, not raw
+AssertionError: /bank/statements?account=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /bank/statements ?statement="evil" reaches the page as undefined, not raw
+AssertionError: /bank/statements?statement=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /bank/statements ?line="evil" reaches the page as undefined, not raw
+AssertionError: /bank/statements?line=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /bank/statements ?closing="1e9" reaches the page as undefined, not raw
+AssertionError: /bank/statements?closing=1e9: expected '1e9' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"1e9"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /bank/match ?account="evil" reaches the page as undefined, not raw
+AssertionError: /bank/match?account=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /bank/match ?statement="evil" reaches the page as undefined, not raw
+AssertionError: /bank/match?statement=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /bank/match ?line="evil" reaches the page as undefined, not raw
+AssertionError: /bank/match?line=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /bank/match ?closing="1e9" reaches the page as undefined, not raw
+AssertionError: /bank/match?closing=1e9: expected '1e9' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"1e9"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /bank/match/transaction ?account="evil" reaches the page as undefined, not raw
+AssertionError: /bank/match/transaction?account=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /bank/match/transaction ?statement="evil" reaches the page as undefined, not raw
+AssertionError: /bank/match/transaction?statement=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /bank/match/transaction ?line="evil" reaches the page as undefined, not raw
+AssertionError: /bank/match/transaction?line=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[27/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /bank/match/transaction ?closing="1e9" reaches the page as undefined, not raw
+AssertionError: /bank/match/transaction?closing=1e9: expected '1e9' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"1e9"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[28/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /bank/reconciliation ?account="evil" reaches the page as undefined, not raw
+AssertionError: /bank/reconciliation?account=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[29/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /bank/reconciliation ?statement="evil" reaches the page as undefined, not raw
+AssertionError: /bank/reconciliation?statement=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[30/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /bank/reconciliation ?line="evil" reaches the page as undefined, not raw
+AssertionError: /bank/reconciliation?line=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[31/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /bank/reconciliation ?closing="1e9" reaches the page as undefined, not raw
+AssertionError: /bank/reconciliation?closing=1e9: expected '1e9' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"1e9"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[32/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /accounting/journals ?status="evil" reaches the page as undefined, not raw
+AssertionError: /accounting/journals?status=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[33/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /sales/invoices/$invoiceId ?company_id="evil" reaches the page as undefined, not raw
+AssertionError: /sales/invoices/01900000-0000-7000-8000-000000046201?company_id=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[34/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /sales/credit-notes ?invoice="evil" reaches the page as undefined, not raw
+AssertionError: /sales/credit-notes?invoice=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[35/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /sales/credit-notes ?credit_note="evil" reaches the page as undefined, not raw
+AssertionError: /sales/credit-notes?credit_note=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[36/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /sales/credit-notes ?refund="evil" reaches the page as undefined, not raw
+AssertionError: /sales/credit-notes?refund=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[37/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /purchases/bills ?coded="evil" reaches the page as undefined, not raw
+AssertionError: /purchases/bills?coded=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[38/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /purchases/bank-details ?change="" reaches the page as undefined, not raw
+AssertionError: /purchases/bank-details?change=: expected '' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+""
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[39/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/trial-balance ?from="evil" reaches the page as undefined, not raw
+AssertionError: /reports/trial-balance?from=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[40/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/trial-balance ?to="2026-13-01" reaches the page as undefined, not raw
+AssertionError: /reports/trial-balance?to=2026-13-01: expected '2026-13-01' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"2026-13-01"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[41/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/profit-and-loss ?from="evil" reaches the page as undefined, not raw
+AssertionError: /reports/profit-and-loss?from=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[42/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/profit-and-loss ?to="2026-13-01" reaches the page as undefined, not raw
+AssertionError: /reports/profit-and-loss?to=2026-13-01: expected '2026-13-01' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"2026-13-01"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[43/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/balance-sheet ?as_at="evil" reaches the page as undefined, not raw
+AssertionError: /reports/balance-sheet?as_at=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[44/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/gl-detail ?from="evil" reaches the page as undefined, not raw
+AssertionError: /reports/gl-detail?from=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[45/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/gl-detail ?to="evil" reaches the page as undefined, not raw
+AssertionError: /reports/gl-detail?to=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[46/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/gl-detail ?account_id="evil" reaches the page as undefined, not raw
+AssertionError: /reports/gl-detail?account_id=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[47/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/gl-detail ?party_id="evil" reaches the page as undefined, not raw
+AssertionError: /reports/gl-detail?party_id=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[48/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/aged-receivables ?as_of="evil" reaches the page as undefined, not raw
+AssertionError: /reports/aged-receivables?as_of=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[49/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/aged-payables ?as_of="evil" reaches the page as undefined, not raw
+AssertionError: /reports/aged-payables?as_of=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[50/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/bas ?from="evil" reaches the page as undefined, not raw
+AssertionError: /reports/bas?from=evil: expected 'evil' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"evil"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[51/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 every validateSearch returns every key it knows (I-2) [T-0462] > SS-PLAT-454 /reports/bas ?to="2026-13-01" reaches the page as undefined, not raw
+AssertionError: /reports/bas?to=2026-13-01: expected '2026-13-01' to be undefined
+
+- Expected:
+undefined
+
++ Received:
+"2026-13-01"
+
+ ❯ apps/web/src/router-search.test.ts:82:84
+     80|         expect(leaf?.fullPath, href).toBe(path);
+     81|         expect(Object.hasOwn(leaf?.search ?? {}, key), href).toBe(true…
+     82|         expect((leaf?.search as Record<string, unknown> | undefined)?.…
+       |                                                                                    ^
+     83|       });
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[52/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 mailbox words never index Object.prototype [T-0462] > SS-PLAT-454 ?mailbox_error=__proto__ (and constructor) gives the generic text, a string
+AssertionError: __proto__: expected 'object' to be 'string' // Object.is equality
+
+Expected: "string"
+Received: "object"
+
+ ❯ apps/web/src/router-search.test.ts:100:41
+     98|     for (const code of ['__proto__', 'constructor', 'toString', 'hasOw…
+     99|       const notice = callbackNotice({ mailbox_error: code });
+    100|       expect(typeof notice?.text, code).toBe('string');
+       |                                         ^
+    101|       expect(notice?.text, code).toBe('The mailbox was not connected. …
+    102|       expect(testResultText(code), code).toBe('The test did not work. …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[53/54]⎯
+
+ FAIL  |web| apps/web/src/router-search.test.ts > SS-PLAT-454 mailbox words never index Object.prototype [T-0462] > SS-PLAT-454 a poll error named like an Object.prototype member gives the generic text
+AssertionError: expected 'Not working since the check on 21 Dec…' to match /The last check did not work\.$/
+
+- Expected:
+/The last check did not work\.$/
+
++ Received:
+"Not working since the check on 21 Dec 2026, 1:00 am. function Object() { [native code] }"
+
+ ❯ apps/web/src/router-search.test.ts:113:27
+    111|       last_error: 'constructor',
+    112|     } as unknown as BillsMailbox;
+    113|     expect(statusText(m)).toMatch(/The last check did not work\.$/);
+       |                           ^
+    114|   });
+    115| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[54/54]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  54 failed | 1 passed (55)
+   Start at  20:59:17
+   Duration  1.77s (transform 853ms, setup 86ms, import 1.08s, tests 71ms, environment 398ms)
+
+exit=1
