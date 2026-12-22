@@ -7,9 +7,12 @@
  * SS-PLAT-456 — a write in `prepare` is refused (SQLSTATE 25006) and nothing commits: no row of the
  *   write, no inbox row, `handle` never runs, the error reaches `onHandlerError`; `prepare` cannot
  *   switch its transaction back to read-write; reads still work and the effect still commits in
- *   `handle`.
+ *   `handle`. Security review L-4 (DL-1661): `commitAndContinue` is refused in a read-only
+ *   transaction, and a `prepare` that ends its transaction itself (`COMMIT; BEGIN`) fails
+ *   permanently and its new transaction is rolled back. Two or more raw COMMITs in one `prepare`
+ *   are not caught (deliberate SQL; recorded in DL-1661).
  */
-import { withTenant } from '@ledgerforce/db';
+import { commitAndContinue, withTenant } from '@ledgerforce/db';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { sql } from 'kysely';
 import type { PgBoss } from 'pg-boss';
@@ -143,5 +146,54 @@ describe('SS-PLAT-456 prepare is read-only [T-0461]', () => {
     });
     expect(result).toEqual({ handled: ['probe.prepare_reader'], skipped: [] });
     expect(await inboxRows(eventId)).toEqual(['probe.prepare_reader']);
+  }, 60_000);
+
+  it('SS-PLAT-456 commitAndContinue inside prepare is refused and its write never commits', async () => {
+    const eventId = await event();
+    const committer: OutboxHandler = {
+      name: 'probe.prepare_commit_point',
+      topics: [TOPIC],
+      async prepare(ctx, e) {
+        return ctx.read(async (trx) => {
+          await commitAndContinue(trx, f.tenantId);
+          await sql`INSERT INTO app.outbox_inbox (event_id, handler)
+                    VALUES (${e.id}, 'probe.smuggled_cc')`.execute(trx);
+        });
+      },
+      async handle() {},
+    };
+    const err = await deliver(h.app, new HandlerRegistry().register(committer), {
+      tenantId: f.tenantId,
+      eventId,
+    }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ name: 'ReadOnlyTransactionError' });
+    expect(await inboxRows(eventId)).toEqual([]);
+  }, 60_000);
+
+  it('SS-PLAT-456 a prepare that ends its transaction (COMMIT; BEGIN) fails permanently and its write is rolled back', async () => {
+    const eventId = await event();
+    let handled = 0;
+    const ender: OutboxHandler = {
+      name: 'probe.prepare_commit_begin',
+      topics: [TOPIC],
+      async prepare(ctx, e) {
+        return ctx.read(async (trx) => {
+          await sql`COMMIT`.execute(trx);
+          await sql`BEGIN`.execute(trx);
+          await sql`SELECT set_config('app.tenant_id', ${f.tenantId}, true)`.execute(trx);
+          await sql`INSERT INTO app.outbox_inbox (event_id, handler)
+                    VALUES (${e.id}, 'probe.smuggled_cb')`.execute(trx);
+        });
+      },
+      async handle() {
+        handled++;
+      },
+    };
+    const err = await deliver(h.app, new HandlerRegistry().register(ender), {
+      tenantId: f.tenantId,
+      eventId,
+    }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ name: 'PrepareTransactionEndedError', retryable: false });
+    expect({ handled, inbox: await inboxRows(eventId) }).toEqual({ handled: 0, inbox: [] });
   }, 60_000);
 });

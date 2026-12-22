@@ -54,6 +54,10 @@ async function enterTenant<DB>(trx: Transaction<DB>, tenantId: string): Promise<
  * Every other transaction-local setting ends at the commit; the caller sets any it still needs.
  * `withTenant`'s final COMMIT or ROLLBACK then acts on the new transaction. Open savepoints are
  * not visible here: callers refuse those themselves (TenantTx.commit).
+ *
+ * Refused in a READ ONLY transaction (T-0461 security review L-4, DL-1661): the new transaction would
+ * be read-write, so a commit point would let read-only work (the outbox's `prepare`) write. The check
+ * runs in the same batch before COMMIT, so nothing is committed when it fails.
  */
 export async function commitAndContinue<DB>(trx: Transaction<DB>, tenantId: string): Promise<void> {
   if (!UUID_RE.test(tenantId)) {
@@ -65,20 +69,38 @@ export async function commitAndContinue<DB>(trx: Transaction<DB>, tenantId: stri
   try {
     await sql
       .raw(
-        `SELECT 1; COMMIT; BEGIN; ` +
+        `SELECT 1; ` +
+          `DO $lf$ BEGIN IF current_setting('transaction_read_only') = 'on' THEN ` +
+          `RAISE EXCEPTION USING ERRCODE = '${READ_ONLY_SQLSTATE}', MESSAGE = 'commit point in a read-only transaction'; END IF; END $lf$; ` +
+          `COMMIT; BEGIN; ` +
           `DO $lf$ BEGIN IF nullif(current_setting('app.tenant_id', true), '') IS NOT NULL THEN ` +
           `RAISE EXCEPTION USING ERRCODE = '${LEAK_SQLSTATE}', MESSAGE = 'tenant context leak'; END IF; END $lf$; ` +
           `SELECT set_config('app.tenant_id', '${id}', true)`,
       )
       .execute(trx);
   } catch (e) {
-    if ((e as { code?: unknown }).code === LEAK_SQLSTATE) throw new TenantContextLeakError();
+    const code = (e as { code?: unknown }).code;
+    if (code === LEAK_SQLSTATE) throw new TenantContextLeakError();
+    if (code === READ_ONLY_SQLSTATE) throw new ReadOnlyTransactionError();
     throw e;
   }
 }
 
 /** SQLSTATE the commit point's leak guard raises (user-defined class LF). */
 const LEAK_SQLSTATE = 'LF001';
+/** SQLSTATE the commit point raises in a read-only transaction (DL-1661). */
+const READ_ONLY_SQLSTATE = 'LF002';
+
+/** `commitAndContinue` was called in a READ ONLY transaction; nothing was committed (DL-1661). */
+export class ReadOnlyTransactionError extends Error {
+  readonly retryable = false;
+  constructor() {
+    super(
+      'commitAndContinue: refused in a read-only transaction (it would start a read-write one)',
+    );
+    this.name = 'ReadOnlyTransactionError';
+  }
+}
 
 /** A session-level app.tenant_id was found on a pooled connection; tenant work was refused. */
 export class TenantContextLeakError extends Error {
