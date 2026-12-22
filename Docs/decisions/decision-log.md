@@ -7853,3 +7853,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-0691 independent re-review before main.
 - Alternatives: none — the review passed.
 - ADR: ADR-0142 · Status: accepted
+
+### DL-1647 — Outbox `prepare` reads in READ ONLY transactions (T-0461, T-0438 security review L-2)
+- Date: 2026-12-21 · By: claude · Task: T-0461 · Category: security
+- Decision: `deliver`'s `ctx.read` runs `SET LOCAL transaction_read_only = on` right after `enterTenant` (helper `readOnlyContext`), so any write in a handler's `prepare` fails with SQLSTATE 25006 and rolls back; PostgreSQL refuses switching back to read-write after the first query (25001). SS-PLAT-456.
+- Why: `prepare` runs outside the inbox row's exactly-once guard and may run twice under a concurrent delivery (DL-1603); the review asked that the "no effect" convention be enforced. The only `prepare` (invoice PDF: load, remittance reveal, no audit write) passes unchanged (SS-PLAT-425..427 green).
+- Alternatives: `BEGIN READ ONLY` through Kysely's `setAccessMode('read only')` (rejected: the tenant transaction is opened by `withTenant`, shared by all callers; a local SET inside it keeps `withTenant` unchanged); a separate read-only database role for prepare (rejected: a second pool and role for one guard).
+- ADR: ADR-0136 amendment 5 note · Status: accepted
+
+### DL-1648 — `insertInvoiceRendition` stores only a `RenderedInvoice` and re-checks the invoice (T-0461, T-0438 security review L-1)
+- Date: 2026-12-21 · By: claude · Task: T-0461 · Category: security
+- Decision: New `renderInvoiceRendition(renderer, source)` returns a frozen `RenderedInvoice` (checked PDF + company, invoice, file name, printed remittance account id) branded at compile time and registered in a module `WeakSet`. `insertInvoiceRendition(trx, rendered, { sourceEventId })` refuses any other object, a spread copy included (`RenditionError` UNCHECKED_PDF, permanent), copies the bytes and re-checks magic, size and sha256 on the copy, and re-checks in its transaction that the invoice is a non-draft invoice with a number in that company (NOT_FOUND / NOT_POSTED under RLS). It stays exported (the worker's handler is in another package); `renderCheckedPdf` returns a frozen `CheckedPdf`. The PDF handler passes the `RenderedInvoice` from `prepare` to `handle` and checks it names the event's company and invoice. The test's `@ts-expect-error` (unbranded object) cites this entry.
+- Why: a rendition is stored once, immutable and emailed; the review found the exported insert accepted any bytes for any invoice id. The brand makes the only path to a storable object the checked render of a loaded posted invoice; the re-check closes forged or cross-tenant use.
+- Alternatives: stop exporting the insert from the package index (rejected: the worker would need a deep import or the handler moved into documents; the guarded insert is safe to export); compile-time brand only (rejected: `prepared` crosses an `unknown` boundary in `deliver`, so the runtime registry is what actually holds).
+- ADR: ADR-0136 amendment 5 note · Status: accepted
+
+### DL-1649 — The worker pool fails a checkout after 30 s (`WORKER_DB_ACQUIRE_TIMEOUT_MS`) (T-0461, T-0438 security review L-3)
+- Date: 2026-12-21 · By: claude · Task: T-0461 · Category: architecture
+- Decision: `createDb` gains an optional `acquireTimeoutMs` (pg `connectionTimeoutMillis`, which in pg-pool 3.14 bounds both a wait for a busy pool and a new connect; unset keeps other callers unchanged). The worker builds its pool with `createWorkerDb(url)`: 4 connections, 30 s. A timed-out checkout is a plain `Error` ("timeout exceeded when trying to connect"), which the outbox treats as retryable (1 min → 6 h, then a Sync issue). SS-PLAT-458.
+- Why: consumers hold a connection across SMTP inside their transaction (nodemailer defaults allow minutes), so a store could wait for ever. 30 s is far above a normal checkout, well under pg-boss's 5 min job expiry, and above the API's 10 s because jobs retry rather than fail a user request.
+- Alternatives: 10 s like the API (rejected: a burst of SMTP sends would fail more jobs into retry for no gain); moving SMTP out of transactions (rejected here: changes the email module's exactly-once design; out of the card's scope); a larger pool (rejected: does not bound the wait).
+- ADR: ADR-0136 amendment 5 note · Status: accepted
+
+### DL-1650 — A stored invoice PDF must print the remittance account still in force; else retry (T-0461, T-0438 security review I-1, optional AC-4 done)
+- Date: 2026-12-21 · By: claude · Task: T-0461 · Category: security
+- Decision: Do the optional AC-4. `loadInvoiceDocumentForRendition` returns the printed remittance account id from the same read as the document (`loadInvoiceDocument` is unchanged); the id travels in the `RenderedInvoice`. When it is not null, `insertInvoiceRendition` checks that `ar_settings.remittance_bank_account_id` still names it and it is `active`, else throws `RenditionStaleError` (code REMITTANCE_CHANGED, `retryable: true`); the outbox retries and the retry renders with the account in force. A render that printed no account is not re-checked (no payment details to redirect). No row lock: an approval committing between the check and the commit is ordered as if after the store (residual recorded in the ADR note). The check reads `app.ar_settings` and `app.bank_account` in the documents module rather than adding a function to the bank module.
+- Why: the payment-redirection risk of design §6.5 — a deactivated or replaced remittance account must not be pinned into a permanent, emailed PDF. Re-rendering costs one extra render on a rare event; a permanent failure would drop the invoice email.
+- Alternatives: leave it (rejected: cheap to close, review flagged the fraud angle); re-render inside `handle` (rejected: brings Chromium back into the inbox transaction, undoing T-0438); `FOR SHARE` on the settings row (rejected: needs UPDATE privilege for lf_app on the row and blocks the maker-checker approval behind a store).
+- ADR: ADR-0136 amendment 5 note · Status: accepted

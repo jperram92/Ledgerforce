@@ -273,3 +273,32 @@ The text above, amendments 3 and 4 included, is kept as written; this section ch
 | No pooled connection checked out and no pool backend in a transaction while Chromium renders; PDF, stored event and inbox row committed after (SS-PLAT-425) | `apps/worker/src/invoice-render-outside-tx.db.test.ts` | db tests |
 | Redelivery skips before loading; concurrent deliveries render side by side and store one PDF and one stored event; a crash between render and store commits nothing and the retry stores once (SS-PLAT-426) | `apps/worker/src/invoice-render-outside-tx.db.test.ts` | db tests |
 | The pool of `WORKER_DB_POOL_SIZE` (4) serves that many simultaneous transactions while both render slots render (SS-PLAT-427) | `apps/worker/src/invoice-render-outside-tx.db.test.ts` | db tests |
+
+## Amendment 5 note — 2026-12-21: the T-0438 security review's qualifications, closed (T-0461, DL-1647..DL-1650)
+
+Amendment 5 is kept as written. The independent review of T-0438 (`.agent/evidence/T-0438/security-review-1.md`,
+DL-1626) asked that its "no security control changed" wording acknowledge two widened surfaces. Both
+are now guaranteed rather than conventions:
+
+- **L-2, `prepare` may run twice outside the exactly-once guard.** `deliver` runs every `ctx.read`
+  transaction READ ONLY (`SET LOCAL transaction_read_only = on` after the tenant is set): a write in
+  `prepare` fails with SQLSTATE 25006 and cannot be switched back (DL-1647).
+- **L-1, a public function stores a permanent PDF.** `insertInvoiceRendition` now takes only a
+  `RenderedInvoice` that `renderInvoiceRendition` returned in this process (a checked PDF bound to its
+  company and invoice; compile-time brand plus a runtime registry), re-checks the bytes (magic, size,
+  sha256) on a private copy, and re-checks in the inserting transaction that the invoice is a posted
+  invoice of the company (DL-1648).
+- **I-1, a stale remittance account.** When the render printed a remittance account, the insert also
+  checks that it is still the designated, active account and otherwise fails retryably
+  (`RenditionStaleError`, REMITTANCE_CHANGED); the outbox retry renders again (DL-1650). Residual: the
+  check takes no row lock, so a maker-checker approval committing between the check and the store's
+  commit stores the PDF as if it had been rendered just before the change — the same order as a
+  render that finished just before the approval.
+- **L-3, pool acquisition.** The worker pool fails a checkout after 30 s (`WORKER_DB_ACQUIRE_TIMEOUT_MS`)
+  with a retryable error instead of waiting for ever behind connections held over SMTP (DL-1649).
+
+| Check | Where | Gate |
+|---|---|---|
+| A write in `prepare` fails 25006; no inbox row, no `handle`; no switch back to read-write (SS-PLAT-456) | `packages/outbox/src/prepare-read-only.db.test.ts` | db tests |
+| Unchecked, altered or other-tenant renders refused; stale remittance account refused as retryable, next render current (SS-PLAT-457) | `packages/modules/documents/src/invoice-rendition-guard.db.test.ts` | db tests |
+| Full worker pool fails retryably within the bound (SS-PLAT-458) | `apps/worker/src/pool-acquire-timeout.db.test.ts`, `apps/worker/src/pool-size.test.ts` | db + unit tests |

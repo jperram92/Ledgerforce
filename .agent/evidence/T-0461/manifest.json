@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0461",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-458",
+      "file": ".agent/evidence/T-0461/20261221-210232-tests-db.json",
+      "test": "1 test(s): apps/worker/src/pool-acquire-timeout.db.test.ts › SS-PLAT-458 the worker pool has an acquire timeout [T-0461] › SS-PLAT-458 with every connection held, a further transaction fails retryably within the bound instead of waiting for ever",
+      "commit": "c04074050a40-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:02:32.116Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-456",
+      "file": ".agent/evidence/T-0461/20261221-210232-tests-db.json",
+      "test": "3 test(s): packages/outbox/src/prepare-read-only.db.test.ts › SS-PLAT-456 prepare is read-only [T-0461] › SS-PLAT-456 a write through ctx.read is refused; no write, no inbox row, handle never runs | packages/outbox/src/prepare-read-only.db.test.ts › SS-PLAT-456 prepare is read-only [T-0461] › SS-PLAT-456 prepare cannot switch its transaction back to read-write | packages/outbox/src/prepare-read-only.db.test.ts › SS-PLAT-456 prepare is read-only [T-0461] › SS-PLAT-456 reads in prepare still work, in the event tenant, and the effect commits in handle",
+      "commit": "c04074050a40-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:02:32.116Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-457",
+      "file": ".agent/evidence/T-0461/20261221-210232-tests-db.json",
+      "test": "6 test(s): packages/modules/documents/src/invoice-rendition-guard.db.test.ts › SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] › SS-PLAT-457 an object renderInvoiceRendition did not return is refused permanently, even with real PDF bytes | packages/modules/documents/src/invoice-rendition-guard.db.test.ts › SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] › SS-PLAT-457 bytes changed after the check are refused | packages/modules/documents/src/invoice-rendition-guard.db.test.ts › SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] › SS-PLAT-457 a render stored under another tenant finds no posted invoice there | packages/modules/documents/src/invoice-rendition-guard.db.test.ts › SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] › SS-PLAT-457 with the remittance account unchanged the render is stored once | packages/modules/documents/src/invoice-rendition-guard.db.test.ts › SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] › SS-PLAT-457 a remittance account replaced during the render is refused as retryable; the next render prints the new account | packages/modules/documents/src/invoice-rendition-guard.db.test.ts › SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] › SS-PLAT-457 a remittance account archived during the render is refused as retryable; the next render prints no account",
+      "commit": "c04074050a40-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:02:32.116Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-458",
+      "file": ".agent/evidence/T-0461/20261221-210235-tests-unit.json",
+      "test": "1 test(s): apps/worker/src/pool-size.test.ts › SS-PLAT-458 worker pool settings [T-0461] › SS-PLAT-458 the acquire timeout is finite and longer than a normal wait, and main.ts uses createWorkerDb",
+      "commit": "c04074050a40-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-21T21:02:35.907Z",
+      "result": "passed"
+    }
+  ]
+}
