@@ -437,6 +437,7 @@ graph LR
 | [T-0447](T-0447.md) | Failed Stripe payouts on the bank reconciliation screen: list pairs still outstanding, reconcile a pair (API route + UI action), screenshots | MVP | verifying | T-0436 | UC-08 | 0 |
 | [T-0454](T-0454.md) | unmatchLine takes the bank-account lock shared with completeReconciliation (lock order bank account → line) | MVP | verifying | T-0446 | UC-08 | 0 |
 | [T-0466](T-0466.md) | Stripe payout failure posted after its deposit was matched to a line dated after the failure raises a Sync issue | MVP | todo | T-0454 | UC-03, UC-08 | 0 |
+| [T-0474](T-0474.md) | Reconciliation report reads balance, lines and items from one snapshot | MVP | todo | T-0454 | UC-08 | 0 |
 
 ## Latest update — 2026-11-01
 Existing T-0095 work saved as WIP at user request:
