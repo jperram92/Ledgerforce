@@ -1,0 +1,29 @@
+=== mutation C1
+<     const ps = carryGapPeriods(settings, m.sourceTo, from, lodgements);
+>     const ps: BasPeriod[] = [];
+exit 1
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+Error: Property failed after 6 tests
+Counterexample: [[[["2026-07-01","monthly"],["2026-10-01","quarterly"]],[{"k":"decrease","m":0},{"k":"lodge","p":0},{"k":"record","p":0},{"k":"prepare","p":2},{"k":"note","i":0},{"k":"lodge","p":3},{"k":"prepare","p":4},{"k":"prepare","p":7},{"k":"record","p":3}]]]
+      Tests  1 failed | 5 skipped (6)
+"(A) 2026-11-01..2026-11-30 claims the 2026-07-20 decrease already claimed by 2026-10-01..2026-10-31, silently [settings monthly from 2026-07-01, quarterly from 2026-10-01; decrease 2026-07-20; lodge 2026-07-01..2026-07-31 on 2026-08-01; record 2026-07-01..2026-07-31; prepare 2026-09-01..2026-09-30 on 2026-10-01; note for 2026-07-20; lodge 2026-10-01..2026-10-31 on 2026-11-01; prepare 2026-11-01..2026-11-30 on 2026-12-01]
+=== mutation R1
+>   nominalPeriodOf,
+<     const ps = carryGapPeriods(settings, m.sourceTo, from, lodgements);
+>     const ps = carryGapPeriods(settings, m.sourceTo, from, lodgements).filter((r) => { const np = nominalPeriodOf(settings, r.from); return np.from === r.from && np.to === r.to; });
+exit 1
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+Error: Property failed after 37 tests
+Counterexample: [[[["2026-07-01","quarterly"],["2026-11-01","monthly"]],[{"k":"decrease","m":0},{"k":"lodge","p":0},{"k":"record","p":0},{"k":"prepare","p":2},{"k":"note","i":0},{"k":"lodge","p":1},{"k":"lodge","p":6},{"k":"prepare","p":4},{"k":"record","p":1},{"k":"prepare","p":2}]]]
+      Tests  1 failed | 5 skipped (6)
+"(A) 2026-11-01..2026-11-30 claims the 2026-07-20 decrease already claimed by 2026-08-01..2026-08-31, silently [settings quarterly from 2026-07-01, monthly from 2026-11-01; decrease 2026-07-20; lodge 2026-07-01..2026-07-31 on 2026-08-01; record 2026-07-01..2026-07-31; prepare 2026-09-01..2026-09-30 on 2026-10-01; note for 2026-07-20; lodge 2026-08-01..2026-08-31 on 2026-10-01; prepare 2026-11-01..2026-11-30 on 2026-12-01]
+=== mutation S1
+<   if (q.carriedIn.length > 0) {
+>   if (q.carriedIn.length < 0) {
+exit 1
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+Error: Property failed after 9 tests
+Counterexample: [[[["2026-07-01","quarterly"]],[{"k":"decrease","m":0},{"k":"lodge","p":0},{"k":"record","p":0},{"k":"prepare","p":1},{"k":"note","i":0},{"k":"lodge","p":7},{"k":"lodge","p":4},{"k":"prepare","p":1},{"k":"record","p":7},{"k":"record","p":4}]]]
+      Tests  1 failed | 5 skipped (6)
+"(A) 2026-08-01..2026-08-31 claims the 2026-07-20 decrease already claimed by 2026-10-01..2026-11-30, silently [settings quarterly from 2026-07-01; decrease 2026-07-20; lodge 2026-07-01..2026-07-31 on 2026-08-01; record 2026-07-01..2026-07-31; prepare 2026-08-01..2026-08-31 on 2026-09-01; note for 2026-07-20; lodge 2026-10-01..2026-11-30 on 2026-12-01; prepare 2026-08-01..2026-08-31 on 2026-12-01]
+restored

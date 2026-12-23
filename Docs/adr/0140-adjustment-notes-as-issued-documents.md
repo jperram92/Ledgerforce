@@ -398,3 +398,72 @@ are carded; T-0476 covers replays, confirmations and the per-final-invoice and p
 | Allocation waits for a recorder and holds no other lock while it waits | `packages/ledger/src/subledger.allocation.db.test.ts` (SS-PLAT-479) | `pnpm test:db` |
 | Misaligned range and `claimed_before_note_held` in the API | `apps/api/src/tax/bas.db.test.ts` (SS-PLAT-474, 476) | `pnpm test:db` |
 | Screen at 1440 and 390, axe clean | `tests/e2e/web/bas-lodged-review.spec.ts` (SS-PLAT-476, 477) | Playwright |
+
+## Amendment A7 (2026-12-23, T-0457 re-review 3): later days without a record; overlapping preparations; what the records cannot show
+
+A6 is not edited. A7 adds two warnings, tightens two A6 rules and states what LedgerForce cannot
+know from its records. Accounting re-review 3: `.agent/evidence/T-0457/accounting-review-3.md`.
+DL-1675, DL-1676.
+
+**R14 (S1, LATER_PERIOD_NOT_RECORDED).** A decrease carried into the BAS being prepared may already
+have been claimed by a *later* BAS that was lodged but not recorded. Example: July recorded without
+the decrease; the note is issued; September is lodged claiming it and not recorded; August is then
+prepared late and claims it again. When the preparation carries any decrease in, it warns and names
+the days after its end that no lodgement record covers and that either
+- lie in a calendar month that had ended on the preparation date (`asAt`; for an unlodged period
+  the day it is prepared, for a recording the day recorded), or
+- lie before the start of a later recorded lodgement.
+
+A calendar month, not the frequency's period, decides "ended": a BAS range need not follow the
+setting, so a quarterly company can lodge October as a month (found by the model test, M1 below).
+The most recent ended period prepared on time names nothing: preparing September on 10 October
+gives no warning, because October has not ended. The days are described by the frequency, as every
+uncovered range is. `laterGapPeriods` in `bas-coverage.ts`, checked against a day-by-day oracle.
+
+**R15 (S2, PERIOD_OVERLAPS_LODGEMENT on the preparation).** When any day of the BAS being prepared is
+in a different recorded lodgement (July recorded; July to September prepared), the preparation warns
+with the overlapping days and the recorded period. Recording such a BAS was already refused; the
+warning comes before the preparer can lodge it. The same period is not an overlap (it is the lodged
+BAS itself).
+
+**R16 (tightened).** (s1) A confirmed lodgement counts as recorded in order for a decrease only if the
+confirmation lists that decrease; otherwise the page gives the cautious "no record of a claim" text.
+(s2) The "next BAS" of r3 ignores a lodgement recorded without a snapshot. (s4) The cautious text ends
+with a short sentence on the ATO limits instead of the full general paragraph.
+
+**What the records cannot show (not warned, stated here).**
+1. *A BAS lodged over days of the BAS being prepared and never recorded.* LedgerForce has no trace
+   of it, so it cannot tell that a decrease the preparation claims was claimed there, or that a
+   decrease it leaves out was left out there too. R14 names unrecorded later days that have ended,
+   which covers a later BAS; it cannot name an overlap that nothing records.
+2. *A record whose figures differ from what was lodged.* When a BAS is recorded after something
+   changed between lodging and recording (a note issued, or an earlier period recorded first: the
+   review's S3), the stored claims are LedgerForce's preparation at recording time, not the lodged
+   BAS. Later preparations follow the stored claims. The page says the stored figures may differ;
+   T-0464 (a release condition) lets the preparer enter what was lodged.
+3. *Order within one day.* A note and a lodgement on the same day are ordered by `created_at`; a
+   lodgement recorded later than the real lodgement can count a note recorded after the real
+   lodgement (A6 R10 point 2, T-0464).
+
+**Model-based check (SS-PLAT-482).** `bas-history.model.prop.db.test.ts` generates short histories
+of one company: decreases, notes, periods lodged or not, recorded or not, in any order, preparations,
+and frequency settings that change during the year. It keeps the truth (what each lodged BAS claimed:
+what LedgerForce prepared when it was lodged) apart from what LedgerForce is told, and asserts on
+every preparation: (A) a decrease claimed here that a lodged BAS already claimed has a warning about
+it; (B) a decrease left out here that no lodged BAS claimed and that belongs here has a warning about
+it; (C) a history recorded on time and in order warns nothing. Histories that reach case 1 or 2
+above are counted (`unknowable`, `diverged`) and not asserted. The decision logic is SQL inside the
+preparation, so the property runs against the database; the pure day-coverage rules have their own
+properties. Removing the C1, R1 or S1 fix makes the property fail
+(`.agent/evidence/T-0457/mutation-check-model.txt`). It found one further silent case, fixed in R14:
+
+- M1: quarterly setting; July recorded without a decrease; the note issued; October lodged as a month
+  claiming it and not recorded; August to September prepared on 1 November claimed it again with no
+  warning, because the quarter containing October had not ended.
+
+| Check | Where | Gate |
+|---|---|---|
+| Later uncovered days against a day-by-day oracle (300 runs); s3 boundary examples | `packages/modules/ar/src/bas-coverage.test.ts` | `pnpm test` |
+| S1, S2, s1+s4, s2 | `packages/modules/ar/src/bas-lodged-rereview3.db.test.ts` (SS-PLAT-480, 481) | `pnpm test:db` |
+| Model-based property (A), (B), (C); C1, R1, S1, M1 as fixed histories | `packages/modules/ar/src/bas-history.model.prop.db.test.ts` (SS-PLAT-482) | `pnpm test:db` |
+| Screen at 1440 and 390, axe clean | `tests/e2e/web/bas-lodged-review.spec.ts` (SS-PLAT-480, 481) | Playwright |

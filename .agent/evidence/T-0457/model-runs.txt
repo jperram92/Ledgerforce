@@ -1,0 +1,5 @@
+SS-PLAT-482 model runs (2026-12-23, after the M1 fix unless noted)
+M1 found before the fix: seed 45710, 400 runs; (A) 2026-08-01..2026-09-30 claims the 2026-07-20 decrease already claimed by 2026-10-01..2026-10-31 (quarterly setting), silently
+SS-PLAT-482 (A)(B) seed 1 runs 800 {"histories":800,"checked":3503,"doubleClaims":140,"missedClaims":152,"unknowable":204,"diverged":153}
+SS-PLAT-482 (A)(B) seed 2 runs 800 {"histories":800,"checked":3469,"doubleClaims":137,"missedClaims":141,"unknowable":215,"diverged":137}
+SS-PLAT-482 (A)(B) seed 3 runs 800 {"histories":800,"checked":3473,"doubleClaims":154,"missedClaims":112,"unknowable":205,"diverged":133}

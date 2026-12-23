@@ -1,0 +1,161 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109
+
+ ❯ |unit| packages/modules/ar/src/bas-coverage.test.ts (12 tests | 2 failed) 160ms
+     × S1: days after the BAS count once their period has ended or a later record starts 4ms
+     × property (S1): later days named are exactly the uncovered days whose period ended or that precede a later record 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/ar/src/bas-coverage.test.ts > carry gaps by day coverage (re-review R1) > S1: days after the BAS count once their period has ended or a later record starts
+TypeError: laterGapPeriods is not a function
+ ❯ packages/modules/ar/src/bas-coverage.test.ts:92:12
+     90|   it('S1: days after the BAS count once their period has ended or a la…
+     91|     // August prepared on 10 September: September has not ended, nothi…
+     92|     expect(laterGapPeriods(MONTHLY, '2026-08-31', '2026-09-10', [])).t…
+       |            ^
+     93|     // Prepared on 23 December: September to November have ended.
+     94|     expect(laterGapPeriods(MONTHLY, '2026-08-31', '2026-12-23', [])).t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |unit| packages/modules/ar/src/bas-coverage.test.ts > carry gaps by day coverage (re-review R1) > property (S1): later days named are exactly the uncovered days whose period ended or that precede a later record
+Error: Property failed after 1 tests
+{ seed: 431805310, path: "0:0:0:0", endOnFailure: true }
+Counterexample: [[],[],0,1]
+Shrunk 3 time(s)
+
+Hint: Enable verbose mode in order to have the list of all failing values encountered during the run
+ ❯ buildError node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2469:16
+ ❯ throwIfFailed node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2476:8
+ ❯ reportRunDetails node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2492:14
+ ❯ Module.assert node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2662:7
+ ❯ packages/modules/ar/src/bas-coverage.test.ts:192:8
+    190|
+    191|   it('property (S1): later days named are exactly the uncovered days w…
+    192|     fc.assert(
+       |        ^
+    193|       fc.property(
+    194|         settings,
+
+Caused by: TypeError: laterGapPeriods is not a function
+ ❯ packages/modules/ar/src/bas-coverage.test.ts:201:23
+ ❯ Property.predicate node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:1355:99
+ ❯ Property.run node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:1324:24
+ ❯ propertyExecution node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2549:23
+ ❯ run node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2639:91
+ ❯ runIt node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2542:15
+ ❯ check node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2655:14
+ ❯ Module.assert node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2660:14
+ ❯ packages/modules/ar/src/bas-coverage.test.ts:192:8
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 10 passed (12)
+   Start at  03:06:19
+   Duration  417ms (transform 51ms, setup 0ms, import 89ms, tests 160ms, environment 0ms)
+
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42703
+ ❯ |db| packages/modules/ar/src/bas-lodged-rereview3.db.test.ts (4 tests | 4 failed) 2132ms
+     × September claimed the July decrease and was lodged but not recorded: August prepared late warns; on time it is quiet 266ms
+     × July recorded, then July to September prepared: the overlap is named 214ms
+     × s1, s4: a confirmation that never listed the decrease is not reliable; the cautious text is short 444ms
+     × s2: a next lodgement recorded without a snapshot does not hide the r3 warning 259ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-lodged-rereview3.db.test.ts > SS-PLAT-480: a carried decrease warns about unrecorded days after the BAS (S1) [T-0457] > September claimed the July decrease and was lodged but not recorded: August prepared late warns; on time it is quiet
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "ec669d77-456c-4b62-a705-14ea93a25420",
+- ]
++ []
+
+ ❯ packages/modules/ar/src/bas-lodged-rereview3.db.test.ts:65:20
+     63|     const [w, ...more] = find(late.lodgedBasWarnings, 'LATER_PERIOD_NO…
+     64|     expect(more).toEqual([]);
+     65|     expect(ids(w)).toEqual([d]);
+       |                    ^
+     66|     expect(w?.periods).toEqual([p(SEP), p(OCT), p(NOV)]);
+     67|     expect(w?.message).toMatch(/may already have claimed/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-lodged-rereview3.db.test.ts > SS-PLAT-481: a BAS overlapping a recorded lodgement warns (S2) [T-0457] > July recorded, then July to September prepared: the overlap is named
+AssertionError: expected { from: undefined, to: undefined } to deeply equal { Object (from, to) }
+
+- Expected
++ Received
+
+  {
+-   "from": "2026-07-01",
+-   "to": "2026-07-31",
++   "from": undefined,
++   "to": undefined,
+  }
+
+ ❯ packages/modules/ar/src/bas-lodged-rereview3.db.test.ts:83:42
+     81|     const [w, ...more] = find(q3.lodgedBasWarnings, 'PERIOD_OVERLAPS_L…
+     82|     expect(more).toEqual([]);
+     83|     expect({ from: w?.from, to: w?.to }).toEqual(p(JUL));
+       |                                          ^
+     84|     expect(w?.periods).toEqual([p(JUL)]);
+     85|     expect(w?.message).toMatch(/twice/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-lodged-rereview3.db.test.ts > re-review 3 minor findings s1, s2, s4 [T-0457] > s1, s4: a confirmation that never listed the decrease is not reliable; the cautious text is short
+AssertionError: expected '1 decrease with GST over $75.00 (RH-1…' not to match /Nothing to correct/
+
+- Expected:
+/Nothing to correct/
+
++ Received:
+"1 decrease with GST over $75.00 (RH-1 (2026-07-20, GST $75.01)) was attributable to this BAS (the first lodged while the adjustment note was held), but by its lodgement record not claimed in it (a credit error). The later BAS for 2026-09-01..2026-09-30 claimed it: it corrects that credit error of this BAS. Nothing to correct: no further action except records: keep the adjustment note and both BASs’ working papers (ATO correcting GST errors: a credit error can be corrected in a later BAS within the 4-year period of review, once only)."
+
+ ❯ packages/modules/ar/src/bas-lodged-rereview3.db.test.ts:110:30
+    108|       const [w] = find(page.lodgedBasWarnings, 'LODGED_ATTRIBUTION_DIF…
+    109|       expect(ids(w)).toEqual([d]);
+    110|       expect(w?.message).not.toMatch(/Nothing to correct/);
+       |                              ^
+    111|       expect(w?.message).toMatch(/no record of a claim/);
+    112|       expect(w?.message).not.toMatch(/4-year period of review/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-lodged-rereview3.db.test.ts > re-review 3 minor findings s1, s2, s4 [T-0457] > s2: a next lodgement recorded without a snapshot does not hide the r3 warning
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "f313a592-de13-49e7-aca0-d7ebddcbfc93",
+- ]
++ []
+
+ ❯ packages/modules/ar/src/bas-lodged-rereview3.db.test.ts:124:20
+    122|     const sep = await prepare(x, SEP);
+    123|     const [w] = find(sep.lodgedBasWarnings, 'CARRY_ASSUMED_BY_UNCONFIR…
+    124|     expect(ids(w)).toEqual([d]);
+       |                    ^
+    125|     expect({ from: w?.from, to: w?.to }).toEqual(p(JUL));
+    126|   }, 300_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  03:06:20
+   Duration  3.59s (transform 463ms, setup 0ms, import 660ms, tests 2.13s, environment 0ms)
+

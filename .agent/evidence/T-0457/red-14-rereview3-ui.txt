@@ -1,0 +1,80 @@
+
+Running 2 tests using 2 workers
+
+  ✘  1 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:510:3 › SS-PLAT-480 SS-PLAT-481 a quarter prepared after July was recorded names the overlap and the unrecorded later days @ 390 [T-0457] (7.3s)
+  ✘  2 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:510:3 › SS-PLAT-480 SS-PLAT-481 a quarter prepared after July was recorded names the overlap and the unrecorded later days @ 1440 [T-0457] (7.4s)
+
+
+  1) [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:510:3 › SS-PLAT-480 SS-PLAT-481 a quarter prepared after July was recorded names the overlap and the unrecorded later days @ 1440 [T-0457] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Later period without a lodgement record' })
+    Expected substring: "may already have claimed it"
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Later period without a lodgement record' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Later period without a lodgement record' })
+
+
+      515 |     await open(page, URL_Q3, width);
+      516 |     const later = page.getByRole('region', { name: 'Later period without a lodgement record' });
+    > 517 |     await expect(later).toContainText('may already have claimed it');
+          |                         ^
+      518 |     await expect(
+      519 |       later.getByRole('link', { name: 'BAS for 1 Oct 2026 to 30 Nov 2026' }),
+      520 |     ).toHaveAttribute('href', '/reports/bas?from=2026-10-01&to=2026-11-30');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-lodged-review.spec.ts:517:25
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-4e48f-ded-later-days-1440-T-0457--chromium/error-context.md
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-4e48f-ded-later-days-1440-T-0457--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-lodged-review-SS-P-4e48f-ded-later-days-1440-T-0457--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-lodged-review-SS-P-4e48f-ded-later-days-1440-T-0457--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:510:3 › SS-PLAT-480 SS-PLAT-481 a quarter prepared after July was recorded names the overlap and the unrecorded later days @ 390 [T-0457] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Later period without a lodgement record' })
+    Expected substring: "may already have claimed it"
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Later period without a lodgement record' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Later period without a lodgement record' })
+
+
+      515 |     await open(page, URL_Q3, width);
+      516 |     const later = page.getByRole('region', { name: 'Later period without a lodgement record' });
+    > 517 |     await expect(later).toContainText('may already have claimed it');
+          |                         ^
+      518 |     await expect(
+      519 |       later.getByRole('link', { name: 'BAS for 1 Oct 2026 to 30 Nov 2026' }),
+      520 |     ).toHaveAttribute('href', '/reports/bas?from=2026-10-01&to=2026-11-30');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-lodged-review.spec.ts:517:25
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-d9e05-rded-later-days-390-T-0457--chromium/error-context.md
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-d9e05-rded-later-days-390-T-0457--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-lodged-review-SS-P-d9e05-rded-later-days-390-T-0457--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-lodged-review-SS-P-d9e05-rded-later-days-390-T-0457--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:510:3 › SS-PLAT-480 SS-PLAT-481 a quarter prepared after July was recorded names the overlap and the unrecorded later days @ 1440 [T-0457] 
+    [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:510:3 › SS-PLAT-480 SS-PLAT-481 a quarter prepared after July was recorded names the overlap and the unrecorded later days @ 390 [T-0457] 
