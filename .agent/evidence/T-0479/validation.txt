@@ -1,0 +1,10 @@
+T-0479/T-0480 validation 2026-12-23 (after container restart)
+db (apps/worker packages/outbox packages/connectors/stripe):
+ Test Files  42 passed (42)
+      Tests  222 passed (222)
+unit (same paths):
+ Test Files  18 passed (18)
+      Tests  100 passed (100)
+pnpm -r typecheck exit 0; pnpm lint exit 0; prettier --check . exit 0
+gate evidence/memory T-0479 and T-0480: PASS (exit 0)
+verify.sh not run (coordinator instruction)
