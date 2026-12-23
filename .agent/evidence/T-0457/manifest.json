@@ -766,6 +766,78 @@
       "provider": "claude",
       "timestamp": "2026-12-23T04:06:11.798Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-483",
+      "file": ".agent/evidence/T-0457/20261223-152808-SS-PLAT-483-bas-stored-claim-after-batch-390.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ 390 [T-0457]",
+      "commit": "7677158189c7-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T15:28:08.051Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-483",
+      "file": ".agent/evidence/T-0457/20261223-152808-SS-PLAT-483-bas-stored-claim-after-batch-1440.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ 1440 [T-0457]",
+      "commit": "7677158189c7-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T15:28:08.223Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-482",
+      "file": ".agent/evidence/T-0457/20261223-152817-tests-db.json",
+      "test": "7 test(s): packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement warnings on true days (re-reviews 3, 4) [T-0457] › known history — T1 (re-review 4): July and August lodged, recorded later in one batch; September prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement warnings on true days (re-reviews 3, 4) [T-0457] › known history — M1 (found by this model): quarterly setting, October lodged as a month but not recorded, then August to September prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement warnings on true days (re-reviews 3, 4) [T-0457] › known history — C1: September carries past August, lodged but not recorded | packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement warnings on true days (re-reviews 3, 4) [T-0457] › known history — R1: quarterly setting, September carries past August, lodged but not recorded | packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement warnings on true days (re-reviews 3, 4) [T-0457] › known history — S1: August prepared late after September claimed it, lodged but not recorded | packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement warnings on true days (re-reviews 3, 4) [T-0457] › (A) and (B): a double claim or a missed claim always warns on the BAS being prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement warnings on true days (re-reviews 3, 4) [T-0457] › (C): a history recorded on time and in order gives no lodged-BAS warning",
+      "commit": "7677158189c7-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:28:17.726Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-484",
+      "file": ".agent/evidence/T-0457/20261223-152817-tests-db.json",
+      "test": "7 test(s): packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement warnings on true days (re-reviews 3, 4) [T-0457] › known history — T1 (re-review 4): July and August lodged, recorded later in one batch; September prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement warnings on true days (re-reviews 3, 4) [T-0457] › known history — M1 (found by this model): quarterly setting, October lodged as a month but not recorded, then August to September prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement warnings on true days (re-reviews 3, 4) [T-0457] › known history — C1: September carries past August, lodged but not recorded | packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement warnings on true days (re-reviews 3, 4) [T-0457] › known history — R1: quarterly setting, September carries past August, lodged but not recorded | packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement warnings on true days (re-reviews 3, 4) [T-0457] › known history — S1: August prepared late after September claimed it, lodged but not recorded | packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement warnings on true days (re-reviews 3, 4) [T-0457] › (A) and (B): a double claim or a missed claim always warns on the BAS being prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement warnings on true days (re-reviews 3, 4) [T-0457] › (C): a history recorded on time and in order gives no lodged-BAS warning",
+      "commit": "7677158189c7-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:28:17.726Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-480",
+      "file": ".agent/evidence/T-0457/20261223-152817-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/bas-lodged-rereview3.db.test.ts › SS-PLAT-480: a carried decrease warns about unrecorded days after the BAS (S1) [T-0457] › September claimed the July decrease and was lodged but not recorded: August prepared late warns; on time it is quiet",
+      "commit": "7677158189c7-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:28:17.726Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-481",
+      "file": ".agent/evidence/T-0457/20261223-152817-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/bas-lodged-rereview3.db.test.ts › SS-PLAT-481: a BAS overlapping a recorded lodgement warns (S2) [T-0457] › July recorded, then July to September prepared: the overlap is named",
+      "commit": "7677158189c7-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:28:17.726Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-483",
+      "file": ".agent/evidence/T-0457/20261223-152817-tests-db.json",
+      "test": "4 test(s): packages/modules/ar/src/bas-lodged-rereview4.db.test.ts › SS-PLAT-483: a stored claim resting on records made after the lodgement day warns (T1) [T-0457] › July and August recorded in one batch: August stored as claiming it; August, September and October warn | packages/modules/ar/src/bas-lodged-rereview4.db.test.ts › SS-PLAT-483: a stored claim resting on records made after the lodgement day warns (T1) [T-0457] › control: July recorded on its lodgement day, before August was lodged: no warning | packages/modules/ar/src/bas-lodged-rereview4.db.test.ts › SS-PLAT-483: a stored claim resting on records made after the lodgement day warns (T1) [T-0457] › control: August recorded late, but July was recorded before August was lodged: no warning | packages/modules/ar/src/bas-lodged-rereview4.db.test.ts › SS-PLAT-483: a stored claim resting on records made after the lodgement day warns (T1) [T-0457] › reverse: September claimed it on its lodgement day (August had no record) but is stored as leaving it out; October carries nothing and warns",
+      "commit": "7677158189c7-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:28:17.726Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-485",
+      "file": ".agent/evidence/T-0457/20261223-152817-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/bas-lodged-rereview4.db.test.ts › SS-PLAT-485: S1 text on lodged BASs and for periods not yet due (t1, t2) [T-0457] › a lodged August that carried the decrease gets no before-lodging advice | packages/modules/ar/src/bas-lodged-rereview4.db.test.ts › SS-PLAT-485: S1 text on lodged BASs and for periods not yet due (t1, t2) [T-0457] › quarterly: the days of a quarter not yet ended are said to matter only for a BAS lodged on its own",
+      "commit": "7677158189c7-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:28:17.726Z",
+      "result": "passed"
     }
   ]
 }

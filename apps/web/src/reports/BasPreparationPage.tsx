@@ -186,6 +186,7 @@ const LODGED_TITLES: Record<LodgedBasWarning['code'], string> = {
     'Not carried: an unconfirmed lodgement is assumed to have claimed it',
   LATER_PERIOD_NOT_RECORDED: 'Later period without a lodgement record',
   PERIOD_OVERLAPS_LODGEMENT: 'Overlaps a recorded lodgement',
+  STORED_CLAIM_AFTER_LODGEMENT_DAY: 'Stored claim resting on a later record',
 };
 
 function ConfirmForm({
@@ -412,7 +413,11 @@ function LodgementForm({ bas, onDone }: { bas: BasPreparation; onDone: () => voi
       <p className="admin-note" id={`${base}-notice`}>
         Recording the lodgement permanently stores LedgerForce’s preparation of this period as it
         stands now: these labels and the decreases claimed, left out or carried in. Record it on the
-        day you lodge, after checking these figures are the ones you lodged.
+        day you lodge, after checking these figures are the ones you lodged. If the BAS you lodged
+        differs from these figures, still record the lodgement on the day you lodged it (later BASs
+        depend on it), keep the BAS as lodged with your records, and correct the difference with the
+        ATO in a later BAS or a revision. LedgerForce cannot yet store lodged figures that differ
+        from its preparation: until then its later BASs and warnings assume these figures.
       </p>
       <form
         className="admin-filters bas-lodge"
@@ -505,6 +510,10 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   Amounts in {co?.base_currency}.
                 </ReportScope>
                 <h2>Lodgement</h2>
+                <p className="admin-note">
+                  LedgerForce knows only the lodgements recorded in it: a BAS lodged with the ATO
+                  but not recorded here is not part of these figures or warnings.
+                </p>
                 {bas.lodgement ? (
                   <>
                     <p>

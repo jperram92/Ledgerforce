@@ -306,6 +306,27 @@ const QUARTER_AFTER_JULY = {
   ],
 };
 
+/**
+ * September prepared after July and August were recorded in one batch on 23 December (re-review 4
+ * T1): August is stored as claiming the July decrease, which rests on July's late record.
+ */
+const SEPTEMBER_AFTER_BATCH = {
+  ...base('2026-11-01', '2026-11-30'),
+  carried_in: [],
+  lodged_bas_warnings: [
+    {
+      code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
+      message:
+        'The BAS for 2026-08-01..2026-08-31 was recorded as lodged on 2026-12-23, after its lodgement day 2026-09-21, and stores what LedgerForce prepared when it was recorded: it is stored as claiming 1 decrease with GST over $75.00 (BAS-7 (2026-07-20, GST $75.01)) that LedgerForce would not have claimed from the records it had on 2026-09-21, because the BAS for 2026-07-01..2026-07-31 was recorded as lodged on 2026-12-23. If that BAS as lodged did not claim it, it has never been claimed (GST overpaid, a credit error): it is not in this BAS, because LedgerForce treats it as claimed there. Check that BAS as lodged. LedgerForce cannot yet store lodged figures that differ from its preparation.',
+      from: '2026-08-01',
+      to: '2026-08-31',
+      decreases: [{ ...DECREASE, entry_date: '2026-07-20' }],
+      periods: [],
+      ...TOTALS,
+    },
+  ],
+};
+
 const LATE_DECEMBER = {
   ...base('2026-12-15', '2026-12-31'),
   bas_frequency: 'quarterly',
@@ -363,6 +384,8 @@ async function fakeApi(page: Page, who: keyof typeof ME): Promise<{ errors: stri
         if (url.searchParams.get('from') === '2026-08-01') return send(route, 200, AUGUST);
         if (url.searchParams.get('from') === '2026-10-01') return send(route, 200, OCTOBER);
         if (url.searchParams.get('from') === '2026-12-15') return send(route, 200, LATE_DECEMBER);
+        if (url.searchParams.get('from') === '2026-11-01')
+          return send(route, 200, SEPTEMBER_AFTER_BATCH);
         if (
           url.searchParams.get('from') === '2026-07-01' &&
           url.searchParams.get('to') === '2026-09-30'
@@ -413,6 +436,7 @@ const URL_AUG = '/reports/bas?from=2026-08-01&to=2026-08-31';
 const URL_OCT = '/reports/bas?from=2026-10-01&to=2026-10-31';
 const URL_LATE_DEC = '/reports/bas?from=2026-12-15&to=2026-12-31';
 const URL_Q3 = '/reports/bas?from=2026-07-01&to=2026-09-30';
+const URL_NOV = '/reports/bas?from=2026-11-01&to=2026-11-30';
 
 for (const width of [1440, 390]) {
   test(`SS-PLAT-468 SS-PLAT-469 September names and links August, the period without a lodgement record @ ${String(width)} [T-0457]`, async ({
@@ -530,6 +554,32 @@ for (const width of [1440, 390]) {
     await expect(overlap).not.toContainText('without a lodgement record');
     await assertPage(page, width);
     await evidence('SS-PLAT-480', `bas-later-and-overlap-${String(width)}`);
+    expect(f.errors).toEqual([]);
+  });
+
+  test(`SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ ${String(width)} [T-0457]`, async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, 'accountant');
+    await open(page, URL_NOV, width);
+    const stale = page.getByRole('region', { name: 'Stored claim resting on a later record' });
+    await expect(stale).toContainText('has never been claimed (GST overpaid, a credit error)');
+    await expect(stale).toContainText('BAS-7');
+    await expect(
+      stale.getByRole('link', { name: 'BAS for 1 Aug 2026 to 31 Aug 2026' }),
+    ).toHaveAttribute('href', '/reports/bas?from=2026-08-01&to=2026-08-31');
+    await expect(
+      page.getByText(
+        'LedgerForce knows only the lodgements recorded in it: a BAS lodged with the ATO but not recorded here is not part of these figures or warnings.',
+      ),
+    ).toBeVisible();
+    const form = page.getByRole('form', { name: 'Record the lodgement' });
+    await expect(form).toHaveAccessibleDescription(
+      /If the BAS you lodged differs from these figures, still record the lodgement/,
+    );
+    await assertPage(page, width);
+    await evidence('SS-PLAT-483', `bas-stored-claim-after-batch-${String(width)}`);
     expect(f.errors).toEqual([]);
   });
 }
