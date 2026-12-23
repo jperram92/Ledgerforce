@@ -1,0 +1,41 @@
+# RED run, 2026-12-23T15:08:32Z
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+ ❯ |unit| packages/modules/email/src/sender-timeouts.test.ts (2 tests | 2 failed) 10015ms
+     × SS-PLAT-497 connection, greeting and socket timeouts are short and set on the transport 5ms
+     × SS-PLAT-497 a server that never greets fails the send within the greeting timeout 10002ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/email/src/sender-timeouts.test.ts > SS-PLAT-497 SMTP timeouts bound how long a send can hold the designation [T-0470] > SS-PLAT-497 connection, greeting and socket timeouts are short and set on the transport
+TypeError: Cannot read properties of undefined (reading 'connectionTimeout')
+ ❯ packages/modules/email/src/sender-timeouts.test.ts:35:26
+     33| describe('SS-PLAT-497 SMTP timeouts bound how long a send can hold the…
+     34|   it('SS-PLAT-497 connection, greeting and socket timeouts are short a…
+     35|     expect(SMTP_TIMEOUTS.connectionTimeout).toBeLessThanOrEqual(15_000…
+       |                          ^
+     36|     expect(SMTP_TIMEOUTS.greetingTimeout).toBeLessThanOrEqual(15_000);
+     37|     expect(SMTP_TIMEOUTS.socketTimeout).toBeLessThanOrEqual(30_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |unit| packages/modules/email/src/sender-timeouts.test.ts > SS-PLAT-497 SMTP timeouts bound how long a send can hold the designation [T-0470] > SS-PLAT-497 a server that never greets fails the send within the greeting timeout
+Error: Test timed out in 10000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ packages/modules/email/src/sender-timeouts.test.ts:42:3
+     40|   });
+     41|
+     42|   it('SS-PLAT-497 a server that never greets fails the send within the…
+       |   ^
+     43|     const sender = new SmtpSender(
+     44|       { url: `smtp://127.0.0.1:${String(port)}`, from: 'ar@example.tes…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  15:08:33
+   Duration  10.61s (transform 166ms, setup 0ms, import 398ms, tests 10.02s, environment 0ms)
+

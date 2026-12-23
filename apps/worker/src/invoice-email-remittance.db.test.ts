@@ -30,11 +30,15 @@ import {
 import { storedInvoiceEmailHandler, type EmailMessage, type EmailSender } from '@ledgerforce/email';
 import { deliver, enqueue, HandlerRegistry, type OutboxHandler } from '@ledgerforce/outbox';
 import { createOutboxHarness, type OutboxHarness } from '@ledgerforce/outbox/testing';
-import { LocalKeyringKms } from '@ledgerforce/shared/crypto';
-import type { Transaction } from 'kysely';
+import { LocalKeyringKms, type Kms } from '@ledgerforce/shared/crypto';
+import { sql, type Transaction } from 'kysely';
 import type { PgBoss } from 'pg-boss';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { invoicePdfHandler, type InvoiceEventOutbox } from './invoice-pdf-job.ts';
+import {
+  invoiceHandlersFromEnv,
+  invoicePdfHandler,
+  type InvoiceEventOutbox,
+} from './invoice-pdf-job.ts';
 
 const kms = LocalKeyringKms.fromJson(
   JSON.stringify({ active: 'k1', keys: { k1: randomBytes(32).toString('base64') } }),
@@ -258,5 +262,181 @@ describe('SS-PLAT-489 the invoice email holds a stored PDF whose remittance acco
     );
     expect(sender.sent).toHaveLength(1);
     expect(blocked).toMatchObject({ code: '55P03' });
+  }, 60_000);
+});
+
+/**
+ * T-0470 security review L-2 and I-3 (DL-1696): the guards no earlier test caught. SS-PLAT-497 —
+ * the designation is locked before the email body is read; an archive of the designated account is
+ * blocked by the ar_settings lock alone and ends without a deadlock; a designation that points to an
+ * account no longer active is not in force; the worker gives the email its outbox.
+ */
+describe('SS-PLAT-497 the email locks the designation before it reads the body; archive and wiring [T-0470]', () => {
+  /** Run `while` (once) while the email decrypts the account it prints, i.e. while it reads the body. */
+  function hookedKms(during: () => Promise<void>): Kms & { armed: boolean } {
+    const k = {
+      armed: false,
+      activeKeyId: kms.activeKeyId,
+      wrap: (dek: Buffer, aad: string) => kms.wrap(dek, aad),
+      unwrap: async (wrapped: Buffer, keyId: string, aad: string) => {
+        if (k.armed) {
+          k.armed = false;
+          await during();
+        }
+        return kms.unwrap(wrapped, keyId, aad);
+      },
+    };
+    return k;
+  }
+
+  /** Try to change the designation as the database owner, waiting at most 300 ms for locks. */
+  async function tryAdmin(sqlText: string, params: unknown[], tenantId?: string): Promise<unknown> {
+    const c = await base.f.admin.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query(`SET LOCAL lock_timeout = '300ms'`);
+      // With the tenant set, the 0072 release trigger runs as it does for the application.
+      if (tenantId) await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [tenantId]);
+      return await c.query(sqlText, params).then(
+        () => 'not blocked',
+        (e: unknown) => e,
+      );
+    } finally {
+      await c.query('ROLLBACK');
+      c.release();
+    }
+  }
+
+  it('SS-PLAT-497 a designation change cannot commit while the email reads the body it prints', async () => {
+    const { x, aud2 } = await scenario();
+    const outbox = recordingOutbox();
+    await storePdf(x, outbox);
+    let blocked: unknown = null;
+    const k = hookedKms(async () => {
+      blocked = await tryAdmin(
+        `UPDATE app.ar_settings SET remittance_bank_account_id = $1 WHERE company_id = $2`,
+        [aud2, x.f.companyId],
+      );
+    });
+    const sender = new CapturingSender();
+    k.armed = true;
+    await run(
+      x,
+      storedInvoiceEmailHandler({ sender, kms: k, outbox }),
+      await event(x, INVOICE_PDF_STORED),
+    );
+    expect(blocked).toMatchObject({ code: '55P03' });
+    expect(sender.sent).toHaveLength(1);
+  }, 60_000);
+
+  it('SS-PLAT-497 archiving the designated account waits for the email (ar_settings lock alone) and neither side deadlocks', async () => {
+    const { x, aud } = await scenario();
+    const outbox = recordingOutbox();
+    await storePdf(x, outbox);
+    let blocked: unknown = null;
+    let archive: Promise<void> | null = null;
+    const sender = new CapturingSender(async () => {
+      // The owner's archive (release trigger updates ar_settings) cannot get past the lock.
+      blocked = await tryAdmin(
+        `UPDATE app.bank_account SET status = 'archived' WHERE id = $1`,
+        [aud],
+        x.f.tenantId,
+      );
+      // The application's archive, started now, waits and completes after the email commits.
+      archive = archiveRemittanceAccount(x, aud);
+    });
+    await run(
+      x,
+      storedInvoiceEmailHandler({ sender, kms, outbox }),
+      await event(x, INVOICE_PDF_STORED),
+    );
+    expect(blocked).toMatchObject({ code: '55P03' });
+    await expect(archive).resolves.toBeUndefined();
+    expect(sender.sent).toHaveLength(1);
+    expect(pdfText(sender.sent[0])).toContain('062-000');
+  }, 60_000);
+
+  it('SS-PLAT-497 an archive that holds the account row when the email starts ends without a deadlock (review L-2)', async () => {
+    const { x, aud } = await scenario();
+    const outbox = recordingOutbox();
+    await storePdf(x, outbox);
+    const sender = new CapturingSender();
+    let reached: () => void = () => {};
+    const bodyRead = new Promise<void>((r) => {
+      reached = r;
+    });
+    const k = hookedKms(async () => {
+      reached();
+    });
+    k.armed = true;
+    const sentId = await event(x, INVOICE_PDF_STORED);
+    let email: Promise<unknown> = Promise.resolve();
+    // The reviewer's order: the archive holds the bank-account row, the email starts, the archive
+    // then updates the row (its 0072 trigger updates ar_settings).
+    const archive = await withTenant(h.app, x.f.tenantId, async (trx) => {
+      await sql`SELECT 1 FROM app.bank_account WHERE id = ${aud} FOR UPDATE`.execute(trx);
+      email = run(x, storedInvoiceEmailHandler({ sender, kms: k, outbox }), sentId).then(
+        () => 'sent',
+        (e: unknown) => e,
+      );
+      // Go on once the email has its ar_settings lock: it reads the body, or it waits for a lock.
+      const waiting = (async () => {
+        for (let i = 0; i < 400; i++) {
+          const { rows } = await base.f.admin.query<{ n: number }>(
+            `SELECT count(*)::int AS n FROM pg_stat_activity
+              WHERE wait_event_type = 'Lock' AND query ILIKE '%FOR SHARE%'`,
+          );
+          if ((rows[0]?.n ?? 0) > 0) return;
+          await new Promise((r) => setTimeout(r, 10));
+        }
+      })();
+      await Promise.race([bodyRead, waiting]);
+      await sql`UPDATE app.bank_account SET status = 'archived' WHERE id = ${aud}`.execute(trx);
+    }).then(
+      () => 'archived',
+      (e: unknown) => e,
+    );
+    expect([archive, await email]).toEqual(['archived', 'sent']);
+    expect(sender.sent).toHaveLength(1);
+  }, 60_000);
+
+  it('SS-PLAT-497 a designation pointing to an account that is no longer active is not in force', async () => {
+    const { x, aud } = await scenario();
+    const outbox = recordingOutbox();
+    await storePdf(x, outbox);
+    // Archive without the release trigger (as migration 0071 could leave it): still designated.
+    const c = await base.f.admin.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query(`SET LOCAL session_replication_role = replica`);
+      await c.query(`UPDATE app.bank_account SET status = 'archived' WHERE id = $1`, [aud]);
+      await c.query('COMMIT');
+    } finally {
+      c.release();
+    }
+    outbox.events.length = 0;
+    const sender = new CapturingSender();
+    await run(
+      x,
+      storedInvoiceEmailHandler({ sender, kms, outbox }),
+      await event(x, INVOICE_PDF_STORED),
+    );
+    expect(sender.sent).toEqual([]);
+    expect(outbox.events.map((e) => e.topic)).toEqual([INVOICE_PDF_REQUESTED]);
+  }, 60_000);
+
+  it('SS-PLAT-497 the worker wires its outbox into the invoice email (an outdated PDF requests a reissue)', async () => {
+    const { x, aud2 } = await scenario();
+    const outbox = recordingOutbox();
+    await storePdf(x, outbox);
+    await designateRemittanceAccount(x, aud2);
+    const sender = new CapturingSender();
+    const { handlers } = invoiceHandlersFromEnv({}, { sender, outbox, kms });
+    const email = handlers.find((hd) => hd.topics.includes(INVOICE_PDF_STORED));
+    if (!email) throw new Error('no invoice email handler');
+    outbox.events.length = 0;
+    await run(x, email, await event(x, INVOICE_PDF_STORED));
+    expect(sender.sent).toEqual([]);
+    expect(outbox.events.map((e) => e.topic)).toEqual([INVOICE_PDF_REQUESTED]);
   }, 60_000);
 });
