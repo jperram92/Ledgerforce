@@ -1,0 +1,69 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42543
+(node:5242) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/consumers.db.test.ts (3 tests | 2 failed) 1305ms
+     × SS-PLAT-519 a bare worker: core consumers only, warnings for the rest, Stripe sweep jobs left waiting 47ms
+     × SS-PLAT-519 a fully configured worker also consumes renders, the bills inbox and both Stripe sweeps 35ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/consumers.db.test.ts > SS-PLAT-519 the worker starts the consumers its configuration can serve [T-0486] > SS-PLAT-519 a bare worker: core consumers only, warnings for the rest, Stripe sweep jobs left waiting
+AssertionError: expected [ 'outbox.deliver', …(5) ] to deeply equal [ 'outbox.deliver', …(4) ]
+
+- Expected
++ Received
+
+  [
+    "outbox.deliver",
++   "outbox.render",
+    "ar.batch.run",
+    "ar.reminders.run",
+    "security.notices.dispatch",
+    "outbox.deliver.dead",
+  ]
+
+ ❯ apps/worker/src/consumers.db.test.ts:88:20
+     86|     const warnings: string[] = [];
+     87|     const queues = await startWorkerConsumers(await config({}, lines, …
+     88|     expect(queues).toEqual([
+       |                    ^
+     89|       'outbox.deliver',
+     90|       'ar.batch.run',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| apps/worker/src/consumers.db.test.ts > SS-PLAT-519 the worker starts the consumers its configuration can serve [T-0486] > SS-PLAT-519 a fully configured worker also consumes renders, the bills inbox and both Stripe sweeps
+AssertionError: expected [ 'outbox.deliver', …(7) ] to deeply equal [ 'outbox.deliver', …(8) ]
+
+- Expected
++ Received
+
+@@ -1,8 +1,7 @@
+  [
+    "outbox.deliver",
+-   "outbox.render",
+    "ar.batch.run",
+    "ar.reminders.run",
+    "security.notices.dispatch",
+    "ap.inbox.poll",
+    "stripe.refunds.sweep",
+
+ ❯ apps/worker/src/consumers.db.test.ts:126:20
+    124|       ),
+    125|     );
+    126|     expect(queues).toEqual([
+       |                    ^
+    127|       'outbox.deliver',
+    128|       'outbox.render',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  20:19:25
+   Duration  5.41s (transform 1.44s, setup 0ms, import 2.41s, tests 1.30s, environment 0ms)
+

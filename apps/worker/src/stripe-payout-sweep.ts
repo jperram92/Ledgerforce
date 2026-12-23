@@ -20,8 +20,8 @@
  *   once per status as a Sync issue (connector-stripe payout-not-posted.ts); earlier attempts only
  *   fail the job. Errors reach the log and the job's stored error as class and code only, never
  *   their text, and the job error carries no `cause` (security review F2).
- * - Without the Stripe key or the payout owner, `startStripePayoutSweepNoopWorker` consumes the
- *   nightly job as a logged no-op, so unconsumed jobs never pile up on such deployments.
+ * - Without the Stripe key or the payout owner the worker consumes nothing (T-0486, DL-1719): the
+ *   unclaimed nightly job is removed by the queue's 20 h retention, 20 to 44 h after it was sent.
  */
 import {
   errorSummary,
@@ -38,6 +38,13 @@ import { JobFailure, safeJobHandler } from './job-errors.ts';
 
 export const STRIPE_PAYOUT_SWEEP_QUEUE = 'stripe.payouts.sweep';
 export const STRIPE_PAYOUT_SWEEP_CRON = '5 16 * * *';
+/**
+ * How long the nightly job waits for a configured worker before pg-boss's maintenance may remove it
+ * (T-0486, DL-1719): 20 hours, the refund sweep's figure (DL-1689). pg-boss maintains a queue at
+ * most once a day, so an unclaimed job is removed 20 to 44 h after it was sent (DL-1692), never
+ * failed; a running sweep is never removed. Set on the queue, since the schedule sends the job.
+ */
+export const STRIPE_PAYOUT_SWEEP_RETENTION_SECONDS = 20 * 3600;
 
 /** Owner instance only (lf_migrator): the queue and the nightly schedule. Idempotent. */
 export async function installStripePayoutSweepSchedule(owner: PgBoss): Promise<void> {
@@ -46,6 +53,12 @@ export async function installStripePayoutSweepSchedule(owner: PgBoss): Promise<v
       retryLimit: 3,
       retryDelay: 600,
       retryBackoff: true,
+      retentionSeconds: STRIPE_PAYOUT_SWEEP_RETENTION_SECONDS,
+    });
+  } else {
+    // Queues installed before T-0486 kept pg-boss's 14-day default.
+    await owner.updateQueue(STRIPE_PAYOUT_SWEEP_QUEUE, {
+      retentionSeconds: STRIPE_PAYOUT_SWEEP_RETENTION_SECONDS,
     });
   }
   await owner.schedule(STRIPE_PAYOUT_SWEEP_QUEUE, STRIPE_PAYOUT_SWEEP_CRON, {}, { tz: 'UTC' });
@@ -140,19 +153,25 @@ export async function startStripePayoutSweepWorker(opts: {
 }
 
 /**
- * Worker without the Stripe key or the payout owner (T-0448, review I2): consume the nightly job
- * as a logged no-op so it never piles up; nothing is listed or posted.
+ * The worker's payout sweep consumer, chosen by its configuration (T-0486, DL-1719). With the
+ * Stripe key and the payout owner (`deps`) it runs the sweep. Without them it consumes nothing and
+ * logs one warn line: beside a configured worker, T-0448's no-op consumer completed about half the
+ * jobs unswept (as T-0480 found for refunds). The unclaimed job is removed by the queue's retention
+ * (`STRIPE_PAYOUT_SWEEP_RETENTION_SECONDS`), never failed. Returns the pg-boss worker id, or null.
  */
-export async function startStripePayoutSweepNoopWorker(opts: {
+export async function startStripePayoutSweepConsumer(opts: {
   boss: PgBoss;
+  db: Kysely<Database>;
+  deps: StripePayoutSweepDeps | null;
   log: (line: Record<string, unknown>) => void;
-}): Promise<string> {
-  return opts.boss.work(
-    STRIPE_PAYOUT_SWEEP_QUEUE,
-    { batchSize: 1 },
-    safeJobHandler(STRIPE_PAYOUT_SWEEP_QUEUE, async (jobs) => {
-      opts.log({ level: 'warn', event: 'stripe.payout_sweep_not_configured', jobs: jobs.length });
-      await Promise.resolve();
-    }),
-  );
+}): Promise<string | null> {
+  if (opts.deps) {
+    return startStripePayoutSweepWorker({ boss: opts.boss, db: opts.db, deps: opts.deps });
+  }
+  opts.log({
+    level: 'warn',
+    event: 'stripe.payout_sweep_not_configured',
+    retentionSeconds: STRIPE_PAYOUT_SWEEP_RETENTION_SECONDS,
+  });
+  return Promise.resolve(null);
 }
