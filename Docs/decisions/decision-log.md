@@ -8169,3 +8169,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: re-review 3 item 4 and section "Before release"; hand-written examples had missed C1, R1 and S1.
 - Alternatives: pure model only (rejected: the logic is SQL); more database runs by default (rejected: about 0.3 s per history; the default keeps `pnpm test:db` quick, and the seeds can be raised for a hunt).
 - ADR: ADR-0140 amendment A7 · Status: accepted
+
+### DL-1684 — T-0470: a stored PDF records the remittance account it prints; corrected PDFs are appended as versions (migration 0118)
+- Date: 2026-12-23 · By: claude · Task: T-0470 · Category: security
+- Decision: `app.document_rendition` gets `remittance_printed` (`account`, `none`, NULL = unknown for rows stored before 0118) and `remittance_bank_account_id` (the bank-account row id, FK to `app.bank_account` of the same tenant and company; never the number, BSB or name), recorded by `insertInvoiceRendition`. A new append-only table `app.document_rendition_reissue` (RLS ENABLE + FORCE, SELECT/INSERT for lf_app, immutable trigger, 0103/0106 PDF and sha256 CHECKs, FK to the original's unique key) holds versions 2+, each with `supersedes_id` and `reason`; the current PDF is the highest version and the original is never changed. `findCurrentDocumentRendition` reads it.
+- Why: T-0461 security review L-3; RQ-0256 F4–F5. The remittance block is not tax-invoice content (ATO), so a corrected PDF is a copy of the same tax invoice; directive 6 and the immutable rendition forbid replacing the original.
+- Alternatives: a nullable column alone with NULL for "none" (rejected: cannot tell legacy from none); relaxing the unique key (rejected: DROP CONSTRAINT is not additive); deleting and re-rendering as Odoo users do (rejected: directive 6, loses what the customer was sent); a NOT VALID NOT NULL on the marker (not needed: a row without it reads as unknown, which is the safe outcome).
+- ADR: ADR-0136 amendment 6 (Proposed, needs the independent security review) · Status: accepted (decision), ADR pending review
+
+### DL-1685 — T-0470: the invoice email never attaches a PDF whose remittance account is no longer in force; it requests a reissue and locks the designation
+- Date: 2026-12-23 · By: claude · Task: T-0470 · Category: security
+- Decision: `checkInvoiceRendition` is the rule of every exit: the current version is handed out only if it printed none or its account is still the designated, active one; otherwise (and always for unknown) it is outdated. `storedInvoiceEmailHandler` locks the company's `ar_settings` row and the designated bank-account row `FOR SHARE` before loading the body (`lockRemittanceDesignation`), so no approval or archive commits until the send's transaction ends. An outdated PDF sends nothing: the handler publishes `documents.invoice_pdf.requested` and succeeds; the PDF job renders again and stores the next version; the reissue's stored event sends the email once (same dedupe key). Without an outbox it throws `RenditionOutdatedError` (retryable). The worker wires its outbox into the email handler.
+- Why: L-3 reproduced (body B, PDF A); RQ-0256 F3/F6: two accounts in circulation for one invoice is the payment-redirection pattern customers are told to distrust. Rendering in the email handler was rejected: only the render queue runs Chromium (ADR-0136).
+- Alternatives: retryable failure until something else reissues (rejected: nothing would reissue a legacy PDF); permanent failure into a Sync issue for a person to resend (rejected: the system can correct it itself; a person still sees the reissue history); "none printed" also reissued (rejected: a PDF without bank details cannot redirect a payment, AC-3).
+- ADR: ADR-0136 amendment 6 · Status: accepted (decision), ADR pending review
+
+### DL-1686 — T-0470: the PDF download (and so the Salesforce link) answers 409 pdf_outdated and requests a reissue
+- Date: 2026-12-23 · By: claude · Task: T-0470 · Category: security
+- Decision: `GET /ar/invoices/:id/pdf` applies DL-1685's rule with the same lock. An outdated or unknown PDF gets `409 {"error":"pdf_outdated"}` with no-store and no bytes; with a document outbox the handler publishes the reissue request (party id from the invoice) and returns the body instead of throwing, so the read-method transaction commits it. The current version (original or latest reissue) is what is served when in force.
+- Why: T-0461 re-review I-4 / DL-1670 put the download in scope; RQ-0256 F3 rejects serving it with a staff warning. Without a request on GET a legacy PDF reached only through Salesforce would never be corrected.
+- Alternatives: 404 (rejected: hides a fixable state from staff); a separate POST to reissue (rejected for now: one more mutating route with idempotency keys, CSRF and audit, for an idempotent internal request); a sweep on every designation change (rejected: re-renders every paid invoice of the company).
+- ADR: ADR-0143 amendment 3 (Proposed, needs the independent security review) · Status: accepted (decision), ADR pending review
+
+### DL-1687 — RQ-0256 resolved; notices for invoices already sent are out of scope (T-0485)
+- Date: 2026-12-23 · By: claude · Task: T-0470 · Category: security
+- Decision: RQ-0256 answered with DL-1684..DL-1686. Telling customers of open invoices that the remittance account changed is not done automatically; card T-0485 records it as a product decision. ADR-0079 is unchanged (the id is not the clear detail). Test helpers `addRemittanceAccounts`, `designateRemittanceAccount` and `archiveRemittanceAccount` join `@ledgerforce/documents/testing` (test-only).
+- Why: none of the compared systems notifies automatically; a system email announcing new bank details looks like the scam itself (ACSC, bank guidance), so wording and channel need their own decision.
+- Alternatives: email every customer with an open invoice on each change (rejected here: fraud-pattern risk, product decision).
+- ADR: none · Status: accepted

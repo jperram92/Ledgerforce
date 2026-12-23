@@ -208,6 +208,30 @@ changed. Research: RQ-0250 addendum A3.
    signed in to the attacker's account and lands on the attacker's chosen in-app page. That is
    login CSRF by cookie tossing; it existed before T-0441 and stays open until T-0468 (`__Host-`).
 
+## Amendment 3 (2026-12-23, T-0470, RQ-0256, DL-1686) — a PDF printing a replaced remittance account is not served
+
+**Status of this amendment: Proposed — needs the independent security review** (category security,
+delegated under DL-0691). The accepted text, amendments 1–2 and the note are unchanged.
+
+1. `GET /ar/invoices/:id/pdf` serves the **current version** of the stored PDF (ADR-0136 amendment 6:
+   the original or its latest reissue), and only while the remittance account it prints is still the
+   designated, active one, or it prints none. It reads the designation with the company's
+   `ar_settings` row and the designated bank-account row held `FOR SHARE` for the request
+   transaction.
+2. Otherwise — and for a PDF stored before the printed account was recorded (unknown, never read as
+   "none") — the answer is `409 {"error":"pdf_outdated","message":…}` with `Cache-Control: no-store`
+   and no PDF bytes. The status differs from 404 only for a caller who already passes the
+   fetch-metadata check, the session, `ar.read` and RLS, so it is no oracle beyond item 1 of the
+   decision. A Salesforce user's click on `LF_PDF_Link__c` gets the same.
+3. With a document outbox wired, the handler publishes `documents.invoice_pdf.requested` (payload:
+   the invoice's party id) in the request transaction and returns the 409 body rather than throwing,
+   so the read-method transaction commits it. This is the only write a GET of this route makes; it is
+   idempotent in effect (the render job stores at most one next version and renders nothing once the
+   current version is in force), runs under the same guards as the download, and writes no audit row
+   (read method). Without an outbox the answer is still 409.
+4. Serving the outdated PDF "with a warning to staff" was rejected (RQ-0256 F3): the PDF travels on
+   without the warning.
+
 ## Links
 
-RQ-0250, RQ-0148, RQ-0135, ADR-0136, ADR-0054, ADR-0076, ADR-0079, T-0391, T-0440, T-0441, T-0442, T-0449.
+RQ-0250, RQ-0256, RQ-0148, RQ-0135, ADR-0136, ADR-0054, ADR-0076, ADR-0079, T-0391, T-0440, T-0441, T-0442, T-0449.

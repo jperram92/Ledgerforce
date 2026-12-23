@@ -248,4 +248,3 @@ describe('SS-PLAT-488 a stored PDF records its printed remittance account and is
     ).rejects.toMatchObject({ code: '23503' });
   }, 60_000);
 });
-

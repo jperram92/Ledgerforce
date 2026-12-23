@@ -353,3 +353,56 @@ found these statements wrong or too narrow:
 | A real dead letter has 288 retries every 300 s, no backoff (SS-PLAT-475) | `apps/worker/src/dead-letter-real-path.db.test.ts` | db tests |
 | Queue policy on install and upgrade from the old defaults and from the DL-1659 policy (SS-PLAT-466) | `packages/outbox/src/dead-letter-policy.db.test.ts` | db tests |
 | A `prepare` that sets TimeZone still succeeds (SS-PLAT-456) | `packages/outbox/src/prepare-read-only.db.test.ts` | db tests |
+
+## Amendment 6 — 2026-12-23: a stored PDF whose remittance account is no longer in force is superseded, not handed out (T-0470, RQ-0256, DL-1684..DL-1687)
+
+**Status of this amendment: Proposed — needs the independent security review** (category security,
+delegated under DL-0691; it is accepted only when that review passes). The accepted text and
+amendments 1–5 with their notes are unchanged.
+
+Context: the T-0461 security review (L-3, `.agent/evidence/T-0461/security-review-1.md`) reproduced
+an email whose body printed the new remittance account B while the attached stored PDF printed the
+replaced account A. The store-time re-check (DL-1650) cannot help a PDF that was correct when stored.
+Research: RQ-0256 (ATO tax-invoice content, Xero/QuickBooks/Odoo/Stripe behaviour, ACSC and bank
+payment-redirection guidance).
+
+1. **What a PDF prints is recorded with it** (migration 0118, DL-1684). `app.document_rendition` gets
+   `remittance_printed` (`account` / `none`; NULL = unknown, for rows stored before 0118) and
+   `remittance_bank_account_id` (the bank-account row id, never its number, BSB or name; a foreign
+   key to `app.bank_account` of the same tenant and company). NULL never means "none printed".
+   ADR-0079's "never in stored documents' metadata" concerns the clear details and is unchanged.
+2. **Renditions stay immutable; later versions are appended** (DL-1684). A new table
+   `app.document_rendition_reissue` (RLS ENABLE + FORCE, `tenant_isolation`, SELECT and INSERT for
+   lf_app, immutable trigger, the PDF and sha256 CHECKs of 0103/0106) holds versions 2, 3, …, each
+   naming the version it supersedes and why (`remittance_changed`, `remittance_unknown`). A reissue
+   references its original by the original's unique key, so it exists only for a stored document of
+   the same tenant and company. The current PDF is the highest version; the original stays byte for
+   byte. Rule 5's "one rendition per invoice" now reads "one original per invoice".
+3. **One rule for every exit** (`checkInvoiceRendition`, DL-1685, DL-1686). The current version may
+   be handed out when it printed none, or its account is still the designated, active remittance
+   account. Otherwise — and always for an unknown account — the exit hands out nothing and publishes
+   `documents.invoice_pdf.requested`. The PDF job (`loadInvoiceRenditionSource`) treats such a
+   version as not stored: it renders again and `insertInvoiceRendition` stores the next version under
+   the same T-0461 checks (brand, bytes, posted invoice, account still in force at store). A
+   concurrent reissue of the same version loses quietly to the first (unique key).
+4. **Email** (DL-1685). `storedInvoiceEmailHandler` locks the company's `ar_settings` row and the
+   designated bank-account row `FOR SHARE` before it loads the invoice body, so neither a new
+   designation nor an archive can commit until the email transaction (and so the send) ends; body and
+   PDF see one designation. An outdated PDF sends nothing: the handler publishes the request and
+   ends; the reissue's stored event sends the email, once (dedupe key `invoice:<id>`). Without an
+   outbox it fails retryably (`RenditionOutdatedError`). This replaces the store-to-email window that
+   correction 1 described as accepted.
+5. **API download and Salesforce link**: ADR-0143 amendment 3.
+
+Residual risks (for the security review): a customer who already received a PDF naming A keeps it
+(notices are T-0485); with no renderer configured a held email waits, as a first render does today;
+a GET of an outdated PDF writes an outbox event (bounded: the render queue runs one job per tenant at
+a time and a request that finds the current version in force renders nothing). A legacy rendition is
+re-rendered once on first use at an exit.
+
+| Check | Where | Gate |
+|---|---|---|
+| Printed account recorded, never the details; legacy = unknown; version 2 supersedes and keeps the original; reissues immutable, per tenant, need an original (SS-PLAT-488) | `packages/modules/documents/src/invoice-rendition-remittance.db.test.ts` | db tests |
+| Reviewer L-3: no email with a replaced account; the reissue sends one email printing B; none-printed and unchanged send; legacy held; no outbox → retryable; designation locked during send (SS-PLAT-489) | `apps/worker/src/invoice-email-remittance.db.test.ts` | db tests |
+| API download and Salesforce click: 409 `pdf_outdated` and a committed request, then the new PDF (SS-PLAT-490) | `apps/api/src/ar/invoice-pdf-remittance.db.test.ts` | api-db tests |
+| The reissue table is in the cross-tenant suite | `packages/db/src/rls.db.test.ts` | db tests |

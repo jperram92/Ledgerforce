@@ -1,5 +1,5 @@
 /**
- * T-0470 AC-3a (T-0461 re-review I-4, DL-1670; RQ-0256 F6, DL-1686, ADR-0143 amendment 2):
+ * T-0470 AC-3a (T-0461 re-review I-4, DL-1670; RQ-0256 F6, DL-1686, ADR-0143 amendment 3):
  * GET /ar/invoices/:id/pdf — and so Salesforce's LF_PDF_Link__c, a deep link to it — applies the
  * email's rule. A stored PDF whose printed remittance account is no longer in force, or a legacy
  * one whose account is unknown, is not served: 409 `pdf_outdated`, no PDF bytes, and a reissue is
@@ -156,7 +156,11 @@ beforeAll(async () => {
       .execute(),
   );
   const ids = { clerk: await user(a, 'clerk'), legacyClerk: await user(legacy, 'legacyClerk') };
-  api = await createApi({ databaseUrl: a.f.tdb.url('lf_app'), sessions: {}, documentOutbox: outbox });
+  api = await createApi({
+    databaseUrl: a.f.tdb.url('lf_app'),
+    sessions: {},
+    documentOutbox: outbox,
+  });
   bare = await createApi({ databaseUrl: a.f.tdb.url('lf_app'), sessions: {} });
   if (!api.sessions) throw new Error('sessions not configured');
   const signedIn = { amr: ['pwd', 'otp'], acr: null, authTime: new Date(Date.now() - 60_000) };
@@ -207,7 +211,9 @@ describe('SS-PLAT-490 the PDF download and the Salesforce link refuse a PDF prin
     for (const meta of [SAME_ORIGIN, CROSS_SITE_CLICK]) {
       const r = await get(api, pdfPath(a), 'clerk', meta);
       expect(r.status).toBe(200);
-      expect(r.headers.get('content-disposition')).toBe(`attachment; filename="${a.invoiceNo}.pdf"`);
+      expect(r.headers.get('content-disposition')).toBe(
+        `attachment; filename="${a.invoiceNo}.pdf"`,
+      );
       const text = Buffer.from(await r.arrayBuffer()).toString('latin1');
       expect(text).toContain('063-000');
       expect(text).not.toContain('062-000');

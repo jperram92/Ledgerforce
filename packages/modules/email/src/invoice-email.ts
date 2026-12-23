@@ -259,29 +259,35 @@ export function invoiceEmailHandler(
  * name and dedupe key as the rendering one, so an invoice is emailed once whichever ran.
  */
 export function storedInvoiceEmailHandler(deps: InvoiceEmailDeps): OutboxHandler {
-  return invoiceEmail('email.invoice_posted', INVOICE_PDF_STORED, deps, async (trx, c) => {
-    // Locks the designation until this transaction (and so the send) ends (T-0470).
-    const check = await checkInvoiceRendition(trx, c.companyId, c.invoiceId, { lock: true });
-    if (check.status === 'missing') {
-      throw new RenditionMissingError(`invoice ${c.invoiceId}: no stored PDF to attach yet`);
-    }
-    if (check.status === 'outdated') {
-      if (!deps.outbox) {
-        throw new RenditionOutdatedError(
-          `invoice ${c.invoiceId}: the stored PDF is outdated (${check.reason}); a new one is needed`,
-        );
+  return invoiceEmail(
+    'email.invoice_posted',
+    INVOICE_PDF_STORED,
+    deps,
+    async (trx, c) => {
+      // Locks the designation until this transaction (and so the send) ends (T-0470).
+      const check = await checkInvoiceRendition(trx, c.companyId, c.invoiceId, { lock: true });
+      if (check.status === 'missing') {
+        throw new RenditionMissingError(`invoice ${c.invoiceId}: no stored PDF to attach yet`);
       }
-      await deps.outbox.publish(trx, {
-        companyId: c.companyId,
-        topic: INVOICE_PDF_REQUESTED,
-        aggregateType: c.aggregateType,
-        aggregateId: c.invoiceId,
-        payload: { partyId: c.partyId },
-      });
-      return null;
-    }
-    return { filename: check.rendition.fileName, content: check.rendition.content };
-  }, lockRemittanceDesignation);
+      if (check.status === 'outdated') {
+        if (!deps.outbox) {
+          throw new RenditionOutdatedError(
+            `invoice ${c.invoiceId}: the stored PDF is outdated (${check.reason}); a new one is needed`,
+          );
+        }
+        await deps.outbox.publish(trx, {
+          companyId: c.companyId,
+          topic: INVOICE_PDF_REQUESTED,
+          aggregateType: c.aggregateType,
+          aggregateId: c.invoiceId,
+          payload: { partyId: c.partyId },
+        });
+        return null;
+      }
+      return { filename: check.rendition.fileName, content: check.rendition.content };
+    },
+    lockRemittanceDesignation,
+  );
 }
 
 export interface RemittanceAdvice {

@@ -20,7 +20,7 @@
  *     It serves the current version only while the remittance account it prints is still in force
  *     (or it prints none); otherwise, and for a PDF stored before that was recorded, 409
  *     `pdf_outdated` with no PDF, and a reissue is requested in the request's transaction, which
- *     commits as the handler returns normally (T-0470, RQ-0256 F6, ADR-0143 amendment 2, DL-1686).
+ *     commits as the handler returns normally (T-0470, RQ-0256 F6, ADR-0143 amendment 3, DL-1686).
  */
 import {
   BadRequestException,

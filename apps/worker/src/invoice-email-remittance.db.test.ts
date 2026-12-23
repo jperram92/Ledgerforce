@@ -27,11 +27,7 @@ import {
   designateRemittanceAccount,
   type PostedInvoiceFixture,
 } from '@ledgerforce/documents/testing';
-import {
-  storedInvoiceEmailHandler,
-  type EmailMessage,
-  type EmailSender,
-} from '@ledgerforce/email';
+import { storedInvoiceEmailHandler, type EmailMessage, type EmailSender } from '@ledgerforce/email';
 import { deliver, enqueue, HandlerRegistry, type OutboxHandler } from '@ledgerforce/outbox';
 import { createOutboxHarness, type OutboxHarness } from '@ledgerforce/outbox/testing';
 import { LocalKeyringKms } from '@ledgerforce/shared/crypto';
@@ -159,7 +155,11 @@ describe('SS-PLAT-489 the invoice email holds a stored PDF whose remittance acco
     await storePdf(x, outbox);
     outbox.events.length = 0;
     const sender = new CapturingSender();
-    await run(x, storedInvoiceEmailHandler({ sender, kms, outbox }), await event(x, INVOICE_PDF_STORED));
+    await run(
+      x,
+      storedInvoiceEmailHandler({ sender, kms, outbox }),
+      await event(x, INVOICE_PDF_STORED),
+    );
     expect(sender.sent).toHaveLength(1);
     expect(pdfText(sender.sent[0])).toContain('062-000');
     expect(outbox.events).toEqual([]);
@@ -173,7 +173,11 @@ describe('SS-PLAT-489 the invoice email holds a stored PDF whose remittance acco
     await designateRemittanceAccount(x, aud2);
     outbox.events.length = 0;
     const sender = new CapturingSender();
-    await run(x, storedInvoiceEmailHandler({ sender, kms, outbox }), await event(x, INVOICE_PDF_STORED));
+    await run(
+      x,
+      storedInvoiceEmailHandler({ sender, kms, outbox }),
+      await event(x, INVOICE_PDF_STORED),
+    );
     expect(sender.sent).toHaveLength(1);
     expect(pdfText(sender.sent[0])).toContain('no-bsb');
     expect(outbox.events).toEqual([]);
@@ -200,7 +204,11 @@ describe('SS-PLAT-489 the invoice email holds a stored PDF whose remittance acco
     );
     const outbox = recordingOutbox();
     const sender = new CapturingSender();
-    await run(x, storedInvoiceEmailHandler({ sender, kms, outbox }), await event(x, INVOICE_PDF_STORED));
+    await run(
+      x,
+      storedInvoiceEmailHandler({ sender, kms, outbox }),
+      await event(x, INVOICE_PDF_STORED),
+    );
     expect(sender.sent).toEqual([]);
     expect(outbox.events.map((e) => e.topic)).toEqual([INVOICE_PDF_REQUESTED]);
   }, 60_000);
@@ -230,10 +238,10 @@ describe('SS-PLAT-489 the invoice email holds a stored PDF whose remittance acco
         await c.query('BEGIN');
         await c.query(`SET LOCAL lock_timeout = '300ms'`);
         blocked = await c
-          .query(`UPDATE app.ar_settings SET remittance_bank_account_id = $1 WHERE company_id = $2`, [
-            aud2,
-            x.f.companyId,
-          ])
+          .query(
+            `UPDATE app.ar_settings SET remittance_bank_account_id = $1 WHERE company_id = $2`,
+            [aud2, x.f.companyId],
+          )
           .then(
             () => 'not blocked',
             (e: unknown) => e,
@@ -243,7 +251,11 @@ describe('SS-PLAT-489 the invoice email holds a stored PDF whose remittance acco
         c.release();
       }
     });
-    await run(x, storedInvoiceEmailHandler({ sender, kms, outbox }), await event(x, INVOICE_PDF_STORED));
+    await run(
+      x,
+      storedInvoiceEmailHandler({ sender, kms, outbox }),
+      await event(x, INVOICE_PDF_STORED),
+    );
     expect(sender.sent).toHaveLength(1);
     expect(blocked).toMatchObject({ code: '55P03' });
   }, 60_000);

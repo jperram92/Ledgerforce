@@ -524,7 +524,8 @@ export async function insertInvoiceRendition(
   const input = { ...rendered, sourceEventId: opts.sourceEventId };
   // What the PDF prints, recorded with it: the account id or "none", never the details (0118).
   const printed = {
-    remittance_printed: input.remittanceBankAccountId === null ? ('none' as const) : ('account' as const),
+    remittance_printed:
+      input.remittanceBankAccountId === null ? ('none' as const) : ('account' as const),
     remittance_bank_account_id: input.remittanceBankAccountId,
   };
   if (input.supersedes) {
