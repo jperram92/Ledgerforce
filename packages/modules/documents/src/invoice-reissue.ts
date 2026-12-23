@@ -27,13 +27,14 @@ type Trx = Transaction<Database>;
 export const INVOICE_PDF_JOB_HANDLER = 'documents.invoice_pdf';
 
 /**
- * A request still without an inbox row and without any recorded failure after this long is taken as
- * lost — its job is gone (e.g. a pg-boss table restored without it) and no Sync issue exists to retry
- * it — and no longer counts as pending, so a new request can be queued (T-0470 re-review L-1,
- * DL-1701). Six hours is the outbox's longest retry backoff; a job that is merely retrying has a
- * recorded failure and keeps blocking (its Sync issue is the way to retry it). A late run of the
- * lost request is harmless: a reissue-only request never emails, and a request that finds the PDF
- * in force stores nothing.
+ * A request without an inbox row counts as pending (and blocks a new request) only while it is
+ * younger than this, or its last recorded failure is younger than this, or an unresolved Sync issue
+ * (`open` or `retried`) exists for it. Otherwise it is taken as lost — its job is gone (e.g. a
+ * pg-boss table restored without it, or lost between retries) and nothing is left to retry it — and
+ * a new request can be queued (T-0470 re-reviews 2 and 3, L-1, DL-1701, DL-1703). Six hours is the
+ * outbox's longest retry backoff, so a job that is still retrying has a recent failure. A Sync issue
+ * the person ignored no longer blocks. A late run of the lost request is harmless: a reissue-only
+ * request never emails, and a request that finds the PDF in force stores nothing.
  */
 export const REISSUE_REQUEST_LOST_AFTER_SECONDS = 6 * 60 * 60;
 
@@ -95,7 +96,12 @@ export async function invoiceReissueState(
        AND (e.created_at > clock_timestamp() - make_interval(secs => ${REISSUE_REQUEST_LOST_AFTER_SECONDS}::int)
             OR EXISTS (SELECT 1 FROM app.outbox_delivery_failure f
                         WHERE f.tenant_id = e.tenant_id AND f.event_id = e.id
-                          AND f.handler = ${INVOICE_PDF_JOB_HANDLER}))`.execute(trx);
+                          AND f.handler = ${INVOICE_PDF_JOB_HANDLER}
+                          AND f.failed_at > clock_timestamp() - make_interval(secs => ${REISSUE_REQUEST_LOST_AFTER_SECONDS}::int))
+            OR EXISTS (SELECT 1 FROM app.sync_issue si
+                        WHERE si.tenant_id = e.tenant_id AND si.event_id = e.id
+                          AND si.handler = ${INVOICE_PDF_JOB_HANDLER}
+                          AND si.status IN ('open', 'retried')))`.execute(trx);
   const r = rows[0];
   const since = r?.since ?? null;
   const waited = r?.waited ?? null;

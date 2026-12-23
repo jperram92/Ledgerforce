@@ -206,6 +206,11 @@ describe('SS-PLAT-501 the email of a served PDF without a snapshot names no sell
       }
     }
     expect(m?.text).toContain('1,375.00');
+    // Re-review 3: with no seller named, the email says how to check who sent it.
+    const check =
+      'The attached invoice shows who it is from. If you are not expecting it, phone them on a number you already know.';
+    expect(m?.text).toContain(check);
+    expect(m?.html).toContain(check);
     expect(Buffer.from(m?.attachments?.[0]?.content ?? new Uint8Array()).equals(content)).toBe(
       true,
     );

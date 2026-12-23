@@ -453,3 +453,94 @@ describe('SS-PLAT-502 reissue request guards [T-0470]', () => {
     expect(lost.rows[0]?.id).toBeDefined();
   }, 60_000);
 });
+
+/**
+ * T-0470 security re-review 3 L-1 (DL-1703): a request with a recorded failure blocks new requests
+ * only while an unresolved Sync issue (open or retried) exists for it or its last failure is recent.
+ * SS-PLAT-502 — the reviewer's case, a 30-day-old request whose job is gone with a 30-day-old failure
+ *   and no Sync issue, no longer blocks; the same with an open Sync issue still does; running both the
+ *   lost and the new request stores one new version and sends no email.
+ */
+describe('SS-PLAT-502 a failed request blocks only while its Sync issue is unresolved or its failure is recent [T-0470]', () => {
+  async function oldFailedRequest(x: PostedInvoiceFixture): Promise<string> {
+    const ev = await base.f.admin.query<{ id: string }>(
+      `INSERT INTO app.outbox_event (tenant_id, company_id, topic, aggregate_type, aggregate_id, payload, created_at)
+       VALUES ($1, $2, $3, 'sales_invoice', $4, $5::jsonb, clock_timestamp() - interval '30 days')
+       RETURNING id`,
+      [
+        x.f.tenantId,
+        x.f.companyId,
+        INVOICE_PDF_REQUESTED,
+        x.invoiceId,
+        JSON.stringify({ partyId: x.partyId, purpose: 'reissue_only' }),
+      ],
+    );
+    const id = ev.rows[0]?.id ?? '';
+    await base.f.admin.query(
+      `INSERT INTO app.outbox_delivery_failure
+         (tenant_id, event_id, handler, attempt, error_name, retryable, error_message, failed_at)
+       VALUES ($1, $2, 'documents.invoice_pdf', 1, 'Error', true, 'renderer unavailable',
+               clock_timestamp() - interval '30 days')`,
+      [x.f.tenantId, id],
+    );
+    return id;
+  }
+
+  it('SS-PLAT-502 the reviewer case: 30 days old, failure 30 days old, no Sync issue — a new request is queued; no second version or email follows', async () => {
+    const { x, aud2 } = await scenario();
+    const outbox = recordingOutbox();
+    await run(
+      x,
+      invoicePdfHandler({ renderer, outbox, kms }),
+      await event(x, INVOICE_PDF_REQUESTED, { partyId: x.partyId }),
+    );
+    const firstStored = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
+    const sender = new CapturingSender();
+    const email = storedInvoiceEmailHandler({ sender, kms, outbox });
+    await run(x, email, firstStored?.id ?? ''); // the invoice email, sent once with A
+    expect(sender.sent).toHaveLength(1);
+    await designateRemittanceAccount(x, aud2);
+    const lost = await oldFailedRequest(x);
+    const target = { companyId: x.f.companyId, invoiceId: x.invoiceId };
+    outbox.events.length = 0;
+    expect(await inApp(x, (trx) => requestInvoiceReissue(trx, outbox, target))).toBe('requested');
+    const fresh = outbox.events.at(-1);
+    expect(fresh?.payload).toMatchObject({ purpose: 'reissue_only' });
+    // Both the new and (late) the lost request run: one new version, no email.
+    for (const id of [fresh?.id ?? '', lost]) {
+      outbox.events.length = 0;
+      await run(x, invoicePdfHandler({ renderer, outbox, kms }), id);
+      for (const e of outbox.events.filter((p) => p.topic === INVOICE_PDF_STORED)) {
+        await run(x, email, e.id);
+      }
+    }
+    expect(await version(x)).toBe(2);
+    expect(sender.sent).toHaveLength(1);
+  }, 60_000);
+
+  it('SS-PLAT-502 the same request with an open Sync issue still blocks', async () => {
+    const { x, aud2 } = await scenario();
+    const outbox = recordingOutbox();
+    await run(
+      x,
+      invoicePdfHandler({ renderer, outbox, kms }),
+      await event(x, INVOICE_PDF_REQUESTED, { partyId: x.partyId }),
+    );
+    await designateRemittanceAccount(x, aud2);
+    const id = await oldFailedRequest(x);
+    await base.f.admin.query(
+      `INSERT INTO app.sync_issue
+         (tenant_id, company_id, event_id, handler, connector, status, attempts, error_name,
+          retryable, error_message, dead_letter_job_id, first_failed_at, last_failed_at)
+       VALUES ($1, $2, $3, 'documents.invoice_pdf', 'documents', 'open', 1, 'Error', true,
+               'renderer unavailable', gen_random_uuid(),
+               clock_timestamp() - interval '30 days', clock_timestamp() - interval '30 days')`,
+      [x.f.tenantId, x.f.companyId, id],
+    );
+    expect(
+      await inApp(x, (trx) =>
+        requestInvoiceReissue(trx, outbox, { companyId: x.f.companyId, invoiceId: x.invoiceId }),
+      ),
+    ).toBe('pending');
+  }, 60_000);
+});

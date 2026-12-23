@@ -217,6 +217,13 @@ function fullBody(doc: InvoiceDocument, link: InvoicePaymentLinkView | null): In
 }
 
 /**
+ * The line a plain invoice email carries in place of the seller's name (T-0470 re-review 3): the
+ * customer checks who sent it the way the PDF's remittance block tells them to check bank details.
+ */
+export const PLAIN_INVOICE_EMAIL_SENDER_CHECK =
+  'The attached invoice shows who it is from. If you are not expecting it, phone them on a number you already know.';
+
+/**
  * The body for an attached PDF without a snapshot (stored before 0118, served because it provably
  * printed no account; T-0470 re-review M-3, DL-1700): it names no seller, ABN or customer, so it
  * cannot contradict a PDF whose printed details are not known. Only the invoice number, the amount
@@ -234,12 +241,14 @@ function plainBody(
     subject: `Invoice ${facts.invoiceNo}`,
     text:
       `Please find attached invoice ${facts.invoiceNo}.\n` +
+      `${PLAIN_INVOICE_EMAIL_SENDER_CHECK}\n` +
       `Amount due: ${amount}, due ${due}.\n` +
       (link ? `Pay online: ${link.url}\n` : ''),
     html:
       '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
       `<title>Invoice ${e(facts.invoiceNo)}</title></head><body>` +
       `<p>Please find attached invoice ${e(facts.invoiceNo)}.</p>` +
+      `<p>${e(PLAIN_INVOICE_EMAIL_SENDER_CHECK)}</p>` +
       `<p>Amount due: ${e(amount)}, due ${e(due)}.</p>` +
       (link ? `<p><a href="${e(link.url)}">Pay online</a></p>` : '') +
       '</body></html>',
