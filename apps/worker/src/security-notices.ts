@@ -24,6 +24,7 @@ import type { Database } from '@ledgerforce/db';
 import type { Kysely } from 'kysely';
 import type { PgBoss } from 'pg-boss';
 import { activeTenantIds, jobId, parseTenantJob } from './daily-jobs.ts';
+import { safeJobHandler } from './job-errors.ts';
 
 export const SECURITY_NOTICES_FANOUT_QUEUE = 'security.notices.fanout';
 export const SECURITY_NOTICES_QUEUE = 'security.notices.dispatch';
@@ -82,9 +83,13 @@ export async function startSecurityNoticeWorker(opts: {
   now?: () => Date;
 }): Promise<string> {
   const now = opts.now ?? (() => new Date());
-  return opts.boss.work(SECURITY_NOTICES_QUEUE, { batchSize: 1 }, async (jobs) => {
-    for (const job of jobs) await runSecurityNoticeJob(opts.db, opts.sender, job.data, now());
-  });
+  return opts.boss.work(
+    SECURITY_NOTICES_QUEUE,
+    { batchSize: 1 },
+    safeJobHandler(SECURITY_NOTICES_QUEUE, async (jobs) => {
+      for (const job of jobs) await runSecurityNoticeJob(opts.db, opts.sender, job.data, now());
+    }),
+  );
 }
 
 /** Owner instance: consume `security.notices.fanout` (the schedule's job) by fanning out. */
@@ -92,7 +97,11 @@ export async function startSecurityNoticeFanOutWorker(
   owner: PgBoss,
   ownerUrl: string,
 ): Promise<string> {
-  return owner.work(SECURITY_NOTICES_FANOUT_QUEUE, { batchSize: 1 }, async () => {
-    await fanOutSecurityNotices(owner, ownerUrl, new Date());
-  });
+  return owner.work(
+    SECURITY_NOTICES_FANOUT_QUEUE,
+    { batchSize: 1 },
+    safeJobHandler(SECURITY_NOTICES_FANOUT_QUEUE, async () => {
+      await fanOutSecurityNotices(owner, ownerUrl, new Date());
+    }),
+  );
 }

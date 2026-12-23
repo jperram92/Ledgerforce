@@ -25,6 +25,7 @@ import {
 } from '@ledgerforce/outbox';
 import type { Kysely } from 'kysely';
 import type { Job, JobResult, PgBoss } from 'pg-boss';
+import { safeJobHandler } from './job-errors.ts';
 
 export interface OutboxWorkerOptions {
   boss: PgBoss;
@@ -105,10 +106,13 @@ export async function startOutboxWorker(opts: OutboxWorkerOptions): Promise<stri
       ? {}
       : { localGroupConcurrency: opts.localGroupConcurrency }),
   } as const;
+  const queue = opts.queue ?? OUTBOX_QUEUE;
   return opts.boss.work<DeliveryJob, JobResult[], typeof options>(
-    opts.queue ?? OUTBOX_QUEUE,
+    queue,
     options,
-    async (jobs) => {
+    // T-0479: an error escaping processDelivery (its failure could not be recorded) is stored as
+    // class and code only; the per-job results, `deadletter` included, are returned unchanged.
+    safeJobHandler(queue, async (jobs) => {
       const results: JobResult[] = [];
       for (const job of jobs) {
         const r = await processDelivery(opts.db, opts.registry, job, opts.onDelivered);
@@ -116,6 +120,6 @@ export async function startOutboxWorker(opts: OutboxWorkerOptions): Promise<stri
         results.push(r);
       }
       return results;
-    },
+    }),
   );
 }

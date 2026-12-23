@@ -440,8 +440,9 @@ graph LR
 | [T-0474](T-0474.md) | Reconciliation report reads balance, lines and items from one snapshot | MVP | todo | T-0454 | UC-08 | 0 |
 | [T-0477](T-0477.md) | Stripe: a rule for signed events that carry an organisation context | MVP | todo | T-0458 | UC-03 | 0 |
 | [T-0478](T-0478.md) | API error log: sanitised file and line for unexpected errors | MVP | todo | T-0463 | UC-08 | 0 |
-| [T-0479](T-0479.md) | Worker queues: no raw error text in pgboss.job.output | MVP | todo | T-0459 | UC-08 | 0 |
-| [T-0480](T-0480.md) | Refund sweep: a worker without the Stripe key must not take jobs from one that has it | MVP | todo | T-0459 | UC-03 | 0 |
+| [T-0479](T-0479.md) | Worker queues: no raw error text in pgboss.job.output | MVP | verifying | T-0459 | UC-08 | 0 |
+| [T-0480](T-0480.md) | Refund sweep: a worker without the Stripe key must not take jobs from one that has it | MVP | verifying | T-0459 | UC-03 | 0 |
+| [T-0486](T-0486.md) | Payout sweep: a worker without the Stripe key must not take the job; inbox poll log text | MVP | todo | T-0480 | UC-03, UC-08 | 0 |
 
 ## Latest update — 2026-11-01
 Existing T-0095 work saved as WIP at user request:

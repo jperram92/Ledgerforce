@@ -1,0 +1,54 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44803
+(node:21128) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/stripe-refund-sweep.db.test.ts (5 tests | 1 failed | 4 skipped) 2209ms
+     × SS-PLAT-491 a failing log sink raises raw text outside the sweep's own catch; the stored job output has class and code only 291ms
+(node:21129) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/job-output.db.test.ts (14 tests | 1 failed | 12 skipped) 2019ms
+     × SS-PLAT-491 stripe.payouts.sweep (error after the sweep): the failed job stores class and code only 74ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/job-output.db.test.ts > SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] > SS-PLAT-491 stripe.payouts.sweep (error after the sweep): the failed job stores class and code only
+AssertionError: expected '{"code":"42P01","name":"error","stack…' not to contain 'zz_raw_t0479_0190aaaa_beef'
+
+Expected: "zz_raw_t0479_0190aaaa_beef"
+Received: "{"code":"42P01","name":"error","stack":"error: relation \"app.zz_raw_t0479_0190aaaa_beef\" does not exist (amount 123.45)\n    at dbError (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/worker/src/job-output.db.test.ts:89:17)\n    at Object.log (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/worker/src/job-output.db.test.ts:269:69)\n    at runStripePayoutSweep (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/worker/src/stripe-payout-sweep.ts:111:8)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/worker/src/stripe-payout-sweep.ts:134:9\n    at wrapped (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/worker/src/job-errors.ts:42:15)\n    at async resolveWithinSeconds (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/pg-boss@12.37.1_@opentelemetry+api@1.9.1/node_modules/pg-boss/dist/tools.js:71:18)\n    at async #processJobs (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/pg-boss@12.37.1_@opentelemetry+api@1.9.1/node_modules/pg-boss/dist/manager.js:656:28)\n    at async Telemetry.process (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/pg-boss@12.37.1_@opentelemetry+api@1.9.1/node_modules/pg-boss/dist/telemetry.js:288:23)\n    at async Worker.onFetch (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/pg-boss@12.37.1_@opentelemetry+api@1.9.1/node_modules/pg-boss/dist/manager.js:1089:21)","message":"relation \"app.zz_raw_t0479_0190aaaa_beef\" does not exist (amount 123.45)"}"
+
+ ❯ expectSafe apps/worker/src/job-output.db.test.ts:135:24
+    133|   expect(stored).toContain(code);
+    134|   for (const raw of [RAW, 'beef', AMOUNT, 'does not exist', '"cause"']…
+    135|     expect(stored).not.toContain(raw);
+       |                        ^
+    136|   }
+    137| }
+ ❯ apps/worker/src/job-output.db.test.ts:311:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-sweep.db.test.ts > SS-PLAT-491 the refund sweep worker stores an error escaping the sweep as class and code only [T-0479] > SS-PLAT-491 a failing log sink raises raw text outside the sweep's own catch; the stored job output has class and code only
+AssertionError: expected '{"code":"42P01","name":"error","stack…' to contain 'stripe.refunds.sweep: the job failed …'
+
+Expected: "stripe.refunds.sweep: the job failed (error 42P01)"
+Received: "{"code":"42P01","name":"error","stack":"error: relation \"app.zz_raw_t0479_0190aaaa_beef\" does not exist (amount 123.45)\n    at log (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/worker/src/stripe-refund-sweep.db.test.ts:455:29)\n    at documentFailed (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/worker/src/stripe-refund-sweep.ts:154:5)\n    at runTenantStripeRefundSweep (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/worker/src/stripe-refund-sweep.ts:202:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/worker/src/stripe-refund-sweep.ts:250:9\n    at wrapped (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/worker/src/job-errors.ts:42:15)\n    at async resolveWithinSeconds (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/pg-boss@12.37.1_@opentelemetry+api@1.9.1/node_modules/pg-boss/dist/tools.js:71:18)\n    at async #processJobs (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/pg-boss@12.37.1_@opentelemetry+api@1.9.1/node_modules/pg-boss/dist/manager.js:656:28)\n    at async Telemetry.process (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/pg-boss@12.37.1_@opentelemetry+api@1.9.1/node_modules/pg-boss/dist/telemetry.js:288:23)\n    at async Worker.onFetch (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/pg-boss@12.37.1_@opentelemetry+api@1.9.1/node_modules/pg-boss/dist/manager.js:1089:21)","message":"relation \"app.zz_raw_t0479_0190aaaa_beef\" does not exist (amount 123.45)"}"
+
+ ❯ apps/worker/src/stripe-refund-sweep.db.test.ts:469:20
+    467|     expect(job?.state).toBe('failed');
+    468|     const stored = JSON.stringify(job?.output);
+    469|     expect(stored).toContain('stripe.refunds.sweep: the job failed (er…
+       |                    ^
+    470|     for (const leak of [raw, 'beef', '123.45', 'does not exist', '"cau…
+    471|       expect(stored).not.toContain(leak);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 1 passed | 16 skipped (19)
+   Start at  14:54:59
+   Duration  7.15s (transform 2.60s, setup 0ms, import 5.66s, tests 4.23s, environment 0ms)
+

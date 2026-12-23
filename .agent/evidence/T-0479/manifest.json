@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0479",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-491",
+      "file": ".agent/evidence/T-0479/20261223-144135-tests-db.json",
+      "test": "13 test(s): apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 ar.reminders.run: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 ar.batch.run: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 security.notices.dispatch: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 ap.inbox.poll: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 stripe.refunds.sweep: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 stripe.payouts.sweep: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 outbox.deliver.dead: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 daily.fanout: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 security.notices.fanout: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 ap.inbox.fanout: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 stripe.refunds.sweep.fanout: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 outbox.deliver: a delivery whose failure cannot be recorded stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 outbox.render: a delivery whose failure cannot be recorded stores class and code only",
+      "commit": "2139ba95f3d0",
+      "provider": "claude",
+      "timestamp": "2026-12-23T14:41:35.817Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-17",
+      "file": ".agent/evidence/T-0479/20261223-144135-tests-db.json",
+      "test": "2 test(s): apps/worker/src/stripe-refund-sweep.db.test.ts › SS-UC11-17 the nightly Stripe refund sweep runs per tenant and lands strays in Sync issues › SS-UC11-17 the owner installs the nightly schedule idempotently; fan-out sends one job per active tenant and UTC day | apps/worker/src/stripe-refund-sweep.db.test.ts › SS-UC11-17 the nightly Stripe refund sweep runs per tenant and lands strays in Sync issues › SS-UC11-17 the tenant job reports the stray once through the outbox; the read-only handler dead-letters it into one open Sync issue; a second run adds nothing; nothing recorded or created",
+      "commit": "2139ba95f3d0",
+      "provider": "claude",
+      "timestamp": "2026-12-23T14:41:35.817Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-28",
+      "file": ".agent/evidence/T-0479/20261223-144135-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-sweep.db.test.ts › SS-UC11-28 T-0253 the nightly job also reverses a recorded Stripe refund that Stripe failed without a webhook › SS-UC11-28 the tenant job reports the paid document once; the outbox delivers it to the handler, which reverses it once (GP-053) and creates nothing at Stripe",
+      "commit": "2139ba95f3d0",
+      "provider": "claude",
+      "timestamp": "2026-12-23T14:41:35.817Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-492",
+      "file": ".agent/evidence/T-0479/20261223-144135-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-sweep.db.test.ts › SS-PLAT-492 a document the sweep cannot check is logged with ids, class and code [T-0479] › SS-PLAT-492 Stripe unreachable: one warn line per document (no message text), then the count-only job error",
+      "commit": "2139ba95f3d0",
+      "provider": "claude",
+      "timestamp": "2026-12-23T14:41:35.817Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-491",
+      "file": ".agent/evidence/T-0479/20261223-150425-tests-db.json",
+      "test": "15 test(s): apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 ar.reminders.run: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 ar.batch.run: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 security.notices.dispatch: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 ap.inbox.poll: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 stripe.refunds.sweep: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 stripe.payouts.sweep: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 outbox.deliver.dead: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 stripe.payouts.sweep (error after the sweep): the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 daily.fanout: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 security.notices.fanout: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 ap.inbox.fanout: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 stripe.refunds.sweep.fanout: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 outbox.deliver: a delivery whose failure cannot be recorded stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 outbox.render: a delivery whose failure cannot be recorded stores class and code only | apps/worker/src/stripe-refund-sweep.db.test.ts › SS-PLAT-491 the refund sweep worker stores an error escaping the sweep as class and code only [T-0479] › SS-PLAT-491 a failing log sink raises raw text outside the sweep's own catch; the stored job output has class and code only",
+      "commit": "5f4af95883b8",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:04:25.028Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-17",
+      "file": ".agent/evidence/T-0479/20261223-150425-tests-db.json",
+      "test": "2 test(s): apps/worker/src/stripe-refund-sweep.db.test.ts › SS-UC11-17 the nightly Stripe refund sweep runs per tenant and lands strays in Sync issues › SS-UC11-17 the owner installs the nightly schedule idempotently; fan-out sends one job per active tenant and UTC day | apps/worker/src/stripe-refund-sweep.db.test.ts › SS-UC11-17 the nightly Stripe refund sweep runs per tenant and lands strays in Sync issues › SS-UC11-17 the tenant job reports the stray once through the outbox; the read-only handler dead-letters it into one open Sync issue; a second run adds nothing; nothing recorded or created",
+      "commit": "5f4af95883b8",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:04:25.028Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-28",
+      "file": ".agent/evidence/T-0479/20261223-150425-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-sweep.db.test.ts › SS-UC11-28 T-0253 the nightly job also reverses a recorded Stripe refund that Stripe failed without a webhook › SS-UC11-28 the tenant job reports the paid document once; the outbox delivers it to the handler, which reverses it once (GP-053) and creates nothing at Stripe",
+      "commit": "5f4af95883b8",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:04:25.028Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-492",
+      "file": ".agent/evidence/T-0479/20261223-150425-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-sweep.db.test.ts › SS-PLAT-492 a document the sweep cannot check is logged with ids, class and code [T-0479] › SS-PLAT-492 Stripe unreachable: one warn line per document (no message text), then the count-only job error",
+      "commit": "5f4af95883b8",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:04:25.028Z",
+      "result": "passed"
+    }
+  ]
+}
