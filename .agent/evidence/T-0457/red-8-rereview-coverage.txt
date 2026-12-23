@@ -1,0 +1,124 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109
+
+ ❯ |unit| packages/modules/ar/src/bas-coverage.test.ts (9 tests | 7 failed) 154ms
+     × F5: quarterly setting, July recorded, August not, September prepared: August is a gap 8ms
+     × F7: quarter with only October recorded: November and December are the gap 1ms
+     × F3: quarterly then monthly from 1 November: October is a gap, never November 0ms
+     × F6: monthly, annual from 1 August, monthly from 1 October: August to September 0ms
+     × a period partly covered leaves only its uncovered days 0ms
+     × no gap when every day is covered, or when the BAS follows the own period directly 0ms
+     × property: warns exactly when a day between is uncovered, naming exactly those days 8ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/ar/src/bas-coverage.test.ts > carry gaps by day coverage (re-review R1) > F5: quarterly setting, July recorded, August not, September prepared: August is a gap
+TypeError: carryGapPeriods is not a function
+ ❯ packages/modules/ar/src/bas-coverage.test.ts:39:7
+     37|   it('F5: quarterly setting, July recorded, August not, September prep…
+     38|     expect(
+     39|       carryGapPeriods(QUARTERLY, '2026-07-31', '2026-09-01', [
+       |       ^
+     40|         { from: '2026-07-01', to: '2026-07-31' },
+     41|       ]),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |unit| packages/modules/ar/src/bas-coverage.test.ts > carry gaps by day coverage (re-review R1) > F7: quarter with only October recorded: November and December are the gap
+TypeError: carryGapPeriods is not a function
+ ❯ packages/modules/ar/src/bas-coverage.test.ts:47:7
+     45|   it('F7: quarter with only October recorded: November and December ar…
+     46|     expect(
+     47|       carryGapPeriods(QUARTERLY, '2026-09-30', '2027-01-01', [
+       |       ^
+     48|         { from: '2026-07-01', to: '2026-09-30' },
+     49|         { from: '2026-10-01', to: '2026-10-31' },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |unit| packages/modules/ar/src/bas-coverage.test.ts > carry gaps by day coverage (re-review R1) > F3: quarterly then monthly from 1 November: October is a gap, never November
+TypeError: carryGapPeriods is not a function
+ ❯ packages/modules/ar/src/bas-coverage.test.ts:57:7
+     55|     const s: FrequencyFrom[] = [...QUARTERLY, { from: '2026-11-01', fr…
+     56|     expect(
+     57|       carryGapPeriods(s, '2026-09-30', '2026-11-01', [{ from: '2026-07…
+       |       ^
+     58|     ).toEqual([{ from: '2026-10-01', to: '2026-10-31' }]);
+     59|     // The October decrease of F3 is described by its uncovered days, …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |unit| packages/modules/ar/src/bas-coverage.test.ts > carry gaps by day coverage (re-review R1) > F6: monthly, annual from 1 August, monthly from 1 October: August to September
+TypeError: carryGapPeriods is not a function
+ ❯ packages/modules/ar/src/bas-coverage.test.ts:72:7
+     70|     ];
+     71|     expect(
+     72|       carryGapPeriods(s, '2026-07-31', '2026-10-01', [{ from: '2026-07…
+       |       ^
+     73|     ).toEqual([{ from: '2026-08-01', to: '2026-09-30' }]);
+     74|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |unit| packages/modules/ar/src/bas-coverage.test.ts > carry gaps by day coverage (re-review R1) > a period partly covered leaves only its uncovered days
+TypeError: carryGapPeriods is not a function
+ ❯ packages/modules/ar/src/bas-coverage.test.ts:78:7
+     76|   it('a period partly covered leaves only its uncovered days', () => {
+     77|     expect(
+     78|       carryGapPeriods(QUARTERLY, '2026-07-31', '2026-10-01', [
+       |       ^
+     79|         { from: '2026-07-01', to: '2026-07-31' },
+     80|         { from: '2026-08-10', to: '2026-09-30' },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |unit| packages/modules/ar/src/bas-coverage.test.ts > carry gaps by day coverage (re-review R1) > no gap when every day is covered, or when the BAS follows the own period directly
+TypeError: carryGapPeriods is not a function
+ ❯ packages/modules/ar/src/bas-coverage.test.ts:87:7
+     85|   it('no gap when every day is covered, or when the BAS follows the ow…
+     86|     expect(
+     87|       carryGapPeriods(QUARTERLY, '2026-07-31', '2026-10-01', [
+       |       ^
+     88|         { from: '2026-08-01', to: '2026-08-31' },
+     89|         { from: '2026-09-01', to: '2026-09-30' },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |unit| packages/modules/ar/src/bas-coverage.test.ts > carry gaps by day coverage (re-review R1) > property: warns exactly when a day between is uncovered, naming exactly those days
+Error: Property failed after 1 tests
+{ seed: -762409945, path: "0:0:0:0", endOnFailure: true }
+Counterexample: [[],[],0,0]
+Shrunk 3 time(s)
+
+Hint: Enable verbose mode in order to have the list of all failing values encountered during the run
+ ❯ buildError node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2469:16
+ ❯ throwIfFailed node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2476:8
+ ❯ reportRunDetails node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2492:14
+ ❯ Module.assert node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2662:7
+ ❯ packages/modules/ar/src/bas-coverage.test.ts:130:8
+    128|
+    129|   it('property: warns exactly when a day between is uncovered, naming …
+    130|     fc.assert(
+       |        ^
+    131|       fc.property(
+    132|         settings,
+
+Caused by: TypeError: carryGapPeriods is not a function
+ ❯ packages/modules/ar/src/bas-coverage.test.ts:139:23
+ ❯ Property.predicate node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:1355:99
+ ❯ Property.run node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:1324:24
+ ❯ propertyExecution node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2549:23
+ ❯ run node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2639:91
+ ❯ runIt node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2542:15
+ ❯ check node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2655:14
+ ❯ Module.assert node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2660:14
+ ❯ packages/modules/ar/src/bas-coverage.test.ts:130:8
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 2 passed (9)
+   Start at  02:33:24
+   Duration  545ms (transform 143ms, setup 0ms, import 173ms, tests 154ms, environment 0ms)
+

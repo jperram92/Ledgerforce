@@ -182,6 +182,8 @@ export interface BasPreparation {
   lodgement: BasLodgement | null;
   missing_adjustment_notes: MissingAdjustmentNote[];
   missing_adjustment_notes_total: DecreaseTotals;
+  /** T-0457 re-review r2: claimed by a confirmed lodgement record before the note was held. */
+  claimed_before_note_held?: MissingAdjustmentNote[];
   lodgement_warnings: BasLodgementWarning[];
   /** T-0427 (ADR-0140 R6): decreases brought in from an earlier lodged period. */
   carried_in: CarriedDecrease[];

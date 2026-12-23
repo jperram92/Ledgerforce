@@ -166,6 +166,8 @@ function preparationView(p: SingleSupplyBasPreparation) {
     lodgement: p.lodgement ? lodgementView(p.lodgement) : null,
     missing_adjustment_notes: p.missingAdjustmentNotes.map(decreaseView),
     missing_adjustment_notes_total: totalsView(p.missingAdjustmentNotesTotal),
+    // T-0457 re-review r2 (ADR-0140 A6): claimed by a confirmed record before the note was held.
+    claimed_before_note_held: p.claimedBeforeNoteHeld.map(decreaseView),
     lodgement_warnings: p.lodgementWarnings.map((w) => ({
       code: w.code,
       message: w.message,

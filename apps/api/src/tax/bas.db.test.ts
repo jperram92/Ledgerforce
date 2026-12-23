@@ -479,6 +479,21 @@ describe('SS-PLAT-474: the review warnings reach the API; a confirmation is idem
         }),
       ]),
     );
+
+    // Re-review R1 (SS-PLAT-476): a BAS range that does not line up with the setting names the
+    // uncovered days exactly, through the API; r2's list reaches it too.
+    const odd = await prepare('from=2026-12-10&to=2026-12-31');
+    expect(odd.status).toBe(200);
+    const body = await json(odd);
+    expect(body['claimed_before_note_held']).toEqual([]);
+    expect(body['lodged_bas_warnings']).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'CARRIED_PAST_UNRECORDED_PERIOD',
+          periods: [...novP, { from: '2026-12-01', to: '2026-12-09' }],
+        }),
+      ]),
+    );
   });
 
   it('two identical concurrent confirmations give 201 and 200; a list with a repeated item replays; an unknown source type is 400 and not echoed', async () => {
