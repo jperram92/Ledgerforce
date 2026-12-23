@@ -1,0 +1,4 @@
+Targeted reruns of gate 2a after the --quick runs failed it (2026-12-22, HEAD 9c0c3743, while three other builders' verify.sh runs shared the machine):
+pnpm test:  Test Files 166 passed (166); Tests 1951 passed (1951); exit 0
+node --test scripts/agent/test: # pass 104;# fail 0; exit 0
+The quick runs did not print which test failed; the later full runs (verify-1.txt) passed gate 2a for T-0458 and T-0463.

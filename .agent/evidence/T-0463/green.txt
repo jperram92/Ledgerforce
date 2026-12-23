@@ -1,0 +1,11 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37283
+[31m[Nest] 21002  - [39m12/21/2026, 8:59:44 PM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39m[31munexpected error StripeApiError api_error on POST /webhooks/stripe (request req-t0463-sentinel)[39m
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  20:59:40
+   Duration  3.72s (transform 1.55s, setup 0ms, import 2.40s, tests 698ms, environment 0ms)
+

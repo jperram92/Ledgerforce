@@ -7,7 +7,8 @@
  * - `fanOutStripeRefundSweep` sends one `stripe.refunds.sweep` job per active tenant and UTC day;
  *   the job id is derived from queue, tenant and day, so a second fan-out that day adds nothing.
  *
- * Application side, as lf_app, in the worker (only when Stripe is configured):
+ * Application side, as lf_app, in the worker (only when Stripe is configured; without the key
+ * `startStripeRefundSweepNoopWorker` completes the jobs as a logged no-op, T-0459):
  * - `runTenantStripeRefundSweep` lists each company's candidates in one tenant transaction, then
  *   sweeps each document in its own tenant transaction (`sweepStripeRefund`: party lock, read-only
  *   lookup, one `ar.refund.stripe_unrecorded` event per stray document). It records nothing and
@@ -17,11 +18,13 @@
  *   failed or canceled; that handler reverses it like the webhook (GP-053), never creating.
  *   A document whose lookup fails (Stripe unreachable) does not stop the others; the job then
  *   fails so pg-boss retries it, and the retry is idempotent (open reports are not repeated).
+ *   A database error while planning fails the job with class and code only (T-0459).
  *
  * STRIPE_REFUND_SWEEP_CRON (15:35 UTC) is 01:35 or 02:35 in Sydney, after the daily reminders.
  */
 import type { DocumentOutbox } from '@ledgerforce/ar';
 import {
+  errorSummary,
   stripeFailureSweepCandidates,
   stripeRefundFailedHandler,
   stripeRefundFailureNotPostableHandler,
@@ -128,18 +131,30 @@ export async function runTenantStripeRefundSweep(
   tenant: unknown,
 ): Promise<TenantStripeRefundSweep> {
   const { tenantId } = parseTenantJob({ tenantId: tenant });
-  const plan = await withTenant(db, tenantId, async (trx) => {
-    const companies = await trx.selectFrom('app.company').select('id').orderBy('id').execute();
-    const out: { companyId: string; ids: string[]; paid: string[] }[] = [];
-    for (const c of companies) {
-      out.push({
-        companyId: c.id,
-        ids: await stripeRefundSweepCandidates(trx, c.id),
-        paid: await stripeFailureSweepCandidates(trx, c.id),
-      });
-    }
-    return out;
-  });
+  let plan: { companyId: string; ids: string[]; paid: string[] }[];
+  try {
+    plan = await withTenant(db, tenantId, async (trx) => {
+      const companies = await trx.selectFrom('app.company').select('id').orderBy('id').execute();
+      const out: { companyId: string; ids: string[]; paid: string[] }[] = [];
+      for (const c of companies) {
+        out.push({
+          companyId: c.id,
+          ids: await stripeRefundSweepCandidates(trx, c.id),
+          paid: await stripeFailureSweepCandidates(trx, c.id),
+        });
+      }
+      return out;
+    });
+  } catch (error) {
+    const { errorClass, errorCode } = errorSummary(error);
+    // Class and code only, and no `cause`: pg-boss stores a failed job's error with
+    // serialize-error (cause, message and stack) in pgboss.job.output, which has no RLS
+    // (T-0459, T-0448 security re-review, DL-1652; as DL-1629 for the payout sweep).
+    // eslint-disable-next-line preserve-caught-error -- raw cause must not reach pgboss.job.output (DL-1652)
+    throw new Error(
+      `stripe refund sweep: planning the sweep failed (${errorClass}${errorCode ? ` ${errorCode}` : ''}); the job is retried`,
+    );
+  }
   const companies: TenantStripeRefundSweep['companies'] = [];
   const errors: unknown[] = [];
   for (const p of plan) {
@@ -198,6 +213,21 @@ export async function startStripeRefundSweepWorker(opts: {
       const { tenantId } = parseTenantJob(job.data);
       await runTenantStripeRefundSweep(opts.db, opts, tenantId);
     }
+  });
+}
+
+/**
+ * Worker without LF_STRIPE_SECRET_KEY (T-0459, T-0402 review I2, DL-1623): consume the per-tenant
+ * sweep jobs the nightly fan-out sends on every deployment as a logged no-op, so they complete
+ * instead of piling up until expiry; nothing is read, reported or sent.
+ */
+export async function startStripeRefundSweepNoopWorker(opts: {
+  boss: PgBoss;
+  log: (line: Record<string, unknown>) => void;
+}): Promise<string> {
+  return opts.boss.work(STRIPE_REFUND_SWEEP_QUEUE, { batchSize: 1 }, async (jobs) => {
+    opts.log({ level: 'warn', event: 'stripe.refund_sweep_not_configured', jobs: jobs.length });
+    await Promise.resolve();
   });
 }
 

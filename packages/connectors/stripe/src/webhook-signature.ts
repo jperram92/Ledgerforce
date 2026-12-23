@@ -85,7 +85,15 @@ export interface StripeEvent {
   readonly created: number;
   readonly livemode: boolean;
   readonly data: { readonly object: Record<string, unknown> };
+  /**
+   * T-0458 (RQ-0248 Q8, DL-1651): the connected account that originated the event
+   * (stripe@19.1.0 `Event.account`); absent on the platform's own events.
+   */
+  readonly account?: string;
 }
+
+/** A Stripe connected account id (`acct_…`). */
+const ACCOUNT = /^acct_[A-Za-z0-9]{1,250}$/;
 
 /** Parse a verified body; anything but an event object is refused. */
 export function parseStripeEvent(rawBody: Buffer | string): StripeEvent {
@@ -110,7 +118,9 @@ export function parseStripeEvent(rawBody: Buffer | string): StripeEvent {
     typeof e['livemode'] !== 'boolean' ||
     typeof object !== 'object' ||
     object === null ||
-    Array.isArray(object)
+    Array.isArray(object) ||
+    // T-0458: `account` is absent or a connected account id; anything else is refused.
+    ('account' in e && (typeof e['account'] !== 'string' || !ACCOUNT.test(e['account'])))
   ) {
     throw new WebhookSignatureError('malformed_event');
   }
@@ -120,5 +130,6 @@ export function parseStripeEvent(rawBody: Buffer | string): StripeEvent {
     created: e['created'],
     livemode: e['livemode'],
     data: { object: object as Record<string, unknown> },
+    ...(typeof e['account'] === 'string' ? { account: e['account'] } : {}),
   };
 }

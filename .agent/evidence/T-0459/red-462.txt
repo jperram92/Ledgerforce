@@ -1,0 +1,36 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40467
+(node:16161) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/stripe-refund-sweep-noop.db.test.ts (2 tests | 1 failed | 1 skipped) 680ms
+     × SS-PLAT-462 the job fails with class and code; no raw text, no UUID fragment, no cause 39ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-sweep-noop.db.test.ts > SS-PLAT-462 a planning error stores no raw database text in pgboss.job.output [T-0459] > SS-PLAT-462 the job fails with class and code; no raw text, no UUID fragment, no cause
+AssertionError: expected '{"code":"42P01","file":"parse_relatio…' to match /stripe refund sweep: planning the swe…/
+
+- Expected:
+/stripe refund sweep: planning the sweep failed \([A-Za-z][A-Za-z0-9_]* 42P01\); the job is retried/
+
++ Received:
+"{\"code\":\"42P01\",\"file\":\"parse_relation.c\",\"line\":\"1428\",\"name\":\"error\",\"stack\":\"error: relation \\\"app.zz_raw_db_text_0190aaaa_beef\\\" does not exist\\n    at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17\\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\\n    at async PostgresConnection.executeQuery (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28)\\n    at async file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24\\n    at async file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20\\n    at async #run (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16)\\n    at async DefaultQueryExecutor.executeQuery (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28)\\n    at async SelectQueryBuilderImpl.execute (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-builder/select-query-builder.js:318:24)\\n    at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/worker/src/stripe-refund-sweep.ts:132:23\\n    at async file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32\\n    at PostgresConnection.executeQuery (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41)\\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\\n    at async file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24\\n    at async file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20\\n    at async #run (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16)\\n    at async DefaultQueryExecutor.executeQuery (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28)\\n    at async SelectQueryBuilderImpl.execute (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-builder/select-query-builder.js:318:24)\\n    at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/worker/src/stripe-refund-sweep.ts:132:23\\n    at async file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32\\n    at async DefaultConnectionProvider.provideConnection (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20)\",\"length\":131,\"message\":\"relation \\\"app.zz_raw_db_text_0190aaaa_beef\\\" does not exist\",\"routine\":\"parserOpenTable\",\"position\":\"18\",\"severity\":\"ERROR\"}"
+
+ ❯ apps/worker/src/stripe-refund-sweep-noop.db.test.ts:168:20
+    166|     expect(job?.state).toBe('failed');
+    167|     const stored = JSON.stringify(job?.output);
+    168|     expect(stored).toMatch(
+       |                    ^
+    169|       /stripe refund sweep: planning the sweep failed \([A-Za-z][A-Za-…
+    170|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 skipped (2)
+   Start at  20:56:41
+   Duration  1.84s (transform 388ms, setup 0ms, import 569ms, tests 680ms, environment 0ms)
+
