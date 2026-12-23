@@ -356,8 +356,9 @@ found these statements wrong or too narrow:
 
 ## Amendment 6 — 2026-12-23: a stored PDF whose remittance account is no longer in force is superseded, not handed out (T-0470, RQ-0256, DL-1684..DL-1687)
 
-**Status of this amendment: Proposed — needs the independent security review** (category security,
-delegated under DL-0691; it is accepted only when that review passes). The accepted text and
+**Status of this amendment: Accepted** (2026-12-23, under the DL-0691 delegation for category
+security, after the independent security review passed in round 3:
+`.agent/evidence/T-0470/security-review-3.md`; DL-1703). The accepted text and
 amendments 1–5 with their notes are unchanged. Security review 1
 (`.agent/evidence/T-0470/security-review-1.md`) failed it (M-1, M-2); items 2–4 and the residual
 risks below are corrected as that review listed (DL-1694..DL-1697), and items 6–8 are added.
@@ -407,8 +408,14 @@ payment-redirection guidance).
    DL-1700): subject, text and HTML body are built from the attached version's snapshot plus the
    remittance block in force and the payment link; a served PDF without a snapshot (item 7's
    provable case) gets a plain body that names no seller, ABN or customer (number, amount due, due
-   date only). Only the recipients (current Billing contacts), the payment link with its amount due,
-   and the account in force (the one the check found the PDF prints) are read live. **Approval delay:** a maker-checker approval of a new
+   date only) and says how to check the sender ("The attached invoice shows who it is from. If you
+   are not expecting it, phone them on a number you already know."). Only the recipients (current
+   Billing contacts), the payment link with its amount due, and the remittance account in force are
+   read live. The account in force is the one the PDF prints when the PDF printed an account (the
+   check holds the email otherwise); a PDF that printed none says "available on request" while the
+   body may print the account designated since — the right account, so this is safe (re-review 3
+   I-1). "Amount due" is live only with a payment link; without one it is the invoice total, even if
+   part was paid while the email was held (re-review 3 I-3, card T-0489). **Approval delay:** a maker-checker approval of a new
    remittance account, or an archive of the designated one, waits for any invoice email being sent
    in that company. The SMTP transport now has a 10 s connection, 10 s greeting and 30 s socket
    timeout (review L-3; nodemailer's defaults allowed minutes), so a dead or silent mail server holds

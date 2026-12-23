@@ -210,8 +210,9 @@ changed. Research: RQ-0250 addendum A3.
 
 ## Amendment 3 (2026-12-23, T-0470, RQ-0256, DL-1686) — a PDF printing a replaced remittance account is not served
 
-**Status of this amendment: Proposed — needs the independent security review** (category security,
-delegated under DL-0691). The accepted text, amendments 1–2 and the note are unchanged. Corrected
+**Status of this amendment: Accepted** (2026-12-23, under the DL-0691 delegation for category
+security, after the independent security review passed in round 3:
+`.agent/evidence/T-0470/security-review-3.md`; DL-1703). The accepted text, amendments 1–2 and the note are unchanged. Corrected
 after security review 1 (M-2, L-1, L-4; DL-1695, DL-1696); items 5–6 are added.
 
 1. `GET /ar/invoices/:id/pdf` serves the **current version** of the stored PDF (ADR-0136 amendment 6:
@@ -234,11 +235,14 @@ after security review 1 (M-2, L-1, L-4; DL-1695, DL-1696); items 5–6 are added
    event and each led to a stored event). This is the only write a GET of this route makes; it runs
    under the same guards as the download and writes no audit row (read method). Without an outbox
    the answer is still 409 (`stalled`). **A lost request** (re-review L-1, DL-1701): a request with
-   no inbox row counts as pending only while it is younger than six hours or has a recorded delivery
-   failure. A request whose job was lost (for example a pg-boss table restored without it) and that
-   never recorded a failure (so there is no Sync issue to retry) stops blocking after six hours, and
-   the next download queues a new reissue-only request. A failed request keeps blocking until its
-   Sync issue is retried, which is the repair. No second email can follow: reissue-only requests
+   no inbox row counts as pending only while it is younger than six hours, or its last recorded
+   delivery failure is younger than six hours, or an unresolved Sync issue (`open` or `retried`)
+   exists for it. A request whose job was lost (for example a pg-boss table restored without it, or
+   the job lost between retries) and that has no unresolved Sync issue — including one whose dead
+   letter itself failed, so no Sync issue was ever recorded (re-review 3 L-1) — stops blocking six
+   hours after it was queued or last failed, and the next download queues a new reissue-only
+   request. While a Sync issue is open or retried, retrying it is the repair; an ignored one no
+   longer blocks. No second email can follow: reissue-only requests
    never email, and a late run of the lost request finds the PDF in force and stores nothing.
 4. Serving the outdated PDF "with a warning to staff" was rejected (RQ-0256 F3): the PDF travels on
    without the warning.

@@ -1000,6 +1000,42 @@
       "provider": "claude",
       "timestamp": "2026-12-23T15:57:48.957Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-500",
+      "file": ".agent/evidence/T-0470/20261223-160955-tests-db.json",
+      "test": "1 test(s): apps/worker/src/invoice-email-snapshot.db.test.ts › SS-PLAT-500 the invoice email is built from the snapshot of the PDF it attaches [T-0470] › SS-PLAT-500 after seller name, ABN and customer name change, subject, text and body show the originals with the new account",
+      "commit": "f3639a99ea95-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T16:09:55.553Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-501",
+      "file": ".agent/evidence/T-0470/20261223-160955-tests-db.json",
+      "test": "1 test(s): apps/worker/src/invoice-email-snapshot.db.test.ts › SS-PLAT-501 the email of a served PDF without a snapshot names no seller, ABN or customer [T-0470] › SS-PLAT-501 a legacy PDF of a company that never had a remittance account: number, amount and due date only",
+      "commit": "f3639a99ea95-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T16:09:55.553Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-496",
+      "file": ".agent/evidence/T-0470/20261223-160955-tests-db.json",
+      "test": "5 test(s): apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-496 a reissue requested by opening the PDF never emails the customer [T-0470] › SS-PLAT-496 an invoice never emailed: the reissue is stored and no email is sent | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-496 a reissue requested by opening the PDF never emails the customer [T-0470] › SS-PLAT-496 an invoice already emailed: the reissue is stored and nothing more is sent | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-496 a reissue requested by opening the PDF never emails the customer [T-0470] › SS-PLAT-496 an invoice already paid: the reissue is stored and no email is sent | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-496 a reissue requested by opening the PDF never emails the customer [T-0470] › SS-PLAT-496 the held email still sends once after its own reissue; an old stored event without a purpose still sends | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-496 a reissue requested by opening the PDF never emails the customer [T-0470] › SS-PLAT-496 a reissue-only request that finds the PDF in force stores and publishes nothing",
+      "commit": "f3639a99ea95-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T16:09:55.553Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-502",
+      "file": ".agent/evidence/T-0470/20261223-160955-tests-db.json",
+      "test": "5 test(s): apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-502 reissue request guards [T-0470] › SS-PLAT-502 a held email is not lost when its own request finds the reissue already stored | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-502 reissue request guards [T-0470] › SS-PLAT-502 two concurrent requests with none pending queue one event (advisory lock) | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-502 reissue request guards [T-0470] › SS-PLAT-502 a request lost for longer than the age limit without a failure no longer blocks; one with a failure still does | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-502 a failed request blocks only while its Sync issue is unresolved or its failure is recent [T-0470] › SS-PLAT-502 the reviewer case: 30 days old, failure 30 days old, no Sync issue — a new request is queued; no second version or email follows | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-502 a failed request blocks only while its Sync issue is unresolved or its failure is recent [T-0470] › SS-PLAT-502 the same request with an open Sync issue still blocks",
+      "commit": "f3639a99ea95-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T16:09:55.553Z",
+      "result": "passed"
     }
   ]
 }

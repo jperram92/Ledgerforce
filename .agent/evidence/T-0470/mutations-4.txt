@@ -1,0 +1,12 @@
+# Mutation runs (re-review 3), 2026-12-23T16:06:20.487397Z. Each mutation must make its test FAIL.
+## re-review 3 L-1: the failure must be recent: KILLED (exit 1)
+        × SS-PLAT-502 the reviewer case: 30 days old, failure 30 days old, no Sync issue — a new request is queued; no second version or email follows 242ms
+         Tests  1 failed | 9 skipped (10)
+   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+   AssertionError: expected 'pending' to be 'requested' // Object.is equality
+## re-review 3 L-1: an open Sync issue keeps blocking: KILLED (exit 1)
+        × SS-PLAT-502 the same request with an open Sync issue still blocks 251ms
+         Tests  1 failed | 9 skipped (10)
+   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+   AssertionError: expected 'requested' to be 'pending' // Object.is equality
+# restored
