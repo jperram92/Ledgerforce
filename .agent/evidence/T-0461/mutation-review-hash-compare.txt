@@ -1,0 +1,4 @@
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |db| packages/modules/documents/src/invoice-rendition-guard.db.test.ts > SS-PLAT-467 only a loaded source is rendered; changed bytes fail the hash [T-0461] > SS-PLAT-467 a byte changed after the check past the %PDF- header fails the sha256 comparison
+AssertionError: expected error: new row for relation "document_ren… { …(15) } to be an instance of RenditionError
+      Tests  1 failed | 8 passed (9)

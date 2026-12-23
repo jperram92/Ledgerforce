@@ -11,7 +11,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { allowPrivateMailHostsFromEnv, mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
-import { createDb, databaseUrlFromEnv } from '@ledgerforce/db';
+import { databaseUrlFromEnv } from '@ledgerforce/db';
 import { reminderEmailHandler, SmtpSender, smtpConfigFromEnv } from '@ledgerforce/email';
 import {
   StripeClient,
@@ -34,7 +34,7 @@ import { startReminderWorker } from './daily-jobs.ts';
 import { startInboxPollWorker } from './inbox-poll-jobs.ts';
 import { invoiceHandlersFromEnv } from './invoice-pdf-job.ts';
 import { startOutboxWorker } from './outbox-worker.ts';
-import { WORKER_DB_POOL_SIZE } from './pool-size.ts';
+import { createWorkerDb } from './pool-size.ts';
 import { checkPgBossPins } from './pgboss-pins.ts';
 import { salesforceWriteBackFromEnv } from './salesforce-writeback.ts';
 import { startSecurityNoticeWorker } from './security-notices.ts';
@@ -57,7 +57,8 @@ const heartbeat = process.env['LF_WORKER_HEARTBEAT_FILE'] ?? '/tmp/lf-worker-hea
 // install-queue (a pg-boss repair or upgrade outside it); never stops the worker (T-0331, DL-1390).
 await checkPgBossPins(url);
 
-const db = createDb(url, WORKER_DB_POOL_SIZE);
+// Pool of WORKER_DB_POOL_SIZE with an acquire timeout (T-0461, DL-1649).
+const db = createWorkerDb(url);
 const boss = new PgBoss(runtimeBossOptions(url));
 boss.on('error', (error: Error) => console.error(`pg-boss: ${error.message}`));
 await boss.start();

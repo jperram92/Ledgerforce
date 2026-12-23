@@ -54,7 +54,12 @@ describe('SS-PLAT-69 queue install', () => {
         retry_limit: OUTBOX_QUEUE_OPTIONS.retryLimit,
         dead_letter: OUTBOX_DEAD_LETTER_QUEUE,
       },
-      { name: OUTBOX_DEAD_LETTER_QUEUE, retry_limit: 2, dead_letter: null },
+      {
+        // 20 retries with backoff since T-0461 (security review L-1, DL-1659); was pg-boss's 2.
+        name: OUTBOX_DEAD_LETTER_QUEUE,
+        retry_limit: 20,
+        dead_letter: null,
+      },
       // T-0390 (DL-1572): renders have their own outbox queue, same policy and dead letter.
       {
         name: OUTBOX_RENDER_QUEUE,

@@ -1,0 +1,6 @@
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |db| packages/outbox/src/dead-letter-policy.db.test.ts > SS-PLAT-466 the dead-letter queue retries long enough to survive a busy pool [T-0461] > SS-PLAT-466 a fresh install gives the queue and its jobs the policy
+AssertionError: expected { name: 'outbox.deliver.dead', …(32) } to match object { Object (retryLimit, retryDelay, ...) }
+ FAIL  |db| packages/outbox/src/dead-letter-policy.db.test.ts > SS-PLAT-466 the dead-letter queue retries long enough to survive a busy pool [T-0461] > SS-PLAT-466 re-installing over a queue with the old defaults upgrades it
+AssertionError: expected { name: 'outbox.deliver.dead', …(32) } to match object { Object (retryLimit, retryDelay, ...) }
+      Tests  2 failed | 1 passed (3)

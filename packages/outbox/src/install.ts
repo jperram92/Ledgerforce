@@ -5,6 +5,7 @@
 import type { PgBoss } from 'pg-boss';
 import {
   OUTBOX_DEAD_LETTER_QUEUE,
+  OUTBOX_DEAD_LETTER_QUEUE_OPTIONS,
   OUTBOX_QUEUE,
   OUTBOX_QUEUE_OPTIONS,
   OUTBOX_RENDER_QUEUE,
@@ -15,9 +16,13 @@ import {
 const KEEP_QUEUED_SECONDS = 400 * 24 * 60 * 60;
 
 export async function installOutboxQueues(owner: PgBoss): Promise<void> {
-  // The dead-letter queue first: the main queue refers to it.
+  // The dead-letter queue first: the main queue refers to it. Its retry policy (DL-1659) is applied
+  // by updateQueue to a queue an earlier install created, too.
   const queues = [
-    { name: OUTBOX_DEAD_LETTER_QUEUE, options: { retentionSeconds: KEEP_QUEUED_SECONDS } },
+    {
+      name: OUTBOX_DEAD_LETTER_QUEUE,
+      options: { ...OUTBOX_DEAD_LETTER_QUEUE_OPTIONS, retentionSeconds: KEEP_QUEUED_SECONDS },
+    },
     {
       name: OUTBOX_QUEUE,
       options: { ...OUTBOX_QUEUE_OPTIONS, retentionSeconds: KEEP_QUEUED_SECONDS },
