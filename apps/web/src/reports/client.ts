@@ -213,10 +213,13 @@ export interface LodgedBasSnapshot {
   decreases: SnapshotDecrease[];
   recorded_by: string | null;
   recorded_at: string;
+  /** The day it was recorded (company time zone); absent from older responses. */
+  recorded_on?: string;
 }
 
 export interface ConfirmationCandidate extends MissingAdjustmentNote {
   kind: 'own_period' | 'carried_in';
+  held_at_lodgement?: boolean;
 }
 
 export interface LodgedBasWarning extends DecreaseTotals {
@@ -224,11 +227,15 @@ export interface LodgedBasWarning extends DecreaseTotals {
     | 'LODGED_ATTRIBUTION_DIFFERS'
     | 'LODGEMENT_RECORDED_LATE'
     | 'EARLIER_PERIOD_NOT_LODGED'
-    | 'LODGEMENT_NEEDS_CONFIRMATION';
+    | 'LODGEMENT_NEEDS_CONFIRMATION'
+    | 'CARRIED_PAST_UNRECORDED_PERIOD'
+    | 'CARRY_ASSUMED_BY_UNCONFIRMED';
   message: string;
   from: string | null;
   to: string | null;
   decreases: MissingAdjustmentNote[];
+  /** Periods without a lodgement record the warning is about (ADR-0140 A5). */
+  periods?: { from: string; to: string }[];
 }
 
 export interface ConfirmLodgement {
