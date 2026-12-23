@@ -21,7 +21,11 @@
  * - (B) one that leaves out a decrease no lodged BAS claimed and that belongs here (its note is
  *   issued, and it is dated in this period or its own period was lodged without it) lists it as
  *   missing a note, or has a warning that lists it, names its own days or the BAS LedgerForce
- *   stores as claiming it, and does not say "Nothing to correct";
+ *   stores as claiming it, and does not say "Nothing to correct". When LedgerForce stores a BAS
+ *   for a LATER period as claiming the decrease (T-0488, re-review 5 U1, ADR-0140 A9), the
+ *   decrease does not belong here under R10 (it belongs to the first BAS lodged while its note
+ *   was held, and a missed claim there is corrected after it): the warning must list it and name
+ *   that later BAS (`betweenClaims`);
  * - (R) a BAS recorded with claims that differ from what was lodged, when the records show it
  *   (re-review 4 T1, A8), warns on its own page about each such decrease;
  * - (C) a history where every period is prepared on time, lodged and recorded at once, in order,
@@ -125,6 +129,7 @@ interface Outcome {
   checked: number;
   doubleClaims: number;
   missedClaims: number;
+  betweenClaims: number;
   /** Steps over days of a lodgement never recorded (A7 case 1). */
   hiddenOverlap: number;
   /** Preparations over days of a recorded lodgement: only the S2 warning is asserted. */
@@ -194,6 +199,7 @@ async function runHistory(settings: Settings, steps: readonly Step[], inOrder: b
     checked: 0,
     doubleClaims: 0,
     missedClaims: 0,
+    betweenClaims: 0,
     hiddenOverlap: 0,
     overlapRecorded: 0,
     sameDay: false,
@@ -362,7 +368,20 @@ async function runHistory(settings: Settings, steps: readonly Step[], inOrder: b
               if (missed) {
                 o.missedClaims++;
                 const by = storedBy.get(d.id);
-                if (!strictB(prep, d, by === undefined ? null : (PERIODS[by] ?? null))) {
+                const laterBy = by === undefined ? null : (PERIODS[by] ?? null);
+                if (laterBy !== null && laterBy[0] > p[1]) {
+                  // A9: not this BAS's either way; it must name the later BAS stored as claiming it.
+                  o.betweenClaims++;
+                  if (
+                    !prep.lodgedBasWarnings.some(
+                      (w) => lists(w, d) && w.from === laterBy[0] && w.to === laterBy[1],
+                    )
+                  ) {
+                    fail(
+                      `(B) ${name(p)} leaves out the ${d.date} decrease that the later ${name(laterBy)} is stored as claiming, with no warning naming it`,
+                    );
+                  }
+                } else if (!strictB(prep, d, laterBy)) {
                   fail(
                     `(B) ${name(p)} leaves out the ${d.date} decrease that was never claimed, with no warning naming it`,
                   );
@@ -558,7 +577,19 @@ const catchUpHistory = fc
   .tuple(
     settings,
     fc.array(fc.integer({ min: 0, max: 2 }), { minLength: 1, maxLength: 2 }),
-    fc.constantFrom<number[]>([0, 1, 2], [0, 1, 2, 3], [0, 1], [5, 3], [0, 6, 3], [0, 1, 2, 7]),
+    // Gap orders (re-review 5 U1): a later period lodged before the one between.
+    fc.constantFrom<number[]>(
+      [0, 1, 2],
+      [0, 1, 2, 3],
+      [0, 1],
+      [5, 3],
+      [0, 6, 3],
+      [0, 1, 2, 7],
+      [0, 2],
+      [0, 3],
+      [0, 2, 3],
+      [0, 1, 3],
+    ),
     fc.integer({ min: 2, max: 4 }),
     fc.array(
       fc.tuple(
@@ -648,6 +679,20 @@ afterAll(async () => {
 /** The reviewers' silent cases as histories: the model must check them (and flag them without the fixes). */
 const KNOWN: [string, Settings, Step[]][] = [
   [
+    'U1 (re-review 5): July and September lodged, recorded later in one batch; August prepared',
+    [['2026-07-01', 'monthly']],
+    [
+      { k: 'decrease', m: 0 },
+      { k: 'lodge', p: 0 },
+      { k: 'wait', days: 5 },
+      { k: 'note', i: 0 },
+      { k: 'lodge', p: 2 },
+      { k: 'wait', days: 10 },
+      { k: 'batch' },
+      { k: 'prepare', p: 1 },
+    ],
+  ],
+  [
     'T1 (re-review 4): July and August lodged, recorded later in one batch; September prepared',
     [['2026-07-01', 'monthly']],
     [
@@ -730,6 +775,7 @@ describe('SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement war
       checked: 0,
       doubleClaims: 0,
       missedClaims: 0,
+      betweenClaims: 0,
       visibleDiffs: 0,
       acknowledged: 0,
       hiddenOverlap: 0,
@@ -743,6 +789,7 @@ describe('SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement war
         totals.checked += o.checked;
         totals.doubleClaims += o.doubleClaims;
         totals.missedClaims += o.missedClaims;
+        totals.betweenClaims += o.betweenClaims;
         totals.visibleDiffs += o.visibleDiffs;
         totals.acknowledged += o.acknowledged;
         totals.hiddenOverlap += o.hiddenOverlap;
