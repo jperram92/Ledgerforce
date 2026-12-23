@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0466",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-515",
+      "file": ".agent/evidence/T-0466/20261223-203214-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-payout-late-match.db.test.ts › SS-PLAT-515 a late failure on a payout matched to a later line becomes one open Sync issue [T-0466] › SS-PLAT-515 D (line after the failure) raises one open issue however often Stripe redelivers; E (line on the failure date) none",
+      "commit": "af5ceb70b3b7",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:32:14.743Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-514",
+      "file": ".agent/evidence/T-0466/20261223-203214-tests-db.json",
+      "test": "7 test(s): packages/modules/bank/src/payout-late-match.db.test.ts › SS-PLAT-514: a payout failure posted after its GP-027 was matched to a later line raises a Sync issue [T-0466] › SS-PLAT-514 match then failure: D matched to the 08/11 line, failure on 06/11 posted → the handler fails permanently naming payout, line and dates | packages/modules/bank/src/payout-late-match.db.test.ts › SS-PLAT-514: a payout failure posted after its GP-027 was matched to a later line raises a Sync issue [T-0466] › SS-PLAT-514 Stripe redelivering D’s failure posts nothing and records no second event (one issue per payout) | packages/modules/bank/src/payout-late-match.db.test.ts › SS-PLAT-514: a payout failure posted after its GP-027 was matched to a later line raises a Sync issue [T-0466] › SS-PLAT-514 a line dated on the failure date is not flagged: E matched to the 06/11 line, failure on 06/11 | packages/modules/bank/src/payout-late-match.db.test.ts › SS-PLAT-514: a payout failure posted after its GP-027 was matched to a later line raises a Sync issue [T-0466] › SS-PLAT-514 match then failure, concurrently: the failure waits for the match’s payout lock, then posts and is flagged | packages/modules/bank/src/payout-late-match.db.test.ts › SS-PLAT-514: a payout failure posted after its GP-027 was matched to a later line raises a Sync issue [T-0466] › SS-PLAT-514 failure then match, concurrently: the match waits for the failure’s payout lock and is refused; nothing is flagged | packages/modules/bank/src/payout-late-match.db.test.ts › SS-PLAT-514: a payout failure posted after its GP-027 was matched to a later line raises a Sync issue [T-0466] › SS-PLAT-514 once the person unmatches D, the handler succeeds (a retried Sync issue resolves) | packages/modules/bank/src/payout-late-match.db.test.ts › SS-PLAT-514: a payout failure posted after its GP-027 was matched to a later line raises a Sync issue [T-0466] › SS-PLAT-514 other postings are ignored: the GP-027 event of M, whose line is after M’s failure",
+      "commit": "af5ceb70b3b7",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:32:14.743Z",
+      "result": "passed"
+    }
+  ]
+}
