@@ -188,30 +188,40 @@ export async function confirmLodgedBasDecreases(
   c: ConfirmLodgedBasDecreases,
 ): Promise<LodgedBasSnapshot & { readonly replayed: boolean }> {
   const companyId = c.companyId.toLowerCase();
-  await lock(trx, companyId);
-  const l = /^[0-9a-f-]{36}$/i.test(c.lodgementId)
-    ? (
-        await sql<{ id: string; period_from: string; period_to: string }>`
-          SELECT id::text, to_char(period_from, 'YYYY-MM-DD') AS period_from,
-                 to_char(period_to, 'YYYY-MM-DD') AS period_to
-            FROM app.bas_lodgement
-           WHERE company_id = ${companyId}::uuid AND id = ${c.lodgementId.toLowerCase()}::uuid`.execute(
-          trx,
-        )
-      ).rows[0]
-    : undefined;
-  if (!l) return fail('UNKNOWN_LODGEMENT', `BAS lodgement ${c.lodgementId} not found`);
   const key = (m: { sourceType: string; sourceId: string }) =>
     `${m.sourceType}:${m.sourceId.toLowerCase()}`;
   const asked = [...new Set(c.claimed.map(key))].sort();
-  const existing = await lodgedBasSnapshot(trx, { companyId, lodgementId: l.id });
-  if (existing?.origin === 'preparer_confirmed') {
-    const stored = existing.decreases
-      .filter((d) => d.treatment !== 'excluded')
-      .map(key)
-      .sort();
-    if (stored.join(',') === asked.join(',')) return { ...existing, replayed: true };
-  }
+  /** The lodgement, its snapshot, and the stored confirmation when this request replays it. */
+  const look = async () => {
+    const l = /^[0-9a-f-]{36}$/i.test(c.lodgementId)
+      ? (
+          await sql<{ id: string; period_from: string; period_to: string }>`
+            SELECT id::text, to_char(period_from, 'YYYY-MM-DD') AS period_from,
+                   to_char(period_to, 'YYYY-MM-DD') AS period_to
+              FROM app.bas_lodgement
+             WHERE company_id = ${companyId}::uuid AND id = ${c.lodgementId.toLowerCase()}::uuid`.execute(
+            trx,
+          )
+        ).rows[0]
+      : undefined;
+    const existing = l ? await lodgedBasSnapshot(trx, { companyId, lodgementId: l.id }) : null;
+    const replay =
+      existing?.origin === 'preparer_confirmed' &&
+      existing.decreases
+        .filter((d) => d.treatment !== 'excluded')
+        .map(key)
+        .sort()
+        .join(',') === asked.join(',');
+    return { l, existing, replay };
+  };
+  // A replay writes nothing: answered before the exclusive lock, so it never holds the company's
+  // postings (security re-review L-A, DL-1674); checked again under the lock for racing requests.
+  const before = await look();
+  if (before.existing && before.replay) return { ...before.existing, replayed: true };
+  await lock(trx, companyId);
+  const { l, existing, replay } = await look();
+  if (!l) return fail('UNKNOWN_LODGEMENT', `BAS lodgement ${c.lodgementId} not found`);
+  if (existing && replay) return { ...existing, replayed: true };
   if (existing) {
     return fail(
       'ALREADY_CONFIRMED',

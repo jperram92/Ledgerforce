@@ -323,3 +323,78 @@ per-contract query loop, security L3).
 | No posting commits while a BAS is recorded; posts do not wait for each other | `packages/ledger/src/bas-recording-fence.db.test.ts` | `pnpm test:db` |
 | Warnings with `periods` in the API; confirmation 201+200 concurrently, set replay, 400 unknown source | `apps/api/src/tax/bas.db.test.ts` (SS-PLAT-474) | `pnpm test:db` |
 | Screen at 1440 and 390, axe clean | `tests/e2e/web/bas-lodged-review.spec.ts` | Playwright |
+
+## Amendment A6 (2026-12-23, T-0457 re-review fixes): gaps by day coverage; corrections only when the records support them
+
+Status: Accepted under the standing delegations (accounting DL-0263; security DL-0691), on the
+findings of the independent accounting re-review 2 and security re-review 2 of T-0457
+(`.agent/evidence/T-0457/accounting-review-2.md`, `security-review-2.md`). Decisions DL-1672..DL-1674.
+A5 is not edited: A6 supersedes two of its rules and adds to R10, R11 and R13.
+
+**Supersedes A5 "Periods are derived from the BAS frequency in force".** A gap between two BASs is
+any day that no recorded lodgement covers, whatever the frequency setting: BAS periods need not
+line up with it (a quarterly company can prepare and record a month, and a frequency can start on
+the first of any month). CARRIED_PAST_UNRECORDED_PERIOD warns when any day from the day after the
+decrease's own lodged period to the day before P is uncovered. EARLIER_PERIOD_NOT_LODGED names each
+decrease's uncovered days. The frequency only describes uncovered days, by cutting them at the
+nominal period boundaries (calendar month, calendar quarter, 1 July to 30 June; calendar month
+without a setting); a named range never contains a covered day or a day of P. The rule is a pure
+function (`packages/modules/ar/src/bas-coverage.ts`) checked by a fast-check property against a
+day-by-day oracle.
+
+**Supersedes A5's credit-error rule (LODGED_ATTRIBUTION_DIFFERS).** LedgerForce knows what was
+recorded, not what was lodged. The later claim is described as correcting a credit error of the
+attributed BAS ("Nothing to correct: no further action except records") only when (a) the
+attributed BAS's lodgement was recorded before the claiming BAS's snapshot, or the preparer
+confirmed the attributed BAS's claims, and (b) lodgement records cover every day from the
+decrease's own period to the claiming BAS. Otherwise all three pages say that LedgerForce has no
+record of a claim in the attributed BAS but cannot rely on that (and why), ask the preparer to
+check that BAS as lodged, and say that a decrease claimed in two BASs is a debit error. Other
+statements about what a BAS claimed say "by its lodgement record".
+
+**R13 (additions).**
+- A decrease left out by a confirmed record although its note was held when the BAS was lodged is
+  attributed to that BAS (a credit error), and is not listed as lacking a note (r1). It stays out of
+  the labels and is carried.
+- A decrease that a confirmed record says was claimed before its note was held is returned as
+  `claimedBeforeNoteHeld` (API `claimed_before_note_held`); the page says so instead of "every
+  decrease ... has its adjustment note held" (r2).
+- CARRY_ASSUMED_BY_UNCONFIRMED also covers a decrease whose own lodgement, recorded without a
+  snapshot, is assumed to have claimed it because its note was held (R10), on the next BAS only
+  (no lodgement recorded between its period and P) (r3).
+
+**Two inferences, stated (T-0428 must confirm both from the primary text).**
+1. A decreasing adjustment not claimed in the BAS it was attributable to is treated as a **credit
+   error**, corrected by claiming it in a later BAS within the period of review. RQ-0254 S3 says
+   that claiming later a GST *credit* one failed to claim is not itself a credit error (credits
+   have their own 4-year entitlement rule); a decreasing adjustment is not a credit, and ATO's
+   credit-error definition (S1: an error that led to reporting or paying too much GST) fits it, but
+   this is our reading of search extracts.
+2. A note recorded after the lodgement **record** was not held when that BAS was lodged, even on the
+   lodgement day (A5 R8). The record is the only time LedgerForce knows; a lodgement recorded days
+   late can still count a note recorded on the lodgement day after lodging (flagged on the page;
+   T-0464 lets the preparer correct it).
+
+**R11 (additions, security).**
+- A replayed recording (same period and lodgement day) or confirmation (same claimed set) writes
+  nothing and answers before taking the exclusive lock, so a repeated request never holds the
+  company's postings; the replay check is repeated under the lock for requests that race (201 and
+  200 as before).
+- Allocations and allocation reversals hold the fence in SHARE mode (cash-basis labels read them),
+  taken before any idempotency or open-item lock. `account_system_role` changes are not fenced
+  (T-0482).
+- Migration 0117 validated its foreign keys as `lf_migrator` under FORCE RLS, which sees no rows,
+  so rows stored under 0116 were not checked. 0116 and 0117 are not edited; any database that ran
+  0116 before 0117 needs the superuser check in DL-1674.
+
+Release conditions: T-0475's now include m4 (cash-basis and `ato_adjustment` notice); T-0464 gains
+the late-record limit; T-0481 (default BAS period by frequency) and T-0482 (fence `account_system_role`)
+are carded; T-0476 covers replays, confirmations and the per-final-invoice and per-decrease queries.
+
+| Check | Where | Gate |
+|---|---|---|
+| Day coverage against a day-by-day oracle (fast-check, 400 runs each) and F3, F5, F6, F7 | `packages/modules/ar/src/bas-coverage.test.ts` | `pnpm test` |
+| F3, F5, F6, F7; R2 wrong-order double claim; r1, r2, r3, r4; replay finishes while the fence is held | `packages/modules/ar/src/bas-lodged-rereview.db.test.ts` | `pnpm test:db` |
+| Allocation waits for a recorder and holds no other lock while it waits | `packages/ledger/src/subledger.allocation.db.test.ts` (SS-PLAT-479) | `pnpm test:db` |
+| Misaligned range and `claimed_before_note_held` in the API | `apps/api/src/tax/bas.db.test.ts` (SS-PLAT-474, 476) | `pnpm test:db` |
+| Screen at 1440 and 390, axe clean | `tests/e2e/web/bas-lodged-review.spec.ts` (SS-PLAT-476, 477) | Playwright |

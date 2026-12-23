@@ -14,8 +14,12 @@
  *   decrease before its note was held is reported; a legacy lodgement assumed to have claimed its
  *   own decrease warns on the next BAS; several decreases read in the plural.
  *
+ * - SS-PLAT-479 (security re-review 2, L-A): a replayed recording or confirmation, which writes
+ *   nothing, does not take the exclusive fence, so it finishes while a posting holds the fence.
+ *
  * Nothing posts beyond the Approved goldens the fixtures use (GP-040a, GP-057b, GP-060 measure).
  */
+import { holdBasRecordingFence } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { recordBasLodgement, setTaxSettings } from '@ledgerforce/tax';
 import { sql } from 'kysely';
@@ -320,5 +324,67 @@ describe('SS-PLAT-478: confirmed and legacy lodgements say only what the records
     expect(find((await prepare(x, AUG)).lodgedBasWarnings, 'CARRY_ASSUMED_BY_UNCONFIRMED')).toEqual(
       [],
     );
+  }, 300_000);
+});
+
+describe('SS-PLAT-479: a replay does not wait for the BAS recording fence (security re-review L-A) [T-0457]', () => {
+  /** Run `act` while another transaction holds the fence in SHARE mode (a posting in flight). */
+  async function whileFenceHeld<T>(x: Ctx, act: () => Promise<T>): Promise<T | string> {
+    let release = () => {};
+    let held = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const ready = new Promise<void>((r) => (held = r));
+    const holder = x.f.inTenant(async (trx) => {
+      await holdBasRecordingFence(trx, x.f.companyId);
+      held();
+      await gate;
+    });
+    await ready;
+    try {
+      return await act().catch((e: unknown) => (e as Error).message);
+    } finally {
+      release();
+      await holder;
+    }
+  }
+
+  it('recording the same lodgement again, and confirming the same list again, finish at once', async () => {
+    const x = await setup(38);
+    const d = await decrease(x, '2026-08-20');
+    const first = await lodge(x, AUG, '2026-09-21');
+    const legacy = await lodgeWithoutSnapshot(x, JUL, '2026-08-21');
+    await confirm(x, legacy.lodgementId, []);
+
+    const replay = await whileFenceHeld(x, () =>
+      x.f.inTenant(async (trx) => {
+        await sql`SET LOCAL lock_timeout = '2s'`.execute(trx);
+        return recordLodgedBas(trx, {
+          companyId: x.f.companyId,
+          from: AUG[0],
+          to: AUG[1],
+          lodgedOn: '2026-09-21',
+          recordedBy: x.owner,
+        });
+      }),
+    );
+    expect(typeof replay).not.toBe('string');
+    if (typeof replay === 'string') return;
+    expect(replay.lodgement.replayed).toBe(true);
+    expect(replay.lodgement.lodgementId).toBe(first.lodgement.lodgementId);
+    expect(replay.snapshot?.decreases.map((m) => m.sourceId)).toEqual([d]);
+
+    const again = await whileFenceHeld(x, () =>
+      x.f.inTenant(async (trx) => {
+        await sql`SET LOCAL lock_timeout = '2s'`.execute(trx);
+        return confirmLodgedBasDecreases(trx, {
+          companyId: x.f.companyId,
+          lodgementId: legacy.lodgementId,
+          claimed: [],
+          confirmedBy: x.owner,
+        });
+      }),
+    );
+    expect(typeof again).not.toBe('string');
+    if (typeof again !== 'string') expect(again.replayed).toBe(true);
   }, 300_000);
 });

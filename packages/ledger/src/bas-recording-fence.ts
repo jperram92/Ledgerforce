@@ -5,11 +5,22 @@
  * and the tax module's `recordBasLodgement`) stores an immutable snapshot computed by many
  * statements in a READ COMMITTED transaction. A posting that committed between two of them would
  * make the snapshot permanently inconsistent. So the recorder holds a per-company advisory lock
- * in EXCLUSIVE mode for its whole transaction, and every writer of something the BAS preparation
- * reads (each journal post and reversal here; an adjustment note in packages/modules/ar) holds the
- * same lock in SHARE mode until it commits. Writers never wait for each other; a recorder waits
- * for writers in flight to commit, then no writer commits until the recorder does, so every
- * statement of the recording sees the same postings and notes. REPEATABLE READ was not used: the
+ * in EXCLUSIVE mode for its whole transaction, and these writers of what the BAS preparation reads
+ * hold the same lock in SHARE mode until they commit: each journal post and reversal and each
+ * allocation and allocation reversal here (allocations feed cash-basis labels; T-0457 security
+ * re-review L-B, DL-1674), and each adjustment note in packages/modules/ar.
+ *
+ * Not every input is fenced: a change to `account_system_role` (which recognises the GST
+ * accounts) or a write by direct SQL as lf_app is not; those are module rules, carded in T-0482.
+ * A replayed recording or confirmation writes nothing and answers before taking the lock (L-A).
+ *
+ * The fence never makes writers wait for each other (posts of one company already serialise on
+ * the hash-chain tip until commit, 0009_ledger_hash_chain.sql). A recorder waits for writers in
+ * flight to commit, then no writer commits until the recorder does, so every statement of the
+ * recording sees the same postings, allocations and notes. Writers take the fence before any
+ * open-item or idempotency lock, the order a flow that posts and then allocates already has. A
+ * transaction that posts and then records a lodgement can deadlock with another doing the same
+ * (one is aborted with 40P01); no product code does both. REPEATABLE READ was not used: the
  * posting engine and its guards are written for READ COMMITTED, and the request transaction is
  * already open when the recorder runs.
  */

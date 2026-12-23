@@ -128,3 +128,26 @@ a reading of the GST Act itself (T-0428 owns that).
   forum and practitioner extracts; MYOB has no official statement (gap).
 - Q4, Q5: **medium** — design inferences from S1 and Finding 2; reversible and touch no posting.
 - Not read: the GST Act (s 29-20, Div 93) and TAA 1953 refund limits (T-0428, T-0460).
+
+## Addendum 1 (2026-12-23, T-0457 review fixes and re-review 2; ADR-0140 A5 and A6)
+
+No new source was opened (www.ato.gov.au still answers 403 to direct fetches; findings rest on the
+search extracts S1–S5 above). This addendum records how A5 and A6 use them.
+
+- **A5** (DL-1663..DL-1668) added warnings for periods without a lodgement record, the credit-error
+  description of a later claim, "held" judged at the lodgement *record*, and a consistent snapshot
+  (the BAS recording fence, migration 0117).
+- **A6** (DL-1672..DL-1674) replaces A5's frequency-based gaps with **day coverage**: any day no
+  recorded lodgement covers between a decrease's own period and the BAS being prepared is a gap
+  (accounting re-review 2, R1). It limits the credit-error description to cases the records support:
+  the attributed BAS recorded before the claim (or confirmed by the preparer) and no uncovered day
+  in between; otherwise the preparer is asked to check the BAS as lodged, since a claim in both is
+  a debit error (S1) (R2).
+- **Inference 1.** An unclaimed decreasing adjustment is treated as a credit error (S1: an error
+  that led to reporting too much GST). S3 says that claiming later a GST *credit* one failed to
+  claim is not itself a credit error; a decreasing adjustment is not a credit, so S3 does not
+  decide it, but no extract addresses adjustments directly. Confidence: medium. T-0428 confirms.
+- **Inference 2.** A note recorded after the lodgement record was not held at lodgement (R8 as
+  amended by A5). Not from a source: LedgerForce knows only when the record was made. Confidence:
+  medium (a design inference; the late-record limit is in T-0464). T-0428 confirms the holding
+  rule itself from s 29-20(3).

@@ -1,0 +1,27 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36613
+ ❯ |db| packages/modules/ar/src/bas-lodged-rereview.db.test.ts (9 tests | 1 failed | 8 skipped) 3412ms
+     × recording the same lodgement again, and confirming the same list again, finish at once 2386ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-lodged-rereview.db.test.ts > SS-PLAT-479: a replay does not wait for the BAS recording fence (security re-review L-A) [T-0457] > recording the same lodgement again, and confirming the same list again, finish at once
+AssertionError: expected 'string' not to be 'string' // Object.is equality
+ ❯ packages/modules/ar/src/bas-lodged-rereview.db.test.ts:370:31
+    368|       }),
+    369|     );
+    370|     expect(typeof replay).not.toBe('string');
+       |                               ^
+    371|     if (typeof replay === 'string') return;
+    372|     expect(replay.lodgement.replayed).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 skipped (9)
+   Start at  02:42:20
+   Duration  5.00s (transform 573ms, setup 0ms, import 784ms, tests 3.41s, environment 0ms)
+

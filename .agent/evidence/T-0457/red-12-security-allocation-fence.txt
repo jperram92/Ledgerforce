@@ -1,0 +1,41 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37193
+stderr | packages/ledger/src/subledger.allocation.db.test.ts
+pg pool: pool end() timed out; destroyed the remaining connections {"destroyed":1,"endTimeoutMs":5000}
+
+stdout | packages/ledger/src/subledger.allocation.db.test.ts
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+
+ ❯ |db| packages/ledger/src/subledger.allocation.db.test.ts (15 tests | 1 failed | 14 skipped) 7124ms
+     × an allocation waits for the recorder, holding no open-item lock while it waits 1082ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/ledger/src/subledger.allocation.db.test.ts > SS-PLAT-479: allocations wait for a BAS being recorded and take the fence first [T-0457] > an allocation waits for the recorder, holding no open-item lock while it waits
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ packages/ledger/src/subledger.allocation.db.test.ts:864:18
+    862|       )
+    863|     ).rows;
+    864|     expect(done).toBe(false);
+       |                  ^
+    865|     // One waiter (the allocation, on the fence); granted: only the re…
+    866|     expect(waiting.find((w) => !w.granted)?.n).toBe(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 14 skipped (15)
+   Start at  02:44:01
+   Duration  8.44s (transform 307ms, setup 0ms, import 488ms, tests 7.12s, environment 0ms)
+
