@@ -20,8 +20,10 @@
  * SQLSTATE 25006 and SET cannot switch the transaction back to read-write. Ending the transaction
  * is guarded too: `commitAndContinue` is refused in a read-only transaction, and if `fn` returns in
  * another transaction than it was given (a raw `COMMIT; BEGIN`), `ctx.read` fails permanently and
- * that transaction is rolled back. Not guarded: SQL that commits twice or more on its own (a raw
- * `COMMIT` after a write in a transaction it began) — deliberate code, which review must catch.
+ * that transaction is rolled back. Not guarded: any write committed after a raw `COMMIT` stays,
+ * although `ctx.read` then fails (for example a `COMMIT` followed by a self-committing statement
+ * batch, or a write, `COMMIT`, `BEGIN READ ONLY`) — deliberate code, which review must catch
+ * (re-review I-2, DL-1670).
  */
 import { withTenant, type Database } from '@ledgerforce/db';
 import { sql, type Kysely, type Transaction } from 'kysely';
@@ -168,10 +170,15 @@ export class PrepareTransactionEndedError extends Error {
   }
 }
 
-/** The current transaction's start time and access mode: changes when the transaction does. */
+/**
+ * The current transaction's start time and access mode: changes when the transaction does. The
+ * start is an epoch value, so session formatting (TimeZone, DateStyle) set in `prepare` does not
+ * change it (re-review I-3, DL-1670).
+ */
 async function transactionMark(trx: Transaction<Database>): Promise<string | undefined> {
   const { rows } = await sql<{ mark: string }>`
-    SELECT now()::text || '/' || current_setting('transaction_read_only') AS mark`.execute(trx);
+    SELECT extract(epoch FROM now())::numeric::text || '/' ||
+           current_setting('transaction_read_only') AS mark`.execute(trx);
   return rows[0]?.mark;
 }
 

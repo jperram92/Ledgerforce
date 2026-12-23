@@ -196,4 +196,25 @@ describe('SS-PLAT-456 prepare is read-only [T-0461]', () => {
     expect(err).toMatchObject({ name: 'PrepareTransactionEndedError', retryable: false });
     expect({ handled, inbox: await inboxRows(eventId) }).toEqual({ handled: 0, inbox: [] });
   }, 60_000);
+
+  it('SS-PLAT-456 a prepare that only changes a session setting such as TimeZone still succeeds (re-review I-3)', async () => {
+    const eventId = await event();
+    const zoned: OutboxHandler = {
+      name: 'probe.prepare_timezone',
+      topics: [TOPIC],
+      async prepare(ctx) {
+        return ctx.read(async (trx) => {
+          await sql`SET LOCAL TimeZone = 'Pacific/Chatham'`.execute(trx);
+          return 'read';
+        });
+      },
+      async handle() {},
+    };
+    expect(
+      await deliver(h.app, new HandlerRegistry().register(zoned), {
+        tenantId: f.tenantId,
+        eventId,
+      }),
+    ).toEqual({ handled: ['probe.prepare_timezone'], skipped: [] });
+  }, 60_000);
 });

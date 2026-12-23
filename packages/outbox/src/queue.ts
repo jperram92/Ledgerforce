@@ -30,18 +30,21 @@ export const OUTBOX_QUEUE_OPTIONS = Object.freeze({
 } satisfies Omit<Queue, 'name'>);
 
 /**
- * The dead-letter queue's own retries (T-0461 security review L-1, DL-1659). Its consumer records the
- * Sync issue in a tenant transaction, so it needs a pooled connection; with pg-boss's defaults (2
- * retries, no delay) three 30 s acquire timeouts in a row (a busy worker pool, a short database
- * outage) marked the dead letter `failed` and the Sync issue was never recorded. 20 retries from
- * 30 s with backoff capped at 1 h span about 14 h. No dead letter of its own: a dead letter that
- * still fails stays `failed` in pg-boss (kept for the queue's retention).
+ * The dead-letter queue's own retries (T-0461 security review L-1, DL-1659; re-review L-1, DL-1669).
+ * Its consumer records the Sync issue in a tenant transaction, so it needs a pooled connection;
+ * with pg-boss's defaults (2 retries, no delay) three 30 s acquire timeouts in a row (a busy worker
+ * pool, a short database outage) marked the dead letter `failed` and the Sync issue was never
+ * recorded. A fixed 300 s delay, 288 retries: about 24 h of attempts, never more than 5 min apart.
+ * Not a backoff: when pg-boss 12.37.1 dead-letters a job it copies retry_limit, retry_backoff and
+ * retry_delay from this queue but not retry_delay_max, so a backoff would be uncapped on real dead
+ * letters. No dead letter of its own: a dead letter that still fails stays `failed` and pg-boss
+ * deletes it after the job's deletion_seconds (7 days by default), not the queue's retention; the
+ * failure rows in app.outbox_delivery_failure remain.
  */
 export const OUTBOX_DEAD_LETTER_QUEUE_OPTIONS = Object.freeze({
-  retryLimit: 20,
-  retryDelay: 30,
-  retryBackoff: true,
-  retryDelayMax: 60 * 60,
+  retryLimit: 288,
+  retryDelay: 300,
+  retryBackoff: false,
 } satisfies Omit<Queue, 'name'>);
 
 /**
