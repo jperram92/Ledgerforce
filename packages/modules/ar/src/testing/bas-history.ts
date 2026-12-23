@@ -163,3 +163,73 @@ export const confirm = (x: History, lodgementId: string, claimed: readonly strin
 export const find = (ws: readonly LodgedBasWarning[], code: string) =>
   ws.filter((w) => w.code === code);
 export const ids = (w: LodgedBasWarning | undefined) => (w?.decreases ?? []).map((m) => m.sourceId);
+
+/**
+ * A moment on `day` in the company's report time zone (Australia/Sydney in the fixture), `n`
+ * minutes after 09:00: histories played on their true days order every record by these.
+ */
+export const at = (day: string, n = 0): string =>
+  `${day} ${String(9 + Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}:00 Australia/Sydney`;
+
+/**
+ * Test database only (ADR-0140 A8, re-review 4 T2): move when rows were recorded to `when`, so a
+ * history plays on its true days. As the superuser with triggers off (the immutability triggers
+ * would refuse it), in one statement per table; never used outside tests.
+ */
+async function moveRecordedAt(x: History, statements: readonly [string, readonly unknown[]][]) {
+  const c = await x.f.admin.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query('SET LOCAL session_replication_role = replica');
+    for (const [text, values] of statements) await c.query(text, [...values]);
+    await c.query('COMMIT');
+  } catch (e) {
+    await c.query('ROLLBACK');
+    throw e;
+  } finally {
+    c.release();
+  }
+}
+
+/** An adjustment note issued on `issueDate` and recorded at `when`. */
+export async function issueAt(x: History, sourceId: string, issueDate: string, when: string) {
+  await issue(x, sourceId, issueDate);
+  await moveRecordedAt(x, [
+    [
+      'UPDATE app.adjustment_note SET created_at = $1::timestamptz WHERE company_id = $2::uuid AND source_id = $3::uuid',
+      [when, x.f.companyId, sourceId],
+    ],
+  ]);
+}
+
+/** A decrease (see `decrease`) whose journal entry was posted at `when`. */
+export async function decreaseAt(x: History, variationDate: string, when: string) {
+  const id = await decrease(x, variationDate);
+  await moveRecordedAt(x, [
+    [
+      `UPDATE app.journal_entry SET created_at = $1::timestamptz, posted_at = $1::timestamptz
+        WHERE company_id = $2::uuid
+          AND id = (SELECT entry_id FROM app.single_supply_variation WHERE id = $3::uuid)`,
+      [when, x.f.companyId, id],
+    ],
+  ]);
+  return id;
+}
+
+/** A lodgement (lodged on `lodgedOn`) recorded with its snapshot at `when`. */
+export async function lodgeAt(x: History, p: Period, lodgedOn: string, when: string) {
+  const r = await lodge(x, p, lodgedOn);
+  if (!r.lodgement.replayed) {
+    await moveRecordedAt(x, [
+      [
+        'UPDATE app.bas_lodgement SET created_at = $1::timestamptz WHERE company_id = $2::uuid AND id = $3::uuid',
+        [when, x.f.companyId, r.lodgement.lodgementId],
+      ],
+      [
+        'UPDATE app.bas_lodgement_snapshot SET created_at = $1::timestamptz WHERE company_id = $2::uuid AND lodgement_id = $3::uuid',
+        [when, x.f.companyId, r.lodgement.lodgementId],
+      ],
+    ]);
+  }
+  return r;
+}

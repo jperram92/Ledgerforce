@@ -1,0 +1,46 @@
+=== mutation T1-removed
+<     warn(w.code, w.other, w.decreases, w.message);
+>     void w;
+exit 1
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+Error: Property failed after 5 tests
+Counterexample: [[[["2026-07-01","monthly"],["2026-10-01","quarterly"]],[{"k":"wait","days":20},{"k":"decrease","m":1},{"k":"wait","days":3},{"k":"prepare","p":1},{"k":"wait","days":34},{"k":"lodge","p":1},{"k":"wait","days":22},{"k":"record","p":1},{"k":"note","i":0},{"k":"wait","days":27},{"k":"note","i":0},{"k":"wait","days":23},{"k":"prepare","p":2},{"k":"prepare","p":3},{"k":"wait","days":23},{"k":"lodge","p":3},{"k":"wait","days":6},{"k":"lodge","p":0},{"k":"lodge","p":2},{"k":"wait","days":7},{"k":"record","p":0},{"k":"batch"}]]]
+      Tests  1 failed | 6 skipped (7)
+"(R) 2026-10-01..2026-10-31 is stored with a claim of the 2026-08-20 decrease that differs from the BAS as lodged, silently on its page [settings monthly from 2026-07-01, quarterly from 2026-10-01; decrease 2026-08-20 posted 2026-08-20; prepare 2026-08-01..2026-08-31 on 2026-09-01; lodge 2026-08-01..2026-08-31 on 2026-10-05; record 2026-08-01..2026-08-31 (lodged 2026-10-05) on 2026-10-27; note for 2026-08-20 on 2026-10-27; prepare 2026-09-01..2026-09-30 on 2026-12-16; prepare 2026-10-01..2026-10-31 on 2026-12-16; lodge 2026-10-01..2026-10-31 on 2026-12-16; lodge 2026-07-01..2026-07-31 on 2026-12-22; lodge 2026-09-01..2026-09-30 on 2026-12-22; record 2026-07-01..2026-07-31 (lodged 2026-12-22) on 2026-12-22; batch on 2026-12-22; record 2026-09-01..2026-09-30 (lodged 2026-12-22) on 2026-12-22; record 2026-10-01..2026-10-31 (lodged 2026-12-16) on 2026-12-22 (differs)]
+=== mutation S1-wrong-dates
+<     const later = laterGapPeriods(settings, to, q.asAt, lodgements);
+>     const later = laterGapPeriods(settings, to, q.asAt, lodgements).map(() => ({ from: '2020-01-01', to: '2020-01-31' }));
+exit 1
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+Error: Property failed after 5 tests
+Counterexample: [[[["2026-07-01","monthly"],["2026-10-01","quarterly"]],[{"k":"wait","days":20},{"k":"decrease","m":1},{"k":"wait","days":3},{"k":"prepare","p":1},{"k":"wait","days":34},{"k":"lodge","p":1},{"k":"wait","days":22},{"k":"record","p":1},{"k":"note","i":0},{"k":"wait","days":27},{"k":"note","i":0},{"k":"wait","days":23},{"k":"prepare","p":2},{"k":"prepare","p":3},{"k":"wait","days":23},{"k":"lodge","p":3},{"k":"wait","days":6},{"k":"lodge","p":0},{"k":"lodge","p":2},{"k":"wait","days":7},{"k":"record","p":0},{"k":"batch"}]]]
+      Tests  1 failed | 6 skipped (7)
+"(A) 2026-09-01..2026-09-30 claims the 2026-08-20 decrease already claimed by 2026-10-01..2026-10-31, with no warning naming it [settings monthly from 2026-07-01, quarterly from 2026-10-01; decrease 2026-08-20 posted 2026-08-20; prepare 2026-08-01..2026-08-31 on 2026-09-01; lodge 2026-08-01..2026-08-31 on 2026-10-05; record 2026-08-01..2026-08-31 (lodged 2026-10-05) on 2026-10-27; note for 2026-08-20 on 2026-10-27; prepare 2026-09-01..2026-09-30 on 2026-12-16; prepare 2026-10-01..2026-10-31 on 2026-12-16; lodge 2026-10-01..2026-10-31 on 2026-12-16; lodge 2026-07-01..2026-07-31 on 2026-12-22; lodge 2026-09-01..2026-09-30 on 2026-12-22]
+=== mutation C1-removed
+<     const ps = carryGapPeriods(settings, m.sourceTo, from, lodgements);
+>     const ps: BasPeriod[] = [];
+exit 1
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+Error: Property failed after 20 tests
+Counterexample: [[[["2026-07-01","quarterly"],["2026-11-01","monthly"]],[{"k":"decrease","m":0},{"k":"decrease","m":0},{"k":"wait","days":7},{"k":"lodge","p":0},{"k":"record","p":0},{"k":"wait","days":3},{"k":"note","i":0},{"k":"wait","days":7},{"k":"lodge","p":6},{"k":"wait","days":8},{"k":"lodge","p":3},{"k":"wait","days":3},{"k":"batch"},{"k":"lodge","p":2}]]]
+      Tests  1 failed | 6 skipped (7)
+"(A) 2026-10-01..2026-10-31 claims the 2026-07-20 decrease already claimed by 2026-08-01..2026-09-30, with no warning naming it [settings quarterly from 2026-07-01, monthly from 2026-11-01; decrease 2026-07-20 posted 2026-07-20; decrease 2026-07-20 posted 2026-07-20; lodge 2026-07-01..2026-07-31 on 2026-08-01; record 2026-07-01..2026-07-31 (lodged 2026-08-01) on 2026-08-01; note for 2026-07-20 on 2026-08-04; lodge 2026-08-01..2026-09-30 on 2026-10-01; lodge 2026-10-01..2026-10-31 on 2026-11-01]
+=== mutation R1-whole-periods
+<     const ps = carryGapPeriods(settings, m.sourceTo, from, lodgements);
+>     const ps = carryGapPeriods(settings, m.sourceTo, from, lodgements).filter((r) => { const np = nominalPeriodOf(settings, r.from); return np.from === r.from && np.to === r.to; });
+exit 1
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+Error: Property failed after 20 tests
+Counterexample: [[[["2026-07-01","quarterly"],["2026-11-01","monthly"]],[{"k":"decrease","m":0},{"k":"decrease","m":0},{"k":"wait","days":7},{"k":"lodge","p":0},{"k":"record","p":0},{"k":"wait","days":3},{"k":"note","i":0},{"k":"wait","days":7},{"k":"lodge","p":6},{"k":"wait","days":8},{"k":"lodge","p":3},{"k":"wait","days":3},{"k":"batch"},{"k":"lodge","p":2}]]]
+      Tests  1 failed | 6 skipped (7)
+"(A) 2026-10-01..2026-10-31 claims the 2026-07-20 decrease already claimed by 2026-08-01..2026-09-30, with no warning naming it [settings quarterly from 2026-07-01, monthly from 2026-11-01; decrease 2026-07-20 posted 2026-07-20; decrease 2026-07-20 posted 2026-07-20; lodge 2026-07-01..2026-07-31 on 2026-08-01; record 2026-07-01..2026-07-31 (lodged 2026-08-01) on 2026-08-01; note for 2026-07-20 on 2026-08-04; lodge 2026-08-01..2026-09-30 on 2026-10-01; lodge 2026-10-01..2026-10-31 on 2026-11-01]
+=== mutation S1-removed
+<   if (q.carriedIn.length > 0) {
+>   if (q.carriedIn.length < 0) {
+exit 1
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+Error: Property failed after 5 tests
+Counterexample: [[[["2026-07-01","monthly"],["2026-10-01","quarterly"]],[{"k":"wait","days":20},{"k":"decrease","m":1},{"k":"wait","days":3},{"k":"prepare","p":1},{"k":"wait","days":34},{"k":"lodge","p":1},{"k":"wait","days":22},{"k":"record","p":1},{"k":"note","i":0},{"k":"wait","days":27},{"k":"note","i":0},{"k":"wait","days":23},{"k":"prepare","p":2},{"k":"prepare","p":3},{"k":"wait","days":23},{"k":"lodge","p":3},{"k":"wait","days":6},{"k":"lodge","p":0},{"k":"lodge","p":2},{"k":"wait","days":7},{"k":"record","p":0},{"k":"batch"}]]]
+      Tests  1 failed | 6 skipped (7)
+"(A) 2026-09-01..2026-09-30 claims the 2026-08-20 decrease already claimed by 2026-10-01..2026-10-31, with no warning naming it [settings monthly from 2026-07-01, quarterly from 2026-10-01; decrease 2026-08-20 posted 2026-08-20; prepare 2026-08-01..2026-08-31 on 2026-09-01; lodge 2026-08-01..2026-08-31 on 2026-10-05; record 2026-08-01..2026-08-31 (lodged 2026-10-05) on 2026-10-27; note for 2026-08-20 on 2026-10-27; prepare 2026-09-01..2026-09-30 on 2026-12-16; prepare 2026-10-01..2026-10-31 on 2026-12-16; lodge 2026-10-01..2026-10-31 on 2026-12-16; lodge 2026-07-01..2026-07-31 on 2026-12-22; lodge 2026-09-01..2026-09-30 on 2026-12-22]
+restored

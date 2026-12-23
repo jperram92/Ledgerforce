@@ -467,3 +467,69 @@ properties. Removing the C1, R1 or S1 fix makes the property fail
 | S1, S2, s1+s4, s2 | `packages/modules/ar/src/bas-lodged-rereview3.db.test.ts` (SS-PLAT-480, 481) | `pnpm test:db` |
 | Model-based property (A), (B), (C); C1, R1, S1, M1 as fixed histories | `packages/modules/ar/src/bas-history.model.prop.db.test.ts` (SS-PLAT-482) | `pnpm test:db` |
 | Screen at 1440 and 390, axe clean | `tests/e2e/web/bas-lodged-review.spec.ts` (SS-PLAT-480, 481) | Playwright |
+
+## Amendment A8 (2026-12-23, T-0457 re-review 4): stored claims that rest on later records
+
+A7 is not edited. A8 supersedes A7 "What the records cannot show", point 2, and adds R17.
+Accounting re-review 4: `.agent/evidence/T-0457/accounting-review-4.md`. DL-1678..DL-1680.
+
+**A7 point 2 superseded.** A7 said a record whose figures differ from what was lodged cannot be
+seen from the records. That is false when the lodgement is recorded after its lodgement day: the
+records then show which claims could not have been made on the lodgement day (re-review 4 T1).
+Point 2 now reads: *a record made on the lodgement day can include something recorded that day
+after the BAS was lodged; LedgerForce cannot tell the order within a day* (with A7 point 3, the
+same-day case). Everything else in A7 stands.
+
+**R17 (T1, STORED_CLAIM_AFTER_LODGEMENT_DAY).** A lodgement recorded on a later day than its
+lodgement day stores what LedgerForce prepared when it was recorded. For each such lodgement with
+a snapshot stored at lodgement (a preparer's confirmation states what was lodged and is not
+replayed), LedgerForce replays its lodgement day: it prepares the period as not lodged, knowing
+only the lodgement records, snapshots and adjustment notes recorded, and the journal entries
+posted, before the end of the lodgement day (report time zone). Where the stored claims differ
+from the replay, it warns:
+- a decrease stored as claimed that the replay does not claim (the reviewer's example: July and
+  August recorded in one batch on 23 December; August is stored as claiming the July decrease,
+  but July was recorded only after August was lodged): if the BAS as lodged did not claim it, it
+  has never been claimed (GST overpaid, a credit error);
+- a decrease stored as left out that the replay claims (an earlier BAS recorded in the same batch
+  took the carry): if the BAS as lodged claimed it, a later claim is a debit error.
+
+The warning names the decrease, the BAS, its lodgement and recording days, and the later records
+it rests on (lodgements recorded or confirmed after the lodgement day; the decrease's posting if
+after it). It appears on the BAS's own page; on the next BAS not yet lodged (no BAS with a
+snapshot lodged after that record lies in between, as r3 limits its warning); and on any BAS not
+yet lodged that carries the decrease. Postings and notes:
+- A note recorded after the lodgement day was already never held at that lodgement (A5 R8, A6
+  R10 point 2), so a stored claim cannot rest on one.
+- A decrease's note follows its posting, so a decrease posted after the lodgement day cannot be
+  stored as claimed by that lodgement either; the replay checks postings anyway.
+- Labels posted after the lodgement day and before recording are in the stored labels: that
+  difference is T-0465's (changes after lodgement), a release condition.
+T-0464 is still needed to correct the record.
+
+**R16 (additions, t1, t2).** LATER_PERIOD_NOT_RECORDED on a BAS already lodged says to record the
+later lodgement and check both BASs as lodged, not "before you lodge" or "leave it out". Days in a
+quarterly or annual period of the setting that has not ended are said to matter only if a BAS was
+lodged for some of them on their own (for example a monthly BAS).
+
+**Screen (release conditions added by re-review 4, done here).** The BAS page says LedgerForce
+knows only the lodgements recorded in it. The recording form says what to do when the lodged
+figures differ, until T-0464 is done: record the lodgement anyway on the day it was lodged, keep
+the BAS as lodged, correct the difference with the ATO, and expect later BASs to assume the
+stored figures.
+
+**Model test on true days (SS-PLAT-484).** The model test now plays histories on their true days:
+postings, notes and records are moved to the simulated moment (test database only), lodgements
+are recorded with their true lodgement day, and batches of late records are generated. Assertions
+are strict: the warning must list the decrease and name a BAS that claimed it (A), or its own days
+or the BAS stored as claiming it (B), and must not say "Nothing to correct"; a record that differs
+visibly warns on its own page (R). Only two kinds of history are excluded: a preparation over days
+of a lodgement never recorded (A7 case 1) and a record that differs for a same-day reason (point 2
+above). Removing R17 or making S1 name wrong dates fails it, as do the C1, R1 and S1 removals
+(`.agent/evidence/T-0457/mutation-check-4.txt`).
+
+| Check | Where | Gate |
+|---|---|---|
+| T1 batch, reverse, controls; t1, t2 | `packages/modules/ar/src/bas-lodged-rereview4.db.test.ts` (SS-PLAT-483, 485) | `pnpm test:db` |
+| Model on true days; T1 as a fixed history | `packages/modules/ar/src/bas-history.model.prop.db.test.ts` (SS-PLAT-482, 484) | `pnpm test:db` |
+| Screen at 1440 and 390, axe clean | `tests/e2e/web/bas-lodged-review.spec.ts` (SS-PLAT-483, 485) | Playwright |

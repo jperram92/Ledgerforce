@@ -1,37 +1,43 @@
 /**
- * SS-PLAT-482 — model-based property test of the BAS lodgement warnings (T-0457 accounting
- * re-review 3, item 4; ADR-0140 A7, DL-1676). Against a real PostgreSQL as lf_app.
+ * SS-PLAT-482, SS-PLAT-484 — model-based property test of the BAS lodgement warnings (T-0457
+ * accounting re-reviews 3 and 4; ADR-0140 A7 and A8, DL-1676, DL-1679). Against a real PostgreSQL
+ * as lf_app.
  *
- * Hand-written examples missed three silent double claims (C1, R1, S1), so this searches for the
- * class. fast-check generates short histories of one company: decreases, adjustment notes, BAS
- * periods lodged with the ATO or not, recorded in LedgerForce or not, in any order, preparations,
- * and BAS frequency settings that change during the year (monthly, quarterly, annual; applied as
- * the company's settings history, since a setting takes effect from a month start). The truth —
- * which periods were lodged and what each claimed — is kept apart from what LedgerForce is told.
- * A lodged BAS claims what LedgerForce prepared when it was lodged (the preparer lodges the
- * prepared figures). A simulated clock moves forward: a period is prepared or lodged no earlier
- * than the day after it ends, and never before anything already lodged has ended.
+ * fast-check generates short histories of one company: decreases, adjustment notes, BAS periods
+ * lodged with the ATO or not, recorded in LedgerForce or not (one at a time or in a batch), in any
+ * order, preparations, waits, and BAS frequency settings that change during the year. Histories
+ * play on their true days (re-review 4 T2): a simulated clock moves forward; each posting, note
+ * and lodgement record is moved to the moment it happened (test database only), and a lodgement
+ * is recorded with its true lodgement day, which can be long before the day it is recorded.
  *
- * Properties, on every preparation of a period not yet lodged:
- * - (A) when the prepared BAS claims a decrease that a lodged BAS already claimed, at least one
- *   warning on it is about that decrease;
- * - (B) when it leaves out a decrease that no lodged BAS claimed and that belongs here (its note is
- *   issued, and it is dated in this period or its own period was lodged without it), at least one
- *   warning on it is about that decrease;
- * - (C) a history where every period is prepared on time, lodged, and recorded at once, in order,
+ * The truth — which periods were lodged, on which day, and what each claimed — is kept apart from
+ * what LedgerForce is told. A lodged BAS claims what LedgerForce prepared on the day it was lodged
+ * (the preparer lodges the prepared figures).
+ *
+ * Properties:
+ * - (A) a preparation of a period not yet lodged that claims a decrease a lodged BAS already
+ *   claimed has a warning that lists the decrease, names a lodged BAS that claimed it (or its
+ *   days), and does not say "Nothing to correct";
+ * - (B) one that leaves out a decrease no lodged BAS claimed and that belongs here (its note is
+ *   issued, and it is dated in this period or its own period was lodged without it) lists it as
+ *   missing a note, or has a warning that lists it, names its own days or the BAS LedgerForce
+ *   stores as claiming it, and does not say "Nothing to correct";
+ * - (R) a BAS recorded with claims that differ from what was lodged, when the records show it
+ *   (re-review 4 T1, A8), warns on its own page about each such decrease;
+ * - (C) a history where every period is prepared on time, lodged and recorded at once, in order,
  *   gives no lodged-BAS warning at all.
  *
- * What the records cannot show, and so is not asserted (ADR-0140 A7 states it):
- * - a period prepared over days of a BAS that was lodged but never recorded (LedgerForce has no
- *   trace of that lodgement; the step is counted as `unknowable`);
- * - after a BAS is recorded with figures that differ from what was lodged (a note issued, or an
- *   earlier period recorded, between lodging and recording: T-0464, review 3 S3), the rest of the
- *   history is counted as `diverged` and not asserted.
+ * A decrease already warned about on a BAS that was then lodged (after the record that made it
+ * differ) is not asserted on later BASs: the A8 warning is shown on the next BAS only, as r3's.
  *
- * The decision logic is SQL inside the preparation, so the property runs against the database; it
- * cannot be run against a separate pure function without rewriting the preparation. The pure
- * day-coverage rules have their own properties in bas-coverage.test.ts. The runs are seeded; a
- * mutation check (removing the C1, R1 or S1 fix) is recorded in the evidence of T-0457.
+ * What the records cannot show, and so is not asserted (ADR-0140 A7 cases 1 and 3, A8):
+ * - a preparation over days of a BAS that was lodged but never recorded (`hiddenOverlap` steps);
+ * - a record that differs from the lodged BAS because something was recorded on the lodgement day
+ *   after the BAS was lodged (`sameDay` histories: not asserted from that record on).
+ *
+ * The decision logic is SQL inside the preparation, so the property runs against the database.
+ * The pure day-coverage rules have their own properties in bas-coverage.test.ts. The runs are
+ * seeded; mutation checks are recorded in the evidence of T-0457.
  */
 import { appendFileSync } from 'node:fs';
 import fc from 'fast-check';
@@ -39,10 +45,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addDays } from './bas-coverage.ts';
 import type { SingleSupplyBasPreparation } from './single-supply-bas.ts';
 import {
+  at,
   closeHistories,
-  decrease,
-  issue,
-  lodge,
+  decreaseAt,
+  issueAt,
+  lodgeAt,
   newHistoryBase,
   prepare,
   startHistory,
@@ -93,7 +100,9 @@ type Step =
   | { k: 'note'; i: number }
   | { k: 'prepare'; p: number }
   | { k: 'lodge'; p: number }
-  | { k: 'record'; p: number };
+  | { k: 'record'; p: number }
+  | { k: 'batch' }
+  | { k: 'wait'; days: number };
 
 interface Dec {
   id: string;
@@ -101,13 +110,27 @@ interface Dec {
   noted: boolean;
 }
 
+interface Truth {
+  claims: Set<string>;
+  /** The lodgement day. */
+  day: string;
+  recorded: boolean;
+  /** Something was recorded on its lodgement day after it was lodged, before its record. */
+  sameDayAfter: boolean;
+}
+
 interface Outcome {
   checked: number;
-  /** Preparations that claimed a decrease already claimed (A) or left out one that belongs (B). */
   doubleClaims: number;
   missedClaims: number;
-  unknowable: number;
-  diverged: boolean;
+  /** Steps over days of a lodgement never recorded (A7 case 1). */
+  hiddenOverlap: number;
+  /** A record differed from the lodged BAS for a same-day reason (A7 case 3, A8). */
+  sameDay: boolean;
+  /** Records that differed from the lodged BAS where the records show it (A8): asserted. */
+  visibleDiffs: number;
+  /** Assertions not made: the decrease was warned on a BAS lodged after the differing record. */
+  acknowledged: number;
   violations: string[];
 }
 
@@ -120,6 +143,7 @@ const tenant = () =>
 const overlaps = (a: Period, c: Period) => a[0] <= c[1] && c[0] <= a[1];
 const within = (day: string, p: Period) => p[0] <= day && day <= p[1];
 const later = (a: string, c: string) => (a > c ? a : c);
+const name = (p: Period) => `${p[0]}..${p[1]}`;
 
 /** What a preparation claims: its own decreases with the note held, and those carried in. */
 function claimsOf(prep: SingleSupplyBasPreparation, p: Period, decs: readonly Dec[]): Set<string> {
@@ -129,13 +153,36 @@ function claimsOf(prep: SingleSupplyBasPreparation, p: Period, decs: readonly De
   return out;
 }
 
-const aboutIt = (prep: SingleSupplyBasPreparation, d: Dec) =>
+type Warning = SingleSupplyBasPreparation['lodgedBasWarnings'][number];
+const rangesOf = (w: Warning): Period[] => [
+  ...w.periods.map((r): Period => [r.from, r.to]),
+  ...(w.from !== null && w.to !== null ? [[w.from, w.to] as Period] : []),
+];
+const lists = (w: Warning, d: Dec) =>
+  w.decreases.some((m) => m.sourceId === d.id) && !/Nothing to correct/.test(w.message);
+const overlapOn = (w: Warning, d: Dec) =>
+  w.code === 'PERIOD_OVERLAPS_LODGEMENT' &&
+  w.periods.some((r) => r.from <= d.date && d.date <= r.to);
+
+/** (A): lists the decrease and names a BAS that claimed it, or its days (re-review 4 t3). */
+const strictA = (prep: SingleSupplyBasPreparation, d: Dec, claimers: readonly Period[]) =>
   prep.lodgedBasWarnings.some(
     (w) =>
-      w.decreases.some((m) => m.sourceId === d.id) ||
-      (w.code === 'PERIOD_OVERLAPS_LODGEMENT' &&
-        w.periods.some((r) => r.from <= d.date && d.date <= r.to)),
-  ) || prep.missingAdjustmentNotes.some((m) => m.sourceId === d.id);
+      (lists(w, d) && rangesOf(w).some((r) => claimers.some((c) => overlaps(r, c)))) ||
+      overlapOn(w, d),
+  );
+
+/** (B): missing a note, or listed with its own days or the BAS stored as claiming it named. */
+const strictB = (prep: SingleSupplyBasPreparation, d: Dec, storedBy: Period | null) =>
+  prep.missingAdjustmentNotes.some((m) => m.sourceId === d.id) ||
+  prep.lodgedBasWarnings.some(
+    (w) =>
+      (lists(w, d) &&
+        rangesOf(w).some(
+          (r) => within(d.date, r) || (storedBy !== null && overlaps(r, storedBy)),
+        )) ||
+      overlapOn(w, d),
+  );
 
 async function runHistory(settings: Settings, steps: readonly Step[], inOrder: boolean) {
   const x: History = await startHistory(b, tenant(), settings);
@@ -143,86 +190,178 @@ async function runHistory(settings: Settings, steps: readonly Step[], inOrder: b
     checked: 0,
     doubleClaims: 0,
     missedClaims: 0,
-    unknowable: 0,
-    diverged: false,
+    hiddenOverlap: 0,
+    sameDay: false,
+    visibleDiffs: 0,
+    acknowledged: 0,
     violations: [],
   };
   const decs: Dec[] = [];
-  const truth = new Map<number, { claims: Set<string>; recorded: boolean }>();
-  let clock = '2026-07-01';
+  const truth = new Map<number, Truth>();
+  /** The BAS LedgerForce stores as claiming each decrease. */
+  const storedBy = new Map<string, number>();
+  /** Decreases recorded with a claim that differs from what was lodged, by event number. */
+  const staleSince = new Map<string, number>();
+  const acknowledged = new Set<string>();
+  let day = '2026-07-01';
+  let minute = 0;
+  let event = 0;
   const log: string[] = [`settings ${settings.map(([f, q]) => `${q} from ${f}`).join(', ')}`];
+  const tick = (d: string) => {
+    if (d > day) {
+      day = d;
+      minute = 0;
+    }
+  };
+  const moment = () => at(day, ++minute);
+  const sameDay = () => {
+    for (const t of truth.values()) if (!t.recorded && t.day === day) t.sameDayAfter = true;
+  };
+  const fail = (text: string) => o.violations.push(`${text} [${log.join('; ')}]`);
+
+  const recordOne = async (i: number) => {
+    const t = truth.get(i);
+    const p = PERIODS[i];
+    if (!t || t.recorded || !p) return;
+    t.recorded = true;
+    sameDay();
+    const r = await lodgeAt(x, p, t.day, moment());
+    event++;
+    const stored = new Set(
+      (r.snapshot?.decreases ?? [])
+        .filter((m) => m.treatment !== 'excluded')
+        .map((m) => m.sourceId),
+    );
+    for (const id of stored) storedBy.set(id, i);
+    const differs = [...new Set([...stored, ...t.claims])].filter(
+      (id) => stored.has(id) !== t.claims.has(id),
+    );
+    log.push(
+      `record ${name(p)} (lodged ${t.day}) on ${day}${differs.length > 0 ? ' (differs)' : ''}`,
+    );
+    if (differs.length === 0 || o.sameDay) return;
+    if (t.sameDayAfter) {
+      o.sameDay = true;
+      return;
+    }
+    o.visibleDiffs++;
+    const page = await prepare(x, p);
+    for (const id of differs) {
+      staleSince.set(id, event);
+      const d = decs.find((e) => e.id === id);
+      if (
+        d &&
+        !page.lodgedBasWarnings.some((w) => lists(w, d) && rangesOf(w).some((q) => overlaps(q, p)))
+      ) {
+        fail(
+          `(R) ${name(p)} is stored with a claim of the ${d.date} decrease that differs from the BAS as lodged, silently on its page`,
+        );
+      }
+    }
+  };
+
   try {
     for (const s of steps) {
-      if (s.k === 'decrease') {
+      if (s.k === 'wait') {
+        const d = addDays(day, s.days);
+        if (d <= today) tick(d);
+      } else if (s.k === 'decrease') {
         if (decs.length >= 2) continue;
         const date = `${(MONTHS[s.m] ?? JUL)[0].slice(0, 7)}-20`;
-        decs.push({ id: await decrease(x, date), date, noted: false });
-        log.push(`decrease ${date}`);
+        tick(date);
+        sameDay();
+        decs.push({ id: await decreaseAt(x, date, moment()), date, noted: false });
+        event++;
+        log.push(`decrease ${date} posted ${day}`);
       } else if (s.k === 'note') {
         const d = decs[s.i];
         if (!d || d.noted) continue;
-        await issue(x, d.id, d.date);
+        sameDay();
+        await issueAt(x, d.id, day, moment());
+        event++;
         d.noted = true;
-        log.push(`note for ${d.date}`);
+        log.push(`note for ${d.date} on ${day}`);
       } else if (s.k === 'record') {
-        const t = truth.get(s.p);
-        const p = PERIODS[s.p];
-        if (!t || t.recorded || !p) continue;
-        const r = await lodge(x, p, today);
-        t.recorded = true;
-        const stored = new Set(
-          (r.snapshot?.decreases ?? [])
-            .filter((m) => m.treatment !== 'excluded')
-            .map((m) => m.sourceId),
-        );
-        if (stored.size !== t.claims.size || [...stored].some((id) => !t.claims.has(id))) {
-          o.diverged = true;
-        }
-        log.push(`record ${p.join('..')}${o.diverged ? ' (diverged)' : ''}`);
+        await recordOne(s.p);
+      } else if (s.k === 'batch') {
+        const open = [...truth.entries()]
+          .filter(([, t]) => !t.recorded)
+          .sort(([i], [j]) => ((PERIODS[i] ?? JUL)[0] < (PERIODS[j] ?? JUL)[0] ? -1 : 1));
+        if (open.length > 0) log.push(`batch on ${day}`);
+        for (const [i] of open) await recordOne(i);
       } else {
         const p = PERIODS[s.p];
         if (!p || truth.has(s.p)) continue;
         const lodged = [...truth.entries()];
         if (s.k === 'lodge' && lodged.some(([i]) => overlaps(PERIODS[i] ?? p, p))) continue;
-        const asAt = later(clock, addDays(p[1], 1));
-        clock = asAt;
+        const asAt = later(day, addDays(p[1], 1));
+        if (asAt > today) continue;
+        tick(asAt);
         const prep = await prepare(x, p, asAt);
-        log.push(`${s.k} ${p.join('..')} on ${asAt}`);
+        log.push(`${s.k} ${name(p)} on ${asAt}`);
         if (inOrder) {
           o.checked++;
           if (prep.lodgedBasWarnings.length > 0) {
-            o.violations.push(
-              `in-order history warned on ${p.join('..')}: ${prep.lodgedBasWarnings.map((w) => w.code).join(', ')} [${log.join('; ')}]`,
+            fail(
+              `in-order history warned on ${name(p)}: ${prep.lodgedBasWarnings.map((w) => w.code).join(', ')}`,
             );
           }
-        } else if (!o.diverged) {
-          const hidden = lodged.some(([i, t]) => !t.recorded && overlaps(PERIODS[i] ?? p, p));
-          if (hidden) o.unknowable++;
+        } else if (!o.sameDay) {
+          if (lodged.some(([i, t]) => !t.recorded && overlaps(PERIODS[i] ?? p, p)))
+            o.hiddenOverlap++;
           else {
             o.checked++;
             const here = claimsOf(prep, p, decs);
             for (const d of decs) {
-              const claimedBy = lodged.find(([, t]) => t.claims.has(d.id));
+              const claimers = lodged
+                .filter(([, t]) => t.claims.has(d.id))
+                .map(([i]) => PERIODS[i] ?? p);
               const own = lodged.find(([i]) => within(d.date, PERIODS[i] ?? p));
               const belongs =
                 d.noted &&
                 (within(d.date, p) || (own !== undefined && (PERIODS[own[0]] ?? p)[1] < p[0]));
-              if (here.has(d.id) && claimedBy) o.doubleClaims++;
-              if (!here.has(d.id) && !claimedBy && belongs) o.missedClaims++;
-              if (here.has(d.id) && claimedBy && !aboutIt(prep, d)) {
-                o.violations.push(
-                  `(A) ${p.join('..')} claims the ${d.date} decrease already claimed by ${(PERIODS[claimedBy[0]] ?? p).join('..')}, silently [${log.join('; ')}]`,
-                );
+              const doubled = here.has(d.id) && claimers.length > 0;
+              const missed = !here.has(d.id) && claimers.length === 0 && belongs;
+              if (!doubled && !missed) continue;
+              if (acknowledged.has(d.id)) {
+                o.acknowledged++;
+                continue;
               }
-              if (!here.has(d.id) && !claimedBy && belongs && !aboutIt(prep, d)) {
-                o.violations.push(
-                  `(B) ${p.join('..')} leaves out the ${d.date} decrease that was never claimed, silently [${log.join('; ')}]`,
-                );
+              if (doubled) {
+                o.doubleClaims++;
+                if (!strictA(prep, d, claimers)) {
+                  fail(
+                    `(A) ${name(p)} claims the ${d.date} decrease already claimed by ${claimers.map(name).join(', ')}, with no warning naming it`,
+                  );
+                }
+              }
+              if (missed) {
+                o.missedClaims++;
+                const by = storedBy.get(d.id);
+                if (!strictB(prep, d, by === undefined ? null : (PERIODS[by] ?? null))) {
+                  fail(
+                    `(B) ${name(p)} leaves out the ${d.date} decrease that was never claimed, with no warning naming it`,
+                  );
+                }
               }
             }
           }
         }
-        if (s.k === 'lodge') truth.set(s.p, { claims: claimsOf(prep, p, decs), recorded: false });
+        if (s.k === 'lodge') {
+          truth.set(s.p, {
+            claims: claimsOf(prep, p, decs),
+            day: asAt,
+            recorded: false,
+            sameDayAfter: false,
+          });
+          event++;
+          // A BAS lodged while warning about a decrease that a record made differ: the preparer
+          // was told; later BASs need not repeat it (A8, next BAS only).
+          for (const d of decs) {
+            if (staleSince.has(d.id) && prep.lodgedBasWarnings.some((w) => lists(w, d)))
+              acknowledged.add(d.id);
+          }
+        }
       }
     }
   } finally {
@@ -253,6 +392,11 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   { weight: 3, arbitrary: periodIndex.map((p): Step => ({ k: 'prepare', p })) },
   { weight: 4, arbitrary: periodIndex.map((p): Step => ({ k: 'lodge', p })) },
   { weight: 4, arbitrary: periodIndex.map((p): Step => ({ k: 'record', p })) },
+  { weight: 1, arbitrary: fc.constant<Step>({ k: 'batch' }) },
+  {
+    weight: 3,
+    arbitrary: fc.integer({ min: 1, max: 40 }).map((days): Step => ({ k: 'wait', days })),
+  },
 );
 const settings = fc.constantFrom(...SETTINGS);
 /** Free histories: any step in any order (finds what the shaped histories do not imagine). */
@@ -346,6 +490,7 @@ const carryHistory = fc
       { k: 'decrease', m: 0 },
       { k: 'lodge', p: 0 },
       { k: 'record', p: 0 },
+      { k: 'wait', days: 3 },
       { k: 'note', i: 0 },
     ];
     // Sometimes the note comes after the first other lodgement instead.
@@ -354,13 +499,78 @@ const carryHistory = fc
       ss,
       noteFirst
         ? [...head, ...body]
-        : [...head.slice(0, 3), ...body.slice(0, 1), head[3] as Step, ...body.slice(1)],
+        : [...head.slice(0, 3), ...body.slice(0, 1), ...head.slice(3), ...body.slice(1)],
     ] as const;
   });
 
+/**
+ * Re-review 4 T2: true days. Waits of a day to six weeks between steps (none for some steps, so
+ * records also fall on the lodgement day), and some records turned into a batch of every
+ * lodgement not yet recorded.
+ */
+const onTrueDays = (h: fc.Arbitrary<readonly [Settings, readonly Step[]]>) =>
+  fc
+    .tuple(
+      h,
+      fc.array(fc.integer({ min: 0, max: 45 }), { minLength: 40, maxLength: 40 }),
+      fc.array(fc.integer({ min: 0, max: 3 }), { minLength: 40, maxLength: 40 }),
+    )
+    .map(([[ss, steps], waits, kinds]) => {
+      const out: Step[] = [];
+      steps.forEach((e, i) => {
+        const w = waits[i % 40] ?? 0;
+        if (w > 10) out.push({ k: 'wait', days: w - 10 });
+        out.push(e.k === 'record' && (kinds[i % 40] ?? 1) === 0 ? { k: 'batch' } : e);
+      });
+      return [ss, out] as const;
+    });
+
+/**
+ * Catch-up histories (re-review 4 T1): decreases, consecutive periods lodged with the ATO on time,
+ * notes in between, a few recorded at once, then the rest recorded weeks later in one batch, then
+ * the next periods prepared or lodged (and sometimes another batch).
+ */
+const catchUpHistory = fc
+  .tuple(
+    settings,
+    fc.array(fc.integer({ min: 0, max: 2 }), { minLength: 1, maxLength: 2 }),
+    fc.constantFrom<number[]>([0, 1, 2], [0, 1, 2, 3], [0, 1], [5, 3], [0, 6, 3], [0, 1, 2, 7]),
+    fc.integer({ min: 2, max: 4 }),
+    fc.array(
+      fc.tuple(
+        fc.integer({ min: 0, max: 9 }),
+        fc.integer({ min: 0, max: 3 }),
+        fc.integer({ min: 0, max: 2 }),
+      ),
+      {
+        minLength: 4,
+        maxLength: 4,
+      },
+    ),
+    fc.integer({ min: 1, max: 60 }),
+    fc.array(fc.tuple(fc.boolean(), periodIndex), { minLength: 1, maxLength: 3 }),
+  )
+  .map(([ss, months, order, n, per, gap, after]) => {
+    const steps: Step[] = months.map((m): Step => ({ k: 'decrease', m }));
+    order.slice(0, n).forEach((pi, k) => {
+      const [wait, rec, note] = per[k] ?? [0, 1, 0];
+      if (wait > 0) steps.push({ k: 'wait', days: wait });
+      steps.push({ k: 'lodge', p: pi });
+      if (rec === 0) steps.push({ k: 'record', p: pi });
+      if (note > 0) steps.push({ k: 'wait', days: 2 + note }, { k: 'note', i: note - 1 });
+    });
+    steps.push({ k: 'wait', days: gap }, { k: 'batch' });
+    for (const [lodge, pi] of after) {
+      steps.push(lodge ? { k: 'lodge', p: pi } : { k: 'prepare', p: pi });
+      if (lodge && gap % 2 === 0) steps.push({ k: 'wait', days: 3 }, { k: 'batch' });
+    }
+    return [ss, steps] as const;
+  });
+
 const history = fc.oneof(
-  { weight: 2, arbitrary: carryHistory },
-  { weight: 3, arbitrary: shapedHistory },
+  { weight: 3, arbitrary: catchUpHistory },
+  { weight: 2, arbitrary: onTrueDays(carryHistory) },
+  { weight: 3, arbitrary: onTrueDays(shapedHistory) },
   { weight: 1, arbitrary: freeHistory },
 );
 
@@ -414,12 +624,27 @@ afterAll(async () => {
 /** The reviewers' silent cases as histories: the model must check them (and flag them without the fixes). */
 const KNOWN: [string, Settings, Step[]][] = [
   [
+    'T1 (re-review 4): July and August lodged, recorded later in one batch; September prepared',
+    [['2026-07-01', 'monthly']],
+    [
+      { k: 'decrease', m: 0 },
+      { k: 'lodge', p: 0 },
+      { k: 'wait', days: 5 },
+      { k: 'note', i: 0 },
+      { k: 'lodge', p: 1 },
+      { k: 'wait', days: 10 },
+      { k: 'batch' },
+      { k: 'prepare', p: 2 },
+    ],
+  ],
+  [
     'M1 (found by this model): quarterly setting, October lodged as a month but not recorded, then August to September prepared',
     [['2026-07-01', 'quarterly']],
     [
       { k: 'decrease', m: 0 },
       { k: 'lodge', p: 0 },
       { k: 'record', p: 0 },
+      { k: 'wait', days: 3 },
       { k: 'note', i: 0 },
       { k: 'lodge', p: 3 },
       { k: 'prepare', p: 6 },
@@ -432,6 +657,7 @@ const KNOWN: [string, Settings, Step[]][] = [
       { k: 'decrease', m: 0 },
       { k: 'lodge', p: 0 },
       { k: 'record', p: 0 },
+      { k: 'wait', days: 3 },
       { k: 'note', i: 0 },
       { k: 'lodge', p: 1 },
       { k: 'prepare', p: 2 },
@@ -444,6 +670,7 @@ const KNOWN: [string, Settings, Step[]][] = [
       { k: 'decrease', m: 0 },
       { k: 'lodge', p: 0 },
       { k: 'record', p: 0 },
+      { k: 'wait', days: 3 },
       { k: 'note', i: 0 },
       { k: 'lodge', p: 1 },
       { k: 'prepare', p: 2 },
@@ -456,6 +683,7 @@ const KNOWN: [string, Settings, Step[]][] = [
       { k: 'decrease', m: 0 },
       { k: 'lodge', p: 0 },
       { k: 'record', p: 0 },
+      { k: 'wait', days: 3 },
       { k: 'note', i: 0 },
       { k: 'lodge', p: 2 },
       { k: 'prepare', p: 1 },
@@ -463,7 +691,7 @@ const KNOWN: [string, Settings, Step[]][] = [
   ],
 ];
 
-describe('SS-PLAT-482: model-based property of the BAS lodgement warnings (re-review 3) [T-0457]', () => {
+describe('SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement warnings on true days (re-reviews 3, 4) [T-0457]', () => {
   for (const [name, ss, steps] of KNOWN) {
     it(`known history — ${name}`, async () => {
       const o = await runHistory(ss, steps, false);
@@ -478,18 +706,22 @@ describe('SS-PLAT-482: model-based property of the BAS lodgement warnings (re-re
       checked: 0,
       doubleClaims: 0,
       missedClaims: 0,
-      unknowable: 0,
-      diverged: 0,
+      visibleDiffs: 0,
+      acknowledged: 0,
+      hiddenOverlap: 0,
+      sameDayHistories: 0,
     };
     await fc.assert(
       fc.asyncProperty(history, async ([ss, steps]) => {
         const o = await runHistory(ss, steps, false);
         totals.histories++;
         totals.checked += o.checked;
-        totals.unknowable += o.unknowable;
         totals.doubleClaims += o.doubleClaims;
         totals.missedClaims += o.missedClaims;
-        if (o.diverged) totals.diverged++;
+        totals.visibleDiffs += o.visibleDiffs;
+        totals.acknowledged += o.acknowledged;
+        totals.hiddenOverlap += o.hiddenOverlap;
+        if (o.sameDay) totals.sameDayHistories++;
         expect(o.violations).toEqual([]);
       }),
       { numRuns: RUNS, seed: SEED, endOnFailure: true },
