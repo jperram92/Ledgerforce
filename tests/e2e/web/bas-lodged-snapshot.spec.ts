@@ -302,7 +302,9 @@ for (const width of [1440, 390]) {
   }) => {
     const f = await fakeApi(page, 'accountant');
     await open(page, URL_OCT, width);
-    await expect(page.getByText('What this BAS reported is stored')).toBeVisible();
+    await expect(
+      page.getByText('These are the figures LedgerForce prepared when the lodgement was recorded'),
+    ).toBeVisible();
     const w = page.getByRole('region', { name: 'Lodged BAS: attribution differs' });
     await expect(w).toContainText('but it was not claimed in it');
     await expect(w).toContainText('correcting GST errors');

@@ -226,6 +226,96 @@
       "provider": "unknown",
       "timestamp": "2026-12-22T04:33:25.011Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-468",
+      "file": ".agent/evidence/T-0457/20261223-021513-SS-PLAT-468-bas-unrecorded-periods-390.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-468 SS-PLAT-469 September names and links August, the period without a lodgement record @ 390 [T-0457]",
+      "commit": "04abd7bd4847-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T02:15:13.421Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-468",
+      "file": ".agent/evidence/T-0457/20261223-021513-SS-PLAT-468-bas-unrecorded-periods-1440.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-468 SS-PLAT-469 September names and links August, the period without a lodgement record @ 1440 [T-0457]",
+      "commit": "04abd7bd4847-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T02:15:13.476Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-471",
+      "file": ".agent/evidence/T-0457/20261223-021515-SS-PLAT-471-bas-lodged-stored-preparation-390.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-471 a lodged August says its figures are a preparation, flags the late record and shows both warnings @ 390 [T-0457]",
+      "commit": "04abd7bd4847-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T02:15:15.911Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-471",
+      "file": ".agent/evidence/T-0457/20261223-021516-SS-PLAT-471-bas-lodged-stored-preparation-1440.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-471 a lodged August says its figures are a preparation, flags the late record and shows both warnings @ 1440 [T-0457]",
+      "commit": "04abd7bd4847-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T02:15:16.038Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261223-021519-SS-PLAT-447-bas-lodged-attribution-1440.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 a lodged October shows what it stored and the attribution warning naming August @ 1440 [T-0457]",
+      "commit": "04abd7bd4847-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T02:15:19.049Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261223-021519-SS-PLAT-447-bas-lodged-attribution-390.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 a lodged October shows what it stored and the attribution warning naming August @ 390 [T-0457]",
+      "commit": "04abd7bd4847-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T02:15:19.165Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261223-021521-SS-PLAT-447-bas-lodged-confirm-390.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 390 [T-0457]",
+      "commit": "04abd7bd4847-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T02:15:21.780Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261223-021522-SS-PLAT-447-bas-lodged-confirmed-390.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 390 [T-0457]",
+      "commit": "04abd7bd4847-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T02:15:22.908Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261223-021521-SS-PLAT-447-bas-lodged-confirm-1440.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 1440 [T-0457]",
+      "commit": "04abd7bd4847-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T02:15:21.658Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261223-021522-SS-PLAT-447-bas-lodged-confirmed-1440.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 1440 [T-0457]",
+      "commit": "04abd7bd4847-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T02:15:22.890Z",
+      "result": "passed"
     }
   ]
 }

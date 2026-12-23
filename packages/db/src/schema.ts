@@ -678,6 +678,9 @@ export interface BasLodgementSnapshotTable {
   origin: 'at_lodgement' | 'preparer_confirmed';
   recorded_by: string | null;
   created_at: Timestamp;
+  /** Rows the snapshot declares; checked at commit, none can be added later (migration 0117). */
+  label_count: Generated<number>;
+  decrease_count: Generated<number>;
 }
 
 /** Reported labels of an at_lodgement snapshot (migration 0116, T-0457); immutable. */

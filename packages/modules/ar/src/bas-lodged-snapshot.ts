@@ -24,9 +24,11 @@ import {
   type BasLodgement,
   type RecordBasLodgement,
 } from '@ledgerforce/tax';
+import { closeBasRecordingFence } from '@ledgerforce/ledger';
 import { sql, type Transaction } from 'kysely';
 import { lodgedBasSnapshot, type LodgedBasSnapshot } from './bas-snapshot-read.ts';
 import {
+  lodgedBasWarningsOf,
   prepareSingleSupplyBas,
   type LodgedBasWarning,
   type SingleSupplyBasPreparation,
@@ -50,10 +52,12 @@ export interface LodgedBas {
   readonly warnings: readonly LodgedBasWarning[];
 }
 
-const lock = (trx: Trx, companyId: string) =>
-  sql`SELECT pg_advisory_xact_lock(hashtextextended(${'lf.bas-lodgement:' + companyId}, 0))`.execute(
-    trx,
-  );
+/**
+ * The company's lodgement lock, which is also the BAS recording fence (DL-1667): taken before the
+ * first read of the preparation, it waits for postings and notes in flight and holds new ones
+ * until commit, so every statement of the recording sees the same ledger.
+ */
+const lock = (trx: Trx, companyId: string) => closeBasRecordingFence(trx, companyId);
 
 interface Row {
   treatment: 'excluded' | 'claimed_in_period' | 'carried_in';
@@ -78,8 +82,10 @@ async function insertSnapshot(
   const id =
     (
       await sql<{ id: string }>`
-        INSERT INTO app.bas_lodgement_snapshot (company_id, lodgement_id, origin, recorded_by)
-        VALUES (${s.companyId}::uuid, ${s.lodgementId}::uuid, ${s.origin}, ${s.recordedBy}::uuid)
+        INSERT INTO app.bas_lodgement_snapshot
+          (company_id, lodgement_id, origin, recorded_by, label_count, decrease_count)
+        VALUES (${s.companyId}::uuid, ${s.lodgementId}::uuid, ${s.origin}, ${s.recordedBy}::uuid,
+                ${s.labels ? BAS_LABELS.length : 0}, ${s.rows.length})
         RETURNING id::text`.execute(trx)
     ).rows[0]?.id ?? '';
   if (s.labels) {
@@ -101,39 +107,56 @@ async function insertSnapshot(
   }
 }
 
-/** Record a lodged BAS and what it reported (DL-1633). */
+/**
+ * Record a lodged BAS and what it reported (DL-1633). The tax module's recordBasLodgement takes
+ * the company's lodgement lock (the BAS recording fence, DL-1667) before anything is read; the
+ * preparation then runs once (L3), and each decrease's treatment comes from the "note held" flag
+ * read with it (never inferred from absence).
+ */
 export async function recordLodgedBas(trx: Trx, c: RecordBasLodgement): Promise<LodgedBas> {
   const companyId = c.companyId.toLowerCase();
   const lodgement = await recordBasLodgement(trx, c);
   const q = { companyId, from: lodgement.from, to: lodgement.to };
-  if (!lodgement.replayed) {
-    const prep = await prepareSingleSupplyBas(trx, q);
-    const missing = new Set(
-      prep.missingAdjustmentNotes.map((m) => `${m.sourceType}:${m.sourceId}`),
-    );
-    await insertSnapshot(trx, {
-      companyId,
-      lodgementId: lodgement.lodgementId,
-      origin: 'at_lodgement',
-      recordedBy: c.recordedBy ?? null,
-      labels: prep.reportedRaw,
-      rows: prep.confirmationCandidates.map((m) => ({
-        treatment:
-          m.kind === 'carried_in'
-            ? 'carried_in'
-            : missing.has(`${m.sourceType}:${m.sourceId}`)
-              ? 'excluded'
-              : 'claimed_in_period',
-        sourceType: m.sourceType,
-        sourceId: m.sourceId,
-        entryId: m.entryId,
-        decreaseNet: m.decreaseNet,
-        decreaseTax: m.decreaseTax,
-      })),
-    });
+  if (lodgement.replayed) {
+    const again = await prepareSingleSupplyBas(trx, q);
+    return { lodgement, snapshot: again.snapshot, warnings: again.lodgedBasWarnings };
   }
-  const after = await prepareSingleSupplyBas(trx, q);
-  return { lodgement, snapshot: after.snapshot, warnings: after.lodgedBasWarnings };
+  await lock(trx, companyId);
+  const prep = await prepareSingleSupplyBas(trx, q);
+  await insertSnapshot(trx, {
+    companyId,
+    lodgementId: lodgement.lodgementId,
+    origin: 'at_lodgement',
+    recordedBy: c.recordedBy ?? null,
+    labels: prep.reportedRaw,
+    rows: prep.confirmationCandidates.map((m) => ({
+      treatment:
+        m.kind === 'carried_in'
+          ? 'carried_in'
+          : m.heldAtLodgement
+            ? 'claimed_in_period'
+            : 'excluded',
+      sourceType: m.sourceType,
+      sourceId: m.sourceId,
+      entryId: m.entryId,
+      decreaseNet: m.decreaseNet,
+      decreaseTax: m.decreaseTax,
+    })),
+  });
+  const snapshot = await lodgedBasSnapshot(trx, {
+    companyId,
+    lodgementId: lodgement.lodgementId,
+  });
+  if (!snapshot) throw new Error('bas_lodgement_snapshot not found after insert');
+  const warnings = await lodgedBasWarningsOf(trx, {
+    ...q,
+    lodgement: prep.lodgement ?? lodgement,
+    snapshot,
+    confirmationCandidates: [],
+    carriedIn: prep.carriedIn,
+    assumed: [],
+  });
+  return { lodgement, snapshot, warnings };
 }
 
 export interface ConfirmLodgedBasDecreases {
@@ -148,11 +171,22 @@ const fail = (code: LodgedBasErrorCode, message: string): never => {
   throw new LodgedBasError(code, message);
 };
 
-/** Confirm which decreases a lodgement recorded without a snapshot claimed (DL-1636). */
+const SOURCE_TYPES: readonly string[] = [
+  'single_supply_cancellation',
+  'single_supply_refund',
+  'single_supply_final_invoice',
+  'single_supply_variation',
+];
+
+/**
+ * Confirm which decreases a lodgement recorded without a snapshot claimed (DL-1636). Idempotent
+ * (security review L2, DL-1667): the list is taken as a set (a repeated item counts once), and
+ * under the lodgement lock a stored confirmation with the same set is returned as a replay.
+ */
 export async function confirmLodgedBasDecreases(
   trx: Trx,
   c: ConfirmLodgedBasDecreases,
-): Promise<LodgedBasSnapshot> {
+): Promise<LodgedBasSnapshot & { readonly replayed: boolean }> {
   const companyId = c.companyId.toLowerCase();
   await lock(trx, companyId);
   const l = /^[0-9a-f-]{36}$/i.test(c.lodgementId)
@@ -167,7 +201,18 @@ export async function confirmLodgedBasDecreases(
       ).rows[0]
     : undefined;
   if (!l) return fail('UNKNOWN_LODGEMENT', `BAS lodgement ${c.lodgementId} not found`);
-  if (await lodgedBasSnapshot(trx, { companyId, lodgementId: l.id })) {
+  const key = (m: { sourceType: string; sourceId: string }) =>
+    `${m.sourceType}:${m.sourceId.toLowerCase()}`;
+  const asked = [...new Set(c.claimed.map(key))].sort();
+  const existing = await lodgedBasSnapshot(trx, { companyId, lodgementId: l.id });
+  if (existing?.origin === 'preparer_confirmed') {
+    const stored = existing.decreases
+      .filter((d) => d.treatment !== 'excluded')
+      .map(key)
+      .sort();
+    if (stored.join(',') === asked.join(',')) return { ...existing, replayed: true };
+  }
+  if (existing) {
     return fail(
       'ALREADY_CONFIRMED',
       `the decreases of the BAS lodged for ${l.period_from}..${l.period_to} are already recorded`,
@@ -178,11 +223,12 @@ export async function confirmLodgedBasDecreases(
     from: l.period_from,
     to: l.period_to,
   });
-  const key = (m: { sourceType: string; sourceId: string }) =>
-    `${m.sourceType}:${m.sourceId.toLowerCase()}`;
   const candidates = new Map(prep.confirmationCandidates.map((m) => [key(m), m]));
   const claimed = new Set<string>();
   for (const k of c.claimed) {
+    if (!SOURCE_TYPES.includes(k.sourceType)) {
+      fail('NOT_A_CANDIDATE', 'source_type is not one of the four decrease sources');
+    }
     if (!candidates.has(key(k))) {
       fail(
         'NOT_A_CANDIDATE',
@@ -234,5 +280,5 @@ export async function confirmLodgedBasDecreases(
   });
   const snap = await lodgedBasSnapshot(trx, { companyId, lodgementId: l.id });
   if (!snap) throw new Error('bas_lodgement_snapshot not found after insert');
-  return snap;
+  return { ...snap, replayed: false };
 }

@@ -1,0 +1,231 @@
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109
+[db] test PostgreSQL ready (local) on 127.0.0.1:41815
+ ❯ |db| packages/modules/ar/src/bas-lodged-review.db.test.ts (15 tests | 14 failed) 7192ms
+     × September carries a July decrease while August is unrecorded: the warning names August 280ms
+     × recording September returns the warning; once August is recorded it is gone 33ms
+     × September warns for an August decrease while nothing is recorded 150ms
+     × it still warns when July is recorded and August is not 102ms
+     × a company that starts mid-year: one warning naming only the periods with a decrease over $75 414ms
+     × July and August recorded without snapshots: September names August; confirming August carries it 287ms
+     × M7: a note recorded after August was recorded as lodged today leaves August as lodged; September carries it 360ms
+     × M5: November corrects October’s missed claim and says so, without calling it a debit error 576ms
+     × two connections: between the missing-note query and the next one 1718ms
+     × two connections: after the snapshot is read, before the labels 1711ms
+     × another company's snapshot of this company's lodgement is refused 3ms
+     × a label or a decrease added to a stored snapshot is refused 2ms
+     × a decrease naming a source or an entry that is not that decrease is refused 2ms
+     × a snapshot stored with fewer rows than it declares is refused at commit 2ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 14 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |db| packages/modules/ar/src/bas-lodged-review.db.test.ts > SS-PLAT-468: a decrease carried past a period with no lodgement record warns before the BAS is lodged (C1) [T-0457] > September carries a July decrease while August is unrecorded: the warning names August
+AssertionError: expected [] to deeply equal [ Array(1) ]
+- Expected
++ Received
+- [
+-   "f2e0c40c-3988-4e60-ab3c-c4ac98ad449b",
+- ]
++ []
+ ❯ packages/modules/ar/src/bas-lodged-review.db.test.ts:183:20
+    181|     const [w, ...more] = find(sep.lodgedBasWarnings, 'CARRIED_PAST_UNR…
+    182|     expect(more).toEqual([]);
+    183|     expect(ids(w)).toEqual([d]);
+       |                    ^
+    184|     expect(w?.periods).toEqual([p(AUG)]);
+    185|     expect(w?.message).toContain('2026-08-01..2026-08-31');
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/14]⎯
+ FAIL  |db| packages/modules/ar/src/bas-lodged-review.db.test.ts > SS-PLAT-468: a decrease carried past a period with no lodgement record warns before the BAS is lodged (C1) [T-0457] > recording September returns the warning; once August is recorded it is gone
+AssertionError: expected [] to have a length of 1 but got +0
+- Expected
++ Received
+- 1
++ 0
+ ❯ packages/modules/ar/src/bas-lodged-review.db.test.ts:197:79
+    195|     const x = all[0] as Ctx;
+    196|     const preview = await prepare(x, SEP);
+    197|     expect(find(preview.lodgedBasWarnings, 'CARRIED_PAST_UNRECORDED_PE…
+       |                                                                               ^
+    198|     await lodge(x, AUG, '2026-09-21');
+    199|     const sep = await prepare(x, SEP);
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/14]⎯
+ FAIL  |db| packages/modules/ar/src/bas-lodged-review.db.test.ts > SS-PLAT-469: an earlier period with no lodgement record warns on the BAS being prepared (C2) [T-0457] > September warns for an August decrease while nothing is recorded
+AssertionError: expected [] to deeply equal [ Array(1) ]
+- Expected
++ Received
+- [
+-   "f0dca064-343b-41eb-b4c8-f8c0cbe89955",
+- ]
++ []
+ ❯ packages/modules/ar/src/bas-lodged-review.db.test.ts:219:20
+    217|     const [w, ...more] = find(sep.lodgedBasWarnings, 'EARLIER_PERIOD_N…
+    218|     expect(more).toEqual([]);
+    219|     expect(ids(w)).toEqual([d]);
+       |                    ^
+    220|     expect(w?.periods).toEqual([p(AUG)]);
+    221|     expect(w?.message).toContain('2026-08-01..2026-08-31');
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/14]⎯
+ FAIL  |db| packages/modules/ar/src/bas-lodged-review.db.test.ts > SS-PLAT-469: an earlier period with no lodgement record warns on the BAS being prepared (C2) [T-0457] > it still warns when July is recorded and August is not
+AssertionError: expected [] to deeply equal [ Array(1) ]
+- Expected
++ Received
+- [
+-   "f0dca064-343b-41eb-b4c8-f8c0cbe89955",
+- ]
++ []
+ ❯ packages/modules/ar/src/bas-lodged-review.db.test.ts:229:20
+    227|     const sep = await prepare(x, SEP);
+    228|     const [w] = find(sep.lodgedBasWarnings, 'EARLIER_PERIOD_NOT_LODGED…
+    229|     expect(ids(w)).toEqual([d]);
+       |                    ^
+    230|     expect(w?.periods).toEqual([p(AUG)]);
+    231|   });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/14]⎯
+ FAIL  |db| packages/modules/ar/src/bas-lodged-review.db.test.ts > SS-PLAT-469: an earlier period with no lodgement record warns on the BAS being prepared (C2) [T-0457] > a company that starts mid-year: one warning naming only the periods with a decrease over $75
+AssertionError: expected [] to have a length of 1 but got +0
+- Expected
++ Received
+- 1
++ 0
+ ❯ packages/modules/ar/src/bas-lodged-review.db.test.ts:240:16
+    238|     const dec = await prepare(y, DEC);
+    239|     const ws = find(dec.lodgedBasWarnings, 'EARLIER_PERIOD_NOT_LODGED'…
+    240|     expect(ws).toHaveLength(1);
+       |                ^
+    241|     expect(ws[0]?.periods).toEqual([p(OCT)]);
+    242|     expect(ids(ws[0]).sort()).toEqual([d1, d2].sort());
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/14]⎯
+ FAIL  |db| packages/modules/ar/src/bas-lodged-review.db.test.ts > SS-PLAT-470: a decrease withheld because an unconfirmed lodgement is assumed to have claimed it warns (M6) [T-0457] > July and August recorded without snapshots: September names August; confirming August carries it
+AssertionError: expected [] to deeply equal [ Array(1) ]
+- Expected
++ Received
+- [
+-   "c4a5ac08-c11c-4b7a-a38b-b04130eda3a8",
+- ]
++ []
+ ❯ packages/modules/ar/src/bas-lodged-review.db.test.ts:262:20
+    260|     const [w, ...more] = find(sep.lodgedBasWarnings, 'CARRY_ASSUMED_BY…
+    261|     expect(more).toEqual([]);
+    262|     expect(ids(w)).toEqual([d]);
+       |                    ^
+    263|     expect({ from: w?.from, to: w?.to }).toEqual(p(AUG));
+    264|     expect(w?.message).toMatch(/[Cc]onfirm/);
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/14]⎯
+ FAIL  |db| packages/modules/ar/src/bas-lodged-review.db.test.ts > SS-PLAT-471: corrections and same-day notes (M5, M7) [T-0457] > M7: a note recorded after August was recorded as lodged today leaves August as lodged; September carries it
+AssertionError: expected '-75.0100' to be '0.0000' // Object.is equality
+Expected: "0.0000"
+Received: "-75.0100"
+ ❯ packages/modules/ar/src/bas-lodged-review.db.test.ts:289:35
+    287|
+    288|     const aug = await prepare(x, AUG);
+    289|     expect(aug.reportedRaw['1A']).toBe('0.0000');
+       |                                   ^
+    290|     expect(aug.reportedRaw['G1']).toBe('0.0000');
+    291|     expect(aug.missingAdjustmentNotes.map((m) => m.sourceId)).toEqual(…
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/14]⎯
+ FAIL  |db| packages/modules/ar/src/bas-lodged-review.db.test.ts > SS-PLAT-471: corrections and same-day notes (M5, M7) [T-0457] > M5: November corrects October’s missed claim and says so, without calling it a debit error
+AssertionError: expected '1 decrease with GST over $75.00 (REV-…' to match /corrects a credit error of the BAS fo…/
+- Expected:
+/corrects a credit error of the BAS for 2026-10-01\.\.2026-10-31/
++ Received:
+"1 decrease with GST over $75.00 (REV-1 (2026-08-20, GST $75.01)) was claimed in this BAS, but the law attributes it to the BAS for 2026-10-01..2026-10-31, the first lodged while the adjustment note was held. Under the ATO's correcting GST errors rules, a decrease not claimed in the BAS it belonged to is a credit error (GST overpaid): it can be corrected in a later BAS within the 4-year period of review, and LedgerForce carries an unclaimed decrease into the next BAS you lodge. A decrease claimed in a BAS it did not belong to is a debit error (GST underpaid): it can be corrected in a later BAS only within the ATO time and value limits, otherwise revise the earlier BAS. An error is corrected once only."
+ ❯ packages/modules/ar/src/bas-lodged-review.db.test.ts:307:24
+    305|     const [w] = find(nov.warnings, 'LODGED_ATTRIBUTION_DIFFERS');
+    306|     expect(ids(w)).toEqual([d]);
+    307|     expect(w?.message).toMatch(/corrects a credit error of the BAS for…
+       |                        ^
+    308|     expect(w?.message).toMatch(/no further action except records/i);
+    309|     expect(w?.message).not.toMatch(/debit error/);
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/14]⎯
+ FAIL  |db| packages/modules/ar/src/bas-lodged-review.db.test.ts > SS-PLAT-472: a decrease committed while a lodgement is recorded cannot make its snapshot inconsistent (security M1, L3) [T-0457] > two connections: between the missing-note query and the next one
+AssertionError: expected [ { …(6) } ] to deeply equal []
+- Expected
++ Received
+- []
++ [
++   {
++     "decreaseNet": "750.1000",
++     "decreaseTax": "75.0100",
++     "entryId": "01a2a09d-b70c-79b2-a77c-160f98538ad3",
++     "sourceId": "b6ec18aa-dff1-460d-9770-caa1c924dafb",
++     "sourceType": "single_supply_variation",
++     "treatment": "claimed_in_period",
++   },
++ ]
+ ❯ packages/modules/ar/src/bas-lodged-review.db.test.ts:388:79
+    386|       expect(r.snapshot?.labels?.['1A']).toBe('0.0000');
+    387|       expect(r.snapshot?.labels?.['G1']).toBe('0.0000');
+    388|       expect(r.snapshot?.decreases.filter((m) => m.treatment !== 'excl…
+       |                                                                               ^
+    389|       // L3: the preparation runs once while recording.
+    390|       expect(race.preparations).toBe(1);
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/14]⎯
+ FAIL  |db| packages/modules/ar/src/bas-lodged-review.db.test.ts > SS-PLAT-472: a decrease committed while a lodgement is recorded cannot make its snapshot inconsistent (security M1, L3) [T-0457] > two connections: after the snapshot is read, before the labels
+AssertionError: expected '75.0100' to be '0.0000' // Object.is equality
+Expected: "0.0000"
+Received: "75.0100"
+ ❯ packages/modules/ar/src/bas-lodged-review.db.test.ts:386:42
+    384|       expect(typeof raced).toBe('string');
+    385|       // One consistent state: the decrease is either absent or left o…
+    386|       expect(r.snapshot?.labels?.['1A']).toBe('0.0000');
+       |                                          ^
+    387|       expect(r.snapshot?.labels?.['G1']).toBe('0.0000');
+    388|       expect(r.snapshot?.decreases.filter((m) => m.treatment !== 'excl…
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/14]⎯
+ FAIL  |db| packages/modules/ar/src/bas-lodged-review.db.test.ts > SS-PLAT-473: the database ties snapshots to the company and refuses rows added later (security L1) [T-0457] > another company's snapshot of this company's lodgement is refused
+AssertionError: expected 'accepted' to match /foreign key/i
+- Expected:
+/foreign key/i
++ Received:
+"accepted"
+ ❯ packages/modules/ar/src/bas-lodged-review.db.test.ts:420:7
+    418|         INSERT INTO app.bas_lodgement_snapshot (company_id, lodgement_…
+    419|         VALUES (${x.f.otherCompanyId}::uuid, ${legacy}::uuid, 'prepare…
+    420|     ).toMatch(/foreign key/i);
+       |       ^
+    421|   });
+    422|
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/14]⎯
+ FAIL  |db| packages/modules/ar/src/bas-lodged-review.db.test.ts > SS-PLAT-473: the database ties snapshots to the company and refuses rows added later (security L1) [T-0457] > a label or a decrease added to a stored snapshot is refused
+AssertionError: expected 'accepted' to match /already stored|complete/i
+- Expected:
+/already stored|complete/i
++ Received:
+"accepted"
+ ❯ packages/modules/ar/src/bas-lodged-review.db.test.ts:450:7
+    448|         INSERT INTO app.bas_lodgement_snapshot_label (snapshot_id, lab…
+    449|         VALUES (${snap.id}::uuid, 'ZZ', 999)`),
+    450|     ).toMatch(/already stored|complete/i);
+       |       ^
+    451|     expect(
+    452|       await run(sql`
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/14]⎯
+ FAIL  |db| packages/modules/ar/src/bas-lodged-review.db.test.ts > SS-PLAT-473: the database ties snapshots to the company and refuses rows added later (security L1) [T-0457] > a decrease naming a source or an entry that is not that decrease is refused
+AssertionError: expected 'column "decrease_count" of relation "…' to match /not a decrease/i
+- Expected:
+/not a decrease/i
++ Received:
+"column \"decrease_count\" of relation \"bas_lodgement_snapshot\" does not exist"
+ ❯ packages/modules/ar/src/bas-lodged-review.db.test.ts:471:81
+    469|         SELECT ${x.f.companyId}::uuid, s.id, 'excluded', 'single_suppl…
+    470|                ${sourceId}::uuid, ${entryId}::uuid, 750.10, 75.01 FROM…
+    471|     expect(await insert('0190a000-0000-7000-8000-000000000001', snap.e…
+       |                                                                                 ^
+    472|       /not a decrease/i,
+    473|     );
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/14]⎯
+ FAIL  |db| packages/modules/ar/src/bas-lodged-review.db.test.ts > SS-PLAT-473: the database ties snapshots to the company and refuses rows added later (security L1) [T-0457] > a snapshot stored with fewer rows than it declares is refused at commit
+AssertionError: expected 'column "decrease_count" of relation "…' to match /declares/i
+- Expected:
+/declares/i
++ Received:
+"column \"decrease_count\" of relation \"bas_lodgement_snapshot\" does not exist"
+ ❯ packages/modules/ar/src/bas-lodged-review.db.test.ts:484:7
+    482|         INSERT INTO app.bas_lodgement_snapshot (company_id, lodgement_…
+    483|         VALUES (${x.f.companyId}::uuid, ${legacy}::uuid, 'preparer_con…
+    484|     ).toMatch(/declares/i);
+       |       ^
+    485|     const ok = await x.f.inTenant((trx) =>
+    486|       confirmLodgedBasDecreases(trx, {
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/14]⎯
+ Test Files  1 failed (1)
+      Tests  14 failed | 1 passed (15)
+   Start at  01:56:55
+   Duration  8.78s (transform 509ms, setup 0ms, import 726ms, tests 7.19s, environment 0ms)

@@ -21,8 +21,9 @@
  * - `POST /tax/bas/lodgements/:id/confirmation {company_id, claimed: [{source_type, source_id}]}`
  *   (tax.bas.prepare, Idempotency-Key, audited; T-0457, DL-1636): `confirmLodgedBasDecreases` for a
  *   lodgement recorded without a snapshot. 201 when stored; 200 with `replayed` when the same
- *   confirmation is already stored; ALREADY_CONFIRMED (a different one) and ALREADY_CLAIMED 409;
- *   NOT_A_CANDIDATE 422; unknown lodgement 404.
+ *   confirmation (as a set of decreases) is already stored, decided under the lodgement lock
+ *   (security review L2, DL-1667); ALREADY_CONFIRMED (a different one) and ALREADY_CLAIMED 409;
+ *   NOT_A_CANDIDATE 422; unknown lodgement 404; a source_type outside the four sources 400.
  *
  * Money in responses is a decimal string ("100.0000").
  */
@@ -44,7 +45,6 @@ import {
 import {
   confirmLodgedBasDecreases,
   LodgedBasError,
-  lodgedBasSnapshot,
   prepareSingleSupplyBas,
   recordLodgedBas,
   type LodgedBasSnapshot,
@@ -117,6 +117,14 @@ const decreaseView = (m: Decrease) => ({
   decrease_tax: m.decreaseTax,
 });
 
+/** The four decrease sources (ADR-0140 R5); anything else is refused without being echoed. */
+const SOURCE_TYPES: readonly string[] = [
+  'single_supply_cancellation',
+  'single_supply_refund',
+  'single_supply_final_invoice',
+  'single_supply_variation',
+];
+
 const snapshotView = (s: LodgedBasSnapshot) => ({
   snapshot_id: s.snapshotId,
   lodgement_id: s.lodgementId,
@@ -132,6 +140,7 @@ const snapshotView = (s: LodgedBasSnapshot) => ({
   })),
   recorded_by: s.recordedBy,
   recorded_at: s.recordedAt,
+  recorded_on: s.recordedOn,
 });
 
 const lodgedWarningView = (w: LodgedBasWarning) => ({
@@ -140,6 +149,7 @@ const lodgedWarningView = (w: LodgedBasWarning) => ({
   from: w.from,
   to: w.to,
   decreases: w.decreases.map(decreaseView),
+  periods: w.periods.map((x) => ({ from: x.from, to: x.to })),
   ...totalsView(w),
 });
 
@@ -191,6 +201,7 @@ function preparationView(p: SingleSupplyBasPreparation) {
     confirmation_candidates: p.confirmationCandidates.map((m) => ({
       ...decreaseView(m),
       kind: m.kind,
+      held_at_lodgement: m.heldAtLodgement,
     })),
     lodged_bas_warnings: p.lodgedBasWarnings.map(lodgedWarningView),
   };
@@ -290,37 +301,35 @@ export class BasController {
     const claimed = (claimedIn as unknown[]).map((x) => {
       const o = typeof x === 'object' && x !== null ? (x as Record<string, unknown>) : {};
       const sourceType = o['source_type'];
-      if (typeof sourceType !== 'string') bad('source_type must be text', 'INVALID_CONFIRMATION');
+      if (typeof sourceType !== 'string' || !SOURCE_TYPES.includes(sourceType)) {
+        bad(`source_type must be one of ${SOURCE_TYPES.join(', ')}`, 'INVALID_CONFIRMATION');
+      }
       return { sourceType: sourceType as string, sourceId: uuid(o['source_id'], 'source_id') };
     });
     const trx = this.tx.get();
     await companyOf(trx, companyId);
-    const existing = await lodgedBasSnapshot(trx, { companyId, lodgementId });
-    if (existing?.origin === 'preparer_confirmed') {
-      // A replay: the same confirmation is already stored (nothing written, not audited again).
-      const stored = existing.decreases
-        .filter((d) => d.treatment !== 'excluded')
-        .map((d) => `${d.sourceType}:${d.sourceId}`)
-        .sort();
-      const asked = claimed.map((c) => `${c.sourceType}:${c.sourceId.toLowerCase()}`).sort();
-      if (stored.join(',') === asked.join(',')) {
-        res.status(200);
-        return { ...snapshotView(existing), replayed: true };
-      }
-    }
+    // The replay check runs in the module under the lodgement lock, on the list as a set
+    // (security review L2, DL-1667): two identical requests give 201 and 200.
     const s = await confirmLodgedBasDecreases(trx, {
       companyId,
       lodgementId,
       claimed,
       confirmedBy: this.authz.userId(),
     }).catch(refusal);
+    if (s.replayed) {
+      // Nothing written, not audited again.
+      res.status(200);
+      return { ...snapshotView(s), replayed: true };
+    }
     this.audit.describe({
       entityType: 'bas_lodgement_snapshot',
       entityId: s.snapshotId,
       after: {
         lodgement_id: s.lodgementId,
         origin: s.origin,
-        claimed: claimed.map((c) => ({ source_type: c.sourceType, source_id: c.sourceId })),
+        claimed: [
+          ...new Map(claimed.map((c) => [`${c.sourceType}:${c.sourceId}`, c])).values(),
+        ].map((c) => ({ source_type: c.sourceType, source_id: c.sourceId })),
       },
     });
     return { ...snapshotView(s), replayed: false };

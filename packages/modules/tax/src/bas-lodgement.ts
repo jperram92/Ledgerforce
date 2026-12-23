@@ -131,6 +131,9 @@ export async function recordBasLodgement(trx: Trx, c: RecordBasLodgement): Promi
       `the lodgement day ${c.lodgedOn} is later than today ${today} (company time zone)`,
     );
   }
+  // Also the BAS recording fence (packages/ledger bas-recording-fence.ts, DL-1667): postings and
+  // adjustment notes of the company hold this key in SHARE mode, so none commits until this
+  // transaction does, and a snapshot taken after this point sees one ledger.
   await sql`SELECT pg_advisory_xact_lock(hashtextextended(${'lf.bas-lodgement:' + companyId}, 0))`.execute(
     trx,
   );

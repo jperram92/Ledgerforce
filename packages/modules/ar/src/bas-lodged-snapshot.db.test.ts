@@ -215,15 +215,29 @@ describe('SS-PLAT-444: a lodged BAS stores what it reported; a decrease is carri
     });
     const claim = snap?.decreases[0];
     expect(claim?.treatment).toBe('carried_in');
+    // A second claim in another lodgement's snapshot (migration 0117: a stored snapshot takes no
+    // further rows, so the claim goes into a new one, declared with one decrease).
     const second = await refusal(
-      a.f.inTenant((trx) =>
-        sql`
+      a.f.inTenant(async (trx) => {
+        const nov = await recordBasLodgement(trx, {
+          companyId: a.f.companyId,
+          from: '2026-11-01',
+          to: '2026-11-30',
+          lodgedOn: '2026-12-01',
+        });
+        await sql`
+          WITH s AS (
+            INSERT INTO app.bas_lodgement_snapshot (company_id, lodgement_id, origin, decrease_count)
+            VALUES (${a.f.companyId}::uuid, ${nov.lodgementId}::uuid, 'preparer_confirmed', 1)
+            RETURNING id)
           INSERT INTO app.bas_lodgement_snapshot_decrease
             (company_id, snapshot_id, treatment, source_type, source_id, entry_id, decrease_net, decrease_tax)
-          SELECT company_id, ${snap?.snapshotId ?? ''}::uuid, 'claimed_in_period', source_type, source_id,
-                 entry_id, decrease_net, decrease_tax
-            FROM app.bas_lodgement_snapshot_decrease WHERE source_id = ${dA}::uuid`.execute(trx),
-      ),
+          SELECT x.company_id, s.id, 'claimed_in_period', x.source_type, x.source_id, x.entry_id,
+                 x.decrease_net, x.decrease_tax
+            FROM app.bas_lodgement_snapshot_decrease x, s WHERE x.source_id = ${dA}::uuid`.execute(
+          trx,
+        );
+      }),
     );
     expect(second.message).toMatch(/duplicate key|unique/i);
     for (const stmt of [

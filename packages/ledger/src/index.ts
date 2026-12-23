@@ -1,4 +1,5 @@
 export * from './account-balance.ts';
+export * from './bas-recording-fence.ts';
 export * from './dimension-set.ts';
 export * from './journal.ts';
 export * from './ledger-detail.ts';

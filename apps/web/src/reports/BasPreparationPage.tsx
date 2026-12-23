@@ -27,6 +27,7 @@ import type {
   BasPreparation,
   ConfirmationCandidate,
   GstReconciliation,
+  LodgedBasSnapshot,
   LodgedBasWarning,
   MissingAdjustmentNote,
 } from './client.ts';
@@ -177,6 +178,9 @@ const LODGED_TITLES: Record<LodgedBasWarning['code'], string> = {
   LODGEMENT_RECORDED_LATE: 'Lodged BAS: recorded late',
   EARLIER_PERIOD_NOT_LODGED: 'Earlier period without a lodgement record',
   LODGEMENT_NEEDS_CONFIRMATION: 'Lodged BAS: confirm its decreases',
+  CARRIED_PAST_UNRECORDED_PERIOD: 'Carried past a period without a lodgement record',
+  CARRY_ASSUMED_BY_UNCONFIRMED:
+    'Not carried: an unconfirmed lodgement is assumed to have claimed it',
 };
 
 function ConfirmForm({
@@ -257,6 +261,39 @@ function ConfirmForm({
   );
 }
 
+/**
+ * What a lodged BAS stored (T-0457 accounting review M3, DL-1665): LedgerForce's preparation when
+ * the lodgement was recorded, which may differ from what was lodged; a record made after the
+ * lodgement day is flagged.
+ */
+function StoredNote({ snapshot, lodgedOn }: { snapshot: LodgedBasSnapshot; lodgedOn: string }) {
+  if (snapshot.origin !== 'at_lodgement') {
+    return (
+      <p className="admin-note">
+        Decreases confirmed by the preparer: the decreases this BAS claimed are stored; its labels
+        were not recorded.
+      </p>
+    );
+  }
+  const recordedOn = snapshot.recorded_on;
+  return (
+    <>
+      <p className="admin-note">
+        These are the figures LedgerForce prepared when the lodgement was recorded
+        {recordedOn ? ` on ${dayWords(recordedOn)}` : ''}: the labels and the decreases claimed,
+        left out or carried in. They are stored as they were then, and may differ from what was
+        lodged with the ATO; check them against the lodged BAS.
+      </p>
+      {recordedOn && recordedOn > lodgedOn ? (
+        <p className="admin-note" role="note">
+          This lodgement was recorded after the lodgement day ({dayWords(lodgedOn)}): the stored
+          figures are the preparation on {dayWords(recordedOn)}, not necessarily the BAS as lodged.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 function LodgedWarning({
   w,
   here,
@@ -280,6 +317,20 @@ function LodgedWarning({
           </Link>
           .
         </p>
+      ) : null}
+      {(w.periods ?? []).length > 0 ? (
+        <div className="admin-note">
+          <p>{(w.periods ?? []).length === 1 ? 'Period' : 'Periods'} without a lodgement record:</p>
+          <ul>
+            {(w.periods ?? []).map((p) => (
+              <li key={p.from}>
+                <Link to="/reports/bas" search={{ from: p.from, to: p.to }}>
+                  BAS for {dayWords(p.from)} to {dayWords(p.to)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
       {w.decreases.length > 0 ? (
         <table
@@ -348,42 +399,54 @@ function LodgementForm({ bas, onDone }: { bas: BasPreparation; onDone: () => voi
     m.mutate();
   };
   return (
-    <form className="admin-filters bas-lodge" aria-label="Record the lodgement" onSubmit={submit}>
-      <div className="field">
-        <label htmlFor={`${base}-lodged`}>Lodged on</label>
-        <input
-          id={`${base}-lodged`}
-          type="date"
-          required
-          value={lodgedOn}
-          onChange={(e) => {
-            setLodgedOn(e.target.value);
-          }}
-        />
-      </div>
-      <div className="field">
-        <label htmlFor={`${base}-ref`}>Reference (optional)</label>
-        <input
-          id={`${base}-ref`}
-          type="text"
-          maxLength={100}
-          value={reference}
-          onChange={(e) => {
-            setReference(e.target.value);
-          }}
-        />
-      </div>
-      <div className="actions">
-        <button type="submit" className="secondary" disabled={m.isPending}>
-          Record lodgement
-        </button>
-      </div>
-      {m.isError ? (
-        <p className="admin-note" role="alert">
-          {reportMessage(m.error)}
-        </p>
-      ) : null}
-    </form>
+    <>
+      <p className="admin-note" id={`${base}-notice`}>
+        Recording the lodgement permanently stores LedgerForce’s preparation of this period as it
+        stands now: these labels and the decreases claimed, left out or carried in. Record it on the
+        day you lodge, after checking these figures are the ones you lodged.
+      </p>
+      <form
+        className="admin-filters bas-lodge"
+        aria-label="Record the lodgement"
+        aria-describedby={`${base}-notice`}
+        onSubmit={submit}
+      >
+        <div className="field">
+          <label htmlFor={`${base}-lodged`}>Lodged on</label>
+          <input
+            id={`${base}-lodged`}
+            type="date"
+            required
+            value={lodgedOn}
+            onChange={(e) => {
+              setLodgedOn(e.target.value);
+            }}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor={`${base}-ref`}>Reference (optional)</label>
+          <input
+            id={`${base}-ref`}
+            type="text"
+            maxLength={100}
+            value={reference}
+            onChange={(e) => {
+              setReference(e.target.value);
+            }}
+          />
+        </div>
+        <div className="actions">
+          <button type="submit" className="secondary" disabled={m.isPending}>
+            Record lodgement
+          </button>
+        </div>
+        {m.isError ? (
+          <p className="admin-note" role="alert">
+            {reportMessage(m.error)}
+          </p>
+        ) : null}
+      </form>
+    </>
   );
 }
 
@@ -440,11 +503,7 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                       {bas.lodgement.reference ? ` (${bas.lodgement.reference})` : ''}.
                     </p>
                     {bas.snapshot ? (
-                      <p className="admin-note">
-                        {bas.snapshot.origin === 'at_lodgement'
-                          ? 'What this BAS reported is stored: its labels and the decreases it claimed, left out or carried in, as prepared when the lodgement was recorded.'
-                          : 'Decreases confirmed by the preparer: the decreases this BAS claimed are stored; its labels were not recorded.'}
-                      </p>
+                      <StoredNote snapshot={bas.snapshot} lodgedOn={bas.lodgement.lodged_on} />
                     ) : null}
                   </>
                 ) : (
@@ -459,9 +518,9 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   </>
                 )}
               </div>
-              {(bas.lodged_bas_warnings ?? []).map((w) => (
+              {(bas.lodged_bas_warnings ?? []).map((w, i) => (
                 <LodgedWarning
-                  key={`${w.code}:${w.from ?? ''}`}
+                  key={`${w.code}:${w.from ?? ''}:${String(i)}`}
                   w={w}
                   here={bas}
                   confirm={
@@ -485,6 +544,9 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
               ) : (
                 <p className="admin-note">
                   Every decrease with GST over $75 in this period has its adjustment note held.
+                  {(bas.lodged_bas_warnings ?? []).some((w) => w.decreases.length > 0)
+                    ? ' Decreases from other periods need attention: see the warnings above.'
+                    : ''}
                 </p>
               )}
               <div className="admin-block">

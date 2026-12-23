@@ -1,0 +1,108 @@
+Running 4 tests using 2 workers
+  ✘  2 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:285:3 › SS-PLAT-468 SS-PLAT-469 September names and links August, the period without a lodgement record @ 390 [T-0457] (6.8s)
+  ✘  1 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:285:3 › SS-PLAT-468 SS-PLAT-469 September names and links August, the period without a lodgement record @ 1440 [T-0457] (6.8s)
+2:11:52 AM [vite] (client) [console.error] Encountered two children with the same key, `LODGED_ATTRIBUTION_DIFFERS:2026-10-01`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.
+2:11:52 AM [vite] (client) [console.error] Encountered two children with the same key, `LODGED_ATTRIBUTION_DIFFERS:2026-10-01`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.
+  ✘  3 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:311:3 › SS-PLAT-471 a lodged August says its figures are a preparation, flags the late record and shows both warnings @ 390 [T-0457] (6.7s)
+  ✘  4 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:311:3 › SS-PLAT-471 a lodged August says its figures are a preparation, flags the late record and shows both warnings @ 1440 [T-0457] (6.8s)
+  1) [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:285:3 › SS-PLAT-468 SS-PLAT-469 September names and links August, the period without a lodgement record @ 1440 [T-0457] 
+    Error: expect(locator).toContainText(expected) failed
+    Locator: getByRole('region', { name: 'Carried past a period without a lodgement record' })
+    Expected substring: "may already have been claimed there"
+    Timeout: 5000ms
+    Error: element(s) not found
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Carried past a period without a lodgement record' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Carried past a period without a lodgement record' })
+      292 |       name: 'Carried past a period without a lodgement record',
+      293 |     });
+    > 294 |     await expect(carried).toContainText('may already have been claimed there');
+          |                           ^
+      295 |     await expect(
+      296 |       carried.getByRole('link', { name: 'BAS for 1 Aug 2026 to 31 Aug 2026' }),
+      297 |     ).toHaveAttribute('href', '/reports/bas?from=2026-08-01&to=2026-08-31');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-lodged-review.spec.ts:294:27
+    Error Context: test-results/web-bas-lodged-review-SS-P-eefc5-dgement-record-1440-T-0457--chromium/error-context.md
+    Error Context: test-results/web-bas-lodged-review-SS-P-eefc5-dgement-record-1440-T-0457--chromium/error-context.md
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-lodged-review-SS-P-eefc5-dgement-record-1440-T-0457--chromium/trace.zip
+    Usage:
+        pnpm exec playwright show-trace test-results/web-bas-lodged-review-SS-P-eefc5-dgement-record-1440-T-0457--chromium/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  2) [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:311:3 › SS-PLAT-471 a lodged August says its figures are a preparation, flags the late record and shows both warnings @ 1440 [T-0457] 
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByText('These are the figures LedgerForce prepared when the lodgement was recorded on 21 Dec 2026')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+    Call log:
+      - Expect "toBeVisible" getByText('These are the figures LedgerForce prepared when the lodgement was recorded on 21 Dec 2026') with timeout 5000ms
+      - waiting for getByText('These are the figures LedgerForce prepared when the lodgement was recorded on 21 Dec 2026')
+      319 |         'These are the figures LedgerForce prepared when the lodgement was recorded on 21 Dec 2026',
+      320 |       ),
+    > 321 |     ).toBeVisible();
+          |       ^
+      322 |     await expect(page.getByText('may differ from what was lodged')).toBeVisible();
+      323 |     await expect(page.getByText('recorded after the lodgement day')).toBeVisible();
+      324 |     const ws = page.getByRole('region', { name: 'Lodged BAS: attribution differs' });
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-lodged-review.spec.ts:321:7
+    Error Context: test-results/web-bas-lodged-review-SS-P-c7dd2--both-warnings-1440-T-0457--chromium/error-context.md
+    Error Context: test-results/web-bas-lodged-review-SS-P-c7dd2--both-warnings-1440-T-0457--chromium/error-context.md
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-lodged-review-SS-P-c7dd2--both-warnings-1440-T-0457--chromium/trace.zip
+    Usage:
+        pnpm exec playwright show-trace test-results/web-bas-lodged-review-SS-P-c7dd2--both-warnings-1440-T-0457--chromium/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  3) [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:285:3 › SS-PLAT-468 SS-PLAT-469 September names and links August, the period without a lodgement record @ 390 [T-0457] 
+    Error: expect(locator).toContainText(expected) failed
+    Locator: getByRole('region', { name: 'Carried past a period without a lodgement record' })
+    Expected substring: "may already have been claimed there"
+    Timeout: 5000ms
+    Error: element(s) not found
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Carried past a period without a lodgement record' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Carried past a period without a lodgement record' })
+      292 |       name: 'Carried past a period without a lodgement record',
+      293 |     });
+    > 294 |     await expect(carried).toContainText('may already have been claimed there');
+          |                           ^
+      295 |     await expect(
+      296 |       carried.getByRole('link', { name: 'BAS for 1 Aug 2026 to 31 Aug 2026' }),
+      297 |     ).toHaveAttribute('href', '/reports/bas?from=2026-08-01&to=2026-08-31');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-lodged-review.spec.ts:294:27
+    Error Context: test-results/web-bas-lodged-review-SS-P-41be1-odgement-record-390-T-0457--chromium/error-context.md
+    Error Context: test-results/web-bas-lodged-review-SS-P-41be1-odgement-record-390-T-0457--chromium/error-context.md
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-lodged-review-SS-P-41be1-odgement-record-390-T-0457--chromium/trace.zip
+    Usage:
+        pnpm exec playwright show-trace test-results/web-bas-lodged-review-SS-P-41be1-odgement-record-390-T-0457--chromium/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  4) [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:311:3 › SS-PLAT-471 a lodged August says its figures are a preparation, flags the late record and shows both warnings @ 390 [T-0457] 
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByText('These are the figures LedgerForce prepared when the lodgement was recorded on 21 Dec 2026')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+    Call log:
+      - Expect "toBeVisible" getByText('These are the figures LedgerForce prepared when the lodgement was recorded on 21 Dec 2026') with timeout 5000ms
+      - waiting for getByText('These are the figures LedgerForce prepared when the lodgement was recorded on 21 Dec 2026')
+      319 |         'These are the figures LedgerForce prepared when the lodgement was recorded on 21 Dec 2026',
+      320 |       ),
+    > 321 |     ).toBeVisible();
+          |       ^
+      322 |     await expect(page.getByText('may differ from what was lodged')).toBeVisible();
+      323 |     await expect(page.getByText('recorded after the lodgement day')).toBeVisible();
+      324 |     const ws = page.getByRole('region', { name: 'Lodged BAS: attribution differs' });
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-lodged-review.spec.ts:321:7
+    Error Context: test-results/web-bas-lodged-review-SS-P-d18dd-s-both-warnings-390-T-0457--chromium/error-context.md
+    Error Context: test-results/web-bas-lodged-review-SS-P-d18dd-s-both-warnings-390-T-0457--chromium/error-context.md
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-lodged-review-SS-P-d18dd-s-both-warnings-390-T-0457--chromium/trace.zip
+    Usage:
+        pnpm exec playwright show-trace test-results/web-bas-lodged-review-SS-P-d18dd-s-both-warnings-390-T-0457--chromium/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  4 failed
+    [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:285:3 › SS-PLAT-468 SS-PLAT-469 September names and links August, the period without a lodgement record @ 1440 [T-0457] 
+    [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:311:3 › SS-PLAT-471 a lodged August says its figures are a preparation, flags the late record and shows both warnings @ 1440 [T-0457] 
+    [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:285:3 › SS-PLAT-468 SS-PLAT-469 September names and links August, the period without a lodgement record @ 390 [T-0457] 
+    [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:311:3 › SS-PLAT-471 a lodged August says its figures are a preparation, flags the late record and shows both warnings @ 390 [T-0457] 
