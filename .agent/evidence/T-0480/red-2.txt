@@ -1,0 +1,36 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:43211
+(node:22633) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts (3 tests | 1 failed) 28914ms
+     × SS-PLAT-494 no line after a night whose jobs ran; one warn line with the count after a night whose jobs waited, and after one whose jobs retention removed 12496ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-494 the nightly fan-out counts the previous night's unclaimed sweep jobs [T-0480] > SS-PLAT-494 no line after a night whose jobs ran; one warn line with the count after a night whose jobs waited, and after one whose jobs retention removed
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ apps/worker/src/stripe-refund-sweep-mixed.db.test.ts:214:29
+    212|     const nightB: Record<string, unknown>[] = [];
+    213|     const sentB = await fanOutStripeRefundSweep(h.owner, url, b, (l) =…
+    214|     expect(sentB.unclaimed).toBe(tenants.length);
+       |                             ^
+    215|     expect(unclaimedLines(nightB)).toEqual([
+    216|       {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  14:56:32
+   Duration  30.80s (transform 599ms, setup 0ms, import 935ms, tests 28.91s, environment 0ms)
+

@@ -160,6 +160,8 @@ afterAll(async () => {
 
 interface Case {
   readonly queue: string;
+  /** Names a second case on the same queue. */
+  readonly label?: string;
   readonly data: () => object;
   readonly code: string;
   readonly start: (w: PgBoss) => Promise<unknown>;
@@ -242,6 +244,34 @@ const cases: Case[] = [
     code: '42P01',
     start: (w) => startSyncIssueWorker({ boss: w, db: failingDb() }),
   },
+  {
+    // T-0479 security review I1: an error escaping the payout sweep's own catch (here the
+    // completion log line, written after the sweep) reaches only the wrapper.
+    queue: STRIPE_PAYOUT_SWEEP_QUEUE,
+    label: 'error after the sweep',
+    data: () => ({}),
+    code: '42P01',
+    start: (w) => {
+      const client = dummyClient();
+      return startStripePayoutSweepWorker({
+        boss: w,
+        db: h.app,
+        deps: {
+          client: {
+            listPayouts: () => Promise.resolve([]),
+            listPayoutBalanceTransactions: (id) => client.listPayoutBalanceTransactions(id),
+            retrieveBalanceTransaction: (id) => client.retrieveBalanceTransaction(id),
+          },
+          mode: 'test',
+          owner: { tenantId: f.tenantId, companyId: f.companyId },
+          posting: {},
+          log: (line) => {
+            if (line['event'] === 'stripe.payout_sweep_done') throw dbError();
+          },
+        },
+      });
+    },
+  },
   // The owner's fan-outs (lf_migrator in production): the tenant list read fails.
   {
     queue: DAILY_FANOUT_QUEUE,
@@ -271,7 +301,7 @@ const cases: Case[] = [
 
 describe('SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479]', () => {
   for (const c of cases) {
-    it(`SS-PLAT-491 ${c.queue}: the failed job stores class and code only`, async () => {
+    it(`SS-PLAT-491 ${c.queue}${c.label ? ` (${c.label})` : ''}: the failed job stores class and code only`, async () => {
       const id = (await h.owner.send(c.queue, c.data(), { retryLimit: 0 })) ?? '';
       expect(id).not.toBe('');
       const w = await runtime();

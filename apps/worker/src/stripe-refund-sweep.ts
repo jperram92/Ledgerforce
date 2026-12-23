@@ -98,15 +98,34 @@ export async function fanOutStripeRefundSweep(
   owner: PgBoss,
   ownerUrl: string,
   now: Date,
-): Promise<{ tenants: string[]; sent: number }> {
+  log: (line: Record<string, unknown>) => void = (line) => console.log(JSON.stringify(line)),
+): Promise<{ tenants: string[]; sent: number; unclaimed: number }> {
   const tenants = await activeTenantIds(ownerUrl);
   const day = now.toISOString().slice(0, 10);
+  // T-0480 security review L2: count the previous night's jobs no worker claimed, so a deployment
+  // whose workers have no Stripe key (or are down) is visible every night. A job still waiting
+  // counts, and so does one that is gone: a claimed job stays (completed or failed) for days,
+  // while an unclaimed one may already have been removed by retention (20 to 44 h, DL-1692). A
+  // tenant activated since the previous fan-out, or a first night, is counted once too (DL-1693).
+  const previous = new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  let unclaimed = 0;
+  for (const tenantId of tenants) {
+    const job = await owner.getJobById(
+      STRIPE_REFUND_SWEEP_QUEUE,
+      jobId(STRIPE_REFUND_SWEEP_QUEUE, tenantId, previous),
+    );
+    if (!job || job.state === 'created') unclaimed += 1;
+  }
+  if (unclaimed > 0) {
+    log({ level: 'warn', event: 'stripe.refund_sweep_unclaimed', day: previous, jobs: unclaimed });
+  }
   let sent = 0;
   for (const tenantId of tenants) {
     const id = await owner.send(
       STRIPE_REFUND_SWEEP_QUEUE,
       { tenantId },
-      // T-0480: a job no keyed worker claims is removed, not failed, before the next fan-out.
+      // T-0480: a job no keyed worker claims is removed, never failed, by pg-boss maintenance
+      // 20 to 44 h after it was sent (DL-1692).
       {
         id: jobId(STRIPE_REFUND_SWEEP_QUEUE, tenantId, day),
         retentionSeconds: STRIPE_REFUND_SWEEP_RETENTION_SECONDS,
@@ -114,7 +133,7 @@ export async function fanOutStripeRefundSweep(
     );
     if (id) sent += 1;
   }
-  return { tenants, sent };
+  return { tenants, sent, unclaimed };
 }
 
 /** What the sweep reported for one document (T-0253 adds failures Stripe reports late). */
@@ -254,10 +273,13 @@ export async function startStripeRefundSweepWorker(opts: {
 }
 
 /**
- * How long an unclaimed tenant sweep job waits before pg-boss's maintenance removes it (T-0480):
- * 20 hours, so a deployment whose workers have no Stripe key never accumulates them, and every job
- * is gone before the next night's fan-out (24 h later) sends that tenant's next one. A job is
- * removed only while it is still waiting (created or retry); a running sweep is never touched.
+ * How long an unclaimed tenant sweep job waits before pg-boss's maintenance may remove it (T-0480):
+ * 20 hours. pg-boss maintains a queue at most once a day (its default maintenance interval), so a
+ * job is removed at the first maintenance after that: 20 to 44 h after it was sent, which is not
+ * always before the next night's fan-out (security review L1, DL-1692). A keyless deployment
+ * therefore holds at most two waiting jobs per tenant, never failed. A job is removed only while it
+ * is still waiting (created or retry); a running sweep is never touched. The nightly fan-out logs
+ * how many of the previous night's jobs were never claimed (DL-1693).
  */
 export const STRIPE_REFUND_SWEEP_RETENTION_SECONDS = 20 * 3600;
 

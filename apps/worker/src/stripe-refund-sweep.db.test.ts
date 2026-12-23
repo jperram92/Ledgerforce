@@ -50,6 +50,7 @@ import {
   fanOutStripeRefundSweep,
   installStripeRefundSweepSchedule,
   runTenantStripeRefundSweep,
+  startStripeRefundSweepWorker,
   STRIPE_REFUND_SWEEP_CRON,
   STRIPE_REFUND_SWEEP_FANOUT_QUEUE,
   STRIPE_REFUND_SWEEP_QUEUE,
@@ -421,4 +422,53 @@ describe('SS-PLAT-492 a document the sweep cannot check is logged with ids, clas
       expect(JSON.stringify(l)).not.toContain('could not be reached');
     }
   });
+});
+
+describe('SS-PLAT-491 the refund sweep worker stores an error escaping the sweep as class and code only [T-0479]', () => {
+  it("SS-PLAT-491 a failing log sink raises raw text outside the sweep's own catch; the stored job output has class and code only", async () => {
+    // Built from parts: a relation name with a UUID fragment and an amount.
+    const raw = ['zz', 'raw', 't0479', '0190aaaa', 'beef'].join('_');
+    await installStripeRefundSweepSchedule(h.owner); // idempotent; the queue may be new
+    const jobId =
+      (await h.owner.send(
+        STRIPE_REFUND_SWEEP_QUEUE,
+        { tenantId: f.tenantId },
+        { retryLimit: 0 },
+      )) ?? '';
+    expect(jobId).not.toBe('');
+    const w = await runtime();
+    await startStripeRefundSweepWorker({
+      boss: w,
+      db: h.app,
+      client: new StripeClient({
+        secretKey: 'sk_test_dummy',
+        mode: 'test',
+        baseUrl: 'http://127.0.0.1:9',
+      }),
+      outbox: {
+        publish: async () => {
+          throw new Error('nothing may be published');
+        },
+      },
+      // The per-document log line is written inside the sweep's catch, so its error escapes it.
+      log: () => {
+        throw Object.assign(new Error(`relation "app.${raw}" does not exist (amount 123.45)`), {
+          name: 'error',
+          code: '42P01',
+        });
+      },
+    });
+    let job = await h.owner.getJobById(STRIPE_REFUND_SWEEP_QUEUE, jobId);
+    for (let i = 0; i < 300 && job?.state !== 'failed'; i++) {
+      await h.clock.tick(1_000);
+      job = await h.owner.getJobById(STRIPE_REFUND_SWEEP_QUEUE, jobId);
+    }
+    await stop(w);
+    expect(job?.state).toBe('failed');
+    const stored = JSON.stringify(job?.output);
+    expect(stored).toContain('stripe.refunds.sweep: the job failed (error 42P01)');
+    for (const leak of [raw, 'beef', '123.45', 'does not exist', '"cause"']) {
+      expect(stored).not.toContain(leak);
+    }
+  }, 60_000);
 });
