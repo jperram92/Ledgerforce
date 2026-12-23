@@ -7980,3 +7980,45 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: build them here (rejected: card size and separate research on entered figures).
 - ADR: ADR-0140 amendment A4 · Status: accepted
 
+
+### DL-1663 — T-0457 review C1, C2, M6: warn on the BAS being prepared about periods without a lodgement record
+- Date: 2026-12-23 · By: claude · Task: T-0457 · Category: accounting
+- Decision: Three warnings on the BAS being prepared (ADR-0140 A5 R13): CARRIED_PAST_UNRECORDED_PERIOD for a carried decrease whose own period and this BAS are separated by periods with no lodgement record (named); EARLIER_PERIOD_NOT_LODGED without the "before the latest recorded lodgement" condition, grouped by period and excluding decreases a snapshot claims; CARRY_ASSUMED_BY_UNCONFIRMED for a decrease withheld only because R10 assumes an unconfirmed lodgement claimed it. Periods follow the BAS frequency in force (calendar month, calendar quarter, 1 July financial year; calendar month when no setting is in force). Warnings carry `periods`; the API returns them and the screen links them.
+- Why: accounting review 1 C1 (double claim, GST underpaid, silent), C2 (decrease never claimed, GST overpaid, silent until a later lodgement) and M6 (same failure on legacy records). Periods are only named when they hold a decrease (C2) or lie inside a carry span (C1), so a mid-year starter is not warned about empty periods.
+- Alternatives: refuse to prepare or record while a period is unrecorded (rejected: DL-1635, a lodgement is a fact; a refusal would block a company that starts mid-year); one warning per period (rejected: noisy for mid-year starters); stop carrying past an unrecorded period (rejected: it would lose the claim when that period did not claim it).
+- ADR: ADR-0140 amendment A5 · Status: accepted
+
+### DL-1664 — T-0457 review M5, M7, m1: credit-error corrections described as such; a note recorded after the lodgement record was not held
+- Date: 2026-12-23 · By: claude · Task: T-0457 · Category: accounting
+- Decision: When the attributed BAS was lodged first (by lodgement day, then period) and did not claim a decrease and a later BAS claimed it, LODGED_ATTRIBUTION_DIFFERS says the later BAS corrects a credit error of the attributed one ("no further action except records") on the own, attributed and claiming pages, without the debit-error paragraph. R8 for a lodged BAS also requires the note to be recorded no later than the lodgement record (`created_at` ≤ the lodgement's `created_at`), and a snapshotted BAS keeps its stored own-period treatment for labels and attribution. The debit-error text names the recklessness / intentional disregard exclusion (RQ-0254 S1).
+- Why: review M5 (a proper credit-error correction called a possible debit error could lead the preparer to reverse it), M7 (a note issued later on the lodgement day put the decrease back into the lodged BAS), m1. ATO correcting GST errors (search extracts, RQ-0254 S1–S3): a credit error may be corrected in a later BAS within the period of review, once.
+- Alternatives: compare the note's creation with the end of the lodgement day only (rejected: that is the M7 defect); read held-ness only from snapshots (rejected: it would hide the M5 credit error of an attributed BAS that did not carry the decrease).
+- ADR: ADR-0140 amendment A5 · Status: accepted
+
+### DL-1665 — T-0457 review M3, m3: the stored figures are a preparation, said plainly; late records flagged; React keys
+- Date: 2026-12-23 · By: claude · Task: T-0457 · Category: ui
+- Decision: A lodged BAS with an at_lodgement snapshot says "These are the figures LedgerForce prepared when the lodgement was recorded on <day> … may differ from what was lodged with the ATO"; a record made after the lodgement day (snapshot `recorded_on`, report time zone) is flagged; the lodgement form has a notice (its accessible description) that recording stores the current preparation permanently; the "every decrease … held" line adds that other periods need attention when lodged-BAS warnings name decreases. Warning keys include their position.
+- Why: accounting review M3 and C2 (wrong reassurance), m3 (duplicate keys for two warnings about one period).
+- Alternatives: a separate LODGEMENT_RECORDED_AFTER_DAY warning (rejected: most lodgements are recorded after the lodgement day, so it would add a warning to nearly every lodged period; the flag on the lodgement block says the same without noise).
+- ADR: ADR-0140 amendment A5 · Status: accepted
+
+### DL-1666 — T-0457 review M1, M2, M4, m2, m4 carded as release conditions (T-0464, T-0465, T-0475)
+- Date: 2026-12-23 · By: claude · Task: T-0457 · Category: scope
+- Decision: Not built in the fix branch, recorded as release conditions with the reviewer's examples: T-0465 (M1: show the stored labels on a lodged period and warn when the recomputation differs; a $75.00 decrease or a late sale posted into a lodged period is otherwise never reported); T-0464 (M4: record a revised BAS or correct a mistyped lodgement day or confirmation, releasing a claim, in addition to entered labels); new T-0475 (M2: store the presented labels and whole-dollar figures, or name them prepared figures; m2: research whether a correction moves G1/G18 or only 1A/1B; m4: cash basis and `ato_adjustment` notice now that snapshots are permanent).
+- Why: coordinator instruction; each needs research and a data-model decision of its own.
+- Alternatives: build them here (rejected: scope, and M4 needs a superseding-snapshot design).
+- ADR: ADR-0140 amendment A5 · Status: accepted
+
+### DL-1667 — T-0457 security M1, L2, L3: the BAS recording fence; set-based idempotent confirmation; one preparation
+- Date: 2026-12-23 · By: claude · Task: T-0457 · Category: security
+- Decision: A per-company advisory lock (`lf.bas-lodgement:<company>`, `packages/ledger/src/bas-recording-fence.ts`) is held EXCLUSIVE by recording (taken by the tax module's recordBasLodgement before any read, and by confirmLodgedBasDecreases) and SHARE by every journal post and reversal (after the idempotency replay check) and every adjustment note (after the contract lock), until commit. Writers never wait for each other; postings wait only while a BAS is being recorded (seconds with many contracts, until T-0476). Each decrease's treatment comes from `heldAtLodgement`, read in the statement that lists it. recordLodgedBas prepares once and recomputes only the warnings. The confirmation compares the claimed list as a set under the lock, so identical concurrent requests give 201 and 200 and a repeated item replays; an unknown source_type is 400 (API) / NOT_A_CANDIDATE (module) without echo.
+- Why: security review 1 M1 (a posting committed between statements made a snapshot permanently wrong), L2, L3, Info.
+- Alternatives: REPEATABLE READ (rejected: the posting engine and its guards are written for READ COMMITTED, and the request transaction is already open when recording starts, so the level cannot be set); compute twice and compare (rejected: still not one snapshot, and doubles the cost, L3); lock postings per period only (rejected: carried decreases and notes from other periods feed the preparation).
+- ADR: ADR-0140 amendment A5 · Status: accepted (pending independent security re-review)
+
+### DL-1668 — T-0457 security L1: migration 0117 ties snapshots to the company and seals them
+- Date: 2026-12-23 · By: claude · Task: T-0457 · Category: security
+- Decision: Migration 0117 (0116 not edited): UNIQUE (tenant_id, company_id, id) on bas_lodgement and on the snapshot; company-inclusive foreign keys snapshot → lodgement and decrease → snapshot and → journal_entry; a BEFORE INSERT trigger on label and decrease rows that refuses rows once a snapshot holds its declared count and refuses a decrease that is not a decrease of that company with that entry (source_id is polymorphic across four tables, so a trigger, not a foreign key); declared `label_count` and `decrease_count` with a deferred commit check of exactly that many rows; a tenant-wide one-claim index. Rows of another tenant are left to RLS (42501). The label table gets no company_id: it is reached only through its snapshot, which is company-bound, and nothing can be added to a stored snapshot. Snapshots stored before 0117 read 0 for both counts, so nothing can be added to them either.
+- Why: security review 1 L1 (another company's lodgement, a second claim under another company, rows added after storage were all accepted by direct SQL as lf_app).
+- Alternatives: an insert guard on the creating transaction id (rejected: savepoints give sub-transaction ids, and the generated cross-tenant positive controls could not insert); a foreign key per source table (rejected: four nullable columns would change the stored shape; the trigger checks the same).
+- ADR: ADR-0140 amendment A5 · Status: accepted (pending independent security re-review)

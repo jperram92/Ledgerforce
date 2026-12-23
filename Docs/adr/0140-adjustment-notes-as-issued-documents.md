@@ -263,3 +263,63 @@ preparation as it stands when recorded, which may differ from the figures actual
 | Cross-tenant isolation of the three tables | `packages/db/src/rls.db.test.ts` (generated) | `pnpm test:db` |
 | Routes: snapshot and warnings; confirmation 201/200/409/422/404/403/400, audited | `apps/api/src/tax/bas.db.test.ts` | `pnpm test:db` |
 | Screen at 1440 and 390, axe clean | `tests/e2e/web/bas-lodged-snapshot.spec.ts` | Playwright |
+
+## Amendment A5 (2026-12-23, T-0457 review fixes): warnings for unrecorded periods, credit-error corrections, record-time "held", and a consistent snapshot
+
+Status: Accepted under the standing delegations (accounting DL-0263; security DL-0691), on the
+findings of the independent accounting review 1 and security review 1 of T-0457
+(`.agent/evidence/T-0457/accounting-review-1.md`, `security-review-1.md`), which both re-review.
+Decisions DL-1663..DL-1668. A4 is unchanged; A5 adds to R8, R11–R13.
+
+**R8 (addition).** For a lodged BAS, a note recorded after the lodgement *record* was not held when
+that BAS was lodged, even on the lodgement day (the lodgement happened before it was recorded). A
+snapshotted BAS keeps the treatment it stored for its own decreases (left out stays left out,
+claimed stays claimed) for its labels and for attribution; a decrease it does not list follows R8.
+
+**R13 (additions).**
+- CARRIED_PAST_UNRECORDED_PERIOD: a decrease carried into P whose own period and P are separated
+  by BAS periods with no lodgement record warns on P, before and after it is lodged, naming those
+  periods: a BAS lodged for one of them may already have claimed it (a double claim underpays GST).
+- EARLIER_PERIOD_NOT_LODGED no longer needs a later recorded lodgement: every decrease over $75
+  dated before P in a period with no lodgement record, and not claimed by any snapshot, warns on P,
+  grouped by period. Periods with no such decrease are never named, so a company that starts
+  recording mid-year is not warned about empty periods.
+- CARRY_ASSUMED_BY_UNCONFIRMED: a decrease that P would carry but for a lodgement recorded without a
+  snapshot that R10 assumes claimed it warns on P, naming that lodgement to confirm.
+- LODGED_ATTRIBUTION_DIFFERS: when the attributed BAS was lodged first and did not claim the
+  decrease, and a later BAS claimed it, the later claim is described as correcting a credit error
+  of the attributed BAS ("no further action except records") on all three pages, not as a possible
+  debit error. The debit-error text names the exclusion for recklessness or intentional disregard.
+- Periods are derived from the BAS frequency in force (monthly: calendar month; quarterly:
+  calendar quarter; annual: 1 July to 30 June); warnings carry them as `periods`, and the screen
+  links each one. A lodged BAS says its stored figures are LedgerForce's preparation when the
+  lodgement was recorded and may differ from what was lodged, and flags a record made after the
+  lodgement day; the lodgement form says the preparation is stored permanently.
+
+**R11 (additions, security).**
+- Consistent snapshot: recording (`recordLodgedBas`, `confirmLodgedBasDecreases`, the tax module's
+  `recordBasLodgement`) holds the company's lodgement lock in EXCLUSIVE mode before anything is
+  read; every journal post and reversal (posting engine) and every adjustment note holds the same
+  lock in SHARE mode until commit (the BAS recording fence). Every statement of a recording
+  therefore sees one ledger. Each decrease's treatment comes from the "note held" flag read in the
+  same statement, never from absence. REPEATABLE READ was not used: the posting engine and guards
+  are written for READ COMMITTED, and the request transaction is already open.
+- The preparation runs once while recording.
+- Migration 0117: company-inclusive foreign keys (snapshot → lodgement, decrease → snapshot and
+  journal entry); a trigger checks that a snapshot decrease is a real decrease of the company (the
+  source id is polymorphic); one claim per decrease per tenant; a snapshot declares its row counts,
+  no row can be added beyond them, and a deferred check at commit requires exactly that many.
+- A confirmation is idempotent: the claimed list is a set, and the replay check runs under the lock.
+
+Release conditions carded, not built here: T-0464 (enter the lodged labels; record a revised BAS
+that releases a claim, review M4), T-0465 (show the stored labels on a lodged period and warn on
+differences, review M1), T-0475 (stored labels in lodged form, whole dollars, review M2; G-label
+movement for error corrections, m2; cash basis and `ato_adjustment` notice, m4), T-0476 (batch the
+per-contract query loop, security L3).
+
+| Check | Where | Gate |
+|---|---|---|
+| C1, C2 (incl. mid-year start), M6, M5, M7; fence race on two connections (both windows); one preparation; database guards of 0117 | `packages/modules/ar/src/bas-lodged-review.db.test.ts` | `pnpm test:db` |
+| No posting commits while a BAS is recorded; posts do not wait for each other | `packages/ledger/src/bas-recording-fence.db.test.ts` | `pnpm test:db` |
+| Warnings with `periods` in the API; confirmation 201+200 concurrently, set replay, 400 unknown source | `apps/api/src/tax/bas.db.test.ts` (SS-PLAT-474) | `pnpm test:db` |
+| Screen at 1440 and 390, axe clean | `tests/e2e/web/bas-lodged-review.spec.ts` | Playwright |
