@@ -20,6 +20,7 @@ import type { Database } from '@ledgerforce/db';
 import type { OutboxHandler } from '@ledgerforce/outbox';
 import type { Kysely } from 'kysely';
 import type { PgBoss } from 'pg-boss';
+import { JobFailure, safeJobHandler } from './job-errors.ts';
 
 export const BATCH_RUN_QUEUE = 'ar.batch.run';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -35,7 +36,7 @@ export function parseBatchJob(data: unknown): BatchJob {
   const out: Record<string, string> = {};
   for (const k of ['tenantId', 'companyId', 'batchId'] as const) {
     const v = d[k];
-    if (typeof v !== 'string' || !UUID.test(v)) throw new Error(`batch job has no valid ${k}`);
+    if (typeof v !== 'string' || !UUID.test(v)) throw new JobFailure(`batch job has no valid ${k}`);
     out[k] = v.toLowerCase();
   }
   return out as unknown as BatchJob;
@@ -79,8 +80,12 @@ export async function startBatchWorker(opts: {
   db: Kysely<Database>;
   outbox: DocumentOutbox;
 }): Promise<string> {
-  return opts.boss.work(BATCH_RUN_QUEUE, { batchSize: 1 }, async (jobs) => {
-    for (const j of jobs)
-      await runBatchJob(opts.db, { outbox: opts.outbox }, parseBatchJob(j.data));
-  });
+  return opts.boss.work(
+    BATCH_RUN_QUEUE,
+    { batchSize: 1 },
+    safeJobHandler(BATCH_RUN_QUEUE, async (jobs) => {
+      for (const j of jobs)
+        await runBatchJob(opts.db, { outbox: opts.outbox }, parseBatchJob(j.data));
+    }),
+  );
 }

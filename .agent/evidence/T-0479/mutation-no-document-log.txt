@@ -1,0 +1,36 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34225
+(node:8219) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/stripe-refund-sweep.db.test.ts (4 tests | 1 failed | 3 skipped) 1307ms
+     × SS-PLAT-492 Stripe unreachable: one warn line per document (no message text), then the count-only job error 33ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-sweep.db.test.ts > SS-PLAT-492 a document the sweep cannot check is logged with ids, class and code [T-0479] > SS-PLAT-492 Stripe unreachable: one warn line per document (no message text), then the count-only job error
+AssertionError: expected [] to have a length of 2 but got +0
+
+- Expected
++ Received
+
+- 2
++ 0
+
+ ❯ apps/worker/src/stripe-refund-sweep.db.test.ts:407:19
+    405|       );
+    406|     expect(n).not.toBeNull();
+    407|     expect(lines).toHaveLength(Number(n?.[1]));
+       |                   ^
+    408|     expect(lines.length).toBeGreaterThan(0);
+    409|     expect(lines.map((l) => l['refundId'])).toContain(strayId);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 skipped (4)
+   Start at  08:41:09
+   Duration  3.93s (transform 1.03s, setup 0ms, import 1.43s, tests 1.31s, environment 0ms)
+

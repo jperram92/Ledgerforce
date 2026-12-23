@@ -22,6 +22,7 @@ import { withTenant, type Database } from '@ledgerforce/db';
 import { sql, type Kysely } from 'kysely';
 import pg from 'pg';
 import type { PgBoss } from 'pg-boss';
+import { JobFailure, safeJobHandler } from './job-errors.ts';
 
 export const DAILY_FANOUT_QUEUE = 'daily.fanout';
 export const AR_REMINDERS_QUEUE = 'ar.reminders.run';
@@ -50,7 +51,8 @@ export function parseTenantJob(data: unknown): TenantJob {
     typeof data === 'object' && data !== null
       ? (data as Record<string, unknown>)['tenantId']
       : null;
-  if (typeof t !== 'string' || !UUID.test(t)) throw new Error('job data has no valid tenantId');
+  if (typeof t !== 'string' || !UUID.test(t))
+    throw new JobFailure('job data has no valid tenantId');
   return { tenantId: t.toLowerCase() };
 }
 
@@ -148,17 +150,25 @@ export async function startReminderWorker(opts: {
   now?: () => Date;
 }): Promise<string> {
   const now = opts.now ?? (() => new Date());
-  return opts.boss.work(AR_REMINDERS_QUEUE, { batchSize: 1 }, async (jobs) => {
-    for (const job of jobs) {
-      const { tenantId } = parseTenantJob(job.data);
-      await runTenantReminders(opts.db, { outbox: opts.outbox }, tenantId, now());
-    }
-  });
+  return opts.boss.work(
+    AR_REMINDERS_QUEUE,
+    { batchSize: 1 },
+    safeJobHandler(AR_REMINDERS_QUEUE, async (jobs) => {
+      for (const job of jobs) {
+        const { tenantId } = parseTenantJob(job.data);
+        await runTenantReminders(opts.db, { outbox: opts.outbox }, tenantId, now());
+      }
+    }),
+  );
 }
 
 /** Owner instance: consume `daily.fanout` (the schedule's job) by fanning out per tenant. */
 export async function startFanOutWorker(owner: PgBoss, ownerUrl: string): Promise<string> {
-  return owner.work(DAILY_FANOUT_QUEUE, { batchSize: 1 }, async () => {
-    await fanOutDailyJobs(owner, ownerUrl, new Date());
-  });
+  return owner.work(
+    DAILY_FANOUT_QUEUE,
+    { batchSize: 1 },
+    safeJobHandler(DAILY_FANOUT_QUEUE, async () => {
+      await fanOutDailyJobs(owner, ownerUrl, new Date());
+    }),
+  );
 }

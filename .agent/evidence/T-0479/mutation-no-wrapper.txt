@@ -1,0 +1,86 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36501
+(node:6534) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/job-output.db.test.ts (13 tests | 11 failed) 1694ms
+     × SS-PLAT-491 ar.reminders.run: the failed job stores class and code only 67ms
+     × SS-PLAT-491 ar.batch.run: the failed job stores class and code only 40ms
+     × SS-PLAT-491 security.notices.dispatch: the failed job stores class and code only 36ms
+     × SS-PLAT-491 ap.inbox.poll: the failed job stores class and code only 36ms
+     × SS-PLAT-491 outbox.deliver.dead: the failed job stores class and code only 40ms
+     × SS-PLAT-491 daily.fanout: the failed job stores class and code only 36ms
+     × SS-PLAT-491 security.notices.fanout: the failed job stores class and code only 33ms
+     × SS-PLAT-491 ap.inbox.fanout: the failed job stores class and code only 42ms
+     × SS-PLAT-491 stripe.refunds.sweep.fanout: the failed job stores class and code only 42ms
+     × SS-PLAT-491 outbox.deliver: a delivery whose failure cannot be recorded stores class and code only 65ms
+     × SS-PLAT-491 outbox.render: a delivery whose failure cannot be recorded stores class and code only 64ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/job-output.db.test.ts > SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] > SS-PLAT-491 ar.reminders.run: the failed job stores class and code only
+ FAIL  |db| apps/worker/src/job-output.db.test.ts > SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] > SS-PLAT-491 ar.batch.run: the failed job stores class and code only
+ FAIL  |db| apps/worker/src/job-output.db.test.ts > SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] > SS-PLAT-491 security.notices.dispatch: the failed job stores class and code only
+ FAIL  |db| apps/worker/src/job-output.db.test.ts > SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] > SS-PLAT-491 ap.inbox.poll: the failed job stores class and code only
+ FAIL  |db| apps/worker/src/job-output.db.test.ts > SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] > SS-PLAT-491 outbox.deliver.dead: the failed job stores class and code only
+AssertionError: expected '{"code":"42P01","name":"error","stack…' not to contain 'zz_raw_t0479_0190aaaa_beef'
+
+Expected: "zz_raw_t0479_0190aaaa_beef"
+Received: "{"code":"42P01","name":"error","stack":"error: relation \"app.zz_raw_t0479_0190aaaa_beef\" does not exist (amount 123.45)\n    at dbError (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/worker/src/job-output.db.test.ts:89:17)\n    at FailingQueries.transformQuery (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/worker/src/job-output.db.test.ts:102:13)\n    at DefaultQueryExecutor.transformQuery (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:17:44)\n    at NotCommittedOrRolledBackAssertingExecutor.transformQuery (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1048:31)\n    at #toOperationNode (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/raw-builder/raw-builder.js:54:25)\n    at #compile (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/raw-builder/raw-builder.js:57:59)\n    at RawBuilderImpl.execute (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/raw-builder/raw-builder.js:43:51)\n    at enterTenant (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/packages/db/src/tenant.ts:36:69)\n    at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/packages/db/src/tenant.ts:28:11\n    at file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:38","message":"relation \"app.zz_raw_t0479_0190aaaa_beef\" does not exist (amount 123.45)"}"
+
+ ❯ expectSafe apps/worker/src/job-output.db.test.ts:135:24
+    133|   expect(stored).toContain(code);
+    134|   for (const raw of [RAW, 'beef', AMOUNT, 'does not exist', '"cause"']…
+    135|     expect(stored).not.toContain(raw);
+       |                        ^
+    136|   }
+    137| }
+ ❯ apps/worker/src/job-output.db.test.ts:281:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/11]⎯
+
+ FAIL  |db| apps/worker/src/job-output.db.test.ts > SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] > SS-PLAT-491 daily.fanout: the failed job stores class and code only
+ FAIL  |db| apps/worker/src/job-output.db.test.ts > SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] > SS-PLAT-491 security.notices.fanout: the failed job stores class and code only
+ FAIL  |db| apps/worker/src/job-output.db.test.ts > SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] > SS-PLAT-491 ap.inbox.fanout: the failed job stores class and code only
+ FAIL  |db| apps/worker/src/job-output.db.test.ts > SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] > SS-PLAT-491 stripe.refunds.sweep.fanout: the failed job stores class and code only
+AssertionError: expected '{"code":"3D000","file":"postinit.c","…' not to contain 'zz_raw_t0479_0190aaaa_beef'
+
+Expected: "zz_raw_t0479_0190aaaa_beef"
+Received: "{"code":"3D000","file":"postinit.c","line":"1021","name":"error","stack":"error: database \"zz_raw_t0479_0190aaaa_beef\" does not exist\n    at parseErrorMessage (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/pg-protocol@1.16.1/node_modules/pg-protocol/dist/parser.js:306:11)\n    at Parser.handlePacket (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/pg-protocol@1.16.1/node_modules/pg-protocol/dist/parser.js:143:27)\n    at Parser.parse (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/pg-protocol@1.16.1/node_modules/pg-protocol/dist/parser.js:37:38)\n    at Socket.<anonymous> (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/pg-protocol@1.16.1/node_modules/pg-protocol/dist/index.js:12:42)\n    at Socket.emit (node:events:519:28)\n    at addChunk (node:internal/streams/readable:561:12)\n    at readableAddChunkPushByteMode (node:internal/streams/readable:512:3)\n    at Readable.push (node:internal/streams/readable:392:5)\n    at TCP.onStreamRead (node:internal/stream_base_commons:189:23)","length":112,"message":"database \"zz_raw_t0479_0190aaaa_beef\" does not exist","routine":"InitPostgres","severity":"FATAL"}"
+
+ ❯ expectSafe apps/worker/src/job-output.db.test.ts:135:24
+    133|   expect(stored).toContain(code);
+    134|   for (const raw of [RAW, 'beef', AMOUNT, 'does not exist', '"cause"']…
+    135|     expect(stored).not.toContain(raw);
+       |                        ^
+    136|   }
+    137| }
+ ❯ apps/worker/src/job-output.db.test.ts:281:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/11]⎯
+
+ FAIL  |db| apps/worker/src/job-output.db.test.ts > SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] > SS-PLAT-491 outbox.deliver: a delivery whose failure cannot be recorded stores class and code only
+ FAIL  |db| apps/worker/src/job-output.db.test.ts > SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] > SS-PLAT-491 outbox.render: a delivery whose failure cannot be recorded stores class and code only
+AssertionError: expected '{"code":"42P01","name":"error","stack…' not to contain 'zz_raw_t0479_0190aaaa_beef'
+
+Expected: "zz_raw_t0479_0190aaaa_beef"
+Received: "{"code":"42P01","name":"error","stack":"error: relation \"app.zz_raw_t0479_0190aaaa_beef\" does not exist (amount 123.45)\n    at dbError (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/worker/src/job-output.db.test.ts:89:17)\n    at FailingQueries.transformQuery (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/worker/src/job-output.db.test.ts:102:13)\n    at DefaultQueryExecutor.transformQuery (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:17:44)\n    at NotCommittedOrRolledBackAssertingExecutor.transformQuery (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1048:31)\n    at #toOperationNode (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/raw-builder/raw-builder.js:54:25)\n    at #compile (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/raw-builder/raw-builder.js:57:59)\n    at RawBuilderImpl.execute (file:///home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/raw-builder/raw-builder.js:43:51)\n    at recordDeliveryFailure (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/packages/outbox/src/sync-issues.ts:112:19)\n    at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/worker/src/outbox-worker.ts:85:7\n    at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/packages/db/src/tenant.ts:29:12","message":"relation \"app.zz_raw_t0479_0190aaaa_beef\" does not exist (amount 123.45)"}"
+
+ ❯ expectSafe apps/worker/src/job-output.db.test.ts:135:24
+    133|   expect(stored).toContain(code);
+    134|   for (const raw of [RAW, 'beef', AMOUNT, 'does not exist', '"cause"']…
+    135|     expect(stored).not.toContain(raw);
+       |                        ^
+    136|   }
+    137| }
+ ❯ apps/worker/src/job-output.db.test.ts:320:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/11]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  11 failed | 2 passed (13)
+   Start at  08:40:12
+   Duration  4.66s (transform 1.36s, setup 0ms, import 2.18s, tests 1.69s, environment 0ms)
+

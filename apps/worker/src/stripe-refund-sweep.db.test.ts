@@ -376,3 +376,49 @@ describe('SS-UC11-28 T-0253 the nightly job also reverses a recorded Stripe refu
     expect(h.errors).toEqual([]);
   });
 });
+
+describe('SS-PLAT-492 a document the sweep cannot check is logged with ids, class and code [T-0479]', () => {
+  it('SS-PLAT-492 Stripe unreachable: one warn line per document (no message text), then the count-only job error', async () => {
+    const unreachable = new StripeClient({
+      secretKey: 'sk_test_dummy',
+      mode: 'test',
+      baseUrl: 'http://127.0.0.1:9',
+    });
+    const lines: Record<string, unknown>[] = [];
+    const failure = await runTenantStripeRefundSweep(
+      h.app,
+      {
+        client: unreachable,
+        outbox: {
+          publish: async () => {
+            throw new Error('nothing may be published');
+          },
+        },
+        log: (l) => lines.push(l),
+      },
+      f.tenantId,
+    ).catch((e: unknown) => e as Error);
+    expect(failure).toBeInstanceOf(Error);
+    const n =
+      /^stripe refund sweep: (\d+) document\(s\) could not be checked with Stripe; the job is retried$/.exec(
+        (failure as Error).message,
+      );
+    expect(n).not.toBeNull();
+    expect(lines).toHaveLength(Number(n?.[1]));
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.map((l) => l['refundId'])).toContain(strayId);
+    for (const l of lines) {
+      expect(l).toEqual({
+        level: 'warn',
+        event: 'stripe.refund_sweep_document_failed',
+        tenantId: f.tenantId,
+        companyId: f.companyId,
+        refundId: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown,
+        check: expect.stringMatching(/^(unrecorded|failure)$/) as unknown,
+        errorClass: 'StripeApiError',
+        errorCode: 'unreachable',
+      });
+      expect(JSON.stringify(l)).not.toContain('could not be reached');
+    }
+  });
+});

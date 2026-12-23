@@ -43,6 +43,7 @@ import type { OutboxHandler } from '@ledgerforce/outbox';
 import type { Kysely } from 'kysely';
 import type { PgBoss } from 'pg-boss';
 import { activeTenantIds, jobId, parseTenantJob } from './daily-jobs.ts';
+import { JobFailure, safeJobHandler } from './job-errors.ts';
 
 /**
  * The worker's Stripe refund handlers (security review r14 M1). The read-only checks and notices
@@ -127,10 +128,36 @@ export interface TenantStripeRefundSweep {
 /** Worker (lf_app): sweep every company of one tenant; one tenant transaction per document. */
 export async function runTenantStripeRefundSweep(
   db: Kysely<Database>,
-  deps: { client: StripeClient; outbox: DocumentOutbox },
+  deps: {
+    client: StripeClient;
+    outbox: DocumentOutbox;
+    /** T-0479: where a document that could not be checked is logged (default: stdout JSON). */
+    log?: ((line: Record<string, unknown>) => void) | undefined;
+  },
   tenant: unknown,
 ): Promise<TenantStripeRefundSweep> {
   const { tenantId } = parseTenantJob({ tenantId: tenant });
+  const log = deps.log ?? ((line: Record<string, unknown>) => console.log(JSON.stringify(line)));
+  // T-0479 (review I3): each document that could not be checked is logged with ids, class and
+  // code only, so a failed night can be diagnosed without raw error text.
+  const documentFailed = (
+    check: 'unrecorded' | 'failure',
+    companyId: string,
+    refundId: string,
+    error: unknown,
+  ) => {
+    const { errorClass, errorCode } = errorSummary(error);
+    log({
+      level: 'warn',
+      event: 'stripe.refund_sweep_document_failed',
+      tenantId,
+      companyId,
+      refundId,
+      check,
+      errorClass,
+      errorCode,
+    });
+  };
   let plan: { companyId: string; ids: string[]; paid: string[] }[];
   try {
     plan = await withTenant(db, tenantId, async (trx) => {
@@ -150,8 +177,7 @@ export async function runTenantStripeRefundSweep(
     // Class and code only, and no `cause`: pg-boss stores a failed job's error with
     // serialize-error (cause, message and stack) in pgboss.job.output, which has no RLS
     // (T-0459, T-0448 security re-review, DL-1652; as DL-1629 for the payout sweep).
-    // eslint-disable-next-line preserve-caught-error -- raw cause must not reach pgboss.job.output (DL-1652)
-    throw new Error(
+    throw new JobFailure(
       `stripe refund sweep: planning the sweep failed (${errorClass}${errorCode ? ` ${errorCode}` : ''}); the job is retried`,
     );
   }
@@ -169,6 +195,7 @@ export async function runTenantStripeRefundSweep(
       } catch (error) {
         failed += 1;
         errors.push(error);
+        documentFailed('unrecorded', p.companyId, refundId, error);
       }
     }
     // T-0253: paid documents whose recorded Stripe refund Stripe failed or canceled.
@@ -184,6 +211,7 @@ export async function runTenantStripeRefundSweep(
       } catch (error) {
         failed += 1;
         errors.push(error);
+        documentFailed('failure', p.companyId, refundId, error);
       }
     }
     companies.push({
@@ -194,7 +222,7 @@ export async function runTenantStripeRefundSweep(
     });
   }
   if (errors.length > 0) {
-    throw new Error(
+    throw new JobFailure(
       `stripe refund sweep: ${String(errors.length)} document(s) could not be checked with Stripe; the job is retried`,
     );
   }
@@ -207,13 +235,18 @@ export async function startStripeRefundSweepWorker(opts: {
   db: Kysely<Database>;
   client: StripeClient;
   outbox: DocumentOutbox;
+  log?: (line: Record<string, unknown>) => void;
 }): Promise<string> {
-  return opts.boss.work(STRIPE_REFUND_SWEEP_QUEUE, { batchSize: 1 }, async (jobs) => {
-    for (const job of jobs) {
-      const { tenantId } = parseTenantJob(job.data);
-      await runTenantStripeRefundSweep(opts.db, opts, tenantId);
-    }
-  });
+  return opts.boss.work(
+    STRIPE_REFUND_SWEEP_QUEUE,
+    { batchSize: 1 },
+    safeJobHandler(STRIPE_REFUND_SWEEP_QUEUE, async (jobs) => {
+      for (const job of jobs) {
+        const { tenantId } = parseTenantJob(job.data);
+        await runTenantStripeRefundSweep(opts.db, opts, tenantId);
+      }
+    }),
+  );
 }
 
 /**
@@ -225,10 +258,14 @@ export async function startStripeRefundSweepNoopWorker(opts: {
   boss: PgBoss;
   log: (line: Record<string, unknown>) => void;
 }): Promise<string> {
-  return opts.boss.work(STRIPE_REFUND_SWEEP_QUEUE, { batchSize: 1 }, async (jobs) => {
-    opts.log({ level: 'warn', event: 'stripe.refund_sweep_not_configured', jobs: jobs.length });
-    await Promise.resolve();
-  });
+  return opts.boss.work(
+    STRIPE_REFUND_SWEEP_QUEUE,
+    { batchSize: 1 },
+    safeJobHandler(STRIPE_REFUND_SWEEP_QUEUE, async (jobs) => {
+      opts.log({ level: 'warn', event: 'stripe.refund_sweep_not_configured', jobs: jobs.length });
+      await Promise.resolve();
+    }),
+  );
 }
 
 /** Owner instance: consume `stripe.refunds.sweep.fanout` (the schedule's job) by fanning out. */
@@ -236,7 +273,11 @@ export async function startStripeRefundSweepFanOutWorker(
   owner: PgBoss,
   ownerUrl: string,
 ): Promise<string> {
-  return owner.work(STRIPE_REFUND_SWEEP_FANOUT_QUEUE, { batchSize: 1 }, async () => {
-    await fanOutStripeRefundSweep(owner, ownerUrl, new Date());
-  });
+  return owner.work(
+    STRIPE_REFUND_SWEEP_FANOUT_QUEUE,
+    { batchSize: 1 },
+    safeJobHandler(STRIPE_REFUND_SWEEP_FANOUT_QUEUE, async () => {
+      await fanOutStripeRefundSweep(owner, ownerUrl, new Date());
+    }),
+  );
 }
