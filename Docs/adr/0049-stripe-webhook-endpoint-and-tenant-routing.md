@@ -115,3 +115,13 @@ It still needs the independent security review before main.
 | Rule | Enforced by |
 |---|---|
 | 6 | `packages/connectors/stripe/src/connected-account.contract.test.ts` (SS-PLAT-459) |
+
+### Amendment 1 — independent security review: PASS (2026-12-22, DL-1671)
+
+The review (`.agent/evidence/T-0458/security-review-1.md`) meets the condition above. Two corrections:
+
+- Rule 6 covers events that carry `account`. An event of a Stripe organisation carries `context`;
+  one without `account` is still handled as a platform event. The rule for it is card T-0477.
+- "Only if the endpoint was created with `connect: true`" describes connected-account events. It
+  could not be checked against docs.stripe.com, which is blocked from the build environment; the
+  basis is the stripe-node types.

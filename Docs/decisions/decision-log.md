@@ -8056,3 +8056,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: RQ-0255 Q4/S7. This is a different mechanism (Express, not Nest) that needs its own ordering and its own tests, and the card's ACs name the Nest path.
 - Alternatives: fold into T-0463 (rejected: scope; a 4xx whose answer must stay unchanged needs its own test).
 - ADR: none · Status: accepted
+
+### DL-1671 — T-0458, T-0459 and T-0463 independent security review PASS; ADR-0049 amendment 1 accepted; T-0477..T-0480 carded
+- Date: 2026-12-22 · By: claude · Task: T-0458, T-0459, T-0463 · Category: security
+- Decision: accept the three cards and ADR-0049 amendment 1 on the independent review (`.agent/evidence/T-0458/security-review-1.md`: PASS, five Low, four Info). L1 → T-0480; L2 → T-0477 and the ADR correction; L3 → RQ-0255 addendum 1, and T-0472 becomes a regression test (this corrects DL-1654's reason); L4 → T-0478; L5 and I3 → T-0479. I1 and I4 need no change.
+- Why: no finding is Medium or higher and none is a regression that loses money or data. L1 needs a misconfigured second worker and is covered by later sweeps.
+- Alternatives: fix the Lows in this round (rejected: each needs its own tests, and the round is held only by T-0457).
+- ADR: ADR-0049 (amendment 1) · Status: accepted

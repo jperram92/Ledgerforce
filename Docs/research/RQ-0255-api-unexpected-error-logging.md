@@ -102,3 +102,11 @@ An operator correlates through the request id. The error class and code (e.g.
   captured stdout and stderr (T-0463 AC-2/3).
 - Express-level middleware errors are a separate card (T-0472).
 - Decision DL-1653.
+
+## Addendum 1 (2026-12-22, T-0463 security review L3) — S7 and Q4 corrected
+
+S7 and Q4 say that errors from plain Express middleware never reach Nest's filters. That is wrong
+for the installed version: Nest 12.1.2 registers its own Express error handler, so these errors do
+reach the global filters. With `NODE_ENV=production` the reviewer found that malformed JSON and a bad
+URL parameter logged nothing, and that 413 and 415 logged only the redacted line. No tested path
+leaked. T-0472 stays as a regression test of this behaviour (DL-1671).
