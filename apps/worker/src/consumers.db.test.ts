@@ -1,5 +1,5 @@
 /**
- * T-0486 AC-4 (T-0479 security review, "not checked"; DL-1722): the worker's start-up wiring.
+ * T-0486 AC-4 (T-0479 security review, "not checked"; DL-1720): the worker's start-up wiring.
  * `startWorkerConsumers` is what main.ts calls; for each configuration it must start exactly the
  * consumers that configuration can serve. Real PostgreSQL; pg-boss through the outbox harness
  * (TestClock, nothing sleeps).

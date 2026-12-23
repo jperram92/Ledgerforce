@@ -50,7 +50,7 @@ const OWN_SCHEMAS = new Set(['app', 'audit']);
 const CONSTRAINT = /^[a-z][a-z0-9_]{0,62}$/;
 
 /**
- * Where an error was raised (T-0478, DL-1721): up to two application stack frames as
+ * Where an error was raised (T-0478, DL-1723): up to two application stack frames as
  * `path:line`, relative to the install root. Frames are read only after the error's own header
  * (`<name>: <message>`, which may hold request text and forged frames); when the stack does not
  * start with that header, nothing is read. A frame counts only under the root, outside

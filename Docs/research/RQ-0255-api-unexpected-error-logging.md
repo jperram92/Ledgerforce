@@ -110,3 +110,23 @@ for the installed version: Nest 12.1.2 registers its own Express error handler, 
 reach the global filters. With `NODE_ENV=production` the reviewer found that malformed JSON and a bad
 URL parameter logged nothing, and that 413 and 415 logged only the redacted line. No tested path
 leaked. T-0472 stays as a regression test of this behaviour (DL-1671).
+
+## Addendum 2 (2026-12-23, T-0472 AC-1) — which middleware can call `next(err)`
+
+Read from `apps/api/src/app.ts` and `apps/api/src/security/*` at 7c45723a, checked with
+`middleware-errors.db.test.ts` (API created with NODE_ENV=production):
+
+| Middleware | Errors it passes on | Answer today | Logged |
+|---|---|---|---|
+| Nest's JSON / urlencoded / raw parsers (100 kB, `rawBody: true`) | malformed JSON (SyntaxError, status 400), too large (413), unsupported charset or encoding (415) | 400 BadRequestException with the parser's message (a position, not the text); 413 `{statusCode, message: 'request entity too large'}`; 415 `{statusCode, message: 'unsupported charset "<CHARSET>"'}` | 400: nothing; 413/415: one redacted line |
+| Express router parameter decoding | an undecodable `%` sequence does not match the route | 404, Nest's default body naming the requested path | nothing |
+| `applySecurity` (headers, trusted proxy hops, rate limits) | none: rate limiting answers 429 `rate_limited` itself | — | — |
+| CSRF guard | none: answers 403 `csrf_rejected` itself | — | — |
+| Statement import and logo upload readers (`scopedJsonBody`) | none: answer 400 `invalid_json` / `request_aborted`, 413, 415 themselves | — | — |
+| Inbound webhook readers (Mailgun, SendGrid, Postmark, SES) | none: answer their refusals themselves | — | — |
+| `requestIdMiddleware` | none | — | — |
+
+So every error that reaches Express's chain goes through Nest's global filter (addendum 1); nothing
+reaches Express's final handler, which would log `err.stack` outside the test environment. The 404
+and 415 bodies echo the requester's own path or charset back to the requester only. DL-1722.
+

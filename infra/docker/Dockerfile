@@ -86,7 +86,7 @@ RUN apk add --no-cache apk-tools-static
 FROM node-runtime AS api
 ENV HOST=0.0.0.0 PORT=3000
 EXPOSE 3000
-# Stack locations in the redacted error line name src files and lines (T-0478, DL-1721).
+# Stack locations in the redacted error line name src files and lines (T-0478, DL-1723).
 CMD ["node", "--enable-source-maps", "apps/api/dist/main.js"]
 
 FROM node-runtime AS worker

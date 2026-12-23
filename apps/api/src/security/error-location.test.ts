@@ -1,5 +1,5 @@
 /**
- * T-0478 (T-0458 security review L4, DL-1721): the redacted line for an unexpected error adds where
+ * T-0478 (T-0458 security review L4, DL-1723): the redacted line for an unexpected error adds where
  * it was raised, as up to two application stack frames `path:line`, and the constraint name of a
  * database error on one of our schemas. A path or line never carries request data: frames are read
  * only after the error's own header (`<name>: <message>`, which may hold request text and fake

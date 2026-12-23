@@ -1,5 +1,5 @@
 /**
- * Which pg-boss consumers a worker process starts, from its configuration (T-0486 AC-4, DL-1722).
+ * Which pg-boss consumers a worker process starts, from its configuration (T-0486 AC-4, DL-1720).
  * main.ts reads the environment, builds the clients and calls `startWorkerConsumers`; this module
  * holds the start-up wiring so a db test can check it for each configuration (SS-PLAT-519).
  *

@@ -439,10 +439,11 @@ graph LR
 | [T-0466](T-0466.md) | Stripe payout failure posted after its deposit was matched to a line dated after the failure raises a Sync issue | MVP | todo | T-0454 | UC-03, UC-08 | 0 |
 | [T-0474](T-0474.md) | Reconciliation report reads balance, lines and items from one snapshot | MVP | verifying | T-0454 | UC-08 | 0 |
 | [T-0477](T-0477.md) | Stripe: a rule for signed events that carry an organisation context | MVP | todo | T-0458 | UC-03 | 0 |
-| [T-0478](T-0478.md) | API error log: sanitised file and line for unexpected errors | MVP | todo | T-0463 | UC-08 | 0 |
+| [T-0478](T-0478.md) | API error log: sanitised file and line for unexpected errors | MVP | verifying | T-0463 | UC-08 | 0 |
 | [T-0479](T-0479.md) | Worker queues: no raw error text in pgboss.job.output | MVP | verifying | T-0459 | UC-08 | 0 |
 | [T-0480](T-0480.md) | Refund sweep: a worker without the Stripe key must not take jobs from one that has it | MVP | verifying | T-0459 | UC-03 | 0 |
-| [T-0486](T-0486.md) | Payout sweep: a worker without the Stripe key must not take the job; inbox poll log text | MVP | todo | T-0480 | UC-03, UC-08 | 0 |
+| [T-0486](T-0486.md) | Payout sweep: a worker without the Stripe key must not take the job; inbox poll log text | MVP | verifying | T-0480 | UC-03, UC-08 | 0 |
+| [T-0493](T-0493.md) | Payout sweep: log when the nightly job was never claimed | MVP | todo | T-0486 | UC-03, UC-08 | 0 |
 | [T-0488](T-0488.md) | BAS warnings: an earlier BAS prepared late beside a claim made after lodgement; clearer warning and recording-form text | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 
 ## Latest update — 2026-11-01
@@ -471,7 +472,7 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0487](T-0487.md) | Invoice PDF versions: list earlier versions, and a manual path for legacy PDFs that need review, including sending the held email (T-0470 follow-up; release condition) | MVP | todo | T-0470 | UC-01, UC-02 | 0 |
 | [T-0489](T-0489.md) | Customer emails other than the invoice email (overdue reminder; future statement and credit-note emails) must not contradict the issued document: seller name read live (T-0470 follow-up) | MVP | todo | T-0470 | UC-01, UC-04 | 0 |
 | [T-0463](T-0463.md) | API: unexpected errors from the Stripe webhook (and other routes) are logged without raw message text or stack | MVP | verifying | T-0448 | UC-03, UC-08 | 0 |
-| [T-0472](T-0472.md) | API: errors from plain Express middleware (outside Nest's filters) are logged without raw text or stack | MVP | todo | T-0463 | UC-03, UC-08 | 0 |
+| [T-0472](T-0472.md) | API: errors from plain Express middleware (outside Nest's filters) are logged without raw text or stack | MVP | verifying | T-0463 | UC-03, UC-08 | 0 |
 | [T-0475](T-0475.md) | Lodged BAS snapshot: store the labels in lodged form (whole dollars, no negatives); G labels on error corrections; cash-basis notice | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0476](T-0476.md) | BAS preparation: batch the per-contract GST drift query loop | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0481](T-0481.md) | BAS screen: open on the last full BAS period of the frequency in force, not always last month | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
