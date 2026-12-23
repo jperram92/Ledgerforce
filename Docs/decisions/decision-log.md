@@ -8351,3 +8351,17 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the reviewer's PASS with L-1 and the corrections it listed; the coordinator's items 1–5.
 - Alternatives: documenting a manual repair for failed requests without a Sync issue (rejected: the recency rule is small and safe; a late run is harmless).
 - ADR: ADR-0136 amendment 6, ADR-0143 amendment 3 (Accepted) · Status: accepted
+
+### DL-1724 — Node 22.24.0, Vite 8.3.8, parse5 8.1.1 and domutils 4.1.2 for the image scan
+- Date: 2026-12-23 · By: claude (lead) · Task: T-0494 · Category: security
+- Decision: pin Node 22.24.0 (`.nvmrc`, both base images by digest) and Vite 8.3.8; force parse5 and domutils to their fixed versions with pnpm overrides, because jsdom and the LWC test preset still ask for older ones. Rename a made-up idempotency key in a Stripe test that the secret scan reads as an API key. Scanner thresholds and exception lists are unchanged.
+- Why: the image scan reports one Critical (Vite) and six High findings, all with fixes. Vite, parse5 and domutils are development tools; the scan lists them for the runtime images too.
+- Alternatives: remove the lockfile from the images so that the scan stops listing development tools (not chosen here: it would hide the finding instead of fixing it); Vite 8.4 (rejected: a minor upgrade is not needed for the fix).
+- ADR: none (development tools and a patch release of the runtime) · Status: accepted
+
+### DL-1725 — The PostgreSQL 17.12 crash in CI becomes T-0495
+- Date: 2026-12-23 · By: claude (lead) · Task: T-0495 · Category: process
+- Decision: research the segmentation fault as its own card before the release; do not change the workflow, the tests or the gate to get green.
+- Why: every failed coverage run examined on GitHub shows the same crash in PostgreSQL 17.12, the version the product runs on, and no newer 17 minor exists yet.
+- Alternatives: rerun until green (rejected: it fails every time); drop the second pass (rejected: weakens gate 2c).
+- ADR: none · Status: accepted

@@ -1,0 +1,9 @@
+Node 22.24.0, unit+ui+web+api-unit
+ Test Files  171 passed (171)
+      Tests  2028 passed (2028)
+Node 22.24.0, db: worker, outbox, ledger
+ Test Files  57 passed (57)
+      Tests  337 passed (337)
+Node 22.23.5, unit+ui+web+api-unit
+ Test Files  171 passed (171)
+      Tests  2028 passed (2028)
