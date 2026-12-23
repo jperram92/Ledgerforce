@@ -15,20 +15,26 @@
  *   adjusted statement balance = closing − unreconciled lines + outstanding book items; it ties
  *   when it equals the book balance (difference 0).
  *   Every figure is read by ONE SQL statement, so from one READ COMMITTED snapshot (T-0474, DL-1681).
- *   Values read by an EARLIER statement that feed the figures, and what protects each (DL-1683):
- *     · as-of and start date (statement(): the statement's period end or latest line; the account's
- *       earliest line on an imported statement): no lock covers the start date (another
- *       statement's import or void), nor the as-of of the screen report. The snapshot re-reads
- *       both and build() uses it only when they equal the dates it filtered by, else reads again
- *       with the snapshot's dates (at most 3 reads, then CONCURRENT_CHANGE); the report shows the
- *       snapshot's dates;
- *     · statement status and closing balance, and whether a reconciliation exists: on completion
- *       the statement row is locked FOR UPDATE (status is its only updatable column, the 0013
- *       grant), and the bank_reconciliation insert is unique per statement; on screen they are
- *       shown as read, with nothing stored;
- *     · company, bank account, GL account and currency: not updatable by lf_app (bank_statement
- *       allows UPDATE of status only, bank_account of name, status and csv_mapping only), and on
- *       completion the bank account row is locked FOR UPDATE.
+ *   Values read by an EARLIER statement (statement()), and what protects each (DL-1683, DL-1698):
+ *     · as-of and start date (the statement's period end or latest line; the account's earliest
+ *       line on an imported statement): no lock covers the start date against a void of another
+ *       statement or a line inserted into one, nor either date on the screen report (an import of
+ *       a new statement waits for a completion's account lock through its foreign key, but not for
+ *       the screen report). The snapshot re-reads both and build() uses it only when they equal
+ *       the dates it filtered by, else reads again with the snapshot's dates (at most 3 reads,
+ *       then CONCURRENT_CHANGE); the report shows the snapshot's dates;
+ *     · statement status: re-read by the snapshot, refused STATEMENT_VOIDED unless still imported
+ *       (on completion the row is also locked FOR UPDATE; status is its only updatable column,
+ *       the 0013 grant);
+ *     · closing balance and whether a reconciliation exists: the closing balance is not updatable
+ *       by lf_app; on completion the statement row is locked and the bank_reconciliation insert is
+ *       unique per statement; on screen nothing is stored;
+ *     · bank account, GL account and currency of the statement and account: not updatable by
+ *       lf_app (bank_statement allows UPDATE of status only; bank_account of name, status,
+ *       csv_mapping (0013) and apca_user_id, aba_user_name, aba_fi_mnemonic (0075), none of which
+ *       the report reads), and on completion the bank account row is locked FOR UPDATE;
+ *     · company.base_currency: lf_app CAN update it (0002 grants UPDATE on app.company) and no lock
+ *       here covers it; it only decides the UNSUPPORTED_CURRENCY refusal and feeds no figure.
  * - completeReconciliation: store the report figures once the statement ties (app.bank_reconciliation).
  * - Failed Stripe payouts (T-0447, RQ-0251 Q3): the report lists the failed payouts whose GP-027
  *   and GP-061 entries are both outstanding book items (candidates for reconcileFailedPayoutPair)
@@ -297,6 +303,7 @@ async function snapshot(
   balance: string;
   asOf: string | null;
   startDate: string | null;
+  status: string | null;
   lines: LineRow[];
   items: ItemRow[];
   pairs: PairRow[];
@@ -311,7 +318,8 @@ async function snapshot(
              (SELECT to_char(min(l.posted_on), 'YYYY-MM-DD') FROM app.bank_statement_line l
                 JOIN app.bank_statement x ON x.tenant_id = l.tenant_id AND x.id = l.statement_id
                WHERE l.tenant_id = s.tenant_id AND l.bank_account_id = s.bank_account_id
-                 AND x.status = 'imported') AS start_date
+                 AND x.status = 'imported') AS start_date,
+             s.status
         FROM app.bank_statement s
        WHERE s.id = ${st.id}
     ), book AS (
@@ -376,7 +384,7 @@ async function snapshot(
          AND d.entry_date <= ${asOf}::date AND c.entry_date <= ${asOf}::date
     )
     SELECT 'b' AS kind, 0 AS n,
-           book.balance AS c1, hdr.as_of AS c2, hdr.start_date AS c3, NULL::text AS c4,
+           book.balance AS c1, hdr.as_of AS c2, hdr.start_date AS c3, hdr.status AS c4,
            NULL::text AS c5, NULL::text AS c6, NULL::text AS c7, NULL::text AS c8, NULL::text AS c9,
            NULL::text AS c10, NULL::text AS c11
       FROM book LEFT JOIN hdr ON true
@@ -403,6 +411,7 @@ async function snapshot(
   let balance: string | null = null;
   let seenAsOf: string | null = null;
   let seenStart: string | null = null;
+  let seenStatus: string | null = null;
   const lines: LineRow[] = [];
   const items: ItemRow[] = [];
   const pairs: PairRow[] = [];
@@ -411,6 +420,7 @@ async function snapshot(
       balance = x.c1;
       seenAsOf = x.c2;
       seenStart = x.c3;
+      seenStatus = x.c4;
     } else if (x.kind === 'l')
       lines.push({
         id: x.c1 ?? '',
@@ -446,7 +456,21 @@ async function snapshot(
       });
   }
   if (balance === null) throw new Error('bank reconciliation report returned no book balance');
-  return { balance, asOf: seenAsOf, startDate: seenStart, lines, items, pairs };
+  return { balance, asOf: seenAsOf, startDate: seenStart, status: seenStatus, lines, items, pairs };
+}
+
+/**
+ * The statement's status as the snapshot sees it: a statement voided after statement() read it is
+ * refused as a serial read would refuse it (T-0474 re-review 2 N2). A completion holds the row
+ * FOR UPDATE, so only the screen report can meet this.
+ */
+function voidedIn(snap: { status: string | null }, st: StatementRow): void {
+  if (snap.status !== 'imported') {
+    throw new BankReconciliationError(
+      'STATEMENT_VOIDED',
+      `statement ${st.id} is ${snap.status ?? 'gone'}`,
+    );
+  }
 }
 
 async function build(
@@ -465,14 +489,16 @@ async function build(
   const zero = Money.zero(cur);
 
   // The as-of and start dates were read by statement(), an earlier statement. The start date
-  // depends on every imported statement of the account, which no lock of ours covers (a void or
-  // an import of another statement; review V1), so the snapshot re-reads both and is used only
-  // when they agree with the dates its figures were filtered by; otherwise it is read again with
-  // the snapshot's dates. The parameters stay constants, so each part keeps its plan (DL-1683).
+  // depends on every imported statement of the account, which no lock of ours covers (a void of
+  // another statement, or a line inserted into one; an import waits for a completion's account
+  // lock but not for the screen report; review V1, DL-1698), so the snapshot re-reads both and the
+  // statement's status (N2), and is used only when the dates agree with the dates its figures
+  // were filtered by; otherwise it is read again with the snapshot's dates. The parameters stay constants, so each part keeps its plan (DL-1683).
   let asOf = st.as_of;
   let startDate = st.start_date;
   let snap = await snapshot(trx, st, asOf, startDate);
   for (let tries = 1; snap.asOf !== asOf || snap.startDate !== startDate; tries++) {
+    voidedIn(snap, st);
     if (snap.asOf === null || snap.startDate === null) {
       throw new BankReconciliationError(
         'EMPTY_STATEMENT',
@@ -482,13 +508,14 @@ async function build(
     if (tries >= 3) {
       throw new BankReconciliationError(
         'CONCURRENT_CHANGE',
-        `the statements of bank account ${st.bank_account_id} kept changing while the report was read; try again`,
+        'the statements of this bank account kept changing while the report was read; try again',
       );
     }
     asOf = snap.asOf;
     startDate = snap.startDate;
     snap = await snapshot(trx, st, asOf, startDate);
   }
+  voidedIn(snap, st);
   const bookBalance = Money.of(snap.balance, cur);
   const unreconciledLines = snap.lines.map((x): UnreconciledLine => ({
     id: x.id,
@@ -620,8 +647,10 @@ export async function completeReconciliation(
   // match waits for the completion. Together with the report read from one statement (one
   // snapshot, T-0474, DL-1681), neither a match nor a journal posted meanwhile can make a statement
   // that does not tie read as balanced: the figures checked and stored all come from that one
-  // snapshot, and so do the as-of and start date they are filtered by (DL-1683: a void or an
-  // import of another statement takes neither lock, so build() checks them in the snapshot). The completion waits for no line, entry or payout lock, so a match holding those and
+  // snapshot, and so do the as-of and start date they are filtered by (DL-1683, DL-1698: a void of
+  // another statement, or a line inserted into one, takes neither lock; an import does wait for
+  // the account lock, through its foreign key's FOR KEY SHARE; build() checks the dates in the
+  // snapshot either way). The completion waits for no line, entry or payout lock, so a match holding those and
   // waiting here forms no cycle.
   const of = await statement(trx, input.statementId);
   await lockBankAccount(trx, of.bank_account_id, 'update');
