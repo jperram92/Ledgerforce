@@ -8260,3 +8260,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: re-review 4 minor findings and "Release conditions".
 - Alternatives: hide S1 on lodged BASs (rejected: the double-claim risk is real there too); a due-date rule (rejected: due dates vary with deferrals and agents; the text says when it matters instead).
 - ADR: ADR-0140 amendment A8 · Status: accepted
+
+### DL-1699 — T-0457 accounting re-review 5 PASS; ADR-0140 amendments A7 and A8 accepted; U1 to U4 carded as T-0488
+- Date: 2026-12-23 · By: claude (lead) · Task: T-0457 · Category: accounting
+- Decision: accept ADR-0140 A7 (as superseded in part by A8) and A8, with the three corrections in the note at the end of the ADR. The four open points (U1 major, U2 to U4 minor) become T-0488, a release condition; T-0464 gains AC-4 (settle the warning, keep it on later BASs until then). T-0457 may go to `main` as pre-release code once the full verify.sh passes.
+- Why: re-review 5 (`.agent/evidence/T-0457/accounting-review-5.md`) found no case where a wrong BAS figure is prepared without a warning having been given when the records can show it. In U1 the August figure is right under R10 and the BAS where the correction belongs does warn. This rests on ATO extracts, not the Act text (T-0428), and is an AI review; the registered-agent check stays a release condition.
+- Alternatives: fix U1 before the merge (rejected: no figure is wrong, and another round delays the reviewed fixes of the whole batch); accept without a card (rejected: the model's check would stay wrong).
+- ADR: ADR-0140 (note to A7 and A8) · Status: accepted

@@ -535,3 +535,17 @@ S2 warning is asserted there. Removing R17 or making S1 name wrong dates fails i
 | T1 batch, reverse, controls; t1, t2 | `packages/modules/ar/src/bas-lodged-rereview4.db.test.ts` (SS-PLAT-483, 485) | `pnpm test:db` |
 | Model on true days; T1 as a fixed history | `packages/modules/ar/src/bas-history.model.prop.db.test.ts` (SS-PLAT-482, 484) | `pnpm test:db` |
 | Screen at 1440 and 390, axe clean | `tests/e2e/web/bas-lodged-review.spec.ts` (SS-PLAT-483, 485) | Playwright |
+
+**Note to A7 and A8 (accounting re-review 5, PASS, 2026-12-23, DL-1699).** Both amendments are
+accepted under the DL-0263 delegation, A7 as superseded in part by A8, with these corrections:
+1. R17, earlier BAS: an unlodged BAS whose period is before the claiming BAS is not warned. Under
+   R10 the decrease belongs to the first BAS lodged while the note was held (the claiming BAS), so a
+   missed claim is corrected in a later period, where the warning does show. T-0488 adds the warning
+   there too.
+2. R17, later BASs: once the next BAS has shown the warning and is recorded, BASs after it are
+   silent, although the decrease may still be unclaimed. The warning stays on the claiming BAS's own
+   page. T-0464 will let the preparer settle it and keep it on later BASs until then.
+3. Model test: "only two kinds of history are excluded" is too strong. Checks (A) and (B) are also not
+   asserted for a decrease already warned about once, nor over days of a recorded lodgement. Check
+   (B) names the wrong BAS for period orders with a gap (point 1), which it rarely generates; T-0488
+   corrects it.
