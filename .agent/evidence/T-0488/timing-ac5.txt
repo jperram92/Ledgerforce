@@ -1,0 +1,10 @@
+# T-0488 AC-5: BAS preparation (November) for a company with 60 lodgements recorded late
+# command: LF_BAS_TIMING_OUT=... pnpm exec vitest run --project db packages/modules/ar/src/bas-stored-claim-timing-t0488.db.test.ts (exit 0)
+## Before the pre-check (replay for every late lodgement), quiet database:
+SS-PLAT-507 60 lodgements recorded late: preparation ms 2012, 1386, 1627, 1970, 1508 (median 1627, lodged-BAS warnings 1); recorded on time: ms 264, 235, 152, 155, 143 (median 155)
+## Before, with the model test running at the same time:
+SS-PLAT-507 60 lodgements recorded late: preparation ms 1806, 1965, 1900, 2286, 2408 (median 1965, lodged-BAS warnings 1); recorded on time: ms 216, 177, 243, 221, 226 (median 221)
+## After the pre-check (may_differ), first run:
+SS-PLAT-507 60 lodgements recorded late: preparation ms 343, 304, 320, 262, 261 (median 304, lodged-BAS warnings 1); recorded on time: ms 195, 212, 264, 284, 338 (median 264)
+## After, with the worst case added (a noted decrease in every period, so every replay runs):
+SS-PLAT-507 60 lodgements recorded late: preparation ms 123, 101, 118, 122, 129 (median 122, lodged-BAS warnings 1); recorded on time: ms 170, 104, 75, 116, 71 (median 104); a noted decrease in every period, recorded late: ms 519, 522, 506, 373, 402 (median 506, lodged-BAS warnings 1)

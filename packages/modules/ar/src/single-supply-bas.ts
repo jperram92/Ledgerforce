@@ -457,8 +457,10 @@ const lodgedCtes = (companyId: string, before: RawBuilder<unknown> | null = null
  * The end of `day` in the company's report time zone: what LedgerForce knew "on" that day is what
  * was recorded before this (ADR-0140 A8, re-review 4 T1).
  */
-const endOfDay = (day: string) =>
-  sql`((${day}::date + 1)::timestamp AT TIME ZONE app.sod_report_timezone())`;
+const endOfDay = (day: string) => endOfDayOf(sql`${day}::date`);
+/** endOfDay for a date expression (a column). */
+const endOfDayOf = (day: RawBuilder<unknown>) =>
+  sql`((${day} + 1)::timestamp AT TIME ZONE app.sod_report_timezone())`;
 
 /**
  * An adjustment note for decrease `d` is held on `day` (ADR-0140 R8, DL-1561): issued (printed date)
@@ -1383,7 +1385,9 @@ async function staleClaimWarnings(
       recorded_on: string;
       recorded_at: Date;
       next_free: boolean;
+      may_differ: boolean;
     }>`
+      ${decreasesCte(companyId)}
       SELECT l.id::text, to_char(l.period_from, 'YYYY-MM-DD') AS from,
              to_char(l.period_to, 'YYYY-MM-DD') AS to, to_char(l.lodged_on, 'YYYY-MM-DD') AS lodged_on,
              to_char((l.created_at AT TIME ZONE app.sod_report_timezone())::date, 'YYYY-MM-DD') AS recorded_on,
@@ -1394,7 +1398,32 @@ async function staleClaimWarnings(
                           WHERE b.company_id = l.company_id
                             AND b.period_from > l.period_to AND b.period_from < ${from}::date
                             -- lodged after this record, so its preparation showed the warning
-                            AND b.lodged_on > (l.created_at AT TIME ZONE app.sod_report_timezone())::date) AS next_free
+                            AND b.lodged_on > (l.created_at AT TIME ZONE app.sod_report_timezone())::date) AS next_free,
+             -- T-0488 AC-5 (DL-1707): the replay is skipped when neither side can list a decrease.
+             -- The stored snapshot claims one, or a decrease over the limit, posted before the
+             -- end of the lodgement day, has a note held then (issued and recorded by that day)
+             -- and is dated in this period or in a period lodged and recorded by then: a
+             -- superset of what the replay can claim (its own held rows and its carries).
+             (EXISTS (SELECT 1 FROM app.bas_lodgement_snapshot_decrease x
+                       WHERE x.tenant_id = s.tenant_id AND x.snapshot_id = s.id
+                         AND x.treatment <> 'excluded')
+              OR EXISTS (
+                SELECT 1 FROM decreases d
+                  JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
+                 WHERE d.tax > ${ADJUSTMENT_NOTE_REQUIRED_OVER}::numeric
+                   AND d.recorded_at < ${endOfDayOf(sql`l.lodged_on`)}
+                   AND e.entry_date <= l.period_to
+                   AND EXISTS (SELECT 1 FROM app.adjustment_note n
+                                WHERE n.company_id = ${companyId}::uuid
+                                  AND n.source_type = d.source_type AND n.source_id = d.source_id
+                                  AND n.issue_date <= l.lodged_on
+                                  AND n.created_at < ${endOfDayOf(sql`l.lodged_on`)})
+                   AND (e.entry_date >= l.period_from
+                        OR EXISTS (SELECT 1 FROM app.bas_lodgement own
+                                    WHERE own.company_id = l.company_id
+                                      AND e.entry_date BETWEEN own.period_from AND own.period_to
+                                      AND own.period_to < l.period_from
+                                      AND own.created_at < ${endOfDayOf(sql`l.lodged_on`)})))) AS may_differ
         FROM app.bas_lodgement l
         JOIN app.bas_lodgement_snapshot s ON s.tenant_id = l.tenant_id AND s.lodgement_id = l.id
        WHERE l.company_id = ${companyId}::uuid
@@ -1417,6 +1446,7 @@ async function staleClaimWarnings(
     // earlier period. A BAS between the two is not where the decrease belongs either way (R10:
     // the first BAS lodged while the note was held), so it is told, and told not to claim it.
     const between = l.from > to;
+    if (!l.may_differ) continue;
     const snap = await lodgedBasSnapshot(trx, { companyId, lodgementId: l.id });
     const storedClaims = new Map(
       (snap?.decreases ?? [])
