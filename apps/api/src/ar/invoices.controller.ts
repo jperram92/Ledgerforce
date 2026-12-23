@@ -17,6 +17,16 @@
  *     invoice not rendered yet are the same 404. Salesforce's LF_PDF_Link__c points here.
  *     A cross-site (or same-site) request that is not a user-activated top-level navigation gets
  *     that same 404 before any lookup (T-0442, review L-2, ADR-0143 amendment 1, DL-1587).
+ *     It serves the current version only while the remittance account it prints is still in force
+ *     (or it prints none); otherwise, and for a PDF stored before that was recorded, 409
+ *     `pdf_outdated` with no PDF, and a reissue is requested in the request's transaction, which
+ *     commits as the handler returns normally (T-0470, RQ-0256 F6, ADR-0143 amendment 3, DL-1686).
+ *     The request is reissue-only (`purpose: 'reissue_only'`): it never leads to an email, and at
+ *     most one is pending per invoice (T-0470 security review M-2, L-1, DL-1695, DL-1696). The body
+ *     says whether the corrected PDF is being prepared, has stalled (waiting 10 minutes or more, or
+ *     failed: no renderer, or rendering keeps failing) or, for a PDF stored before 0118 that the
+ *     records cannot prove printed no account, needs a person (`pdf_needs_review`). A browser
+ *     navigation (the Salesforce link) gets the same as a small HTML page with a retry link.
  */
 import {
   BadRequestException,
@@ -45,13 +55,25 @@ import {
   previewInvoiceJournal,
   type DocumentOutbox,
 } from '@ledgerforce/ar';
-import { CUSTOMER_INVOICE, findDocumentRendition } from '@ledgerforce/documents';
+import {
+  checkInvoiceRendition,
+  invoiceReissueState,
+  requestInvoiceReissue,
+} from '@ledgerforce/documents';
 import { PostingError, type PostingOutbox } from '@ledgerforce/ledger';
 import type { Request, Response } from 'express';
 import { principalOf, tokenPrincipalOf } from '../auth/session-tenant-resolver.ts';
 import { InvoicePdfSignInFilter } from '../auth/sign-in-redirect.filter.ts';
 import { RequirePermission } from '../authz/permission.decorator.ts';
 import { contentDispositionAttachment } from '../security/content-disposition.ts';
+import {
+  PDF_REISSUE_STALLED_AFTER_SECONDS,
+  PDF_UNAVAILABLE_PAGE_CSP,
+  pdfUnavailableBody,
+  pdfUnavailablePage,
+  type PdfUnavailableBody,
+  type PdfUnavailableKind,
+} from './pdf-unavailable.ts';
 import { isSameOriginOrUserNavigation } from '../security/fetch-metadata.ts';
 import { InvalidSodSubject, SoD, type SubjectFrom } from '../sod/sod.decorator.ts';
 import { sodOutlook } from '../sod/sod.service.ts';
@@ -251,15 +273,48 @@ export class ArInvoicesController {
     @Res({ passthrough: true }) res: Response,
     @Param('id') id: string,
     @Query('company_id') companyId: unknown,
-  ): Promise<StreamableFile> {
+  ): Promise<StreamableFile | PdfUnavailableBody> {
     const company = uuid(companyId, 'company_id');
     const invoiceId = uuid(id, 'id');
     const notFound = () =>
       new NotFoundException({ error: 'not_found', message: 'invoice PDF not found' });
     // A scripted cross-site popup must not tell a download from a 404 (DL-1587).
     if (!isSameOriginOrUserNavigation(req.headers)) throw notFound();
-    const pdf = await findDocumentRendition(this.tx.get(), company, CUSTOMER_INVOICE, invoiceId);
-    if (!pdf) throw notFound();
+    const trx = this.tx.get();
+    // Holds the remittance designation until this transaction ends (T-0470).
+    const check = await checkInvoiceRendition(trx, company, invoiceId, { lock: true });
+    if (check.status === 'missing') throw notFound();
+    if (check.status === 'outdated') {
+      // Not thrown: the request's transaction must commit the reissue request (T-0470, DL-1686).
+      let kind: PdfUnavailableKind =
+        check.reason === 'remittance_unknown' ? 'needs_review' : 'preparing';
+      const target = { companyId: company, invoiceId };
+      const asked = this.documents
+        ? await requestInvoiceReissue(trx, this.documents, target)
+        : null;
+      if (kind === 'preparing') {
+        const state = await invoiceReissueState(trx, target);
+        const stalled =
+          asked === null ||
+          state.failed ||
+          (asked === 'pending' && (state.waitedSeconds ?? 0) >= PDF_REISSUE_STALLED_AFTER_SECONDS);
+        if (stalled) kind = 'stalled';
+      }
+      res.status(409);
+      res.setHeader('Cache-Control', 'no-store');
+      if (req.headers['sec-fetch-dest'] === 'document') {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Security-Policy', PDF_UNAVAILABLE_PAGE_CSP);
+        // A query-only reference: the same route, whatever prefix the API is served under.
+        const page = pdfUnavailablePage(kind, `?company_id=${encodeURIComponent(company)}`);
+        return new StreamableFile(Buffer.from(page, 'utf8'), {
+          type: 'text/html; charset=utf-8',
+        });
+      }
+      return pdfUnavailableBody(kind);
+    }
+    const pdf = check.rendition;
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Length', String(pdf.sizeBytes));
     res.setHeader('Content-Disposition', contentDispositionAttachment(pdf.fileName));

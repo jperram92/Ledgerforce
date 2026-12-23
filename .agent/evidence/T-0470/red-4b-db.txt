@@ -1,0 +1,39 @@
+# RED run (re-review 3, plain email line), 2026-12-23T16:05:21Z, head b7029182 + tests; invoice-reissue.ts age rule already changed, email not yet
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:38739
+(node:22753) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-email-snapshot.db.test.ts (2 tests | 1 failed) 1403ms
+     × SS-PLAT-501 a legacy PDF of a company that never had a remittance account: number, amount and due date only 141ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-snapshot.db.test.ts > SS-PLAT-501 the email of a served PDF without a snapshot names no seller, ABN or customer [T-0470] > SS-PLAT-501 a legacy PDF of a company that never had a remittance account: number, amount and due date only
+AssertionError: expected 'Please find attached invoice INV-0000…' to contain 'The attached invoice shows who it is …'
+
+- Expected
++ Received
+
+- The attached invoice shows who it is from. If you are not expecting it, phone them on a number you already know.
++ Please find attached invoice INV-000001.
++ Amount due: $1,375.00, due 19 Nov 2026.
++
+
+ ❯ apps/worker/src/invoice-email-snapshot.db.test.ts:212:21
+    210|     const check =
+    211|       'The attached invoice shows who it is from. If you are not expec…
+    212|     expect(m?.text).toContain(check);
+       |                     ^
+    213|     expect(m?.html).toContain(check);
+    214|     expect(Buffer.from(m?.attachments?.[0]?.content ?? new Uint8Array(…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  16:05:21
+   Duration  4.09s (transform 1.02s, setup 0ms, import 1.82s, tests 1.40s, environment 0ms)
+

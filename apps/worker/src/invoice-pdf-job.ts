@@ -10,7 +10,9 @@
  *     cap (TOO_LARGE is permanent) in one tenant transaction, renders with no transaction or
  *     connection held (the outbox's `prepare` phase; T-0438, RQ-0252, DL-1603), then stores the PDF
  *     once per invoice and publishes `documents.invoice_pdf.stored` in the inbox transaction.
- *  3. `email.invoice_posted` on the stored event (outbox.deliver): attaches the stored PDF.
+ *  3. `email.invoice_posted` on the stored event (outbox.deliver): attaches the stored PDF; a PDF
+ *     whose printed remittance account is no longer in force is not sent: the email publishes the
+ *     request again, step 2 stores the next version and its stored event sends the email (T-0470).
  *
  * No image ships Chromium (T-0392, DL-1474, ADR-0136 amendment 1): steps 1-2 are registered only with
  * a configured renderer (LF_CHROMIUM_EXECUTABLE_PATH); without one nothing is requested, queued or
@@ -26,6 +28,8 @@ import {
   loadInvoiceRenditionSource,
   pdfRendererFromEnv,
   pdfRendererOptionsFromEnv,
+  PDF_PURPOSE_REISSUE_ONLY,
+  pdfRequestPurposeOf,
   RenditionError,
   renderInvoiceRendition,
   storeInvoiceRendition,
@@ -128,8 +132,9 @@ export function invoicePdfHandler(deps: {
     async handle(trx, event, prepared): Promise<void> {
       const companyId = companyOf(event);
       let renditionId: string;
+      let stored = false;
       if (!isPreparedRendition(prepared)) {
-        ({ renditionId } = await storeInvoiceRendition(trx, {
+        ({ renditionId, stored } = await storeInvoiceRendition(trx, {
           companyId,
           invoiceId: event.aggregateId,
           renderer: deps.renderer,
@@ -146,17 +151,21 @@ export function invoicePdfHandler(deps: {
         }
         // Stores only a checked render, re-checks the invoice and the printed remittance account;
         // a changed account is retryable and the retry renders again (T-0461, DL-1648, DL-1650).
-        ({ renditionId } = await insertInvoiceRendition(trx, rendered, {
+        ({ renditionId, stored } = await insertInvoiceRendition(trx, rendered, {
           sourceEventId: event.id,
         }));
       }
+      // A reissue-only request (download, Salesforce link) announces only a new version, and its
+      // stored event never emails (T-0470 security review M-2 and L-1, DL-1695, DL-1696).
+      const purpose = pdfRequestPurposeOf(event.payload);
+      if (purpose === PDF_PURPOSE_REISSUE_ONLY && !stored) return;
       const partyId = event.payload['partyId'];
       await deps.outbox.publish(trx, {
         companyId,
         topic: INVOICE_PDF_STORED,
         aggregateType: event.aggregateType,
         aggregateId: event.aggregateId,
-        payload: { ...(typeof partyId === 'string' ? { partyId } : {}), renditionId },
+        payload: { ...(typeof partyId === 'string' ? { partyId } : {}), renditionId, purpose },
       });
     },
   };
@@ -198,6 +207,9 @@ export function invoiceHandlersFromEnv(
         invoicePdfHandler({ renderer, outbox: deps.outbox, ...kms }),
       ]
     : [];
-  if (deps.sender) handlers.push(storedInvoiceEmailHandler({ sender: deps.sender, ...kms }));
+  // The email requests a reissue of an outdated stored PDF through the outbox (T-0470, DL-1685).
+  if (deps.sender) {
+    handlers.push(storedInvoiceEmailHandler({ sender: deps.sender, outbox: deps.outbox, ...kms }));
+  }
   return { renderer, handlers };
 }

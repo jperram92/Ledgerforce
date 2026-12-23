@@ -1,0 +1,138 @@
+# RED run, 2026-12-23T15:08:23Z
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:33441
+ ❯ |api-db| apps/api/src/ar/invoice-pdf-remittance.db.test.ts (9 tests | 6 failed) 2689ms
+     × SS-PLAT-490 after the account is replaced: 409 pdf_outdated, no PDF bytes, one committed reissue-only request; the Salesforce click gets a page 59ms
+     × SS-PLAT-497 parallel downloads while a request is pending queue nothing more 117ms
+     × SS-PLAT-498 the Salesforce link gets a readable page with a way to try again, not JSON 25ms
+     × SS-PLAT-498 a request pending for 10 minutes or more is reported as stalled, and nothing more is queued 17ms
+     × SS-PLAT-498 a legacy PDF that provably printed no account is served as it is 12ms
+     × SS-PLAT-498 any other legacy PDF is pdf_needs_review, and one request gives a person the task 21ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-remittance.db.test.ts > SS-PLAT-490 the PDF download and the Salesforce link refuse a PDF printing a replaced account [T-0470] > SS-PLAT-490 after the account is replaced: 409 pdf_outdated, no PDF bytes, one committed reissue-only request; the Salesforce click gets a page
+AssertionError: expected { error: 'pdf_outdated', …(1) } to match object { error: 'pdf_outdated', …(1) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "error": "pdf_outdated",
+-   "state": "preparing",
+  }
+
+ ❯ apps/api/src/ar/invoice-pdf-remittance.db.test.ts:242:18
+    240|     expect(r.headers.get('cache-control')).toBe('no-store');
+    241|     const body = (await r.json()) as Record<string, unknown>;
+    242|     expect(body).toMatchObject({ error: 'pdf_outdated', state: 'prepar…
+       |                  ^
+    243|     expect(JSON.stringify(body)).not.toMatch(/%PDF|062-000|063-000/);
+    244|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-remittance.db.test.ts > SS-PLAT-490 the PDF download and the Salesforce link refuse a PDF printing a replaced account [T-0470] > SS-PLAT-497 parallel downloads while a request is pending queue nothing more
+AssertionError: expected [ { …(2) }, { …(2) }, { …(2) }, …(6) ] to have a length of 1 but got 9
+
+- Expected
++ Received
+
+- 1
++ 9
+
+ ❯ apps/api/src/ar/invoice-pdf-remittance.db.test.ts:260:32
+    258|     const all = await Promise.all(Array.from({ length: 8 }, () => get(…
+    259|     expect(all.map((r) => r.status)).toEqual(Array.from({ length: 8 },…
+    260|     expect(await published(a)).toHaveLength(1);
+       |                                ^
+    261|   });
+    262|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-remittance.db.test.ts > SS-PLAT-498 what a person sees when the PDF cannot be served [T-0470] > SS-PLAT-498 the Salesforce link gets a readable page with a way to try again, not JSON
+AssertionError: expected 'application/json; charset=utf-8' to match /^text\/html/html
+
+- Expected:
+/^text\/html/
+
++ Received:
+"application/json; charset=utf-8"
+
+ ❯ apps/api/src/ar/invoice-pdf-remittance.db.test.ts:310:43
+    308|     const r = await get(api, pdfPath(stalled), 'stalledClerk', CROSS_S…
+    309|     expect(r.status).toBe(409);
+    310|     expect(r.headers.get('content-type')).toMatch(/^text\/html/);
+       |                                           ^
+    311|     expect(r.headers.get('content-security-policy')).toContain("defaul…
+    312|     const html = await r.text();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-remittance.db.test.ts > SS-PLAT-498 what a person sees when the PDF cannot be served [T-0470] > SS-PLAT-498 a request pending for 10 minutes or more is reported as stalled, and nothing more is queued
+AssertionError: expected { error: 'pdf_outdated', …(1) } to match object { error: 'pdf_outdated', …(1) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "error": "pdf_outdated",
+-   "state": "stalled",
+  }
+
+ ❯ apps/api/src/ar/invoice-pdf-remittance.db.test.ts:321:18
+    319|     expect(r.status).toBe(409);
+    320|     const body = (await r.json()) as { error: string; state: string; m…
+    321|     expect(body).toMatchObject({ error: 'pdf_outdated', state: 'stalle…
+       |                  ^
+    322|     expect(body.message).toMatch(/administrator/i);
+    323|     expect(await published(stalled)).toHaveLength(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-remittance.db.test.ts > SS-PLAT-498 what a person sees when the PDF cannot be served [T-0470] > SS-PLAT-498 a legacy PDF that provably printed no account is served as it is
+AssertionError: expected 409 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 409
+
+ ❯ apps/api/src/ar/invoice-pdf-remittance.db.test.ts:328:22
+    326|   it('SS-PLAT-498 a legacy PDF that provably printed no account is ser…
+    327|     const r = await get(api, pdfPath(plain), 'plainClerk');
+    328|     expect(r.status).toBe(200);
+       |                      ^
+    329|     expect(await published(plain)).toEqual([]);
+    330|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-remittance.db.test.ts > SS-PLAT-498 what a person sees when the PDF cannot be served [T-0470] > SS-PLAT-498 any other legacy PDF is pdf_needs_review, and one request gives a person the task
+AssertionError: expected 'pdf_outdated' to be 'pdf_needs_review' // Object.is equality
+
+Expected: "pdf_needs_review"
+Received: "pdf_outdated"
+
+ ❯ apps/api/src/ar/invoice-pdf-remittance.db.test.ts:336:24
+    334|     expect(r.status).toBe(409);
+    335|     const body = (await r.json()) as { error: string; message: string …
+    336|     expect(body.error).toBe('pdf_needs_review');
+       |                        ^
+    337|     expect(body.message).toMatch(/Sync issues/);
+    338|     expect((await published(legacy)).map((p) => p.payload)).toEqual([
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 3 passed (9)
+   Start at  15:08:24
+   Duration  8.21s (transform 2.65s, setup 0ms, import 4.27s, tests 2.69s, environment 0ms)
+

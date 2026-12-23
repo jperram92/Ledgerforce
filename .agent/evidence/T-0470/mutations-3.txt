@@ -1,0 +1,38 @@
+# Mutation runs (re-review 2), 2026-12-23T15:51:30.211953Z, on 4ea7c57b. Each mutation must make its test FAIL.
+## M-3 email body from the snapshot: KILLED (exit 1)
+   mutation in packages/modules/email/src/invoice-email.ts
+        × SS-PLAT-500 after seller name, ABN and customer name change, subject, text and body show the originals with the new account 347ms
+         Tests  1 failed | 1 skipped (2)
+   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+   AssertionError: subject: expected 'Tax invoice INV-000001 from Renamed H…' to contain 'Harbour Co Pty Ltd'
+## M-3 plain body without a snapshot: KILLED (exit 1)
+   mutation in packages/modules/email/src/invoice-email.ts
+        × SS-PLAT-501 a legacy PDF of a company that never had a remittance account: number, amount and due date only 248ms
+         Tests  1 failed | 1 skipped (2)
+   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+   AssertionError: subject has Renamed Holdings: expected 'Tax invoice INV-000001 from Renamed H…' not to contain 'Renamed Holdings'
+## L-2 held email announced when nothing new was stored: KILLED (exit 1)
+   mutation in apps/worker/src/invoice-pdf-job.ts
+        × SS-PLAT-502 a held email is not lost when its own request finds the reissue already stored 305ms
+         Tests  1 failed | 7 skipped (8)
+   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+   AssertionError: expected undefined to match object { purpose: 'invoice_email' }
+## L-2 advisory lock: KILLED (exit 1)
+   mutation in packages/modules/documents/src/invoice-reissue.ts
+        × SS-PLAT-502 two concurrent requests with none pending queue one event (advisory lock) 260ms
+         Tests  1 failed | 7 skipped (8)
+   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+   AssertionError: expected [ 'requested', 'requested' ] to deeply equal [ 'pending', 'requested' ]
+## L-1 lost-request age limit: KILLED (exit 1)
+   mutation in packages/modules/documents/src/invoice-reissue.ts
+        × SS-PLAT-502 a request lost for longer than the age limit without a failure no longer blocks; one with a failure still does 295ms
+         Tests  1 failed | 7 skipped (8)
+   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+   AssertionError: expected 'pending' to be 'requested' // Object.is equality
+## L-1 a failed request keeps blocking: KILLED (exit 1)
+   mutation in packages/modules/documents/src/invoice-reissue.ts
+        × SS-PLAT-502 a request lost for longer than the age limit without a failure no longer blocks; one with a failure still does 554ms
+         Tests  1 failed | 7 skipped (8)
+   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+   AssertionError: expected 'requested' to be 'pending' // Object.is equality
+# all files restored (git checkout of the committed version)

@@ -16,14 +16,24 @@
  *   in this process (a checked PDF bound to its invoice), re-checks the bytes and that the invoice
  *   is a posted invoice of the company, and refuses a render whose printed remittance account is no
  *   longer the designated, active one (`RenditionStaleError`, retryable) (T-0461, DL-1648, DL-1650).
- * The row's metadata never contains the remittance account the PDF may print (ADR-0079 control 4).
+ * - Each stored PDF records which remittance account it prints: the bank-account id or an explicit
+ *   "none", never the number or BSB (migration 0118); a row without the marker (stored before 0118)
+ *   is "unknown". `checkInvoiceRendition` says whether the current version may still be handed out:
+ *   its account is still the designated, active one, or it printed none. Otherwise (and for
+ *   "unknown") the exits hand out nothing and ask for a reissue; `loadInvoiceRenditionSource` then
+ *   renders again and `insertInvoiceRendition` stores the next version in
+ *   app.document_rendition_reissue, keeping every earlier one (T-0470, RQ-0256, DL-1684..DL-1686).
+ * The row's metadata never contains the clear remittance details the PDF prints (ADR-0079 control 4).
  */
 import { createHash } from 'node:crypto';
 import type { Database } from '@ledgerforce/db';
 import { sql, type Transaction } from 'kysely';
 import {
   DocumentError,
+  invoiceDocumentFromSnapshot,
+  invoiceDocumentSnapshot,
   loadInvoiceDocumentForRendition,
+  remittanceFor,
   type InvoiceDocumentOptions,
 } from './invoice-document.ts';
 import { renderInvoiceHtml } from './invoice-html.ts';
@@ -49,7 +59,12 @@ export type RenditionErrorCode =
   /** Not a `RenderedInvoice` from `renderInvoiceRendition` (T-0461, DL-1648). */
   | 'UNCHECKED_PDF'
   /** Not a source from `loadInvoiceRenditionSource` (T-0461 security review L-2, DL-1660). */
-  | 'UNCHECKED_SOURCE';
+  | 'UNCHECKED_SOURCE'
+  /**
+   * A PDF stored before migration 0118 that may print a replaced account and has no snapshot of
+   * what it printed: never reissued automatically; a person decides (T-0470 review M-1, DL-1694).
+   */
+  | 'REISSUE_NEEDS_REVIEW';
 
 /** A failure no retry can fix: the outbox dead-letters it at once (describeFailure). */
 export class RenditionError extends Error {
@@ -150,6 +165,22 @@ export function checkRenderSize(
   }
 }
 
+/** What remittance account a stored PDF prints (migration 0118; T-0470, RQ-0256 F6). */
+export type PrintedRemittance =
+  | { readonly kind: 'account'; readonly bankAccountId: string }
+  | { readonly kind: 'none' }
+  /** Stored without the marker (before 0118): never read as "none printed". */
+  | { readonly kind: 'unknown' };
+
+export type ReissueReason = 'remittance_changed' | 'remittance_unknown';
+
+/** The version a new render replaces (T-0470). */
+export interface RenditionSupersedes {
+  readonly id: string;
+  readonly version: number;
+  readonly reason: ReissueReason;
+}
+
 export interface StoredRendition {
   id: string;
   fileName: string;
@@ -196,6 +227,157 @@ export interface StoreInvoiceRenditionInput {
   limits?: RenderLimits;
 }
 
+/** The latest version of a stored rendition: 1 is the original, 2+ reissues (migration 0118). */
+export interface CurrentRendition extends StoredRendition {
+  version: number;
+  printed: PrintedRemittance;
+  /** What it prints except bank details (0118); null for a PDF stored before 0118. */
+  snapshot: unknown;
+}
+
+const printedOf = (printed: string | null, bankAccountId: string | null): PrintedRemittance =>
+  printed === 'account' && bankAccountId
+    ? { kind: 'account', bankAccountId }
+    : printed === 'none'
+      ? { kind: 'none' }
+      : { kind: 'unknown' };
+
+/** The current (highest) version of a document's stored rendition, or null when none is stored. */
+export async function findCurrentDocumentRendition(
+  trx: Trx,
+  companyId: string,
+  documentType: RenditionDocumentType,
+  documentId: string,
+): Promise<CurrentRendition | null> {
+  const { rows } = await sql<{
+    id: string;
+    version: number;
+    file_name: string;
+    sha256: string;
+    size_bytes: number;
+    content: Buffer;
+    created_at: Date;
+    remittance_printed: string | null;
+    remittance_bank_account_id: string | null;
+    document_snapshot: unknown;
+  }>`
+    SELECT id, version, file_name, sha256, size_bytes, content, created_at,
+           remittance_printed, remittance_bank_account_id, document_snapshot
+      FROM (SELECT id, 1 AS version, file_name, sha256, size_bytes, content, created_at,
+                   remittance_printed, remittance_bank_account_id, document_snapshot
+              FROM app.document_rendition
+             WHERE company_id = ${companyId} AND document_type = ${documentType}
+               AND document_id = ${documentId}::uuid
+            UNION ALL
+            SELECT id, version, file_name, sha256, size_bytes, content, created_at,
+                   remittance_printed, remittance_bank_account_id, document_snapshot
+              FROM app.document_rendition_reissue
+             WHERE company_id = ${companyId} AND document_type = ${documentType}
+               AND document_id = ${documentId}::uuid) v
+     ORDER BY version DESC
+     LIMIT 1`.execute(trx);
+  const r = rows[0];
+  return r
+    ? {
+        id: r.id,
+        version: r.version,
+        fileName: r.file_name,
+        sha256: r.sha256,
+        sizeBytes: r.size_bytes,
+        content: r.content,
+        createdAt: r.created_at,
+        printed: printedOf(r.remittance_printed, r.remittance_bank_account_id),
+        snapshot: r.document_snapshot ?? null,
+      }
+    : null;
+}
+
+/**
+ * The company's designated, active remittance account id, or null. With `lock`, the company's
+ * ar_settings row is held FOR SHARE until the transaction ends. That alone keeps the designation
+ * fixed: a new designation (maker-checker approval) updates the row, and so does archiving the
+ * designated account, whose 0072 release trigger clears it. The bank-account row is not locked:
+ * locking it after ar_settings, while an archive locks it before ar_settings, deadlocked (40P01;
+ * T-0470 security review L-2, DL-1696). Not in a READ ONLY transaction.
+ */
+async function designatedRemittanceAccount(
+  trx: Trx,
+  companyId: string,
+  lock: boolean,
+): Promise<string | null> {
+  if (lock) {
+    await sql`SELECT 1 FROM app.ar_settings WHERE company_id = ${companyId} FOR SHARE`.execute(trx);
+  }
+  const { rows } = await sql<{ id: string }>`
+    SELECT b.id FROM app.ar_settings s
+      JOIN app.bank_account b
+        ON b.tenant_id = s.tenant_id AND b.company_id = s.company_id
+       AND b.id = s.remittance_bank_account_id
+     WHERE s.company_id = ${companyId} AND b.status = 'active'`.execute(trx);
+  return rows[0]?.id ?? null;
+}
+
+/**
+ * Holds the company's remittance designation (its ar_settings row, FOR SHARE) until the
+ * transaction ends: an exit calls it before it reads anything that prints the account, so the body
+ * and the PDF it sends see one designation (T-0470).
+ */
+export async function lockRemittanceDesignation(trx: Trx, companyId: string): Promise<void> {
+  await designatedRemittanceAccount(trx, companyId, true);
+}
+
+/**
+ * Whether the records prove that a PDF stored before 0118 printed no account: the company has no
+ * designated account now and never had a remittance account approved. Migration 0071 set no
+ * designation and the 0072 guard allows one only through an approved change, so then none was
+ * ever printed (T-0470 security review M-1, RQ-0256 F8, DL-1694).
+ */
+async function neverHadRemittanceAccount(trx: Trx, companyId: string): Promise<boolean> {
+  const { rows } = await sql<{ ever: boolean }>`
+    SELECT EXISTS (SELECT 1 FROM app.remittance_account_change
+                    WHERE company_id = ${companyId} AND status = 'approved')
+        OR EXISTS (SELECT 1 FROM app.ar_settings
+                    WHERE company_id = ${companyId} AND remittance_bank_account_id IS NOT NULL)
+        AS ever`.execute(trx);
+  return rows[0]?.ever === false;
+}
+
+/** Whether a stored invoice PDF may be handed out by an exit (email, API download, Salesforce link). */
+export type RenditionCheck =
+  | { status: 'missing' }
+  | { status: 'current'; rendition: CurrentRendition }
+  | { status: 'outdated'; rendition: CurrentRendition; reason: ReissueReason };
+
+/**
+ * The rule of every exit (T-0470, RQ-0256 F6): the current version may be handed out when it
+ * printed no account, or its account is still the designated, active remittance account. A
+ * version whose account was replaced or archived is `remittance_changed`; one whose account is
+ * unknown (stored before 0118) is current only when the records prove it printed none, and is
+ * otherwise `remittance_unknown`. Both outdated kinds hand out nothing; a `remittance_changed`
+ * version is reissued from its snapshot, a `remittance_unknown` one needs a person
+ * (REISSUE_NEEDS_REVIEW). `lock` holds the designation until the transaction ends (see above).
+ */
+export async function checkInvoiceRendition(
+  trx: Trx,
+  companyId: string,
+  invoiceId: string,
+  opts: { lock?: boolean } = {},
+): Promise<RenditionCheck> {
+  const rendition = await findCurrentDocumentRendition(trx, companyId, CUSTOMER_INVOICE, invoiceId);
+  if (!rendition) return { status: 'missing' };
+  const { printed } = rendition;
+  const designated = await designatedRemittanceAccount(trx, companyId, opts.lock === true);
+  if (printed.kind === 'unknown') {
+    return (await neverHadRemittanceAccount(trx, companyId))
+      ? { status: 'current', rendition }
+      : { status: 'outdated', rendition, reason: 'remittance_unknown' };
+  }
+  if (printed.kind === 'none') return { status: 'current', rendition };
+  return printed.bankAccountId === designated
+    ? { status: 'current', rendition }
+    : { status: 'outdated', rendition, reason: 'remittance_changed' };
+}
+
 /**
  * What to render for an invoice, or its stored rendition (T-0438, RQ-0252): the first half of
  * `storeInvoiceRendition`, in a tenant transaction. Missing, draft and oversized invoices are
@@ -211,6 +393,10 @@ export type InvoiceRenditionSource =
       html: string;
       /** The remittance account the HTML prints, or null; never printed itself (DL-1650). */
       remittanceBankAccountId: string | null;
+      /** The stored version this render replaces (T-0470); absent or null for the first PDF. */
+      supersedes?: RenditionSupersedes | null;
+      /** What the HTML prints except bank details, stored with the PDF (0118, review M-1). */
+      snapshot: string;
     };
 
 /**
@@ -224,23 +410,32 @@ export async function loadInvoiceRenditionSource(
   trx: Trx,
   input: Pick<StoreInvoiceRenditionInput, 'companyId' | 'invoiceId' | 'kms' | 'limits'>,
 ): Promise<InvoiceRenditionSource> {
-  const existing = await findDocumentRendition(
-    trx,
-    input.companyId,
-    CUSTOMER_INVOICE,
-    input.invoiceId,
-  );
-  if (existing) return { kind: 'stored', renditionId: existing.id };
+  // A stored version still in force is reused; an outdated one is replaced by a new render (T-0470).
+  const existing = await checkInvoiceRendition(trx, input.companyId, input.invoiceId);
+  if (existing.status === 'current') return { kind: 'stored', renditionId: existing.rendition.id };
+  const supersedes: RenditionSupersedes | null =
+    existing.status === 'outdated'
+      ? Object.freeze({
+          id: existing.rendition.id,
+          version: existing.rendition.version,
+          reason: existing.reason,
+        })
+      : null;
   let loaded;
-  try {
-    loaded = await loadInvoiceDocumentForRendition(trx, input.companyId, input.invoiceId, {
-      kms: input.kms ?? null,
-    });
-  } catch (e) {
-    if (e instanceof DocumentError) throw new RenditionError(e.code, e.message);
-    throw e;
+  if (existing.status === 'outdated') {
+    loaded = await reissueDocument(trx, input, existing);
+  } else {
+    try {
+      loaded = await loadInvoiceDocumentForRendition(trx, input.companyId, input.invoiceId, {
+        kms: input.kms ?? null,
+      });
+    } catch (e) {
+      if (e instanceof DocumentError) throw new RenditionError(e.code, e.message);
+      throw e;
+    }
   }
   const { doc, remittanceBankAccountId } = loaded;
+  const snapshot = invoiceDocumentSnapshot(doc);
   const html = renderInvoiceHtml(doc);
   checkRenderSize(doc.lines.length, html, input.limits);
   const source = Object.freeze({
@@ -250,9 +445,46 @@ export async function loadInvoiceRenditionSource(
     fileName: `${doc.invoiceNo}.pdf`,
     html,
     remittanceBankAccountId,
+    supersedes,
+    snapshot,
   });
   loadedSources.add(source);
   return source;
+}
+
+/**
+ * The document a reissue prints (T-0470 security review M-1, DL-1694): the replaced version's
+ * snapshot, unchanged, with the remittance block of the account in force now. Nothing else is read
+ * live. A version without a snapshot (stored before 0118) is never reissued: REISSUE_NEEDS_REVIEW.
+ */
+async function reissueDocument(
+  trx: Trx,
+  input: Pick<StoreInvoiceRenditionInput, 'companyId' | 'invoiceId' | 'kms'>,
+  existing: Extract<RenditionCheck, { status: 'outdated' }>,
+) {
+  if (existing.reason === 'remittance_unknown' || existing.rendition.snapshot === null) {
+    const { rows } = await sql<{ invoice_no: string | null }>`
+      SELECT invoice_no FROM app.sales_invoice
+       WHERE company_id = ${input.companyId} AND id = ${input.invoiceId}::uuid`.execute(trx);
+    const no = rows[0]?.invoice_no ?? input.invoiceId;
+    throw new RenditionError(
+      'REISSUE_NEEDS_REVIEW',
+      `invoice ${no}: its PDF was stored before LedgerForce recorded what a PDF prints, and the ` +
+        'company has had a remittance account since, so it may print a replaced account. It is ' +
+        'not reissued or sent automatically: check the invoice and its bank details, then issue it ' +
+        'again by hand (T-0487). Nothing was stored.',
+    );
+  }
+  const printed = invoiceDocumentFromSnapshot(existing.rendition.snapshot);
+  const r = await remittanceFor(trx, input.companyId, {
+    kms: input.kms ?? null,
+    currency: printed.currency,
+    acceptedPaymentMethods: printed.acceptedPaymentMethods,
+  });
+  return {
+    doc: { ...printed, bankTransfer: r.bankTransfer },
+    remittanceBankAccountId: r.remittanceBankAccountId,
+  };
 }
 
 /**
@@ -265,6 +497,10 @@ export interface RenderedInvoice {
   readonly fileName: string;
   readonly pdf: CheckedPdf;
   readonly remittanceBankAccountId: string | null;
+  /** The stored version this render replaces, or null for the first PDF (T-0470). */
+  readonly supersedes: RenditionSupersedes | null;
+  /** What it prints except bank details (0118, review M-1). */
+  readonly snapshot: string;
   readonly [renderedInvoiceBrand]: true;
 }
 declare const renderedInvoiceBrand: unique symbol;
@@ -290,6 +526,8 @@ export async function renderInvoiceRendition(
     fileName: source.fileName,
     pdf,
     remittanceBankAccountId: source.remittanceBankAccountId,
+    supersedes: source.supersedes ?? null,
+    snapshot: source.snapshot,
   }) as RenderedInvoice;
   renderedInvoices.add(rendered);
   return rendered;
@@ -334,6 +572,8 @@ async function recheckForStore(trx: Trx, r: RenderedInvoice): Promise<void> {
  * concurrent insert of the same document loses quietly and returns the winner's id (T-0438).
  * Accepts only a `RenderedInvoice` from `renderInvoiceRendition` (else UNCHECKED_PDF), checks the
  * bytes again (they are mutable) and re-checks the invoice and remittance account (T-0461).
+ * Records the printed account with the PDF; a render that supersedes an outdated version is stored
+ * as the next version in app.document_rendition_reissue (T-0470).
  */
 export async function insertInvoiceRendition(
   trx: Trx,
@@ -354,6 +594,50 @@ export async function insertInvoiceRendition(
   }
   await recheckForStore(trx, rendered);
   const input = { ...rendered, sourceEventId: opts.sourceEventId };
+  // What the PDF prints, recorded with it: the account id or "none", never the details (0118).
+  const printed = {
+    remittance_printed:
+      input.remittanceBankAccountId === null ? ('none' as const) : ('account' as const),
+    remittance_bank_account_id: input.remittanceBankAccountId,
+    document_snapshot: input.snapshot,
+  };
+  if (input.supersedes) {
+    // A new version; the replaced one stays as it is (T-0470). A concurrent reissue of the same
+    // version loses quietly to the first, as the original insert does.
+    const reissued = await trx
+      .insertInto('app.document_rendition_reissue')
+      .values({
+        company_id: input.companyId,
+        document_type: CUSTOMER_INVOICE,
+        document_id: input.invoiceId,
+        version: input.supersedes.version + 1,
+        supersedes_id: input.supersedes.id,
+        reason: input.supersedes.reason,
+        file_name: input.fileName,
+        content_type: 'application/pdf',
+        size_bytes: content.length,
+        sha256: input.pdf.sha256,
+        content,
+        source_event_id: input.sourceEventId,
+        ...printed,
+      })
+      .onConflict((oc) =>
+        oc
+          .columns(['tenant_id', 'company_id', 'document_type', 'document_id', 'version'])
+          .doNothing(),
+      )
+      .returning('id')
+      .executeTakeFirst();
+    if (reissued) return { stored: true, renditionId: reissued.id };
+    const latest = await findCurrentDocumentRendition(
+      trx,
+      input.companyId,
+      CUSTOMER_INVOICE,
+      input.invoiceId,
+    );
+    if (!latest) throw new Error(`invoice ${input.invoiceId}: reissue conflict without a row`);
+    return { stored: false, renditionId: latest.id };
+  }
   const inserted = await trx
     .insertInto('app.document_rendition')
     .values({
@@ -366,6 +650,7 @@ export async function insertInvoiceRendition(
       sha256: input.pdf.sha256,
       content,
       source_event_id: input.sourceEventId,
+      ...printed,
     })
     .onConflict((oc) =>
       oc.columns(['tenant_id', 'company_id', 'document_type', 'document_id']).doNothing(),

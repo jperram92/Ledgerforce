@@ -13,23 +13,52 @@
  *   byte for byte; it never renders. A payment link goes in the text and HTML body only (the stored
  *   PDF is the document of record). Without a stored rendition it fails retryably
  *   (`RenditionMissingError`) and sends nothing: no tax-invoice email without the invoice (DL-1514).
+ *   A stored PDF whose printed remittance account is no longer in force, or unknown (stored before
+ *   migration 0118), is never attached: the email sends nothing and asks the render job for a fresh
+ *   version (`documents.invoice_pdf.requested`); the stored event of that reissue sends it, once.
+ *   Without an outbox it fails retryably (`RenditionOutdatedError`). The check holds the remittance
+ *   designation until the email transaction ends (T-0470, RQ-0256 F6, DL-1685).
+ *   A stored event with `purpose: 'reissue_only'` (a reissue asked for by a download or the
+ *   Salesforce link) is ignored: opening a PDF never emails the customer. A stored event without a
+ *   purpose (queued before T-0470) is an invoice email. The email's own request is `invoice_email`.
+ *   A PDF stored before 0118 that the records cannot prove printed no account is not reissued:
+ *   the email fails permanently with REISSUE_NEEDS_REVIEW for a person (T-0470 security review M-1
+ *   and M-2, DL-1694, DL-1695).
+ *   Subject, text and HTML body are built from the attached version's snapshot (migration 0118)
+ *   plus the remittance block in force and the payment link, so the email never shows another
+ *   seller, ABN or customer than its PDF. A served PDF without a snapshot (stored before 0118,
+ *   provably printing no account) gets a plain body naming no seller, ABN or customer: only the
+ *   invoice number, amount due and due date. What stays live, and why: the recipients (the
+ *   customer's current Billing contacts — where to send, not what the invoice says), the payment
+ *   link and its amount due (the amount still owed today) and the remittance account (the one in
+ *   force, which the check found is the one the PDF prints) (T-0470 re-review M-3, DL-1700).
  * - sendRemittanceAdvice: one advice to the supplier's Remittance contact listing the bills paid
  *   (called by the payment-batch confirmation, T-0057).
  * Amounts are formatted from decimal strings (no floating point).
  */
 import type { Database } from '@ledgerforce/db';
 import {
+  checkInvoiceRendition,
   checkRenderSize,
-  CUSTOMER_INVOICE,
-  findDocumentRendition,
   formatDate,
   formatMoney,
+  INVOICE_PDF_REQUESTED,
   INVOICE_PDF_STORED,
   loadInvoiceDocument,
   INVOICE_RENDER_LIMITS,
+  lockRemittanceDesignation,
+  PDF_PURPOSE_INVOICE_EMAIL,
+  PDF_PURPOSE_REISSUE_ONLY,
+  pdfRequestPurposeOf,
   renderCheckedPdf,
+  RenditionError,
   renderInvoiceHtml,
+  escapeHtml,
+  invoiceDocumentFromSnapshot,
+  remittanceFor,
+  type InvoiceDocument,
   type InvoiceDocumentOptions,
+  type InvoicePaymentLinkView,
   type InvoicePaymentLinkProvider,
   type PdfRenderPort,
   type RenderLimits,
@@ -62,6 +91,32 @@ export class RenditionMissingError extends Error {
     super(message);
     this.name = 'RenditionMissingError';
   }
+}
+
+/**
+ * The stored PDF prints a remittance account that is no longer in force (or an unknown one) and no
+ * outbox is wired to request a reissue: retried, never sent (T-0470, DL-1685).
+ */
+export class RenditionOutdatedError extends Error {
+  readonly retryable = true;
+  constructor(message: string) {
+    super(message);
+    this.name = 'RenditionOutdatedError';
+  }
+}
+
+/** Publishes an outbox event in the handler's transaction (the worker wires `enqueue`). */
+export interface InvoiceEmailOutbox {
+  publish(
+    trx: Trx,
+    e: {
+      companyId: string;
+      topic: string;
+      aggregateType: string;
+      aggregateId: string;
+      payload: Record<string, unknown>;
+    },
+  ): Promise<void>;
 }
 
 export async function alreadySent(trx: Trx, companyId: string, key: string): Promise<boolean> {
@@ -107,19 +162,123 @@ interface InvoiceEmailDeps {
    * and PDF; app.email_delivery records no body.
    */
   kms?: InvoiceDocumentOptions['kms'];
+  /**
+   * Stored email only (T-0470): where to request a reissue of an outdated stored PDF. Without it an
+   * outdated PDF fails the email retryably.
+   */
+  outbox?: InvoiceEmailOutbox;
 }
 
-/** Where the attached PDF comes from: rendered now, or the stored rendition. */
+/**
+ * Where the attached PDF comes from: rendered now, or the stored rendition. Null holds the email:
+ * nothing is sent and the delivery succeeds (a later event sends it).
+ */
 type PdfSource = (
   trx: Trx,
-  c: { companyId: string; invoiceId: string; html: string; lines: number },
-) => Promise<{ filename?: string; content: Uint8Array }>;
+  c: {
+    companyId: string;
+    invoiceId: string;
+    partyId: string;
+    aggregateType: string;
+    html: string;
+    lines: number;
+  },
+) => Promise<{ filename?: string; content: Uint8Array } | null>;
+
+/**
+ * The stored rendition the worker's email attaches, with the snapshot of what it prints (migration
+ * 0118), or null to hold the email.
+ */
+type StoredSource = (
+  trx: Trx,
+  c: { companyId: string; invoiceId: string; partyId: string; aggregateType: string },
+) => Promise<{ filename: string; content: Uint8Array; snapshot: unknown } | null>;
+
+/** Subject, text and HTML of an invoice email. */
+interface InvoiceEmailBody {
+  readonly invoiceNo: string;
+  readonly subject: string;
+  readonly text: string;
+  readonly html: string;
+}
+
+/** The full body: the tax invoice as HTML, with subject and text naming the seller. */
+function fullBody(doc: InvoiceDocument, link: InvoicePaymentLinkView | null): InvoiceEmailBody {
+  const withLink = link ? { ...doc, paymentLink: link } : doc;
+  return {
+    invoiceNo: doc.invoiceNo,
+    subject: `Tax invoice ${doc.invoiceNo} from ${doc.supplier.legalName}`,
+    text:
+      `Please find attached tax invoice ${doc.invoiceNo} from ${doc.supplier.legalName}.\n` +
+      `Amount due: ${formatMoney(link ? link.amountDue : doc.gross)}, due ${formatDate(doc.dueDate)}.\n` +
+      (link ? `Pay online: ${link.url}\n` : ''),
+    html: renderInvoiceHtml(withLink),
+  };
+}
+
+/**
+ * The line a plain invoice email carries in place of the seller's name (T-0470 re-review 3): the
+ * customer checks who sent it the way the PDF's remittance block tells them to check bank details.
+ */
+export const PLAIN_INVOICE_EMAIL_SENDER_CHECK =
+  'The attached invoice shows who it is from. If you are not expecting it, phone them on a number you already know.';
+
+/**
+ * The body for an attached PDF without a snapshot (stored before 0118, served because it provably
+ * printed no account; T-0470 re-review M-3, DL-1700): it names no seller, ABN or customer, so it
+ * cannot contradict a PDF whose printed details are not known. Only the invoice number, the amount
+ * due and the due date of the posted invoice (which cannot change) and the payment link.
+ */
+function plainBody(
+  facts: { invoiceNo: string; gross: string; dueDate: string },
+  link: InvoicePaymentLinkView | null,
+): InvoiceEmailBody {
+  const e = escapeHtml;
+  const amount = formatMoney(link ? link.amountDue : facts.gross);
+  const due = formatDate(facts.dueDate);
+  return {
+    invoiceNo: facts.invoiceNo,
+    subject: `Invoice ${facts.invoiceNo}`,
+    text:
+      `Please find attached invoice ${facts.invoiceNo}.\n` +
+      `${PLAIN_INVOICE_EMAIL_SENDER_CHECK}\n` +
+      `Amount due: ${amount}, due ${due}.\n` +
+      (link ? `Pay online: ${link.url}\n` : ''),
+    html:
+      '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+      `<title>Invoice ${e(facts.invoiceNo)}</title></head><body>` +
+      `<p>Please find attached invoice ${e(facts.invoiceNo)}.</p>` +
+      `<p>${e(PLAIN_INVOICE_EMAIL_SENDER_CHECK)}</p>` +
+      `<p>Amount due: ${e(amount)}, due ${e(due)}.</p>` +
+      (link ? `<p><a href="${e(link.url)}">Pay online</a></p>` : '') +
+      '</body></html>',
+  };
+}
+
+/** The payment link when the printed methods allow Stripe (T-0165), else null. */
+async function linkFor(
+  trx: Trx,
+  deps: InvoiceEmailDeps,
+  companyId: string,
+  invoiceId: string,
+  methods: readonly string[] | null | undefined,
+): Promise<InvoicePaymentLinkView | null> {
+  if (methods && !methods.includes('stripe')) return null;
+  return (await deps.paymentLinks?.ensure(trx, companyId, invoiceId)) ?? null;
+}
 
 function invoiceEmail(
   name: string,
   topic: string,
   deps: InvoiceEmailDeps,
-  pdfOf: PdfSource,
+  source:
+    | { kind: 'render'; pdfOf: PdfSource }
+    | {
+        kind: 'stored';
+        attachmentOf: StoredSource;
+        /** Runs before anything is read (the stored email locks the designation, T-0470). */
+        beforeLoad: (trx: Trx, companyId: string) => Promise<void>;
+      },
 ): OutboxHandler {
   return {
     name,
@@ -130,32 +289,69 @@ function invoiceEmail(
       if (!companyId || typeof partyId !== 'string') {
         throw new EmailError('INVALID_EVENT', `event ${event.id} has no company or party`);
       }
-      const key = `invoice:${event.aggregateId}`;
+      const invoiceId = event.aggregateId;
+      const key = `invoice:${invoiceId}`;
       if (await alreadySent(trx, companyId, key)) return;
+      // Recipients are always the customer's current Billing contacts (where to send, not content).
       const recipients = await resolveRecipients(trx, companyId, partyId, 'invoice');
       if (recipients.to.length === 0) {
         throw new EmailError(
           'NO_RECIPIENT',
-          `invoice ${event.aggregateId}: the customer has no Billing To contact`,
+          `invoice ${invoiceId}: the customer has no Billing To contact`,
         );
       }
-      const loaded = await loadInvoiceDocument(trx, companyId, event.aggregateId, {
-        kms: deps.kms ?? null,
-      });
-      // A company that has saved its accepted methods without Stripe gets no link (T-0165).
-      const methods = loaded.acceptedPaymentMethods;
-      const link =
-        !methods || methods.includes('stripe')
-          ? await deps.paymentLinks?.ensure(trx, companyId, event.aggregateId)
-          : null;
-      const doc = link ? { ...loaded, paymentLink: link } : loaded;
-      const html = renderInvoiceHtml(doc);
-      const pdf = await pdfOf(trx, {
-        companyId,
-        invoiceId: event.aggregateId,
-        html,
-        lines: doc.lines.length,
-      });
+      let body: InvoiceEmailBody;
+      let attachment: { filename?: string; content: Uint8Array };
+      if (source.kind === 'render') {
+        const loaded = await loadInvoiceDocument(trx, companyId, invoiceId, {
+          kms: deps.kms ?? null,
+        });
+        const link = await linkFor(trx, deps, companyId, invoiceId, loaded.acceptedPaymentMethods);
+        body = fullBody(loaded, link);
+        const pdf = await source.pdfOf(trx, {
+          companyId,
+          invoiceId,
+          partyId,
+          aggregateType: event.aggregateType,
+          html: body.html,
+          lines: loaded.lines.length,
+        });
+        if (!pdf) return;
+        attachment = pdf;
+      } else {
+        await source.beforeLoad(trx, companyId);
+        const stored = await source.attachmentOf(trx, {
+          companyId,
+          invoiceId,
+          partyId,
+          aggregateType: event.aggregateType,
+        });
+        if (!stored) return;
+        attachment = stored;
+        if (stored.snapshot !== null && stored.snapshot !== undefined) {
+          // The body is the attached PDF's document: its snapshot plus the account in force
+          // (the check above found the PDF's account still in force) (T-0470 re-review M-3).
+          const printed = invoiceDocumentFromSnapshot(stored.snapshot);
+          const r = await remittanceFor(trx, companyId, {
+            kms: deps.kms ?? null,
+            currency: printed.currency,
+            acceptedPaymentMethods: printed.acceptedPaymentMethods,
+          });
+          const doc = { ...printed, bankTransfer: r.bankTransfer };
+          const link = await linkFor(
+            trx,
+            deps,
+            companyId,
+            invoiceId,
+            printed.acceptedPaymentMethods,
+          );
+          body = fullBody(doc, link);
+        } else {
+          const facts = await loadInvoiceDocument(trx, companyId, invoiceId, { kms: null });
+          const link = await linkFor(trx, deps, companyId, invoiceId, facts.acceptedPaymentMethods);
+          body = plainBody(facts, link);
+        }
+      }
       await sendOnce(trx, deps.sender, {
         companyId,
         purpose: 'invoice',
@@ -163,17 +359,14 @@ function invoiceEmail(
         message: {
           to: recipients.to,
           cc: recipients.cc,
-          subject: `Tax invoice ${doc.invoiceNo} from ${doc.supplier.legalName}`,
-          text:
-            `Please find attached tax invoice ${doc.invoiceNo} from ${doc.supplier.legalName}.\n` +
-            `Amount due: ${formatMoney(link ? link.amountDue : doc.gross)}, due ${formatDate(doc.dueDate)}.\n` +
-            (link ? `Pay online: ${link.url}\n` : ''),
-          html,
+          subject: body.subject,
+          text: body.text,
+          html: body.html,
           attachments: [
             {
-              filename: pdf.filename ?? `${doc.invoiceNo}.pdf`,
+              filename: attachment.filename ?? `${body.invoiceNo}.pdf`,
               contentType: 'application/pdf',
-              content: pdf.content,
+              content: attachment.content,
             },
           ],
         },
@@ -192,26 +385,70 @@ function invoiceEmail(
 export function invoiceEmailHandler(
   deps: InvoiceEmailDeps & { renderer: PdfRenderPort; limits?: RenderLimits },
 ): OutboxHandler {
-  return invoiceEmail('email.invoice_posted', INVOICE_POSTED_TOPIC, deps, async (_trx, c) => {
-    checkRenderSize(c.lines, c.html, deps.limits ?? INVOICE_RENDER_LIMITS);
-    const { content } = await renderCheckedPdf(deps.renderer, c.html);
-    return { content };
+  return invoiceEmail('email.invoice_posted', INVOICE_POSTED_TOPIC, deps, {
+    kind: 'render',
+    pdfOf: async (_trx, c) => {
+      checkRenderSize(c.lines, c.html, deps.limits ?? INVOICE_RENDER_LIMITS);
+      const { content } = await renderCheckedPdf(deps.renderer, c.html);
+      return { content };
+    },
   });
 }
 
 /**
  * The worker's invoice email (T-0390, DL-1574): on `documents.invoice_pdf.stored`, attaches the
- * stored rendition (same bytes, same sha256, its stored file name) and never renders. Same handler
+ * current stored version (same bytes, same sha256, its stored file name) and never renders; an
+ * outdated version holds the email and requests a reissue (T-0470, see the file comment). Same handler
  * name and dedupe key as the rendering one, so an invoice is emailed once whichever ran.
  */
 export function storedInvoiceEmailHandler(deps: InvoiceEmailDeps): OutboxHandler {
-  return invoiceEmail('email.invoice_posted', INVOICE_PDF_STORED, deps, async (trx, c) => {
-    const stored = await findDocumentRendition(trx, c.companyId, CUSTOMER_INVOICE, c.invoiceId);
-    if (!stored) {
-      throw new RenditionMissingError(`invoice ${c.invoiceId}: no stored PDF to attach yet`);
-    }
-    return { filename: stored.fileName, content: stored.content };
+  const email = invoiceEmail('email.invoice_posted', INVOICE_PDF_STORED, deps, {
+    kind: 'stored',
+    beforeLoad: lockRemittanceDesignation,
+    attachmentOf: async (trx, c) => {
+      // Locks the designation until this transaction (and so the send) ends (T-0470).
+      const check = await checkInvoiceRendition(trx, c.companyId, c.invoiceId, { lock: true });
+      if (check.status === 'missing') {
+        throw new RenditionMissingError(`invoice ${c.invoiceId}: no stored PDF to attach yet`);
+      }
+      if (check.status === 'outdated') {
+        if (check.reason === 'remittance_unknown') {
+          throw new RenditionError(
+            'REISSUE_NEEDS_REVIEW',
+            `invoice ${c.invoiceId}: the stored PDF was stored before LedgerForce recorded what it ` +
+              'prints and may show a replaced bank account; it is not sent. Check the invoice and ' +
+              'issue it again by hand (T-0487).',
+          );
+        }
+        if (!deps.outbox) {
+          throw new RenditionOutdatedError(
+            `invoice ${c.invoiceId}: the stored PDF is outdated (${check.reason}); a new one is needed`,
+          );
+        }
+        await deps.outbox.publish(trx, {
+          companyId: c.companyId,
+          topic: INVOICE_PDF_REQUESTED,
+          aggregateType: c.aggregateType,
+          aggregateId: c.invoiceId,
+          payload: { partyId: c.partyId, purpose: PDF_PURPOSE_INVOICE_EMAIL },
+        });
+        return null;
+      }
+      return {
+        filename: check.rendition.fileName,
+        content: check.rendition.content,
+        snapshot: check.rendition.snapshot,
+      };
+    },
   });
+  return {
+    ...email,
+    async handle(trx, event, prepared): Promise<void> {
+      // A reissue asked for by a download or the Salesforce link never emails (T-0470 review M-2).
+      if (pdfRequestPurposeOf(event.payload) === PDF_PURPOSE_REISSUE_ONLY) return;
+      await email.handle(trx, event, prepared);
+    },
+  };
 }
 
 export interface RemittanceAdvice {

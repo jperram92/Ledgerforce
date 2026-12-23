@@ -307,6 +307,141 @@
       "provider": "unknown",
       "timestamp": "2026-12-21T10:11:25.711Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-429",
+      "file": ".agent/evidence/T-0441/20261223-151714-SS-PLAT-429-landing-invoice-company-1440.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-429: after sign-in the invoice page opens the company named in its URL [T-0441]",
+      "commit": "41d279bf77dd-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T15:17:14.753Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-431",
+      "file": ".agent/evidence/T-0441/20261223-151714-SS-PLAT-431-invoice-download-pdf-1440.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-431: a posted invoice downloads its PDF from the invoice page @ 1440 [T-0441]",
+      "commit": "41d279bf77dd-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T15:17:14.911Z",
+      "result": "timedOut"
+    },
+    {
+      "scenario": "SS-PLAT-429",
+      "file": ".agent/evidence/T-0441/20261223-151744-SS-PLAT-429-sign-in-return-1440.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-429: the sign-in page from a signed-out PDF link says the person comes back @ 1440 [T-0441]",
+      "commit": "41d279bf77dd-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T15:17:44.425Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-431",
+      "file": ".agent/evidence/T-0441/20261223-151745-SS-PLAT-431-invoice-download-pdf-390.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-431: a posted invoice downloads its PDF from the invoice page @ 390 [T-0441]",
+      "commit": "41d279bf77dd-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T15:17:45.882Z",
+      "result": "timedOut"
+    },
+    {
+      "scenario": "SS-PLAT-429",
+      "file": ".agent/evidence/T-0441/20261223-151818-SS-PLAT-429-sign-in-return-390.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-429: the sign-in page from a signed-out PDF link says the person comes back @ 390 [T-0441]",
+      "commit": "41d279bf77dd-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T15:18:18.209Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-429",
+      "file": ".agent/evidence/T-0441/20261223-151833-SS-PLAT-429-landing-invoice-company-1440.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-429: after sign-in the invoice page opens the company named in its URL [T-0441]",
+      "commit": "41d279bf77dd-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T15:18:33.042Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-431",
+      "file": ".agent/evidence/T-0441/20261223-151834-SS-PLAT-431-invoice-download-pdf-1440.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-431: a posted invoice downloads its PDF from the invoice page @ 1440 [T-0441]",
+      "commit": "41d279bf77dd-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T15:18:34.075Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-429",
+      "file": ".agent/evidence/T-0441/20261223-151835-SS-PLAT-429-sign-in-return-1440.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-429: the sign-in page from a signed-out PDF link says the person comes back @ 1440 [T-0441]",
+      "commit": "41d279bf77dd-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T15:18:35.707Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-431",
+      "file": ".agent/evidence/T-0441/20261223-151837-SS-PLAT-431-invoice-download-pdf-390.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-431: a posted invoice downloads its PDF from the invoice page @ 390 [T-0441]",
+      "commit": "41d279bf77dd-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T15:18:37.271Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-429",
+      "file": ".agent/evidence/T-0441/20261223-151838-SS-PLAT-429-sign-in-return-390.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-429: the sign-in page from a signed-out PDF link says the person comes back @ 390 [T-0441]",
+      "commit": "41d279bf77dd-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T15:18:38.841Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-429",
+      "file": ".agent/evidence/T-0441/20261223-155736-SS-PLAT-429-landing-invoice-company-1440.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-429: after sign-in the invoice page opens the company named in its URL [T-0441]",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:36.181Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-431",
+      "file": ".agent/evidence/T-0441/20261223-155736-SS-PLAT-431-invoice-download-pdf-1440.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-431: a posted invoice downloads its PDF from the invoice page @ 1440 [T-0441]",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:36.711Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-429",
+      "file": ".agent/evidence/T-0441/20261223-155738-SS-PLAT-429-sign-in-return-1440.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-429: the sign-in page from a signed-out PDF link says the person comes back @ 1440 [T-0441]",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:38.646Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-431",
+      "file": ".agent/evidence/T-0441/20261223-155740-SS-PLAT-431-invoice-download-pdf-390.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-431: a posted invoice downloads its PDF from the invoice page @ 390 [T-0441]",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:40.225Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-429",
+      "file": ".agent/evidence/T-0441/20261223-155741-SS-PLAT-429-sign-in-return-390.png",
+      "test": "web/invoice-pdf.spec.ts › SS-PLAT-429: the sign-in page from a signed-out PDF link says the person comes back @ 390 [T-0441]",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:41.655Z",
+      "result": "passed"
     }
   ]
 }

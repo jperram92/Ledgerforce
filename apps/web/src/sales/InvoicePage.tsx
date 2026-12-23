@@ -9,7 +9,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { JournalTable, Money } from '@ledgerforce/ui';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState, type MouseEvent, type ReactNode } from 'react';
+import type { AppEnv } from '../env.tsx';
 import { AdminApiError } from '../admin/client.ts';
 import {
   Failure,
@@ -32,6 +33,100 @@ function Region({ heading, children }: { heading: string; children: ReactNode })
       <h2 id={id}>{heading}</h2>
       {children}
     </section>
+  );
+}
+
+/** The file name of an attachment's Content-Disposition (plain `filename="…"`), or null. */
+export function attachmentName(header: string | null): string | null {
+  const m = /filename="([^"\\/]+)"/.exec(header ?? '');
+  return m?.[1] ?? null;
+}
+
+/** What the page says when the API does not hand the PDF out (409, T-0470 review L-4). */
+export function pdfRefusalText(status: number, body: unknown): string {
+  const msg = (body as { message?: unknown } | null)?.message;
+  if (status === 409 && typeof msg === 'string' && msg.length > 0) return msg;
+  if (status === 404) return 'The PDF of this invoice has not been prepared yet. Try again soon.';
+  return `The PDF could not be downloaded (the server answered ${String(status)}). Try again.`;
+}
+
+/**
+ * "Download PDF" (T-0441, T-0470 security review L-4, DL-1696): the link stays a same-origin
+ * `<a download>` (middle-click, copy link, and the sign-in round trip of DL-1607 still work), but a
+ * plain click fetches it, so a refusal is shown with its reason and a "Try again" button instead
+ * of being saved as a file. Signed out (401) it follows the link, as before.
+ */
+function PdfDownload({
+  env,
+  href,
+  fallbackName,
+}: {
+  env: Pick<AppEnv, 'fetch' | 'goExternal'>;
+  href: string;
+  fallbackName: string;
+}) {
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    setBusy(true);
+    try {
+      const res = await env.fetch(href, {
+        credentials: 'same-origin',
+        headers: { accept: 'application/pdf, application/json' },
+      });
+      if (res.status === 401) {
+        env.goExternal(href);
+        return;
+      }
+      if (!res.ok) {
+        const body: unknown = await res.json().catch(() => null);
+        setRefusal(pdfRefusalText(res.status, body));
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = attachmentName(res.headers.get('content-disposition')) ?? fallbackName;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      setRefusal(null);
+    } catch {
+      setRefusal('The PDF could not be downloaded (no answer from the server). Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (!busy) void download();
+  };
+  return (
+    <>
+      {/* A same-origin link the user clicks: allowed by the Fetch Metadata policy (DL-1587); the
+          landing page of the sign-in round trip (DL-1607). */}
+      <p className="admin-note">
+        <a href={href} download onClick={onClick} aria-busy={busy || undefined}>
+          Download PDF
+        </a>{' '}
+        of the invoice as issued, with the bank details in use now.
+      </p>
+      {refusal !== null ? (
+        <>
+          <p className="refusal" role="alert">
+            {refusal}
+          </p>
+          <p>
+            <button type="button" disabled={busy} onClick={() => void download()}>
+              Try again
+            </button>
+          </p>
+        </>
+      ) : null}
+    </>
   );
 }
 
@@ -296,17 +391,11 @@ export function InvoicePage({
       </Region>
       {inv.status !== 'draft' ? (
         <Region heading="Documents">
-          {/* A same-origin link the user clicks: the browser's own download, allowed by the
-              Fetch Metadata policy (DL-1587); the landing page of the sign-in round trip (DL-1607). */}
-          <p className="admin-note">
-            <a
-              href={`${env.apiBase}/ar/invoices/${encodeURIComponent(inv.id)}/pdf?company_id=${encodeURIComponent(companyId)}`}
-              download
-            >
-              Download PDF
-            </a>{' '}
-            of the invoice as issued.
-          </p>
+          <PdfDownload
+            env={env}
+            href={`${env.apiBase}/ar/invoices/${encodeURIComponent(inv.id)}/pdf?company_id=${encodeURIComponent(companyId)}`}
+            fallbackName={`${inv.invoice_no ?? 'invoice'}.pdf`}
+          />
         </Region>
       ) : null}
       {inv.status === 'posted' && access.can('ar.credit_note.create') ? (
