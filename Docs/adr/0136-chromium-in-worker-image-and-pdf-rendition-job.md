@@ -476,3 +476,36 @@ had a remittance account are not handed out until a person handles them (item 7,
 | Upgrade: rows stored at 0117 survive 0118, read as unknown, constraints validated, a reissue must name them (SS-PLAT-495) | `packages/db/src/document-rendition-upgrade.db.test.ts` | db tests |
 | A reissue-only request never emails: never emailed, already emailed, paid; held email still sends once (SS-PLAT-496) | `apps/worker/src/invoice-pdf-reissue-only.db.test.ts` | db tests |
 | Lock before the body, archive blocked by `ar_settings` alone, no deadlock, inactive designation, worker wiring, SMTP timeouts (SS-PLAT-497) | `apps/worker/src/invoice-email-remittance.db.test.ts`, `packages/modules/email/src/sender-timeouts.test.ts` | db + unit tests |
+
+## Amendment 7 — 2026-12-23: a legacy PDF that needs review is issued again only after a person's review (T-0487, RQ-0258, DL-1712..DL-1714)
+
+**Status of this amendment: Proposed** (security; accepted under the DL-0691 delegation only after
+an independent security review of T-0487).
+
+1. **Review record.** Migration 0120 adds `app.document_rendition_review` (tenant-owned, RLS ENABLE
+   + FORCE, SELECT/INSERT only, immutable): the version reviewed, outcome `reissue` or `mismatch`,
+   the three confirmations, reason, digest of today's snapshot, reviewer, time and the Sync issues
+   it closed. Reviews are append-only; the latest for a version decides.
+2. **Database rule.** A `remittance_unknown` row in `app.document_rendition_reissue` is refused
+   unless the latest review of the version it supersedes is `reissue`. The PDF job (and any other
+   path) therefore cannot issue a legacy invoice again without a person's decision.
+3. **Render.** `loadInvoiceRenditionSource` keeps failing with `REISSUE_NEEDS_REVIEW` for a legacy
+   version without such a review. With one, it renders a fresh first render from today's data
+   (the snapshot is stored with it as for every PDF since 0118) after recomputing the digest; a
+   digest that differs from the review's fails permanently with `REVIEW_OUTDATED` (the details
+   changed after the person confirmed them; a new review is needed). The new version supersedes the
+   legacy one with reason `remittance_unknown`.
+4. **Held email.** The stored email handler is unchanged: the review queues the request with purpose
+   `invoice_email` only when the email is held; the stored event then sends it once (`invoice:<id>`)
+   with the new PDF and a body from its snapshot (amendment 6 item 4).
+5. **Mismatch.** Nothing is rendered or sent; the legacy PDF stays blocked; the safe way forward is
+   a credit note and a new invoice (RQ-0258 F4).
+6. **Reminders** (DL-1715): `runOverdueReminders` skips an invoice whose invoice email is held.
+
+| Check | Where | How |
+|---|---|---|
+| Review table: RLS, immutability, trigger, permission mirrors (SS-PLAT-511) | `packages/db/src/document-rendition-review.db.test.ts`, `packages/db/src/rls.db.test.ts` | db tests |
+| Reviewed reissue, digest checks, refusal paths, held email once (SS-PLAT-511, SS-PLAT-512) | `apps/worker/src/invoice-pdf-review.db.test.ts` | db tests |
+| Reminders skip a held invoice email (SS-PLAT-513) | `packages/modules/ar/src/reminders-held-email.db.test.ts` | db tests |
+| Version list, marked downloads, review routes, permissions, step-up (SS-PLAT-509, SS-PLAT-510) | `apps/api/src/ar/invoice-pdf-versions.db.test.ts` | api-db tests |
+| Invoice page: versions and review at 1440 and 390 with axe (SS-PLAT-509, SS-PLAT-511) | `tests/e2e/web/invoice-pdf-versions.spec.ts` | Playwright |

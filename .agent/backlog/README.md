@@ -468,7 +468,7 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0462](T-0462.md) | Sign-in return path hardening from the T-0441 security review (planted lf_return_to cookie, dot segments, failed-callback cleanup, router search keys) | MVP | todo | T-0441 | UC-01, UC-02 | 0 |
 | [T-0470](T-0470.md) | Invoice email holds a stored PDF whose printed remittance account is no longer in force (T-0461 security review L-3) | MVP | verifying | T-0461 | UC-01, UC-02 | 0 |
 | [T-0485](T-0485.md) | Decide how (and whether) customers of open invoices are told that the remittance account changed (T-0470 follow-up) | MVP | todo | T-0470 | UC-01, UC-02 | 0 |
-| [T-0487](T-0487.md) | Invoice PDF versions: list earlier versions, and a manual path for legacy PDFs that need review, including sending the held email (T-0470 follow-up; release condition) | MVP | todo | T-0470 | UC-01, UC-02 | 0 |
+| [T-0487](T-0487.md) | Invoice PDF versions: list earlier versions, and a manual path for legacy PDFs that need review, including sending the held email (T-0470 follow-up; release condition) | MVP | in_progress | T-0470 | UC-01, UC-02 | 0 |
 | [T-0489](T-0489.md) | Customer emails other than the invoice email (overdue reminder; future statement and credit-note emails) must not contradict the issued document: seller name read live (T-0470 follow-up) | MVP | todo | T-0470 | UC-01, UC-04 | 0 |
 | [T-0463](T-0463.md) | API: unexpected errors from the Stripe webhook (and other routes) are logged without raw message text or stack | MVP | verifying | T-0448 | UC-03, UC-08 | 0 |
 | [T-0472](T-0472.md) | API: errors from plain Express middleware (outside Nest's filters) are logged without raw text or stack | MVP | todo | T-0463 | UC-03, UC-08 | 0 |
@@ -476,3 +476,4 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0476](T-0476.md) | BAS preparation: batch the per-contract GST drift query loop | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0481](T-0481.md) | BAS screen: open on the last full BAS period of the frequency in force, not always last month | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0482](T-0482.md) | BAS recording fence: fence changes to account_system_role (GST account roles) | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
+| [T-0491](T-0491.md) | Earlier invoice PDF versions: a visible 'replaced' stamp inside the file, and a guided credit-and-reissue after a review finds a mismatch (T-0487 follow-up) | MVP | todo | T-0487 | UC-01, UC-02 | 0 |

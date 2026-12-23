@@ -261,6 +261,44 @@ after security review 1 (M-2, L-1, L-4; DL-1695, DL-1696); items 5–6 are added
    "Try again" link, except for `needs_review`, which no retry can fix.
 
 
+## Amendment 4 — 2026-12-23: earlier PDF versions and the review of a legacy PDF (T-0487, RQ-0258, DL-1711..DL-1715)
+
+**Status of this amendment: Proposed** (security; accepted under the DL-0691 delegation only after
+an independent security review of T-0487).
+
+1. **Two new permissions** (ADR-0023 catalogue, mirrored by `app.permission_known` in migration
+   0120): `ar.invoice.pdf_history.read` (read: Owner, Finance Admin, Approver, Auditor) and
+   `ar.invoice.pdf_review` (write: Owner, Finance Admin, Approver). `ar.invoice.pdf_review` is in
+   `STEP_UP_PERMISSIONS` (fail-closed step-up, ADR-0025); both are in `TOKEN_FORBIDDEN_SCOPES`
+   (ADR-0027; mirrored by `app.token_scope_allowed`): a bearer token never fetches a replaced bank
+   account and cannot attest a comparison.
+2. **`GET /ar/invoices/:id/pdf/versions?company_id=`** (`ar.read`): every stored version — number,
+   stored date, size, reason, state (`current`, `replaced`, `needs_review`, `outdated`) and what bank
+   details it printed as a status (`none`, `in_force`, `replaced`, `not_recorded`); never the
+   account id or number. Another tenant's or company's invoice, a draft, or an invoice without a PDF
+   is 404.
+3. **`GET /ar/invoices/:id/pdf/versions/:version?company_id=`** (`ar.invoice.pdf_history.read`):
+   one version's stored bytes, with the headers of the current-version route, the Fetch Metadata
+   guard (DL-1587), and a file name that marks it: `<number>-version-<n>-REPLACED-do-not-send.pdf`
+   for a replaced version, `<number>-version-<n>-NEEDS-REVIEW-do-not-send.pdf` for a legacy PDF
+   waiting for review; `X-LedgerForce-Version-Status` says the same. The version in force is served
+   by the existing route only (this route answers 404 for it), so the marked route never hands out
+   the invoice to send. No email path reads anything but the current version.
+4. **`GET /ar/invoices/:id/pdf/review?company_id=`** (`ar.invoice.pdf_review`): for a current
+   version that needs review only (else 409 `review_not_needed`): today's seller (name, ABN,
+   address), buyer, dates, lines and totals, the bank account a new PDF would print (masked to the
+   last 3), the version under review, the latest review, and `digest` (SHA-256 of today's
+   bank-detail-free snapshot).
+5. **`POST /ar/invoices/:id/pdf/review?company_id=`** (`ar.invoice.pdf_review`, step-up,
+   Idempotency-Key, audited): body `{outcome: 'reissue'|'mismatch', digest, reason,
+   seller_matches, buyer_matches, lines_match}`. `reissue` needs all three true; a reason of 10–500
+   characters is required. A digest that no longer matches is 409 `review_details_changed`. It
+   records the review (ADR-0136 amendment 7), closes the invoice's open Sync issues for its PDF
+   requests and for its held email, and for `reissue` queues one PDF request (`invoice_email` when the
+   email is held, else `reissue_only`). The same Idempotency-Key replays the stored review.
+6. **The download of the current version** keeps answering 409 `pdf_needs_review` until the reissue
+   is stored; the message points to the review on the invoice page.
+
 ## Links
 
-RQ-0250, RQ-0256, RQ-0148, RQ-0135, ADR-0136, ADR-0054, ADR-0076, ADR-0079, T-0391, T-0440, T-0441, T-0442, T-0449.
+RQ-0250, RQ-0256, RQ-0148, RQ-0135, ADR-0136, ADR-0054, ADR-0076, ADR-0079, T-0391, T-0440, T-0441, T-0442, T-0449, T-0487, RQ-0258.
