@@ -9,6 +9,7 @@ import { recordBasLodgement, setTaxSettings } from '@ledgerforce/tax';
 import { sql } from 'kysely';
 import { issueAdjustmentNote } from '../adjustment-notes.ts';
 import { confirmLodgedBasDecreases, recordLodgedBas } from '../bas-lodged-snapshot.ts';
+import { recordLodgedBasStatement } from '../bas-lodged-statement.ts';
 import { createSingleSupplyContract, recordSingleSupplyReceipt } from '../single-supply.ts';
 import { prepareSingleSupplyBas, type LodgedBasWarning } from '../single-supply-bas.ts';
 import { recordSingleSupplyVariation } from '../single-supply-variation.ts';
@@ -157,6 +158,36 @@ export const confirm = (x: History, lodgementId: string, claimed: readonly strin
       lodgementId,
       claimed: claimed.map((sourceId) => ({ sourceType: 'single_supply_variation', sourceId })),
       confirmedBy: x.owner,
+    }),
+  );
+
+/** A lodgement statement (T-0464): what the lodged BAS reported, a revision or a correction. */
+export const restate = (
+  x: History,
+  lodgementId: string,
+  s: {
+    kind: 'entered' | 'revision' | 'correction';
+    claimed: readonly { sourceId: string }[];
+    reason: string;
+    lodgedOn?: string;
+    revisedOn?: string;
+    labels?: Record<string, string>;
+  },
+) =>
+  x.f.inTenant((trx) =>
+    recordLodgedBasStatement(trx, {
+      companyId: x.f.companyId,
+      lodgementId,
+      kind: s.kind,
+      claimed: s.claimed.map((c) => ({
+        sourceType: 'single_supply_variation',
+        sourceId: c.sourceId,
+      })),
+      reason: s.reason,
+      ...(s.lodgedOn === undefined ? {} : { lodgedOn: s.lodgedOn }),
+      ...(s.revisedOn === undefined ? {} : { revisedOn: s.revisedOn }),
+      ...(s.labels === undefined ? {} : { labels: s.labels }),
+      recordedBy: x.owner,
     }),
   );
 
