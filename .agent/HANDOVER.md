@@ -1,4 +1,33 @@
-# Handover: round 33 on the branch, waiting for one accounting re-review (2026-12-23 08:40 UTC)
+# Handover: rounds 33 and 34 on main, T-0470 on the branch, round 35 started (2026-12-23 16:20 UTC)
+
+## Codex continuation prompt
+> Resume from the repository, not the chat. Read AGENTS.md, run `bash scripts/agent/resume.sh`, then read this file, `Docs/process/release-conditions.md` and DL-1678 onwards in the decision log. Branch `claude/loving-lovelace-nozqpk`.
+>
+> **State**
+> - `main` = d28f89d5 (PR #17: T-0457, T-0454, T-0474, T-0461, T-0462, T-0458, T-0459, T-0463, T-0479, T-0480). verify.sh on 40231ebe: 15 PASS, 0 FAIL, gate 8 PENDING. The security and accounting reviews passed. GitHub CI on the merge had not finished when this was written.
+> - The branch is ahead with T-0470 (08303b8c): security review 3 PASS; on the merged tree typecheck, lint, format, 1,533 db and 657 other targeted tests passed; verify.sh has not run on it.
+> - Migrations run to 0118. Every card stays `verifying`: gate 8 (Codex cross-review) is open for all.
+>
+> **Round 35, reserved ids and branches**
+> - `feat/T-0488-bas-warnings`, then `feat/T-0464-entered-bas`: DL-1704..1710, RQ-0257, ADR-0144, T-0490, SS-PLAT-503..508, migration 0119.
+> - `feat/T-0487-pdf-versions`: DL-1711..1715, RQ-0258, T-0491, SS-PLAT-509..513, migration 0120 (renumber at merge).
+> - `feat/T-0466-payout-failure-late-match`: DL-1716..1718, T-0492, SS-PLAT-514..515.
+> - `feat/T-0486-worker-log-followups` (T-0486, T-0472, T-0478): DL-1719..1723, T-0493, SS-PLAT-516..519.
+> - Free after: DL-1724, T-0494, RQ-0259, SS-PLAT-520, ADR-0145, migration 0121.
+>
+> **Next actions**
+> 1. Review each branch independently (accounting for T-0488 and T-0464; security for T-0487, T-0466 and T-0486), merge, run one full verify.sh on the combined code, then open and merge the PR to `main` (the owner asked for each reviewed round to be merged).
+> 2. Then the other release conditions: T-0465, T-0475, T-0481, T-0456, T-0460; then T-0476, T-0482, T-0489, T-0477, T-0468, T-0469.
+> 3. T-0428 needs `legislation.gov.au` on the environment's network allowlist (owner). T-0393 needs the owner's OK for a workflow change. T-0110 and T-0111 need a scratch org.
+>
+> **Process reminders:** as in the previous handover below.
+
+## Open questions for human
+None that block the build. Owner actions are listed in `Docs/process/release-conditions.md`.
+
+---
+
+# Previous handover — round 33 on the branch, waiting for one accounting re-review (2026-12-23 08:40 UTC)
 
 ## Codex continuation prompt
 > Resume from the repository, not the chat. Read AGENTS.md, run `bash scripts/agent/resume.sh`, then read this file, `Docs/process/release-conditions.md` and DL-1633 onwards in the decision log. Branch `claude/loving-lovelace-nozqpk`.
