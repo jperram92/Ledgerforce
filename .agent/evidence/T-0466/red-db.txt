@@ -1,0 +1,61 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae86f4972bb94dc45
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42507
+ ❯ |db| packages/modules/bank/src/payout-late-match.db.test.ts (7 tests | 2 failed) 2530ms
+     × SS-PLAT-514 match then failure: D matched to the 08/11 line, failure on 06/11 posted → the handler fails permanently naming payout, line and dates 46ms
+     × SS-PLAT-514 match then failure, concurrently: the failure waits for the match’s payout lock, then posts and is flagged 654ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/payout-late-match.db.test.ts > SS-PLAT-514: a payout failure posted after its GP-027 was matched to a later line raises a Sync issue [T-0466] > SS-PLAT-514 match then failure: D matched to the 08/11 line, failure on 06/11 posted → the handler fails permanently naming payout, line and dates
+AssertionError: expected null to match object { name: 'StripePayoutLateMatch', …(3) }
+
+- Expected:
+{
+  "errorCode": "PAYOUT_LATE_MATCH",
+  "name": "StripePayoutLateMatch",
+  "retryable": false,
+  "stripePayoutId": "po_1T0466LateD0001",
+}
+
++ Received:
+null
+
+ ❯ packages/modules/bank/src/payout-late-match.db.test.ts:311:21
+    309|       (e: unknown) => e as Error & Record<string, unknown>,
+    310|     );
+    311|     expect(failure).toMatchObject({
+       |                     ^
+    312|       name: 'StripePayoutLateMatch',
+    313|       retryable: false,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/modules/bank/src/payout-late-match.db.test.ts > SS-PLAT-514: a payout failure posted after its GP-027 was matched to a later line raises a Sync issue [T-0466] > SS-PLAT-514 match then failure, concurrently: the failure waits for the match’s payout lock, then posts and is flagged
+AssertionError: promise resolved "undefined" instead of rejecting
+
+- Expected:
+Error {
+  "message": "rejected promise",
+}
+
++ Received:
+undefined
+
+ ❯ packages/modules/bank/src/payout-late-match.db.test.ts:363:50
+    361|     await matching;
+    362|     await failing;
+    363|     await expect(handle(failureEntryOf[M] ?? '')).rejects.toMatchObjec…
+       |                                                  ^
+    364|       errorCode: 'PAYOUT_LATE_MATCH',
+    365|       stripePayoutId: M,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 5 passed (7)
+   Start at  20:18:01
+   Duration  4.68s (transform 802ms, setup 0ms, import 1.09s, tests 2.53s, environment 0ms)
+
