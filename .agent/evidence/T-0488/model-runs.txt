@@ -8,3 +8,14 @@ SS-PLAT-482 (A)(B) seed 1 runs 400 {"histories":400,"checked":1528,"doubleClaims
 SS-PLAT-482 (C) seed 1 preparations checked: 305
 SS-PLAT-482 (A)(B) seed 2 runs 400 {"histories":400,"checked":1513,"doubleClaims":50,"missedClaims":75,"betweenClaims":1,"visibleDiffs":28,"acknowledged":0,"hiddenOverlap":61,"overlapRecorded":37,"sameDayHistories":9}
 SS-PLAT-482 (C) seed 2 preparations checked: 303
+
+# After the AC-5 pre-check (bdb436b2), seeds x 400: all exit 0
+seed 45710 exit 0
+seed 5501 exit 0
+seed 3 exit 0
+SS-PLAT-482 (A)(B) seed 45710 runs 400 {"histories":400,"checked":1567,"doubleClaims":35,"missedClaims":73,"betweenClaims":1,"visibleDiffs":27,"acknowledged":1,"hiddenOverlap":63,"overlapRecorded":56,"sameDayHistories":12}
+SS-PLAT-482 (C) seed 45710 preparations checked: 308
+SS-PLAT-482 (A)(B) seed 5501 runs 400 {"histories":400,"checked":1509,"doubleClaims":57,"missedClaims":70,"betweenClaims":2,"visibleDiffs":20,"acknowledged":0,"hiddenOverlap":67,"overlapRecorded":47,"sameDayHistories":23}
+SS-PLAT-482 (C) seed 5501 preparations checked: 309
+SS-PLAT-482 (A)(B) seed 3 runs 400 {"histories":400,"checked":1573,"doubleClaims":48,"missedClaims":121,"betweenClaims":3,"visibleDiffs":34,"acknowledged":0,"hiddenOverlap":73,"overlapRecorded":57,"sameDayHistories":17}
+SS-PLAT-482 (C) seed 3 preparations checked: 308
