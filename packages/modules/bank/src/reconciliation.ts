@@ -15,6 +15,20 @@
  *   adjusted statement balance = closing − unreconciled lines + outstanding book items; it ties
  *   when it equals the book balance (difference 0).
  *   Every figure is read by ONE SQL statement, so from one READ COMMITTED snapshot (T-0474, DL-1681).
+ *   Values read by an EARLIER statement that feed the figures, and what protects each (DL-1683):
+ *     · as-of and start date (statement(): the statement's period end or latest line; the account's
+ *       earliest line on an imported statement): no lock covers the start date (another
+ *       statement's import or void), nor the as-of of the screen report. The snapshot re-reads
+ *       both and build() uses it only when they equal the dates it filtered by, else reads again
+ *       with the snapshot's dates (at most 3 reads, then CONCURRENT_CHANGE); the report shows the
+ *       snapshot's dates;
+ *     · statement status and closing balance, and whether a reconciliation exists: on completion
+ *       the statement row is locked FOR UPDATE (status is its only updatable column, the 0013
+ *       grant), and the bank_reconciliation insert is unique per statement; on screen they are
+ *       shown as read, with nothing stored;
+ *     · company, bank account, GL account and currency: not updatable by lf_app (bank_statement
+ *       allows UPDATE of status only, bank_account of name, status and csv_mapping only), and on
+ *       completion the bank account row is locked FOR UPDATE.
  * - completeReconciliation: store the report figures once the statement ties (app.bank_reconciliation).
  * - Failed Stripe payouts (T-0447, RQ-0251 Q3): the report lists the failed payouts whose GP-027
  *   and GP-061 entries are both outstanding book items (candidates for reconcileFailedPayoutPair)
@@ -47,7 +61,9 @@ export type BankReconciliationErrorCode =
   | 'INVALID_AMOUNT'
   | 'UNSUPPORTED_CURRENCY'
   | 'NOT_BALANCED'
-  | 'ALREADY_RECONCILED';
+  | 'ALREADY_RECONCILED'
+  /** The statement's as-of or start date kept changing while the report was read (T-0474). */
+  | 'CONCURRENT_CHANGE';
 
 export class BankReconciliationError extends DomainError {
   declare readonly code: BankReconciliationErrorCode;
@@ -252,6 +268,9 @@ interface PairRow {
  * inlines them, so each keeps its own plan); they come back as one UNION ALL of plain rows tagged
  * by part, sorted in report order, all values as text (money stays exact, no float). Plain rows
  * keep the report as fast as the four statements were (DL-1682: JSON aggregation was slower). REPEATABLE READ is not an option: the bank guards refuse it (DL-1640).
+ * The 'b' row also carries the as-of and start date as this snapshot sees them (CTE hdr, the
+ * expressions of statement()), so build() can check the dates it filtered by (DL-1683). Lines are
+ * ordered by date, statement import time, line number and line id, so the order is total (V2).
  */
 interface SnapshotRow {
   kind: 'b' | 'l' | 'i' | 'p';
@@ -274,9 +293,28 @@ async function snapshot(
   st: StatementRow,
   asOf: string,
   startDate: string,
-): Promise<{ balance: string; lines: LineRow[]; items: ItemRow[]; pairs: PairRow[] }> {
+): Promise<{
+  balance: string;
+  asOf: string | null;
+  startDate: string | null;
+  lines: LineRow[];
+  items: ItemRow[];
+  pairs: PairRow[];
+}> {
   const r = await sql<SnapshotRow>`
-    WITH book AS (
+    WITH hdr AS (
+      -- The as-of date and the start date as this snapshot sees them (the same expressions as
+      -- statement()); build() accepts the snapshot only when they equal the dates it was given.
+      SELECT to_char(coalesce(s.period_end,
+               (SELECT max(l.posted_on) FROM app.bank_statement_line l
+                 WHERE l.tenant_id = s.tenant_id AND l.statement_id = s.id)), 'YYYY-MM-DD') AS as_of,
+             (SELECT to_char(min(l.posted_on), 'YYYY-MM-DD') FROM app.bank_statement_line l
+                JOIN app.bank_statement x ON x.tenant_id = l.tenant_id AND x.id = l.statement_id
+               WHERE l.tenant_id = s.tenant_id AND l.bank_account_id = s.bank_account_id
+                 AND x.status = 'imported') AS start_date
+        FROM app.bank_statement s
+       WHERE s.id = ${st.id}
+    ), book AS (
       SELECT coalesce(sum(l.debit - l.credit), 0)::text AS balance
         FROM app.journal_line l
         JOIN app.journal_entry e ON e.tenant_id = l.tenant_id AND e.id = l.entry_id
@@ -285,7 +323,8 @@ async function snapshot(
     ), lines AS (
       SELECT l.id::text, l.statement_id::text, to_char(l.posted_on, 'YYYY-MM-DD') AS posted_on,
              l.description, l.reference, l.status, l.amount::text,
-             l.posted_on AS ord_date, s.imported_at AS ord_imported, l.line_no AS ord_no
+             l.posted_on AS ord_date, s.imported_at AS ord_imported, l.line_no AS ord_no,
+             l.id AS ord_lid
         FROM app.bank_statement_line l
         JOIN app.bank_statement s ON s.tenant_id = l.tenant_id AND s.id = l.statement_id
        WHERE l.bank_account_id = ${st.bank_account_id} AND s.status = 'imported'
@@ -337,12 +376,12 @@ async function snapshot(
          AND d.entry_date <= ${asOf}::date AND c.entry_date <= ${asOf}::date
     )
     SELECT 'b' AS kind, 0 AS n,
-           balance AS c1, NULL::text AS c2, NULL::text AS c3, NULL::text AS c4, NULL::text AS c5,
-           NULL::text AS c6, NULL::text AS c7, NULL::text AS c8, NULL::text AS c9, NULL::text AS c10,
-           NULL::text AS c11
-      FROM book
+           book.balance AS c1, hdr.as_of AS c2, hdr.start_date AS c3, NULL::text AS c4,
+           NULL::text AS c5, NULL::text AS c6, NULL::text AS c7, NULL::text AS c8, NULL::text AS c9,
+           NULL::text AS c10, NULL::text AS c11
+      FROM book LEFT JOIN hdr ON true
     UNION ALL
-    SELECT 'l', row_number() OVER (ORDER BY ord_date, ord_imported, ord_no)::int,
+    SELECT 'l', row_number() OVER (ORDER BY ord_date, ord_imported, ord_no, ord_lid)::int,
            id, statement_id, posted_on, description, reference, status, amount,
            NULL, NULL, NULL, NULL
       FROM lines
@@ -362,12 +401,17 @@ async function snapshot(
   // part, as before, and the rows are put in order here by n.
   const rows = [...r.rows].sort((p, q) => p.n - q.n);
   let balance: string | null = null;
+  let seenAsOf: string | null = null;
+  let seenStart: string | null = null;
   const lines: LineRow[] = [];
   const items: ItemRow[] = [];
   const pairs: PairRow[] = [];
   for (const x of rows) {
-    if (x.kind === 'b') balance = x.c1;
-    else if (x.kind === 'l')
+    if (x.kind === 'b') {
+      balance = x.c1;
+      seenAsOf = x.c2;
+      seenStart = x.c3;
+    } else if (x.kind === 'l')
       lines.push({
         id: x.c1 ?? '',
         statement_id: x.c2 ?? '',
@@ -402,7 +446,7 @@ async function snapshot(
       });
   }
   if (balance === null) throw new Error('bank reconciliation report returned no book balance');
-  return { balance, lines, items, pairs };
+  return { balance, asOf: seenAsOf, startDate: seenStart, lines, items, pairs };
 }
 
 async function build(
@@ -417,11 +461,34 @@ async function build(
       `statement ${st.id} has no lines and no period end`,
     );
   }
-  const asOf = st.as_of;
   const cur = st.currency;
   const zero = Money.zero(cur);
 
-  const snap = await snapshot(trx, st, asOf, st.start_date);
+  // The as-of and start dates were read by statement(), an earlier statement. The start date
+  // depends on every imported statement of the account, which no lock of ours covers (a void or
+  // an import of another statement; review V1), so the snapshot re-reads both and is used only
+  // when they agree with the dates its figures were filtered by; otherwise it is read again with
+  // the snapshot's dates. The parameters stay constants, so each part keeps its plan (DL-1683).
+  let asOf = st.as_of;
+  let startDate = st.start_date;
+  let snap = await snapshot(trx, st, asOf, startDate);
+  for (let tries = 1; snap.asOf !== asOf || snap.startDate !== startDate; tries++) {
+    if (snap.asOf === null || snap.startDate === null) {
+      throw new BankReconciliationError(
+        'EMPTY_STATEMENT',
+        `statement ${st.id} has no lines and no period end`,
+      );
+    }
+    if (tries >= 3) {
+      throw new BankReconciliationError(
+        'CONCURRENT_CHANGE',
+        `the statements of bank account ${st.bank_account_id} kept changing while the report was read; try again`,
+      );
+    }
+    asOf = snap.asOf;
+    startDate = snap.startDate;
+    snap = await snapshot(trx, st, asOf, startDate);
+  }
   const bookBalance = Money.of(snap.balance, cur);
   const unreconciledLines = snap.lines.map((x): UnreconciledLine => ({
     id: x.id,
@@ -457,7 +524,7 @@ async function build(
     glAccountId: st.gl_account_id,
     currency: cur,
     asOf,
-    startDate: st.start_date,
+    startDate,
     statementClosingBalance: closing,
     bookBalance,
     unreconciledLines,
@@ -553,7 +620,8 @@ export async function completeReconciliation(
   // match waits for the completion. Together with the report read from one statement (one
   // snapshot, T-0474, DL-1681), neither a match nor a journal posted meanwhile can make a statement
   // that does not tie read as balanced: the figures checked and stored all come from that one
-  // snapshot. The completion waits for no line, entry or payout lock, so a match holding those and
+  // snapshot, and so do the as-of and start date they are filtered by (DL-1683: a void or an
+  // import of another statement takes neither lock, so build() checks them in the snapshot). The completion waits for no line, entry or payout lock, so a match holding those and
   // waiting here forms no cycle.
   const of = await statement(trx, input.statementId);
   await lockBankAccount(trx, of.bank_account_id, 'update');

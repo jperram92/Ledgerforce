@@ -1,0 +1,132 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae86f4972bb94dc45
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42393
+ ❯ |db| packages/modules/bank/src/reconciliation-start-date.db.test.ts (3 tests | 2 failed) 1210ms
+     × SS-PLAT-487 the report read while S9 (an earlier line) is imported equals a serial read after the import 70ms
+     × SS-PLAT-487 S9 voided by lf_app during the completion: still NOT_BALANCED, nothing stored; serially after, -20.00 16ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/reconciliation-start-date.db.test.ts > SS-PLAT-487: the report’s start date comes from the same snapshot as its figures [T-0474 V1] > SS-PLAT-487 the report read while S9 (an earlier line) is imported equals a serial read after the import
+AssertionError: expected { startDate: '2026-11-02', …(6) } to deeply equal { startDate: '2026-11-01', …(6) }
+
+- Expected
++ Received
+
+  {
+    "book": "771.0000",
+-   "difference": "-5.0000",
++   "difference": "-25.0000",
+    "items": [
+-     "01a2a35a-46e8-7e4c-a49f-4d86b9dc7394",
+      "01a2a35a-4701-7369-acb8-72d273963130",
+    ],
+-   "itemsTotal": "120.0000",
++   "itemsTotal": "100.0000",
+    "lines": [
+      "01a2a35a-475e-7eb3-96ce-33dc3fe65c54",
+      "01a2a35a-4723-7eaf-a56e-7ee74e28fdc5",
+      "01a2a35a-4733-759a-88d7-f28333ab19e5",
+    ],
+    "linesTotal": "6.0000",
+-   "startDate": "2026-11-01",
++   "startDate": "2026-11-02",
+  }
+
+ ❯ packages/modules/bank/src/reconciliation-start-date.db.test.ts:323:20
+    321|     expect(after.items).toEqual(expect.arrayContaining([entryOf[H], en…
+    322|     expect(after).not.toEqual(before);
+    323|     expect(during).toEqual(after);
+       |                    ^
+    324|   });
+    325|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/modules/bank/src/reconciliation-start-date.db.test.ts > SS-PLAT-487: the report’s start date comes from the same snapshot as its figures [T-0474 V1] > SS-PLAT-487 S9 voided by lf_app during the completion: still NOT_BALANCED, nothing stored; serially after, -20.00
+AssertionError: promise resolved "{ …(2) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "reconciliationId": "01a2a35a-47a0-767e-ba15-343dcb65686a",
++   "report": {
++     "adjustedStatementBalance": Money {},
++     "asOf": "2026-11-12",
++     "balanced": true,
++     "bankAccountId": "01a2a35a-46d0-7399-badc-bd29ccb42494",
++     "bookBalance": Money {},
++     "companyId": "01a2a35a-4685-7f76-840b-92ddca608e00",
++     "currency": "AUD",
++     "difference": Money {},
++     "failedPayoutPairs": [],
++     "glAccountId": "01a2a35a-4688-7c09-bf7b-951090ef91ae",
++     "reconciledPairs": [],
++     "reconciliationId": "01a2a35a-47a0-767e-ba15-343dcb65686a",
++     "startDate": "2026-11-01",
++     "statementClosingBalance": Money {},
++     "statementId": "01a2a35a-4732-727e-9d12-506161199d97",
++     "unreconciledBookItems": [
++       {
++         "amount": Money {},
++         "entryDate": "2026-11-01",
++         "entryId": "01a2a35a-46e8-7e4c-a49f-4d86b9dc7394",
++         "entryNo": "J8-000001",
++         "memo": "Stripe payout po_1T0474StrtH0001",
++         "sourceType": "payments_stripe_payout",
++       },
++       {
++         "amount": Money {},
++         "entryDate": "2026-11-03",
++         "entryId": "01a2a35a-4701-7369-acb8-72d273963130",
++         "entryNo": "J8-000002",
++         "memo": "Stripe payout po_1T0474StrtG0001",
++         "sourceType": "payments_stripe_payout",
++       },
++     ],
++     "unreconciledBookTotal": Money {},
++     "unreconciledCount": 4,
++     "unreconciledLines": [
++       {
++         "amount": Money {},
++         "description": "EARLY X",
++         "id": "01a2a35a-4723-7eaf-a56e-7ee74e28fdc5",
++         "postedOn": "2026-11-02",
++         "reference": null,
++         "statementId": "01a2a35a-471f-71f6-9ca6-a85fe9f8b626",
++         "status": "unmatched",
++       },
++       {
++         "amount": Money {},
++         "description": "INTEREST",
++         "id": "01a2a35a-4733-759a-88d7-f28333ab19e5",
++         "postedOn": "2026-11-12",
++         "reference": null,
++         "statementId": "01a2a35a-4732-727e-9d12-506161199d97",
++         "status": "unmatched",
++       },
++     ],
++     "unreconciledLinesTotal": Money {},
++   },
+  }
+
+ ❯ packages/modules/bank/src/reconciliation-start-date.db.test.ts:359:29
+    357|       pause.resume();
+    358|     }
+    359|     await expect(completing).rejects.toMatchObject({ code: 'NOT_BALANC…
+       |                             ^
+    360|     expect(await recs()).toEqual([]);
+    361|     await expect(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  14:42:08
+   Duration  3.75s (transform 1.31s, setup 0ms, import 1.63s, tests 1.21s, environment 0ms)
+
