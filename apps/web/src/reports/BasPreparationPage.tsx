@@ -184,6 +184,8 @@ const LODGED_TITLES: Record<LodgedBasWarning['code'], string> = {
   CARRIED_PAST_UNRECORDED_PERIOD: 'Carried past a period without a lodgement record',
   CARRY_ASSUMED_BY_UNCONFIRMED:
     'Not carried: an unconfirmed lodgement is assumed to have claimed it',
+  LATER_PERIOD_NOT_RECORDED: 'Later period without a lodgement record',
+  PERIOD_OVERLAPS_LODGEMENT: 'Overlaps a recorded lodgement',
 };
 
 function ConfirmForm({
@@ -323,7 +325,11 @@ function LodgedWarning({
       ) : null}
       {(w.periods ?? []).length > 0 ? (
         <div className="admin-note">
-          <p>{(w.periods ?? []).length === 1 ? 'Period' : 'Periods'} without a lodgement record:</p>
+          <p>
+            {w.code === 'PERIOD_OVERLAPS_LODGEMENT'
+              ? 'Days of this BAS already in a recorded lodgement:'
+              : `${(w.periods ?? []).length === 1 ? 'Period' : 'Periods'} without a lodgement record:`}
+          </p>
           <ul>
             {(w.periods ?? []).map((p) => (
               <li key={p.from}>

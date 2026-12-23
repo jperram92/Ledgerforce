@@ -85,6 +85,7 @@ import { companyToday } from './adjustment-notes.ts';
 import {
   addDays,
   carryGapPeriods,
+  laterGapPeriods,
   uncoveredPieceOf,
   uncoveredRanges,
   type BasFrequencySetting,
@@ -310,7 +311,9 @@ export type LodgedBasWarningCode =
   | 'EARLIER_PERIOD_NOT_LODGED'
   | 'LODGEMENT_NEEDS_CONFIRMATION'
   | 'CARRIED_PAST_UNRECORDED_PERIOD'
-  | 'CARRY_ASSUMED_BY_UNCONFIRMED';
+  | 'CARRY_ASSUMED_BY_UNCONFIRMED'
+  | 'LATER_PERIOD_NOT_RECORDED'
+  | 'PERIOD_OVERLAPS_LODGEMENT';
 
 /** A BAS period (YYYY-MM-DD). */
 export interface BasPeriod {
@@ -995,7 +998,8 @@ export async function prepareSingleSupplyBas(
                         AND NOT (own.period_from = ${from}::date AND own.period_to = ${to}::date)
                         AND ${held(companyId, sql`own.lodged_on`, sql`own.created_at`)}
                         AND NOT EXISTS (SELECT 1 FROM lodged b
-                                         WHERE b.period_from > own.period_to
+                                         WHERE b.snapshot_id IS NOT NULL
+                                           AND b.period_from > own.period_to
                                            AND b.period_from < ${from}::date)))
                AND ${held(companyId, sql`${heldOn}::date`, recordedAt)}
                AND NOT EXISTS (SELECT 1 FROM claims k
@@ -1068,6 +1072,7 @@ export async function prepareSingleSupplyBas(
     confirmationCandidates,
     carriedIn,
     assumed,
+    asAt,
   });
 
   // A lodged BAS whose snapshot says it claimed a decrease of its own period (a confirmed
@@ -1208,6 +1213,12 @@ const ATO_CORRECTION =
   'recklessness or intentional disregard of the law; otherwise revise the earlier BAS. An error ' +
   'is corrected once only.';
 
+/** The short debit-error limits, after text that already says a double claim is a debit error. */
+const DEBIT_LIMITS =
+  '(ATO correcting GST errors: a debit error can be corrected in a later BAS only within the ATO ' +
+  'time and value limits, and never after recklessness or intentional disregard of the law; ' +
+  'otherwise revise the earlier BAS.)';
+
 const CREDIT_CORRECTED =
   'no further action except records: keep the adjustment note and both BASs’ working papers ' +
   '(ATO correcting GST errors: a credit error can be corrected in a later BAS within the 4-year ' +
@@ -1263,6 +1274,8 @@ export async function lodgedBasWarningsOf(
     confirmationCandidates: readonly ConfirmationCandidate[];
     carriedIn: readonly CarriedDecrease[];
     assumed: readonly AssumedDecrease[];
+    /** The preparation date: decides which later periods have ended (A7, S1). */
+    asAt: string;
   },
 ): Promise<LodgedBasWarning[]> {
   const { companyId, from, to, lodgement } = q;
@@ -1297,9 +1310,11 @@ export async function lodgedBasWarningsOf(
        ORDER BY effective_from`.execute(trx)
   ).rows;
   const lodgements = (
-    await sql<{ from: string; to: string }>`
-      SELECT to_char(period_from, 'YYYY-MM-DD') AS from, to_char(period_to, 'YYYY-MM-DD') AS to
-        FROM app.bas_lodgement WHERE company_id = ${companyId}::uuid`.execute(trx)
+    await sql<{ from: string; to: string; lodged_on: string }>`
+      SELECT to_char(period_from, 'YYYY-MM-DD') AS from, to_char(period_to, 'YYYY-MM-DD') AS to,
+             to_char(lodged_on, 'YYYY-MM-DD') AS lodged_on
+        FROM app.bas_lodgement WHERE company_id = ${companyId}::uuid
+       ORDER BY period_from`.execute(trx)
   ).rows;
   const named = (ps: readonly BasPeriod[]) => ps.map((x) => period(x.from, x.to)).join(', ');
 
@@ -1361,7 +1376,12 @@ export async function lodgedBasWarningsOf(
                to_char(lg.period_to, 'YYYY-MM-DD') AS legal_to,
                to_char(lg.lodged_on, 'YYYY-MM-DD') AS legal_lodged_on,
                lg.snapshot_id::text AS legal_snap,
-               COALESCE(lg.created_at < ac.snapshot_at OR lg.snapshot_origin = 'preparer_confirmed',
+               COALESCE(lg.created_at < ac.snapshot_at
+                        OR (lg.snapshot_origin = 'preparer_confirmed'
+                            AND EXISTS (SELECT 1 FROM claims k
+                                         WHERE k.lodgement_id = lg.id
+                                           AND k.source_type = d.source_type
+                                           AND k.source_id = d.source_id)),
                         FALSE) AS recorded_in_order,
                d.actual_id::text, to_char(ac.period_from, 'YYYY-MM-DD') AS actual_from,
                to_char(ac.period_to, 'YYYY-MM-DD') AS actual_to,
@@ -1383,6 +1403,7 @@ export async function lodgedBasWarningsOf(
         other: { from: string; to: string } | null;
         text: string;
         corrected: boolean;
+        unsure: boolean;
         ms: MissingAdjustmentNote[];
       }
     >();
@@ -1480,7 +1501,7 @@ export async function lodgedBasWarningsOf(
                 : ', and no lodgement record shows a claim of {them}');
       }
       const k = `${text}|${other ? period(other.from, other.to) : ''}`;
-      const g = groups.get(k) ?? { other, text, corrected, ms: [] };
+      const g = groups.get(k) ?? { other, text, corrected, unsure, ms: [] };
       g.ms.push(noteOf(a));
       groups.set(k, g);
     }
@@ -1496,7 +1517,11 @@ export async function lodgedBasWarningsOf(
         g.ms,
         `${decreasesWord(n)} with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} ` +
           `(${listed(g.ms)}) ${n === 1 ? 'was' : 'were'} ${text}. ` +
-          (g.corrected ? `Nothing to correct: ${CREDIT_CORRECTED}` : ATO_CORRECTION),
+          (g.corrected
+            ? `Nothing to correct: ${CREDIT_CORRECTED}`
+            : g.unsure
+              ? DEBIT_LIMITS
+              : ATO_CORRECTION),
       );
     }
   }
@@ -1530,6 +1555,50 @@ export async function lodgedBasWarningsOf(
         `claimed there: record that lodgement before you lodge this BAS. Claiming ${them} twice ` +
         `underpays GST (a debit error).`,
       g.periods,
+    );
+  }
+
+  // A7 (re-review 3 S1, DL-1675): a decrease carried into this BAS may already have been claimed
+  // by a LATER BAS lodged but not recorded. Days after this BAS that no lodgement record covers
+  // count once their calendar month has ended on the preparation date, or when they fall before a later
+  // recorded lodgement. Preparing the most recent ended period on time names nothing.
+  if (q.carriedIn.length > 0) {
+    const later = laterGapPeriods(settings, to, q.asAt, lodgements);
+    if (later.length > 0) {
+      const ms = q.carriedIn;
+      const n = ms.length;
+      const they = n === 1 ? 'it' : 'they';
+      const them = n === 1 ? 'it' : 'them';
+      warn(
+        'LATER_PERIOD_NOT_RECORDED',
+        null,
+        ms.map(({ sourceFrom: _f, sourceTo: _t, sourceLodgedOn: _l, ...m }) => m),
+        `${decreasesWord(n)} with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} carried into this BAS ` +
+          `(${listed(ms)}) ${n === 1 ? 'is' : 'are'} claimed here, and no lodgement record covers ` +
+          `${later.length === 1 ? 'the days' : 'the ranges'} ${named(later)} after it. If a BAS ` +
+          `covering any of those days was lodged, it may already have claimed ${them}: record that ` +
+          `lodgement before you lodge this BAS. Claiming ${them} twice underpays GST (a debit ` +
+          `error); if ${they} ${n === 1 ? 'was' : 'were'} claimed there, leave ${them} out here.`,
+        later,
+      );
+    }
+  }
+
+  // A7 (re-review 3 S2, DL-1675): days of this BAS already in a different recorded lodgement.
+  // Recording such a BAS is refused (PERIOD_OVERLAPS_LODGEMENT), but only after it may have been
+  // lodged; the preparation says so first.
+  for (const l of lodgements) {
+    if (l.from > to || l.to < from || (l.from === from && l.to === to)) continue;
+    const overlap = { from: l.from > from ? l.from : from, to: l.to < to ? l.to : to };
+    warn(
+      'PERIOD_OVERLAPS_LODGEMENT',
+      { from: l.from, to: l.to },
+      [],
+      `The days ${period(overlap.from, overlap.to)} of this BAS are already in the BAS for ` +
+        `${period(l.from, l.to)}, recorded as lodged on ${l.lodged_on}: everything dated on ` +
+        `those days was reported there. Lodging this BAS as well reports it twice. Prepare the ` +
+        `BAS for days no lodgement record covers instead.`,
+      [overlap],
     );
   }
 

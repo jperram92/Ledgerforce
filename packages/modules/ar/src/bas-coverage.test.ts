@@ -7,6 +7,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   carryGapPeriods,
+  laterGapPeriods,
   nominalPeriodOf,
   uncoveredPieceOf,
   type DayRange,
@@ -71,6 +72,49 @@ describe('carry gaps by day coverage (re-review R1)', () => {
     expect(
       carryGapPeriods(s, '2026-07-31', '2026-10-01', [{ from: '2026-07-01', to: '2026-07-31' }]),
     ).toEqual([{ from: '2026-08-01', to: '2026-09-30' }]);
+  });
+
+  it('s3: a record starting on the last day of the gap leaves the days before it', () => {
+    expect(
+      carryGapPeriods(MONTHLY, '2026-07-31', '2026-09-01', [
+        { from: '2026-08-31', to: '2026-08-31' },
+      ]),
+    ).toEqual([{ from: '2026-08-01', to: '2026-08-30' }]);
+    expect(
+      carryGapPeriods(MONTHLY, '2026-07-31', '2026-09-01', [
+        { from: '2026-08-01', to: '2026-08-01' },
+      ]),
+    ).toEqual([{ from: '2026-08-02', to: '2026-08-31' }]);
+  });
+
+  it('S1: days after the BAS count once their month has ended or a later record starts', () => {
+    // August prepared on 10 September: September has not ended, nothing later is recorded.
+    expect(laterGapPeriods(MONTHLY, '2026-08-31', '2026-09-10', [])).toEqual([]);
+    // Prepared on 23 December: September to November have ended.
+    expect(laterGapPeriods(MONTHLY, '2026-08-31', '2026-12-23', [])).toEqual([
+      { from: '2026-09-01', to: '2026-09-30' },
+      { from: '2026-10-01', to: '2026-10-31' },
+      { from: '2026-11-01', to: '2026-11-30' },
+    ]);
+    // On 10 September, but October is recorded: September lies before a later record.
+    expect(
+      laterGapPeriods(MONTHLY, '2026-08-31', '2026-09-10', [
+        { from: '2026-10-01', to: '2026-10-31' },
+      ]),
+    ).toEqual([{ from: '2026-09-01', to: '2026-09-30' }]);
+    // Quarterly setting, a July BAS prepared on 15 September: August has ended and could have
+    // been lodged as a month (BAS ranges need not follow the setting); September has not.
+    expect(laterGapPeriods(QUARTERLY, '2026-07-31', '2026-09-15', [])).toEqual([
+      { from: '2026-08-01', to: '2026-08-31' },
+    ]);
+    // A quarterly setting, Q3 prepared on 20 October: October has not ended.
+    expect(laterGapPeriods(QUARTERLY, '2026-09-30', '2026-10-20', [])).toEqual([]);
+    // Covered days never count.
+    expect(
+      laterGapPeriods(MONTHLY, '2026-08-31', '2026-12-23', [
+        { from: '2026-09-01', to: '2026-11-30' },
+      ]),
+    ).toEqual([]);
   });
 
   it('a period partly covered leaves only its uncovered days', () => {
@@ -146,6 +190,32 @@ describe('carry gaps by day coverage (re-review R1)', () => {
         },
       ),
       { numRuns: 400 },
+    );
+  });
+
+  it('property (S1): later days named are exactly the uncovered days whose month ended or that precede a later record', () => {
+    fc.assert(
+      fc.property(
+        settings,
+        fc.array(range, { maxLength: 8 }),
+        fc.integer({ min: 0, max: 900 }),
+        fc.integer({ min: 1, max: 300 }),
+        (ss, ls, end, ahead) => {
+          const to = dayAt(end);
+          const asAt = dayAt(end + ahead);
+          const got = laterGapPeriods(ss, to, asAt, ls);
+          const laterFrom = ls
+            .map((l) => l.from)
+            .filter((f) => f > to)
+            .sort()
+            .at(-1);
+          const oracle = uncoveredDays(dayAt(end + 1), dayAt(1500), ls).filter(
+            (d) => d.slice(0, 7) < asAt.slice(0, 7) || (laterFrom !== undefined && d < laterFrom),
+          );
+          expect(got.flatMap((r) => days(r.from, r.to))).toEqual(oracle);
+        },
+      ),
+      { numRuns: 300 },
     );
   });
 

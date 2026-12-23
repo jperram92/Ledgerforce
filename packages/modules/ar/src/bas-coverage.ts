@@ -137,3 +137,28 @@ export function carryGapPeriods(
 ): DayRange[] {
   return uncoveredPeriods(settings, addDays(ownTo, 1), addDays(from, -1), lodgements);
 }
+
+/**
+ * The uncovered days after a BAS ending `to` that a later BAS may already have claimed a carried
+ * decrease in (re-review 3 S1, ADR-0140 A7): days no recorded lodgement covers whose calendar
+ * month ended before `asAt` (a month is the shortest BAS period, and BAS ranges need not follow
+ * the frequency setting), or that fall before the start of a later recorded lodgement. A month
+ * still open on `asAt` with nothing recorded after it is never named, so preparing the most recent
+ * ended period on time is quiet. Described by the frequency, like every uncovered range.
+ */
+export function laterGapPeriods(
+  settings: readonly FrequencyFrom[],
+  to: string,
+  asAt: string,
+  lodgements: readonly DayRange[],
+): DayRange[] {
+  const laterFrom = lodgements
+    .map((l) => l.from)
+    .filter((f) => f > to)
+    .sort()
+    .at(-1);
+  const lastEnded = addDays(`${asAt.slice(0, 7)}-01`, -1);
+  const beforeLater = laterFrom === undefined ? null : addDays(laterFrom, -1);
+  const horizon = beforeLater !== null && beforeLater > lastEnded ? beforeLater : lastEnded;
+  return uncoveredPeriods(settings, addDays(to, 1), horizon, lodgements);
+}

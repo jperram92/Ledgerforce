@@ -274,6 +274,38 @@ const OCTOBER = {
 };
 
 /** 15–31 December under a quarterly setting: the carried decrease names 1 Nov–14 Dec (R1). */
+/**
+ * July to September prepared on 23 December after July was recorded (S2), carrying a decrease while
+ * October and November have no lodgement record (S1). Response shape of re-review 3.
+ */
+const QUARTER_AFTER_JULY = {
+  ...base('2026-07-01', '2026-09-30'),
+  bas_frequency: 'quarterly',
+  carried_in: [],
+  lodged_bas_warnings: [
+    {
+      code: 'LATER_PERIOD_NOT_RECORDED',
+      message:
+        '1 decrease with GST over $75.00 carried into this BAS (BAS-7 (2026-08-20, GST $75.01)) is claimed here, and no lodgement record covers the days 2026-10-01..2026-11-30 after it. If a BAS covering any of those days was lodged, it may already have claimed it: record that lodgement before you lodge this BAS. Claiming it twice underpays GST (a debit error); if it was claimed there, leave it out here.',
+      from: null,
+      to: null,
+      decreases: [DECREASE],
+      periods: [{ from: '2026-10-01', to: '2026-11-30' }],
+      ...TOTALS,
+    },
+    {
+      code: 'PERIOD_OVERLAPS_LODGEMENT',
+      message:
+        'The days 2026-07-01..2026-07-31 of this BAS are already in the BAS for 2026-07-01..2026-07-31, recorded as lodged on 2026-08-21: everything dated on those days was reported there. Lodging this BAS as well reports it twice. Prepare the BAS for days no lodgement record covers instead.',
+      from: '2026-07-01',
+      to: '2026-07-31',
+      decreases: [],
+      periods: [{ from: '2026-07-01', to: '2026-07-31' }],
+      ...NIL,
+    },
+  ],
+};
+
 const LATE_DECEMBER = {
   ...base('2026-12-15', '2026-12-31'),
   bas_frequency: 'quarterly',
@@ -331,6 +363,11 @@ async function fakeApi(page: Page, who: keyof typeof ME): Promise<{ errors: stri
         if (url.searchParams.get('from') === '2026-08-01') return send(route, 200, AUGUST);
         if (url.searchParams.get('from') === '2026-10-01') return send(route, 200, OCTOBER);
         if (url.searchParams.get('from') === '2026-12-15') return send(route, 200, LATE_DECEMBER);
+        if (
+          url.searchParams.get('from') === '2026-07-01' &&
+          url.searchParams.get('to') === '2026-09-30'
+        )
+          return send(route, 200, QUARTER_AFTER_JULY);
         return send(route, 200, SEPTEMBER);
       }
       if (path === '/gl/detail') return send(route, 200, { accounts: [] });
@@ -375,6 +412,7 @@ const URL_SEP = '/reports/bas?from=2026-09-01&to=2026-09-30';
 const URL_AUG = '/reports/bas?from=2026-08-01&to=2026-08-31';
 const URL_OCT = '/reports/bas?from=2026-10-01&to=2026-10-31';
 const URL_LATE_DEC = '/reports/bas?from=2026-12-15&to=2026-12-31';
+const URL_Q3 = '/reports/bas?from=2026-07-01&to=2026-09-30';
 
 for (const width of [1440, 390]) {
   test(`SS-PLAT-468 SS-PLAT-469 September names and links August, the period without a lodgement record @ ${String(width)} [T-0457]`, async ({
@@ -469,6 +507,29 @@ for (const width of [1440, 390]) {
     ).toBeVisible();
     await assertPage(page, width);
     await evidence('SS-PLAT-477', `bas-check-as-lodged-${String(width)}`);
+    expect(f.errors).toEqual([]);
+  });
+
+  test(`SS-PLAT-480 SS-PLAT-481 a quarter prepared after July was recorded names the overlap and the unrecorded later days @ ${String(width)} [T-0457]`, async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, 'accountant');
+    await open(page, URL_Q3, width);
+    const later = page.getByRole('region', { name: 'Later period without a lodgement record' });
+    await expect(later).toContainText('may already have claimed it');
+    await expect(
+      later.getByRole('link', { name: 'BAS for 1 Oct 2026 to 30 Nov 2026' }),
+    ).toHaveAttribute('href', '/reports/bas?from=2026-10-01&to=2026-11-30');
+    const overlap = page.getByRole('region', { name: 'Overlaps a recorded lodgement' });
+    await expect(overlap).toContainText('reports it twice');
+    await expect(
+      overlap.getByRole('link', { name: 'BAS for 1 July 2026 to 31 July 2026' }).first(),
+    ).toBeVisible();
+    await expect(overlap).toContainText('Days of this BAS already in a recorded lodgement');
+    await expect(overlap).not.toContainText('without a lodgement record');
+    await assertPage(page, width);
+    await evidence('SS-PLAT-480', `bas-later-and-overlap-${String(width)}`);
     expect(f.errors).toEqual([]);
   });
 }

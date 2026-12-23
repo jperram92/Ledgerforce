@@ -442,6 +442,330 @@
       "provider": "unknown",
       "timestamp": "2026-12-23T02:52:26.310Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-468",
+      "file": ".agent/evidence/T-0457/20261223-040128-SS-PLAT-468-bas-unrecorded-periods-1440.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-468 SS-PLAT-469 September names and links August, the period without a lodgement record @ 1440 [T-0457]",
+      "commit": "b81847ffdf31-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T04:01:28.896Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-468",
+      "file": ".agent/evidence/T-0457/20261223-040128-SS-PLAT-468-bas-unrecorded-periods-390.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-468 SS-PLAT-469 September names and links August, the period without a lodgement record @ 390 [T-0457]",
+      "commit": "b81847ffdf31-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T04:01:28.935Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-471",
+      "file": ".agent/evidence/T-0457/20261223-040131-SS-PLAT-471-bas-lodged-stored-preparation-390.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-471 a lodged August says its figures are a preparation, flags the late record and shows both warnings @ 390 [T-0457]",
+      "commit": "b81847ffdf31-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T04:01:31.492Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-471",
+      "file": ".agent/evidence/T-0457/20261223-040131-SS-PLAT-471-bas-lodged-stored-preparation-1440.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-471 a lodged August says its figures are a preparation, flags the late record and shows both warnings @ 1440 [T-0457]",
+      "commit": "b81847ffdf31-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T04:01:31.660Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-476",
+      "file": ".agent/evidence/T-0457/20261223-040134-SS-PLAT-476-bas-uncovered-days-390.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-476 a BAS range that does not line up with the quarterly setting names and links the exact uncovered days @ 390 [T-0457]",
+      "commit": "b81847ffdf31-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T04:01:34.147Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-476",
+      "file": ".agent/evidence/T-0457/20261223-040134-SS-PLAT-476-bas-uncovered-days-1440.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-476 a BAS range that does not line up with the quarterly setting names and links the exact uncovered days @ 1440 [T-0457]",
+      "commit": "b81847ffdf31-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T04:01:34.417Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-477",
+      "file": ".agent/evidence/T-0457/20261223-040136-SS-PLAT-477-bas-check-as-lodged-390.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-477 SS-PLAT-478 a confirmed October asks to check it as lodged and never says every note was held @ 390 [T-0457]",
+      "commit": "b81847ffdf31-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T04:01:36.682Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-477",
+      "file": ".agent/evidence/T-0457/20261223-040137-SS-PLAT-477-bas-check-as-lodged-1440.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-477 SS-PLAT-478 a confirmed October asks to check it as lodged and never says every note was held @ 1440 [T-0457]",
+      "commit": "b81847ffdf31-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T04:01:37.071Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-480",
+      "file": ".agent/evidence/T-0457/20261223-040139-SS-PLAT-480-bas-later-and-overlap-390.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-480 SS-PLAT-481 a quarter prepared after July was recorded names the overlap and the unrecorded later days @ 390 [T-0457]",
+      "commit": "b81847ffdf31-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T04:01:39.144Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-480",
+      "file": ".agent/evidence/T-0457/20261223-040139-SS-PLAT-480-bas-later-and-overlap-1440.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-480 SS-PLAT-481 a quarter prepared after July was recorded names the overlap and the unrecorded later days @ 1440 [T-0457]",
+      "commit": "b81847ffdf31-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T04:01:39.743Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261223-040142-SS-PLAT-447-bas-lodged-attribution-1440.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 a lodged October shows what it stored and the attribution warning naming August @ 1440 [T-0457]",
+      "commit": "b81847ffdf31-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T04:01:42.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261223-040143-SS-PLAT-447-bas-lodged-attribution-390.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 a lodged October shows what it stored and the attribution warning naming August @ 390 [T-0457]",
+      "commit": "b81847ffdf31-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T04:01:43.141Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261223-040145-SS-PLAT-447-bas-lodged-confirm-1440.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 1440 [T-0457]",
+      "commit": "b81847ffdf31-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T04:01:45.080Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261223-040146-SS-PLAT-447-bas-lodged-confirmed-1440.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 1440 [T-0457]",
+      "commit": "b81847ffdf31-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T04:01:46.217Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261223-040145-SS-PLAT-447-bas-lodged-confirm-390.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 390 [T-0457]",
+      "commit": "b81847ffdf31-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T04:01:45.569Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261223-040146-SS-PLAT-447-bas-lodged-confirmed-390.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 390 [T-0457]",
+      "commit": "b81847ffdf31-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T04:01:46.631Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-472",
+      "file": ".agent/evidence/T-0457/20261223-040550-tests-db.json",
+      "test": "4 test(s): packages/ledger/src/bas-recording-fence.db.test.ts › SS-PLAT-472: no posting commits while a lodged BAS is being recorded [T-0457] › a post of the same company waits for the recorder; another company and a replay do not | packages/ledger/src/bas-recording-fence.db.test.ts › SS-PLAT-472: no posting commits while a lodged BAS is being recorded [T-0457] › two posts of the same company do not wait for each other | packages/modules/ar/src/bas-lodged-review.db.test.ts › SS-PLAT-472: a decrease committed while a lodgement is recorded cannot make its snapshot inconsistent (security M1, L3) [T-0457] › two connections: between the missing-note query and the next one | packages/modules/ar/src/bas-lodged-review.db.test.ts › SS-PLAT-472: a decrease committed while a lodgement is recorded cannot make its snapshot inconsistent (security M1, L3) [T-0457] › two connections: after the snapshot is read, before the labels",
+      "commit": "ae7cc1905559",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:05:50.645Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-81",
+      "file": ".agent/evidence/T-0457/20261223-040550-tests-db.json",
+      "test": "6 test(s): packages/ledger/src/subledger.allocation.db.test.ts › SS-PLAT-81 open items are written by the posting engine [T-0028] › SS-PLAT-81: an AR invoice and an AP bill each create one open item, signed like the GL and filled from the line | packages/ledger/src/subledger.allocation.db.test.ts › SS-PLAT-81 open items are written by the posting engine [T-0028] › SS-PLAT-81: a foreign-currency item keeps the transaction amount and the base amount; non-control lines create none | packages/ledger/src/subledger.allocation.db.test.ts › SS-PLAT-81 open items are written by the posting engine [T-0028] › SS-PLAT-81: preview returns the open items post would write and writes nothing; post stores exactly those | packages/ledger/src/subledger.allocation.db.test.ts › SS-PLAT-81 open items are written by the posting engine [T-0028] › SS-PLAT-81: a due date on a non-subledger line, a bad due date and a zero transaction amount on a control line are refused by preview and post alike | packages/ledger/src/subledger.allocation.db.test.ts › SS-PLAT-81 open items are written by the posting engine [T-0028] › SS-PLAT-81: lf_app cannot change or delete an open item; the owner can change only open amounts, and only from an allocation; an item is always filled from its line | packages/ledger/src/subledger.allocation.db.test.ts › SS-PLAT-81 open items are written by the posting engine [T-0028] › SS-PLAT-81: the AR and AP subledgers equal their control accounts, now and as at a past date; drift is empty",
+      "commit": "ae7cc1905559",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:05:50.645Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-82",
+      "file": ".agent/evidence/T-0457/20261223-040550-tests-db.json",
+      "test": "8 test(s): packages/ledger/src/subledger.allocation.db.test.ts › SS-PLAT-82 allocations [T-0028] › SS-PLAT-82: a partial and a full allocation move both items towards zero and post no journal | packages/ledger/src/subledger.allocation.db.test.ts › SS-PLAT-82 allocations [T-0028] › SS-PLAT-82: over-allocation, same side, other party, other currency, other control account, same item, unknown item, early date and bad amounts are refused and write nothing | packages/ledger/src/subledger.allocation.db.test.ts › SS-PLAT-82 allocations [T-0028] › SS-PLAT-82: a reversing allocation restores both items exactly; an allocation is reversed once, a reversal never; allocations are append-only | packages/ledger/src/subledger.allocation.db.test.ts › SS-PLAT-82 allocations [T-0028] › SS-PLAT-82: the same key replays the first allocation; the same key for another allocation is a conflict | packages/ledger/src/subledger.allocation.db.test.ts › SS-PLAT-82 allocations [T-0028] › SS-PLAT-82: allocating across rates records fx_difference (base released from the credit item − from the debit item), posts no FX journal, and the reconciliation shows it as unposted FX | packages/ledger/src/subledger.allocation.db.test.ts › SS-PLAT-82 allocations [T-0028] › SS-PLAT-82: two concurrent allocations against one invoice never over-allocate (engine path) | packages/ledger/src/subledger.allocation.db.test.ts › SS-PLAT-82 allocations [T-0028] › SS-PLAT-82: two concurrent direct inserts by lf_app, bypassing the engine, cannot over-allocate either (database trigger + CHECK) | packages/ledger/src/subledger.allocation.db.test.ts › SS-PLAT-82 allocations [T-0028] › SS-PLAT-82: two concurrent allocations touching the same two items in opposite order do not deadlock",
+      "commit": "ae7cc1905559",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:05:50.645Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-479",
+      "file": ".agent/evidence/T-0457/20261223-040550-tests-db.json",
+      "test": "2 test(s): packages/ledger/src/subledger.allocation.db.test.ts › SS-PLAT-479: allocations wait for a BAS being recorded and take the fence first [T-0457] › an allocation waits for the recorder, holding no open-item lock while it waits | packages/modules/ar/src/bas-lodged-rereview.db.test.ts › SS-PLAT-479: a replay does not wait for the BAS recording fence (security re-review L-A) [T-0457] › recording the same lodgement again, and confirming the same list again, finish at once",
+      "commit": "ae7cc1905559",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:05:50.645Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-482",
+      "file": ".agent/evidence/T-0457/20261223-040550-tests-db.json",
+      "test": "6 test(s): packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482: model-based property of the BAS lodgement warnings (re-review 3) [T-0457] › known history — M1 (found by this model): quarterly setting, October lodged as a month but not recorded, then August to September prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482: model-based property of the BAS lodgement warnings (re-review 3) [T-0457] › known history — C1: September carries past August, lodged but not recorded | packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482: model-based property of the BAS lodgement warnings (re-review 3) [T-0457] › known history — R1: quarterly setting, September carries past August, lodged but not recorded | packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482: model-based property of the BAS lodgement warnings (re-review 3) [T-0457] › known history — S1: August prepared late after September claimed it, lodged but not recorded | packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482: model-based property of the BAS lodgement warnings (re-review 3) [T-0457] › (A) and (B): a double claim or a missed claim always warns on the BAS being prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts › SS-PLAT-482: model-based property of the BAS lodgement warnings (re-review 3) [T-0457] › (C): a history recorded on time and in order gives no lodged-BAS warning",
+      "commit": "ae7cc1905559",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:05:50.645Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-476",
+      "file": ".agent/evidence/T-0457/20261223-040550-tests-db.json",
+      "test": "4 test(s): packages/modules/ar/src/bas-lodged-rereview.db.test.ts › SS-PLAT-476: carried past uncovered days warns whatever the frequency setting (R1) [T-0457] › F5: quarterly setting, July recorded, August not: September warns naming August; two decreases read \"they\" (r4) | packages/modules/ar/src/bas-lodged-rereview.db.test.ts › SS-PLAT-476: carried past uncovered days warns whatever the frequency setting (R1) [T-0457] › F7: a quarter with only October recorded: the January–March BAS names November to December | packages/modules/ar/src/bas-lodged-rereview.db.test.ts › SS-PLAT-476: carried past uncovered days warns whatever the frequency setting (R1) [T-0457] › F3: quarterly then monthly from 1 November: November names October, never itself | packages/modules/ar/src/bas-lodged-rereview.db.test.ts › SS-PLAT-476: carried past uncovered days warns whatever the frequency setting (R1) [T-0457] › F6: monthly, annual from 1 August, monthly from 1 October: October names August to September",
+      "commit": "ae7cc1905559",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:05:50.645Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-477",
+      "file": ".agent/evidence/T-0457/20261223-040550-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/bas-lodged-rereview.db.test.ts › SS-PLAT-477: a double claim recorded in the wrong order is never called corrected (R2) [T-0457] › September recorded before August: both pages ask the preparer to check August as lodged",
+      "commit": "ae7cc1905559",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:05:50.645Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-478",
+      "file": ".agent/evidence/T-0457/20261223-040550-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/bas-lodged-rereview.db.test.ts › SS-PLAT-478: confirmed and legacy lodgements say only what the records support (r1–r3) [T-0457] › r1: a confirmed BAS that left out a decrease whose note was held is a credit error, not a missing note | packages/modules/ar/src/bas-lodged-rereview.db.test.ts › SS-PLAT-478: confirmed and legacy lodgements say only what the records support (r1–r3) [T-0457] › r2: a confirmed BAS that claimed a decrease before its note was held reports it | packages/modules/ar/src/bas-lodged-rereview.db.test.ts › SS-PLAT-478: confirmed and legacy lodgements say only what the records support (r1–r3) [T-0457] › r3: a legacy BAS assumed to have claimed its own decrease warns on the next BAS until confirmed",
+      "commit": "ae7cc1905559",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:05:50.645Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-480",
+      "file": ".agent/evidence/T-0457/20261223-040550-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/bas-lodged-rereview3.db.test.ts › SS-PLAT-480: a carried decrease warns about unrecorded days after the BAS (S1) [T-0457] › September claimed the July decrease and was lodged but not recorded: August prepared late warns; on time it is quiet",
+      "commit": "ae7cc1905559",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:05:50.645Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-481",
+      "file": ".agent/evidence/T-0457/20261223-040550-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/bas-lodged-rereview3.db.test.ts › SS-PLAT-481: a BAS overlapping a recorded lodgement warns (S2) [T-0457] › July recorded, then July to September prepared: the overlap is named",
+      "commit": "ae7cc1905559",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:05:50.645Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-468",
+      "file": ".agent/evidence/T-0457/20261223-040550-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/bas-lodged-review.db.test.ts › SS-PLAT-468: a decrease carried past a period with no lodgement record warns before the BAS is lodged (C1) [T-0457] › September carries a July decrease while August is unrecorded: the warning names August | packages/modules/ar/src/bas-lodged-review.db.test.ts › SS-PLAT-468: a decrease carried past a period with no lodgement record warns before the BAS is lodged (C1) [T-0457] › recording September returns the warning; once August is recorded it is gone",
+      "commit": "ae7cc1905559",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:05:50.645Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-469",
+      "file": ".agent/evidence/T-0457/20261223-040550-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/bas-lodged-review.db.test.ts › SS-PLAT-469: an earlier period with no lodgement record warns on the BAS being prepared (C2) [T-0457] › September warns for an August decrease while nothing is recorded | packages/modules/ar/src/bas-lodged-review.db.test.ts › SS-PLAT-469: an earlier period with no lodgement record warns on the BAS being prepared (C2) [T-0457] › it still warns when July is recorded and August is not | packages/modules/ar/src/bas-lodged-review.db.test.ts › SS-PLAT-469: an earlier period with no lodgement record warns on the BAS being prepared (C2) [T-0457] › a company that starts mid-year: one warning naming only the periods with a decrease over $75",
+      "commit": "ae7cc1905559",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:05:50.645Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-470",
+      "file": ".agent/evidence/T-0457/20261223-040550-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/bas-lodged-review.db.test.ts › SS-PLAT-470: a decrease withheld because an unconfirmed lodgement is assumed to have claimed it warns (M6) [T-0457] › July and August recorded without snapshots: September names August; confirming August carries it",
+      "commit": "ae7cc1905559",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:05:50.645Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-471",
+      "file": ".agent/evidence/T-0457/20261223-040550-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/bas-lodged-review.db.test.ts › SS-PLAT-471: corrections and same-day notes (M5, M7) [T-0457] › M7: a note recorded after August was recorded as lodged today leaves August as lodged; September carries it | packages/modules/ar/src/bas-lodged-review.db.test.ts › SS-PLAT-471: corrections and same-day notes (M5, M7) [T-0457] › M5: November corrects October’s missed claim and says so, without calling it a debit error",
+      "commit": "ae7cc1905559",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:05:50.645Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-473",
+      "file": ".agent/evidence/T-0457/20261223-040550-tests-db.json",
+      "test": "5 test(s): packages/modules/ar/src/bas-lodged-review.db.test.ts › SS-PLAT-473: the database ties snapshots to the company and refuses rows added later (security L1) [T-0457] › another company's snapshot of this company's lodgement is refused | packages/modules/ar/src/bas-lodged-review.db.test.ts › SS-PLAT-473: the database ties snapshots to the company and refuses rows added later (security L1) [T-0457] › a decrease claimed under another company is refused | packages/modules/ar/src/bas-lodged-review.db.test.ts › SS-PLAT-473: the database ties snapshots to the company and refuses rows added later (security L1) [T-0457] › a label or a decrease added to a stored snapshot is refused | packages/modules/ar/src/bas-lodged-review.db.test.ts › SS-PLAT-473: the database ties snapshots to the company and refuses rows added later (security L1) [T-0457] › a decrease naming a source or an entry that is not that decrease is refused | packages/modules/ar/src/bas-lodged-review.db.test.ts › SS-PLAT-473: the database ties snapshots to the company and refuses rows added later (security L1) [T-0457] › a snapshot stored with fewer rows than it declares is refused at commit",
+      "commit": "ae7cc1905559",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:05:50.645Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-404",
+      "file": ".agent/evidence/T-0457/20261223-040611-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › GET returns the labels, the notes not held, their totals and the lodgement warning | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › refuses bad dates 400, a period without tax settings 422, without permission 403 and another tenant 404 | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › records the lodgement (201, audited), replays it (200) and refuses another day 409 and a day in the period 400 | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › after the lodgement, a note issued later and dated back leaves the warning, naming the lodgement",
+      "commit": "ae7cc1905559-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:06:11.798Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-437",
+      "file": ".agent/evidence/T-0457/20261223-040611-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/tax/bas.db.test.ts › T-0427: the route returns the R6 carry-in and the GST reconciliation › SS-PLAT-437 November (not lodged) carries in the October decrease, with its source period and the reconciliation",
+      "commit": "ae7cc1905559-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:06:11.798Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-439",
+      "file": ".agent/evidence/T-0457/20261223-040611-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/tax/bas.db.test.ts › T-0427: the route returns the R6 carry-in and the GST reconciliation › SS-PLAT-439 October (lodged) lists the decrease as excluded in its reconciliation",
+      "commit": "ae7cc1905559-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:06:11.798Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261223-040611-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457] › a late, backdated lodgement returns its snapshot and LODGEMENT_RECORDED_LATE naming October | apps/api/src/tax/bas.db.test.ts › SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457] › GET October returns what it lodged: the decrease left out, no confirmation needed | apps/api/src/tax/bas.db.test.ts › SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457] › confirms a lodgement recorded without a snapshot: 422, 201 (audited), 200 replay, 409, 404, 403, 400",
+      "commit": "ae7cc1905559-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:06:11.798Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-474",
+      "file": ".agent/evidence/T-0457/20261223-040611-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-474: the review warnings reach the API; a confirmation is idempotent [T-0457] › December names November: the carried October decrease and a November decrease with no lodgement record | apps/api/src/tax/bas.db.test.ts › SS-PLAT-474: the review warnings reach the API; a confirmation is idempotent [T-0457] › two identical concurrent confirmations give 201 and 200; a list with a repeated item replays; an unknown source type is 400 and not echoed | apps/api/src/tax/bas.db.test.ts › SS-PLAT-474: the review warnings reach the API; a confirmation is idempotent [T-0457] › a retried list with a repeated item replays instead of 409",
+      "commit": "ae7cc1905559-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T04:06:11.798Z",
+      "result": "passed"
     }
   ]
 }

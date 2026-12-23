@@ -2259,3 +2259,21 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-479 — Replays do not block postings; allocations are fenced
 - Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0457 re-review fixes
 - **Given** another transaction holds the fence in SHARE mode and `lock_timeout` is 2 s · **When** the same lodgement is recorded again, or the same confirmation is posted again · **Then** each returns `replayed` without waiting. **Given** a recorder holds the fence · **When** an allocation starts · **Then** it waits, holding no other advisory lock, and completes after the recorder commits.
+
+| SS-PLAT-480 | A BAS that carries a decrease in names the later days no lodgement record covers whose month has ended (or that precede a later record), so a later BAS lodged but not recorded cannot claim it twice silently; preparing the latest ended period on time names nothing (accounting re-review 3 S1, DL-1675) | UC-04, UC-11 | MVP | db-integration + e2e | yes | packages/modules/ar/src/bas-lodged-rereview3.db.test.ts; packages/modules/ar/src/bas-coverage.test.ts; tests/e2e/web/bas-lodged-review.spec.ts | T-0457 | green (local; verify.sh and cross-review pending) | [.agent/evidence/T-0457/manifest.json](../../.agent/evidence/T-0457/manifest.json) | pending (fix/T-0457-rereview-3) |
+
+### SS-PLAT-480 — Later days without a lodgement record
+- Phase: MVP · Layer: **db-integration, e2e** · Screenshot evidence: yes · Task(s): T-0457 re-review 3
+- **Given** July recorded without a decrease, its note issued, September prepared (and possibly lodged) but not recorded · **When** August is prepared on 23 December · **Then** LATER_PERIOD_NOT_RECORDED names September to November and says a BAS covering them may already have claimed it. **When** August is prepared on 10 September · **Then** no such warning.
+
+| SS-PLAT-481 | A preparation whose days are partly in a different recorded lodgement warns before it can be lodged (accounting re-review 3 S2, DL-1675) | UC-04, UC-11 | MVP | db-integration + e2e | yes | packages/modules/ar/src/bas-lodged-rereview3.db.test.ts; tests/e2e/web/bas-lodged-review.spec.ts | T-0457 | green (local; verify.sh and cross-review pending) | [.agent/evidence/T-0457/manifest.json](../../.agent/evidence/T-0457/manifest.json) | pending (fix/T-0457-rereview-3) |
+
+### SS-PLAT-481 — Overlapping preparation
+- Phase: MVP · Layer: **db-integration, e2e** · Screenshot evidence: yes · Task(s): T-0457 re-review 3
+- **Given** a quarterly company with July recorded as lodged · **When** July to September is prepared · **Then** PERIOD_OVERLAPS_LODGEMENT names July and says lodging it reports July twice. **When** July or August is prepared · **Then** no overlap warning.
+
+| SS-PLAT-482 | Model-based property: in random histories (lodged or not, recorded or not, any order, notes, frequency changes) a double claim or a missed claim always warns on the BAS being prepared, and a history recorded in order warns nothing; removing the C1, R1 or S1 fix fails it (accounting re-review 3 item 4, DL-1676) | UC-04, UC-11 | MVP | db-integration (property) | no | packages/modules/ar/src/bas-history.model.prop.db.test.ts | T-0457 | green (local; verify.sh and cross-review pending) | [.agent/evidence/T-0457/manifest.json](../../.agent/evidence/T-0457/manifest.json) | pending (fix/T-0457-rereview-3) |
+
+### SS-PLAT-482 — Model-based property of the lodged-BAS warnings
+- Phase: MVP · Layer: **db-integration (property)** · Screenshot evidence: no · Task(s): T-0457 re-review 3
+- **Given** a generated history with the truth kept apart from LedgerForce's records · **When** any period not yet lodged is prepared · **Then** each decrease it claims that a lodged BAS claimed, and each it leaves out that no lodged BAS claimed and that belongs here, has a warning about it; histories that reach what the records cannot show (ADR-0140 A7) are counted, not asserted. **Given** a history recorded on time and in order · **Then** no lodged-BAS warning.

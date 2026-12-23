@@ -155,6 +155,7 @@ export async function recordLodgedBas(trx: Trx, c: RecordBasLodgement): Promise<
     confirmationCandidates: [],
     carriedIn: prep.carriedIn,
     assumed: [],
+    asAt: prep.asAt,
   });
   return { lodgement, snapshot, warnings };
 }
