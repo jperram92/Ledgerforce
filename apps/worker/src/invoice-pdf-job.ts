@@ -10,7 +10,9 @@
  *     cap (TOO_LARGE is permanent) in one tenant transaction, renders with no transaction or
  *     connection held (the outbox's `prepare` phase; T-0438, RQ-0252, DL-1603), then stores the PDF
  *     once per invoice and publishes `documents.invoice_pdf.stored` in the inbox transaction.
- *  3. `email.invoice_posted` on the stored event (outbox.deliver): attaches the stored PDF.
+ *  3. `email.invoice_posted` on the stored event (outbox.deliver): attaches the stored PDF; a PDF
+ *     whose printed remittance account is no longer in force is not sent: the email publishes the
+ *     request again, step 2 stores the next version and its stored event sends the email (T-0470).
  *
  * No image ships Chromium (T-0392, DL-1474, ADR-0136 amendment 1): steps 1-2 are registered only with
  * a configured renderer (LF_CHROMIUM_EXECUTABLE_PATH); without one nothing is requested, queued or
@@ -198,6 +200,9 @@ export function invoiceHandlersFromEnv(
         invoicePdfHandler({ renderer, outbox: deps.outbox, ...kms }),
       ]
     : [];
-  if (deps.sender) handlers.push(storedInvoiceEmailHandler({ sender: deps.sender, ...kms }));
+  // The email requests a reissue of an outdated stored PDF through the outbox (T-0470, DL-1685).
+  if (deps.sender) {
+    handlers.push(storedInvoiceEmailHandler({ sender: deps.sender, outbox: deps.outbox, ...kms }));
+  }
   return { renderer, handlers };
 }

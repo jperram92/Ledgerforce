@@ -13,20 +13,26 @@
  *   byte for byte; it never renders. A payment link goes in the text and HTML body only (the stored
  *   PDF is the document of record). Without a stored rendition it fails retryably
  *   (`RenditionMissingError`) and sends nothing: no tax-invoice email without the invoice (DL-1514).
+ *   A stored PDF whose printed remittance account is no longer in force, or unknown (stored before
+ *   migration 0118), is never attached: the email sends nothing and asks the render job for a fresh
+ *   version (`documents.invoice_pdf.requested`); the stored event of that reissue sends it, once.
+ *   Without an outbox it fails retryably (`RenditionOutdatedError`). The check holds the remittance
+ *   designation until the email transaction ends (T-0470, RQ-0256 F6, DL-1685).
  * - sendRemittanceAdvice: one advice to the supplier's Remittance contact listing the bills paid
  *   (called by the payment-batch confirmation, T-0057).
  * Amounts are formatted from decimal strings (no floating point).
  */
 import type { Database } from '@ledgerforce/db';
 import {
+  checkInvoiceRendition,
   checkRenderSize,
-  CUSTOMER_INVOICE,
-  findDocumentRendition,
   formatDate,
   formatMoney,
+  INVOICE_PDF_REQUESTED,
   INVOICE_PDF_STORED,
   loadInvoiceDocument,
   INVOICE_RENDER_LIMITS,
+  lockRemittanceDesignation,
   renderCheckedPdf,
   renderInvoiceHtml,
   type InvoiceDocumentOptions,
@@ -62,6 +68,32 @@ export class RenditionMissingError extends Error {
     super(message);
     this.name = 'RenditionMissingError';
   }
+}
+
+/**
+ * The stored PDF prints a remittance account that is no longer in force (or an unknown one) and no
+ * outbox is wired to request a reissue: retried, never sent (T-0470, DL-1685).
+ */
+export class RenditionOutdatedError extends Error {
+  readonly retryable = true;
+  constructor(message: string) {
+    super(message);
+    this.name = 'RenditionOutdatedError';
+  }
+}
+
+/** Publishes an outbox event in the handler's transaction (the worker wires `enqueue`). */
+export interface InvoiceEmailOutbox {
+  publish(
+    trx: Trx,
+    e: {
+      companyId: string;
+      topic: string;
+      aggregateType: string;
+      aggregateId: string;
+      payload: Record<string, unknown>;
+    },
+  ): Promise<void>;
 }
 
 export async function alreadySent(trx: Trx, companyId: string, key: string): Promise<boolean> {
@@ -107,19 +139,36 @@ interface InvoiceEmailDeps {
    * and PDF; app.email_delivery records no body.
    */
   kms?: InvoiceDocumentOptions['kms'];
+  /**
+   * Stored email only (T-0470): where to request a reissue of an outdated stored PDF. Without it an
+   * outdated PDF fails the email retryably.
+   */
+  outbox?: InvoiceEmailOutbox;
 }
 
-/** Where the attached PDF comes from: rendered now, or the stored rendition. */
+/**
+ * Where the attached PDF comes from: rendered now, or the stored rendition. Null holds the email:
+ * nothing is sent and the delivery succeeds (a later event sends it).
+ */
 type PdfSource = (
   trx: Trx,
-  c: { companyId: string; invoiceId: string; html: string; lines: number },
-) => Promise<{ filename?: string; content: Uint8Array }>;
+  c: {
+    companyId: string;
+    invoiceId: string;
+    partyId: string;
+    aggregateType: string;
+    html: string;
+    lines: number;
+  },
+) => Promise<{ filename?: string; content: Uint8Array } | null>;
 
 function invoiceEmail(
   name: string,
   topic: string,
   deps: InvoiceEmailDeps,
   pdfOf: PdfSource,
+  /** Runs before the invoice is loaded (the stored email locks the designation, T-0470). */
+  beforeLoad?: (trx: Trx, companyId: string) => Promise<void>,
 ): OutboxHandler {
   return {
     name,
@@ -139,6 +188,7 @@ function invoiceEmail(
           `invoice ${event.aggregateId}: the customer has no Billing To contact`,
         );
       }
+      await beforeLoad?.(trx, companyId);
       const loaded = await loadInvoiceDocument(trx, companyId, event.aggregateId, {
         kms: deps.kms ?? null,
       });
@@ -153,9 +203,12 @@ function invoiceEmail(
       const pdf = await pdfOf(trx, {
         companyId,
         invoiceId: event.aggregateId,
+        partyId,
+        aggregateType: event.aggregateType,
         html,
         lines: doc.lines.length,
       });
+      if (!pdf) return;
       await sendOnce(trx, deps.sender, {
         companyId,
         purpose: 'invoice',
@@ -201,17 +254,34 @@ export function invoiceEmailHandler(
 
 /**
  * The worker's invoice email (T-0390, DL-1574): on `documents.invoice_pdf.stored`, attaches the
- * stored rendition (same bytes, same sha256, its stored file name) and never renders. Same handler
+ * current stored version (same bytes, same sha256, its stored file name) and never renders; an
+ * outdated version holds the email and requests a reissue (T-0470, see the file comment). Same handler
  * name and dedupe key as the rendering one, so an invoice is emailed once whichever ran.
  */
 export function storedInvoiceEmailHandler(deps: InvoiceEmailDeps): OutboxHandler {
   return invoiceEmail('email.invoice_posted', INVOICE_PDF_STORED, deps, async (trx, c) => {
-    const stored = await findDocumentRendition(trx, c.companyId, CUSTOMER_INVOICE, c.invoiceId);
-    if (!stored) {
+    // Locks the designation until this transaction (and so the send) ends (T-0470).
+    const check = await checkInvoiceRendition(trx, c.companyId, c.invoiceId, { lock: true });
+    if (check.status === 'missing') {
       throw new RenditionMissingError(`invoice ${c.invoiceId}: no stored PDF to attach yet`);
     }
-    return { filename: stored.fileName, content: stored.content };
-  });
+    if (check.status === 'outdated') {
+      if (!deps.outbox) {
+        throw new RenditionOutdatedError(
+          `invoice ${c.invoiceId}: the stored PDF is outdated (${check.reason}); a new one is needed`,
+        );
+      }
+      await deps.outbox.publish(trx, {
+        companyId: c.companyId,
+        topic: INVOICE_PDF_REQUESTED,
+        aggregateType: c.aggregateType,
+        aggregateId: c.invoiceId,
+        payload: { partyId: c.partyId },
+      });
+      return null;
+    }
+    return { filename: check.rendition.fileName, content: check.rendition.content };
+  }, lockRemittanceDesignation);
 }
 
 export interface RemittanceAdvice {

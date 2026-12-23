@@ -17,6 +17,10 @@
  *     invoice not rendered yet are the same 404. Salesforce's LF_PDF_Link__c points here.
  *     A cross-site (or same-site) request that is not a user-activated top-level navigation gets
  *     that same 404 before any lookup (T-0442, review L-2, ADR-0143 amendment 1, DL-1587).
+ *     It serves the current version only while the remittance account it prints is still in force
+ *     (or it prints none); otherwise, and for a PDF stored before that was recorded, 409
+ *     `pdf_outdated` with no PDF, and a reissue is requested in the request's transaction, which
+ *     commits as the handler returns normally (T-0470, RQ-0256 F6, ADR-0143 amendment 2, DL-1686).
  */
 import {
   BadRequestException,
@@ -45,7 +49,7 @@ import {
   previewInvoiceJournal,
   type DocumentOutbox,
 } from '@ledgerforce/ar';
-import { CUSTOMER_INVOICE, findDocumentRendition } from '@ledgerforce/documents';
+import { checkInvoiceRendition, INVOICE_PDF_REQUESTED } from '@ledgerforce/documents';
 import { PostingError, type PostingOutbox } from '@ledgerforce/ledger';
 import type { Request, Response } from 'express';
 import { principalOf, tokenPrincipalOf } from '../auth/session-tenant-resolver.ts';
@@ -251,15 +255,44 @@ export class ArInvoicesController {
     @Res({ passthrough: true }) res: Response,
     @Param('id') id: string,
     @Query('company_id') companyId: unknown,
-  ): Promise<StreamableFile> {
+  ): Promise<StreamableFile | { error: string; message: string }> {
     const company = uuid(companyId, 'company_id');
     const invoiceId = uuid(id, 'id');
     const notFound = () =>
       new NotFoundException({ error: 'not_found', message: 'invoice PDF not found' });
     // A scripted cross-site popup must not tell a download from a 404 (DL-1587).
     if (!isSameOriginOrUserNavigation(req.headers)) throw notFound();
-    const pdf = await findDocumentRendition(this.tx.get(), company, CUSTOMER_INVOICE, invoiceId);
-    if (!pdf) throw notFound();
+    const trx = this.tx.get();
+    // Holds the remittance designation until this transaction ends (T-0470).
+    const check = await checkInvoiceRendition(trx, company, invoiceId, { lock: true });
+    if (check.status === 'missing') throw notFound();
+    if (check.status === 'outdated') {
+      // Not thrown: the request's transaction must commit the reissue request (T-0470, DL-1686).
+      const inv = await trx
+        .selectFrom('app.sales_invoice')
+        .select('party_id')
+        .where('company_id', '=', company)
+        .where('id', '=', invoiceId)
+        .executeTakeFirst();
+      if (this.documents && inv) {
+        await this.documents.publish(trx, {
+          companyId: company,
+          topic: INVOICE_PDF_REQUESTED,
+          aggregateType: 'sales_invoice',
+          aggregateId: invoiceId,
+          payload: { partyId: inv.party_id },
+        });
+      }
+      res.status(409);
+      res.setHeader('Cache-Control', 'no-store');
+      return {
+        error: 'pdf_outdated',
+        message:
+          'This PDF shows bank details that are no longer in use. A corrected PDF is being ' +
+          'prepared; try again in a minute.',
+      };
+    }
+    const pdf = check.rendition;
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Length', String(pdf.sizeBytes));
     res.setHeader('Content-Disposition', contentDispositionAttachment(pdf.fileName));

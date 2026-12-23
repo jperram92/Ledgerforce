@@ -1380,6 +1380,30 @@ export interface DocumentRenditionTable {
   sha256: string;
   content: Buffer;
   source_event_id: string | null;
+  /** Migration 0118 (T-0470): what the PDF prints; NULL = unknown (stored before 0118). */
+  remittance_printed: Generated<'account' | 'none' | null>;
+  remittance_bank_account_id: Generated<string | null>;
+  created_at: Timestamp;
+}
+
+/** Migration 0118 (T-0470, RQ-0256): later versions of a stored rendition; append-only. */
+export interface DocumentRenditionReissueTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  document_type: string;
+  document_id: string;
+  version: number;
+  supersedes_id: string;
+  reason: 'remittance_changed' | 'remittance_unknown';
+  file_name: string;
+  content_type: 'application/pdf';
+  size_bytes: number;
+  sha256: string;
+  content: Buffer;
+  source_event_id: string | null;
+  remittance_printed: 'account' | 'none';
+  remittance_bank_account_id: string | null;
   created_at: Timestamp;
 }
 
@@ -1886,6 +1910,7 @@ export interface Database {
   'app.inbound_delivery_receipt': InboundDeliveryReceiptTable;
   'app.document_attachment': DocumentAttachmentTable;
   'app.document_rendition': DocumentRenditionTable;
+  'app.document_rendition_reissue': DocumentRenditionReissueTable;
   'app.customer_prepayment': CustomerPrepaymentTable;
   'app.prepayment_application': PrepaymentApplicationTable;
   'app.sales_invoice_deposit': SalesInvoiceDepositTable;

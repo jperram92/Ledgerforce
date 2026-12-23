@@ -290,6 +290,21 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
         .update(Buffer.from([0x25]))
         .digest('hex'),
   },
+  // T-0470 (migration 0118): a later version of a stored rendition; same PDF CHECKs as above, a
+  // version of at least 2, a known reason, and "none printed" (no bank-account parent needed).
+  'app.document_rendition_reissue': {
+    document_type: () => 'customer_invoice',
+    content_type: () => 'application/pdf',
+    size_bytes: () => '1',
+    content: () => '\\x25',
+    sha256: () =>
+      createHash('sha256')
+        .update(Buffer.from([0x25]))
+        .digest('hex'),
+    version: () => '2',
+    reason: () => 'remittance_changed',
+    remittance_printed: () => 'none',
+  },
   // T-0050: supplier bills (draft so lines may be inserted; totals CHECKs).
   'app.supplier_bill': {
     status: () => 'draft',
