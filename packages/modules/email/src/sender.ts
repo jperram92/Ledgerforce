@@ -33,23 +33,49 @@ export interface EmailSender {
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 
+/**
+ * SMTP timeouts (T-0470 security review L-3, DL-1696). The invoice email holds the company's
+ * remittance designation (its ar_settings row) for the length of the send, so a designation change
+ * or an archive waits for it; nodemailer's defaults (2 min to connect, 10 min of socket idle) would
+ * let a dead mail server hold that for minutes. A send now fails within 10 s without a connection,
+ * 10 s more without a greeting, and 30 s of silence at any later step, and the outbox retries it.
+ * A send that keeps the server talking can take longer; the transaction's statement timeouts and the
+ * pool then bound it.
+ */
+export const SMTP_TIMEOUTS = Object.freeze({
+  connectionTimeout: 10_000,
+  greetingTimeout: 10_000,
+  socketTimeout: 30_000,
+});
+
+export type SmtpTimeouts = { -readonly [K in keyof typeof SMTP_TIMEOUTS]?: number };
+
+/** The nodemailer transport options for a parsed, checked SMTP URL (with the timeouts above). */
+export function smtpTransportOptions(u: URL, timeouts: SmtpTimeouts = {}) {
+  const local = u.protocol === 'smtp:' && LOOPBACK.has(u.hostname);
+  return {
+    host: u.hostname.replace(/^\[|\]$/g, ''),
+    port: u.port ? Number.parseInt(u.port, 10) : u.protocol === 'smtps:' ? 465 : 587,
+    secure: u.protocol === 'smtps:',
+    requireTLS: !local && u.protocol === 'smtp:',
+    ignoreTLS: local,
+    ...SMTP_TIMEOUTS,
+    ...timeouts,
+    ...(u.username
+      ? { auth: { user: decodeURIComponent(u.username), pass: decodeURIComponent(u.password) } }
+      : {}),
+  };
+}
+
 export class SmtpSender implements EmailSender {
   readonly #transport: Transporter;
   readonly #from: string;
 
-  constructor(cfg: { url: string; from: string }) {
-    const u = parseSmtpUrl(cfg.url);
-    const local = u.protocol === 'smtp:' && LOOPBACK.has(u.hostname);
-    this.#transport = nodemailer.createTransport({
-      host: u.hostname.replace(/^\[|\]$/g, ''),
-      port: u.port ? Number.parseInt(u.port, 10) : u.protocol === 'smtps:' ? 465 : 587,
-      secure: u.protocol === 'smtps:',
-      requireTLS: !local && u.protocol === 'smtp:',
-      ignoreTLS: local,
-      ...(u.username
-        ? { auth: { user: decodeURIComponent(u.username), pass: decodeURIComponent(u.password) } }
-        : {}),
-    });
+  /** `timeouts` override SMTP_TIMEOUTS (tests use shorter ones). */
+  constructor(cfg: { url: string; from: string }, timeouts: SmtpTimeouts = {}) {
+    this.#transport = nodemailer.createTransport(
+      smtpTransportOptions(parseSmtpUrl(cfg.url), timeouts),
+    );
     this.#from = cfg.from;
   }
 

@@ -210,8 +210,13 @@ describe('SS-PLAT-496 a reissue requested by opening the PDF never emails the cu
       invoicePdfHandler({ renderer, outbox, kms }),
       await event(x, INVOICE_PDF_REQUESTED, { partyId: x.partyId }),
     );
-    await x.f.inTenant((trx) =>
-      recordReceipt(trx, {
+    await x.f.inTenant(async (trx) => {
+      await trx
+        .insertInto('app.number_series')
+        .values({ company_id: x.f.companyId, code: 'ar_receipt_document', prefix: 'RCT-' })
+        .onConflict((oc) => oc.doNothing())
+        .execute();
+      await recordReceipt(trx, {
         companyId: x.f.companyId,
         partyId: x.partyId,
         receiptDate: '2026-11-20',
@@ -220,8 +225,8 @@ describe('SS-PLAT-496 a reissue requested by opening the PDF never emails the cu
         depositTo: { accountId: x.f.acct['1010'] ?? '' },
         idempotencyKey: `paid-${x.invoiceId}`,
         allocations: [{ invoiceId: x.invoiceId, amount: '1375.00' }],
-      }),
-    );
+      });
+    });
     await designateRemittanceAccount(x, aud2);
     const sender = new CapturingSender();
     await downloadReissue(x, outbox, sender);

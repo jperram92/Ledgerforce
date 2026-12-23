@@ -187,7 +187,9 @@ describe('SS-PLAT-489 the invoice email holds a stored PDF whose remittance acco
     expect(outbox.events).toEqual([]);
   }, 60_000);
 
-  it('SS-PLAT-489 a legacy rendition (printed account unknown) is held and a reissue requested, never sent as "none printed"', async () => {
+  // Changed by the T-0470 security review (M-1, DL-1697): a legacy PDF of a company that has had a
+  // remittance account is no longer reissued automatically; the email fails permanently for a person.
+  it('SS-PLAT-489 a legacy rendition (printed account unknown) is never sent as "none printed": permanent REISSUE_NEEDS_REVIEW, no request', async () => {
     const { x } = await scenario();
     const content = Buffer.from('%PDF-1.7\nlegacy 062-000\n%%EOF');
     await x.f.inTenant((trx) =>
@@ -208,13 +210,14 @@ describe('SS-PLAT-489 the invoice email holds a stored PDF whose remittance acco
     );
     const outbox = recordingOutbox();
     const sender = new CapturingSender();
-    await run(
+    const err = await run(
       x,
       storedInvoiceEmailHandler({ sender, kms, outbox }),
       await event(x, INVOICE_PDF_STORED),
-    );
+    ).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'REISSUE_NEEDS_REVIEW', retryable: false });
     expect(sender.sent).toEqual([]);
-    expect(outbox.events.map((e) => e.topic)).toEqual([INVOICE_PDF_REQUESTED]);
+    expect(outbox.events).toEqual([]);
   }, 60_000);
 
   it('SS-PLAT-489 without an outbox to request a reissue the email fails retryably and sends nothing', async () => {

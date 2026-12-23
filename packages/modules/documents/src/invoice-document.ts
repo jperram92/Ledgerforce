@@ -19,7 +19,12 @@ import { remittanceDetailsOf } from '@ledgerforce/bank';
 import type { Database } from '@ledgerforce/db';
 import type { Kms } from '@ledgerforce/shared/crypto';
 import { sql, type Transaction } from 'kysely';
-import type { InvoiceBranding, InvoiceDocument, InvoiceRemittanceView } from './invoice-html.ts';
+import type {
+  InvoiceBranding,
+  InvoiceDocument,
+  InvoicePaymentMethod,
+  InvoiceRemittanceView,
+} from './invoice-html.ts';
 
 export class DocumentError extends Error {
   readonly code: 'NOT_FOUND' | 'NOT_POSTED';
@@ -123,15 +128,11 @@ export async function loadInvoiceDocumentForRendition(
           logo: settings.logo ? cleanLogo(await invoiceLogoOf(trx, companyId)) : null,
         }
       : null;
-  let bankTransfer: InvoiceRemittanceView | null = null;
-  let remittanceBankAccountId: string | null = null;
-  if (opts.kms && settings.acceptedPaymentMethods?.includes('bank_transfer')) {
-    const r = await remittanceDetailsOf(trx, opts.kms, companyId, { currency: h.currency });
-    if (r) {
-      bankTransfer = { accountName: r.accountName, bsb: r.bsb, accountNumber: r.accountNumber };
-      remittanceBankAccountId = r.bankAccountId;
-    }
-  }
+  const { bankTransfer, remittanceBankAccountId } = await remittanceFor(trx, companyId, {
+    kms: opts.kms ?? null,
+    currency: h.currency,
+    acceptedPaymentMethods: settings.acceptedPaymentMethods,
+  });
   const doc: InvoiceDocument = {
     supplier: { legalName: h.supplier, abn: h.supplier_abn },
     customer: { name: h.customer, abn: h.customer_abn },
@@ -157,4 +158,124 @@ export async function loadInvoiceDocumentForRendition(
     bankTransfer,
   };
   return { doc, remittanceBankAccountId };
+}
+
+/**
+ * The remittance block of a customer document: the designated remittance account in `currency`
+ * when the document accepts bank transfer and a KMS is given, with its id (never printed). Used by
+ * the first render and by a reissue, which keeps the rest of the printed document (T-0470).
+ */
+export async function remittanceFor(
+  trx: Transaction<Database>,
+  companyId: string,
+  opts: {
+    kms: Kms | null;
+    currency: string;
+    acceptedPaymentMethods: readonly InvoicePaymentMethod[] | null | undefined;
+  },
+): Promise<{ bankTransfer: InvoiceRemittanceView | null; remittanceBankAccountId: string | null }> {
+  if (!opts.kms || !opts.acceptedPaymentMethods?.includes('bank_transfer')) {
+    return { bankTransfer: null, remittanceBankAccountId: null };
+  }
+  const r = await remittanceDetailsOf(trx, opts.kms, companyId, { currency: opts.currency });
+  if (!r) return { bankTransfer: null, remittanceBankAccountId: null };
+  return {
+    bankTransfer: { accountName: r.accountName, bsb: r.bsb, accountNumber: r.accountNumber },
+    remittanceBankAccountId: r.bankAccountId,
+  };
+}
+
+/**
+ * The snapshot stored with a PDF (migration 0118, T-0470 security review M-1, DL-1694): everything
+ * the document prints except the bank details, so a reissue prints the same seller, ABN, customer,
+ * lines, totals, dates and branding as the issued tax invoice. The logo bytes are base64 text.
+ */
+export function invoiceDocumentSnapshot(doc: InvoiceDocument): string {
+  const { bankTransfer: _omitted, paymentLink: _notStored, branding, ...rest } = doc;
+  void _omitted;
+  void _notStored;
+  return JSON.stringify({
+    ...rest,
+    branding: branding
+      ? {
+          colour: branding.colour,
+          accentColour: branding.accentColour,
+          logo: branding.logo
+            ? {
+                contentType: branding.logo.contentType,
+                content: Buffer.from(branding.logo.content).toString('base64'),
+              }
+            : null,
+        }
+      : null,
+  });
+}
+
+const str = (v: unknown, what: string): string => {
+  if (typeof v !== 'string') throw new Error(`invoice snapshot: ${what} is not text`);
+  return v;
+};
+const strOrNull = (v: unknown, what: string): string | null =>
+  v === null || v === undefined ? null : str(v, what);
+
+/**
+ * The printed document of a snapshot, without bank details (they are added by `remittanceFor`).
+ * Throws on a snapshot of the wrong shape: a reissue never guesses what was printed.
+ */
+export function invoiceDocumentFromSnapshot(snapshot: unknown): InvoiceDocument {
+  const o = (typeof snapshot === 'string' ? JSON.parse(snapshot) : snapshot) as Record<
+    string,
+    unknown
+  > | null;
+  if (!o || typeof o !== 'object') throw new Error('invoice snapshot: not an object');
+  const sup = o['supplier'] as Record<string, unknown> | undefined;
+  const cus = o['customer'] as Record<string, unknown> | undefined;
+  const lines = o['lines'];
+  if (!sup || !cus || !Array.isArray(lines)) throw new Error('invoice snapshot: incomplete');
+  const pricing = o['pricing'];
+  if (pricing !== 'exclusive' && pricing !== 'inclusive') {
+    throw new Error('invoice snapshot: pricing');
+  }
+  const b = o['branding'] as Record<string, unknown> | null | undefined;
+  const logo = b?.['logo'] as Record<string, unknown> | null | undefined;
+  const ct = logo?.['contentType'];
+  if (logo && ct !== 'image/png' && ct !== 'image/jpeg') throw new Error('invoice snapshot: logo');
+  const methods = o['acceptedPaymentMethods'];
+  return {
+    supplier: { legalName: str(sup['legalName'], 'supplier'), abn: strOrNull(sup['abn'], 'abn') },
+    customer: { name: str(cus['name'], 'customer'), abn: strOrNull(cus['abn'], 'abn') },
+    invoiceNo: str(o['invoiceNo'], 'invoiceNo'),
+    issueDate: str(o['issueDate'], 'issueDate'),
+    dueDate: str(o['dueDate'], 'dueDate'),
+    currency: str(o['currency'], 'currency'),
+    pricing,
+    lines: lines.map((l: Record<string, unknown>) => ({
+      description: str(l['description'], 'line'),
+      quantity: str(l['quantity'], 'line'),
+      unitPrice: str(l['unitPrice'], 'line'),
+      taxCode: strOrNull(l['taxCode'], 'line'),
+      net: str(l['net'], 'line'),
+      tax: str(l['tax'], 'line'),
+      gross: str(l['gross'], 'line'),
+    })),
+    net: str(o['net'], 'net'),
+    tax: str(o['tax'], 'tax'),
+    gross: str(o['gross'], 'gross'),
+    branding: b
+      ? {
+          colour: strOrNull(b['colour'], 'colour'),
+          accentColour: strOrNull(b['accentColour'], 'accentColour'),
+          logo:
+            logo && (ct === 'image/png' || ct === 'image/jpeg')
+              ? {
+                  contentType: ct,
+                  content: new Uint8Array(Buffer.from(str(logo['content'], 'logo'), 'base64')),
+                }
+              : null,
+        }
+      : null,
+    acceptedPaymentMethods: Array.isArray(methods)
+      ? methods.filter((m): m is InvoicePaymentMethod => m === 'bank_transfer' || m === 'stripe')
+      : null,
+  };
 }

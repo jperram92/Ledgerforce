@@ -129,8 +129,13 @@ async function fakeApi(page: Page, opts: { companies?: string[] } = {}): Promise
   const send = (route: Route, status: number, body: unknown) =>
     route.fulfill({ status, json: body });
   const perms: readonly string[] = ROLE_TEMPLATES.ar_clerk.permissions;
+  // Not the PDF route: since T-0470 (DL-1697) the page fetches the PDF, and the Vite middleware
+  // above stands in for the API route for both the fetch and a plain navigation.
   await page.route(
-    (url) => url.origin === origin && /^\/(auth|companies|ar)(\/|$)/.test(url.pathname),
+    (url) =>
+      url.origin === origin &&
+      /^\/(auth|companies|ar)(\/|$)/.test(url.pathname) &&
+      !url.pathname.endsWith('/pdf'),
     async (route) => {
       const url = new URL(route.request().url());
       const path = url.pathname;
@@ -218,8 +223,8 @@ for (const width of [1440, 390]) {
     await file.delete();
     expect(pdfRequests).toHaveLength(1);
     expect(pdfRequests[0]?.company).toBe(CO);
-    // Chromium sends an `<a download>` as Sec-Fetch-Site same-origin, Mode navigate, Dest empty
-    // and no Sec-Fetch-User; the API's Fetch Metadata policy (DL-1587) allows it as same-origin.
+    // The page fetches the PDF (T-0470, DL-1697): Sec-Fetch-Site same-origin, Mode cors, Dest
+    // empty; the API's Fetch Metadata policy (DL-1587) allows it as same-origin.
     const sent = pdfRequests[0]?.headers ?? {};
     expect(sent['sec-fetch-site']).toBe('same-origin');
     expect(isSameOriginOrUserNavigation(sent)).toBe(true);

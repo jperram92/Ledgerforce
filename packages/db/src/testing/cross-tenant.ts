@@ -304,6 +304,7 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     version: () => '2',
     reason: () => 'remittance_changed',
     remittance_printed: () => 'none',
+    document_snapshot: () => '{}',
   },
   // T-0050: supplier bills (draft so lines may be inserted; totals CHECKs).
   'app.supplier_bill': {
@@ -649,6 +650,23 @@ export const PREREQUISITES: Readonly<
   // a CHECK constraint requires), by setting it on the row before insert.
   Record<string, (admin: Queryable, row: Map<string, string>) => Promise<void>>
 > = {
+  // A reissue must supersede the current version of its document (migration 0118 chain trigger):
+  // its generated parent is the original, version 1.
+  'app.document_rendition_reissue': async (admin, row) => {
+    const { rows } = await admin.query<{ id: string }>(
+      `SELECT id FROM app.document_rendition
+        WHERE tenant_id = $1 AND company_id = $2 AND document_type = $3 AND document_id = $4`,
+      [
+        row.get('tenant_id'),
+        row.get('company_id'),
+        row.get('document_type'),
+        row.get('document_id'),
+      ],
+    );
+    const original = rows[0]?.id;
+    if (!original) throw new Error('cross-tenant seed: reissue without its original');
+    row.set('supersedes_id', original);
+  },
   // A Salesforce mapping row must name exactly one target profile (migration 0033): seed a
   // product posting profile of the same company and point the product_family mapping at it.
   'app.salesforce_profile_mapping': async (admin, row) => {

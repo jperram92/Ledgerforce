@@ -21,6 +21,12 @@
  *     (or it prints none); otherwise, and for a PDF stored before that was recorded, 409
  *     `pdf_outdated` with no PDF, and a reissue is requested in the request's transaction, which
  *     commits as the handler returns normally (T-0470, RQ-0256 F6, ADR-0143 amendment 3, DL-1686).
+ *     The request is reissue-only (`purpose: 'reissue_only'`): it never leads to an email, and at
+ *     most one is pending per invoice (T-0470 security review M-2, L-1, DL-1695, DL-1696). The body
+ *     says whether the corrected PDF is being prepared, has stalled (waiting 10 minutes or more, or
+ *     failed: no renderer, or rendering keeps failing) or, for a PDF stored before 0118 that the
+ *     records cannot prove printed no account, needs a person (`pdf_needs_review`). A browser
+ *     navigation (the Salesforce link) gets the same as a small HTML page with a retry link.
  */
 import {
   BadRequestException,
@@ -49,13 +55,25 @@ import {
   previewInvoiceJournal,
   type DocumentOutbox,
 } from '@ledgerforce/ar';
-import { checkInvoiceRendition, INVOICE_PDF_REQUESTED } from '@ledgerforce/documents';
+import {
+  checkInvoiceRendition,
+  invoiceReissueState,
+  requestInvoiceReissue,
+} from '@ledgerforce/documents';
 import { PostingError, type PostingOutbox } from '@ledgerforce/ledger';
 import type { Request, Response } from 'express';
 import { principalOf, tokenPrincipalOf } from '../auth/session-tenant-resolver.ts';
 import { InvoicePdfSignInFilter } from '../auth/sign-in-redirect.filter.ts';
 import { RequirePermission } from '../authz/permission.decorator.ts';
 import { contentDispositionAttachment } from '../security/content-disposition.ts';
+import {
+  PDF_REISSUE_STALLED_AFTER_SECONDS,
+  PDF_UNAVAILABLE_PAGE_CSP,
+  pdfUnavailableBody,
+  pdfUnavailablePage,
+  type PdfUnavailableBody,
+  type PdfUnavailableKind,
+} from './pdf-unavailable.ts';
 import { isSameOriginOrUserNavigation } from '../security/fetch-metadata.ts';
 import { InvalidSodSubject, SoD, type SubjectFrom } from '../sod/sod.decorator.ts';
 import { sodOutlook } from '../sod/sod.service.ts';
@@ -255,7 +273,7 @@ export class ArInvoicesController {
     @Res({ passthrough: true }) res: Response,
     @Param('id') id: string,
     @Query('company_id') companyId: unknown,
-  ): Promise<StreamableFile | { error: string; message: string }> {
+  ): Promise<StreamableFile | PdfUnavailableBody> {
     const company = uuid(companyId, 'company_id');
     const invoiceId = uuid(id, 'id');
     const notFound = () =>
@@ -268,29 +286,33 @@ export class ArInvoicesController {
     if (check.status === 'missing') throw notFound();
     if (check.status === 'outdated') {
       // Not thrown: the request's transaction must commit the reissue request (T-0470, DL-1686).
-      const inv = await trx
-        .selectFrom('app.sales_invoice')
-        .select('party_id')
-        .where('company_id', '=', company)
-        .where('id', '=', invoiceId)
-        .executeTakeFirst();
-      if (this.documents && inv) {
-        await this.documents.publish(trx, {
-          companyId: company,
-          topic: INVOICE_PDF_REQUESTED,
-          aggregateType: 'sales_invoice',
-          aggregateId: invoiceId,
-          payload: { partyId: inv.party_id },
-        });
+      let kind: PdfUnavailableKind =
+        check.reason === 'remittance_unknown' ? 'needs_review' : 'preparing';
+      const target = { companyId: company, invoiceId };
+      const asked = this.documents
+        ? await requestInvoiceReissue(trx, this.documents, target)
+        : null;
+      if (kind === 'preparing') {
+        const state = await invoiceReissueState(trx, target);
+        const stalled =
+          asked === null ||
+          state.failed ||
+          (asked === 'pending' && (state.waitedSeconds ?? 0) >= PDF_REISSUE_STALLED_AFTER_SECONDS);
+        if (stalled) kind = 'stalled';
       }
       res.status(409);
       res.setHeader('Cache-Control', 'no-store');
-      return {
-        error: 'pdf_outdated',
-        message:
-          'This PDF shows bank details that are no longer in use. A corrected PDF is being ' +
-          'prepared; try again in a minute.',
-      };
+      if (req.headers['sec-fetch-dest'] === 'document') {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Security-Policy', PDF_UNAVAILABLE_PAGE_CSP);
+        // A query-only reference: the same route, whatever prefix the API is served under.
+        const page = pdfUnavailablePage(kind, `?company_id=${encodeURIComponent(company)}`);
+        return new StreamableFile(Buffer.from(page, 'utf8'), {
+          type: 'text/html; charset=utf-8',
+        });
+      }
+      return pdfUnavailableBody(kind);
     }
     const pdf = check.rendition;
     res.setHeader('Content-Type', 'application/pdf');

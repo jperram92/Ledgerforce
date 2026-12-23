@@ -135,14 +135,15 @@ describe('SS-PLAT-488 a stored PDF records its printed remittance account and is
     );
     expect((await current(x))?.printed).toEqual({ kind: 'unknown' });
     expect(await check(x)).toMatchObject({ status: 'outdated', reason: 'remittance_unknown' });
-    // The render job renders again rather than reusing it.
-    const source = await x.f.inTenant((trx) =>
-      loadInvoiceRenditionSource(trx, { companyId: x.f.companyId, invoiceId: x.invoiceId, kms }),
-    );
-    expect(source).toMatchObject({
-      kind: 'source',
-      supersedes: { version: 1, reason: 'remittance_unknown' },
-    });
+    // The render job neither reuses it nor reissues it: it has no snapshot of what it printed and
+    // the company has had a remittance account, so a person decides (security review M-1, DL-1697;
+    // before that review this expected a reissue, `supersedes: remittance_unknown`).
+    const err = await x.f
+      .inTenant((trx) =>
+        loadInvoiceRenditionSource(trx, { companyId: x.f.companyId, invoiceId: x.invoiceId, kms }),
+      )
+      .catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'REISSUE_NEEDS_REVIEW', retryable: false });
   }, 60_000);
 
   it('SS-PLAT-488 a replaced account makes the PDF outdated; the job stores version 2 with the new account and keeps the original', async () => {
@@ -242,6 +243,7 @@ describe('SS-PLAT-488 a stored PDF records its printed remittance account and is
             source_event_id: null,
             remittance_printed: 'none',
             remittance_bank_account_id: null,
+            document_snapshot: '{}',
           })
           .execute(),
       ),

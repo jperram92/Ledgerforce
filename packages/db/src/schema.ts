@@ -1383,6 +1383,8 @@ export interface DocumentRenditionTable {
   /** Migration 0118 (T-0470): what the PDF prints; NULL = unknown (stored before 0118). */
   remittance_printed: Generated<'account' | 'none' | null>;
   remittance_bank_account_id: Generated<string | null>;
+  /** Migration 0118 (T-0470 review M-1): what the PDF prints except bank details; NULL before 0118. */
+  document_snapshot: ColumnType<unknown, string | null | undefined, never>;
   created_at: Timestamp;
 }
 
@@ -1404,6 +1406,7 @@ export interface DocumentRenditionReissueTable {
   source_event_id: string | null;
   remittance_printed: 'account' | 'none';
   remittance_bank_account_id: string | null;
+  document_snapshot: ColumnType<unknown, string, never>;
   created_at: Timestamp;
 }
 

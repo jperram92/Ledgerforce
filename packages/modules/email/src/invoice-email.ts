@@ -18,6 +18,12 @@
  *   version (`documents.invoice_pdf.requested`); the stored event of that reissue sends it, once.
  *   Without an outbox it fails retryably (`RenditionOutdatedError`). The check holds the remittance
  *   designation until the email transaction ends (T-0470, RQ-0256 F6, DL-1685).
+ *   A stored event with `purpose: 'reissue_only'` (a reissue asked for by a download or the
+ *   Salesforce link) is ignored: opening a PDF never emails the customer. A stored event without a
+ *   purpose (queued before T-0470) is an invoice email. The email's own request is `invoice_email`.
+ *   A PDF stored before 0118 that the records cannot prove printed no account is not reissued:
+ *   the email fails permanently with REISSUE_NEEDS_REVIEW for a person (T-0470 security review M-1
+ *   and M-2, DL-1694, DL-1695).
  * - sendRemittanceAdvice: one advice to the supplier's Remittance contact listing the bills paid
  *   (called by the payment-batch confirmation, T-0057).
  * Amounts are formatted from decimal strings (no floating point).
@@ -33,7 +39,11 @@ import {
   loadInvoiceDocument,
   INVOICE_RENDER_LIMITS,
   lockRemittanceDesignation,
+  PDF_PURPOSE_INVOICE_EMAIL,
+  PDF_PURPOSE_REISSUE_ONLY,
+  pdfRequestPurposeOf,
   renderCheckedPdf,
+  RenditionError,
   renderInvoiceHtml,
   type InvoiceDocumentOptions,
   type InvoicePaymentLinkProvider,
@@ -259,7 +269,7 @@ export function invoiceEmailHandler(
  * name and dedupe key as the rendering one, so an invoice is emailed once whichever ran.
  */
 export function storedInvoiceEmailHandler(deps: InvoiceEmailDeps): OutboxHandler {
-  return invoiceEmail(
+  const email = invoiceEmail(
     'email.invoice_posted',
     INVOICE_PDF_STORED,
     deps,
@@ -270,6 +280,14 @@ export function storedInvoiceEmailHandler(deps: InvoiceEmailDeps): OutboxHandler
         throw new RenditionMissingError(`invoice ${c.invoiceId}: no stored PDF to attach yet`);
       }
       if (check.status === 'outdated') {
+        if (check.reason === 'remittance_unknown') {
+          throw new RenditionError(
+            'REISSUE_NEEDS_REVIEW',
+            `invoice ${c.invoiceId}: the stored PDF was stored before LedgerForce recorded what it ` +
+              'prints and may show a replaced bank account; it is not sent. Check the invoice and ' +
+              'issue it again by hand (T-0487).',
+          );
+        }
         if (!deps.outbox) {
           throw new RenditionOutdatedError(
             `invoice ${c.invoiceId}: the stored PDF is outdated (${check.reason}); a new one is needed`,
@@ -280,7 +298,7 @@ export function storedInvoiceEmailHandler(deps: InvoiceEmailDeps): OutboxHandler
           topic: INVOICE_PDF_REQUESTED,
           aggregateType: c.aggregateType,
           aggregateId: c.invoiceId,
-          payload: { partyId: c.partyId },
+          payload: { partyId: c.partyId, purpose: PDF_PURPOSE_INVOICE_EMAIL },
         });
         return null;
       }
@@ -288,6 +306,14 @@ export function storedInvoiceEmailHandler(deps: InvoiceEmailDeps): OutboxHandler
     },
     lockRemittanceDesignation,
   );
+  return {
+    ...email,
+    async handle(trx, event, prepared): Promise<void> {
+      // A reissue asked for by a download or the Salesforce link never emails (T-0470 review M-2).
+      if (pdfRequestPurposeOf(event.payload) === PDF_PURPOSE_REISSUE_ONLY) return;
+      await email.handle(trx, event, prepared);
+    },
+  };
 }
 
 export interface RemittanceAdvice {

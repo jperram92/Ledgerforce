@@ -28,6 +28,8 @@ import {
   loadInvoiceRenditionSource,
   pdfRendererFromEnv,
   pdfRendererOptionsFromEnv,
+  PDF_PURPOSE_REISSUE_ONLY,
+  pdfRequestPurposeOf,
   RenditionError,
   renderInvoiceRendition,
   storeInvoiceRendition,
@@ -130,8 +132,9 @@ export function invoicePdfHandler(deps: {
     async handle(trx, event, prepared): Promise<void> {
       const companyId = companyOf(event);
       let renditionId: string;
+      let stored = false;
       if (!isPreparedRendition(prepared)) {
-        ({ renditionId } = await storeInvoiceRendition(trx, {
+        ({ renditionId, stored } = await storeInvoiceRendition(trx, {
           companyId,
           invoiceId: event.aggregateId,
           renderer: deps.renderer,
@@ -148,17 +151,21 @@ export function invoicePdfHandler(deps: {
         }
         // Stores only a checked render, re-checks the invoice and the printed remittance account;
         // a changed account is retryable and the retry renders again (T-0461, DL-1648, DL-1650).
-        ({ renditionId } = await insertInvoiceRendition(trx, rendered, {
+        ({ renditionId, stored } = await insertInvoiceRendition(trx, rendered, {
           sourceEventId: event.id,
         }));
       }
+      // A reissue-only request (download, Salesforce link) announces only a new version, and its
+      // stored event never emails (T-0470 security review M-2 and L-1, DL-1695, DL-1696).
+      const purpose = pdfRequestPurposeOf(event.payload);
+      if (purpose === PDF_PURPOSE_REISSUE_ONLY && !stored) return;
       const partyId = event.payload['partyId'];
       await deps.outbox.publish(trx, {
         companyId,
         topic: INVOICE_PDF_STORED,
         aggregateType: event.aggregateType,
         aggregateId: event.aggregateId,
-        payload: { ...(typeof partyId === 'string' ? { partyId } : {}), renditionId },
+        payload: { ...(typeof partyId === 'string' ? { partyId } : {}), renditionId, purpose },
       });
     },
   };
