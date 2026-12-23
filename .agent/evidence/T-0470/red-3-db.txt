@@ -1,0 +1,71 @@
+# RED run (re-review 2), 2026-12-23T15:47:42Z, head 7d0673cf + new tests only (no implementation)
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42237
+(node:23512) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:23513) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-email-snapshot.db.test.ts (2 tests | 2 failed) 1812ms
+     × SS-PLAT-500 after seller name, ABN and customer name change, subject, text and body show the originals with the new account 381ms
+     × SS-PLAT-501 a legacy PDF of a company that never had a remittance account: number, amount and due date only 194ms
+ ❯ |db| apps/worker/src/invoice-pdf-reissue-only.db.test.ts (8 tests | 1 failed) 3454ms
+     × SS-PLAT-502 a request lost for longer than the age limit without a failure no longer blocks; one with a failure still does 248ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-snapshot.db.test.ts > SS-PLAT-500 the invoice email is built from the snapshot of the PDF it attaches [T-0470] > SS-PLAT-500 after seller name, ABN and customer name change, subject, text and body show the originals with the new account
+AssertionError: subject: expected 'Tax invoice INV-000001 from Renamed H…' to contain 'Harbour Co Pty Ltd'
+
+Expected: "Harbour Co Pty Ltd"
+Received: "Tax invoice INV-000001 from Renamed Holdings Pty Ltd"
+
+ ❯ apps/worker/src/invoice-email-snapshot.db.test.ts:157:27
+    155|       ['pdf', pdf],
+    156|     ] as const) {
+    157|       expect(text, where).toContain('Harbour Co Pty Ltd');
+       |                           ^
+    158|       for (const v of NEW_VALUES) expect(text, `${where} has ${v}`).no…
+    159|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-snapshot.db.test.ts > SS-PLAT-501 the email of a served PDF without a snapshot names no seller, ABN or customer [T-0470] > SS-PLAT-501 a legacy PDF of a company that never had a remittance account: number, amount and due date only
+AssertionError: subject has Renamed Holdings: expected 'Tax invoice INV-000001 from Renamed H…' not to contain 'Renamed Holdings'
+
+Expected: "Renamed Holdings"
+Received: "Tax invoice INV-000001 from Renamed Holdings Pty Ltd"
+
+ ❯ apps/worker/src/invoice-email-snapshot.db.test.ts:205:47
+    203|       expect(text, where).toContain(x.invoiceNo);
+    204|       for (const v of [...NEW_VALUES, 'Harbour Co', '51 824 753 556', …
+    205|         expect(text, `${where} has ${v}`).not.toContain(v);
+       |                                               ^
+    206|       }
+    207|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-reissue-only.db.test.ts > SS-PLAT-502 reissue request guards [T-0470] > SS-PLAT-502 a request lost for longer than the age limit without a failure no longer blocks; one with a failure still does
+AssertionError: expected 'pending' to be 'requested' // Object.is equality
+
+Expected: "requested"
+Received: "pending"
+
+ ❯ apps/worker/src/invoice-pdf-reissue-only.db.test.ts:414:81
+    412|     const target = { companyId: x.f.companyId, invoiceId: x.invoiceId …
+    413|     outbox.events.length = 0;
+    414|     expect(await inApp(x, (trx) => requestInvoiceReissue(trx, outbox, …
+       |                                                                                 ^
+    415|     expect(outbox.events.at(-1)?.payload).toMatchObject({ purpose: 're…
+    416|     // The new request is pending now (it is fresh).
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  3 failed | 7 passed (10)
+   Start at  15:47:43
+   Duration  6.36s (transform 1.85s, setup 0ms, import 3.89s, tests 5.27s, environment 0ms)
+

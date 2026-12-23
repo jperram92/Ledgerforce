@@ -280,3 +280,176 @@ describe('SS-PLAT-496 a reissue requested by opening the PDF never emails the cu
     expect(await version(x)).toBe(1);
   }, 60_000);
 });
+
+/**
+ * T-0470 security re-review L-1 and L-2 (DL-1701): the guards no earlier test caught, and a request
+ * lost without a job or a Sync issue no longer blocks an invoice for good.
+ * SS-PLAT-502 — a held email is sent even when a download's reissue stored the new version first
+ *   (the held email's own request then stores nothing); two concurrent download requests with none
+ *   pending queue one event (the advisory lock); a request older than the age limit with no recorded
+ *   failure no longer counts as pending, one with a failure still does, and the new request is
+ *   reissue-only (no second email).
+ */
+describe('SS-PLAT-502 reissue request guards [T-0470]', () => {
+  it('SS-PLAT-502 a held email is not lost when its own request finds the reissue already stored', async () => {
+    const { x, aud2 } = await scenario();
+    const outbox = recordingOutbox();
+    await run(
+      x,
+      invoicePdfHandler({ renderer, outbox, kms }),
+      await event(x, INVOICE_PDF_REQUESTED, { partyId: x.partyId }),
+    );
+    const firstStored = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
+    await designateRemittanceAccount(x, aud2);
+    // A download asks for a reissue first (reissue-only, not run yet).
+    outbox.events.length = 0;
+    expect(
+      await inApp(x, (trx) =>
+        requestInvoiceReissue(trx, outbox, { companyId: x.f.companyId, invoiceId: x.invoiceId }),
+      ),
+    ).toBe('requested');
+    const download = outbox.events.at(-1);
+    // Then the email is delivered: held, it publishes its own invoice_email request.
+    const sender = new CapturingSender();
+    const email = storedInvoiceEmailHandler({ sender, kms, outbox });
+    outbox.events.length = 0;
+    await run(x, email, firstStored?.id ?? '');
+    const held = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
+    expect(held?.payload).toMatchObject({ purpose: 'invoice_email' });
+    // The download's job stores version 2 (its stored event is reissue-only: no email).
+    outbox.events.length = 0;
+    await run(x, invoicePdfHandler({ renderer, outbox, kms }), download?.id ?? '');
+    expect(await version(x)).toBe(2);
+    for (const e of outbox.events.filter((p) => p.topic === INVOICE_PDF_STORED)) {
+      await run(x, email, e.id);
+    }
+    expect(sender.sent).toEqual([]);
+    // The held email's own request now stores nothing, but must still announce the PDF.
+    outbox.events.length = 0;
+    await run(x, invoicePdfHandler({ renderer, outbox, kms }), held?.id ?? '');
+    expect(await version(x)).toBe(2);
+    const stored = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
+    expect(stored?.payload).toMatchObject({ purpose: 'invoice_email' });
+    await run(x, email, stored?.id ?? '');
+    expect(sender.sent).toHaveLength(1);
+    expect(
+      Buffer.from(sender.sent[0]?.attachments?.[0]?.content ?? []).toString('latin1'),
+    ).toContain('063-000');
+  }, 60_000);
+
+  it('SS-PLAT-502 two concurrent requests with none pending queue one event (advisory lock)', async () => {
+    const { x, aud2 } = await scenario();
+    const outbox = recordingOutbox();
+    await run(
+      x,
+      invoicePdfHandler({ renderer, outbox, kms }),
+      await event(x, INVOICE_PDF_REQUESTED, { partyId: x.partyId }),
+    );
+    await designateRemittanceAccount(x, aud2);
+    outbox.events.length = 0;
+    const target = { companyId: x.f.companyId, invoiceId: x.invoiceId };
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    let firstAsked: () => void = () => {};
+    const asked = new Promise<void>((r) => {
+      firstAsked = r;
+    });
+    const first = inApp(x, async (trx) => {
+      const r = await requestInvoiceReissue(trx, outbox, target);
+      firstAsked();
+      await gate; // keep the first request uncommitted while the second runs
+      return r;
+    });
+    await asked;
+    let secondDone = false;
+    const second = inApp(x, (trx) => requestInvoiceReissue(trx, outbox, target)).then((r) => {
+      secondDone = true;
+      return r;
+    });
+    // Let the second either finish (no lock) or wait on the first's lock.
+    for (let i = 0; i < 100 && !secondDone; i++) {
+      const { rows } = await base.f.admin.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM pg_stat_activity
+          WHERE wait_event_type = 'Lock' AND wait_event = 'advisory'`,
+      );
+      if ((rows[0]?.n ?? 0) > 0) break;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    release();
+    expect([await first, await second].sort()).toEqual(['pending', 'requested']);
+    const { rows } = await base.f.admin.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM app.outbox_event
+        WHERE tenant_id = $1 AND aggregate_id = $2 AND topic = $3 AND payload->>'purpose' = 'reissue_only'`,
+      [x.f.tenantId, x.invoiceId, INVOICE_PDF_REQUESTED],
+    );
+    expect(rows[0]?.n).toBe(1);
+  }, 60_000);
+
+  it('SS-PLAT-502 a request lost for longer than the age limit without a failure no longer blocks; one with a failure still does', async () => {
+    const { x, aud2 } = await scenario();
+    const outbox = recordingOutbox();
+    await run(
+      x,
+      invoicePdfHandler({ renderer, outbox, kms }),
+      await event(x, INVOICE_PDF_REQUESTED, { partyId: x.partyId }),
+    );
+    await designateRemittanceAccount(x, aud2);
+    // A reissue-only request whose job was lost 7 hours ago: no inbox row, no failure.
+    const lost = await base.f.admin.query<{ id: string }>(
+      `INSERT INTO app.outbox_event (tenant_id, company_id, topic, aggregate_type, aggregate_id, payload, created_at)
+       VALUES ($1, $2, $3, 'sales_invoice', $4, $5::jsonb, clock_timestamp() - interval '7 hours')
+       RETURNING id`,
+      [
+        x.f.tenantId,
+        x.f.companyId,
+        INVOICE_PDF_REQUESTED,
+        x.invoiceId,
+        JSON.stringify({ partyId: x.partyId, purpose: 'reissue_only' }),
+      ],
+    );
+    const target = { companyId: x.f.companyId, invoiceId: x.invoiceId };
+    outbox.events.length = 0;
+    expect(await inApp(x, (trx) => requestInvoiceReissue(trx, outbox, target))).toBe('requested');
+    expect(outbox.events.at(-1)?.payload).toMatchObject({ purpose: 'reissue_only' });
+    // The new request is pending now (it is fresh).
+    expect(await inApp(x, (trx) => requestInvoiceReissue(trx, outbox, target))).toBe('pending');
+
+    // Another invoice: an old request with a recorded failure (a Sync issue) still blocks.
+    const y = await scenario();
+    await run(
+      y.x,
+      invoicePdfHandler({ renderer, outbox, kms }),
+      await event(y.x, INVOICE_PDF_REQUESTED, { partyId: y.x.partyId }),
+    );
+    await designateRemittanceAccount(y.x, y.aud2);
+    const failed = await base.f.admin.query<{ id: string }>(
+      `INSERT INTO app.outbox_event (tenant_id, company_id, topic, aggregate_type, aggregate_id, payload, created_at)
+       VALUES ($1, $2, $3, 'sales_invoice', $4, $5::jsonb, clock_timestamp() - interval '7 hours')
+       RETURNING id`,
+      [
+        y.x.f.tenantId,
+        y.x.f.companyId,
+        INVOICE_PDF_REQUESTED,
+        y.x.invoiceId,
+        JSON.stringify({ partyId: y.x.partyId, purpose: 'reissue_only' }),
+      ],
+    );
+    await base.f.admin.query(
+      `INSERT INTO app.outbox_delivery_failure
+         (tenant_id, event_id, handler, attempt, error_name, retryable, error_message)
+       VALUES ($1, $2, 'documents.invoice_pdf', 1, 'Error', false, 'renderer unavailable')`,
+      [y.x.f.tenantId, failed.rows[0]?.id],
+    );
+    expect(
+      await inApp(y.x, (trx) =>
+        requestInvoiceReissue(trx, outbox, {
+          companyId: y.x.f.companyId,
+          invoiceId: y.x.invoiceId,
+        }),
+      ),
+    ).toBe('pending');
+    expect(lost.rows[0]?.id).toBeDefined();
+  }, 60_000);
+});
