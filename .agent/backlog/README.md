@@ -469,3 +469,5 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0472](T-0472.md) | API: errors from plain Express middleware (outside Nest's filters) are logged without raw text or stack | MVP | todo | T-0463 | UC-03, UC-08 | 0 |
 | [T-0475](T-0475.md) | Lodged BAS snapshot: store the labels in lodged form (whole dollars, no negatives); G labels on error corrections; cash-basis notice | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0476](T-0476.md) | BAS preparation: batch the per-contract GST drift query loop | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
+| [T-0481](T-0481.md) | BAS screen: open on the last full BAS period of the frequency in force, not always last month | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
+| [T-0482](T-0482.md) | BAS recording fence: fence changes to account_system_role (GST account roles) | MVP | todo | T-0457 | UC-04, UC-11 | 0 |

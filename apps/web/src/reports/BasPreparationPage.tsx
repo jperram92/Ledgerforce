@@ -66,6 +66,9 @@ const BASIS_WORDS: Record<BasPreparation['basis'], string> = {
 
 const NOTES_ID = 'notes-not-held';
 
+/** "1 decrease" or "3 decreases". */
+const countWords = (n: number) => `${String(n)} decrease${n === 1 ? '' : 's'}`;
+
 function Warning({ w }: { w: BasLodgementWarning }) {
   const id = useId();
   return (
@@ -541,6 +544,12 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
               ))}
               {bas.lodgement_warnings.length > 0 ? (
                 bas.lodgement_warnings.map((w) => <Warning key={w.code} w={w} />)
+              ) : (bas.claimed_before_note_held ?? []).length > 0 ? (
+                <p className="admin-note">
+                  The confirmed lodgement record says this BAS claimed{' '}
+                  {countWords((bas.claimed_before_note_held ?? []).length)} with GST over $75 before
+                  its adjustment note was held: see the warnings above.
+                </p>
               ) : (
                 <p className="admin-note">
                   Every decrease with GST over $75 in this period has its adjustment note held.

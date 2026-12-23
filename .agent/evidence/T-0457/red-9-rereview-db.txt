@@ -1,0 +1,191 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:39507
+ ❯ |db| packages/modules/ar/src/bas-lodged-rereview.db.test.ts (8 tests | 8 failed) 3604ms
+     × F5: quarterly setting, July recorded, August not: September warns naming August; two decreases read "they" (r4) 335ms
+     × F7: a quarter with only October recorded: the January–March BAS names November to December 322ms
+     × F3: quarterly then monthly from 1 November: November names October, never itself 271ms
+     × F6: monthly, annual from 1 August, monthly from 1 October: October names August to September 276ms
+     × September recorded before August: both pages ask the preparer to check August as lodged 461ms
+     × r1: a confirmed BAS that left out a decrease whose note was held is a credit error, not a missing note 258ms
+     × r2: a confirmed BAS that claimed a decrease before its note was held reports it 274ms
+     × r3: a legacy BAS assumed to have claimed its own decrease warns on the next BAS until confirmed 225ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-lodged-rereview.db.test.ts > SS-PLAT-476: carried past uncovered days warns whatever the frequency setting (R1) [T-0457] > F5: quarterly setting, July recorded, August not: September warns naming August; two decreases read "they" (r4)
+AssertionError: expected [] to deeply equal [ …(2) ]
+
+- Expected
++ Received
+
+- [
+-   "3bad9137-75c6-4343-ae23-6003c5c1dffb",
+-   "fb2b6318-72cd-4720-a7e5-6529a5016b32",
+- ]
++ []
+
+ ❯ packages/modules/ar/src/bas-lodged-rereview.db.test.ts:189:27
+    187|     const [w, ...more] = find(sep.lodgedBasWarnings, 'CARRIED_PAST_UNR…
+    188|     expect(more).toEqual([]);
+    189|     expect(ids(w).sort()).toEqual([d1, d2].sort());
+       |                           ^
+    190|     expect(w?.periods).toEqual([p(AUG)]);
+    191|     expect(w?.message).toMatch(/they may already have been claimed/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-lodged-rereview.db.test.ts > SS-PLAT-476: carried past uncovered days warns whatever the frequency setting (R1) [T-0457] > F7: a quarter with only October recorded: the January–March BAS names November to December
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "21754776-bc7b-4341-b737-2e4da1064d1f",
+- ]
++ []
+
+ ❯ packages/modules/ar/src/bas-lodged-rereview.db.test.ts:205:20
+    203|     expect(q1.carriedIn.map((m) => m.sourceId)).toEqual([d]);
+    204|     const [w] = find(q1.lodgedBasWarnings, 'CARRIED_PAST_UNRECORDED_PE…
+    205|     expect(ids(w)).toEqual([d]);
+       |                    ^
+    206|     expect(w?.periods).toEqual([{ from: '2026-11-01', to: '2026-12-31'…
+    207|   }, 300_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-lodged-rereview.db.test.ts > SS-PLAT-476: carried past uncovered days warns whatever the frequency setting (R1) [T-0457] > F3: quarterly then monthly from 1 November: November names October, never itself
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "470d74af-a549-401c-b86b-310610d751b7",
+- ]
++ []
+
+ ❯ packages/modules/ar/src/bas-lodged-rereview.db.test.ts:220:20
+    218|     const nov = await prepare(x, NOV);
+    219|     const [w] = find(nov.lodgedBasWarnings, 'CARRIED_PAST_UNRECORDED_P…
+    220|     expect(ids(w)).toEqual([d]);
+       |                    ^
+    221|     expect(w?.periods).toEqual([p(OCT)]);
+    222|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-lodged-rereview.db.test.ts > SS-PLAT-476: carried past uncovered days warns whatever the frequency setting (R1) [T-0457] > F6: monthly, annual from 1 August, monthly from 1 October: October names August to September
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "32e1c8c3-bb66-4ce9-ad0a-a0800120c916",
+- ]
++ []
+
+ ❯ packages/modules/ar/src/bas-lodged-rereview.db.test.ts:243:20
+    241|     const oct = await prepare(x, OCT);
+    242|     const [w] = find(oct.lodgedBasWarnings, 'CARRIED_PAST_UNRECORDED_P…
+    243|     expect(ids(w)).toEqual([d]);
+       |                    ^
+    244|     expect(w?.periods).toEqual([{ from: '2026-08-01', to: '2026-09-30'…
+    245|   }, 300_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-lodged-rereview.db.test.ts > SS-PLAT-477: a double claim recorded in the wrong order is never called corrected (R2) [T-0457] > September recorded before August: both pages ask the preparer to check August as lodged
+AssertionError: expected '1 decrease with GST over $75.00 (RR-1…' not to match /Nothing to correct/
+
+- Expected:
+/Nothing to correct/
+
++ Received:
+"1 decrease with GST over $75.00 (RR-1 (2026-07-20, GST $75.01)) was claimed in this BAS. The law attributes it to the BAS for 2026-08-01..2026-08-31, the first lodged while the adjustment note was held, which did not claim it (a credit error). This BAS corrects a credit error of the BAS for 2026-08-01..2026-08-31. Nothing to correct: no further action except records: keep the adjustment note and both BASs’ working papers (ATO correcting GST errors: a credit error can be corrected in a later BAS within the 4-year period of review, once only)."
+
+ ❯ packages/modules/ar/src/bas-lodged-rereview.db.test.ts:264:30
+    262|       const [w] = find(page.lodgedBasWarnings, 'LODGED_ATTRIBUTION_DIF…
+    263|       expect(ids(w)).toEqual([d]);
+    264|       expect(w?.message).not.toMatch(/Nothing to correct/);
+       |                              ^
+    265|       expect(w?.message).not.toMatch(/did not claim/);
+    266|       expect(w?.message).not.toMatch(/corrects/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-lodged-rereview.db.test.ts > SS-PLAT-478: confirmed and legacy lodgements say only what the records support (r1–r3) [T-0457] > r1: a confirmed BAS that left out a decrease whose note was held is a credit error, not a missing note
+AssertionError: expected [ { …(10) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "contractId": "78c46511-ed65-4d90-96d3-eaa2794b4e60",
++     "decreaseNet": "750.1000",
++     "decreaseTax": "75.0100",
++     "documentDate": "2026-08-20",
++     "entryDate": "2026-08-20",
++     "entryId": "01a2a0c0-8a83-719b-aa50-eaf1a384eb95",
++     "partyId": "01a2a0c0-8a38-7d47-abba-badc31e3710f",
++     "reference": "RR-1",
++     "sourceId": "b2d19f1d-ffa4-496a-8577-b0439fcc3576",
++     "sourceType": "single_supply_variation",
++   },
++ ]
+
+ ❯ packages/modules/ar/src/bas-lodged-rereview.db.test.ts:284:41
+    282|     const page = await prepare(x, AUG);
+    283|     expect(page.reportedRaw['1A']).toBe('0.0000');
+    284|     expect(page.missingAdjustmentNotes).toEqual([]);
+       |                                         ^
+    285|     expect(page.lodgementWarnings).toEqual([]);
+    286|     const [w] = find(page.lodgedBasWarnings, 'LODGED_ATTRIBUTION_DIFFE…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-lodged-rereview.db.test.ts > SS-PLAT-478: confirmed and legacy lodgements say only what the records support (r1–r3) [T-0457] > r2: a confirmed BAS that claimed a decrease before its note was held reports it
+TypeError: Cannot read properties of undefined (reading 'map')
+ ❯ packages/modules/ar/src/bas-lodged-rereview.db.test.ts:302:39
+    300|     const page = await prepare(x, AUG);
+    301|     expect(page.missingAdjustmentNotes).toEqual([]);
+    302|     expect(page.claimedBeforeNoteHeld.map((m) => m.sourceId)).toEqual(…
+       |                                       ^
+    303|   }, 300_000);
+    304|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-lodged-rereview.db.test.ts > SS-PLAT-478: confirmed and legacy lodgements say only what the records support (r1–r3) [T-0457] > r3: a legacy BAS assumed to have claimed its own decrease warns on the next BAS until confirmed
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "d8beaf86-eaa9-4577-9a4b-2f329b2713c2",
+- ]
++ []
+
+ ❯ packages/modules/ar/src/bas-lodged-rereview.db.test.ts:314:20
+    312|     expect(aug.carriedIn).toEqual([]);
+    313|     const [w] = find(aug.lodgedBasWarnings, 'CARRY_ASSUMED_BY_UNCONFIR…
+    314|     expect(ids(w)).toEqual([d]);
+       |                    ^
+    315|     expect({ from: w?.from, to: w?.to }).toEqual(p(JUL));
+    316|     expect(w?.message).not.toMatch(/left out of an earlier BAS/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  8 failed (8)
+   Start at  02:34:57
+   Duration  5.45s (transform 564ms, setup 0ms, import 828ms, tests 3.60s, environment 0ms)
+

@@ -25,6 +25,7 @@ import type { Database } from '@ledgerforce/db';
 import { DomainError } from '@ledgerforce/shared';
 import { Money } from '@ledgerforce/shared/money';
 import { sql, type Transaction } from 'kysely';
+import { holdBasRecordingFence } from './bas-recording-fence.ts';
 import { SUBLEDGER_ROLES, type SubledgerRole } from './posting-engine.ts';
 
 type Trx = Transaction<Database>;
@@ -274,6 +275,9 @@ async function allocationBy(
 }
 
 async function lockKey(trx: Trx, companyId: string, key: string): Promise<void> {
+  // Cash-basis BAS labels read allocations: hold the BAS recording fence (SHARE) first, before
+  // any idempotency or open-item lock, the order posting flows use (T-0457 L-B, DL-1674).
+  await holdBasRecordingFence(trx, companyId);
   await sql`SELECT pg_advisory_xact_lock(hashtextextended(
       'lf.allocation_idem:' || current_setting('app.tenant_id', true) || ':' || ${companyId}::text
         || ':' || ${key}::text, 0))`.execute(trx);

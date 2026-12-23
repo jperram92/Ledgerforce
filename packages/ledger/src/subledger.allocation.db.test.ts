@@ -13,6 +13,11 @@
  *   allocation; fx_difference is recorded as data and no FX journal is posted (golden posting
  *   Draft, DL-0187).
  *
+ * SS-PLAT-479 (T-0457 security re-review L-B, DL-1674) — an allocation holds the BAS recording
+ *   fence in SHARE mode (cash-basis labels read allocations): it waits while a lodged BAS is being
+ *   recorded, and it takes the fence before any open-item lock, the order posting flows use
+ *   (post, then allocate), so no lock-order deadlock can form with a queued recorder.
+ *
  * Commands are raw journals written by the test (no event posting rule: every golden posting is
  * still Draft). Source types such as ar_invoice only label the subledger.
  */
@@ -20,6 +25,7 @@ import { createDb, withTenant, type Database } from '@ledgerforce/db';
 import { randomUUID } from 'node:crypto';
 import { sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { closeBasRecordingFence } from './bas-recording-fence.ts';
 import { PostingError, type PostingCommand, type PostingLineInput } from './posting-command.ts';
 import { post, preview } from './posting-engine.ts';
 import {
@@ -826,3 +832,42 @@ async function waitFor(cond: () => Promise<boolean>, ms = 10_000): Promise<void>
   }
   throw new Error('waitFor: condition not met');
 }
+
+describe('SS-PLAT-479: allocations wait for a BAS being recorded and take the fence first [T-0457]', () => {
+  it('an allocation waits for the recorder, holding no open-item lock while it waits', async () => {
+    const inv = await postItem(invoice('40.0000', P('bolt')));
+    const rct = await postItem(receipt('40.0000', P('bolt')));
+    let release = () => {};
+    let closed = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const fenced = new Promise<void>((r) => (closed = r));
+    const recorder = inT(async (trx) => {
+      await closeBasRecordingFence(trx, f.companyId);
+      closed();
+      await gate;
+    });
+    await fenced;
+    let done = false;
+    const allocation = inT((trx) => allocate(trx, alloc(rct.id, inv.id, '40.0000'))).then((r) => {
+      done = true;
+      return r;
+    });
+    await new Promise((r) => setTimeout(r, 1000));
+    const waiting = (
+      await f.admin.query<{ granted: boolean; n: number }>(
+        `SELECT granted, count(*)::int AS n FROM pg_locks
+          WHERE locktype = 'advisory'
+            AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+          GROUP BY granted`,
+      )
+    ).rows;
+    expect(done).toBe(false);
+    // One waiter (the allocation, on the fence); granted: only the recorder's fence.
+    expect(waiting.find((w) => !w.granted)?.n).toBe(1);
+    expect(waiting.find((w) => w.granted)?.n).toBe(1);
+    release();
+    await recorder;
+    const r = await allocation;
+    expect(r.replayed).toBe(false);
+  }, 60_000);
+});

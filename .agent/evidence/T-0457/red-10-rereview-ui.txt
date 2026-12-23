@@ -1,0 +1,87 @@
+
+Running 4 tests using 2 workers
+
+  ✓  2 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:424:3 › SS-PLAT-476 a BAS range that does not line up with the quarterly setting names and links the exact uncovered days @ 390 [T-0457] (3.8s)
+  ✓  1 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:424:3 › SS-PLAT-476 a BAS range that does not line up with the quarterly setting names and links the exact uncovered days @ 1440 [T-0457] (4.0s)
+  ✘  3 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:442:3 › SS-PLAT-477 SS-PLAT-478 a confirmed October asks to check it as lodged and never says every note was held @ 390 [T-0457] (6.6s)
+  ✘  4 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:442:3 › SS-PLAT-477 SS-PLAT-478 a confirmed October asks to check it as lodged and never says every note was held @ 1440 [T-0457] (6.6s)
+
+
+  1) [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:442:3 › SS-PLAT-477 SS-PLAT-478 a confirmed October asks to check it as lodged and never says every note was held @ 1440 [T-0457] 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByText('Every decrease with GST over $75 in this period has its adjustment note held')
+    Expected: 0
+    Received: 1
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByText('Every decrease with GST over $75 in this period has its adjustment note held') with timeout 5000ms
+      - waiting for getByText('Every decrease with GST over $75 in this period has its adjustment note held')
+        14 × locator resolved to 1 element
+           - unexpected value "1"
+
+
+      452 |     await expect(
+      453 |       page.getByText('Every decrease with GST over $75 in this period has its adjustment note held'),
+    > 454 |     ).toHaveCount(0);
+          |       ^
+      455 |     await expect(
+      456 |       page.getByText(
+      457 |         'The confirmed lodgement record says this BAS claimed 1 decrease with GST over $75 before its adjustment note was held',
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-lodged-review.spec.ts:454:7
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-b4523--note-was-held-1440-T-0457--chromium/error-context.md
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-b4523--note-was-held-1440-T-0457--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-lodged-review-SS-P-b4523--note-was-held-1440-T-0457--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-lodged-review-SS-P-b4523--note-was-held-1440-T-0457--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:442:3 › SS-PLAT-477 SS-PLAT-478 a confirmed October asks to check it as lodged and never says every note was held @ 390 [T-0457] 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByText('Every decrease with GST over $75 in this period has its adjustment note held')
+    Expected: 0
+    Received: 1
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByText('Every decrease with GST over $75 in this period has its adjustment note held') with timeout 5000ms
+      - waiting for getByText('Every decrease with GST over $75 in this period has its adjustment note held')
+        14 × locator resolved to 1 element
+           - unexpected value "1"
+
+
+      452 |     await expect(
+      453 |       page.getByText('Every decrease with GST over $75 in this period has its adjustment note held'),
+    > 454 |     ).toHaveCount(0);
+          |       ^
+      455 |     await expect(
+      456 |       page.getByText(
+      457 |         'The confirmed lodgement record says this BAS claimed 1 decrease with GST over $75 before its adjustment note was held',
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-lodged-review.spec.ts:454:7
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-f5583-y-note-was-held-390-T-0457--chromium/error-context.md
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-f5583-y-note-was-held-390-T-0457--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-lodged-review-SS-P-f5583-y-note-was-held-390-T-0457--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-lodged-review-SS-P-f5583-y-note-was-held-390-T-0457--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:442:3 › SS-PLAT-477 SS-PLAT-478 a confirmed October asks to check it as lodged and never says every note was held @ 1440 [T-0457] 
+    [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:442:3 › SS-PLAT-477 SS-PLAT-478 a confirmed October asks to check it as lodged and never says every note was held @ 390 [T-0457] 
+  2 passed (12.3s)

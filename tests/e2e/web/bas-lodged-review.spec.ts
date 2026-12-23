@@ -1,6 +1,10 @@
 /**
- * SS-PLAT-468..471 — the BAS preparation screen after the T-0457 reviews (accounting review 1:
- * C1, C2, M3, M5, m3; ADR-0140 amendment A5, DL-1663..DL-1665): the warnings about periods without
+ * SS-PLAT-468..471, 476..478 — the BAS preparation screen after the T-0457 reviews (accounting
+ * review 1: C1, C2, M3, M5, m3; ADR-0140 amendment A5, DL-1663..DL-1665; accounting re-review 2:
+ * R1, R2, r2, ADR-0140 A6, DL-1672): uncovered days that do not line up with the frequency setting
+ * are named and linked as exact ranges; a double claim recorded in the wrong order asks the
+ * preparer to check the BAS as lodged; a confirmed BAS that claimed a decrease before its note was
+ * held never says every note was held. The warnings about periods without
  * a lodgement record name and link those periods; the lodgement form says the preparation is stored
  * permanently; a lodged BAS says its stored figures are LedgerForce's preparation when the record
  * was made, and flags a record made after the lodgement day; two warnings of the same kind about
@@ -150,7 +154,7 @@ const SEPTEMBER = {
     {
       code: 'CARRIED_PAST_UNRECORDED_PERIOD',
       message:
-        '1 decrease with GST over $75.00 carried into this BAS (BAS-7 (2026-07-20, GST $75.01)) was left out of an earlier BAS, and the period 2026-08-01..2026-08-31 in between has no lodgement record. If a BAS for it was lodged, it may already have been claimed there: record that lodgement before you lodge this BAS. Claiming it twice underpays GST (a debit error).',
+        '1 decrease with GST over $75.00 carried into this BAS (BAS-7 (2026-07-20, GST $75.01)) was left out of an earlier BAS, and no lodgement record covers the days 2026-08-01..2026-08-31 in between. If a BAS covering any of those days was lodged, it may already have been claimed there: record that lodgement before you lodge this BAS. Claiming it twice underpays GST (a debit error).',
       from: null,
       to: null,
       decreases: [{ ...DECREASE, entry_date: '2026-07-20', document_date: '2026-07-20' }],
@@ -189,7 +193,7 @@ const AUGUST = {
     {
       code: 'LODGED_ATTRIBUTION_DIFFERS',
       message:
-        '1 decrease with GST over $75.00 (BAS-7 (2026-08-20, GST $75.01)) was left out of this BAS; the law attributes it to the BAS for 2026-10-01..2026-10-31, which did not claim it (a credit error); the later BAS for 2026-11-01..2026-11-30 claimed it and corrects it. Nothing to correct: no further action except records.',
+        '1 decrease with GST over $75.00 (BAS-7 (2026-08-20, GST $75.01)) was left out of this BAS; the law attributes it to the BAS for 2026-10-01..2026-10-31, which by its lodgement record did not claim it (a credit error); the later BAS for 2026-11-01..2026-11-30 claimed it and corrects it. Nothing to correct: no further action except records.',
       from: '2026-10-01',
       to: '2026-10-31',
       decreases: [DECREASE],
@@ -199,11 +203,98 @@ const AUGUST = {
     {
       code: 'LODGED_ATTRIBUTION_DIFFERS',
       message:
-        '1 decrease with GST over $75.00 (BAS-8 (2026-08-20, GST $75.01)) was left out of this BAS; the law attributes it to the BAS for 2026-10-01..2026-10-31, and no lodged BAS claimed it.',
+        '1 decrease with GST over $75.00 (BAS-8 (2026-08-20, GST $75.01)) was left out of this BAS; the law attributes it to the BAS for 2026-10-01..2026-10-31, and no lodgement record shows a claim of it.',
       from: '2026-10-01',
       to: '2026-10-31',
       decreases: [DECREASE_2],
       periods: [],
+      ...TOTALS,
+    },
+  ],
+};
+
+const OCT_LODGEMENT = lodgement(0x4584, '2026-10-01', '2026-10-31', '2026-11-21');
+const DECREASE_3 = {
+  ...DECREASE,
+  source_id: id(0x4208),
+  entry_id: id(0x4209),
+  reference: 'BAS-9',
+  document_date: '2026-10-12',
+  entry_date: '2026-10-12',
+};
+
+/**
+ * October, confirmed by the preparer: it claimed BAS-9 before the note was held (r2), and a July
+ * decrease it was recorded after November claimed (R2). November–December had a quarterly setting
+ * and the BAS is prepared for 15 Dec–31 Dec in the R1 fixture below.
+ */
+const OCTOBER = {
+  ...base('2026-10-01', '2026-10-31'),
+  held_on: '2026-11-21',
+  lodgement: OCT_LODGEMENT,
+  snapshot: {
+    snapshot_id: id(0x4594),
+    lodgement_id: OCT_LODGEMENT.lodgement_id,
+    origin: 'preparer_confirmed',
+    labels: null,
+    decreases: [
+      {
+        source_type: DECREASE_3.source_type,
+        source_id: DECREASE_3.source_id,
+        treatment: 'claimed_in_period',
+      },
+    ],
+    recorded_by: ME.accountant.user_id,
+    recorded_at: '2026-12-21T03:00:00.000000Z',
+    recorded_on: '2026-12-21',
+  },
+  claimed_before_note_held: [DECREASE_3],
+  lodged_bas_warnings: [
+    {
+      code: 'LODGED_ATTRIBUTION_DIFFERS',
+      message:
+        '1 decrease with GST over $75.00 (BAS-9 (2026-10-12, GST $75.01)) was claimed in this BAS before the adjustment note was held (GST Act s 29-20(3)): no BAS lodged so far held the note. Under the ATO’s correcting GST errors rules, a decrease claimed in a BAS it did not belong to is a debit error.',
+      from: '2026-10-01',
+      to: '2026-10-31',
+      decreases: [DECREASE_3],
+      periods: [],
+      ...TOTALS,
+    },
+    {
+      code: 'LODGED_ATTRIBUTION_DIFFERS',
+      message:
+        '1 decrease with GST over $75.00 (BAS-7 (2026-07-20, GST $75.01)) was attributable to this BAS (the first lodged while the adjustment note was held), and the later BAS for 2026-11-01..2026-11-30 claimed it. LedgerForce has no record of a claim of it in this BAS, but cannot rely on that: this BAS was recorded as lodged after the BAS for 2026-11-01..2026-11-30 claimed it. Check this BAS as lodged: a decrease claimed in two BASs underpays GST (a debit error).',
+      from: '2026-11-01',
+      to: '2026-11-30',
+      decreases: [{ ...DECREASE, entry_date: '2026-07-20', document_date: '2026-07-20' }],
+      periods: [],
+      ...TOTALS,
+    },
+  ],
+};
+
+/** 15–31 December under a quarterly setting: the carried decrease names 1 Nov–14 Dec (R1). */
+const LATE_DECEMBER = {
+  ...base('2026-12-15', '2026-12-31'),
+  bas_frequency: 'quarterly',
+  carried_in: [
+    {
+      ...DECREASE,
+      source_from: '2026-10-01',
+      source_to: '2026-10-31',
+      source_lodged_on: '2026-11-21',
+    },
+  ],
+  carried_in_total: TOTALS,
+  lodged_bas_warnings: [
+    {
+      code: 'CARRIED_PAST_UNRECORDED_PERIOD',
+      message:
+        '1 decrease with GST over $75.00 carried into this BAS (BAS-7 (2026-08-20, GST $75.01)) was left out of an earlier BAS, and no lodgement record covers the days 2026-11-01..2026-12-14 in between. If a BAS covering any of those days was lodged, it may already have been claimed there: record that lodgement before you lodge this BAS. Claiming it twice underpays GST (a debit error).',
+      from: null,
+      to: null,
+      decreases: [DECREASE],
+      periods: [{ from: '2026-11-01', to: '2026-12-14' }],
       ...TOTALS,
     },
   ],
@@ -238,6 +329,8 @@ async function fakeApi(page: Page, who: keyof typeof ME): Promise<{ errors: stri
       if (path === '/tax/bas/single-supply') {
         if (!perms.includes('tax.read')) return send(route, 403, { error: 'forbidden' });
         if (url.searchParams.get('from') === '2026-08-01') return send(route, 200, AUGUST);
+        if (url.searchParams.get('from') === '2026-10-01') return send(route, 200, OCTOBER);
+        if (url.searchParams.get('from') === '2026-12-15') return send(route, 200, LATE_DECEMBER);
         return send(route, 200, SEPTEMBER);
       }
       if (path === '/gl/detail') return send(route, 200, { accounts: [] });
@@ -280,6 +373,8 @@ async function assertPage(page: Page, width: number) {
 
 const URL_SEP = '/reports/bas?from=2026-09-01&to=2026-09-30';
 const URL_AUG = '/reports/bas?from=2026-08-01&to=2026-08-31';
+const URL_OCT = '/reports/bas?from=2026-10-01&to=2026-10-31';
+const URL_LATE_DEC = '/reports/bas?from=2026-12-15&to=2026-12-31';
 
 for (const width of [1440, 390]) {
   test(`SS-PLAT-468 SS-PLAT-469 September names and links August, the period without a lodgement record @ ${String(width)} [T-0457]`, async ({
@@ -329,6 +424,51 @@ for (const width of [1440, 390]) {
     await expect(ws.nth(1)).toContainText('BAS-8');
     await assertPage(page, width);
     await evidence('SS-PLAT-471', `bas-lodged-stored-preparation-${String(width)}`);
+    expect(f.errors).toEqual([]);
+  });
+
+  test(`SS-PLAT-476 a BAS range that does not line up with the quarterly setting names and links the exact uncovered days @ ${String(width)} [T-0457]`, async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, 'accountant');
+    await open(page, URL_LATE_DEC, width);
+    const carried = page.getByRole('region', {
+      name: 'Carried past a period without a lodgement record',
+    });
+    await expect(carried).toContainText(
+      'no lodgement record covers the days 2026-11-01..2026-12-14',
+    );
+    await expect(
+      carried.getByRole('link', { name: 'BAS for 1 Nov 2026 to 14 Dec 2026' }),
+    ).toHaveAttribute('href', '/reports/bas?from=2026-11-01&to=2026-12-14');
+    await assertPage(page, width);
+    await evidence('SS-PLAT-476', `bas-uncovered-days-${String(width)}`);
+    expect(f.errors).toEqual([]);
+  });
+
+  test(`SS-PLAT-477 SS-PLAT-478 a confirmed October asks to check it as lodged and never says every note was held @ ${String(width)} [T-0457]`, async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, 'accountant');
+    await open(page, URL_OCT, width);
+    const ws = page.getByRole('region', { name: 'Lodged BAS: attribution differs' });
+    await expect(ws).toHaveCount(2);
+    await expect(ws.nth(1)).toContainText('Check this BAS as lodged');
+    await expect(ws.nth(1)).not.toContainText('Nothing to correct');
+    await expect(
+      page.getByText(
+        'Every decrease with GST over $75 in this period has its adjustment note held',
+      ),
+    ).toHaveCount(0);
+    await expect(
+      page.getByText(
+        'The confirmed lodgement record says this BAS claimed 1 decrease with GST over $75 before its adjustment note was held',
+      ),
+    ).toBeVisible();
+    await assertPage(page, width);
+    await evidence('SS-PLAT-477', `bas-check-as-lodged-${String(width)}`);
     expect(f.errors).toEqual([]);
   });
 }

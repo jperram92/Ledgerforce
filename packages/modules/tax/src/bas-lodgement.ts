@@ -131,6 +131,15 @@ export async function recordBasLodgement(trx: Trx, c: RecordBasLodgement): Promi
       `the lodgement day ${c.lodgedOn} is later than today ${today} (company time zone)`,
     );
   }
+  // A replay (the same period and lodgement day already recorded) writes nothing, so it returns
+  // before the exclusive lock and never holds the company's postings (T-0457 security re-review
+  // L-A, DL-1674). The check is repeated under the lock below for requests that race.
+  const stored = (
+    await sql<Row>`${SELECT}
+       WHERE company_id = ${companyId}::uuid
+         AND period_from = ${c.from}::date AND period_to = ${c.to}::date`.execute(trx)
+  ).rows[0];
+  if (stored?.lodged_on === c.lodgedOn) return view(stored, true);
   // Also the BAS recording fence (packages/ledger bas-recording-fence.ts, DL-1667): postings and
   // adjustment notes of the company hold this key in SHARE mode, so none commits until this
   // transaction does, and a snapshot taken after this point sees one ledger.
