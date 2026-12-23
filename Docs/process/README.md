@@ -10,6 +10,7 @@ contradict them.
 | [`tdd.md`](tdd.md) | Test-first protocol, the test pyramid, where tests live and how they are named, accounting tests, what an appropriate expected result is per module type |
 | [`definition-of-done.md`](definition-of-done.md) | Every gate (design §10.8 + directives) mapped to its `verify.sh` command and required evidence |
 | [`human-gates.md`](human-gates.md) | Exactly when and how to consult the product owner, and what agents must solve themselves |
+| [`release-conditions.md`](release-conditions.md) | Cards, checks and owner actions that must be finished before a release |
 
 ## Related
 
