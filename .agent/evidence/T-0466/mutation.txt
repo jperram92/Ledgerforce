@@ -18,3 +18,19 @@
      × SS-PLAT-514 match then failure, concurrently: the failure waits for the match’s payout lock, then posts and is flagged 663ms
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
       Tests  2 failed | 5 passed (7)
+
+# Worker end-to-end (SS-PLAT-515). Command: LF_TEST_DB_MODE=local npx vitest run --project db apps/worker/src/stripe-payout-late-match.db.test.ts
+
+## W1: never raise
+100:      if (!first || first) return;
+     × SS-PLAT-515 D (line after the failure) raises one open issue however often Stripe redelivers; E (line on the failure date) none 358ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]
+      Tests  1 failed (1)
+
+## W2: a line ON the failure date flagged too
+97:           AND l.posted_on >= x.failed_on
+     × SS-PLAT-515 D (line after the failure) raises one open issue however often Stripe redelivers; E (line on the failure date) none 430ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]
+      Tests  1 failed (1)
