@@ -22,7 +22,7 @@
  * Nothing posts: the note documents a decrease the posting engine already recorded.
  */
 import type { Database } from '@ledgerforce/db';
-import { nextNumber } from '@ledgerforce/ledger';
+import { holdBasRecordingFence, nextNumber } from '@ledgerforce/ledger';
 import { DomainError } from '@ledgerforce/shared';
 import { Money } from '@ledgerforce/shared/money';
 import { Decimal } from 'decimal.js';
@@ -207,6 +207,9 @@ export async function issueAdjustmentNote(
   await sql`SELECT pg_advisory_xact_lock(hashtextextended(${'lf.single-supply:' + contractId}, 0))`.execute(
     trx,
   );
+  // A note decides "held" in a BAS preparation: none commits while a lodged BAS is being
+  // recorded (T-0457 security M1, DL-1667).
+  await holdBasRecordingFence(trx, companyId);
   const existing = await trx
     .selectFrom('app.adjustment_note')
     .select('id')

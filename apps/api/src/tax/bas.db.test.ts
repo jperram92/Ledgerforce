@@ -422,3 +422,111 @@ describe('SS-PLAT-447: the routes return the lodged snapshot and warnings, and r
     expect(audit.rows.map((a) => a.entity_id)).toEqual([snap['snapshot_id']]);
   });
 });
+
+describe('SS-PLAT-474: the review warnings reach the API; a confirmation is idempotent [T-0457]', () => {
+  it('December names November: the carried October decrease and a November decrease with no lodgement record', async () => {
+    const nov = await f.inTenant(async (trx) => {
+      const party = (
+        await sql<{ party_id: string }>`
+          SELECT party_id::text FROM app.single_supply_contract WHERE reference = 'BAS-1'`.execute(
+          trx,
+        )
+      ).rows[0]?.party_id;
+      const c = await createSingleSupplyContract(trx, {
+        companyId: f.companyId,
+        partyId: party ?? '',
+        reference: 'BAS-2',
+        contractDate: '2026-10-01',
+        knownNet: '10000.00',
+        confirmedBy: owner,
+        idempotencyKey: 'bas-api-contract-2',
+      });
+      await recordSingleSupplyReceipt(trx, {
+        companyId: f.companyId,
+        contractId: c.contractId,
+        receiptDate: '2026-10-01',
+        gross: '3300.00',
+        depositTo: { accountId: f.acct['1010'] ?? '' },
+        idempotencyKey: 'bas-api-receipt-2',
+      });
+      return (
+        await recordSingleSupplyVariation(trx, {
+          companyId: f.companyId,
+          contractId: c.contractId,
+          variationDate: '2026-11-10',
+          variedNet: '9000.00',
+          reason: 'Scope reduced at the customer request',
+          idempotencyKey: 'bas-api-vary-2',
+          createdBy: owner,
+        })
+      ).variationId;
+    });
+    const r = await prepare('from=2026-12-01&to=2026-12-31');
+    expect(r.status).toBe(200);
+    const ws = (await json(r))['lodged_bas_warnings'] as Record<string, unknown>[];
+    const novP = [{ from: '2026-11-01', to: '2026-11-30' }];
+    expect(ws).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'CARRIED_PAST_UNRECORDED_PERIOD',
+          periods: novP,
+          decreases: [expect.objectContaining({ source_id: variation })],
+        }),
+        expect.objectContaining({
+          code: 'EARLIER_PERIOD_NOT_LODGED',
+          periods: novP,
+          decreases: [expect.objectContaining({ source_id: nov })],
+        }),
+      ]),
+    );
+  });
+
+  it('two identical concurrent confirmations give 201 and 200; a list with a repeated item replays; an unknown source type is 400 and not echoed', async () => {
+    const legacy = await f.inTenant((trx) =>
+      recordBasLodgement(trx, {
+        companyId: f.companyId,
+        from: '2026-07-01',
+        to: '2026-07-31',
+        lodgedOn: '2026-08-21',
+      }),
+    );
+    const path = `/tax/bas/lodgements/${legacy.lodgementId}/confirmation`;
+    const confirm = (claimed: unknown[]) =>
+      call('POST', path, 'accountant', { body: { company_id: f.companyId, claimed } });
+    const statuses = (await Promise.all([confirm([]), confirm([])])).map((x) => x.status).sort();
+    expect(statuses).toEqual([200, 201]);
+    const odd = 'x'.repeat(40);
+    const bad = await confirm([{ source_type: odd, source_id: variation }]);
+    expect(bad.status).toBe(400);
+    expect(JSON.stringify(await json(bad))).not.toContain(odd);
+  });
+
+  it('a retried list with a repeated item replays instead of 409', async () => {
+    const legacy = await f.inTenant((trx) =>
+      recordBasLodgement(trx, {
+        companyId: f.companyId,
+        from: '2026-11-01',
+        to: '2026-11-30',
+        lodgedOn: '2026-12-01',
+      }),
+    );
+    const path = `/tax/bas/lodgements/${legacy.lodgementId}/confirmation`;
+    const candidates = (
+      (await json(await prepare('from=2026-11-01&to=2026-11-30')))['confirmation_candidates'] as {
+        source_type: string;
+        source_id: string;
+        kind: string;
+      }[]
+    ).filter((m) => m.kind === 'own_period');
+    expect(candidates).toHaveLength(1);
+    const item = { source_type: candidates[0]?.source_type, source_id: candidates[0]?.source_id };
+    const confirm = () =>
+      call('POST', path, 'accountant', {
+        body: { company_id: f.companyId, claimed: [item, item] },
+      });
+    expect((await confirm()).status).toBe(201);
+    const again = await confirm();
+    expect(again.status).toBe(200);
+    expect((await json(again))['replayed']).toBe(true);
+  });
+});

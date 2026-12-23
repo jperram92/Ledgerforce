@@ -37,6 +37,12 @@ export interface LodgedBasSnapshot {
   readonly recordedBy: string | null;
   /** ISO 8601. */
   readonly recordedAt: string;
+  /**
+   * The day it was recorded in the company's report time zone (YYYY-MM-DD). Later than the
+   * lodgement day: the stored figures are LedgerForce's preparation on this day, which may differ
+   * from what was lodged (T-0457 accounting review M3, DL-1665).
+   */
+  readonly recordedOn: string;
 }
 
 const numeric = (v: string) => Money.of(v, 'AUD').toNumericString();
@@ -55,9 +61,11 @@ export async function lodgedBasSnapshot(
       origin: SnapshotOrigin;
       recorded_by: string | null;
       created_at: string;
+      recorded_on: string;
     }>`
       SELECT id::text, lodgement_id::text, origin, recorded_by::text,
-             to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at
+             to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at,
+             to_char((created_at AT TIME ZONE app.sod_report_timezone())::date, 'YYYY-MM-DD') AS recorded_on
         FROM app.bas_lodgement_snapshot
        WHERE company_id = ${companyId}::uuid AND lodgement_id = ${q.lodgementId.toLowerCase()}::uuid`.execute(
       trx,
@@ -105,5 +113,6 @@ export async function lodgedBasSnapshot(
     decreases,
     recordedBy: head.recorded_by,
     recordedAt: head.created_at,
+    recordedOn: head.recorded_on,
   };
 }

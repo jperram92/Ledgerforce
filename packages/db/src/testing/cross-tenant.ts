@@ -1153,6 +1153,35 @@ export const PREREQUISITES: Readonly<
       [tenant, row.get('company_id'), refund, row.get('requested_by')],
     );
   },
+  // T-0457 L1 (migration 0117): a snapshot row can be added only while its snapshot declares more
+  // rows than it has, and a decrease row must name a real decrease of the company. The generated
+  // parent snapshot declares none, so raise its counts (superuser, triggers off: the snapshot is
+  // otherwise immutable) and, for a decrease, seed a variation posted by the row's entry.
+  'app.bas_lodgement_snapshot_label': async (admin, row) => {
+    await openSnapshot(admin, row);
+  },
+  'app.bas_lodgement_snapshot_decrease': async (admin, row) => {
+    await openSnapshot(admin, row);
+    await asReplica(admin, async (q) => {
+      const v = await seedRow(
+        q,
+        {
+          schema: 'app',
+          table: 'single_supply_variation',
+          qualified: 'app.single_supply_variation',
+        },
+        row.get('tenant_id') ?? '',
+        DEFAULT_ROW_OVERRIDES,
+        1,
+        new Map([
+          ['company_id', row.get('company_id') ?? ''],
+          ['entry_id', row.get('entry_id') ?? ''],
+        ]),
+      );
+      row.set('source_type', 'single_supply_variation');
+      row.set('source_id', String(v['id']));
+    });
+  },
   'app.bank_account': async (admin, row) => {
     await admin.query(`UPDATE app.account SET subtype = 'bank' WHERE tenant_id = $1 AND id = $2`, [
       row.get('tenant_id'),
@@ -1160,6 +1189,17 @@ export const PREREQUISITES: Readonly<
     ]);
   },
 };
+
+/** Let rows be added to a generated snapshot (superuser seed step only; migration 0117). */
+async function openSnapshot(admin: Queryable, row: Map<string, string>): Promise<void> {
+  await asReplica(admin, (q) =>
+    q.query(
+      `UPDATE app.bas_lodgement_snapshot SET label_count = 1000, decrease_count = 1000
+        WHERE tenant_id = $1 AND id = $2`,
+      [row.get('tenant_id'), row.get('snapshot_id')],
+    ),
+  );
+}
 
 /** Run `fn` in one transaction with triggers off (superuser seed step only; lf_app cannot). */
 async function asReplica(admin: Queryable, fn: (q: Queryable) => Promise<unknown>): Promise<void> {

@@ -3,7 +3,9 @@
  * path to the journal.
  *
  *   1. command  — checkCommand(): pure checks, incl. ≤ 4/8 decimals and balance, before any SQL
- *   2. idempotency — advisory lock on the key, then replay the first result if it exists (RQ-0030)
+ *   2. idempotency — advisory lock on the key, then replay the first result if it exists (RQ-0030);
+ *      a new entry then holds the company's BAS recording fence in SHARE mode until commit, so no
+ *      posting commits while a lodged BAS is being recorded (bas-recording-fence.ts, DL-1667)
  *   3. validate + resolve — company, accounts by system role or id (active, postable, currency,
  *      control accounts only from their subledger), party, dimensions (required ones present),
  *      number series, period for the source type (resolvePostingDate, tenant lock-date policy)
@@ -28,6 +30,7 @@
 import type { Database } from '@ledgerforce/db';
 import { sql, type Transaction } from 'kysely';
 import { Money } from '@ledgerforce/shared/money';
+import { holdBasRecordingFence } from './bas-recording-fence.ts';
 import { dimensionSetId, missingRequiredDimensions } from './dimension-set.ts';
 import { nextNumber } from './numbering.ts';
 import { sourceClassOf } from './period-matrix.ts';
@@ -737,6 +740,7 @@ export async function post(
         || ':' || ${command.idempotencyKey}::text, 0))`.execute(trx);
   const existing = await findByKey(trx, companyId, command.idempotencyKey);
   if (existing) return replay(existing, command);
+  await holdBasRecordingFence(trx, companyId);
   const built = checkBuilt(await validateAndBuild(trx, checked));
   return write(trx, built, command, opts.outbox ?? NO_OUTBOX);
 }
@@ -759,6 +763,7 @@ export async function postReversal(
         || ':' || ${command.idempotencyKey}::text, 0))`.execute(trx);
   const existing = await findByKey(trx, companyId, command.idempotencyKey);
   if (existing) return replay(existing, command);
+  await holdBasRecordingFence(trx, companyId);
   const built = checkBuilt(await validateAndBuild(trx, checked));
   return write(trx, built, command, opts.outbox ?? NO_OUTBOX, lc(reversalOfId));
 }
