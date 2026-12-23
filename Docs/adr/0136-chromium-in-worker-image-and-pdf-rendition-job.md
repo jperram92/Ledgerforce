@@ -330,3 +330,26 @@ They are corrected here.
 | `commitAndContinue` and `COMMIT; BEGIN` in `prepare` refused, no row (SS-PLAT-456) | `packages/outbox/src/prepare-read-only.db.test.ts` | db tests |
 | Dead-letter queue policy on install and on upgrade (SS-PLAT-466) | `packages/outbox/src/dead-letter-policy.db.test.ts` | db tests |
 | Hand-built or copied source refused before render; changed byte fails the hash (SS-PLAT-467) | `packages/modules/documents/src/invoice-rendition-guard.db.test.ts` | db tests |
+
+## Amendment 5 note — correction 2, 2026-12-23 (T-0461 security re-review, DL-1669, DL-1670)
+
+The two notes above are kept as written. The re-review (`.agent/evidence/T-0461/security-review-2.md`)
+found these statements wrong or too narrow:
+
+- **Dead-letter policy (correction 1, last bullet).** "20 times from 30 s with backoff" with a 1 h cap
+  did not hold for real dead letters: pg-boss copies the retry limit, delay and backoff into a dead
+  letter but not the cap, so the backoff was uncapped. The queue now retries every 300 s, 288 times
+  (about 24 h), with no backoff (DL-1669, SS-PLAT-475 on a real dead letter). A dead letter that
+  still fails is deleted by pg-boss after 7 days; the failure rows stay.
+- **Ending the transaction (correction 1, first bullet).** The gap is any write committed after a raw
+  `COMMIT` inside `prepare`, not only SQL that commits twice: `ctx.read` then fails, but the write
+  stays. Still deliberate code (DL-1670). The transaction check no longer depends on session
+  formatting (TimeZone).
+- **T-0470 (correction 1, I-1 bullet).** Its scope now includes renditions stored before the printed
+  account is recorded and the API PDF download behind the Salesforce link (DL-1670).
+
+| Check | Where | Gate |
+|---|---|---|
+| A real dead letter has 288 retries every 300 s, no backoff (SS-PLAT-475) | `apps/worker/src/dead-letter-real-path.db.test.ts` | db tests |
+| Queue policy on install and upgrade from the old defaults and from the DL-1659 policy (SS-PLAT-466) | `packages/outbox/src/dead-letter-policy.db.test.ts` | db tests |
+| A `prepare` that sets TimeZone still succeeds (SS-PLAT-456) | `packages/outbox/src/prepare-read-only.db.test.ts` | db tests |

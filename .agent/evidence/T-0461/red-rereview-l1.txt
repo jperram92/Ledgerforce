@@ -1,0 +1,41 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36451
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/dead-letter-real-path.db.test.ts (1 test | 1 failed) 1238ms
+     × SS-PLAT-475 a permanently failing delivery is dead-lettered with 288 retries every 300 s and no backoff 73ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/dead-letter-real-path.db.test.ts > SS-PLAT-475 a real dead letter retries at a fixed interval [T-0461] > SS-PLAT-475 a permanently failing delivery is dead-lettered with 288 retries every 300 s and no backoff
+AssertionError: expected { Object (retryLimit, retryDelay, ...) } to deeply equal { retryLimit: 288, …(2) }
+
+- Expected
++ Received
+
+  {
+-   "retryBackoff": false,
+-   "retryDelay": 300,
+-   "retryLimit": 288,
++   "retryBackoff": true,
++   "retryDelay": 30,
++   "retryLimit": 20,
+  }
+
+ ❯ apps/worker/src/dead-letter-real-path.db.test.ts:97:8
+     95|       retryDelay: dl?.retry_delay,
+     96|       retryBackoff: dl?.retry_backoff,
+     97|     }).toEqual({ retryLimit: 288, retryDelay: 300, retryBackoff: false…
+       |        ^
+     98|     // pg-boss leaves the cap out of a dead letter; a fixed delay does…
+     99|     expect(dl?.retry_backoff === false || dl?.retry_delay_max !== null…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  01:48:16
+   Duration  3.73s (transform 774ms, setup 0ms, import 1.15s, tests 1.24s, environment 0ms)
+

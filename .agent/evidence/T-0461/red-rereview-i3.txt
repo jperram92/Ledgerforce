@@ -1,0 +1,33 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36841
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| packages/outbox/src/prepare-read-only.db.test.ts (6 tests | 1 failed) 1127ms
+     × SS-PLAT-456 a prepare that only changes a session setting such as TimeZone still succeeds (re-review I-3) 11ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/outbox/src/prepare-read-only.db.test.ts > SS-PLAT-456 prepare is read-only [T-0461] > SS-PLAT-456 a prepare that only changes a session setting such as TimeZone still succeeds (re-review I-3)
+PrepareTransactionEndedError: outbox: prepare ended its read-only transaction; prepare must only read
+ ❯ packages/outbox/src/deliver.ts:189:60
+    187|         const before = await transactionMark(trx);
+    188|         const result = await fn(trx);
+    189|         if ((await transactionMark(trx)) !== before) throw new Prepare…
+       |                                                            ^
+    190|         return result;
+    191|       }),
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ deliverToHandler packages/outbox/src/deliver.ts:208:16
+ ❯ deliver packages/outbox/src/deliver.ts:239:17
+ ❯ packages/outbox/src/prepare-read-only.db.test.ts:214:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  01:49:13
+   Duration  2.51s (transform 259ms, setup 0ms, import 476ms, tests 1.13s, environment 0ms)
+

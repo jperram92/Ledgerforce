@@ -82,6 +82,33 @@
       "provider": "claude",
       "timestamp": "2026-12-22T04:45:58.653Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-475",
+      "file": ".agent/evidence/T-0461/20261223-015031-tests-db.json",
+      "test": "1 test(s): apps/worker/src/dead-letter-real-path.db.test.ts › SS-PLAT-475 a real dead letter retries at a fixed interval [T-0461] › SS-PLAT-475 a permanently failing delivery is dead-lettered with 288 retries every 300 s and no backoff",
+      "commit": "45e7963be19d-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T01:50:31.238Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-466",
+      "file": ".agent/evidence/T-0461/20261223-015031-tests-db.json",
+      "test": "4 test(s): packages/outbox/src/dead-letter-policy.db.test.ts › SS-PLAT-466 the dead-letter queue retries long enough to survive a busy pool [T-0461] › SS-PLAT-466 the policy retries every 5 min at most, for at least 24 h, without backoff | packages/outbox/src/dead-letter-policy.db.test.ts › SS-PLAT-466 the dead-letter queue retries long enough to survive a busy pool [T-0461] › SS-PLAT-466 a fresh install gives the queue and its jobs the policy | packages/outbox/src/dead-letter-policy.db.test.ts › SS-PLAT-466 the dead-letter queue retries long enough to survive a busy pool [T-0461] › SS-PLAT-466 re-installing over a queue with the old defaults upgrades it | packages/outbox/src/dead-letter-policy.db.test.ts › SS-PLAT-466 the dead-letter queue retries long enough to survive a busy pool [T-0461] › SS-PLAT-466 re-installing over the DL-1659 backoff policy turns the backoff off",
+      "commit": "45e7963be19d-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T01:50:31.238Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-456",
+      "file": ".agent/evidence/T-0461/20261223-015031-tests-db.json",
+      "test": "6 test(s): packages/outbox/src/prepare-read-only.db.test.ts › SS-PLAT-456 prepare is read-only [T-0461] › SS-PLAT-456 a write through ctx.read is refused; no write, no inbox row, handle never runs | packages/outbox/src/prepare-read-only.db.test.ts › SS-PLAT-456 prepare is read-only [T-0461] › SS-PLAT-456 prepare cannot switch its transaction back to read-write | packages/outbox/src/prepare-read-only.db.test.ts › SS-PLAT-456 prepare is read-only [T-0461] › SS-PLAT-456 reads in prepare still work, in the event tenant, and the effect commits in handle | packages/outbox/src/prepare-read-only.db.test.ts › SS-PLAT-456 prepare is read-only [T-0461] › SS-PLAT-456 commitAndContinue inside prepare is refused and its write never commits | packages/outbox/src/prepare-read-only.db.test.ts › SS-PLAT-456 prepare is read-only [T-0461] › SS-PLAT-456 a prepare that ends its transaction (COMMIT; BEGIN) fails permanently and its write is rolled back | packages/outbox/src/prepare-read-only.db.test.ts › SS-PLAT-456 prepare is read-only [T-0461] › SS-PLAT-456 a prepare that only changes a session setting such as TimeZone still succeeds (re-review I-3)",
+      "commit": "45e7963be19d-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T01:50:31.238Z",
+      "result": "passed"
     }
   ]
 }
