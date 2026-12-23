@@ -64,6 +64,17 @@ same number, date, lines, GST and totals. Reissuing it is giving a copy with cor
 instructions, not a second tax invoice for the supply. The invoice itself (ledger, number, lines) is
 never touched: it is posted and immutable (AGENTS.md §4).
 
+> **Correction (T-0470 security review 1, M-1; DL-1694).** F1 assumed the reissue differs only in
+> the "Pay by bank transfer" block. The first implementation did not ensure that: it re-read the
+> seller's name and ABN, the customer's name, the logo, brand colours and accepted payment methods
+> live from `app.company`, `app.party` and the invoice settings, so a reissue after a change of any
+> of them printed a different seller, ABN or buyer under the old number and date — a different tax
+> invoice (reproduced by the reviewer). F1's conclusion only holds when everything else is *kept*:
+> since the correction every stored version carries a snapshot of the printed document without bank
+> details (`document_snapshot`, migration 0118) and a reissue renders that snapshot with only the
+> remittance block taken from the account in force. A PDF stored before 0118 has no snapshot and is
+> never reissued automatically (F8).
+
 **F2 (Q2). Two families.** Xero and QuickBooks (S2, S5) re-render from current settings on every
 send or view: new details show at once, but there is no record of what the customer was actually
 sent. Odoo (S3) keeps the first PDF and serves it for ever unless someone deletes it — the failure
@@ -124,6 +135,44 @@ reissue gives staff a correct PDF to send. A deliberate "tell customers of open 
 account changed" feature is a product decision with its own wording and fraud implications (S6: a
 system email announcing new bank details looks like the scam) — card T-0485 records it.
 
+**F8 (Q1, added by the security review). What the tax-invoice rules require of a reissue, field
+by field.** S1 and GSTR 2013/1 (the Commissioner's ruling on tax invoices; it restates the
+minimum information of GST Act s 29-70 and the "intended to be a tax invoice" test) fix the content:
+the document must show that it is intended as a tax invoice, the seller's identity and ABN, the
+date of issue, what was sold with quantity and price, the GST amount or the "includes GST" statement,
+the extent each sale is taxable, and at $1,000 or more the buyer's identity or ABN. The recipient
+claims its input tax credit on the tax invoice it holds (s 29-10), and must be able to get a copy on
+request (S1: within 28 days). I found no ATO rule for a "reissued copy" with changed payment
+instructions, and no rule that forbids one; nothing allows a copy to carry a *different* seller,
+ABN, buyer, date, lines or GST under the same number. So the design is conservative: a reissue must
+print the same tax-invoice content as the first PDF, and only the remittance block may differ.
+Each printed value and its source after the correction:
+
+| Printed value | Tax-invoice element? | On a reissue |
+|---|---|---|
+| "Tax invoice" heading, invoice number, issue date | yes (intent, date) | snapshot |
+| Seller legal name and ABN | yes | snapshot (was live — M-1) |
+| Customer name and ABN | yes at $1,000+ | snapshot (was live — M-1) |
+| Lines (description, quantity, unit price, tax code, net, GST, gross), totals, pricing basis, currency | yes | snapshot (also immutable on the posted invoice) |
+| Due date | no (payment term) | snapshot |
+| Logo, brand colour, accent colour | no (presentation) | snapshot, so the copy looks like the original |
+| Accepted payment methods | no | snapshot: the reissue offers the same methods |
+| Bank-transfer block (account name, BSB, number) and the confirm-by-phone line | no (payment instruction) | **the account in force now**; the only part that changes |
+| Payment link | no | not printed on stored PDFs (DL-1574) |
+| Seller or buyer address, terms text, footer, contact details | — | not printed by the template today; if added later they belong in the snapshot |
+
+Legacy PDFs (stored before 0118) have no snapshot. The records cannot show that the printed seller
+and buyer details are unchanged since the first render: `app.company` and `app.party` have no
+`updated_at` and no history, and the Salesforce inbound sync (`connectors/salesforce/src/inbound/
+apply.ts`) and the company settings update them without an audit row. Never guessing, the only
+legacy case decided automatically is the one the records *can* prove: a company that never had a
+remittance account approved (and has none designated) printed no account, because migration 0071
+set no designation and the 0072 guard allows one only through an approved change. That PDF is in
+force as it is (nothing is reissued). Every other legacy PDF is never reissued or attached
+automatically: the render job and the email fail permanently with `REISSUE_NEEDS_REVIEW` (a Sync
+issue naming the invoice for a person), and the API answers `pdf_needs_review`. Handling those by
+hand, and a screen listing earlier versions, is card T-0487.
+
 ## Conclusion
 
 1. Record on every stored PDF what remittance account it prints: `remittance_printed`
@@ -139,8 +188,17 @@ system email announcing new bank details looks like the scam) — card T-0485 re
 5. ADR-0136 gets an appended amendment (security; needs the independent security review); ADR-0143
    gets a short amendment for the 409 and the request on GET. ADR-0079 is unchanged (F4).
 6. Notices to customers: out of scope, T-0485.
+7. (Security review 1, DL-1694..DL-1697.) A reissue changes only the remittance block: it renders
+   the snapshot stored with the first PDF (F1 correction, F8). Legacy PDFs are in force only when
+   provably printing no account, otherwise they need a person. A download asks for a reissue-only
+   request that never emails, at most one pending per invoice. Conclusion 3's "for unknown legacy
+   rows … request a reissue" is superseded by F8.
 
 ## Residual risks and follow-ups
+
+- (Security review 1.) Legacy PDFs of companies that have had a remittance account are not handed
+  out at all until a person deals with them (T-0487); after the upgrade this can be every older
+  invoice of such a company. That is the price of never guessing what an issued tax invoice shows.
 
 - A customer who already received the PDF naming A still holds it (F7, T-0485).
 - With no renderer configured, a held email waits for a reissue that cannot happen; the same is

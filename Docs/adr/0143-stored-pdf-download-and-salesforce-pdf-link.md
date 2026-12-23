@@ -211,26 +211,45 @@ changed. Research: RQ-0250 addendum A3.
 ## Amendment 3 (2026-12-23, T-0470, RQ-0256, DL-1686) — a PDF printing a replaced remittance account is not served
 
 **Status of this amendment: Proposed — needs the independent security review** (category security,
-delegated under DL-0691). The accepted text, amendments 1–2 and the note are unchanged.
+delegated under DL-0691). The accepted text, amendments 1–2 and the note are unchanged. Corrected
+after security review 1 (M-2, L-1, L-4; DL-1695, DL-1696); items 5–6 are added.
 
 1. `GET /ar/invoices/:id/pdf` serves the **current version** of the stored PDF (ADR-0136 amendment 6:
    the original or its latest reissue), and only while the remittance account it prints is still the
    designated, active one, or it prints none. It reads the designation with the company's
-   `ar_settings` row and the designated bank-account row held `FOR SHARE` for the request
-   transaction.
-2. Otherwise — and for a PDF stored before the printed account was recorded (unknown, never read as
-   "none") — the answer is `409 {"error":"pdf_outdated","message":…}` with `Cache-Control: no-store`
-   and no PDF bytes. The status differs from 404 only for a caller who already passes the
+   `ar_settings` row held `FOR SHARE` for the request transaction (which also blocks an archive of
+   the designated account; ADR-0136 amendment 6 item 4).
+2. Otherwise the answer is `409` with `Cache-Control: no-store` and no PDF bytes:
+   `{"error":"pdf_outdated","state":"preparing"|"stalled","message":…}`, or, for a PDF stored before
+   the printed account was recorded that the records cannot prove printed none (ADR-0136 amendment 6
+   item 7), `{"error":"pdf_needs_review","state":"needs_review","message":…}`. The status differs from 404 only for a caller who already passes the
    fetch-metadata check, the session, `ar.read` and RLS, so it is no oracle beyond item 1 of the
    decision. A Salesforce user's click on `LF_PDF_Link__c` gets the same.
 3. With a document outbox wired, the handler publishes `documents.invoice_pdf.requested` (payload:
-   the invoice's party id) in the request transaction and returns the 409 body rather than throwing,
-   so the read-method transaction commits it. This is the only write a GET of this route makes; it is
-   idempotent in effect (the render job stores at most one next version and renders nothing once the
-   current version is in force), runs under the same guards as the download, and writes no audit row
-   (read method). Without an outbox the answer is still 409.
+   the invoice's party id and `purpose: 'reissue_only'`) in the request transaction and returns the
+   409 body rather than throwing, so the read-method transaction commits it. It publishes only when
+   no request for the invoice is still waiting for the PDF job (a transaction advisory lock per
+   invoice serialises concurrent GETs), so repeated and parallel downloads queue one request (review
+   L-1; the first text called the write "idempotent in effect", which was false: every GET wrote an
+   event and each led to a stored event). This is the only write a GET of this route makes; it runs
+   under the same guards as the download and writes no audit row (read method). Without an outbox
+   the answer is still 409 (`stalled`).
 4. Serving the outdated PDF "with a warning to staff" was rejected (RQ-0256 F3): the PDF travels on
    without the warning.
+5. **A download never causes an email** (review M-2). The reissue-only purpose travels to the stored
+   event, which the invoice email ignores, and the PDF job announces a reissue-only render only when
+   it stored a new version (ADR-0136 amendment 6 item 8).
+6. **What people see** (review L-4). The state is `preparing` while a request is pending for less
+   than 10 minutes; `stalled` when it has waited 10 minutes or more, has a recorded delivery failure,
+   or no outbox is wired — the no-renderer case: without a renderer the PDF job is not registered and
+   the request waits, so after 10 minutes the message tells the person to ask an administrator to
+   check Sync issues and the PDF renderer instead of promising a PDF "in a minute". The web invoice
+   page fetches the PDF on a plain click and shows the message with a **Try again** button (the link
+   stays an `<a href download>` for middle-click and the sign-in round trip). A browser navigation
+   (`Sec-Fetch-Dest: document`, e.g. the Salesforce link) gets the same text as a small HTML page —
+   no script, CSP `default-src 'none'` with only its style block allowed by hash, no framing — with a
+   "Try again" link, except for `needs_review`, which no retry can fix.
+
 
 ## Links
 

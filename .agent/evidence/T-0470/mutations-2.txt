@@ -1,0 +1,43 @@
+# Mutation runs, 2026-12-23T15:24:28.922763Z, on 12f27916. Each mutation must make its test FAIL.
+## I-3a email locks the designation before loading the body: KILLED (exit 1)
+   mutation in packages/modules/email/src/invoice-email.ts
+        × SS-PLAT-497 a designation change cannot commit while the email reads the body it prints 307ms
+         Tests  1 failed | 10 skipped (11)
+   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+## I-3b download holds the designation: KILLED (exit 1)
+   mutation in apps/api/src/ar/invoices.controller.ts
+        × SS-PLAT-497 a download during a pending designation change waits for it and does not serve the replaced account 580ms
+         Tests  1 failed | 8 skipped (9)
+   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+## I-3c ar_settings lock (replaces the removed bank-account lock): KILLED (exit 1)
+   mutation in packages/modules/documents/src/invoice-rendition.ts
+        × SS-PLAT-497 archiving the designated account waits for the email (ar_settings lock alone) and neither side deadlocks 312ms
+         Tests  1 failed | 10 skipped (11)
+   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+## I-3d active-status check: KILLED (exit 1)
+   mutation in packages/modules/documents/src/invoice-rendition.ts
+        × SS-PLAT-497 a designation pointing to an account that is no longer active is not in force 326ms
+         Tests  1 failed | 10 skipped (11)
+   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+## I-3e worker passes its outbox to the email: KILLED (exit 1)
+   mutation in apps/worker/src/invoice-pdf-job.ts
+        × SS-PLAT-497 the worker wires its outbox into the invoice email (an outdated PDF requests a reissue) 309ms
+         Tests  1 failed | 10 skipped (11)
+   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+## M-2 email ignores reissue_only stored events: KILLED (exit 1)
+   mutation in packages/modules/email/src/invoice-email.ts
+        × SS-PLAT-496 an invoice never emailed: the reissue is stored and no email is sent 358ms
+        × SS-PLAT-496 an invoice already paid: the reissue is stored and no email is sent 335ms
+         Tests  2 failed | 3 passed (5)
+   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+## L-1 one pending request per invoice: KILLED (exit 1)
+   mutation in packages/modules/documents/src/invoice-reissue.ts
+        × SS-PLAT-497 parallel downloads while a request is pending queue nothing more 98ms
+         Tests  1 failed | 8 skipped (9)
+   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+## M-1 reissue renders from the snapshot: KILLED (exit 1)
+   mutation in packages/modules/documents/src/invoice-rendition.ts
+        × SS-PLAT-495 after the seller, ABN, customer and colour change, the reissue prints the originals with the new account 300ms
+         Tests  1 failed | 4 skipped (5)
+   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+# all files restored (git checkout of the committed version)

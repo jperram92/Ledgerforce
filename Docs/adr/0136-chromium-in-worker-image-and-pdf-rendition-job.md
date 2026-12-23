@@ -358,7 +358,9 @@ found these statements wrong or too narrow:
 
 **Status of this amendment: Proposed — needs the independent security review** (category security,
 delegated under DL-0691; it is accepted only when that review passes). The accepted text and
-amendments 1–5 with their notes are unchanged.
+amendments 1–5 with their notes are unchanged. Security review 1
+(`.agent/evidence/T-0470/security-review-1.md`) failed it (M-1, M-2); items 2–4 and the residual
+risks below are corrected as that review listed (DL-1694..DL-1697), and items 6–8 are added.
 
 Context: the T-0461 security review (L-3, `.agent/evidence/T-0461/security-review-1.md`) reproduced
 an email whose body printed the new remittance account B while the attached stored PDF printed the
@@ -377,28 +379,65 @@ payment-redirection guidance).
    naming the version it supersedes and why (`remittance_changed`, `remittance_unknown`). A reissue
    references its original by the original's unique key, so it exists only for a stored document of
    the same tenant and company. The current PDF is the highest version; the original stays byte for
-   byte. Rule 5's "one rendition per invoice" now reads "one original per invoice".
+   byte. Rule 5's "one rendition per invoice" now reads "one original per invoice". A BEFORE INSERT
+   trigger (`app.document_rendition_reissue_chain`, search_path pinned) refuses a version that is not
+   exactly the current version + 1 or whose `supersedes_id` is not the current version (review I-1).
 3. **One rule for every exit** (`checkInvoiceRendition`, DL-1685, DL-1686). The current version may
    be handed out when it printed none, or its account is still the designated, active remittance
-   account. Otherwise — and always for an unknown account — the exit hands out nothing and publishes
-   `documents.invoice_pdf.requested`. The PDF job (`loadInvoiceRenditionSource`) treats such a
-   version as not stored: it renders again and `insertInvoiceRendition` stores the next version under
-   the same T-0461 checks (brand, bytes, posted invoice, account still in force at store). A
-   concurrent reissue of the same version loses quietly to the first (unique key).
-4. **Email** (DL-1685). `storedInvoiceEmailHandler` locks the company's `ar_settings` row and the
-   designated bank-account row `FOR SHARE` before it loads the invoice body, so neither a new
-   designation nor an archive can commit until the email transaction (and so the send) ends; body and
-   PDF see one designation. An outdated PDF sends nothing: the handler publishes the request and
+   account. Otherwise the exit hands out nothing and publishes `documents.invoice_pdf.requested`.
+   The PDF job (`loadInvoiceRenditionSource`) treats a `remittance_changed` version as not stored:
+   it renders the next version **from that version's snapshot** (item 6) and `insertInvoiceRendition`
+   stores it under the same T-0461 checks (brand, bytes, posted invoice, account still in force at
+   store). A concurrent reissue of the same version loses quietly to the first (unique key). An
+   unknown account (stored before 0118) is decided by item 7, never reissued automatically.
+4. **Email** (DL-1685, corrected by DL-1696). `storedInvoiceEmailHandler` locks the company's
+   `ar_settings` row `FOR SHARE` before it loads the invoice body. That one lock keeps the
+   designation fixed: a new designation updates the row, and archiving the designated account
+   updates it too (the 0072 release trigger clears it), so neither can commit until the email
+   transaction (and so the send) ends; body and PDF see one designation. (The first text said "locks
+   both rows"; locking the bank-account row after `ar_settings`, while an archive locks them in the
+   other order, deadlocked with 40P01 — review L-2 — so the bank-account lock was removed.) An
+   outdated PDF sends nothing: the handler publishes the request with `purpose: 'invoice_email'` and
    ends; the reissue's stored event sends the email, once (dedupe key `invoice:<id>`). Without an
    outbox it fails retryably (`RenditionOutdatedError`). This replaces the store-to-email window that
-   correction 1 described as accepted.
+   correction 1 described as accepted. **Approval delay:** a maker-checker approval of a new
+   remittance account, or an archive of the designated one, waits for any invoice email being sent
+   in that company. The SMTP transport now has a 10 s connection, 10 s greeting and 30 s socket
+   timeout (review L-3; nodemailer's defaults allowed minutes), so a dead or silent mail server holds
+   the approval for about 50 s at worst; a server that keeps answering slowly can take longer, up to
+   the transaction's own limits. Releasing the lock before the send was rejected: the email would
+   then send a PDF whose account could be replaced between check and send, which is the L-3 defect.
 5. **API download and Salesforce link**: ADR-0143 amendment 3.
 
+6. **A reissue changes only the remittance block** (review M-1, RQ-0256 F1 correction and F8,
+   DL-1694). Every stored version carries `document_snapshot`: the printed document without bank
+   details (seller name and ABN, customer name and ABN, number, dates, lines, totals, currency,
+   pricing, branding with the logo bytes, accepted payment methods). It is NOT NULL on reissues and
+   required on `document_rendition` whenever the marker is set; a CHECK refuses a `bankTransfer` key.
+   A reissue renders the replaced version's snapshot unchanged plus the bank-transfer block of the
+   account in force now; nothing else is read live, so a later change of the company's legal name or
+   ABN, the customer's name or the branding never alters an issued tax invoice. The template prints no
+   address, terms, footer or contact details today; anything added later belongs in the snapshot.
+7. **PDFs stored before 0118** (unknown, no snapshot; DL-1694). The records cannot show that the
+   printed seller and buyer details are unchanged (company and party have no history), so nothing is
+   guessed. Such a PDF is in force as it is only when the company never had a remittance account
+   approved and has none designated (0071 set none and 0072 allows one only by approval, so it printed
+   none). Otherwise it is never attached, served or reissued automatically: the PDF job and the email
+   fail permanently with `REISSUE_NEEDS_REVIEW` (a Sync issue naming the invoice) and the API answers
+   `pdf_needs_review`; a person deals with it (T-0487).
+8. **Request purpose** (review M-2, DL-1695). `documents.invoice_pdf.requested` and `.stored` carry
+   `purpose`: `invoice_email` (posting, or a held email) or `reissue_only` (a download or the
+   Salesforce link). A missing purpose — events queued before T-0470, when every request came from a
+   posting — is `invoice_email`. The PDF job copies it onto the stored event and, for `reissue_only`,
+   publishes the stored event only when it stored a new version; the email ignores `reissue_only`
+   stored events. So opening a PDF never emails the customer, whether the invoice was never emailed,
+   already emailed or already paid.
+
 Residual risks (for the security review): a customer who already received a PDF naming A keeps it
-(notices are T-0485); with no renderer configured a held email waits, as a first render does today;
-a GET of an outdated PDF writes an outbox event (bounded: the render queue runs one job per tenant at
-a time and a request that finds the current version in force renders nothing). A legacy rendition is
-re-rendered once on first use at an exit.
+(notices are T-0485); with no renderer configured a held email waits, as a first render does today.
+A GET of an outdated PDF writes at most one pending outbox event per invoice (ADR-0143 amendment 3;
+the first text called this "bounded" without a limit — review L-1). Legacy PDFs of a company that has
+had a remittance account are not handed out until a person handles them (item 7, T-0487).
 
 | Check | Where | Gate |
 |---|---|---|
@@ -406,3 +445,7 @@ re-rendered once on first use at an exit.
 | Reviewer L-3: no email with a replaced account; the reissue sends one email printing B; none-printed and unchanged send; legacy held; no outbox → retryable; designation locked during send (SS-PLAT-489) | `apps/worker/src/invoice-email-remittance.db.test.ts` | db tests |
 | API download and Salesforce click: 409 `pdf_outdated` and a committed request, then the new PDF (SS-PLAT-490) | `apps/api/src/ar/invoice-pdf-remittance.db.test.ts` | api-db tests |
 | The reissue table is in the cross-tenant suite | `packages/db/src/rls.db.test.ts` | db tests |
+| Snapshot without bank details; reissue keeps seller, ABN, customer, colour after they change; legacy rules; chain and snapshot constraints (SS-PLAT-495) | `packages/modules/documents/src/invoice-rendition-snapshot.db.test.ts` | db tests |
+| Upgrade: rows stored at 0117 survive 0118, read as unknown, constraints validated, a reissue must name them (SS-PLAT-495) | `packages/db/src/document-rendition-upgrade.db.test.ts` | db tests |
+| A reissue-only request never emails: never emailed, already emailed, paid; held email still sends once (SS-PLAT-496) | `apps/worker/src/invoice-pdf-reissue-only.db.test.ts` | db tests |
+| Lock before the body, archive blocked by `ar_settings` alone, no deadlock, inactive designation, worker wiring, SMTP timeouts (SS-PLAT-497) | `apps/worker/src/invoice-email-remittance.db.test.ts`, `packages/modules/email/src/sender-timeouts.test.ts` | db + unit tests |
