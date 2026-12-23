@@ -18,8 +18,8 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | in_progress | 1 |
 | review | 166 |
 | todo | 53 |
-| verifying | 92 |
-| **total** | **323** |
+| verifying | 95 |
+| **total** | **326** |
 
 | Phase | Cards |
 |---|---:|
@@ -437,7 +437,7 @@ graph LR
 | [T-0447](T-0447.md) | Failed Stripe payouts on the bank reconciliation screen: list pairs still outstanding, reconcile a pair (API route + UI action), screenshots | MVP | verifying | T-0436 | UC-08 | 0 |
 | [T-0454](T-0454.md) | unmatchLine takes the bank-account lock shared with completeReconciliation (lock order bank account → line) | MVP | verifying | T-0446 | UC-08 | 0 |
 | [T-0466](T-0466.md) | Stripe payout failure posted after its deposit was matched to a line dated after the failure raises a Sync issue | MVP | todo | T-0454 | UC-03, UC-08 | 0 |
-| [T-0474](T-0474.md) | Reconciliation report reads balance, lines and items from one snapshot | MVP | todo | T-0454 | UC-08 | 0 |
+| [T-0474](T-0474.md) | Reconciliation report reads balance, lines and items from one snapshot | MVP | verifying | T-0454 | UC-08 | 0 |
 | [T-0477](T-0477.md) | Stripe: a rule for signed events that carry an organisation context | MVP | todo | T-0458 | UC-03 | 0 |
 | [T-0478](T-0478.md) | API error log: sanitised file and line for unexpected errors | MVP | todo | T-0463 | UC-08 | 0 |
 | [T-0479](T-0479.md) | Worker queues: no raw error text in pgboss.job.output | MVP | verifying | T-0459 | UC-08 | 0 |
