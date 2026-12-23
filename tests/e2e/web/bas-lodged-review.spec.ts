@@ -317,10 +317,31 @@ const SEPTEMBER_AFTER_BATCH = {
     {
       code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
       message:
-        'The BAS for 2026-08-01..2026-08-31 was recorded as lodged on 2026-12-23, after its lodgement day 2026-09-21, and stores what LedgerForce prepared when it was recorded: it is stored as claiming 1 decrease with GST over $75.00 (BAS-7 (2026-07-20, GST $75.01)) that LedgerForce would not have claimed from the records it had on 2026-09-21, because the BAS for 2026-07-01..2026-07-31 was recorded as lodged on 2026-12-23. If that BAS as lodged did not claim it, it has never been claimed (GST overpaid, a credit error): it is not in this BAS, because LedgerForce treats it as claimed there. Check that BAS as lodged. LedgerForce cannot yet store lodged figures that differ from its preparation.',
+        'GST of $75.01 may never have been claimed (GST overpaid, a credit error). The BAS for 1 Aug 2026 to 31 Aug 2026 (lodged 21 Sep 2026, recorded 23 Dec 2026) is stored as claiming BAS-7 (20 Jul 2026, GST $75.01), which LedgerForce would not have claimed on its lodgement day, because the BAS for 1 Jul 2026 to 31 Jul 2026 was recorded only on 23 Dec 2026. Check that BAS as lodged. If it did not claim it, add it to 1B on this BAS when you lodge it, and keep a note.',
       from: '2026-08-01',
       to: '2026-08-31',
       decreases: [{ ...DECREASE, entry_date: '2026-07-20' }],
+      periods: [],
+      ...TOTALS,
+    },
+  ],
+};
+
+/**
+ * June prepared late (T-0488, re-review 5 U1): July is stored as claiming the May decrease, which
+ * rests on May's late record. June lies between the two: not claimed here either way.
+ */
+const JUNE_BETWEEN = {
+  ...base('2026-06-01', '2026-06-30'),
+  carried_in: [],
+  lodged_bas_warnings: [
+    {
+      code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
+      message:
+        'GST of $75.01 may never have been claimed (GST overpaid, a credit error). The BAS for 1 Jul 2026 to 31 Jul 2026 (lodged 21 Aug 2026, recorded 23 Dec 2026) is stored as claiming BAS-7 (20 May 2026, GST $75.01), which LedgerForce would not have claimed on its lodgement day, because the BAS for 1 May 2026 to 31 May 2026 was recorded only on 23 Dec 2026. It is not claimed in this BAS either way. Check that BAS as lodged: if it did not claim it, claim it in a BAS after it.',
+      from: '2026-07-01',
+      to: '2026-07-31',
+      decreases: [{ ...DECREASE, entry_date: '2026-05-20' }],
       periods: [],
       ...TOTALS,
     },
@@ -386,6 +407,7 @@ async function fakeApi(page: Page, who: keyof typeof ME): Promise<{ errors: stri
         if (url.searchParams.get('from') === '2026-12-15') return send(route, 200, LATE_DECEMBER);
         if (url.searchParams.get('from') === '2026-11-01')
           return send(route, 200, SEPTEMBER_AFTER_BATCH);
+        if (url.searchParams.get('from') === '2026-06-01') return send(route, 200, JUNE_BETWEEN);
         if (
           url.searchParams.get('from') === '2026-07-01' &&
           url.searchParams.get('to') === '2026-09-30'
@@ -437,6 +459,7 @@ const URL_OCT = '/reports/bas?from=2026-10-01&to=2026-10-31';
 const URL_LATE_DEC = '/reports/bas?from=2026-12-15&to=2026-12-31';
 const URL_Q3 = '/reports/bas?from=2026-07-01&to=2026-09-30';
 const URL_NOV = '/reports/bas?from=2026-11-01&to=2026-11-30';
+const URL_JUN = '/reports/bas?from=2026-06-01&to=2026-06-30';
 
 for (const width of [1440, 390]) {
   test(`SS-PLAT-468 SS-PLAT-469 September names and links August, the period without a lodgement record @ ${String(width)} [T-0457]`, async ({
@@ -564,7 +587,8 @@ for (const width of [1440, 390]) {
     const f = await fakeApi(page, 'accountant');
     await open(page, URL_NOV, width);
     const stale = page.getByRole('region', { name: 'Stored claim resting on a later record' });
-    await expect(stale).toContainText('has never been claimed (GST overpaid, a credit error)');
+    // Text as amended by T-0488 (U3, U4).
+    await expect(stale).toContainText('may never have been claimed (GST overpaid, a credit error)');
     await expect(stale).toContainText('BAS-7');
     await expect(
       stale.getByRole('link', { name: 'BAS for 1 Aug 2026 to 31 Aug 2026' }),
@@ -576,10 +600,51 @@ for (const width of [1440, 390]) {
     ).toBeVisible();
     const form = page.getByRole('form', { name: 'Record the lodgement' });
     await expect(form).toHaveAccessibleDescription(
-      /If the BAS you lodged differs from these figures, still record the lodgement/,
+      /If the BAS you lodged differs from these figures, still record it/,
     );
     await assertPage(page, width);
     await evidence('SS-PLAT-483', `bas-stored-claim-after-batch-${String(width)}`);
+    expect(f.errors).toEqual([]);
+  });
+
+  test(`SS-PLAT-505 the recording form separates a lodged BAS that was wrong from one that was right, and says nothing about when to record @ ${String(width)} [T-0488]`, async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, 'accountant');
+    await open(page, URL_SEP, width);
+    const form = page.getByRole('form', { name: 'Record the lodgement' });
+    await expect(form).toHaveAccessibleDescription(
+      /If the BAS you lodged differs from these figures, still record it, and enter the day you lodged it\./,
+    );
+    await expect(form).toHaveAccessibleDescription(
+      /If the lodged BAS was wrong: correct it with the ATO in a later BAS or a revision\./,
+    );
+    await expect(form).toHaveAccessibleDescription(
+      /If the lodged BAS was right: nothing needs correcting, but check each later BAS, because LedgerForce assumes the figures shown here\./,
+    );
+    await expect(form).not.toHaveAccessibleDescription(
+      /correct the difference|on the day you lodge/,
+    );
+    await assertPage(page, width);
+    await evidence('SS-PLAT-505', `bas-recording-form-${String(width)}`);
+    expect(f.errors).toEqual([]);
+  });
+
+  test(`SS-PLAT-506 a BAS between the decrease and the BAS stored as claiming it says the GST at stake first and that it is not claimed here @ ${String(width)} [T-0488]`, async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, 'accountant');
+    await open(page, URL_JUN, width);
+    const stale = page.getByRole('region', { name: 'Stored claim resting on a later record' });
+    await expect(stale).toContainText('GST of $75.01 may never have been claimed');
+    await expect(stale).toContainText('It is not claimed in this BAS either way.');
+    await expect(
+      stale.getByRole('link', { name: 'BAS for 1 July 2026 to 31 July 2026' }),
+    ).toHaveAttribute('href', '/reports/bas?from=2026-07-01&to=2026-07-31');
+    await assertPage(page, width);
+    await evidence('SS-PLAT-506', `bas-stored-claim-between-${String(width)}`);
     expect(f.errors).toEqual([]);
   });
 }

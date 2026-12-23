@@ -1,0 +1,165 @@
+
+Running 6 tests using 2 workers
+
+  ✘  1 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:583:3 › SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ 1440 [T-0457] (9.2s)
+  ✘  2 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:583:3 › SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ 390 [T-0457] (9.4s)
+  ✘  4 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:610:3 › SS-PLAT-505 the recording form separates a lodged BAS that was wrong from one that was right, and says nothing about when to record @ 390 [T-0488] (8.0s)
+  ✘  3 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:610:3 › SS-PLAT-505 the recording form separates a lodged BAS that was wrong from one that was right, and says nothing about when to record @ 1440 [T-0488] (8.3s)
+  ✓  5 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:634:3 › SS-PLAT-506 a BAS between the decrease and the BAS stored as claiming it says the GST at stake first and that it is not claimed here @ 390 [T-0488] (5.2s)
+  ✓  6 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:634:3 › SS-PLAT-506 a BAS between the decrease and the BAS stored as claiming it says the GST at stake first and that it is not claimed here @ 1440 [T-0488] (5.2s)
+
+
+  1) [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:583:3 › SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ 1440 [T-0457] 
+
+    Error: expect(locator).toHaveAccessibleDescription(expected) failed
+
+    Locator: getByRole('form', { name: 'Record the lodgement' })
+    Expected pattern: /If the BAS you lodged differs from these figures, still record it/
+    Received string:  "Recording the lodgement permanently stores LedgerForce’s preparation of this period as it stands now: these labels and the decreases claimed, left out or carried in. Record it on the day you lodge, after checking these figures are the ones you lodged. If the BAS you lodged differs from these figures, still record the lodgement on the day you lodged it (later BASs depend on it), keep the BAS as lodged with your records, and correct the difference with the ATO in a later BAS or a revision. LedgerForce cannot yet store lodged figures that differ from its preparation: until then its later BASs and warnings assume these figures."
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toHaveAccessibleDescription" getByRole('form', { name: 'Record the lodgement' }) with timeout 5000ms
+      - waiting for getByRole('form', { name: 'Record the lodgement' })
+        14 × locator resolved to <form class="admin-filters bas-lodge" aria-describedby="_r_6_-notice" aria-label="Record the lodgement">…</form>
+           - unexpected value "Recording the lodgement permanently stores LedgerForce’s preparation of this period as it stands now: these labels and the decreases claimed, left out or carried in. Record it on the day you lodge, after checking these figures are the ones you lodged. If the BAS you lodged differs from these figures, still record the lodgement on the day you lodged it (later BASs depend on it), keep the BAS as lodged with your records, and correct the difference with the ATO in a later BAS or a revision. LedgerForce cannot yet store lodged figures that differ from its preparation: until then its later BASs and warnings assume these figures."
+
+
+      600 |     ).toBeVisible();
+      601 |     const form = page.getByRole('form', { name: 'Record the lodgement' });
+    > 602 |     await expect(form).toHaveAccessibleDescription(
+          |                        ^
+      603 |       /If the BAS you lodged differs from these figures, still record it/,
+      604 |     );
+      605 |     await assertPage(page, width);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-lodged-review.spec.ts:602:24
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-42419-figures-differ-1440-T-0457--chromium/error-context.md
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-42419-figures-differ-1440-T-0457--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-lodged-review-SS-P-42419-figures-differ-1440-T-0457--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-lodged-review-SS-P-42419-figures-differ-1440-T-0457--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:610:3 › SS-PLAT-505 the recording form separates a lodged BAS that was wrong from one that was right, and says nothing about when to record @ 1440 [T-0488] 
+
+    Error: expect(locator).toHaveAccessibleDescription(expected) failed
+
+    Locator: getByRole('form', { name: 'Record the lodgement' })
+    Expected pattern: /If the BAS you lodged differs from these figures, still record it, and enter the day you lodged it\./
+    Received string:  "Recording the lodgement permanently stores LedgerForce’s preparation of this period as it stands now: these labels and the decreases claimed, left out or carried in. Record it on the day you lodge, after checking these figures are the ones you lodged. If the BAS you lodged differs from these figures, still record the lodgement on the day you lodged it (later BASs depend on it), keep the BAS as lodged with your records, and correct the difference with the ATO in a later BAS or a revision. LedgerForce cannot yet store lodged figures that differ from its preparation: until then its later BASs and warnings assume these figures."
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toHaveAccessibleDescription" getByRole('form', { name: 'Record the lodgement' }) with timeout 5000ms
+      - waiting for getByRole('form', { name: 'Record the lodgement' })
+        14 × locator resolved to <form class="admin-filters bas-lodge" aria-describedby="_r_6_-notice" aria-label="Record the lodgement">…</form>
+           - unexpected value "Recording the lodgement permanently stores LedgerForce’s preparation of this period as it stands now: these labels and the decreases claimed, left out or carried in. Record it on the day you lodge, after checking these figures are the ones you lodged. If the BAS you lodged differs from these figures, still record the lodgement on the day you lodged it (later BASs depend on it), keep the BAS as lodged with your records, and correct the difference with the ATO in a later BAS or a revision. LedgerForce cannot yet store lodged figures that differ from its preparation: until then its later BASs and warnings assume these figures."
+
+
+      615 |     await open(page, URL_SEP, width);
+      616 |     const form = page.getByRole('form', { name: 'Record the lodgement' });
+    > 617 |     await expect(form).toHaveAccessibleDescription(
+          |                        ^
+      618 |       /If the BAS you lodged differs from these figures, still record it, and enter the day you lodged it\./,
+      619 |     );
+      620 |     await expect(form).toHaveAccessibleDescription(
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-lodged-review.spec.ts:617:24
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-670e9-when-to-record-1440-T-0488--chromium/error-context.md
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-670e9-when-to-record-1440-T-0488--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-lodged-review-SS-P-670e9-when-to-record-1440-T-0488--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-lodged-review-SS-P-670e9-when-to-record-1440-T-0488--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:583:3 › SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ 390 [T-0457] 
+
+    Error: expect(locator).toHaveAccessibleDescription(expected) failed
+
+    Locator: getByRole('form', { name: 'Record the lodgement' })
+    Expected pattern: /If the BAS you lodged differs from these figures, still record it/
+    Received string:  "Recording the lodgement permanently stores LedgerForce’s preparation of this period as it stands now: these labels and the decreases claimed, left out or carried in. Record it on the day you lodge, after checking these figures are the ones you lodged. If the BAS you lodged differs from these figures, still record the lodgement on the day you lodged it (later BASs depend on it), keep the BAS as lodged with your records, and correct the difference with the ATO in a later BAS or a revision. LedgerForce cannot yet store lodged figures that differ from its preparation: until then its later BASs and warnings assume these figures."
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toHaveAccessibleDescription" getByRole('form', { name: 'Record the lodgement' }) with timeout 5000ms
+      - waiting for getByRole('form', { name: 'Record the lodgement' })
+        14 × locator resolved to <form class="admin-filters bas-lodge" aria-describedby="_r_6_-notice" aria-label="Record the lodgement">…</form>
+           - unexpected value "Recording the lodgement permanently stores LedgerForce’s preparation of this period as it stands now: these labels and the decreases claimed, left out or carried in. Record it on the day you lodge, after checking these figures are the ones you lodged. If the BAS you lodged differs from these figures, still record the lodgement on the day you lodged it (later BASs depend on it), keep the BAS as lodged with your records, and correct the difference with the ATO in a later BAS or a revision. LedgerForce cannot yet store lodged figures that differ from its preparation: until then its later BASs and warnings assume these figures."
+
+
+      600 |     ).toBeVisible();
+      601 |     const form = page.getByRole('form', { name: 'Record the lodgement' });
+    > 602 |     await expect(form).toHaveAccessibleDescription(
+          |                        ^
+      603 |       /If the BAS you lodged differs from these figures, still record it/,
+      604 |     );
+      605 |     await assertPage(page, width);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-lodged-review.spec.ts:602:24
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-30f27--figures-differ-390-T-0457--chromium/error-context.md
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-30f27--figures-differ-390-T-0457--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-lodged-review-SS-P-30f27--figures-differ-390-T-0457--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-lodged-review-SS-P-30f27--figures-differ-390-T-0457--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:610:3 › SS-PLAT-505 the recording form separates a lodged BAS that was wrong from one that was right, and says nothing about when to record @ 390 [T-0488] 
+
+    Error: expect(locator).toHaveAccessibleDescription(expected) failed
+
+    Locator: getByRole('form', { name: 'Record the lodgement' })
+    Expected pattern: /If the BAS you lodged differs from these figures, still record it, and enter the day you lodged it\./
+    Received string:  "Recording the lodgement permanently stores LedgerForce’s preparation of this period as it stands now: these labels and the decreases claimed, left out or carried in. Record it on the day you lodge, after checking these figures are the ones you lodged. If the BAS you lodged differs from these figures, still record the lodgement on the day you lodged it (later BASs depend on it), keep the BAS as lodged with your records, and correct the difference with the ATO in a later BAS or a revision. LedgerForce cannot yet store lodged figures that differ from its preparation: until then its later BASs and warnings assume these figures."
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toHaveAccessibleDescription" getByRole('form', { name: 'Record the lodgement' }) with timeout 5000ms
+      - waiting for getByRole('form', { name: 'Record the lodgement' })
+        14 × locator resolved to <form class="admin-filters bas-lodge" aria-describedby="_r_6_-notice" aria-label="Record the lodgement">…</form>
+           - unexpected value "Recording the lodgement permanently stores LedgerForce’s preparation of this period as it stands now: these labels and the decreases claimed, left out or carried in. Record it on the day you lodge, after checking these figures are the ones you lodged. If the BAS you lodged differs from these figures, still record the lodgement on the day you lodged it (later BASs depend on it), keep the BAS as lodged with your records, and correct the difference with the ATO in a later BAS or a revision. LedgerForce cannot yet store lodged figures that differ from its preparation: until then its later BASs and warnings assume these figures."
+
+
+      615 |     await open(page, URL_SEP, width);
+      616 |     const form = page.getByRole('form', { name: 'Record the lodgement' });
+    > 617 |     await expect(form).toHaveAccessibleDescription(
+          |                        ^
+      618 |       /If the BAS you lodged differs from these figures, still record it, and enter the day you lodged it\./,
+      619 |     );
+      620 |     await expect(form).toHaveAccessibleDescription(
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-lodged-review.spec.ts:617:24
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-18cd2--when-to-record-390-T-0488--chromium/error-context.md
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-18cd2--when-to-record-390-T-0488--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-lodged-review-SS-P-18cd2--when-to-record-390-T-0488--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-lodged-review-SS-P-18cd2--when-to-record-390-T-0488--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4 failed
+    [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:583:3 › SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ 1440 [T-0457] 
+    [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:610:3 › SS-PLAT-505 the recording form separates a lodged BAS that was wrong from one that was right, and says nothing about when to record @ 1440 [T-0488] 
+    [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:583:3 › SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ 390 [T-0457] 
+    [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:610:3 › SS-PLAT-505 the recording form separates a lodged BAS that was wrong from one that was right, and says nothing about when to record @ 390 [T-0488] 
+  2 passed (29.2s)

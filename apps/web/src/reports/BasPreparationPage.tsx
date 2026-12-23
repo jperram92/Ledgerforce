@@ -410,15 +410,23 @@ function LodgementForm({ bas, onDone }: { bas: BasPreparation; onDone: () => voi
   };
   return (
     <>
-      <p className="admin-note" id={`${base}-notice`}>
-        Recording the lodgement permanently stores LedgerForce’s preparation of this period as it
-        stands now: these labels and the decreases claimed, left out or carried in. Record it on the
-        day you lodge, after checking these figures are the ones you lodged. If the BAS you lodged
-        differs from these figures, still record the lodgement on the day you lodged it (later BASs
-        depend on it), keep the BAS as lodged with your records, and correct the difference with the
-        ATO in a later BAS or a revision. LedgerForce cannot yet store lodged figures that differ
-        from its preparation: until then its later BASs and warnings assume these figures.
-      </p>
+      <div className="admin-note" id={`${base}-notice`}>
+        <p>
+          Recording the lodgement permanently stores LedgerForce’s preparation of this period as it
+          stands now: these labels and the decreases claimed, left out or carried in. Check them
+          against the BAS you lodged. If the BAS you lodged differs from these figures, still record
+          it, and enter the day you lodged it. Keep a copy of the BAS as lodged.
+        </p>
+        <ul>
+          <li>
+            If the lodged BAS was wrong: correct it with the ATO in a later BAS or a revision.
+          </li>
+          <li>
+            If the lodged BAS was right: nothing needs correcting, but check each later BAS, because
+            LedgerForce assumes the figures shown here.
+          </li>
+        </ul>
+      </div>
       <form
         className="admin-filters bas-lodge"
         aria-label="Record the lodgement"
