@@ -1,4 +1,32 @@
-# Handover: rounds 8-10 integrated; golden-dependent cards await main merge (2026-11-17 19:30 UTC)
+# Handover: round 33 on the branch, waiting for one accounting re-review (2026-12-23 08:40 UTC)
+
+## Codex continuation prompt
+> Resume from the repository, not the chat. Read AGENTS.md, run `bash scripts/agent/resume.sh`, then read this file, `Docs/process/release-conditions.md` and DL-1633 onwards in the decision log. Branch `claude/loving-lovelace-nozqpk`.
+>
+> **State**
+> - `main` = 42fab6db (PR #16). The branch is ahead with round 33: T-0462 (sign-in return path), T-0454 (bank reconciliation locks), T-0461 (outbox prepare, PDF and pool hardening), T-0458/T-0459/T-0463 (Stripe follow-ups, redacted API errors), T-0457 (lodged BAS snapshot).
+> - `bash scripts/agent/verify.sh --task T-0457` on the combined code at 2652e294: 15 PASS, 0 FAIL, gate 8 PENDING (`.agent/evidence/T-0457/verify-20261223-combined-2652e294.txt`).
+> - Independent security reviews: PASS for every card of the round. T-0457 accounting re-review 3 was FAIL (S1, a silent double claim). The fix is merged at 2652e294 and re-review 4 is running on e870766c; its report goes to `.agent/evidence/T-0457/accounting-review-4.md`.
+> - Migrations run to 0117. The next is 0118. Free ids: DL-1678, T-0484, RQ-0256, SS-PLAT-483, ADR-0144.
+> - Every card of the round stays `verifying`: gate 8 (Codex cross-review) is open for all.
+>
+> **Next actions**
+> 1. Read accounting re-review 4. On FAIL, fix with a RED test, extend the model test (SS-PLAT-482) and re-review. On PASS, open a PR to `main` and merge it (the owner asked for each reviewed round to be merged), then fast-forward the branch.
+> 2. Next round, release conditions first: T-0464, T-0465, T-0475, T-0481, T-0474, T-0456, T-0460. Then T-0470 (an invoice PDF can show a replaced bank account), T-0476, T-0479, T-0480, T-0477, T-0482, T-0466, T-0478, T-0468, T-0469, T-0472.
+> 3. T-0428 needs `legislation.gov.au` on the environment's network allowlist (owner). T-0393 needs the owner's OK for a workflow change. T-0110 and T-0111 need a scratch org.
+>
+> **Process reminders**
+> - Reserve ids per agent; renumber migrations at merge so they stay gapless.
+> - Several full verify.sh runs at once fill the disk and time tests out. Run one, on the combined code.
+> - Database-tested scenarios need manifest entries: `LF_TASK_ID=T-NNNN pnpm evidence:tests --project db|api-db --require SS-... <files>`.
+> - A reviewer that finds the same class of gap twice means the tests need a model or property, not one more example (T-0457).
+
+## Open questions for human
+None that block the build. Owner actions are listed in `Docs/process/release-conditions.md`.
+
+---
+
+# Previous handover — rounds 8-10 integrated; golden-dependent cards await main merge (2026-11-17 19:30 UTC)
 
 ## Codex continuation prompt
 > Resume from the repository, not the chat. Read AGENTS.md (section 6 now delegates security ADRs and open decisions, DL-0691/DL-0896), run `bash scripts/agent/resume.sh`, then read this file. Branch `claude/loving-lovelace-nozqpk`.

@@ -1,0 +1,23 @@
+=== mutation: completeReconciliation back to FOR NO KEY UPDATE (F1)
+     × SS-PLAT-463 with B’s 300.00 match started between the report’s queries, the completion is still NOT_BALANCED and no reconciliation is stored 80ms
+     × SS-PLAT-463 with the true closing balance the statement completes 9ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 5 passed (7)
+exit=1
+=== mutation: 0115 bank-account lock removed (F2 concurrent)
+     × SS-PLAT-464 an UPDATE waits for a holder of the bank-account lock (the December completion), then is refused 20ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 6 passed (7)
+exit=1
+=== mutation: 0115 isolation check disabled (F2 RR)
+     × SS-PLAT-464 under REPEATABLE READ or SERIALIZABLE any UPDATE of it is refused (25000 bank_read_committed) 21ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 6 passed (7)
+exit=1
+=== mutation: 0115 immutability disabled (F2)
+     × SS-PLAT-464 lf_app cannot reopen it, change its figures or set it back to completed (23514 bank_reconciliation_immutable) 23ms
+     × SS-PLAT-464 an UPDATE waits for a holder of the bank-account lock (the December completion), then is refused 625ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 5 passed (7)
+exit=1
+DONE

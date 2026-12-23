@@ -1,0 +1,29 @@
+     × AC-1 October is lodged first; August has a decrease and no lodgement record 104ms
+     × AC-1 recording August late and backdated is accepted with warnings naming October 38ms
+     × AC-1/AC-2 October keeps what it lodged and warns; the decrease is not lost: November carries it 17ms
+     × AC-5 July was lodged before snapshots: its preparation asks to confirm both decreases 124ms
+     × AC-5 the preparer confirms one was claimed in July; the other is carried once its note is held 69ms
+     × AC-4 a later preparation warns about an earlier period with a decrease and no lodgement record 50ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |db| packages/modules/ar/src/bas-lodged-snapshot.db.test.ts > SS-PLAT-445: a late, backdated lodgement record warns and never loses a decrease [T-0457] > AC-1 October is lodged first; August has a decrease and no lodgement record
+AssertionError: expected [] to deeply equal [ 'EARLIER_PERIOD_NOT_LODGED' ]
+- Expected
++ Received
+ FAIL  |db| packages/modules/ar/src/bas-lodged-snapshot.db.test.ts > SS-PLAT-445: a late, backdated lodgement record warns and never loses a decrease [T-0457] > AC-1 recording August late and backdated is accepted with warnings naming October
+AssertionError: expected [] to deeply equal [ 'LODGED_ATTRIBUTION_DIFFERS', …(1) ]
+- Expected
++ Received
+ FAIL  |db| packages/modules/ar/src/bas-lodged-snapshot.db.test.ts > SS-PLAT-445: a late, backdated lodgement record warns and never loses a decrease [T-0457] > AC-1/AC-2 October keeps what it lodged and warns; the decrease is not lost: November carries it
+AssertionError: expected [ { …(13) } ] to deeply equal []
+- Expected
++ Received
+ FAIL  |db| packages/modules/ar/src/bas-lodged-snapshot.db.test.ts > SS-PLAT-446: missing lodgement records warn; lodgements without a snapshot are confirmed by the preparer [T-0457] > AC-5 July was lodged before snapshots: its preparation asks to confirm both decreases
+AssertionError: expected undefined to deeply equal [ …(2) ]
+- Expected:
++ Received:
+ FAIL  |db| packages/modules/ar/src/bas-lodged-snapshot.db.test.ts > SS-PLAT-446: missing lodgement records warn; lodgements without a snapshot are confirmed by the preparer [T-0457] > AC-5 the preparer confirms one was claimed in July; the other is carried once its note is held
+AssertionError: expected [ …(2) ] to deeply equal [ Array(1) ]
+- Expected
++ Received
+ FAIL  |db| packages/modules/ar/src/bas-lodged-snapshot.db.test.ts > SS-PLAT-446: missing lodgement records warn; lodgements without a snapshot are confirmed by the preparer [T-0457] > AC-4 a later preparation warns about an earlier period with a decrease and no lodgement record
+      Tests  6 failed | 3 passed (9)

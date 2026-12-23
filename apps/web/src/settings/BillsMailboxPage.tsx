@@ -529,7 +529,7 @@ function ConnectSection({ v, companyId }: { v: BillsMailboxView; companyId: stri
 export function BillsMailboxPage({
   search,
 }: {
-  search: { mailbox?: string; mailbox_error?: string };
+  search: { mailbox?: string | undefined; mailbox_error?: string | undefined };
 }) {
   const access = useAccess();
   const client = useClient();

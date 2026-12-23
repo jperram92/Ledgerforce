@@ -82,6 +82,16 @@ import {
 import { Decimal } from 'decimal.js';
 import { sql, type RawBuilder, type Transaction } from 'kysely';
 import { companyToday } from './adjustment-notes.ts';
+import {
+  addDays,
+  carryGapPeriods,
+  laterGapPeriods,
+  nominalPeriodOf,
+  uncoveredPieceOf,
+  uncoveredRanges,
+  type BasFrequencySetting,
+} from './bas-coverage.ts';
+import { lodgedBasSnapshot, type LodgedBasSnapshot } from './bas-snapshot-read.ts';
 import { singleSupplyContract } from './single-supply.ts';
 import { finalInvoiceOf } from './single-supply-final.ts';
 
@@ -284,6 +294,50 @@ export interface GstReconciliation {
   readonly moved: readonly MovedDecrease[];
 }
 
+/** A decrease the preparer confirms for a lodgement recorded without a snapshot (T-0457). */
+export interface ConfirmationCandidate extends MissingAdjustmentNote {
+  /** own_period: a decrease of the lodged period itself; carried_in: one the rule would carry in. */
+  readonly kind: 'own_period' | 'carried_in';
+  /**
+   * The adjustment note was held when this BAS was lodged (ADR-0140 R8, A5): read in the same
+   * statement as the decrease, so a snapshot never infers a claim from absence (DL-1667).
+   * Always true for carried_in.
+   */
+  readonly heldAtLodgement: boolean;
+}
+
+export type LodgedBasWarningCode =
+  | 'LODGED_ATTRIBUTION_DIFFERS'
+  | 'LODGEMENT_RECORDED_LATE'
+  | 'EARLIER_PERIOD_NOT_LODGED'
+  | 'LODGEMENT_NEEDS_CONFIRMATION'
+  | 'CARRIED_PAST_UNRECORDED_PERIOD'
+  | 'CARRY_ASSUMED_BY_UNCONFIRMED'
+  | 'LATER_PERIOD_NOT_RECORDED'
+  | 'PERIOD_OVERLAPS_LODGEMENT'
+  | 'STORED_CLAIM_AFTER_LODGEMENT_DAY';
+
+/** A BAS period (YYYY-MM-DD). */
+export interface BasPeriod {
+  readonly from: string;
+  readonly to: string;
+}
+
+/** A warning about the lodgement records and snapshots (T-0457, RQ-0254, DL-1635). */
+export interface LodgedBasWarning extends MissingAdjustmentNotesTotal {
+  readonly code: LodgedBasWarningCode;
+  readonly message: string;
+  /** The other BAS period the warning names (or the lodgement to confirm), null when none. */
+  readonly from: string | null;
+  readonly to: string | null;
+  readonly decreases: readonly MissingAdjustmentNote[];
+  /**
+   * The periods without a lodgement record the warning is about (CARRIED_PAST_UNRECORDED_PERIOD,
+   * EARLIER_PERIOD_NOT_LODGED; ADR-0140 A5), by the BAS frequency in force; else empty.
+   */
+  readonly periods: readonly BasPeriod[];
+}
+
 export interface PrepareSingleSupplyBas extends PrepareBas {
   /**
    * YYYY-MM-DD preparation date: an adjustment note counts as held only when issued on or before
@@ -309,6 +363,12 @@ export interface SingleSupplyBasPreparation extends PreparedBas {
   readonly gstDrift: readonly GstDrift[];
   readonly missingAdjustmentNotes: readonly MissingAdjustmentNote[];
   readonly missingAdjustmentNotesTotal: MissingAdjustmentNotesTotal;
+  /**
+   * Decreases of this period over $75 that its confirmed lodgement record says it claimed although
+   * no adjustment note was held when it was lodged (re-review r2, ADR-0140 A6). The attribution
+   * warning explains them; the page must not say every note was held.
+   */
+  readonly claimedBeforeNoteHeld: readonly MissingAdjustmentNote[];
   readonly lodgementWarnings: readonly BasLodgementWarning[];
   /**
    * R6 (T-0427): `raw` stays the code-driven query of the ledger; `reportedRaw` is raw − the
@@ -323,6 +383,12 @@ export interface SingleSupplyBasPreparation extends PreparedBas {
   /** Label contribution of the carried-in decreases, as in their own periods. */
   readonly carriedInLabels: Record<BasLabel, string>;
   readonly gstReconciliation: GstReconciliation;
+  /** What this lodged BAS reported, or null (not lodged, or recorded without one) (T-0457). */
+  readonly snapshot: LodgedBasSnapshot | null;
+  /** For a lodgement without a snapshot: the decreases the preparer confirms (T-0457). */
+  readonly confirmationCandidates: readonly ConfirmationCandidate[];
+  /** Late, backdated, missing and unconfirmed lodgement records; attribution differences. */
+  readonly lodgedBasWarnings: readonly LodgedBasWarning[];
 }
 
 const AS_AT_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -341,42 +407,85 @@ const numeric = (v: string) => Money.of(v, 'AUD').toNumericString();
 
 /**
  * The decreases of the four sources (ADR-0140 R5) as CTE `decreases`: source type and id, contract,
- * document date, entry, and the positive net and GST of the decrease.
+ * document date, entry, the positive net and GST of the decrease, and `recorded_at`, when the
+ * source row was recorded (with its posting; ADR-0140 A8 replays by it).
  */
 const decreasesCte = (companyId: string) => sql`
       WITH decreases AS (
         SELECT 'single_supply_cancellation'::text AS source_type, x.contract_id AS source_id,
                x.contract_id, x.cancel_date AS document_date, x.entry_id,
-               x.decrease_net AS net, x.decrease_tax AS tax
+               x.decrease_net AS net, x.decrease_tax AS tax, x.created_at AS recorded_at
           FROM app.single_supply_cancellation x
          WHERE x.company_id = ${companyId}::uuid AND x.entry_id IS NOT NULL
         UNION ALL
         SELECT 'single_supply_refund', r.contract_id, r.contract_id, r.refund_date, r.entry_id,
-               r.net, r.tax
+               r.net, r.tax, r.created_at
           FROM app.single_supply_refund r
          WHERE r.company_id = ${companyId}::uuid
         UNION ALL
         SELECT 'single_supply_final_invoice', z.contract_id, z.contract_id, z.invoice_date,
-               z.entry_id, -z.price_change_net, -z.price_change_tax
+               z.entry_id, -z.price_change_net, -z.price_change_tax, z.created_at
           FROM app.single_supply_finalisation z
          WHERE z.company_id = ${companyId}::uuid AND z.price_change_net < 0
         UNION ALL
         SELECT 'single_supply_variation', w.id, w.contract_id, w.variation_date, w.entry_id,
-               -w.change_net, -w.change_tax
+               -w.change_net, -w.change_tax, w.created_at
           FROM app.single_supply_variation w
          WHERE w.company_id = ${companyId}::uuid AND w.entry_id IS NOT NULL AND w.change_net < 0)`;
 
 /**
+ * CTEs `lodged` (each lodgement of the company with its snapshot id, or null) and `claims` (each
+ * decrease a snapshot lists, with its lodgement and treatment) (T-0457, migration 0116).
+ */
+const lodgedCtes = (companyId: string, before: RawBuilder<unknown> | null = null) => sql`
+      lodged AS (
+        SELECT l.id, l.period_from, l.period_to, l.lodged_on, l.created_at, s.id AS snapshot_id,
+               s.created_at AS snapshot_at, s.origin AS snapshot_origin
+          FROM app.bas_lodgement l
+          LEFT JOIN app.bas_lodgement_snapshot s ON s.tenant_id = l.tenant_id AND s.lodgement_id = l.id
+               ${before ? sql`AND s.created_at < ${before}` : sql``}
+         WHERE l.company_id = ${companyId}::uuid
+               ${before ? sql`AND l.created_at < ${before}` : sql``}),
+      claims AS (
+        SELECT s.lodgement_id, x.source_type, x.source_id, x.treatment
+          FROM app.bas_lodgement_snapshot_decrease x
+          JOIN app.bas_lodgement_snapshot s ON s.tenant_id = x.tenant_id AND s.id = x.snapshot_id
+         WHERE x.company_id = ${companyId}::uuid
+               ${before ? sql`AND s.created_at < ${before}` : sql``})`;
+
+/**
+ * The end of `day` in the company's report time zone: what LedgerForce knew "on" that day is what
+ * was recorded before this (ADR-0140 A8, re-review 4 T1).
+ */
+const endOfDay = (day: string) =>
+  sql`((${day}::date + 1)::timestamp AT TIME ZONE app.sod_report_timezone())`;
+
+/**
  * An adjustment note for decrease `d` is held on `day` (ADR-0140 R8, DL-1561): issued (printed date)
  * on or before it and, for a lodged BAS, also recorded (`created_at` as a day in the company's
- * report time zone) on or before it.
+ * report time zone) on or before it. For a lodged BAS, `recordedAt` is when its lodgement was
+ * recorded: a note recorded after that was not held when the BAS was lodged, even on the
+ * lodgement day (ADR-0140 A5, DL-1664; T-0457 accounting review M7).
  */
-const held = (companyId: string, day: RawBuilder<unknown>, lodged: boolean) => sql`
+const held = (
+  companyId: string,
+  day: RawBuilder<unknown>,
+  recordedAt: RawBuilder<unknown> | null,
+) => sql`
   EXISTS (SELECT 1 FROM app.adjustment_note n
            WHERE n.company_id = ${companyId}::uuid
              AND n.source_type = d.source_type AND n.source_id = d.source_id
              AND n.issue_date <= ${day}
-             ${lodged ? sql`AND (n.created_at AT TIME ZONE app.sod_report_timezone())::date <= ${day}` : sql``})`;
+             ${
+               recordedAt
+                 ? sql`AND (n.created_at AT TIME ZONE app.sod_report_timezone())::date <= ${day}
+                       AND n.created_at <= ${recordedAt}`
+                 : sql``
+             })`;
+
+/** When lodgement `id` was recorded (a held() bound). */
+const recordedAtOf = (id: string) =>
+  sql`(SELECT bl.created_at FROM app.bas_lodgement bl WHERE bl.id = ${id}::uuid)`;
 
 interface DecreaseRow {
   source_type: DecreaseSource;
@@ -403,8 +512,12 @@ const DECREASE_COLUMNS = sql`
   d.net::text AS net, d.tax::text AS tax`;
 
 /** The rows that are adjustments needing a note: a final-invoice price change only where GST was attributed (GP-045c). */
-async function adjustable(trx: Trx, companyId: string, rows: readonly DecreaseRow[]) {
-  const kept: DecreaseRow[] = [];
+async function adjustable<R extends DecreaseRow>(
+  trx: Trx,
+  companyId: string,
+  rows: readonly R[],
+): Promise<R[]> {
+  const kept: R[] = [];
   for (const r of rows) {
     if (
       r.source_type === 'single_supply_final_invoice' &&
@@ -464,6 +577,190 @@ async function entryLabels(
   ) as Record<BasLabel, string>;
 }
 
+/**
+ * The treatment of the decreases over $75 for the BAS `from`..`to`: its own decreases (held or
+ * not), those left out, and those carried in or withheld by an assumption (T-0427, T-0457). With
+ * `knownOn`, the period is treated as not lodged and only what was recorded by the end of that day
+ * counts (ADR-0140 A8): what LedgerForce would have prepared on that day.
+ */
+async function decreaseTreatment(
+  trx: Trx,
+  q: {
+    companyId: string;
+    from: string;
+    to: string;
+    lodgement: BasLodgement | null;
+    snapshot: LodgedBasSnapshot | null;
+    heldOn: string;
+    knownOn: string | null;
+  },
+) {
+  const { companyId, from, to, lodgement, snapshot, heldOn, knownOn } = q;
+  // Every decrease over $75 of this period with, in the same statement, whether its note is held
+  // (for a lodged BAS: when it was lodged, R8 and A5). One statement, so the listing, the
+  // exclusion and a snapshot's treatment agree (T-0457 security M1, DL-1667).
+  const pId = lodgement?.lodgementId ?? null;
+  // A8: knowing only what was recorded by the end of `knownOn` (a replay of a lodgement day):
+  // lodgements, snapshots and notes recorded and entries posted before then.
+  const before = knownOn ? endOfDay(knownOn) : null;
+  const recordedAt = pId ? recordedAtOf(pId) : before;
+  const postedBefore = before ? sql`AND d.recorded_at < ${before}` : sql``;
+  const ownAll = (
+    await sql<DecreaseRow & { held: boolean }>`
+      ${decreasesCte(companyId)}
+      SELECT ${DECREASE_COLUMNS}, NULL::text AS source_from, NULL::text AS source_to,
+             NULL::text AS source_lodged_on,
+             ${held(companyId, sql`${heldOn}::date`, recordedAt)} AS held
+        FROM decreases d
+        JOIN app.single_supply_contract c ON c.company_id = ${companyId}::uuid AND c.id = d.contract_id
+        JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
+             ${postedBefore}
+       WHERE e.entry_date BETWEEN ${from}::date AND ${to}::date
+         AND d.tax > ${ADJUSTMENT_NOTE_REQUIRED_OVER}::numeric
+       ORDER BY e.entry_date, d.document_date, c.reference, d.source_type, d.source_id`.execute(trx)
+  ).rows;
+  const ownRows = await adjustable(trx, companyId, ownAll);
+  // A snapshotted lodged BAS keeps the treatment it stored for its own decreases (A5, M7): left
+  // out stays left out, claimed stays claimed. A decrease it does not list (posted into the period
+  // after the record) follows R8.
+  const stored = new Map(
+    (snapshot?.decreases ?? [])
+      .filter((x) => x.treatment !== 'carried_in')
+      .map((x) => [`${x.sourceType}:${x.sourceId}`, x.treatment]),
+  );
+  const leftOutRow = (r: DecreaseRow & { held: boolean }) => {
+    const t = stored.get(`${r.source_type}:${r.source_id}`);
+    return t === undefined ? !r.held : t === 'excluded';
+  };
+  // Left out of this BAS: without a note held, or (re-review r1) left out by the preparer's
+  // confirmation although the note was held. Only the first lacked a note; the second is a credit
+  // error the attribution warning flags. Both stay out of the figures and are carried.
+  const leftOut = ownRows.filter(leftOutRow).map(noteOf);
+  const missingAdjustmentNotes = ownRows.filter((r) => leftOutRow(r) && !r.held).map(noteOf);
+  const claimedBeforeNoteHeld = ownRows
+    .filter((r) => !r.held && stored.get(`${r.source_type}:${r.source_id}`) === 'claimed_in_period')
+    .map(noteOf);
+  const missingAdjustmentNotesTotal = totalsOf(missingAdjustmentNotes);
+
+  // T-0427 (ADR-0140 R6, RQ-0253, DL-1616): a decrease left out of the BAS of its own lodged period
+  // goes to the first BAS lodged while its note is held. For this BAS: the own period is lodged
+  // and ends before this one starts, the note was not held at the own lodgement, it is held for
+  // this BAS (R8), and no other lodged BAS after the own period held it first in lodgement order
+  // (for a BAS not lodged yet: any lodged BAS).
+  // T-0457 (RQ-0254, DL-1634): decided from the lodged snapshots. A snapshotted lodged BAS carries
+  // exactly what it stored. Otherwise a decrease is carried when its own period left it out (its
+  // snapshot says excluded, or, without a listing there, the note was not held at that lodgement),
+  // no snapshot claims it, and no lodgement without a snapshot took it first under R10. A decrease
+  // withheld only for that last reason is returned with `assumed_*` (A5, M6): it warns here.
+  // A6 (re-review r3): so is a decrease whose own lodgement, recorded without a snapshot, is
+  // assumed to have claimed it (the note was held then), on the next BAS only: no lodgement is
+  // recorded between the own period and this one.
+  const carriedRows = snapshot
+    ? (
+        await sql<DecreaseRow & { assumed_from: string | null; assumed_to: string | null }>`
+          ${decreasesCte(companyId)},
+          ${lodgedCtes(companyId)}
+          SELECT ${DECREASE_COLUMNS},
+                 to_char(own.period_from, 'YYYY-MM-DD') AS source_from,
+                 to_char(own.period_to, 'YYYY-MM-DD') AS source_to,
+                 to_char(own.lodged_on, 'YYYY-MM-DD') AS source_lodged_on,
+                 NULL::text AS assumed_from, NULL::text AS assumed_to
+            FROM decreases d
+            JOIN app.single_supply_contract c ON c.company_id = ${companyId}::uuid AND c.id = d.contract_id
+            JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
+            JOIN lodged own ON e.entry_date BETWEEN own.period_from AND own.period_to
+            JOIN claims k ON k.source_type = d.source_type AND k.source_id = d.source_id
+           WHERE k.lodgement_id = ${pId}::uuid AND k.treatment = 'carried_in'
+           ORDER BY e.entry_date, d.document_date, c.reference, d.source_type, d.source_id`.execute(
+          trx,
+        )
+      ).rows
+    : (
+        await sql<DecreaseRow & { assumed_from: string | null; assumed_to: string | null }>`
+          ${decreasesCte(companyId)},
+          ${lodgedCtes(companyId, before)},
+          eligible AS (
+            SELECT d.*, own.period_from AS own_from, own.period_to AS own_to,
+                   own.lodged_on AS own_lodged_on,
+                   CASE WHEN own.snapshot_id IS NULL
+                         AND ${held(companyId, sql`own.lodged_on`, sql`own.created_at`)}
+                        THEN own.id ELSE
+                   (SELECT l.id FROM lodged l
+                     WHERE l.snapshot_id IS NULL
+                       AND l.period_from > own.period_to
+                       AND NOT (l.period_from = ${from}::date AND l.period_to = ${to}::date)
+                       AND ${lodgement ? sql`(l.lodged_on, l.period_from) < (${heldOn}::date, ${from}::date)` : sql`TRUE`}
+                       AND ${held(companyId, sql`l.lodged_on`, sql`l.created_at`)}
+                     ORDER BY l.lodged_on, l.period_from LIMIT 1) END AS assumed_id
+              FROM decreases d
+              JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
+                   ${postedBefore}
+              JOIN lodged own ON e.entry_date BETWEEN own.period_from AND own.period_to
+             WHERE own.period_to < ${from}::date
+               AND d.tax > ${ADJUSTMENT_NOTE_REQUIRED_OVER}::numeric
+               AND (EXISTS (SELECT 1 FROM claims k
+                             WHERE k.lodgement_id = own.id AND k.treatment = 'excluded'
+                               AND k.source_type = d.source_type AND k.source_id = d.source_id)
+                    OR (NOT EXISTS (SELECT 1 FROM claims k
+                                     WHERE k.lodgement_id = own.id
+                                       AND k.source_type = d.source_type AND k.source_id = d.source_id)
+                        AND NOT ${held(companyId, sql`own.lodged_on`, sql`own.created_at`)})
+                    OR (own.snapshot_id IS NULL
+                        AND NOT (own.period_from = ${from}::date AND own.period_to = ${to}::date)
+                        AND ${held(companyId, sql`own.lodged_on`, sql`own.created_at`)}
+                        AND NOT EXISTS (SELECT 1 FROM lodged b
+                                         WHERE b.snapshot_id IS NOT NULL
+                                           AND b.period_from > own.period_to
+                                           AND b.period_from < ${from}::date)))
+               AND ${held(companyId, sql`${heldOn}::date`, recordedAt)}
+               AND NOT EXISTS (SELECT 1 FROM claims k
+                                WHERE k.treatment <> 'excluded'
+                                  AND k.source_type = d.source_type AND k.source_id = d.source_id))
+          SELECT ${DECREASE_COLUMNS},
+                 to_char(d.own_from, 'YYYY-MM-DD') AS source_from,
+                 to_char(d.own_to, 'YYYY-MM-DD') AS source_to,
+                 to_char(d.own_lodged_on, 'YYYY-MM-DD') AS source_lodged_on,
+                 to_char(a.period_from, 'YYYY-MM-DD') AS assumed_from,
+                 to_char(a.period_to, 'YYYY-MM-DD') AS assumed_to
+            FROM eligible d
+            JOIN app.single_supply_contract c ON c.company_id = ${companyId}::uuid AND c.id = d.contract_id
+            JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
+            LEFT JOIN lodged a ON a.id = d.assumed_id
+           ORDER BY e.entry_date, d.document_date, c.reference, d.source_type, d.source_id`.execute(
+          trx,
+        )
+      ).rows;
+  const carriedOrAssumed = snapshot ? carriedRows : await adjustable(trx, companyId, carriedRows);
+  const carriedIn = carriedOrAssumed
+    .filter((r) => r.assumed_from === null)
+    .map((r): CarriedDecrease => ({
+      ...noteOf(r),
+      sourceFrom: r.source_from ?? '',
+      sourceTo: r.source_to ?? '',
+      sourceLodgedOn: r.source_lodged_on ?? '',
+    }));
+  const assumed = carriedOrAssumed
+    .filter((r) => r.assumed_from !== null)
+    .map((r) => ({
+      ...noteOf(r),
+      sourceFrom: r.source_from ?? '',
+      sourceTo: r.source_to ?? '',
+      assumedFrom: r.assumed_from ?? '',
+      assumedTo: r.assumed_to ?? '',
+    }));
+  const carriedInTotal = totalsOf(carriedIn);
+  return {
+    ownRows,
+    leftOut,
+    missingAdjustmentNotes,
+    claimedBeforeNoteHeld,
+    missingAdjustmentNotesTotal,
+    carriedIn,
+    assumed,
+    carriedInTotal,
+  };
+}
+
 export async function prepareSingleSupplyBas(
   trx: Trx,
   q: PrepareSingleSupplyBas,
@@ -476,6 +773,9 @@ export async function prepareSingleSupplyBas(
   const asAt = q.asAt ?? (await companyToday(trx));
   const lodgement = await basLodgementFor(trx, { companyId, from, to });
   const heldOn = lodgement?.lodgedOn ?? asAt;
+  const snapshot = lodgement
+    ? await lodgedBasSnapshot(trx, { companyId, lodgementId: lodgement.lodgementId })
+    : null;
 
   const prepayments = (
     await sql<{
@@ -788,64 +1088,74 @@ export async function prepareSingleSupplyBas(
     }
   }
 
-  const decreases = (
-    await sql<DecreaseRow>`
-      ${decreasesCte(companyId)}
-      SELECT ${DECREASE_COLUMNS}, NULL::text AS source_from, NULL::text AS source_to,
-             NULL::text AS source_lodged_on
-        FROM decreases d
-        JOIN app.single_supply_contract c ON c.company_id = ${companyId}::uuid AND c.id = d.contract_id
-        JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
-       WHERE e.entry_date BETWEEN ${from}::date AND ${to}::date
-         AND d.tax > ${ADJUSTMENT_NOTE_REQUIRED_OVER}::numeric
-         AND NOT ${held(companyId, sql`${heldOn}::date`, lodgement !== null)}
-       ORDER BY e.entry_date, d.document_date, c.reference, d.source_type, d.source_id`.execute(trx)
-  ).rows;
-  const missingAdjustmentNotes = (await adjustable(trx, companyId, decreases)).map(noteOf);
-  const missingAdjustmentNotesTotal = totalsOf(missingAdjustmentNotes);
+  const {
+    ownRows,
+    leftOut,
+    missingAdjustmentNotes,
+    claimedBeforeNoteHeld,
+    missingAdjustmentNotesTotal,
+    carriedIn,
+    assumed,
+    carriedInTotal,
+  } = await decreaseTreatment(trx, {
+    companyId,
+    from,
+    to,
+    lodgement,
+    snapshot,
+    heldOn,
+    knownOn: null,
+  });
 
-  // T-0427 (ADR-0140 R6, RQ-0253, DL-1616): a decrease left out of the BAS of its own lodged period
-  // goes to the first BAS lodged while its note is held. For this BAS: the own period is lodged
-  // and ends before this one starts, the note was not held at the own lodgement, it is held for
-  // this BAS (R8), and no other lodged BAS after the own period held it first in lodgement order
-  // (for a BAS not lodged yet: any lodged BAS).
-  const carriedRows = (
-    await sql<DecreaseRow>`
-      ${decreasesCte(companyId)},
-      lodged AS (
-        SELECT period_from, period_to, lodged_on FROM app.bas_lodgement
-         WHERE company_id = ${companyId}::uuid)
-      SELECT ${DECREASE_COLUMNS},
-             to_char(own.period_from, 'YYYY-MM-DD') AS source_from,
-             to_char(own.period_to, 'YYYY-MM-DD') AS source_to,
-             to_char(own.lodged_on, 'YYYY-MM-DD') AS source_lodged_on
-        FROM decreases d
-        JOIN app.single_supply_contract c ON c.company_id = ${companyId}::uuid AND c.id = d.contract_id
-        JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
-        JOIN lodged own ON e.entry_date BETWEEN own.period_from AND own.period_to
-       WHERE own.period_to < ${from}::date
-         AND d.tax > ${ADJUSTMENT_NOTE_REQUIRED_OVER}::numeric
-         AND NOT ${held(companyId, sql`own.lodged_on`, true)}
-         AND ${held(companyId, sql`${heldOn}::date`, lodgement !== null)}
-         AND NOT EXISTS (
-               SELECT 1 FROM lodged l
-                WHERE l.period_from > own.period_to
-                  AND NOT (l.period_from = ${from}::date AND l.period_to = ${to}::date)
-                  AND ${lodgement ? sql`(l.lodged_on, l.period_from) < (${heldOn}::date, ${from}::date)` : sql`TRUE`}
-                  AND ${held(companyId, sql`l.lodged_on`, true)})
-       ORDER BY e.entry_date, d.document_date, c.reference, d.source_type, d.source_id`.execute(trx)
-  ).rows;
-  const carriedIn = (await adjustable(trx, companyId, carriedRows)).map((r): CarriedDecrease => ({
-    ...noteOf(r),
-    sourceFrom: r.source_from ?? '',
-    sourceTo: r.source_to ?? '',
-    sourceLodgedOn: r.source_lodged_on ?? '',
-  }));
-  const carriedInTotal = totalsOf(carriedIn);
+  // T-0457 (DL-1636): a lodgement without a snapshot lists its own decreases over $75 and the
+  // decreases carried in, for the preparer to confirm (and for recordLodgedBas to store).
+  const confirmationCandidates: ConfirmationCandidate[] =
+    lodgement && !snapshot
+      ? [
+          ...ownRows.map((r): ConfirmationCandidate => ({
+            ...noteOf(r),
+            kind: 'own_period',
+            heldAtLodgement: r.held,
+          })),
+          ...carriedIn.map(
+            ({
+              sourceFrom: _f,
+              sourceTo: _t,
+              sourceLodgedOn: _l,
+              ...m
+            }): ConfirmationCandidate => ({
+              ...m,
+              kind: 'carried_in',
+              heldAtLodgement: true,
+            }),
+          ),
+        ]
+      : [];
+  const lodgedBasWarnings = await lodgedBasWarningsOf(trx, {
+    companyId,
+    from,
+    to,
+    lodgement,
+    snapshot,
+    confirmationCandidates,
+    carriedIn,
+    assumed,
+    asAt,
+  });
+
+  // A lodged BAS whose snapshot says it claimed a decrease of its own period (a confirmed
+  // pre-T-0457 lodgement) reports it: only the rest is left out (DL-1634).
+  const claimedHere = new Set(
+    (snapshot?.decreases ?? [])
+      .filter((x) => x.treatment === 'claimed_in_period')
+      .map((x) => `${x.sourceType}:${x.sourceId}`),
+  );
+  const excluded = leftOut.filter((m) => !claimedHere.has(`${m.sourceType}:${m.sourceId}`));
+  const excludedTotal = totalsOf(excluded);
 
   // The moved amounts are each entry's own label contribution, on this period's basis (DL-1617).
   const excludedLabels = await entryLabels(trx, companyId, bas.basis, [
-    { from, to, entryIds: missingAdjustmentNotes.map((m) => m.entryId) },
+    { from, to, entryIds: excluded.map((m) => m.entryId) },
   ]);
   const byPeriod = new Map<string, { from: string; to: string; entryIds: string[] }>();
   for (const m of carriedIn) {
@@ -878,17 +1188,17 @@ export async function prepareSingleSupplyBas(
     ).rows[0]?.movement ?? '0',
   );
   const controlAfterMoves = gstControl
-    .plus(missingAdjustmentNotesTotal.decreaseTax)
+    .plus(excludedTotal.decreaseTax)
     .minus(carriedInTotal.decreaseTax);
   const gstReconciliation: GstReconciliation = {
     gstControl: numeric(gstControl.toString()),
-    excludedTax: missingAdjustmentNotesTotal.decreaseTax,
+    excludedTax: excludedTotal.decreaseTax,
     carriedInTax: carriedInTotal.decreaseTax,
     controlAfterMoves: numeric(controlAfterMoves.toString()),
     reported1A: reportedRaw['1A'],
     unexplained: numeric(new Decimal(reportedRaw['1A']).minus(controlAfterMoves).toString()),
     moved: [
-      ...missingAdjustmentNotes.map((m): MovedDecrease => ({
+      ...excluded.map((m): MovedDecrease => ({
         ...m,
         direction: 'excluded',
         sourceFrom: null,
@@ -946,6 +1256,7 @@ export async function prepareSingleSupplyBas(
     gstDrift,
     missingAdjustmentNotes,
     missingAdjustmentNotesTotal,
+    claimedBeforeNoteHeld,
     lodgementWarnings,
     labels,
     moves,
@@ -955,5 +1266,791 @@ export async function prepareSingleSupplyBas(
     carriedInTotal,
     carriedInLabels,
     gstReconciliation,
+    snapshot,
+    confirmationCandidates,
+    lodgedBasWarnings,
   };
+}
+
+const ATO_CORRECTION =
+  "Under the ATO's correcting GST errors rules, a decrease not claimed in the BAS it belonged to is " +
+  'a credit error (GST overpaid): it can be corrected in a later BAS within the 4-year period of ' +
+  'review, and LedgerForce carries an unclaimed decrease into the next BAS you lodge. A decrease ' +
+  'claimed in a BAS it did not belong to is a debit error (GST underpaid): it can be corrected in a ' +
+  'later BAS only within the ATO time and value limits, and never for an error that came from ' +
+  'recklessness or intentional disregard of the law; otherwise revise the earlier BAS. An error ' +
+  'is corrected once only.';
+
+/** The short debit-error limits, after text that already says a double claim is a debit error. */
+const DEBIT_LIMITS =
+  '(ATO correcting GST errors: a debit error can be corrected in a later BAS only within the ATO ' +
+  'time and value limits, and never after recklessness or intentional disregard of the law; ' +
+  'otherwise revise the earlier BAS.)';
+
+const CREDIT_CORRECTED =
+  'no further action except records: keep the adjustment note and both BASs’ working papers ' +
+  '(ATO correcting GST errors: a credit error can be corrected in a later BAS within the 4-year ' +
+  'period of review, once only).';
+
+const period = (f: string, t: string) => `${f}..${t}`;
+
+/** At most `max` references named in a message; the warning's `decreases` lists them all. */
+const LISTED_MAX = 10;
+
+interface AttributionRow extends DecreaseRow {
+  own_id: string;
+  own_from: string;
+  own_to: string;
+  own_snap: string | null;
+  legal_id: string | null;
+  legal_from: string | null;
+  legal_to: string | null;
+  legal_lodged_on: string | null;
+  legal_snap: string | null;
+  /** The legal lodgement was recorded before the claiming snapshot, or its claims were confirmed. */
+  recorded_in_order: boolean;
+  actual_id: string | null;
+  actual_from: string | null;
+  actual_to: string | null;
+  actual_lodged_on: string | null;
+}
+
+/** A decrease withheld only because a lodgement without a snapshot is assumed to have claimed it. */
+export interface AssumedDecrease extends MissingAdjustmentNote {
+  readonly sourceFrom: string;
+  readonly sourceTo: string;
+  readonly assumedFrom: string;
+  readonly assumedTo: string;
+}
+
+/**
+ * The lodged-BAS warnings of a period (T-0457, RQ-0254 Findings 3–5, DL-1635; review fixes
+ * ADR-0140 A5, DL-1663..DL-1664). Warnings, never refusals: late or backdated records, attribution
+ * that differs from the snapshots' claims, earlier periods with decreases but no lodgement record,
+ * decreases carried past a period with no lodgement record, decreases withheld because an
+ * unconfirmed lodgement is assumed to have claimed them, and lodgements to confirm. Used by the
+ * preparation and by recordLodgedBas after it stores a snapshot (no second preparation, L3).
+ */
+/**
+ * ADR-0140 A8 (re-review 4 T1, DL-1678): claims stored by lodgements recorded after their lodgement
+ * day that LedgerForce could not have made on that day, and the reverse (a decrease it would have
+ * claimed then but stored as left out). Only snapshots stored at lodgement are replayed: a
+ * preparer's confirmation states what was lodged.
+ */
+async function staleClaimWarnings(
+  trx: Trx,
+  q: {
+    companyId: string;
+    from: string;
+    to: string;
+    lodgementId: string | null;
+    carriedIn: readonly CarriedDecrease[];
+  },
+): Promise<
+  {
+    code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY';
+    other: { from: string; to: string };
+    decreases: MissingAdjustmentNote[];
+    message: string;
+  }[]
+> {
+  const { companyId, from, to, lodgementId } = q;
+  const candidates = (
+    await sql<{
+      id: string;
+      from: string;
+      to: string;
+      lodged_on: string;
+      recorded_on: string;
+      recorded_at: Date;
+      next_free: boolean;
+    }>`
+      SELECT l.id::text, to_char(l.period_from, 'YYYY-MM-DD') AS from,
+             to_char(l.period_to, 'YYYY-MM-DD') AS to, to_char(l.lodged_on, 'YYYY-MM-DD') AS lodged_on,
+             to_char((l.created_at AT TIME ZONE app.sod_report_timezone())::date, 'YYYY-MM-DD') AS recorded_on,
+             l.created_at AS recorded_at,
+             NOT EXISTS (SELECT 1 FROM app.bas_lodgement b
+                           JOIN app.bas_lodgement_snapshot bs
+                             ON bs.tenant_id = b.tenant_id AND bs.lodgement_id = b.id
+                          WHERE b.company_id = l.company_id
+                            AND b.period_from > l.period_to AND b.period_from < ${from}::date
+                            -- lodged after this record, so its preparation showed the warning
+                            AND b.lodged_on > (l.created_at AT TIME ZONE app.sod_report_timezone())::date) AS next_free
+        FROM app.bas_lodgement l
+        JOIN app.bas_lodgement_snapshot s ON s.tenant_id = l.tenant_id AND s.lodgement_id = l.id
+       WHERE l.company_id = ${companyId}::uuid
+         AND s.origin = 'at_lodgement'
+         AND (l.created_at AT TIME ZONE app.sod_report_timezone())::date > l.lodged_on
+         AND (l.period_to < ${from}::date
+              OR (l.period_from = ${from}::date AND l.period_to = ${to}::date))
+       ORDER BY l.period_from`.execute(trx)
+  ).rows;
+  const carriedHere = new Set(q.carriedIn.map((m) => `${m.sourceType}:${m.sourceId}`));
+  const out: Awaited<ReturnType<typeof staleClaimWarnings>> = [];
+  for (const l of candidates) {
+    const self = l.id === lodgementId;
+    // Only BASs not yet lodged get the warnings about earlier BASs: the next one (no BAS lodged
+    // after this record, which would have shown the warning, lies in between), or one that
+    // carries the decrease. A lodged BAS shows its own.
+    if (!self && lodgementId !== null) continue;
+    const snap = await lodgedBasSnapshot(trx, { companyId, lodgementId: l.id });
+    const storedClaims = new Map(
+      (snap?.decreases ?? [])
+        .filter((x) => x.treatment !== 'excluded')
+        .map((x) => [`${x.sourceType}:${x.sourceId}`, x]),
+    );
+    const known = await decreaseTreatment(trx, {
+      companyId,
+      from: l.from,
+      to: l.to,
+      lodgement: null,
+      snapshot: null,
+      heldOn: l.lodged_on,
+      knownOn: l.lodged_on,
+    });
+    const knownClaims = new Map<string, MissingAdjustmentNote>();
+    for (const r of known.ownRows)
+      if (r.held) knownClaims.set(`${r.source_type}:${r.source_id}`, noteOf(r));
+    for (const m of known.carriedIn) {
+      const { sourceFrom: _f, sourceTo: _t, sourceLodgedOn: _l, ...rest } = m;
+      knownClaims.set(`${m.sourceType}:${m.sourceId}`, rest);
+    }
+    const storedOnly = [...storedClaims.entries()]
+      .filter(([k]) => !knownClaims.has(k))
+      .map(([, x]) => x);
+    const knownOnly = [...knownClaims.entries()]
+      .filter(([k]) => !storedClaims.has(k))
+      .map(([k, m]) => ({ k, m }));
+    const notesOf = async (keys: readonly string[]) => {
+      if (keys.length === 0) return [];
+      // The stored rows carry the decrease's identity; read the rest from the source.
+      const rows = (
+        await sql<DecreaseRow>`
+          ${decreasesCte(companyId)}
+          SELECT ${DECREASE_COLUMNS}, NULL::text AS source_from, NULL::text AS source_to,
+                 NULL::text AS source_lodged_on
+            FROM decreases d
+            JOIN app.single_supply_contract c ON c.company_id = ${companyId}::uuid AND c.id = d.contract_id
+            JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
+           WHERE (d.source_type || ':' || d.source_id::text) IN (${sql.join(keys.map((k) => sql`${k}`))})
+           ORDER BY e.entry_date, d.document_date, c.reference, d.source_type, d.source_id`.execute(
+          trx,
+        )
+      ).rows;
+      return rows.map(noteOf);
+    };
+    const show = (k: string) => self || l.next_free || carriedHere.has(k);
+    const claimedLate = await notesOf(
+      storedOnly.map((x) => `${x.sourceType}:${x.sourceId}`).filter(show),
+    );
+    const leftLate = knownOnly.filter(({ k }) => show(k)).map(({ m }) => m);
+    if (claimedLate.length === 0 && leftLate.length === 0) continue;
+
+    // What was recorded after the lodgement day and before this record: other lodgements (or
+    // their confirmations) and the postings of the decreases named.
+    const later = (
+      await sql<{ p_from: string; p_to: string; on: string; what: string }>`
+        SELECT to_char(o.period_from, 'YYYY-MM-DD') AS p_from, to_char(o.period_to, 'YYYY-MM-DD') AS p_to,
+               to_char((t.at AT TIME ZONE app.sod_report_timezone())::date, 'YYYY-MM-DD') AS on, t.what
+          FROM app.bas_lodgement o
+          CROSS JOIN LATERAL (
+            SELECT o.created_at AS at, 'recorded' AS what
+            UNION ALL
+            SELECT os.created_at, 'confirmed' FROM app.bas_lodgement_snapshot os
+             WHERE os.tenant_id = o.tenant_id AND os.lodgement_id = o.id
+               AND os.origin = 'preparer_confirmed') t
+         WHERE o.company_id = ${companyId}::uuid AND o.id <> ${l.id}::uuid
+           AND (t.at AT TIME ZONE app.sod_report_timezone())::date > ${l.lodged_on}::date
+           AND t.at < ${l.recorded_at}
+         ORDER BY t.at`.execute(trx)
+    ).rows;
+    const posted = new Map(
+      (
+        await sql<{ k: string; on: string }>`
+          ${decreasesCte(companyId)}
+          SELECT d.source_type || ':' || d.source_id::text AS k,
+                 to_char((d.recorded_at AT TIME ZONE app.sod_report_timezone())::date, 'YYYY-MM-DD') AS on
+            FROM decreases d
+           WHERE (d.source_type || ':' || d.source_id::text)
+                 IN (${sql.join([...claimedLate, ...leftLate].map((m) => sql`${`${m.sourceType}:${m.sourceId}`}`))})
+             AND (d.recorded_at AT TIME ZONE app.sod_report_timezone())::date > ${l.lodged_on}::date`.execute(
+          trx,
+        )
+      ).rows.map((r) => [r.k, r.on]),
+    );
+    const causes = (ms: readonly MissingAdjustmentNote[]) => {
+      const parts = [
+        ...later.map(
+          (o) =>
+            `the BAS for ${period(o.p_from, o.p_to)} was ${o.what === 'confirmed' ? 'confirmed' : 'recorded as lodged'} on ${o.on}`,
+        ),
+        ...ms.flatMap((m) => {
+          const on = posted.get(`${m.sourceType}:${m.sourceId}`);
+          return on ? [`${m.reference} was recorded on ${on}`] : [];
+        }),
+      ];
+      return parts.length > 0 ? parts.join('; ') : `a record was made after ${l.lodged_on}`;
+    };
+    const listed = (ms: readonly MissingAdjustmentNote[]) =>
+      ms
+        .slice(0, LISTED_MAX)
+        .map((m) => `${m.reference} (${m.entryDate}, GST ${dollars(new Decimal(m.decreaseTax))})`)
+        .join(', ') + (ms.length > LISTED_MAX ? ` and ${String(ms.length - LISTED_MAX)} more` : '');
+    const subject = self ? 'This BAS' : `The BAS for ${period(l.from, l.to)}`;
+    const when =
+      `was recorded as lodged on ${l.recorded_on}, after its lodgement day ${l.lodged_on}, and ` +
+      `stores what LedgerForce prepared when it was recorded`;
+    if (claimedLate.length > 0) {
+      const n = claimedLate.length;
+      const them = n === 1 ? 'it' : 'them';
+      const they = n === 1 ? 'it' : 'they';
+      out.push({
+        code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
+        other: { from: l.from, to: l.to },
+        decreases: claimedLate,
+        message:
+          `${subject} ${when}: it is stored as claiming ${String(n)} decrease${n === 1 ? '' : 's'} ` +
+          `with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} (${listed(claimedLate)}) that ` +
+          `LedgerForce would not have claimed from the records it had on ${l.lodged_on}, because ` +
+          `${causes(claimedLate)}. If ${self ? 'this BAS' : 'that BAS'} as lodged did not claim ` +
+          `${them}, ${they} ${n === 1 ? 'has' : 'have'} never been claimed (GST overpaid, a credit ` +
+          `error)` +
+          (self
+            ? ': later BASs treat ' + them + ' as claimed here.'
+            : `: ${they} ${n === 1 ? 'is' : 'are'} not in this BAS, because LedgerForce treats ` +
+              `${them} as claimed there.`) +
+          ` Check that BAS as lodged. LedgerForce cannot yet store lodged figures that differ ` +
+          `from its preparation.`,
+      });
+    }
+    if (leftLate.length > 0) {
+      const n = leftLate.length;
+      const them = n === 1 ? 'it' : 'them';
+      const they = n === 1 ? 'it' : 'they';
+      const here = !self && leftLate.some((m) => carriedHere.has(`${m.sourceType}:${m.sourceId}`));
+      out.push({
+        code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
+        other: { from: l.from, to: l.to },
+        decreases: leftLate,
+        message:
+          `${subject} ${when}: it is stored as leaving out ${String(n)} decrease${n === 1 ? '' : 's'} ` +
+          `with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} (${listed(leftLate)}) that ` +
+          `LedgerForce would have claimed from the records it had on ${l.lodged_on} (${causes(leftLate)} ` +
+          `later). If ${self ? 'this BAS' : 'that BAS'} as lodged claimed ${them}, ${they} ` +
+          `${n === 1 ? 'is' : 'are'} claimed there` +
+          (here
+            ? `, and claiming ${them} in this BAS as well underpays GST (a debit error): leave ` +
+              `${them} out of this BAS.`
+            : ', and claiming ' + them + ' again in a later BAS underpays GST (a debit error).') +
+          ` Check that BAS as lodged.`,
+      });
+    }
+  }
+  return out;
+}
+
+export async function lodgedBasWarningsOf(
+  trx: Trx,
+  q: {
+    companyId: string;
+    from: string;
+    to: string;
+    lodgement: BasLodgement | null;
+    snapshot: LodgedBasSnapshot | null;
+    confirmationCandidates: readonly ConfirmationCandidate[];
+    carriedIn: readonly CarriedDecrease[];
+    assumed: readonly AssumedDecrease[];
+    /** The preparation date: decides which later periods have ended (A7, S1). */
+    asAt: string;
+  },
+): Promise<LodgedBasWarning[]> {
+  const { companyId, from, to, lodgement } = q;
+  const out: LodgedBasWarning[] = [];
+  const warn = (
+    code: LodgedBasWarningCode,
+    other: { from: string; to: string } | null,
+    decreases: readonly MissingAdjustmentNote[],
+    message: string,
+    periods: readonly BasPeriod[] = [],
+  ) =>
+    out.push({
+      code,
+      message,
+      from: other?.from ?? null,
+      to: other?.to ?? null,
+      decreases,
+      periods,
+      ...totalsOf(decreases),
+    });
+  const listed = (ms: readonly MissingAdjustmentNote[]) =>
+    ms
+      .slice(0, LISTED_MAX)
+      .map((m) => `${m.reference} (${m.entryDate}, GST ${dollars(new Decimal(m.decreaseTax))})`)
+      .join(', ') + (ms.length > LISTED_MAX ? ` and ${String(ms.length - LISTED_MAX)} more` : '');
+  const decreasesWord = (n: number) => `${String(n)} decrease${n === 1 ? '' : 's'}`;
+
+  const settings = (
+    await sql<{ from: string; frequency: BasFrequencySetting }>`
+      SELECT to_char(effective_from, 'YYYY-MM-DD') AS from, bas_frequency AS frequency
+        FROM app.tax_settings WHERE company_id = ${companyId}::uuid
+       ORDER BY effective_from`.execute(trx)
+  ).rows;
+  const lodgements = (
+    await sql<{ from: string; to: string; lodged_on: string }>`
+      SELECT to_char(period_from, 'YYYY-MM-DD') AS from, to_char(period_to, 'YYYY-MM-DD') AS to,
+             to_char(lodged_on, 'YYYY-MM-DD') AS lodged_on
+        FROM app.bas_lodgement WHERE company_id = ${companyId}::uuid
+       ORDER BY period_from`.execute(trx)
+  ).rows;
+  const named = (ps: readonly BasPeriod[]) => ps.map((x) => period(x.from, x.to)).join(', ');
+
+  if (lodgement) {
+    // Late: a later period's lodgement was recorded before this one; backdated: lodged before it.
+    const later = (
+      await sql<{ period_from: string; period_to: string; lodged_on: string }>`
+        SELECT to_char(o.period_from, 'YYYY-MM-DD') AS period_from,
+               to_char(o.period_to, 'YYYY-MM-DD') AS period_to,
+               to_char(o.lodged_on, 'YYYY-MM-DD') AS lodged_on
+          FROM app.bas_lodgement o
+          JOIN app.bas_lodgement p ON p.tenant_id = o.tenant_id AND p.id = ${lodgement.lodgementId}::uuid
+         WHERE o.company_id = ${companyId}::uuid AND o.period_from > p.period_to
+           AND o.created_at < p.created_at
+         ORDER BY o.period_from LIMIT 1`.execute(trx)
+    ).rows[0];
+    if (later) {
+      const backdated = lodgement.lodgedOn < later.lodged_on;
+      warn(
+        'LODGEMENT_RECORDED_LATE',
+        { from: later.period_from, to: later.period_to },
+        [],
+        `This BAS (lodged on ${lodgement.lodgedOn}) was recorded after the lodgement of the later ` +
+          `period ${period(later.period_from, later.period_to)} (lodged on ${later.lodged_on})` +
+          (backdated ? ', and its lodgement day is before that one' : '') +
+          '. Carried decreases follow what each BAS stored when its lodgement was recorded; check ' +
+          'any attribution difference listed here.',
+      );
+    }
+
+    // Attribution: the BAS the law attributes each decrease to (its own if the note was held at
+    // its lodgement, else the first lodged after it while held) against the snapshot that claims
+    // it. A note recorded after a lodgement record was not held at that lodgement (A5, M7).
+    const rows = (
+      await sql<AttributionRow>`
+        ${decreasesCte(companyId)},
+        ${lodgedCtes(companyId)},
+        ds AS (
+          SELECT d.*, own.id AS own_id, own.period_from AS own_from, own.period_to AS own_to,
+                 own.snapshot_id AS own_snap,
+                 CASE WHEN ${held(companyId, sql`own.lodged_on`, sql`own.created_at`)}
+                      THEN own.id
+                      ELSE (SELECT l.id FROM lodged l
+                             WHERE l.period_from > own.period_to
+                               AND ${held(companyId, sql`l.lodged_on`, sql`l.created_at`)}
+                             ORDER BY l.lodged_on, l.period_from LIMIT 1) END AS legal_id,
+                 (SELECT k.lodgement_id FROM claims k
+                   WHERE k.source_type = d.source_type AND k.source_id = d.source_id
+                     AND k.treatment <> 'excluded') AS actual_id
+            FROM decreases d
+            JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
+            JOIN lodged own ON e.entry_date BETWEEN own.period_from AND own.period_to
+           WHERE d.tax > ${ADJUSTMENT_NOTE_REQUIRED_OVER}::numeric)
+        SELECT ${DECREASE_COLUMNS}, NULL::text AS source_from, NULL::text AS source_to,
+               NULL::text AS source_lodged_on,
+               d.own_id::text, to_char(d.own_from, 'YYYY-MM-DD') AS own_from,
+               to_char(d.own_to, 'YYYY-MM-DD') AS own_to, d.own_snap::text,
+               d.legal_id::text, to_char(lg.period_from, 'YYYY-MM-DD') AS legal_from,
+               to_char(lg.period_to, 'YYYY-MM-DD') AS legal_to,
+               to_char(lg.lodged_on, 'YYYY-MM-DD') AS legal_lodged_on,
+               lg.snapshot_id::text AS legal_snap,
+               COALESCE(lg.created_at < ac.snapshot_at
+                        OR (lg.snapshot_origin = 'preparer_confirmed'
+                            AND EXISTS (SELECT 1 FROM claims k
+                                         WHERE k.lodgement_id = lg.id
+                                           AND k.source_type = d.source_type
+                                           AND k.source_id = d.source_id)),
+                        FALSE) AS recorded_in_order,
+               d.actual_id::text, to_char(ac.period_from, 'YYYY-MM-DD') AS actual_from,
+               to_char(ac.period_to, 'YYYY-MM-DD') AS actual_to,
+               to_char(ac.lodged_on, 'YYYY-MM-DD') AS actual_lodged_on
+          FROM ds d
+          JOIN app.single_supply_contract c ON c.company_id = ${companyId}::uuid AND c.id = d.contract_id
+          JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
+          LEFT JOIN lodged lg ON lg.id = d.legal_id
+          LEFT JOIN lodged ac ON ac.id = d.actual_id
+         WHERE ${lodgement.lodgementId}::uuid IN (d.own_id, d.legal_id, d.actual_id)
+         ORDER BY e.entry_date, d.document_date, c.reference, d.source_type, d.source_id`.execute(
+        trx,
+      )
+    ).rows;
+    const me = lodgement.lodgementId;
+    const groups = new Map<
+      string,
+      {
+        other: { from: string; to: string } | null;
+        text: string;
+        corrected: boolean;
+        unsure: boolean;
+        ms: MissingAdjustmentNote[];
+      }
+    >();
+    for (const a of await adjustable(trx, companyId, rows)) {
+      const mismatch =
+        a.legal_id === a.own_id
+          ? a.own_snap !== null && a.actual_id !== a.own_id
+          : a.legal_id !== null
+            ? a.actual_id !== a.legal_id && !(a.actual_id === null && a.legal_snap === null)
+            : a.actual_id !== null;
+      if (!mismatch) continue;
+      const own = { from: a.own_from, to: a.own_to };
+      const legal = a.legal_from && a.legal_to ? { from: a.legal_from, to: a.legal_to } : null;
+      const actual = a.actual_from && a.actual_to ? { from: a.actual_from, to: a.actual_to } : null;
+      // A5 (M5): the BAS the law attributes it to was lodged first and did not claim it, and a
+      // later BAS claimed it: that later claim corrects a credit error; it is not a debit error.
+      // A6 (re-review R2): only when the records support it. LedgerForce knows what was recorded,
+      // not what was lodged: the attributed BAS must have been recorded before the claim was (or
+      // its claims confirmed by the preparer), and lodgement records must cover every day from
+      // the decrease's own period to the claiming BAS. Otherwise the preparer checks the BAS.
+      const laterClaim =
+        legal !== null &&
+        actual !== null &&
+        a.legal_id !== a.actual_id &&
+        `${a.legal_lodged_on ?? ''}|${legal.from}` < `${a.actual_lodged_on ?? ''}|${actual.from}`;
+      const uncovered =
+        laterClaim && actual
+          ? uncoveredRanges(addDays(own.to, 1), addDays(actual.from, -1), lodgements)
+          : [];
+      const corrected = laterClaim && a.recorded_in_order && uncovered.length === 0;
+      const unsure = laterClaim && !corrected;
+      const doubt = (subject: string) =>
+        `LedgerForce has no record of a claim of ${'{them}'} in ${subject}, but cannot rely on ` +
+        `that: ` +
+        (a.recorded_in_order
+          ? `no lodgement record covers ${named(uncovered)}, between the BAS for ` +
+            `${period(own.from, own.to)} and the BAS for ${actual ? period(actual.from, actual.to) : ''}`
+          : `${subject} was recorded as lodged after the ` +
+            `BAS for ${actual ? period(actual.from, actual.to) : ''} claimed ${'{them}'}`) +
+        `. Check ${subject} as lodged${a.recorded_in_order ? ' and any BAS lodged for those days' : ''}: ` +
+        `a decrease claimed in two BASs underpays GST (a debit error)`;
+      const legalName = legal ? `the BAS for ${period(legal.from, legal.to)}` : '';
+      let other: { from: string; to: string } | null;
+      let text: string;
+      if (a.actual_id === me) {
+        other = legal ?? own;
+        text =
+          legal && corrected
+            ? `claimed in this BAS. The law attributes ${'{them}'} to ${legalName}, the first ` +
+              `lodged while the adjustment note was held, which by its lodgement record did not ` +
+              `claim ${'{them}'} (a credit error). This BAS corrects a credit error of ${legalName}`
+            : legal && unsure
+              ? `claimed in this BAS. The law attributes ${'{them}'} to ${legalName}, the first ` +
+                `lodged while the adjustment note was held. ${doubt(legalName)}`
+              : legal
+                ? `claimed in this BAS, but the law attributes ${'{them}'} to ${legalName}, the ` +
+                  `first lodged while the adjustment note was held`
+                : `claimed in this BAS before the adjustment note was held (GST Act s 29-20(3)): ` +
+                  `no BAS lodged so far held the note`;
+      } else if (a.legal_id === me) {
+        other = actual ?? own;
+        const why =
+          a.legal_id === a.own_id
+            ? 'the adjustment note was held when it was lodged'
+            : 'the first lodged while the adjustment note was held';
+        text =
+          actual && corrected
+            ? `attributable to this BAS (${why}), but by its lodgement record not claimed in it ` +
+              `(a credit error). The later BAS for ${period(actual.from, actual.to)} claimed ` +
+              `${'{them}'}: it corrects that credit error of this BAS`
+            : actual && unsure
+              ? `attributable to this BAS (${why}), and the later BAS for ` +
+                `${period(actual.from, actual.to)} claimed ${'{them}'}. ${doubt('this BAS')}`
+              : actual
+                ? `attributable to this BAS (${why}), but claimed in the BAS for ` +
+                  `${period(actual.from, actual.to)}`
+                : a.legal_id === a.own_id
+                  ? `attributable to this BAS (${why}), but by its confirmed lodgement record ` +
+                    `${'{it}'} was not claimed in it (a credit error)`
+                  : `attributable to this BAS (${why}, after the BAS for ${period(own.from, own.to)} ` +
+                    `left ${'{them}'} out), but by its lodgement record ${'{it}'} was not claimed in it`;
+      } else {
+        other = legal ?? actual;
+        text =
+          `left out of this BAS; the law attributes ${'{them}'} to ` +
+          `${legal ? legalName : 'none lodged so far'}` +
+          (actual && corrected
+            ? `, which by its lodgement record did not claim ${'{them}'} (a credit error); the ` +
+              `later BAS for ${period(actual.from, actual.to)} claimed ${'{them}'} and corrects it`
+            : actual && unsure
+              ? `, and the later BAS for ${period(actual.from, actual.to)} claimed ${'{them}'}. ` +
+                doubt(legalName)
+              : actual
+                ? `, but the BAS for ${period(actual.from, actual.to)} claimed ${'{them}'}`
+                : ', and no lodgement record shows a claim of {them}');
+      }
+      const k = `${text}|${other ? period(other.from, other.to) : ''}`;
+      const g = groups.get(k) ?? { other, text, corrected, unsure, ms: [] };
+      g.ms.push(noteOf(a));
+      groups.set(k, g);
+    }
+    for (const g of groups.values()) {
+      const n = g.ms.length;
+      const text = g.text
+        .replaceAll('{them}', n === 1 ? 'it' : 'them')
+        .replaceAll('{it}', n === 1 ? 'it' : 'they')
+        .replace('was not claimed', n === 1 ? 'was not claimed' : 'were not claimed');
+      warn(
+        'LODGED_ATTRIBUTION_DIFFERS',
+        g.other,
+        g.ms,
+        `${decreasesWord(n)} with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} ` +
+          `(${listed(g.ms)}) ${n === 1 ? 'was' : 'were'} ${text}. ` +
+          (g.corrected
+            ? `Nothing to correct: ${CREDIT_CORRECTED}`
+            : g.unsure
+              ? DEBIT_LIMITS
+              : ATO_CORRECTION),
+      );
+    }
+  }
+
+  // A6 (re-review R1, DL-1672): a decrease carried into this BAS past days that no recorded
+  // lodgement covers may already have been claimed in a BAS lodged for them (the record would
+  // have stopped the carry). Days, not periods of the frequency setting: BAS periods need not line
+  // up with it. The frequency only describes the uncovered days.
+  const gaps = new Map<string, { periods: BasPeriod[]; ms: CarriedDecrease[] }>();
+  for (const m of q.carriedIn) {
+    const ps = carryGapPeriods(settings, m.sourceTo, from, lodgements);
+    if (ps.length === 0) continue;
+    const k = named(ps);
+    const g = gaps.get(k) ?? { periods: ps, ms: [] };
+    g.ms.push(m);
+    gaps.set(k, g);
+  }
+  for (const g of gaps.values()) {
+    const n = g.ms.length;
+    const them = n === 1 ? 'it' : 'them';
+    const they = n === 1 ? 'it' : 'they';
+    const one = g.periods.length === 1;
+    warn(
+      'CARRIED_PAST_UNRECORDED_PERIOD',
+      null,
+      g.ms.map(({ sourceFrom: _f, sourceTo: _t, sourceLodgedOn: _l, ...m }) => m),
+      `${decreasesWord(n)} with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} carried into this BAS ` +
+        `(${listed(g.ms)}) ${n === 1 ? 'was' : 'were'} left out of an earlier BAS, and no ` +
+        `lodgement record covers ${one ? 'the days' : 'the ranges'} ${named(g.periods)} in ` +
+        `between. If a BAS covering any of those days was lodged, ${they} may already have been ` +
+        `claimed there: record that lodgement before you lodge this BAS. Claiming ${them} twice ` +
+        `underpays GST (a debit error).`,
+      g.periods,
+    );
+  }
+
+  // A7 (re-review 3 S1, DL-1675): a decrease carried into this BAS may already have been claimed
+  // by a LATER BAS lodged but not recorded. Days after this BAS that no lodgement record covers
+  // count once their calendar month has ended on the preparation date, or when they fall before a later
+  // recorded lodgement. Preparing the most recent ended period on time names nothing.
+  if (q.carriedIn.length > 0) {
+    const later = laterGapPeriods(settings, to, q.asAt, lodgements);
+    if (later.length > 0) {
+      const ms = q.carriedIn;
+      const n = ms.length;
+      const they = n === 1 ? 'it' : 'they';
+      const them = n === 1 ? 'it' : 'them';
+      // Re-review 4 t2: days inside a period of the frequency in force that has not ended (a
+      // quarter or year not yet due) matter only if a BAS was lodged for them on its own.
+      const frequencyOn = (day: string) =>
+        settings.filter((x) => x.from <= `${day.slice(0, 7)}-01`).at(-1)?.frequency ?? 'monthly';
+      const open = later.filter(
+        (r) => frequencyOn(r.from) !== 'monthly' && nominalPeriodOf(settings, r.from).to >= q.asAt,
+      );
+      const soft =
+        open.length > 0
+          ? ` ${open.length === 1 ? 'The days' : 'The ranges'} ${named(open)} are in a ` +
+            `${frequencyOn(open[0]?.from ?? to)} BAS period that has not ` +
+            `ended: they matter only if a BAS was lodged for some of those days on their own (for ` +
+            `example a monthly BAS).`
+          : '';
+      warn(
+        'LATER_PERIOD_NOT_RECORDED',
+        null,
+        ms.map(({ sourceFrom: _f, sourceTo: _t, sourceLodgedOn: _l, ...m }) => m),
+        `${decreasesWord(n)} with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} carried into this BAS ` +
+          `(${listed(ms)}) ${n === 1 ? 'is' : 'are'} claimed here, and no lodgement record covers ` +
+          `${later.length === 1 ? 'the days' : 'the ranges'} ${named(later)} after it. If a BAS ` +
+          `covering any of those days was lodged, it may already have claimed ${them}` +
+          // Re-review 4 t1: a lodged BAS cannot be changed by recording or leaving out.
+          (lodgement
+            ? `, and this lodged BAS claimed ${them} as well: record that lodgement and check both ` +
+              `BASs as lodged. A decrease claimed twice underpays GST (a debit error).`
+            : `: record that lodgement before you lodge this BAS. Claiming ${them} twice underpays ` +
+              `GST (a debit error); if ${they} ${n === 1 ? 'was' : 'were'} claimed there, leave ` +
+              `${them} out here.`) +
+          soft,
+        later,
+      );
+    }
+  }
+
+  // A7 (re-review 3 S2, DL-1675): days of this BAS already in a different recorded lodgement.
+  // Recording such a BAS is refused (PERIOD_OVERLAPS_LODGEMENT), but only after it may have been
+  // lodged; the preparation says so first.
+  for (const l of lodgements) {
+    if (l.from > to || l.to < from || (l.from === from && l.to === to)) continue;
+    const overlap = { from: l.from > from ? l.from : from, to: l.to < to ? l.to : to };
+    warn(
+      'PERIOD_OVERLAPS_LODGEMENT',
+      { from: l.from, to: l.to },
+      [],
+      `The days ${period(overlap.from, overlap.to)} of this BAS are already in the BAS for ` +
+        `${period(l.from, l.to)}, recorded as lodged on ${l.lodged_on}: everything dated on ` +
+        `those days was reported there. Lodging this BAS as well reports it twice. Prepare the ` +
+        `BAS for days no lodgement record covers instead.`,
+      [overlap],
+    );
+  }
+
+  // A8 (re-review 4 T1, DL-1678): a lodgement recorded after its lodgement day stores what
+  // LedgerForce prepared when it was recorded, which can rest on records made after the BAS was
+  // lodged (an earlier lodgement recorded in the same batch, an entry posted late). Replaying the
+  // lodgement day with only what was recorded by its end shows the claims that rest on later
+  // records: warned on the BAS itself, on the next BAS not yet lodged, and on any BAS that carries
+  // such a decrease. Same-day records cannot be told apart (A8).
+  for (const w of await staleClaimWarnings(trx, {
+    companyId,
+    from,
+    to,
+    lodgementId: lodgement?.lodgementId ?? null,
+    carriedIn: q.carriedIn,
+  })) {
+    warn(w.code, w.other, w.decreases, w.message);
+  }
+
+  // A5 (C2): decreases over $75 dated before this period on a day no lodgement record covers,
+  // not claimed by any snapshot. Periods with no such decrease are never named; each is named by
+  // its uncovered days within its nominal period, never by covered days or days of this BAS (A6).
+  const limbo = (
+    await sql<DecreaseRow>`
+      ${decreasesCte(companyId)},
+      ${lodgedCtes(companyId)}
+      SELECT ${DECREASE_COLUMNS}, NULL::text AS source_from, NULL::text AS source_to,
+             NULL::text AS source_lodged_on
+        FROM decreases d
+        JOIN app.single_supply_contract c ON c.company_id = ${companyId}::uuid AND c.id = d.contract_id
+        JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
+       WHERE e.entry_date < ${from}::date
+         AND d.tax > ${ADJUSTMENT_NOTE_REQUIRED_OVER}::numeric
+         AND NOT EXISTS (SELECT 1 FROM lodged l WHERE e.entry_date BETWEEN l.period_from AND l.period_to)
+         AND NOT EXISTS (SELECT 1 FROM claims k
+                          WHERE k.treatment <> 'excluded'
+                            AND k.source_type = d.source_type AND k.source_id = d.source_id)
+       ORDER BY e.entry_date, d.document_date, c.reference, d.source_type, d.source_id`.execute(trx)
+  ).rows;
+  const missing = (await adjustable(trx, companyId, limbo)).map(noteOf);
+  if (missing.length > 0) {
+    const n = missing.length;
+    const byPeriod = new Map<string, { p: BasPeriod; ms: MissingAdjustmentNote[] }>();
+    for (const m of missing) {
+      const p = uncoveredPieceOf(settings, m.entryDate, from, lodgements) ?? {
+        from: m.entryDate,
+        to: m.entryDate,
+      };
+      const g = byPeriod.get(p.from) ?? { p, ms: [] };
+      g.ms.push(m);
+      byPeriod.set(p.from, g);
+    }
+    const ps = [...byPeriod.values()];
+    warn(
+      'EARLIER_PERIOD_NOT_LODGED',
+      null,
+      missing,
+      `${decreasesWord(n)} with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} ` +
+        `${n === 1 ? 'is' : 'are'} in ${ps.length === 1 ? 'an earlier period' : 'earlier periods'} ` +
+        `with no lodgement record: ` +
+        ps
+          .map(
+            (g) =>
+              `${period(g.p.from, g.p.to)} (${decreasesWord(g.ms.length)}, GST ` +
+              `${dollars(new Decimal(totalsOf(g.ms).decreaseTax))})`,
+          )
+          .join(', ') +
+        ` — ${listed(missing)}. If the BAS for ${ps.length === 1 ? 'that period' : 'such a period'} ` +
+        `was lodged, record the lodgement: until then LedgerForce cannot tell whether ` +
+        `${n === 1 ? 'it was' : 'they were'} claimed or left out, and nothing carries ` +
+        `${n === 1 ? 'it' : 'them'} forward (a decrease never claimed overpays GST).`,
+      ps.map((g) => g.p),
+    );
+  }
+
+  // A5 (M6): decreases this BAS would carry but for a lodgement recorded without a snapshot that
+  // LedgerForce assumes claimed them (R10 by lodgement days).
+  const assumedBy = new Map<string, { from: string; to: string; ms: AssumedDecrease[] }>();
+  for (const m of q.assumed) {
+    const k = period(m.assumedFrom, m.assumedTo);
+    const g = assumedBy.get(k) ?? { from: m.assumedFrom, to: m.assumedTo, ms: [] };
+    g.ms.push(m);
+    assumedBy.set(k, g);
+  }
+  for (const g of assumedBy.values()) {
+    const n = g.ms.length;
+    const them = n === 1 ? 'it' : 'them';
+    // r3: the BAS of their own period is the one assumed to have claimed them.
+    const own = g.ms.every((m) => m.sourceFrom === g.from && m.sourceTo === g.to);
+    warn(
+      'CARRY_ASSUMED_BY_UNCONFIRMED',
+      { from: g.from, to: g.to },
+      g.ms.map(({ sourceFrom: _f, sourceTo: _t, assumedFrom: _a, assumedTo: _b, ...m }) => m),
+      `${decreasesWord(n)} with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} ` +
+        (own
+          ? `dated in the period ${period(g.from, g.to)} (${listed(g.ms)}) `
+          : `left out of an earlier BAS (${listed(g.ms)}) `) +
+        `${n === 1 ? 'is' : 'are'} not carried into this BAS: the BAS for ` +
+        `${period(g.from, g.to)} was recorded as lodged without a record of what it reported, and ` +
+        `LedgerForce assumes it claimed ${them} because the adjustment note was held when it was ` +
+        `lodged (ADR-0140 R10). Confirm that BAS's decreases on its page: if it did not claim ` +
+        `${them}, ${n === 1 ? 'it is' : 'they are'} carried into this BAS; until then ${them} ` +
+        `may never be claimed (GST overpaid).`,
+    );
+  }
+
+  // Lodgements recorded without a snapshot: this one, and the sources of carried decreases.
+  const toConfirm = new Map<string, { from: string; to: string; ms: MissingAdjustmentNote[] }>();
+  if (lodgement && !q.snapshot && q.confirmationCandidates.length > 0) {
+    toConfirm.set(period(from, to), {
+      from,
+      to,
+      ms: q.confirmationCandidates.map(({ kind: _k, heldAtLodgement: _h, ...m }) => m),
+    });
+  }
+  if (q.carriedIn.length > 0) {
+    const unconfirmed = new Set(
+      (
+        await sql<{ p: string }>`
+          SELECT to_char(l.period_from, 'YYYY-MM-DD') || '..' || to_char(l.period_to, 'YYYY-MM-DD') AS p
+            FROM app.bas_lodgement l
+           WHERE l.company_id = ${companyId}::uuid
+             AND NOT EXISTS (SELECT 1 FROM app.bas_lodgement_snapshot s
+                              WHERE s.tenant_id = l.tenant_id AND s.lodgement_id = l.id)`.execute(
+          trx,
+        )
+      ).rows.map((r) => r.p),
+    );
+    for (const m of q.carriedIn) {
+      const k = period(m.sourceFrom, m.sourceTo);
+      if (!unconfirmed.has(k) || k === period(from, to)) continue;
+      const g = toConfirm.get(k) ?? { from: m.sourceFrom, to: m.sourceTo, ms: [] };
+      const { sourceFrom: _f, sourceTo: _t, sourceLodgedOn: _l, ...rest } = m;
+      g.ms.push(rest);
+      toConfirm.set(k, g);
+    }
+  }
+  for (const g of toConfirm.values()) {
+    warn(
+      'LODGEMENT_NEEDS_CONFIRMATION',
+      { from: g.from, to: g.to },
+      g.ms,
+      `The BAS for ${period(g.from, g.to)} was recorded as lodged without a record of what it ` +
+        `reported. Confirm which of these decreases it claimed (${listed(g.ms)}): until then they ` +
+        `are carried by lodgement days (ADR-0140 R10) and could be lost or claimed twice.`,
+    );
+  }
+  return out;
 }

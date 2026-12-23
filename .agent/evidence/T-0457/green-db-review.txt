@@ -1,0 +1,11 @@
+# vitest --project db packages/modules/ar packages/modules/tax packages/ledger/src/bas-recording-fence packages/ledger/src/engine packages/db/src (2026-12-23, commit 04abd7bd code)
+ Test Files  74 passed (74)
+      Tests  1584 passed (1584)
+EXIT 0
+
+# vitest --project db packages/ledger + bas-lodged-review; --project api-db apps/api/src/tax apps/api/src/ar
+ Test Files  36 passed (36)
+      Tests  274 passed (274)
+EXIT 0
+
+# pnpm typecheck: exit 0; pnpm lint: exit 0; pnpm format:check: exit 0

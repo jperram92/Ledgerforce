@@ -12,14 +12,18 @@
  *   (`checkRenderSize`, TOO_LARGE before Chromium; T-0390, DL-1573).
  * - Its halves `loadInvoiceRenditionSource` and `insertInvoiceRendition` let the outbox PDF handler
  *   render between two transactions, holding no connection while Chromium runs (T-0438, DL-1603).
+ *   `insertInvoiceRendition` stores only a `RenderedInvoice` that `renderInvoiceRendition` returned
+ *   in this process (a checked PDF bound to its invoice), re-checks the bytes and that the invoice
+ *   is a posted invoice of the company, and refuses a render whose printed remittance account is no
+ *   longer the designated, active one (`RenditionStaleError`, retryable) (T-0461, DL-1648, DL-1650).
  * The row's metadata never contains the remittance account the PDF may print (ADR-0079 control 4).
  */
 import { createHash } from 'node:crypto';
 import type { Database } from '@ledgerforce/db';
-import type { Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import {
   DocumentError,
-  loadInvoiceDocument,
+  loadInvoiceDocumentForRendition,
   type InvoiceDocumentOptions,
 } from './invoice-document.ts';
 import { renderInvoiceHtml } from './invoice-html.ts';
@@ -37,7 +41,15 @@ export interface PdfRenderPort {
   render(html: string, opts?: RenderOptions): Promise<Uint8Array>;
 }
 
-export type RenditionErrorCode = 'NOT_A_PDF' | 'TOO_LARGE' | 'NOT_FOUND' | 'NOT_POSTED';
+export type RenditionErrorCode =
+  | 'NOT_A_PDF'
+  | 'TOO_LARGE'
+  | 'NOT_FOUND'
+  | 'NOT_POSTED'
+  /** Not a `RenderedInvoice` from `renderInvoiceRendition` (T-0461, DL-1648). */
+  | 'UNCHECKED_PDF'
+  /** Not a source from `loadInvoiceRenditionSource` (T-0461 security review L-2, DL-1660). */
+  | 'UNCHECKED_SOURCE';
 
 /** A failure no retry can fix: the outbox dead-letters it at once (describeFailure). */
 export class RenditionError extends Error {
@@ -50,13 +62,29 @@ export class RenditionError extends Error {
   }
 }
 
+/**
+ * The render printed a remittance account that is no longer the designated, active one when the
+ * PDF is stored (T-0461 AC-4, DL-1650). Retryable: the outbox retries, and the retry renders again
+ * with the account in force then. Nothing was stored.
+ */
+export class RenditionStaleError extends Error {
+  readonly code = 'REMITTANCE_CHANGED';
+  readonly retryable = true;
+  constructor(message: string) {
+    super(message);
+    this.name = 'RenditionStaleError';
+  }
+}
+
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d]; // %PDF-
 
-export async function renderCheckedPdf(
-  renderer: PdfRenderPort,
-  html: string,
-): Promise<{ content: Uint8Array; sha256: string }> {
-  const content = await renderer.render(html);
+/** A PDF `renderCheckedPdf` accepted: starts with %PDF-, at most 10 MB, `sha256` of `content`. */
+export interface CheckedPdf {
+  readonly content: Uint8Array;
+  readonly sha256: string;
+}
+
+function checkPdfBytes(content: Uint8Array): void {
   if (content.length < PDF_MAGIC.length || PDF_MAGIC.some((b, i) => content[i] !== b)) {
     throw new RenditionError('NOT_A_PDF', 'the renderer returned no PDF');
   }
@@ -66,7 +94,15 @@ export async function renderCheckedPdf(
       `the PDF has ${String(content.length)} bytes; at most ${String(DOCUMENT_RENDITION_MAX_BYTES)} are stored`,
     );
   }
-  return { content, sha256: createHash('sha256').update(content).digest('hex') };
+}
+
+const sha256Of = (content: Uint8Array): string =>
+  createHash('sha256').update(content).digest('hex');
+
+export async function renderCheckedPdf(renderer: PdfRenderPort, html: string): Promise<CheckedPdf> {
+  const content = await renderer.render(html);
+  checkPdfBytes(content);
+  return Object.freeze({ content, sha256: sha256Of(content) });
 }
 
 /**
@@ -166,7 +202,23 @@ export interface StoreInvoiceRenditionInput {
  * permanent `RenditionError`s, as there. Writes nothing.
  */
 export type InvoiceRenditionSource =
-  { kind: 'stored'; renditionId: string } | { kind: 'source'; fileName: string; html: string };
+  | { kind: 'stored'; renditionId: string }
+  | {
+      kind: 'source';
+      companyId: string;
+      invoiceId: string;
+      fileName: string;
+      html: string;
+      /** The remittance account the HTML prints, or null; never printed itself (DL-1650). */
+      remittanceBankAccountId: string | null;
+    };
+
+/**
+ * The sources `loadInvoiceRenditionSource` returned in this process (frozen): the only ones
+ * `renderInvoiceRendition` renders, so a render is always of a loaded posted invoice, within the
+ * size cap, with the remittance account it really prints (T-0461 security review L-2, DL-1660).
+ */
+const loadedSources = new WeakSet<object>();
 
 export async function loadInvoiceRenditionSource(
   trx: Trx,
@@ -179,34 +231,129 @@ export async function loadInvoiceRenditionSource(
     input.invoiceId,
   );
   if (existing) return { kind: 'stored', renditionId: existing.id };
-  let doc;
+  let loaded;
   try {
-    doc = await loadInvoiceDocument(trx, input.companyId, input.invoiceId, {
+    loaded = await loadInvoiceDocumentForRendition(trx, input.companyId, input.invoiceId, {
       kms: input.kms ?? null,
     });
   } catch (e) {
     if (e instanceof DocumentError) throw new RenditionError(e.code, e.message);
     throw e;
   }
+  const { doc, remittanceBankAccountId } = loaded;
   const html = renderInvoiceHtml(doc);
   checkRenderSize(doc.lines.length, html, input.limits);
-  return { kind: 'source', fileName: `${doc.invoiceNo}.pdf`, html };
+  const source = Object.freeze({
+    kind: 'source' as const,
+    companyId: input.companyId,
+    invoiceId: input.invoiceId,
+    fileName: `${doc.invoiceNo}.pdf`,
+    html,
+    remittanceBankAccountId,
+  });
+  loadedSources.add(source);
+  return source;
+}
+
+/**
+ * A checked PDF bound to the invoice it was rendered for. Only `renderInvoiceRendition` makes
+ * one; `insertInvoiceRendition` refuses any other object, a copy included (T-0461, DL-1648).
+ */
+export interface RenderedInvoice {
+  readonly companyId: string;
+  readonly invoiceId: string;
+  readonly fileName: string;
+  readonly pdf: CheckedPdf;
+  readonly remittanceBankAccountId: string | null;
+  readonly [renderedInvoiceBrand]: true;
+}
+declare const renderedInvoiceBrand: unique symbol;
+
+/** The objects `renderInvoiceRendition` returned in this process (the runtime half of the brand). */
+const renderedInvoices = new WeakSet<object>();
+
+/** Render a loaded invoice with no transaction needed (Chromium may take up to its timeout). */
+export async function renderInvoiceRendition(
+  renderer: PdfRenderPort,
+  source: Extract<InvoiceRenditionSource, { kind: 'source' }>,
+): Promise<RenderedInvoice> {
+  if (!loadedSources.has(source)) {
+    throw new RenditionError(
+      'UNCHECKED_SOURCE',
+      'renderInvoiceRendition renders only what loadInvoiceRenditionSource returned',
+    );
+  }
+  const pdf = await renderCheckedPdf(renderer, source.html);
+  const rendered = Object.freeze({
+    companyId: source.companyId,
+    invoiceId: source.invoiceId,
+    fileName: source.fileName,
+    pdf,
+    remittanceBankAccountId: source.remittanceBankAccountId,
+  }) as RenderedInvoice;
+  renderedInvoices.add(rendered);
+  return rendered;
+}
+
+/**
+ * The checks of `insertInvoiceRendition`, in its transaction: the invoice is a posted invoice of
+ * the company (under RLS, so of this tenant), and the printed remittance account, if any, is still
+ * the designated, active one (DL-1650). Without a row lock: an approval committing between this
+ * check and the commit stores the PDF as if rendered just before the change (ADR-0136, amendment 5 note of T-0461).
+ */
+async function recheckForStore(trx: Trx, r: RenderedInvoice): Promise<void> {
+  const { rows } = await sql<{ status: string; invoice_no: string | null }>`
+    SELECT status, invoice_no FROM app.sales_invoice
+     WHERE company_id = ${r.companyId} AND id = ${r.invoiceId}::uuid`.execute(trx);
+  const inv = rows[0];
+  if (!inv) {
+    throw new RenditionError(
+      'NOT_FOUND',
+      `invoice ${r.invoiceId} is not in company ${r.companyId}`,
+    );
+  }
+  if (inv.status === 'draft' || !inv.invoice_no) {
+    throw new RenditionError('NOT_POSTED', `invoice ${r.invoiceId} is not posted`);
+  }
+  if (r.remittanceBankAccountId === null) return;
+  const { rows: current } = await sql<{ id: string }>`
+    SELECT b.id FROM app.ar_settings s
+      JOIN app.bank_account b
+        ON b.tenant_id = s.tenant_id AND b.company_id = s.company_id
+       AND b.id = s.remittance_bank_account_id
+     WHERE s.company_id = ${r.companyId} AND b.status = 'active'`.execute(trx);
+  if (current[0]?.id !== r.remittanceBankAccountId) {
+    throw new RenditionStaleError(
+      `invoice ${r.invoiceId}: the remittance account changed during the render; render again`,
+    );
+  }
 }
 
 /**
  * Stores a rendered, checked PDF once per invoice (the second half of `storeInvoiceRendition`): a
  * concurrent insert of the same document loses quietly and returns the winner's id (T-0438).
+ * Accepts only a `RenderedInvoice` from `renderInvoiceRendition` (else UNCHECKED_PDF), checks the
+ * bytes again (they are mutable) and re-checks the invoice and remittance account (T-0461).
  */
 export async function insertInvoiceRendition(
   trx: Trx,
-  input: {
-    companyId: string;
-    invoiceId: string;
-    fileName: string;
-    pdf: { content: Uint8Array; sha256: string };
-    sourceEventId: string | null;
-  },
+  rendered: RenderedInvoice,
+  opts: { sourceEventId: string | null },
 ): Promise<{ stored: boolean; renditionId: string }> {
+  if (!renderedInvoices.has(rendered)) {
+    throw new RenditionError(
+      'UNCHECKED_PDF',
+      'insertInvoiceRendition stores only what renderInvoiceRendition returned',
+    );
+  }
+  // Check a private copy: the caller's Uint8Array could still change during the awaits below.
+  const content = Buffer.from(rendered.pdf.content);
+  checkPdfBytes(content);
+  if (sha256Of(content) !== rendered.pdf.sha256) {
+    throw new RenditionError('NOT_A_PDF', 'the PDF changed after it was checked');
+  }
+  await recheckForStore(trx, rendered);
+  const input = { ...rendered, sourceEventId: opts.sourceEventId };
   const inserted = await trx
     .insertInto('app.document_rendition')
     .values({
@@ -215,9 +362,9 @@ export async function insertInvoiceRendition(
       document_id: input.invoiceId,
       file_name: input.fileName,
       content_type: 'application/pdf',
-      size_bytes: input.pdf.content.length,
+      size_bytes: content.length,
       sha256: input.pdf.sha256,
-      content: Buffer.from(input.pdf.content),
+      content,
       source_event_id: input.sourceEventId,
     })
     .onConflict((oc) =>
@@ -243,12 +390,6 @@ export async function storeInvoiceRendition(
 ): Promise<{ stored: boolean; renditionId: string }> {
   const source = await loadInvoiceRenditionSource(trx, input);
   if (source.kind === 'stored') return { stored: false, renditionId: source.renditionId };
-  const pdf = await renderCheckedPdf(input.renderer, source.html);
-  return insertInvoiceRendition(trx, {
-    companyId: input.companyId,
-    invoiceId: input.invoiceId,
-    fileName: source.fileName,
-    pdf,
-    sourceEventId: input.sourceEventId,
-  });
+  const rendered = await renderInvoiceRendition(input.renderer, source);
+  return insertInvoiceRendition(trx, rendered, { sourceEventId: input.sourceEventId });
 }

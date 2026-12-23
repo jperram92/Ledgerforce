@@ -1,0 +1,3 @@
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |db| packages/outbox/src/prepare-read-only.db.test.ts > SS-PLAT-456 prepare is read-only [T-0461] > SS-PLAT-456 a prepare that ends its transaction (COMMIT; BEGIN) fails permanently and its write is rolled back
+      Tests  1 failed | 4 passed (5)

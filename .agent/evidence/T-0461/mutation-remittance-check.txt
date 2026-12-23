@@ -1,0 +1,6 @@
+     × SS-PLAT-457 a remittance account replaced during the render is refused as retryable; the next render prints the new account 131ms
+     × SS-PLAT-457 a remittance account archived during the render is refused as retryable; the next render prints no account 115ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |db| packages/modules/documents/src/invoice-rendition-guard.db.test.ts > SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] > SS-PLAT-457 a remittance account replaced during the render is refused as retryable; the next render prints the new account
+ FAIL  |db| packages/modules/documents/src/invoice-rendition-guard.db.test.ts > SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] > SS-PLAT-457 a remittance account archived during the render is refused as retryable; the next render prints no account
+      Tests  2 failed | 4 passed (6)

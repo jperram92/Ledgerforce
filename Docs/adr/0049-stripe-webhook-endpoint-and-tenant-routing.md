@@ -90,3 +90,38 @@ Option 1, with these rules:
 ## Links
 
 - [RQ-0104](../research/RQ-0104-stripe-webhooks-receipt-refund.md), [ADR-0048](0048-stripe-payment-link-per-invoice.md), design §6.6, §6.9, T-0074
+
+## Amendment 1 — 2026-12-21: events of a connected account are ignored (T-0458, RQ-0248 Q8, DL-1651)
+
+Accepted by the building agent under the owner's delegation for security decisions (DL-0691).
+It still needs the independent security review before main.
+
+- **Rule 6 (new).** A verified event that carries `account` comes from a Stripe connected
+  account (stripe@19.1.0 `Event.account`). It reaches this endpoint only if the endpoint was
+  created with `connect: true` (RQ-0248 S11, S12). Such an event is answered
+  `200 {received: true, outcome: "ignored", reason: "connected_account_event"}`:
+  - before any database access or Stripe call, for every event type;
+  - with one warn log line, `stripe.connected_account_event_ignored`, carrying the event id, type
+    and account.
+
+  LedgerForce runs on the platform's own Stripe account (DL-1486). A connected account's payout,
+  refund or payment is not the owner company's money, and its metadata cannot be trusted to name
+  a tenant.
+- **Parsing.** `account` must be absent or match `^acct_[A-Za-z0-9]{1,250}$`. Anything else,
+  null included, is `malformed_event` (400), like any other malformed body.
+- **Unchanged.** Signature, timestamp and replay rules (2, 4); the platform's own events (no
+  `account`).
+
+| Rule | Enforced by |
+|---|---|
+| 6 | `packages/connectors/stripe/src/connected-account.contract.test.ts` (SS-PLAT-459) |
+
+### Amendment 1 — independent security review: PASS (2026-12-22, DL-1671)
+
+The review (`.agent/evidence/T-0458/security-review-1.md`) meets the condition above. Two corrections:
+
+- Rule 6 covers events that carry `account`. An event of a Stripe organisation carries `context`;
+  one without `account` is still handled as a platform event. The rule for it is card T-0477.
+- "Only if the endpoint was created with `connect: true`" describes connected-account events. It
+  could not be checked against docs.stripe.com, which is blocked from the build environment; the
+  basis is the stripe-node types.

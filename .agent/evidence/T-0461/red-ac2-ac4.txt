@@ -1,0 +1,97 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:41387
+ ❯ |db| packages/modules/documents/src/invoice-rendition-guard.db.test.ts (6 tests | 6 failed) 1505ms
+     × SS-PLAT-457 an object renderInvoiceRendition did not return is refused permanently, even with real PDF bytes 129ms
+     × SS-PLAT-457 bytes changed after the check are refused 135ms
+     × SS-PLAT-457 a render stored under another tenant finds no posted invoice there 213ms
+     × SS-PLAT-457 with the remittance account unchanged the render is stored once 111ms
+     × SS-PLAT-457 a remittance account replaced during the render is refused as retryable; the next render prints the new account 112ms
+     × SS-PLAT-457 a remittance account archived during the render is refused as retryable; the next render prints no account 109ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/documents/src/invoice-rendition-guard.db.test.ts > SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] > SS-PLAT-457 an object renderInvoiceRendition did not return is refused permanently, even with real PDF bytes
+AssertionError: expected { stored: true, …(1) } to be an instance of RenditionError
+ ❯ packages/modules/documents/src/invoice-rendition-guard.db.test.ts:167:17
+    165|       .inTenant((trx) => insertInvoiceRendition(trx, forged, { sourceE…
+    166|       .catch((e: unknown) => e);
+    167|     expect(err).toBeInstanceOf(RenditionError);
+       |                 ^
+    168|     expect(err).toMatchObject({ code: 'UNCHECKED_PDF', retryable: fals…
+    169|     // A spread copy of a real render is not the render either.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |db| packages/modules/documents/src/invoice-rendition-guard.db.test.ts > SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] > SS-PLAT-457 bytes changed after the check are refused
+TypeError: renderInvoiceRendition is not a function
+ ❯ prepare packages/modules/documents/src/invoice-rendition-guard.db.test.ts:125:10
+    123|   });
+    124|   if (source.kind !== 'source') throw new Error('expected an invoice t…
+    125|   return renderInvoiceRendition(r, source);
+       |          ^
+    126| }
+    127|
+ ❯ packages/modules/documents/src/invoice-rendition-guard.db.test.ts:178:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |db| packages/modules/documents/src/invoice-rendition-guard.db.test.ts > SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] > SS-PLAT-457 a render stored under another tenant finds no posted invoice there
+TypeError: renderInvoiceRendition is not a function
+ ❯ prepare packages/modules/documents/src/invoice-rendition-guard.db.test.ts:125:10
+    123|   });
+    124|   if (source.kind !== 'source') throw new Error('expected an invoice t…
+    125|   return renderInvoiceRendition(r, source);
+       |          ^
+    126| }
+    127|
+ ❯ packages/modules/documents/src/invoice-rendition-guard.db.test.ts:190:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |db| packages/modules/documents/src/invoice-rendition-guard.db.test.ts > SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] > SS-PLAT-457 with the remittance account unchanged the render is stored once
+TypeError: renderInvoiceRendition is not a function
+ ❯ prepare packages/modules/documents/src/invoice-rendition-guard.db.test.ts:125:10
+    123|   });
+    124|   if (source.kind !== 'source') throw new Error('expected an invoice t…
+    125|   return renderInvoiceRendition(r, source);
+       |          ^
+    126| }
+    127|
+ ❯ packages/modules/documents/src/invoice-rendition-guard.db.test.ts:201:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |db| packages/modules/documents/src/invoice-rendition-guard.db.test.ts > SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] > SS-PLAT-457 a remittance account replaced during the render is refused as retryable; the next render prints the new account
+TypeError: renderInvoiceRendition is not a function
+ ❯ prepare packages/modules/documents/src/invoice-rendition-guard.db.test.ts:125:10
+    123|   });
+    124|   if (source.kind !== 'source') throw new Error('expected an invoice t…
+    125|   return renderInvoiceRendition(r, source);
+       |          ^
+    126| }
+    127|
+ ❯ packages/modules/documents/src/invoice-rendition-guard.db.test.ts:210:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |db| packages/modules/documents/src/invoice-rendition-guard.db.test.ts > SS-PLAT-457 insertInvoiceRendition stores only a checked render of a posted invoice [T-0461] > SS-PLAT-457 a remittance account archived during the render is refused as retryable; the next render prints no account
+TypeError: renderInvoiceRendition is not a function
+ ❯ prepare packages/modules/documents/src/invoice-rendition-guard.db.test.ts:125:10
+    123|   });
+    124|   if (source.kind !== 'source') throw new Error('expected an invoice t…
+    125|   return renderInvoiceRendition(r, source);
+       |          ^
+    126| }
+    127|
+ ❯ packages/modules/documents/src/invoice-rendition-guard.db.test.ts:227:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed (6)
+   Start at  20:57:04
+   Duration  2.69s (transform 429ms, setup 0ms, import 597ms, tests 1.50s, environment 0ms)
+

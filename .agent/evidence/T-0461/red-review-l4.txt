@@ -1,0 +1,68 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:38127
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| packages/outbox/src/prepare-read-only.db.test.ts (5 tests | 2 failed) 1885ms
+     × SS-PLAT-456 commitAndContinue inside prepare is refused and its write never commits 23ms
+     × SS-PLAT-456 a prepare that ends its transaction (COMMIT; BEGIN) fails permanently and its write is rolled back 14ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/outbox/src/prepare-read-only.db.test.ts > SS-PLAT-456 prepare is read-only [T-0461] > SS-PLAT-456 commitAndContinue inside prepare is refused and its write never commits
+AssertionError: expected { …(2) } to match object { name: 'ReadOnlyTransactionError' }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "name": "ReadOnlyTransactionError",
++   "handled": [
++     "probe.prepare_commit_point",
++   ],
++   "skipped": [],
+  }
+
+ ❯ packages/outbox/src/prepare-read-only.db.test.ts:169:17
+    167|       eventId,
+    168|     }).catch((e: unknown) => e);
+    169|     expect(err).toMatchObject({ name: 'ReadOnlyTransactionError' });
+       |                 ^
+    170|     expect(await inboxRows(eventId)).toEqual([]);
+    171|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/outbox/src/prepare-read-only.db.test.ts > SS-PLAT-456 prepare is read-only [T-0461] > SS-PLAT-456 a prepare that ends its transaction (COMMIT; BEGIN) fails permanently and its write is rolled back
+AssertionError: expected { …(2) } to match object { …(2) }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "name": "PrepareTransactionEndedError",
+-   "retryable": false,
++   "handled": [
++     "probe.prepare_commit_begin",
++   ],
++   "skipped": [],
+  }
+
+ ❯ packages/outbox/src/prepare-read-only.db.test.ts:196:17
+    194|       eventId,
+    195|     }).catch((e: unknown) => e);
+    196|     expect(err).toMatchObject({ name: 'PrepareTransactionEndedError', …
+       |                 ^
+    197|     expect({ handled, inbox: await inboxRows(eventId) }).toEqual({ han…
+    198|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 passed (5)
+   Start at  04:39:46
+   Duration  4.65s (transform 506ms, setup 0ms, import 1.00s, tests 1.88s, environment 0ms)
+

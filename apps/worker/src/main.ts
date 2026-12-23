@@ -11,7 +11,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { allowPrivateMailHostsFromEnv, mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
-import { createDb, databaseUrlFromEnv } from '@ledgerforce/db';
+import { databaseUrlFromEnv } from '@ledgerforce/db';
 import { reminderEmailHandler, SmtpSender, smtpConfigFromEnv } from '@ledgerforce/email';
 import {
   StripeClient,
@@ -34,7 +34,7 @@ import { startReminderWorker } from './daily-jobs.ts';
 import { startInboxPollWorker } from './inbox-poll-jobs.ts';
 import { invoiceHandlersFromEnv } from './invoice-pdf-job.ts';
 import { startOutboxWorker } from './outbox-worker.ts';
-import { WORKER_DB_POOL_SIZE } from './pool-size.ts';
+import { createWorkerDb } from './pool-size.ts';
 import { checkPgBossPins } from './pgboss-pins.ts';
 import { salesforceWriteBackFromEnv } from './salesforce-writeback.ts';
 import { startSecurityNoticeWorker } from './security-notices.ts';
@@ -42,7 +42,7 @@ import {
   startStripePayoutSweepNoopWorker,
   startStripePayoutSweepWorker,
 } from './stripe-payout-sweep.ts';
-import { startStripeRefundSweepWorker, stripeRefundHandlers } from './stripe-refund-sweep.ts';
+import { startStripeRefundSweepConsumer, stripeRefundHandlers } from './stripe-refund-sweep.ts';
 import { startSyncIssueWorker } from './sync-issue-worker.ts';
 
 let url: string;
@@ -57,7 +57,8 @@ const heartbeat = process.env['LF_WORKER_HEARTBEAT_FILE'] ?? '/tmp/lf-worker-hea
 // install-queue (a pg-boss repair or upgrade outside it); never stops the worker (T-0331, DL-1390).
 await checkPgBossPins(url);
 
-const db = createDb(url, WORKER_DB_POOL_SIZE);
+// Pool of WORKER_DB_POOL_SIZE with an acquire timeout (T-0461, DL-1649).
+const db = createWorkerDb(url);
 const boss = new PgBoss(runtimeBossOptions(url));
 boss.on('error', (error: Error) => console.error(`pg-boss: ${error.message}`));
 await boss.start();
@@ -153,7 +154,8 @@ if (!stripeClient) {
 }
 // Salesforce write-back (T-0067, T-0441, DL-1609): needs the KMS for the sealed Salesforce tokens.
 // With an https LF_PUBLIC_URL, posted invoices carry LF_PDF_Link__c (ADR-0143 item 4); unset or
-// http registers the handler without links; a value that is not an origin stops the worker.
+// http registers the handler without links; a value that is not an origin stops the worker when
+// the KMS is configured, and is only logged without it (T-0462, DL-1646).
 let salesforce: ReturnType<typeof salesforceWriteBackFromEnv>;
 try {
   salesforce = salesforceWriteBackFromEnv(process.env, { kms });
@@ -197,9 +199,13 @@ if (kms)
 else console.warn('LF_KMS_PROVIDER not set: bills mailboxes are not polled');
 // The nightly sweep for Stripe refunds no document records, one job per tenant (T-0208): it only
 // looks and reports; it records nothing and creates nothing at Stripe.
-if (stripeClient) {
-  await startStripeRefundSweepWorker({ boss, db, client: stripeClient, outbox: documentOutbox });
-}
+await startStripeRefundSweepConsumer({
+  boss,
+  db,
+  client: stripeClient,
+  outbox: documentOutbox,
+  log: (line) => console.log(JSON.stringify(line)),
+});
 // The nightly Stripe payout catch-up sweep (T-0402, ADR-0142): lists the payout owner's paid and
 // failed payouts of the last 30 days (GET only) and posts what the webhook missed (GP-027, GP-061)
 // through the webhook's own lock and dedupe. Needs the Stripe key and the payout owner (DL-1486).

@@ -1,0 +1,54 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:39307
+[31m[Nest] 18404  - [39m12/21/2026, 8:59:01 PM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39mStripeApiError: stripe request failed (500): RAW-STRIPE-TEXT company 0190aaaa-0000-7000-8000-00000000beef amount 123.45
+    at Object.listPayoutBalanceTransactions [90m(/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/[39mapps/api/src/security/error-log.db.test.ts:98:27[90m)[39m
+    at processPayoutObject [90m(/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/[39mpackages/connectors/stripe/src/payout-webhook.ts:319:26[90m)[39m
+[90m    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)[39m
+    at processPayoutEvent [90m(/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/[39mpackages/connectors/stripe/src/payout-webhook.ts:255:15[90m)[39m
+    at StripeWebhookController.stripe [90m(/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/[39mapps/api/src/payments/stripe-webhook.controller.ts:74:19[90m)[39m {
+  status: [33m500[39m,
+  stripeCode: [32m'api_error'[39m,
+  retryable: [33mtrue[39m
+}
+ ❯ |api-db| apps/api/src/security/error-log.db.test.ts (3 tests | 1 failed) 821ms
+     × a Stripe error from the webhook answers 500; the log has class, code, route and request id only 66ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/security/error-log.db.test.ts > T-0463 unexpected API errors are logged without raw text or stack > a Stripe error from the webhook answers 500; the log has class, code, route and request id only
+AssertionError: expected '\u001b[31m[Nest] 18404  - \u001b[39m1…' to contain 'unexpected error StripeApiError api_e…'
+
+- Expected
++ Received
+
+- unexpected error StripeApiError api_error on POST /webhooks/stripe (request req-t0463-sentinel)
++ [31m[Nest] 18404  - [39m12/21/2026, 8:59:01 PM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39mStripeApiError: stripe request failed (500): RAW-STRIPE-TEXT company 0190aaaa-0000-7000-8000-00000000beef amount 123.45
++     at Object.listPayoutBalanceTransactions [90m(/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/[39mapps/api/src/security/error-log.db.test.ts:98:27[90m)[39m
++     at processPayoutObject [90m(/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/[39mpackages/connectors/stripe/src/payout-webhook.ts:319:26[90m)[39m
++ [90m    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)[39m
++     at processPayoutEvent [90m(/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/[39mpackages/connectors/stripe/src/payout-webhook.ts:255:15[90m)[39m
++     at StripeWebhookController.stripe [90m(/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/[39mapps/api/src/payments/stripe-webhook.controller.ts:74:19[90m)[39m {
++   status: [33m500[39m,
++   stripeCode: [32m'api_error'[39m,
++   retryable: [33mtrue[39m
++ }
++
+
+ ❯ apps/api/src/security/error-log.db.test.ts:132:19
+    130|       json: { statusCode: 500, message: 'Internal server error' },
+    131|     });
+    132|     expect(r.log).toContain(
+       |                   ^
+    133|       'unexpected error StripeApiError api_error on POST /webhooks/str…
+    134|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  20:58:57
+   Duration  4.54s (transform 1.96s, setup 0ms, import 2.96s, tests 821ms, environment 0ms)
+

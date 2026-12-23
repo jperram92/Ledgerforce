@@ -41,7 +41,7 @@ import {
 import type { DocumentOutbox } from '@ledgerforce/ar';
 import 'reflect-metadata';
 import { type DynamicModule, Module, type INestApplication, type Type } from '@nestjs/common';
-import { APP_INTERCEPTOR, DiscoveryModule, NestFactory } from '@nestjs/core';
+import { APP_FILTER, APP_INTERCEPTOR, DiscoveryModule, NestFactory } from '@nestjs/core';
 import { createPool, type Database, type PoolLogger } from '@ledgerforce/db';
 import { Kysely, PostgresDialect } from 'kysely';
 import type { AddressInfo } from 'node:net';
@@ -80,6 +80,7 @@ import { AuditTrail, TenantTx } from './tenancy/tenant-tx.ts';
 import { AuditLogController } from './audit/audit-log.controller.ts';
 import { requestIdMiddleware } from './audit/request-id.ts';
 import { applySecurity, type SecurityOptions } from './security/security.ts';
+import { RedactingExceptionFilter } from './security/redacting-exception.filter.ts';
 import { inboundWebhookBody, sharedInboundLimits } from './security/inbound-body.ts';
 import { logoUploadBody, statementImportBody } from './security/statement-body.ts';
 import { SecurityNoticesController } from './security-notices/security-notices.controller.ts';
@@ -351,6 +352,8 @@ class AppModule {
         Authz,
         OwnTransactionsCheck,
         { provide: APP_INTERCEPTOR, useClass: TenantInterceptor },
+        // Unexpected errors are logged as class, code, route and request id only (T-0463).
+        { provide: APP_FILTER, useClass: RedactingExceptionFilter },
       ],
     };
   }

@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0480",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-493",
+      "file": ".agent/evidence/T-0480/20261223-144148-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-sweep-mixed.db.test.ts › SS-PLAT-493 a keyless worker takes no refund sweep job from a keyed one [T-0480] › SS-PLAT-493 twelve tenant jobs, one keyless and one keyed worker: the keyed worker sweeps all twelve",
+      "commit": "2139ba95f3d0",
+      "provider": "claude",
+      "timestamp": "2026-12-23T14:41:48.496Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-461",
+      "file": ".agent/evidence/T-0480/20261223-144148-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-sweep-mixed.db.test.ts › SS-PLAT-461 a single keyless worker leaves no failed or stuck sweep job [T-0459, T-0480] › SS-PLAT-461 the fan-out job waits, unfailed, and retention removes it before the next fan-out",
+      "commit": "2139ba95f3d0",
+      "provider": "claude",
+      "timestamp": "2026-12-23T14:41:48.496Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-462",
+      "file": ".agent/evidence/T-0480/20261223-144148-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-sweep-noop.db.test.ts › SS-PLAT-462 a planning error stores no raw database text in pgboss.job.output [T-0459] › SS-PLAT-462 the job fails with class and code; no raw text, no UUID fragment, no cause",
+      "commit": "2139ba95f3d0",
+      "provider": "claude",
+      "timestamp": "2026-12-23T14:41:48.496Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-493",
+      "file": ".agent/evidence/T-0480/20261223-150430-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-sweep-mixed.db.test.ts › SS-PLAT-493 a keyless worker takes no refund sweep job from a keyed one [T-0480] › SS-PLAT-493 twelve tenant jobs, one keyless and one keyed worker: the keyed worker sweeps all twelve",
+      "commit": "5f4af95883b8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:04:30.772Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-461",
+      "file": ".agent/evidence/T-0480/20261223-150430-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-sweep-mixed.db.test.ts › SS-PLAT-461 a single keyless worker leaves no failed or stuck sweep job [T-0459, T-0480] › SS-PLAT-461 the fan-out job waits, unfailed, and retention removes it 20 to 44 h after it was sent",
+      "commit": "5f4af95883b8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:04:30.772Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-494",
+      "file": ".agent/evidence/T-0480/20261223-150430-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-sweep-mixed.db.test.ts › SS-PLAT-494 the nightly fan-out counts the previous night's unclaimed sweep jobs [T-0480] › SS-PLAT-494 no line after a night whose jobs ran; one warn line with the count after a night whose jobs waited, and after one whose jobs retention removed",
+      "commit": "5f4af95883b8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:04:30.772Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-462",
+      "file": ".agent/evidence/T-0480/20261223-150430-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-sweep-noop.db.test.ts › SS-PLAT-462 a planning error stores no raw database text in pgboss.job.output [T-0459] › SS-PLAT-462 the job fails with class and code; no raw text, no UUID fragment, no cause",
+      "commit": "5f4af95883b8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:04:30.772Z",
+      "result": "passed"
+    }
+  ]
+}

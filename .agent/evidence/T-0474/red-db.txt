@@ -1,0 +1,125 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae86f4972bb94dc45
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:41967
+ ❯ |db| packages/modules/bank/src/reconciliation-snapshot.db.test.ts (4 tests | 3 failed) 1522ms
+     × SS-PLAT-486 with E’s +300.00 posted between the report’s reads, the completion is still NOT_BALANCED and nothing is stored 108ms
+     × SS-PLAT-486 after the posting, serially, it is still NOT_BALANCED by -300.00 10ms
+     × SS-PLAT-487 with F’s +300.00 posted during the read, balance and items agree; the figures are those of a serial read 69ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/reconciliation-snapshot.db.test.ts > SS-PLAT-486: a bank entry posted while a completion reads its report cannot make a statement that does not tie complete [T-0474] > SS-PLAT-486 with E’s +300.00 posted between the report’s reads, the completion is still NOT_BALANCED and nothing is stored
+AssertionError: promise resolved "{ …(2) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "reconciliationId": "01a2a20a-02cb-7413-bcb3-0b59f1d78f48",
++   "report": {
++     "adjustedStatementBalance": Money {},
++     "asOf": "2026-11-12",
++     "balanced": true,
++     "bankAccountId": "01a2a20a-01f0-7990-85f7-cb25540cc2bb",
++     "bookBalance": Money {},
++     "companyId": "01a2a20a-014c-75ab-937c-ebde09426357",
++     "currency": "AUD",
++     "difference": Money {},
++     "failedPayoutPairs": [],
++     "glAccountId": "01a2a20a-0151-7602-bde2-d505f048d43e",
++     "reconciledPairs": [],
++     "reconciliationId": "01a2a20a-02cb-7413-bcb3-0b59f1d78f48",
++     "startDate": "2026-11-04",
++     "statementClosingBalance": Money {},
++     "statementId": "01a2a20a-0241-7443-ad23-6dd864f97f32",
++     "unreconciledBookItems": [
++       {
++         "amount": Money {},
++         "entryDate": "2026-11-08",
++         "entryId": "01a2a20a-029b-773d-b000-82ffb8031997",
++         "entryNo": "J8-000002",
++         "memo": "Stripe payout po_1T0474SnapE0001",
++         "sourceType": "payments_stripe_payout",
++       },
++     ],
++     "unreconciledBookTotal": Money {},
++     "unreconciledCount": 2,
++     "unreconciledLines": [
++       {
++         "amount": Money {},
++         "description": "INTEREST",
++         "id": "01a2a20a-0244-725c-a9a8-0c706dd40723",
++         "postedOn": "2026-11-12",
++         "reference": null,
++         "statementId": "01a2a20a-0241-7443-ad23-6dd864f97f32",
++         "status": "unmatched",
++       },
++     ],
++     "unreconciledLinesTotal": Money {},
++   },
+  }
+
+ ❯ packages/modules/bank/src/reconciliation-snapshot.db.test.ts:326:29
+    324|       pause.resume();
+    325|     }
+    326|     await expect(completing).rejects.toMatchObject({ code: 'NOT_BALANC…
+       |                             ^
+    327|     expect(await recs()).toEqual([]);
+    328|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |db| packages/modules/bank/src/reconciliation-snapshot.db.test.ts > SS-PLAT-486: a bank entry posted while a completion reads its report cannot make a statement that does not tie complete [T-0474] > SS-PLAT-486 after the posting, serially, it is still NOT_BALANCED by -300.00
+AssertionError: expected BankReconciliationError: statement 01a2a2… { code: '…' } to match object { code: 'NOT_BALANCED', …(1) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+- {
+-   "code": "NOT_BALANCED",
+-   "message": StringContaining "difference -300.0000",
++ BankReconciliationError {
++   "code": "ALREADY_RECONCILED",
+  }
+
+ ❯ packages/modules/bank/src/reconciliation-snapshot.db.test.ts:331:58
+    329|
+    330|   it('SS-PLAT-486 after the posting, serially, it is still NOT_BALANCE…
+    331|     await expect(f.inTenant((trx) => complete(trx, LOW))).rejects.toMa…
+       |                                                          ^
+    332|       code: 'NOT_BALANCED',
+    333|       message: expect.stringContaining('difference -300.0000') as unkn…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |db| packages/modules/bank/src/reconciliation-snapshot.db.test.ts > SS-PLAT-487: the report on screen reads book balance and items from the same snapshot [T-0474] > SS-PLAT-487 with F’s +300.00 posted during the read, balance and items agree; the figures are those of a serial read
+AssertionError: expected [ …(2) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+  [
+    "01a2a20a-029b-773d-b000-82ffb8031997",
++   "01a2a20a-030a-77ba-bd7a-2347a9a0fd8b",
+  ]
+
+ ❯ packages/modules/bank/src/reconciliation-snapshot.db.test.ts:359:64
+    357|     // Book balance and outstanding items come from one snapshot: befo…
+    358|     expect(during.bookBalance.toNumericString()).toBe(before.bookBalan…
+    359|     expect(during.unreconciledBookItems.map((i) => i.entryId)).toEqual(
+       |                                                                ^
+    360|       before.unreconciledBookItems.map((i) => i.entryId),
+    361|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 1 passed (4)
+   Start at  08:34:51
+   Duration  3.82s (transform 1.06s, setup 0ms, import 1.39s, tests 1.52s, environment 0ms)
+

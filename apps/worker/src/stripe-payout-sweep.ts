@@ -34,6 +34,7 @@ import type { Database } from '@ledgerforce/db';
 import type { PostOptions } from '@ledgerforce/ledger';
 import type { Kysely } from 'kysely';
 import type { PgBoss } from 'pg-boss';
+import { JobFailure, safeJobHandler } from './job-errors.ts';
 
 export const STRIPE_PAYOUT_SWEEP_QUEUE = 'stripe.payouts.sweep';
 export const STRIPE_PAYOUT_SWEEP_CRON = '5 16 * * *';
@@ -96,13 +97,12 @@ export async function runStripePayoutSweep(
     // Class and code only, and no `cause`: pg-boss stores a failed job's error with
     // serialize-error, which keeps `cause` (its message and stack) in pgboss.job.output, and the
     // pg-boss tables have no RLS (T-0448, security review F2, DL-1629).
-    // eslint-disable-next-line preserve-caught-error -- raw cause must not reach pgboss.job.output (DL-1629)
-    throw new Error(
+    throw new JobFailure(
       `stripe payout sweep: listing the payouts failed (${errorClass}${errorCode ? ` ${errorCode}` : ''}); the job is retried`,
     );
   }
   if (result.failed.length > 0) {
-    throw new Error(
+    throw new JobFailure(
       `stripe payout sweep: ${String(result.failed.length)} payout(s) could not be posted (${result.failed
         .map((f) => f.stripePayoutId)
         .join(', ')}); the job is retried`,
@@ -129,13 +129,13 @@ export async function startStripePayoutSweepWorker(opts: {
   return opts.boss.work(
     STRIPE_PAYOUT_SWEEP_QUEUE,
     { batchSize: 1, includeMetadata: true },
-    async (jobs) => {
+    safeJobHandler(STRIPE_PAYOUT_SWEEP_QUEUE, async (jobs) => {
       for (const job of jobs) {
         await runStripePayoutSweep(opts.db, opts.deps, new Date(), {
           finalAttempt: isFinalSweepAttempt(job),
         });
       }
-    },
+    }),
   );
 }
 
@@ -147,8 +147,12 @@ export async function startStripePayoutSweepNoopWorker(opts: {
   boss: PgBoss;
   log: (line: Record<string, unknown>) => void;
 }): Promise<string> {
-  return opts.boss.work(STRIPE_PAYOUT_SWEEP_QUEUE, { batchSize: 1 }, async (jobs) => {
-    opts.log({ level: 'warn', event: 'stripe.payout_sweep_not_configured', jobs: jobs.length });
-    await Promise.resolve();
-  });
+  return opts.boss.work(
+    STRIPE_PAYOUT_SWEEP_QUEUE,
+    { batchSize: 1 },
+    safeJobHandler(STRIPE_PAYOUT_SWEEP_QUEUE, async (jobs) => {
+      opts.log({ level: 'warn', event: 'stripe.payout_sweep_not_configured', jobs: jobs.length });
+      await Promise.resolve();
+    }),
+  );
 }

@@ -1,0 +1,74 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35999
+ ❯ |db| packages/modules/documents/src/invoice-rendition-guard.db.test.ts (9 tests | 2 failed) 4485ms
+     × SS-PLAT-467 a hand-built source is refused before the renderer runs and nothing is stored 343ms
+     × SS-PLAT-467 a copy of a loaded source, even with only the HTML changed, is refused 375ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/documents/src/invoice-rendition-guard.db.test.ts > SS-PLAT-467 only a loaded source is rendered; changed bytes fail the hash [T-0461] > SS-PLAT-467 a hand-built source is refused before the renderer runs and nothing is stored
+AssertionError: expected { …(5) } to be an instance of RenditionError
+ ❯ packages/modules/documents/src/invoice-rendition-guard.db.test.ts:262:17
+    260|     };
+    261|     const err = await renderInvoiceRendition(r, handBuilt).catch((e: u…
+    262|     expect(err).toBeInstanceOf(RenditionError);
+       |                 ^
+    263|     expect(err).toMatchObject({ code: 'UNCHECKED_SOURCE', retryable: f…
+    264|     expect(r.html).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/modules/documents/src/invoice-rendition-guard.db.test.ts > SS-PLAT-467 only a loaded source is rendered; changed bytes fail the hash [T-0461] > SS-PLAT-467 a copy of a loaded source, even with only the HTML changed, is refused
+AssertionError: expected { …(5) } to match object { code: 'UNCHECKED_SOURCE' }
+(7 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "code": "UNCHECKED_SOURCE",
++   "companyId": "01a29c09-4727-716a-9762-96f3d9b751f4",
++   "fileName": "INV-000001.pdf",
++   "invoiceId": "01a29c09-47e2-7e55-a1b6-3b3cb4686f98",
++   "pdf": {
++     "content": Uint8Array [
++       37,
++       80,
++       68,
++       70,
++       45,
++       49,
++       46,
++       55,
++       10,
++       49,
++       10,
++       37,
++       37,
++       69,
++       79,
++       70,
++     ],
++     "sha256": "2a08f9255a2c10b59d72edf5f4ad4a2e01cda0efe0972d373c888bf442a83324",
++   },
++   "remittanceBankAccountId": "01a29c09-4846-7220-9546-3e3d8c058016",
+  }
+
+ ❯ packages/modules/documents/src/invoice-rendition-guard.db.test.ts:276:78
+    274|     const r = renderer();
+    275|     for (const copy of [{ ...source }, { ...source, html: '<p>PAY BSB …
+    276|       expect(await renderInvoiceRendition(r, copy).catch((e: unknown) …
+       |                                                                              ^
+    277|         code: 'UNCHECKED_SOURCE',
+    278|       });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 7 passed (9)
+   Start at  04:36:15
+   Duration  8.96s (transform 2.12s, setup 0ms, import 2.81s, tests 4.48s, environment 0ms)
+

@@ -1,0 +1,56 @@
+LedgerForce verify — 2026-12-22T03:14:43Z — task T-0457
+GATE 1 typecheck: PASS (pnpm typecheck)
+GATE 1 lint: PASS (pnpm lint)
+GATE 1 format: PASS (pnpm format:check)
+GATE 2a unit-tests: PASS (pnpm test + node --test scripts/agent/test)
+GATE 2b db-tests: FAIL (pnpm test:db)
+----- output (last 40 lines) -----
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/write-off-role.db.test.ts > T-0145: write-off resolves the ECL allowance by role > AC-1/AC-3 with no allowance setting, the write-off draws the role-bound allowance (GP-024 shape)
+ FAIL  |db| packages/modules/ar/src/write-off-role.db.test.ts > T-0145: write-off resolves the ECL allowance by role > a deprecated allowance setting that disagrees with the role is refused, nothing posted
+error: could not extend file "base/889089/891360": No space left on device
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ InsertQueryBuilder.execute node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-builder/insert-query-builder.js:1101:24
+ ❯ InsertQueryBuilder.executeTakeFirst node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-builder/insert-query-builder.js:1113:26
+ ❯ InsertQueryBuilder.executeTakeFirstOrThrow node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-builder/insert-query-builder.js:1122:24
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ InsertQueryBuilder.execute node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-builder/insert-query-builder.js:1101:24
+ ❯ InsertQueryBuilder.executeTakeFirst node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-builder/insert-query-builder.js:1113:26
+ ❯ InsertQueryBuilder.executeTakeFirstOrThrow node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-builder/insert-query-builder.js:1122:24
+ ❯ createDraftInvoice packages/modules/ar/src/invoices.ts:447:18
+    445|     lines,
+    446|   );
+    447|   const header = await trx
+       |                  ^
+    448|     .insertInto('app.sales_invoice')
+    449|     .values({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/15]⎯
+
+
+ Test Files  13 failed | 255 passed (268)
+      Tests  2 failed | 2927 passed | 25 skipped (2954)
+   Start at  03:26:16
+   Duration  1042.66s (transform 50.09s, setup 0ms, import 741.22s, tests 2235.66s, environment 116ms)
+
+[vitest-pool]: Timeout terminating forks worker for test files /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/packages/db/src/testing/start-test-database.db.test.ts.
+----------------------------------
+GATE 2c coverage: PASS (unit+db lines 94.53% vs main 93.65%)
+GATE 3 accounting-invariants: PASS (2 property test file(s) ran in gate 2a)
+GATE 4 golden-postings: PASS (2 golden test file(s) ran in gate 2a; Docs/accounting unchanged vs 42fab6d)
+GATE 5 cross-tenant-rls: FAIL (1 cross-tenant RLS test file(s); gate 2b failed)
+GATE 6 migrations-forward: FAIL (gate 2b failed; 1 new/changed .sql file(s); no DROP/RENAME/TRUNCATE/DISABLE TRIGGER)
+GATE 7 security: PASS (secrets scan clean; pnpm audit --prod clean; SAST skipped locally (no semgrep — runs in CI))
+GATE 8 cross-review: NOT YET AVAILABLE (no review report by a provider other than the builder (claude) in .agent/evidence/T-0457/review-*.md)
+exit=124

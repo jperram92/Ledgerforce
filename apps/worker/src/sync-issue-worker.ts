@@ -16,6 +16,7 @@ import {
 } from '@ledgerforce/outbox';
 import type { Kysely } from 'kysely';
 import type { JobWithMetadata, PgBoss } from 'pg-boss';
+import { safeJobHandler } from './job-errors.ts';
 
 export interface SyncIssueWorkerOptions {
   boss: PgBoss;
@@ -50,11 +51,12 @@ export async function startSyncIssueWorker(opts: SyncIssueWorkerOptions): Promis
   return opts.boss.work<DeliveryJob, undefined, typeof options>(
     OUTBOX_DEAD_LETTER_QUEUE,
     options,
-    async (jobs) => {
+    // T-0479: an error escaping here is stored as class and code only.
+    safeJobHandler(OUTBOX_DEAD_LETTER_QUEUE, async (jobs) => {
       for (const job of jobs) {
         const issue = await recordDeadLetter(opts.db, job);
         opts.onRecorded?.(issue);
       }
-    },
+    }),
   );
 }

@@ -216,3 +216,336 @@ Journals and goldens are unchanged.
 | T-0218 presentation asserted once the note is held (DL-1618) | `packages/modules/ar/src/single-supply-bas.db.test.ts` | `pnpm test:db` |
 | Route returns the carry-in and the reconciliation | `apps/api/src/tax/bas.db.test.ts` | `pnpm test:db` |
 | Screen shows carried-in decreases and the reconciliation at 1440 and 390, axe clean | `tests/e2e/web/bas-r6-labels.spec.ts` | Playwright |
+
+## Amendment A4 (2026-12-21, T-0457): carry-forward decided from what each lodged BAS reported
+
+Accepted by claude under the standing accounting delegation (DL-0263). Research: RQ-0254.
+Decisions: DL-1633 to DL-1636. Review: T-0427 accounting review M1 (DL-1625). The rules above and
+amendments A1 to A3 are not edited. This amendment supersedes only the part of R10 that decides
+carry-forward by recomputing from lodgement days, for lodgements that have a snapshot.
+
+**R11.** `app.bas_lodgement_snapshot` (migration 0116, with `_label` and `_decrease`) stores what a
+lodged BAS reported. `recordLodgedBas` (ar) records the lodgement (R7) and, in the same transaction,
+an `at_lodgement` snapshot: the reported labels (`reportedRaw`) and each decrease with GST over $75
+of its own period (`claimed_in_period` when the note was held, `excluded` otherwise) and each
+carried in (`carried_in`). For a lodgement recorded without a snapshot (before T-0457, or through
+the tax module alone), `confirmLodgedBasDecreases` stores a `preparer_confirmed` snapshot of the
+decreases the preparer says that BAS claimed, without labels. Snapshots are immutable,
+tenant-owned (RLS ENABLE + FORCE), `lf_app` SELECT and INSERT only, and not ledger tables. A
+decrease is claimed (`claimed_in_period` or `carried_in`) by at most one snapshot per company; the
+database refuses a second claim.
+
+**R12.** Carry-forward: a lodged BAS with a snapshot carries exactly the decreases its snapshot
+claims `carried_in`, and leaves out its missing-note decreases except those it claimed in period.
+Otherwise a decrease of an earlier lodged period is carried into P when its own period left it out
+(its snapshot lists it `excluded`, or, with no listing there, the note was not held at that
+lodgement, R8), the note is held for P (R8), **no snapshot claims it**, and no lodgement *without* a
+snapshot after its own period held the note first in lodgement order (R10, kept for those).
+
+**R13.** Warnings, never refusals (`lodgedBasWarnings`, returned by the preparation and by
+`recordLodgedBas`): LODGED_ATTRIBUTION_DIFFERS when the BAS the law attributes a decrease to (its own
+if the note was held at its lodgement, else the first lodged after it while held) differs from the
+snapshot that claims it, shown on the own, attributed and claiming periods with the amount and the
+ATO correcting-GST-errors route (credit error: later BAS within the 4-year period of review; debit
+error: time and value limits, else revise); LODGEMENT_RECORDED_LATE when a later period's lodgement
+was recorded first (and whether it is backdated); EARLIER_PERIOD_NOT_LODGED for decreases over $75
+in periods with no lodgement record before the latest lodged BAS; LODGEMENT_NEEDS_CONFIRMATION for a
+lodgement without a snapshot. `POST /tax/bas/lodgements` returns `snapshot` and `warnings`;
+`POST /tax/bas/lodgements/:id/confirmation` (tax.bas.prepare, Idempotency-Key, audited) records a
+confirmation. The BAS preparation screen shows the warnings and the confirmation form.
+
+Journals and goldens are unchanged. Known limitation (T-0464): a late record snapshots the
+preparation as it stands when recorded, which may differ from the figures actually lodged.
+
+| Check | Where | Gate |
+|---|---|---|
+| Snapshot stored, one claim, immutable; carry from snapshots; late record warns and loses nothing; missing records; confirmation | `packages/modules/ar/src/bas-lodged-snapshot.db.test.ts` | `pnpm test:db` |
+| Cross-tenant isolation of the three tables | `packages/db/src/rls.db.test.ts` (generated) | `pnpm test:db` |
+| Routes: snapshot and warnings; confirmation 201/200/409/422/404/403/400, audited | `apps/api/src/tax/bas.db.test.ts` | `pnpm test:db` |
+| Screen at 1440 and 390, axe clean | `tests/e2e/web/bas-lodged-snapshot.spec.ts` | Playwright |
+
+## Amendment A5 (2026-12-23, T-0457 review fixes): warnings for unrecorded periods, credit-error corrections, record-time "held", and a consistent snapshot
+
+Status: Accepted under the standing delegations (accounting DL-0263; security DL-0691), on the
+findings of the independent accounting review 1 and security review 1 of T-0457
+(`.agent/evidence/T-0457/accounting-review-1.md`, `security-review-1.md`), which both re-review.
+Decisions DL-1663..DL-1668. A4 is unchanged; A5 adds to R8, R11–R13.
+
+**R8 (addition).** For a lodged BAS, a note recorded after the lodgement *record* was not held when
+that BAS was lodged, even on the lodgement day (the lodgement happened before it was recorded). A
+snapshotted BAS keeps the treatment it stored for its own decreases (left out stays left out,
+claimed stays claimed) for its labels and for attribution; a decrease it does not list follows R8.
+
+**R13 (additions).**
+- CARRIED_PAST_UNRECORDED_PERIOD: a decrease carried into P whose own period and P are separated
+  by BAS periods with no lodgement record warns on P, before and after it is lodged, naming those
+  periods: a BAS lodged for one of them may already have claimed it (a double claim underpays GST).
+- EARLIER_PERIOD_NOT_LODGED no longer needs a later recorded lodgement: every decrease over $75
+  dated before P in a period with no lodgement record, and not claimed by any snapshot, warns on P,
+  grouped by period. Periods with no such decrease are never named, so a company that starts
+  recording mid-year is not warned about empty periods.
+- CARRY_ASSUMED_BY_UNCONFIRMED: a decrease that P would carry but for a lodgement recorded without a
+  snapshot that R10 assumes claimed it warns on P, naming that lodgement to confirm.
+- LODGED_ATTRIBUTION_DIFFERS: when the attributed BAS was lodged first and did not claim the
+  decrease, and a later BAS claimed it, the later claim is described as correcting a credit error
+  of the attributed BAS ("no further action except records") on all three pages, not as a possible
+  debit error. The debit-error text names the exclusion for recklessness or intentional disregard.
+- Periods are derived from the BAS frequency in force (monthly: calendar month; quarterly:
+  calendar quarter; annual: 1 July to 30 June); warnings carry them as `periods`, and the screen
+  links each one. A lodged BAS says its stored figures are LedgerForce's preparation when the
+  lodgement was recorded and may differ from what was lodged, and flags a record made after the
+  lodgement day; the lodgement form says the preparation is stored permanently.
+
+**R11 (additions, security).**
+- Consistent snapshot: recording (`recordLodgedBas`, `confirmLodgedBasDecreases`, the tax module's
+  `recordBasLodgement`) holds the company's lodgement lock in EXCLUSIVE mode before anything is
+  read; every journal post and reversal (posting engine) and every adjustment note holds the same
+  lock in SHARE mode until commit (the BAS recording fence). Every statement of a recording
+  therefore sees one ledger. Each decrease's treatment comes from the "note held" flag read in the
+  same statement, never from absence. REPEATABLE READ was not used: the posting engine and guards
+  are written for READ COMMITTED, and the request transaction is already open.
+- The preparation runs once while recording.
+- Migration 0117: company-inclusive foreign keys (snapshot → lodgement, decrease → snapshot and
+  journal entry); a trigger checks that a snapshot decrease is a real decrease of the company (the
+  source id is polymorphic); one claim per decrease per tenant; a snapshot declares its row counts,
+  no row can be added beyond them, and a deferred check at commit requires exactly that many.
+- A confirmation is idempotent: the claimed list is a set, and the replay check runs under the lock.
+
+Release conditions carded, not built here: T-0464 (enter the lodged labels; record a revised BAS
+that releases a claim, review M4), T-0465 (show the stored labels on a lodged period and warn on
+differences, review M1), T-0475 (stored labels in lodged form, whole dollars, review M2; G-label
+movement for error corrections, m2; cash basis and `ato_adjustment` notice, m4), T-0476 (batch the
+per-contract query loop, security L3).
+
+| Check | Where | Gate |
+|---|---|---|
+| C1, C2 (incl. mid-year start), M6, M5, M7; fence race on two connections (both windows); one preparation; database guards of 0117 | `packages/modules/ar/src/bas-lodged-review.db.test.ts` | `pnpm test:db` |
+| No posting commits while a BAS is recorded; posts do not wait for each other | `packages/ledger/src/bas-recording-fence.db.test.ts` | `pnpm test:db` |
+| Warnings with `periods` in the API; confirmation 201+200 concurrently, set replay, 400 unknown source | `apps/api/src/tax/bas.db.test.ts` (SS-PLAT-474) | `pnpm test:db` |
+| Screen at 1440 and 390, axe clean | `tests/e2e/web/bas-lodged-review.spec.ts` | Playwright |
+
+## Amendment A6 (2026-12-23, T-0457 re-review fixes): gaps by day coverage; corrections only when the records support them
+
+Status: Accepted under the standing delegations (accounting DL-0263; security DL-0691), on the
+findings of the independent accounting re-review 2 and security re-review 2 of T-0457
+(`.agent/evidence/T-0457/accounting-review-2.md`, `security-review-2.md`). Decisions DL-1672..DL-1674.
+A5 is not edited: A6 supersedes two of its rules and adds to R10, R11 and R13.
+
+**Supersedes A5 "Periods are derived from the BAS frequency in force".** A gap between two BASs is
+any day that no recorded lodgement covers, whatever the frequency setting: BAS periods need not
+line up with it (a quarterly company can prepare and record a month, and a frequency can start on
+the first of any month). CARRIED_PAST_UNRECORDED_PERIOD warns when any day from the day after the
+decrease's own lodged period to the day before P is uncovered. EARLIER_PERIOD_NOT_LODGED names each
+decrease's uncovered days. The frequency only describes uncovered days, by cutting them at the
+nominal period boundaries (calendar month, calendar quarter, 1 July to 30 June; calendar month
+without a setting); a named range never contains a covered day or a day of P. The rule is a pure
+function (`packages/modules/ar/src/bas-coverage.ts`) checked by a fast-check property against a
+day-by-day oracle.
+
+**Supersedes A5's credit-error rule (LODGED_ATTRIBUTION_DIFFERS).** LedgerForce knows what was
+recorded, not what was lodged. The later claim is described as correcting a credit error of the
+attributed BAS ("Nothing to correct: no further action except records") only when (a) the
+attributed BAS's lodgement was recorded before the claiming BAS's snapshot, or the preparer
+confirmed the attributed BAS's claims, and (b) lodgement records cover every day from the
+decrease's own period to the claiming BAS. Otherwise all three pages say that LedgerForce has no
+record of a claim in the attributed BAS but cannot rely on that (and why), ask the preparer to
+check that BAS as lodged, and say that a decrease claimed in two BASs is a debit error. Other
+statements about what a BAS claimed say "by its lodgement record".
+
+**R13 (additions).**
+- A decrease left out by a confirmed record although its note was held when the BAS was lodged is
+  attributed to that BAS (a credit error), and is not listed as lacking a note (r1). It stays out of
+  the labels and is carried.
+- A decrease that a confirmed record says was claimed before its note was held is returned as
+  `claimedBeforeNoteHeld` (API `claimed_before_note_held`); the page says so instead of "every
+  decrease ... has its adjustment note held" (r2).
+- CARRY_ASSUMED_BY_UNCONFIRMED also covers a decrease whose own lodgement, recorded without a
+  snapshot, is assumed to have claimed it because its note was held (R10), on the next BAS only
+  (no lodgement recorded between its period and P) (r3).
+
+**Two inferences, stated (T-0428 must confirm both from the primary text).**
+1. A decreasing adjustment not claimed in the BAS it was attributable to is treated as a **credit
+   error**, corrected by claiming it in a later BAS within the period of review. RQ-0254 S3 says
+   that claiming later a GST *credit* one failed to claim is not itself a credit error (credits
+   have their own 4-year entitlement rule); a decreasing adjustment is not a credit, and ATO's
+   credit-error definition (S1: an error that led to reporting or paying too much GST) fits it, but
+   this is our reading of search extracts.
+2. A note recorded after the lodgement **record** was not held when that BAS was lodged, even on the
+   lodgement day (A5 R8). The record is the only time LedgerForce knows; a lodgement recorded days
+   late can still count a note recorded on the lodgement day after lodging (flagged on the page;
+   T-0464 lets the preparer correct it).
+
+**R11 (additions, security).**
+- A replayed recording (same period and lodgement day) or confirmation (same claimed set) writes
+  nothing and answers before taking the exclusive lock, so a repeated request never holds the
+  company's postings; the replay check is repeated under the lock for requests that race (201 and
+  200 as before).
+- Allocations and allocation reversals hold the fence in SHARE mode (cash-basis labels read them),
+  taken before any idempotency or open-item lock. `account_system_role` changes are not fenced
+  (T-0482).
+- Migration 0117 validated its foreign keys as `lf_migrator` under FORCE RLS, which sees no rows,
+  so rows stored under 0116 were not checked. 0116 and 0117 are not edited; any database that ran
+  0116 before 0117 needs the superuser check in DL-1674.
+
+Release conditions: T-0475's now include m4 (cash-basis and `ato_adjustment` notice); T-0464 gains
+the late-record limit; T-0481 (default BAS period by frequency) and T-0482 (fence `account_system_role`)
+are carded; T-0476 covers replays, confirmations and the per-final-invoice and per-decrease queries.
+
+| Check | Where | Gate |
+|---|---|---|
+| Day coverage against a day-by-day oracle (fast-check, 400 runs each) and F3, F5, F6, F7 | `packages/modules/ar/src/bas-coverage.test.ts` | `pnpm test` |
+| F3, F5, F6, F7; R2 wrong-order double claim; r1, r2, r3, r4; replay finishes while the fence is held | `packages/modules/ar/src/bas-lodged-rereview.db.test.ts` | `pnpm test:db` |
+| Allocation waits for a recorder and holds no other lock while it waits | `packages/ledger/src/subledger.allocation.db.test.ts` (SS-PLAT-479) | `pnpm test:db` |
+| Misaligned range and `claimed_before_note_held` in the API | `apps/api/src/tax/bas.db.test.ts` (SS-PLAT-474, 476) | `pnpm test:db` |
+| Screen at 1440 and 390, axe clean | `tests/e2e/web/bas-lodged-review.spec.ts` (SS-PLAT-476, 477) | Playwright |
+
+## Amendment A7 (2026-12-23, T-0457 re-review 3): later days without a record; overlapping preparations; what the records cannot show
+
+A6 is not edited. A7 adds two warnings, tightens two A6 rules and states what LedgerForce cannot
+know from its records. Accounting re-review 3: `.agent/evidence/T-0457/accounting-review-3.md`.
+DL-1675, DL-1676.
+
+**R14 (S1, LATER_PERIOD_NOT_RECORDED).** A decrease carried into the BAS being prepared may already
+have been claimed by a *later* BAS that was lodged but not recorded. Example: July recorded without
+the decrease; the note is issued; September is lodged claiming it and not recorded; August is then
+prepared late and claims it again. When the preparation carries any decrease in, it warns and names
+the days after its end that no lodgement record covers and that either
+- lie in a calendar month that had ended on the preparation date (`asAt`; for an unlodged period
+  the day it is prepared, for a recording the day recorded), or
+- lie before the start of a later recorded lodgement.
+
+A calendar month, not the frequency's period, decides "ended": a BAS range need not follow the
+setting, so a quarterly company can lodge October as a month (found by the model test, M1 below).
+The most recent ended period prepared on time names nothing: preparing September on 10 October
+gives no warning, because October has not ended. The days are described by the frequency, as every
+uncovered range is. `laterGapPeriods` in `bas-coverage.ts`, checked against a day-by-day oracle.
+
+**R15 (S2, PERIOD_OVERLAPS_LODGEMENT on the preparation).** When any day of the BAS being prepared is
+in a different recorded lodgement (July recorded; July to September prepared), the preparation warns
+with the overlapping days and the recorded period. Recording such a BAS was already refused; the
+warning comes before the preparer can lodge it. The same period is not an overlap (it is the lodged
+BAS itself).
+
+**R16 (tightened).** (s1) A confirmed lodgement counts as recorded in order for a decrease only if the
+confirmation lists that decrease; otherwise the page gives the cautious "no record of a claim" text.
+(s2) The "next BAS" of r3 ignores a lodgement recorded without a snapshot. (s4) The cautious text ends
+with a short sentence on the ATO limits instead of the full general paragraph.
+
+**What the records cannot show (not warned, stated here).**
+1. *A BAS lodged over days of the BAS being prepared and never recorded.* LedgerForce has no trace
+   of it, so it cannot tell that a decrease the preparation claims was claimed there, or that a
+   decrease it leaves out was left out there too. R14 names unrecorded later days that have ended,
+   which covers a later BAS; it cannot name an overlap that nothing records.
+2. *A record whose figures differ from what was lodged.* When a BAS is recorded after something
+   changed between lodging and recording (a note issued, or an earlier period recorded first: the
+   review's S3), the stored claims are LedgerForce's preparation at recording time, not the lodged
+   BAS. Later preparations follow the stored claims. The page says the stored figures may differ;
+   T-0464 (a release condition) lets the preparer enter what was lodged.
+3. *Order within one day.* A note and a lodgement on the same day are ordered by `created_at`; a
+   lodgement recorded later than the real lodgement can count a note recorded after the real
+   lodgement (A6 R10 point 2, T-0464).
+
+**Model-based check (SS-PLAT-482).** `bas-history.model.prop.db.test.ts` generates short histories
+of one company: decreases, notes, periods lodged or not, recorded or not, in any order, preparations,
+and frequency settings that change during the year. It keeps the truth (what each lodged BAS claimed:
+what LedgerForce prepared when it was lodged) apart from what LedgerForce is told, and asserts on
+every preparation: (A) a decrease claimed here that a lodged BAS already claimed has a warning about
+it; (B) a decrease left out here that no lodged BAS claimed and that belongs here has a warning about
+it; (C) a history recorded on time and in order warns nothing. Histories that reach case 1 or 2
+above are counted (`unknowable`, `diverged`) and not asserted. The decision logic is SQL inside the
+preparation, so the property runs against the database; the pure day-coverage rules have their own
+properties. Removing the C1, R1 or S1 fix makes the property fail
+(`.agent/evidence/T-0457/mutation-check-model.txt`). It found one further silent case, fixed in R14:
+
+- M1: quarterly setting; July recorded without a decrease; the note issued; October lodged as a month
+  claiming it and not recorded; August to September prepared on 1 November claimed it again with no
+  warning, because the quarter containing October had not ended.
+
+| Check | Where | Gate |
+|---|---|---|
+| Later uncovered days against a day-by-day oracle (300 runs); s3 boundary examples | `packages/modules/ar/src/bas-coverage.test.ts` | `pnpm test` |
+| S1, S2, s1+s4, s2 | `packages/modules/ar/src/bas-lodged-rereview3.db.test.ts` (SS-PLAT-480, 481) | `pnpm test:db` |
+| Model-based property (A), (B), (C); C1, R1, S1, M1 as fixed histories | `packages/modules/ar/src/bas-history.model.prop.db.test.ts` (SS-PLAT-482) | `pnpm test:db` |
+| Screen at 1440 and 390, axe clean | `tests/e2e/web/bas-lodged-review.spec.ts` (SS-PLAT-480, 481) | Playwright |
+
+## Amendment A8 (2026-12-23, T-0457 re-review 4): stored claims that rest on later records
+
+A7 is not edited. A8 supersedes A7 "What the records cannot show", point 2, and adds R17.
+Accounting re-review 4: `.agent/evidence/T-0457/accounting-review-4.md`. DL-1678..DL-1680.
+
+**A7 point 2 superseded.** A7 said a record whose figures differ from what was lodged cannot be
+seen from the records. That is false when the lodgement is recorded after its lodgement day: the
+records then show which claims could not have been made on the lodgement day (re-review 4 T1).
+Point 2 now reads: *a record made on the lodgement day can include something recorded that day
+after the BAS was lodged; LedgerForce cannot tell the order within a day* (with A7 point 3, the
+same-day case). Everything else in A7 stands.
+
+**R17 (T1, STORED_CLAIM_AFTER_LODGEMENT_DAY).** A lodgement recorded on a later day than its
+lodgement day stores what LedgerForce prepared when it was recorded. For each such lodgement with
+a snapshot stored at lodgement (a preparer's confirmation states what was lodged and is not
+replayed), LedgerForce replays its lodgement day: it prepares the period as not lodged, knowing
+only the lodgement records, snapshots and adjustment notes recorded, and the journal entries
+posted (by the time their source row, which is written with the posting, was recorded),
+before the end of the lodgement day (report time zone). Where the stored claims differ
+from the replay, it warns:
+- a decrease stored as claimed that the replay does not claim (the reviewer's example: July and
+  August recorded in one batch on 23 December; August is stored as claiming the July decrease,
+  but July was recorded only after August was lodged): if the BAS as lodged did not claim it, it
+  has never been claimed (GST overpaid, a credit error);
+- a decrease stored as left out that the replay claims (an earlier BAS recorded in the same batch
+  took the carry): if the BAS as lodged claimed it, a later claim is a debit error.
+
+The warning names the decrease, the BAS, its lodgement and recording days, and the later records
+it rests on (lodgements recorded or confirmed after the lodgement day; the decrease's own record if
+after it). It appears on the BAS's own page; on the next BAS not yet lodged (no BAS with a
+snapshot lodged after that record lies in between, as r3 limits its warning); and on any BAS not
+yet lodged that carries the decrease. Postings and notes:
+- A note recorded after the lodgement day was already never held at that lodgement (A5 R8, A6
+  R10 point 2), so a stored claim cannot rest on one.
+- A decrease's note follows its posting, so a decrease posted after the lodgement day cannot be
+  stored as claimed by that lodgement either; the replay checks postings anyway.
+- Labels posted after the lodgement day and before recording are in the stored labels: that
+  difference is T-0465's (changes after lodgement), a release condition.
+T-0464 is still needed to correct the record.
+
+**R16 (additions, t1, t2).** LATER_PERIOD_NOT_RECORDED on a BAS already lodged says to record the
+later lodgement and check both BASs as lodged, not "before you lodge" or "leave it out". Days in a
+quarterly or annual period of the setting that has not ended are said to matter only if a BAS was
+lodged for some of them on their own (for example a monthly BAS).
+
+**Screen (release conditions added by re-review 4, done here).** The BAS page says LedgerForce
+knows only the lodgements recorded in it. The recording form says what to do when the lodged
+figures differ, until T-0464 is done: record the lodgement anyway on the day it was lodged, keep
+the BAS as lodged, correct the difference with the ATO, and expect later BASs to assume the
+stored figures.
+
+**Model test on true days (SS-PLAT-484).** The model test now plays histories on their true days:
+decrease records, notes and lodgement records are moved to the simulated moment (test database only), lodgements
+are recorded with their true lodgement day, and batches of late records are generated. Assertions
+are strict: the warning must list the decrease and name a BAS that claimed it (A), or its own days
+or the BAS stored as claiming it (B), and must not say "Nothing to correct"; a record that differs
+visibly warns on its own page (R). Only two kinds of history are excluded: a preparation over days
+of a lodgement never recorded (A7 case 1) and a record that differs for a same-day reason (point 2
+above). A preparation over days of a recorded lodgement must not be lodged at all: only its
+S2 warning is asserted there. Removing R17 or making S1 name wrong dates fails it, as do the C1, R1 and S1 removals
+(`.agent/evidence/T-0457/mutation-check-4.txt`).
+
+| Check | Where | Gate |
+|---|---|---|
+| T1 batch, reverse, controls; t1, t2 | `packages/modules/ar/src/bas-lodged-rereview4.db.test.ts` (SS-PLAT-483, 485) | `pnpm test:db` |
+| Model on true days; T1 as a fixed history | `packages/modules/ar/src/bas-history.model.prop.db.test.ts` (SS-PLAT-482, 484) | `pnpm test:db` |
+| Screen at 1440 and 390, axe clean | `tests/e2e/web/bas-lodged-review.spec.ts` (SS-PLAT-483, 485) | Playwright |
+
+**Note to A7 and A8 (accounting re-review 5, PASS, 2026-12-23, DL-1699).** Both amendments are
+accepted under the DL-0263 delegation, A7 as superseded in part by A8, with these corrections:
+1. R17, earlier BAS: an unlodged BAS whose period is before the claiming BAS is not warned. Under
+   R10 the decrease belongs to the first BAS lodged while the note was held (the claiming BAS), so a
+   missed claim is corrected in a later period, where the warning does show. T-0488 adds the warning
+   there too.
+2. R17, later BASs: once the next BAS has shown the warning and is recorded, BASs after it are
+   silent, although the decrease may still be unclaimed. The warning stays on the claiming BAS's own
+   page. T-0464 will let the preparer settle it and keep it on later BASs until then.
+3. Model test: "only two kinds of history are excluded" is too strong. Checks (A) and (B) are also not
+   asserted for a decrease already warned about once, nor over days of a recorded lodgement. Check
+   (B) names the wrong BAS for period orders with a gap (point 1), which it rarely generates; T-0488
+   corrects it.

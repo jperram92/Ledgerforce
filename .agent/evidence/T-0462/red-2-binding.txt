@@ -1,0 +1,107 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae281930e25af0853
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35919
+stderr | apps/api/src/ar/invoice-pdf-sign-in.db.test.ts
+oidc-provider WARNING: a quick start development-only in-memory adapter is used, you MUST change it in order to not lose all stateful provider data upon restart and to be able to share these between processes
+oidc-provider WARNING: quick start development-only signing keys are used, you are expected to provide your own in the configuration "jwks" property
+
+ ❯ |api-db| apps/api/src/ar/invoice-pdf-sign-in.db.test.ts (10 tests | 5 failed) 1087ms
+     × SS-PLAT-429 sign-in returns to the same-origin invoice page even by a script-submitted IdP form, and the click there downloads the PDF (F-4) 34ms
+     × SS-PLAT-452 a planted lf_return_to, unbound or bound to another login, in any order, cannot choose the page 19ms
+     × SS-PLAT-452 a login without a return path ignores a planted one and lands on / 17ms
+     × SS-PLAT-452 two different paths bound to the same login are ambiguous: / 14ms
+     × SS-PLAT-452 a failed callback clears lf_oidc and lf_return_to (I-1) 19ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-sign-in.db.test.ts > SS-PLAT-429 a signed-out PDF link goes to sign-in and back to the invoice page [T-0441] > SS-PLAT-429 sign-in returns to the same-origin invoice page even by a script-submitted IdP form, and the click there downloads the PDF (F-4)
+AssertionError: expected '/sales/invoices/01a29a64-f8b3-7f7c-94…' to be 'kVAoQ8B58d2WTMffcfUR5ZcjW1B90uggtY0tK…' // Object.is equality
+
+Expected: "kVAoQ8B58d2WTMffcfUR5ZcjW1B90uggtY0tKTzE9V0/sales/invoices/01a29a64-f8b3-7f7c-94b3-11f7e025e405?company_id=01a29a64-f85f-7f6a-9138-cfa69b11e568"
+Received: "/sales/invoices/01a29a64-f8b3-7f7c-94b3-11f7e025e405?company_id=01a29a64-f85f-7f6a-9138-cfa69b11e568"
+
+ ❯ apps/api/src/ar/invoice-pdf-sign-in.db.test.ts:301:38
+    299|     const oidc = cookieValue(login, 'lf_oidc') ?? '';
+    300|     const back = cookieValue(login, 'lf_return_to') ?? '';
+    301|     expect(decodeURIComponent(back)).toBe(boundTo(oidc, returnTo)); //…
+       |                                      ^
+    302|
+    303|     // 3. The IdP returns by an auto-submitted GET form: cross-site, n…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-sign-in.db.test.ts > SS-PLAT-452 the return path is bound to its login (L-1, I-1) [T-0462] > SS-PLAT-452 a planted lf_return_to, unbound or bound to another login, in any order, cannot choose the page
+AssertionError: %2Fsettings%2Fusers planted-first: expected '/settings/users' to be '/sales/invoices/01a29a64-f8b3-7f7c-94…' // Object.is equality
+
+Expected: "/sales/invoices/01a29a64-f8b3-7f7c-94b3-11f7e025e405?company_id=01a29a64-f85f-7f6a-9138-cfa69b11e568"
+Received: "/settings/users"
+
+ ❯ apps/api/src/ar/invoice-pdf-sign-in.db.test.ts:420:67
+    418|         const cb = await get(callbackUrl.href, { ...CROSS_SITE_SCRIPTE…
+    419|         expect(cb.status, `${planted} ${order}`).toBe(303);
+    420|         expect(cb.headers.get('location'), `${planted} ${order}`).toBe…
+       |                                                                   ^
+    421|       }
+    422|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-sign-in.db.test.ts > SS-PLAT-452 the return path is bound to its login (L-1, I-1) [T-0462] > SS-PLAT-452 a login without a return path ignores a planted one and lands on /
+AssertionError: %2Fsettings%2Fusers: expected '/settings/users' to be '/' // Object.is equality
+
+Expected: "/"
+Received: "/settings/users"
+
+ ❯ apps/api/src/ar/invoice-pdf-sign-in.db.test.ts:436:51
+    434|       });
+    435|       expect(cb.status, planted).toBe(303);
+    436|       expect(cb.headers.get('location'), planted).toBe('/');
+       |                                                   ^
+    437|     }
+    438|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-sign-in.db.test.ts > SS-PLAT-452 the return path is bound to its login (L-1, I-1) [T-0462] > SS-PLAT-452 two different paths bound to the same login are ambiguous: /
+AssertionError: expected '/sales/invoices' to be '/' // Object.is equality
+
+Expected: "/"
+Received: "/sales/invoices"
+
+ ❯ apps/api/src/ar/invoice-pdf-sign-in.db.test.ts:449:40
+    447|     });
+    448|     expect(cb.status).toBe(303);
+    449|     expect(cb.headers.get('location')).toBe('/');
+       |                                        ^
+    450|   });
+    451|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-sign-in.db.test.ts > SS-PLAT-452 the return path is bound to its login (L-1, I-1) [T-0462] > SS-PLAT-452 a failed callback clears lf_oidc and lf_return_to (I-1)
+AssertionError: http://127.0.0.1:33153/auth/callback?code=NjLAvF_qUeXGSbLYSlhvMwuQdqWm8EOHpB-fkGccz8E&state=not-the-state&iss=http%3A%2F%2F127.0.0.1%3A44337 lf_oidc: expected undefined to be '' // Object.is equality
+
+- Expected:
+""
+
++ Received:
+undefined
+
+ ❯ apps/api/src/ar/invoice-pdf-sign-in.db.test.ts:464:57
+    462|       expect(cb.status, url).toBe(400);
+    463|       for (const name of ['lf_oidc', 'lf_return_to']) {
+    464|         expect(cookieValue(cb, name), `${url} ${name}`).toBe('');
+       |                                                         ^
+    465|         expect(cookieAttributes(cb, name), `${url} ${name}`).toEqual(
+    466|           expect.arrayContaining(['path=/auth', 'expires=thu, 01 jan 1…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 5 passed (10)
+   Start at  20:57:14
+   Duration  4.48s (transform 1.75s, setup 0ms, import 2.71s, tests 1.09s, environment 0ms)
+
+exit=1

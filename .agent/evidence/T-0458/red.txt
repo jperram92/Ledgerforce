@@ -1,0 +1,107 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |unit| packages/connectors/stripe/src/connected-account.contract.test.ts (11 tests | 9 failed) 16ms
+     × SS-PLAT-459 keeps a string `account` and leaves it absent otherwise 5ms
+     × SS-PLAT-459 refuses an `account` that is not a connected account id 1ms
+     × SS-PLAT-459 payout.paid: ignored, logged, no database and no Stripe call 3ms
+     × SS-PLAT-459 payout.reconciliation_completed: ignored, logged, no database and no Stripe call 1ms
+     × SS-PLAT-459 payout.failed: ignored, logged, no database and no Stripe call 0ms
+     × SS-PLAT-460 refund.updated: ignored, logged, no database and no Stripe call 1ms
+     × SS-PLAT-460 refund.failed: ignored, logged, no database and no Stripe call 0ms
+     × SS-PLAT-460 charge.refund.updated: ignored, logged, no database and no Stripe call 0ms
+     × SS-PLAT-460 payment_intent.succeeded of a connected account never reaches a tenant 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/connectors/stripe/src/connected-account.contract.test.ts > SS-PLAT-459 parseStripeEvent keeps the connected account [T-0458] > SS-PLAT-459 keeps a string `account` and leaves it absent otherwise
+AssertionError: expected undefined to be 'acct_1T0458Connected01' // Object.is equality
+
+- Expected:
+"acct_1T0458Connected01"
+
++ Received:
+undefined
+
+ ❯ packages/connectors/stripe/src/connected-account.contract.test.ts:117:33
+    115|       event('evt_1T0458Parse01', 'payout.paid', payout('paid'), { acco…
+    116|     );
+    117|     expect(withAccount.account).toBe(ACCOUNT);
+       |                                 ^
+    118|     const own = parseStripeEvent(event('evt_1T0458Parse02', 'payout.pa…
+    119|     expect(own.account).toBeUndefined();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  |unit| packages/connectors/stripe/src/connected-account.contract.test.ts > SS-PLAT-459 parseStripeEvent keeps the connected account [T-0458] > SS-PLAT-459 refuses an `account` that is not a connected account id
+AssertionError: expected function to throw an error, but it didn't
+ ❯ packages/connectors/stripe/src/connected-account.contract.test.ts:126:44
+    124|     for (const account of [null, 42, '', 'po_1T0458NotAnAcct', { id: A…
+    125|       const body = event('evt_1T0458Parse03', 'payout.paid', payout('p…
+    126|       expect(() => parseStripeEvent(body)).toThrow(WebhookSignatureErr…
+       |                                            ^
+    127|     }
+    128|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  |unit| packages/connectors/stripe/src/connected-account.contract.test.ts > SS-PLAT-459 a payout event of a connected account is ignored before any Stripe call [T-0458] > SS-PLAT-459 payout.paid: ignored, logged, no database and no Stripe call
+ FAIL  |unit| packages/connectors/stripe/src/connected-account.contract.test.ts > SS-PLAT-459 a payout event of a connected account is ignored before any Stripe call [T-0458] > SS-PLAT-459 payout.reconciliation_completed: ignored, logged, no database and no Stripe call
+ FAIL  |unit| packages/connectors/stripe/src/connected-account.contract.test.ts > SS-PLAT-459 a payout event of a connected account is ignored before any Stripe call [T-0458] > SS-PLAT-459 payout.failed: ignored, logged, no database and no Stripe call
+Error: T-0458 guard: the database was used
+ ❯ Object.get packages/connectors/stripe/src/connected-account.contract.test.ts:87:15
+     85|       get() {
+     86|         used.db += 1;
+     87|         throw new Error('T-0458 guard: the database was used');
+       |               ^
+     88|       },
+     89|     },
+ ❯ withTenant packages/db/src/tenant.ts:27:13
+ ❯ processPayoutObject packages/connectors/stripe/src/payout-webhook.ts:300:22
+ ❯ processPayoutEvent packages/connectors/stripe/src/payout-webhook.ts:255:21
+ ❯ handleStripeWebhook packages/connectors/stripe/src/webhook.ts:448:12
+ ❯ Object.deliver packages/connectors/stripe/src/connected-account.contract.test.ts:108:37
+ ❯ packages/connectors/stripe/src/connected-account.contract.test.ts:140:27
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  |unit| packages/connectors/stripe/src/connected-account.contract.test.ts > SS-PLAT-460 refund and other events of a connected account are ignored the same way [T-0458] > SS-PLAT-460 refund.updated: ignored, logged, no database and no Stripe call
+ FAIL  |unit| packages/connectors/stripe/src/connected-account.contract.test.ts > SS-PLAT-460 refund and other events of a connected account are ignored the same way [T-0458] > SS-PLAT-460 refund.failed: ignored, logged, no database and no Stripe call
+ FAIL  |unit| packages/connectors/stripe/src/connected-account.contract.test.ts > SS-PLAT-460 refund and other events of a connected account are ignored the same way [T-0458] > SS-PLAT-460 charge.refund.updated: ignored, logged, no database and no Stripe call
+Error: T-0458 guard: the database was used
+ ❯ Object.get packages/connectors/stripe/src/connected-account.contract.test.ts:87:15
+     85|       get() {
+     86|         used.db += 1;
+     87|         throw new Error('T-0458 guard: the database was used');
+       |               ^
+     88|       },
+     89|     },
+ ❯ withTenant packages/db/src/tenant.ts:27:13
+ ❯ handleStripeWebhook packages/connectors/stripe/src/webhook.ts:420:20
+ ❯ Object.deliver packages/connectors/stripe/src/connected-account.contract.test.ts:108:37
+ ❯ packages/connectors/stripe/src/connected-account.contract.test.ts:170:27
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  |unit| packages/connectors/stripe/src/connected-account.contract.test.ts > SS-PLAT-460 refund and other events of a connected account are ignored the same way [T-0458] > SS-PLAT-460 payment_intent.succeeded of a connected account never reaches a tenant
+Error: T-0458 guard: the database was used
+ ❯ Object.get packages/connectors/stripe/src/connected-account.contract.test.ts:87:15
+     85|       get() {
+     86|         used.db += 1;
+     87|         throw new Error('T-0458 guard: the database was used');
+       |               ^
+     88|       },
+     89|     },
+ ❯ withTenant packages/db/src/tenant.ts:27:13
+ ❯ handleStripeWebhook packages/connectors/stripe/src/webhook.ts:455:10
+ ❯ Object.deliver packages/connectors/stripe/src/connected-account.contract.test.ts:108:37
+ ❯ packages/connectors/stripe/src/connected-account.contract.test.ts:196:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  9 failed | 2 passed (11)
+   Start at  20:55:24
+   Duration  645ms (transform 364ms, setup 0ms, import 508ms, tests 16ms, environment 0ms)
+

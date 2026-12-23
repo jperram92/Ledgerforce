@@ -40,6 +40,11 @@ const CLASS_TEXT: Record<string, string> = {
     'LedgerForce connects only to a mail server’s public address on port 993, not to localhost or a private or internal network address. Save the mail server’s public name.',
 };
 
+/** `table[key]` only for the table's own keys: `__proto__` or `constructor` is no text (T-0462). */
+function own(table: Record<string, string>, key: string): string | undefined {
+  return Object.hasOwn(table, key) ? table[key] : undefined;
+}
+
 export const needsReconnect = (m: BillsMailbox): boolean =>
   m.auth_method === 'oauth2' && m.provider !== null && m.last_error === 'auth_failed';
 
@@ -52,7 +57,7 @@ export function statusText(m: BillsMailbox): string {
   }
   const when = timeLabel(m.last_polled_at);
   if (m.last_error === null) return `Working. Last checked ${when}.`;
-  const what = CLASS_TEXT[m.last_error] ?? 'The last check did not work.';
+  const what = own(CLASS_TEXT, m.last_error) ?? 'The last check did not work.';
   return `Not working since the check on ${when}. ${what}`;
 }
 
@@ -60,7 +65,7 @@ export function testResultText(result: string): string {
   if (result === 'ok') {
     return 'Connected: LedgerForce signed in and found the folder. Nothing in the mailbox was changed.';
   }
-  return `The test did not work. ${CLASS_TEXT[result] ?? 'Try again later.'}`;
+  return `The test did not work. ${own(CLASS_TEXT, result) ?? 'Try again later.'}`;
 }
 
 const CALLBACK_ERRORS: Record<string, string> = {
@@ -89,7 +94,7 @@ export function callbackNotice(search: {
     return {
       ok: false,
       text:
-        CALLBACK_ERRORS[search.mailbox_error] ??
+        own(CALLBACK_ERRORS, search.mailbox_error) ??
         'The mailbox was not connected. Start again from this page.',
     };
   }

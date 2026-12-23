@@ -1,0 +1,83 @@
+
+Running 3 tests using 2 workers
+
+  ✓  2 [chromium] › tests/e2e/web/invoice-company-hint.spec.ts:189:1 › SS-PLAT-455: no note without a hint, with the default company, or with a foreign company [T-0462] (2.5s)
+  ✘  1 [chromium] › tests/e2e/web/invoice-company-hint.spec.ts:163:3 › SS-PLAT-455: the invoice page names the hinted company when other pages show another @ 1440 [T-0462] (6.5s)
+  ✘  3 [chromium] › tests/e2e/web/invoice-company-hint.spec.ts:163:3 › SS-PLAT-455: the invoice page names the hinted company when other pages show another @ 390 [T-0462] (6.0s)
+
+
+  1) [chromium] › tests/e2e/web/invoice-company-hint.spec.ts:163:3 › SS-PLAT-455: the invoice page names the hinted company when other pages show another @ 1440 [T-0462] 
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator: getByRole('note', { name: 'Company' })
+    Expected: "This invoice is in Harbour Services Pty Ltd, opened from its link. Other pages show Harbour & Co Pty Ltd."
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toHaveText" getByRole('note', { name: 'Company' }) with timeout 5000ms
+      - waiting for getByRole('note', { name: 'Company' })
+
+
+      169 |     await expect(page.getByRole('heading', { level: 1, name: 'Invoice INV-000122' })).toBeVisible();
+      170 |     const note = page.getByRole('note', { name: 'Company' });
+    > 171 |     await expect(note).toHaveText(NOTE);
+          |                        ^
+      172 |     // The note comes before the regions whose actions run in that company.
+      173 |     const order = await page.evaluate(() => {
+      174 |       const n = document.querySelector('[role="note"]');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ae281930e25af0853/tests/e2e/web/invoice-company-hint.spec.ts:171:24
+
+    Error Context: test-results/web-invoice-company-hint-S-8f5b6-s-show-another-1440-T-0462--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-company-hint-S-8f5b6-s-show-another-1440-T-0462--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-company-hint-S-8f5b6-s-show-another-1440-T-0462--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-invoice-company-hint-S-8f5b6-s-show-another-1440-T-0462--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/web/invoice-company-hint.spec.ts:163:3 › SS-PLAT-455: the invoice page names the hinted company when other pages show another @ 390 [T-0462] 
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator: getByRole('note', { name: 'Company' })
+    Expected: "This invoice is in Harbour Services Pty Ltd, opened from its link. Other pages show Harbour & Co Pty Ltd."
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toHaveText" getByRole('note', { name: 'Company' }) with timeout 5000ms
+      - waiting for getByRole('note', { name: 'Company' })
+
+
+      169 |     await expect(page.getByRole('heading', { level: 1, name: 'Invoice INV-000122' })).toBeVisible();
+      170 |     const note = page.getByRole('note', { name: 'Company' });
+    > 171 |     await expect(note).toHaveText(NOTE);
+          |                        ^
+      172 |     // The note comes before the regions whose actions run in that company.
+      173 |     const order = await page.evaluate(() => {
+      174 |       const n = document.querySelector('[role="note"]');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ae281930e25af0853/tests/e2e/web/invoice-company-hint.spec.ts:171:24
+
+    Error Context: test-results/web-invoice-company-hint-S-5e47b-es-show-another-390-T-0462--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-company-hint-S-5e47b-es-show-another-390-T-0462--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-company-hint-S-5e47b-es-show-another-390-T-0462--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-invoice-company-hint-S-5e47b-es-show-another-390-T-0462--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › tests/e2e/web/invoice-company-hint.spec.ts:163:3 › SS-PLAT-455: the invoice page names the hinted company when other pages show another @ 1440 [T-0462] 
+    [chromium] › tests/e2e/web/invoice-company-hint.spec.ts:163:3 › SS-PLAT-455: the invoice page names the hinted company when other pages show another @ 390 [T-0462] 
+  1 passed (14.3s)
+exit=1

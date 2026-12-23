@@ -1,0 +1,30 @@
+# T-0474 re-review 2 N1/N2 — mutation proofs (2026-12-23). Each mutation applied to reconciliation.ts alone, the file restored after each run.
+Command: LF_TEST_DB_MODE=local npx vitest run --project db packages/modules/bank/src/reconciliation-snapshot-check.db.test.ts
+
+## M1: as-of dropped from the comparison
+493:  for (let tries = 1; snap.startDate !== startDate; tries++) {
+     × SS-PLAT-499 a later line added while the report is read moves the as-of date; the report equals a serial read after 42ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { asOf: '2026-11-12', …(5) } to deeply equal { asOf: '2026-11-20', …(5) }
+      Tests  1 failed | 3 passed (4)
+
+## M2: 3-read limit removed (300)
+501:    if (tries >= 300) {
+     × SS-PLAT-499 a start date that moves after each of three reads ends the completion CONCURRENT_CHANGE; nothing stored, lock released 49ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected BankReconciliationError: the statement do… { code: '…' } to match object { code: 'CONCURRENT_CHANGE' }
+      Tests  1 failed | 3 passed (4)
+
+## M3: l.id tie-breaker removed from the line order
+386:    SELECT 'l', row_number() OVER (ORDER BY ord_date, ord_imported, ord_no)::int,
+     × SS-PLAT-499 lines with equal date, import time and line number are listed in line-id order 24ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [ …(3) ] to deeply equal [ …(3) ]
+      Tests  1 failed | 3 passed (4)
+
+## M4: snapshot status check removed (N2)
+462:  if (false && snap.status !== 'imported') {
+     × SS-PLAT-499 a statement voided while its report is read is refused STATEMENT_VOIDED, as serially 31ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: promise resolved "{ …(20) }" instead of rejecting
+      Tests  1 failed | 3 passed (4)

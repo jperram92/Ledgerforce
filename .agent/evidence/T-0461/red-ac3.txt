@@ -1,0 +1,38 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:41563
+ ❯ |db| apps/worker/src/pool-acquire-timeout.db.test.ts (1 test | 1 failed) 666ms
+     × SS-PLAT-458 with every connection held, a further transaction fails retryably within the bound instead of waiting for ever 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/pool-acquire-timeout.db.test.ts > SS-PLAT-458 the worker pool has an acquire timeout [T-0461] > SS-PLAT-458 with every connection held, a further transaction fails retryably within the bound instead of waiting for ever
+TypeError: createWorkerDb is not a function
+ ❯ apps/worker/src/pool-acquire-timeout.db.test.ts:29:16
+     27| describe('SS-PLAT-458 the worker pool has an acquire timeout [T-0461]'…
+     28|   it('SS-PLAT-458 with every connection held, a further transaction fa…
+     29|     const db = createWorkerDb(f.tdb.url('lf_app'), { acquireTimeoutMs:…
+       |                ^
+     30|     try {
+     31|       let releaseAll: () => void = () => {};
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  21:00:12
+   Duration  1.81s (transform 248ms, setup 0ms, import 440ms, tests 666ms, environment 0ms)
+
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+ ❯ |unit| apps/worker/src/pool-size.test.ts (1 test | 1 failed) 5ms
+     × SS-PLAT-458 the acquire timeout is finite and longer than a normal wait, and main.ts uses createWorkerDb 4ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  21:00:14
+   Duration  164ms (transform 8ms, setup 0ms, import 16ms, tests 5ms, environment 0ms)
+

@@ -1,0 +1,15 @@
+    test-results/web-bas-lodged-snapshot-SS-812de-ithout-the-form-390-T-0457--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-bas-lodged-snapshot-SS-812de-ithout-the-form-390-T-0457--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  6 failed
+    [chromium] › tests/e2e/web/bas-lodged-snapshot.spec.ts:299:3 › SS-PLAT-447 a lodged October shows what it stored and the attribution warning naming August @ 1440 [T-0457] 
+    [chromium] › tests/e2e/web/bas-lodged-snapshot.spec.ts:321:3 › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 1440 [T-0457] 
+    [chromium] › tests/e2e/web/bas-lodged-snapshot.spec.ts:355:3 › SS-PLAT-447 an auditor (tax.read only) sees the confirmation warning without the form @ 1440 [T-0457] 
+    [chromium] › tests/e2e/web/bas-lodged-snapshot.spec.ts:299:3 › SS-PLAT-447 a lodged October shows what it stored and the attribution warning naming August @ 390 [T-0457] 
+    [chromium] › tests/e2e/web/bas-lodged-snapshot.spec.ts:321:3 › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 390 [T-0457] 
+    [chromium] › tests/e2e/web/bas-lodged-snapshot.spec.ts:355:3 › SS-PLAT-447 an auditor (tax.read only) sees the confirmation warning without the form @ 390 [T-0457] 

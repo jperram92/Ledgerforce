@@ -1,0 +1,15 @@
+     22| import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+     23| import { issueAdjustmentNote } from './adjustment-notes.ts';
+     24| import {
+       | ^
+     25|   confirmLodgedBasDecreases,
+     26|   LodgedBasError,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  20:58:16
+   Duration  1.32s (transform 430ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

@@ -1,0 +1,20 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35303
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+ Test Files  2 passed (2)
+      Tests  6 passed (6)
+   Start at  21:00:56
+   Duration  5.11s (transform 1.38s, setup 0ms, import 2.65s, tests 3.48s, environment 0ms)
+
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  21:01:02
+   Duration  577ms (transform 186ms, setup 0ms, import 393ms, tests 3ms, environment 0ms)
+
