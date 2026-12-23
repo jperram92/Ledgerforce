@@ -1294,6 +1294,25 @@ const CREDIT_CORRECTED =
 
 const period = (f: string, t: string) => `${f}..${t}`;
 
+const MONTH_WORDS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+/** 2026-10-21 → "21 Oct 2026" (T-0488 U4: messages people read use written dates). */
+const day = (d: string) =>
+  `${String(Number.parseInt(d.slice(8, 10), 10))} ${MONTH_WORDS[Number.parseInt(d.slice(5, 7), 10) - 1] ?? ''} ${d.slice(0, 4)}`;
+const span = (f: string, t: string) => `${day(f)} to ${day(t)}`;
+
 /** At most `max` references named in a message; the warning's `decreases` lists them all. */
 const LISTED_MAX = 10;
 
@@ -1382,6 +1401,7 @@ async function staleClaimWarnings(
          AND s.origin = 'at_lodgement'
          AND (l.created_at AT TIME ZONE app.sod_report_timezone())::date > l.lodged_on
          AND (l.period_to < ${from}::date
+              OR l.period_from > ${to}::date
               OR (l.period_from = ${from}::date AND l.period_to = ${to}::date))
        ORDER BY l.period_from`.execute(trx)
   ).rows;
@@ -1393,6 +1413,10 @@ async function staleClaimWarnings(
     // after this record, which would have shown the warning, lies in between), or one that
     // carries the decrease. A lodged BAS shows its own.
     if (!self && lodgementId !== null) continue;
+    // ADR-0140 A9 (re-review 5 U1, DL-1704): a later BAS stored as claiming a decrease of an
+    // earlier period. A BAS between the two is not where the decrease belongs either way (R10:
+    // the first BAS lodged while the note was held), so it is told, and told not to claim it.
+    const between = l.from > to;
     const snap = await lodgedBasSnapshot(trx, { companyId, lodgementId: l.id });
     const storedClaims = new Map(
       (snap?.decreases ?? [])
@@ -1439,10 +1463,12 @@ async function staleClaimWarnings(
       ).rows;
       return rows.map(noteOf);
     };
-    const show = (k: string) => self || l.next_free || carriedHere.has(k);
-    const claimedLate = await notesOf(
-      storedOnly.map((x) => `${x.sourceType}:${x.sourceId}`).filter(show),
-    );
+    const show = (k: string) => self || (!between && (l.next_free || carriedHere.has(k)));
+    const claimedLate = (
+      await notesOf(
+        storedOnly.map((x) => `${x.sourceType}:${x.sourceId}`).filter((k) => between || show(k)),
+      )
+    ).filter((m) => !between || m.entryDate < from);
     const leftLate = knownOnly.filter(({ k }) => show(k)).map(({ m }) => m);
     if (claimedLate.length === 0 && leftLate.length === 0) continue;
 
@@ -1482,67 +1508,64 @@ async function staleClaimWarnings(
       const parts = [
         ...later.map(
           (o) =>
-            `the BAS for ${period(o.p_from, o.p_to)} was ${o.what === 'confirmed' ? 'confirmed' : 'recorded as lodged'} on ${o.on}`,
+            `the BAS for ${span(o.p_from, o.p_to)} was ${o.what === 'confirmed' ? 'confirmed' : 'recorded'} only on ${day(o.on)}`,
         ),
         ...ms.flatMap((m) => {
           const on = posted.get(`${m.sourceType}:${m.sourceId}`);
-          return on ? [`${m.reference} was recorded on ${on}`] : [];
+          return on ? [`${m.reference} was recorded only on ${day(on)}`] : [];
         }),
       ];
-      return parts.length > 0 ? parts.join('; ') : `a record was made after ${l.lodged_on}`;
+      return parts.length > 0 ? parts.join('; ') : `a record was made after ${day(l.lodged_on)}`;
     };
     const listed = (ms: readonly MissingAdjustmentNote[]) =>
       ms
         .slice(0, LISTED_MAX)
-        .map((m) => `${m.reference} (${m.entryDate}, GST ${dollars(new Decimal(m.decreaseTax))})`)
+        .map(
+          (m) => `${m.reference} (${day(m.entryDate)}, GST ${dollars(new Decimal(m.decreaseTax))})`,
+        )
         .join(', ') + (ms.length > LISTED_MAX ? ` and ${String(ms.length - LISTED_MAX)} more` : '');
-    const subject = self ? 'This BAS' : `The BAS for ${period(l.from, l.to)}`;
-    const when =
-      `was recorded as lodged on ${l.recorded_on}, after its lodgement day ${l.lodged_on}, and ` +
-      `stores what LedgerForce prepared when it was recorded`;
+    const gst = (ms: readonly MissingAdjustmentNote[]) =>
+      `GST of ${dollars(ms.reduce((t, m) => t.plus(m.decreaseTax), new Decimal(0)))}` +
+      (ms.length > 1 ? ` in total (${String(ms.length)} decreases)` : '');
+    const subject =
+      `${self ? 'This BAS' : `The BAS for ${span(l.from, l.to)}`} (lodged ${day(l.lodged_on)}, ` +
+      `recorded ${day(l.recorded_on)})`;
     if (claimedLate.length > 0) {
-      const n = claimedLate.length;
-      const them = n === 1 ? 'it' : 'them';
-      const they = n === 1 ? 'it' : 'they';
+      const it = claimedLate.length === 1 ? 'it' : 'them';
       out.push({
         code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
         other: { from: l.from, to: l.to },
         decreases: claimedLate,
         message:
-          `${subject} ${when}: it is stored as claiming ${String(n)} decrease${n === 1 ? '' : 's'} ` +
-          `with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} (${listed(claimedLate)}) that ` +
-          `LedgerForce would not have claimed from the records it had on ${l.lodged_on}, because ` +
-          `${causes(claimedLate)}. If ${self ? 'this BAS' : 'that BAS'} as lodged did not claim ` +
-          `${them}, ${they} ${n === 1 ? 'has' : 'have'} never been claimed (GST overpaid, a credit ` +
-          `error)` +
+          `${gst(claimedLate)} may never have been claimed (GST overpaid, a credit error). ` +
+          `${subject} is stored as claiming ${listed(claimedLate)}, which LedgerForce would not ` +
+          `have claimed on its lodgement day, because ${causes(claimedLate)}. ` +
           (self
-            ? ': later BASs treat ' + them + ' as claimed here.'
-            : `: ${they} ${n === 1 ? 'is' : 'are'} not in this BAS, because LedgerForce treats ` +
-              `${them} as claimed there.`) +
-          ` Check that BAS as lodged. LedgerForce cannot yet store lodged figures that differ ` +
-          `from its preparation.`,
+            ? `Check this BAS as lodged. If it did not claim ${it}, claim ${it} in your next BAS.`
+            : between
+              ? `${claimedLate.length === 1 ? 'It is' : 'They are'} not claimed in this BAS ` +
+                `either way. Check that BAS as lodged: if it did not claim ${it}, claim ${it} ` +
+                `in a BAS after it.`
+              : `Check that BAS as lodged. If it did not claim ${it}, add ${it} to 1B on this ` +
+                `BAS when you lodge it, and keep a note.`),
       });
     }
     if (leftLate.length > 0) {
-      const n = leftLate.length;
-      const them = n === 1 ? 'it' : 'them';
-      const they = n === 1 ? 'it' : 'they';
+      const it = leftLate.length === 1 ? 'it' : 'them';
       const here = !self && leftLate.some((m) => carriedHere.has(`${m.sourceType}:${m.sourceId}`));
       out.push({
         code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
         other: { from: l.from, to: l.to },
         decreases: leftLate,
         message:
-          `${subject} ${when}: it is stored as leaving out ${String(n)} decrease${n === 1 ? '' : 's'} ` +
-          `with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} (${listed(leftLate)}) that ` +
-          `LedgerForce would have claimed from the records it had on ${l.lodged_on} (${causes(leftLate)} ` +
-          `later). If ${self ? 'this BAS' : 'that BAS'} as lodged claimed ${them}, ${they} ` +
-          `${n === 1 ? 'is' : 'are'} claimed there` +
-          (here
-            ? `, and claiming ${them} in this BAS as well underpays GST (a debit error): leave ` +
-              `${them} out of this BAS.`
-            : ', and claiming ' + them + ' again in a later BAS underpays GST (a debit error).') +
-          ` Check that BAS as lodged.`,
+          `${gst(leftLate)} may be claimed twice (GST underpaid, a debit error). ${subject} is ` +
+          `stored as leaving out ${listed(leftLate)}, which LedgerForce would have claimed on its ` +
+          `lodgement day; since then ${causes(leftLate)}. ` +
+          (self
+            ? `Check this BAS as lodged. If it claimed ${it}, do not claim ${it} again in a later BAS.`
+            : here
+              ? `Check that BAS as lodged. If it claimed ${it}, leave ${it} out of this BAS.`
+              : `Check that BAS as lodged. If it claimed ${it}, do not claim ${it} again.`),
       });
     }
   }
