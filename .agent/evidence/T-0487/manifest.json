@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0487",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-509",
+      "file": ".agent/evidence/T-0487/20261223-205456-SS-PLAT-509-invoice-pdf-versions-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-509: the invoice page lists PDF versions; an Approver downloads version 1 marked as replaced @ 390 [T-0487]",
+      "commit": "f8c0228a6e51-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T20:54:56.170Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-509",
+      "file": ".agent/evidence/T-0487/20261223-205456-SS-PLAT-509-invoice-pdf-versions-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-509: the invoice page lists PDF versions; an Approver downloads version 1 marked as replaced @ 1440 [T-0487]",
+      "commit": "f8c0228a6e51-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T20:54:56.782Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-509",
+      "file": ".agent/evidence/T-0487/20261223-205500-SS-PLAT-509-invoice-pdf-versions-clerk-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-509: an AR clerk sees the versions but no download of an earlier one @ 390 [T-0487]",
+      "commit": "f8c0228a6e51-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T20:55:00.667Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-509",
+      "file": ".agent/evidence/T-0487/20261223-205501-SS-PLAT-509-invoice-pdf-versions-clerk-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-509: an AR clerk sees the versions but no download of an earlier one @ 1440 [T-0487]",
+      "commit": "f8c0228a6e51-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T20:55:01.084Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-511",
+      "file": ".agent/evidence/T-0487/20261223-205504-SS-PLAT-511-invoice-pdf-review-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 390 [T-0487]",
+      "commit": "f8c0228a6e51-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T20:55:04.645Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-511",
+      "file": ".agent/evidence/T-0487/20261223-205505-SS-PLAT-511-invoice-pdf-review-step-up-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 390 [T-0487]",
+      "commit": "f8c0228a6e51-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T20:55:05.745Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-511",
+      "file": ".agent/evidence/T-0487/20261223-205506-SS-PLAT-511-invoice-pdf-review-recorded-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 390 [T-0487]",
+      "commit": "f8c0228a6e51-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T20:55:06.865Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-511",
+      "file": ".agent/evidence/T-0487/20261223-205504-SS-PLAT-511-invoice-pdf-review-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 1440 [T-0487]",
+      "commit": "f8c0228a6e51-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T20:55:04.899Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-511",
+      "file": ".agent/evidence/T-0487/20261223-205506-SS-PLAT-511-invoice-pdf-review-step-up-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 1440 [T-0487]",
+      "commit": "f8c0228a6e51-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T20:55:06.409Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-511",
+      "file": ".agent/evidence/T-0487/20261223-205507-SS-PLAT-511-invoice-pdf-review-recorded-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 1440 [T-0487]",
+      "commit": "f8c0228a6e51-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T20:55:07.653Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-511",
+      "file": ".agent/evidence/T-0487/20261223-205510-SS-PLAT-511-invoice-pdf-review-mismatch-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-511: \"They do not match\" prints nothing and offers a credit note @ 390 [T-0487]",
+      "commit": "f8c0228a6e51-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T20:55:10.493Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-511",
+      "file": ".agent/evidence/T-0487/20261223-205511-SS-PLAT-511-invoice-pdf-review-mismatch-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-511: \"They do not match\" prints nothing and offers a credit note @ 1440 [T-0487]",
+      "commit": "f8c0228a6e51-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T20:55:11.384Z",
+      "result": "passed"
+    }
+  ]
+}

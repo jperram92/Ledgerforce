@@ -24,6 +24,7 @@ import { useServices } from '../env.tsx';
 import { typeGloss } from '../gl/gl-logic.ts';
 import type { ApprovedInvoice, Invoice } from './client.ts';
 import { approvalNote, approveRefusalText } from './invoice-approve.ts';
+import { InvoicePdfVersions } from './InvoicePdfVersions.tsx';
 import { AR_READERS, STATUS_WORD, useCompany } from './InvoicesPage.tsx';
 
 function Region({ heading, children }: { heading: string; children: ReactNode }) {
@@ -397,6 +398,16 @@ export function InvoicePage({
             fallbackName={`${inv.invoice_no ?? 'invoice'}.pdf`}
           />
         </Region>
+      ) : null}
+      {inv.status !== 'draft' ? (
+        <InvoicePdfVersions
+          invoiceId={inv.id}
+          companyId={companyId}
+          apiBase={env.apiBase}
+          canDownloadEarlier={access.can('ar.invoice.pdf_history.read')}
+          canReview={access.can('ar.invoice.pdf_review')}
+          canCredit={access.can('ar.credit_note.create')}
+        />
       ) : null}
       {inv.status === 'posted' && access.can('ar.credit_note.create') ? (
         <p className="admin-note">

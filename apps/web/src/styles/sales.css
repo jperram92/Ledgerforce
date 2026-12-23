@@ -48,3 +48,27 @@
 .rf-action {
   margin-block: var(--s3);
 }
+
+/* T-0487: the details a person compares before an invoice PDF is issued again. */
+.pdf-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--s1) var(--s3);
+  margin: var(--s3) 0;
+}
+.pdf-facts dt {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.pdf-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .pdf-facts {
+    grid-template-columns: 1fr;
+  }
+  .pdf-facts dd {
+    margin-bottom: var(--s2);
+  }
+}
