@@ -1,0 +1,12 @@
+# T-0488 validation 2026-12-23T20:59:44Z
+tsc (ar, web): exit 0
+eslint (changed files): exit 0 after fixing lf/no-float-money in the timing test
+prettier --check (changed files and docs): exit 0
+vitest db ar+tax (before docs): 57 files, 317 tests, exit 0
+vitest api-db apps/api/src/tax: 12 passed
+vitest web: 347/348 with admin.test.tsx timing out at 5 s under load from the model run; that file alone 13/13 passed
+playwright bas-lodged-review.spec.ts: 16 passed
+evidence:tests db (4 files): 18 tests passed, exit 0
+gate evidence: PASS: 6 scenario(s) with passed evidence
+gate memory: PASS: T-0488: required steps ticked for status verifying, 1 linked RQ(s) resolved, HANDOVER present
+verify.sh: not run (coordinator instruction)

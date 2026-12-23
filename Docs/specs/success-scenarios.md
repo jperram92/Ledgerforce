@@ -2396,3 +2396,39 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-485 — Plain advice on lodged BASs and on what LedgerForce knows
 - Phase: MVP · Layer: **db-integration, e2e** · Screenshot evidence: yes · Task(s): T-0457 re-review 4
 - **Given** a lodged August that carried a decrease, September unrecorded · **Then** the S1 warning says to record that lodgement and check both BASs as lodged. **Given** a quarterly company preparing August to September on 15 November · **Then** October is named with the sentence about a quarter not yet ended. **When** any BAS page is shown · **Then** it says LedgerForce knows only the lodgements recorded in it, and the recording form says what to do when the lodged figures differ.
+
+| SS-PLAT-503 | A BAS not yet lodged between a decrease's own period and a later BAS stored as claiming it (that BAS and the decrease's own period recorded late in one batch) warns, names the claiming BAS and says the decrease is not claimed here either way; the next BAS says to add it to 1B; recorded on time stays quiet (accounting re-review 5 U1, DL-1704) | UC-04, UC-11 | MVP | db-integration | no | packages/modules/ar/src/bas-stored-claim-t0488.db.test.ts | T-0488 | green (local; verify.sh, accounting and cross-review pending) | [.agent/evidence/T-0488/manifest.json](../../.agent/evidence/T-0488/manifest.json) | pending (feat/T-0488-bas-warnings) |
+
+### SS-PLAT-503 — A BAS between the decrease and the claiming BAS warns
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no (SS-PLAT-506 shows the page) · Task(s): T-0488
+- **Given** July (decrease 20 Jul, no note) lodged 21 Aug, the note on 25 Aug, September lodged 21 Oct, July and September recorded in one batch today · **When** August is prepared · **Then** 1B leaves the decrease out and STORED_CLAIM_AFTER_LODGEMENT_DAY names September, lists the decrease and says it is not claimed in this BAS either way; October says to add it to 1B when lodged. **Given** the same lodgements recorded on their lodgement days · **Then** August has no such warning.
+
+| SS-PLAT-504 | The stored-claim warning starts with the GST at stake, names the BAS with written lodgement and recording days ("This BAS" on its own page), ends with what to do and stays under 80 words (accounting re-review 5 U3, U4, DL-1705) | UC-04, UC-11 | MVP | db-integration | no | packages/modules/ar/src/bas-stored-claim-t0488.db.test.ts; packages/modules/ar/src/bas-lodged-rereview4.db.test.ts | T-0488 | green (local; verify.sh, accounting and cross-review pending) | [.agent/evidence/T-0488/manifest.json](../../.agent/evidence/T-0488/manifest.json) | pending (feat/T-0488-bas-warnings) |
+
+### SS-PLAT-504 — The stored-claim warning says the consequence and the next step
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0488
+- **Given** the SS-PLAT-503 history · **When** September's own page is prepared · **Then** the warning starts "GST of $75.01 may never have been claimed (GST overpaid, a credit error). This BAS (lodged 21 Oct 2026, recorded …)", says "Check this BAS as lodged. If it did not claim it, claim it in your next BAS.", has no ISO date and no "that BAS".
+
+| SS-PLAT-505 | The recording form says to record a lodgement whose figures differ with the day it was lodged and keep a copy, then separates a lodged BAS that was wrong (correct it with the ATO) from one that was right (nothing to correct; check later BASs), with no instruction about when to record (accounting re-review 5 U2, DL-1706) | UC-04, UC-11 | MVP | e2e | yes | tests/e2e/web/bas-lodged-review.spec.ts | T-0488 | green (local; verify.sh, accounting and cross-review pending) | [.agent/evidence/T-0488/manifest.json](../../.agent/evidence/T-0488/manifest.json) | pending (feat/T-0488-bas-warnings) |
+
+### SS-PLAT-505 — The recording form separates a wrong lodged BAS from a right one
+- Phase: MVP · Layer: **e2e** · Screenshot evidence: yes (1440, 390, axe) · Task(s): T-0488
+- **Given** an unlodged BAS page · **Then** the form's description says "If the BAS you lodged differs from these figures, still record it, and enter the day you lodged it.", lists the wrong and right cases, and does not say "correct the difference" or "on the day you lodge".
+
+| SS-PLAT-506 | The page of a BAS between a decrease and the BAS stored as claiming it shows the stored-claim warning with the GST at stake first, "It is not claimed in this BAS either way." and a link to the claiming BAS (DL-1704, DL-1705) | UC-04, UC-11 | MVP | e2e | yes | tests/e2e/web/bas-lodged-review.spec.ts | T-0488 | green (local; verify.sh, accounting and cross-review pending) | [.agent/evidence/T-0488/manifest.json](../../.agent/evidence/T-0488/manifest.json) | pending (feat/T-0488-bas-warnings) |
+
+### SS-PLAT-506 — A BAS in between shows where the claim rests
+- Phase: MVP · Layer: **e2e** · Screenshot evidence: yes (1440, 390, axe) · Task(s): T-0488
+- **Given** the June page of a company whose July BAS is stored as claiming a May decrease · **Then** the "Stored claim resting on a later record" region starts with the GST at stake, says it is not claimed here either way and links to the BAS for 1 July 2026 to 31 July 2026.
+
+| SS-PLAT-507 | A BAS preparation for a company with 60 lodgements recorded late takes about as long as with them recorded on time: the replay runs only for lodgements whose stored or replayed claims can list a decrease; a 5 s ceiling holds, also when every period has a noted decrease (T-0488 AC-5, DL-1707) | UC-04, UC-11 | MVP | db-integration | no | packages/modules/ar/src/bas-stored-claim-timing-t0488.db.test.ts | T-0488 | green (local; verify.sh, accounting and cross-review pending) | [.agent/evidence/T-0488/manifest.json](../../.agent/evidence/T-0488/manifest.json) | pending (feat/T-0488-bas-warnings) |
+
+### SS-PLAT-507 — Late records do not make BAS preparation slow
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0488
+- **Given** 60 two-day BAS periods from 1 July 2026, each lodged the next day and recorded today, with decreases and notes among them · **When** November is prepared five times · **Then** the median is under 5 s (measured 0.12 to 0.30 s; on time 0.10 to 0.26 s; worst case 0.5 s, `.agent/evidence/T-0488/timing-ac5.txt`).
+
+| SS-PLAT-508 | The model-based property generates period orders with a gap (July then September or October) and asserts (B) for a BAS between the decrease and a later BAS stored as claiming it: the warning lists it and names that BAS; the re-review 5 history is a fixed case; the reviewer's seed 5501 passes (DL-1708) | UC-04, UC-11 | MVP | db-integration (property) | no | packages/modules/ar/src/bas-history.model.prop.db.test.ts | T-0488 | green (local; verify.sh, accounting and cross-review pending) | [.agent/evidence/T-0488/manifest.json](../../.agent/evidence/T-0488/manifest.json) | pending (feat/T-0488-bas-warnings) |
+
+### SS-PLAT-508 — Model with gap orders
+- Phase: MVP · Layer: **db-integration (property)** · Screenshot evidence: no · Task(s): T-0488
+- **Given** generated catch-up histories with gap orders · **When** a BAS between is prepared · **Then** (B) holds as stated; removing the later-period replay fails the fixed history and the property (`.agent/evidence/T-0488/mutation-check-u1.txt`).

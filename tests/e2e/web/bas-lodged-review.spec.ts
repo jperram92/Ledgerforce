@@ -606,45 +606,51 @@ for (const width of [1440, 390]) {
     await evidence('SS-PLAT-483', `bas-stored-claim-after-batch-${String(width)}`);
     expect(f.errors).toEqual([]);
   });
-
-  test(`SS-PLAT-505 the recording form separates a lodged BAS that was wrong from one that was right, and says nothing about when to record @ ${String(width)} [T-0488]`, async ({
-    page,
-    evidence,
-  }) => {
-    const f = await fakeApi(page, 'accountant');
-    await open(page, URL_SEP, width);
-    const form = page.getByRole('form', { name: 'Record the lodgement' });
-    await expect(form).toHaveAccessibleDescription(
-      /If the BAS you lodged differs from these figures, still record it, and enter the day you lodged it\./,
-    );
-    await expect(form).toHaveAccessibleDescription(
-      /If the lodged BAS was wrong: correct it with the ATO in a later BAS or a revision\./,
-    );
-    await expect(form).toHaveAccessibleDescription(
-      /If the lodged BAS was right: nothing needs correcting, but check each later BAS, because LedgerForce assumes the figures shown here\./,
-    );
-    await expect(form).not.toHaveAccessibleDescription(
-      /correct the difference|on the day you lodge/,
-    );
-    await assertPage(page, width);
-    await evidence('SS-PLAT-505', `bas-recording-form-${String(width)}`);
-    expect(f.errors).toEqual([]);
-  });
-
-  test(`SS-PLAT-506 a BAS between the decrease and the BAS stored as claiming it says the GST at stake first and that it is not claimed here @ ${String(width)} [T-0488]`, async ({
-    page,
-    evidence,
-  }) => {
-    const f = await fakeApi(page, 'accountant');
-    await open(page, URL_JUN, width);
-    const stale = page.getByRole('region', { name: 'Stored claim resting on a later record' });
-    await expect(stale).toContainText('GST of $75.01 may never have been claimed');
-    await expect(stale).toContainText('It is not claimed in this BAS either way.');
-    await expect(
-      stale.getByRole('link', { name: 'BAS for 1 July 2026 to 31 July 2026' }),
-    ).toHaveAttribute('href', '/reports/bas?from=2026-07-01&to=2026-07-31');
-    await assertPage(page, width);
-    await evidence('SS-PLAT-506', `bas-stored-claim-between-${String(width)}`);
-    expect(f.errors).toEqual([]);
-  });
 }
+
+/** T-0488 (accounting re-review 5 U1 to U4): filed under T-0488's evidence. */
+test.describe('T-0488 BAS warnings', () => {
+  test.use({ evidenceTaskId: 'T-0488' });
+  for (const width of [1440, 390]) {
+    test(`SS-PLAT-505 the recording form separates a lodged BAS that was wrong from one that was right, and says nothing about when to record @ ${String(width)} [T-0488]`, async ({
+      page,
+      evidence,
+    }) => {
+      const f = await fakeApi(page, 'accountant');
+      await open(page, URL_SEP, width);
+      const form = page.getByRole('form', { name: 'Record the lodgement' });
+      await expect(form).toHaveAccessibleDescription(
+        /If the BAS you lodged differs from these figures, still record it, and enter the day you lodged it\./,
+      );
+      await expect(form).toHaveAccessibleDescription(
+        /If the lodged BAS was wrong: correct it with the ATO in a later BAS or a revision\./,
+      );
+      await expect(form).toHaveAccessibleDescription(
+        /If the lodged BAS was right: nothing needs correcting, but check each later BAS, because LedgerForce assumes the figures shown here\./,
+      );
+      await expect(form).not.toHaveAccessibleDescription(
+        /correct the difference|on the day you lodge/,
+      );
+      await assertPage(page, width);
+      await evidence('SS-PLAT-505', `bas-recording-form-${String(width)}`);
+      expect(f.errors).toEqual([]);
+    });
+
+    test(`SS-PLAT-506 a BAS between the decrease and the BAS stored as claiming it says the GST at stake first and that it is not claimed here @ ${String(width)} [T-0488]`, async ({
+      page,
+      evidence,
+    }) => {
+      const f = await fakeApi(page, 'accountant');
+      await open(page, URL_JUN, width);
+      const stale = page.getByRole('region', { name: 'Stored claim resting on a later record' });
+      await expect(stale).toContainText('GST of $75.01 may never have been claimed');
+      await expect(stale).toContainText('It is not claimed in this BAS either way.');
+      await expect(
+        stale.getByRole('link', { name: 'BAS for 1 July 2026 to 31 July 2026' }),
+      ).toHaveAttribute('href', '/reports/bas?from=2026-07-01&to=2026-07-31');
+      await assertPage(page, width);
+      await evidence('SS-PLAT-506', `bas-stored-claim-between-${String(width)}`);
+      expect(f.errors).toEqual([]);
+    });
+  }
+});

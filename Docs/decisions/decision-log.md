@@ -8351,3 +8351,39 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the reviewer's PASS with L-1 and the corrections it listed; the coordinator's items 1–5.
 - Alternatives: documenting a manual repair for failed requests without a Sync issue (rejected: the recency rule is small and safe; a late run is harmless).
 - ADR: ADR-0136 amendment 6, ADR-0143 amendment 3 (Accepted) · Status: accepted
+
+### DL-1704 — T-0488 (re-review 5 U1): a BAS between the decrease and a later BAS stored as claiming it warns; ADR-0140 A9
+- Date: 2026-12-23 · By: claude · Task: T-0488 · Category: accounting
+- Decision: STORED_CLAIM_AFTER_LODGEMENT_DAY also replays late-recorded lodgements for a later period. A BAS not yet lodged whose period lies after a decrease's date and before the BAS stored as claiming it shows the warning, naming the claiming BAS and saying the decrease is not claimed in this BAS either way. ADR-0140 amendment A9 accepted under the DL-0263 delegation.
+- Why: the reviewer's history (July and September lodged, recorded in one batch; August prepared late at 0.00 with no warning). Under R10 the decrease belongs to the first BAS lodged while its note was held, so August's 0.00 is right but the preparer must be told where the claim rests. Research basis: RQ-0254 and the ATO correcting-GST-errors extracts of reviews 1 to 3 (no new sources; ato.gov.au not reachable from this environment).
+- Alternatives: changing only the model's definition of "belongs here" (rejected: the reviewer preferred the warning, and silence on August hides the stored claim); carrying the decrease into August (rejected: contradicts R10).
+- ADR: ADR-0140 A9 (Accepted) · Status: accepted
+
+### DL-1705 — T-0488 (U3, U4): stored-claim warning leads with the GST at stake and says what to do
+- Date: 2026-12-23 · By: claude · Task: T-0488 · Category: ui
+- Decision: the warning starts "GST of $X may never have been claimed (GST overpaid, a credit error)." or "... may be claimed twice (GST underpaid, a debit error).", uses written dates, says "this BAS" on its own page and ends with an action (claim it in your next BAS; add it to 1B on this BAS when you lodge it, and keep a note; leave it out of this BAS; or, for a BAS in between, it is not claimed here either way). The 100-word ISO-date text is replaced; T-0457's tests follow the new text.
+- Why: re-review 5 U3 and U4.
+- Alternatives: keeping the ISO dates for machine reading (rejected: the warning carries `other` and `decreases` for that).
+- ADR: ADR-0140 A9 · Status: accepted
+
+### DL-1706 — T-0488 (U2): the recording form separates a wrong lodged BAS from a right one
+- Date: 2026-12-23 · By: claude · Task: T-0488 · Category: ui
+- Decision: the recording notice says to check the figures against the BAS lodged; if they differ, still record it with the day it was lodged and keep a copy; then a two-item list: wrong (correct it with the ATO in a later BAS or a revision) or right (nothing needs correcting; check each later BAS because LedgerForce assumes these figures). The "Record it on the day you lodge" and "correct the difference" wording is gone.
+- Why: re-review 5 U2: the old text could send a preparer to correct a correct BAS, and read as an instruction about when to record.
+- Alternatives: the reviewer's single paragraph (adopted in substance; a list makes the two cases separate).
+- ADR: ADR-0140 A9 · Status: accepted
+
+### DL-1707 — T-0488 (AC-5): the late-record replay is measured and skipped when it cannot list anything
+- Date: 2026-12-23 · By: claude · Task: T-0488 · Category: architecture
+- Decision: the candidate query computes `may_differ` (stored snapshot claims a decrease, or a decrease over the limit posted by the end of the lodgement day had a note held then and is dated in that period or in a period lodged and recorded by then). Without it the replay is skipped. Measured with 60 late lodgements: median 1627 ms before, 122 to 304 ms after (on time 104 to 264 ms); worst case with a noted decrease in every period 506 ms. A test keeps a 5 s ceiling.
+- Why: the reviewer did not measure the speed; each preparation replays every late lodgement (about 6 statements each).
+- Alternatives: storing the replay result at recording time (rejected here: needs a migration and duplicates the rule; can follow if companies with many late records and many decreases appear); caching across requests (rejected: no request cache in the module).
+- ADR: ADR-0140 A9 · Status: accepted
+
+### DL-1708 — T-0488 (AC-2): model test generates gap orders; check (B) stated for a BAS in between
+- Date: 2026-12-23 · By: claude · Task: T-0488 · Category: process
+- Decision: catch-up histories add the orders July–September, July–October, July–September–October and July–August–October. When a later BAS is stored as claiming the decrease, (B) requires the BAS in between to list it and name that BAS (`betweenClaims`). U1 is a fixed history. The reviewer's seed 5501 passes (250 runs); seeds 45710, 1 and 2 pass at 400 runs. Removing the later-period replay fails the fixed history and the property.
+- Why: re-review 5 U1: (B) was not true for gap orders, which the model rarely generated.
+- Alternatives: none considered.
+- ADR: ADR-0140 A9 · Status: accepted
+

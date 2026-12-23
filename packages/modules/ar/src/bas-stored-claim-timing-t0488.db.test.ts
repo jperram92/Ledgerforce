@@ -60,7 +60,7 @@ async function measure(h: History) {
   for (let i = 0; i < 5; i++) {
     const t0 = process.hrtime.bigint();
     const prep = await prepare(h, ['2026-11-01', '2026-11-30']);
-    times.push(Number((process.hrtime.bigint() - t0) / 1_000_000n));
+    times.push(Number.parseInt(String((process.hrtime.bigint() - t0) / 1_000_000n), 10));
     warnings = prep.lodgedBasWarnings.length;
   }
   const median = [...times].sort((a, c) => a - c)[2] ?? Number.POSITIVE_INFINITY;

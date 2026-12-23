@@ -1,5 +1,5 @@
 /**
- * SS-PLAT-482, SS-PLAT-484 — model-based property test of the BAS lodgement warnings (T-0457
+ * SS-PLAT-482, SS-PLAT-484, SS-PLAT-508 — model-based property test of the BAS lodgement warnings (T-0457
  * accounting re-reviews 3 and 4; ADR-0140 A7 and A8, DL-1676, DL-1679). Against a real PostgreSQL
  * as lf_app.
  *
@@ -760,7 +760,7 @@ const KNOWN: [string, Settings, Step[]][] = [
   ],
 ];
 
-describe('SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement warnings on true days (re-reviews 3, 4) [T-0457]', () => {
+describe('SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488]', () => {
   for (const [name, ss, steps] of KNOWN) {
     it(`known history — ${name}`, async () => {
       const o = await runHistory(ss, steps, false);

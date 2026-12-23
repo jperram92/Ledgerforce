@@ -29,6 +29,6 @@ keep the row and add the date and commit to its Source column.
 | Subscribe the Stripe webhook endpoint to `payout.failed` | Product owner (Stripe dashboard) | T-0402, T-0448 |
 | Any database that ran migration 0116 before 0117: run the first two queries of DL-1674 and both queries of DL-1677 as a superuser; every row they return needs a designed repair | Whoever operates the database | DL-1677 |
 | BAS page: say that LedgerForce knows only the lodgements recorded in it | Done in T-0457 (re-review 4, DL-1680) | T-0457 accounting review 4 |
-| Recording form: say what to do when the figures differ from the lodged BAS, until T-0464 is done | Reopened: text added in T-0457 (DL-1680), corrected by T-0488 | T-0457 accounting reviews 4 and 5 |
+| Recording form: say what to do when the figures differ from the lodged BAS, until T-0464 is done | Reopened: text added in T-0457 (DL-1680); corrected in T-0488 (DL-1706), awaiting its accounting review | T-0457 accounting reviews 4 and 5 |
 | A registered tax or BAS agent checks the BAS rules (ADR-0140); every review so far is an AI review working from extracts of ATO material | Product owner | T-0457 accounting reviews |
 | Cross-provider review (gate 8) of the cards still at `verifying` | Agents, when the other provider is available | AGENTS.md §2 |

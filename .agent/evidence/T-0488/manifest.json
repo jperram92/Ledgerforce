@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0488",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-505",
+      "file": ".agent/evidence/T-0488/20261223-205116-SS-PLAT-505-bas-recording-form-1440.png",
+      "test": "web/bas-lodged-review.spec.ts \u203a T-0488 BAS warnings \u203a SS-PLAT-505 the recording form separates a lodged BAS that was wrong from one that was right, and says nothing about when to record @ 1440 [T-0488]",
+      "commit": "bdb436b200c4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:51:16.218Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-506",
+      "file": ".agent/evidence/T-0488/20261223-205119-SS-PLAT-506-bas-stored-claim-between-1440.png",
+      "test": "web/bas-lodged-review.spec.ts \u203a T-0488 BAS warnings \u203a SS-PLAT-506 a BAS between the decrease and the BAS stored as claiming it says the GST at stake first and that it is not claimed here @ 1440 [T-0488]",
+      "commit": "bdb436b200c4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:51:19.192Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-505",
+      "file": ".agent/evidence/T-0488/20261223-205122-SS-PLAT-505-bas-recording-form-390.png",
+      "test": "web/bas-lodged-review.spec.ts \u203a T-0488 BAS warnings \u203a SS-PLAT-505 the recording form separates a lodged BAS that was wrong from one that was right, and says nothing about when to record @ 390 [T-0488]",
+      "commit": "bdb436b200c4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:51:22.180Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-506",
+      "file": ".agent/evidence/T-0488/20261223-205125-SS-PLAT-506-bas-stored-claim-between-390.png",
+      "test": "web/bas-lodged-review.spec.ts \u203a T-0488 BAS warnings \u203a SS-PLAT-506 a BAS between the decrease and the BAS stored as claiming it says the GST at stake first and that it is not claimed here @ 390 [T-0488]",
+      "commit": "bdb436b200c4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:51:25.211Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-482",
+      "file": ".agent/evidence/T-0488/20261223-205357-tests-db.json",
+      "test": "8 test(s): packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a known history \u2014 U1 (re-review 5): July and September lodged, recorded later in one batch; August prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a known history \u2014 T1 (re-review 4): July and August lodged, recorded later in one batch; September prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a known history \u2014 M1 (found by this model): quarterly setting, October lodged as a month but not recorded, then August to September prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a known history \u2014 C1: September carries past August, lodged but not recorded | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a known history \u2014 R1: quarterly setting, September carries past August, lodged but not recorded | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a known history \u2014 S1: August prepared late after September claimed it, lodged but not recorded | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a (A) and (B): a double claim or a missed claim always warns on the BAS being prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a (C): a history recorded on time and in order gives no lodged-BAS warning",
+      "commit": "bdb436b200c4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:53:57.284Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-484",
+      "file": ".agent/evidence/T-0488/20261223-205357-tests-db.json",
+      "test": "8 test(s): packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a known history \u2014 U1 (re-review 5): July and September lodged, recorded later in one batch; August prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a known history \u2014 T1 (re-review 4): July and August lodged, recorded later in one batch; September prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a known history \u2014 M1 (found by this model): quarterly setting, October lodged as a month but not recorded, then August to September prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a known history \u2014 C1: September carries past August, lodged but not recorded | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a known history \u2014 R1: quarterly setting, September carries past August, lodged but not recorded | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a known history \u2014 S1: August prepared late after September claimed it, lodged but not recorded | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a (A) and (B): a double claim or a missed claim always warns on the BAS being prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a (C): a history recorded on time and in order gives no lodged-BAS warning",
+      "commit": "bdb436b200c4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:53:57.284Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-508",
+      "file": ".agent/evidence/T-0488/20261223-205357-tests-db.json",
+      "test": "8 test(s): packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a known history \u2014 U1 (re-review 5): July and September lodged, recorded later in one batch; August prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a known history \u2014 T1 (re-review 4): July and August lodged, recorded later in one batch; September prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a known history \u2014 M1 (found by this model): quarterly setting, October lodged as a month but not recorded, then August to September prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a known history \u2014 C1: September carries past August, lodged but not recorded | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a known history \u2014 R1: quarterly setting, September carries past August, lodged but not recorded | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a known history \u2014 S1: August prepared late after September claimed it, lodged but not recorded | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a (A) and (B): a double claim or a missed claim always warns on the BAS being prepared | packages/modules/ar/src/bas-history.model.prop.db.test.ts \u203a SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS lodgement warnings on true days, with gap orders (re-reviews 3 to 5) [T-0457, T-0488] \u203a (C): a history recorded on time and in order gives no lodged-BAS warning",
+      "commit": "bdb436b200c4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:53:57.284Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-483",
+      "file": ".agent/evidence/T-0488/20261223-205357-tests-db.json",
+      "test": "4 test(s): packages/modules/ar/src/bas-lodged-rereview4.db.test.ts \u203a SS-PLAT-483: a stored claim resting on records made after the lodgement day warns (T1) [T-0457] \u203a July and August recorded in one batch: August stored as claiming it; August, September and October warn | packages/modules/ar/src/bas-lodged-rereview4.db.test.ts \u203a SS-PLAT-483: a stored claim resting on records made after the lodgement day warns (T1) [T-0457] \u203a control: July recorded on its lodgement day, before August was lodged: no warning | packages/modules/ar/src/bas-lodged-rereview4.db.test.ts \u203a SS-PLAT-483: a stored claim resting on records made after the lodgement day warns (T1) [T-0457] \u203a control: August recorded late, but July was recorded before August was lodged: no warning | packages/modules/ar/src/bas-lodged-rereview4.db.test.ts \u203a SS-PLAT-483: a stored claim resting on records made after the lodgement day warns (T1) [T-0457] \u203a reverse: September claimed it on its lodgement day (August had no record) but is stored as leaving it out; October carries nothing and warns",
+      "commit": "bdb436b200c4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:53:57.284Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-485",
+      "file": ".agent/evidence/T-0488/20261223-205357-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/bas-lodged-rereview4.db.test.ts \u203a SS-PLAT-485: S1 text on lodged BASs and for periods not yet due (t1, t2) [T-0457] \u203a a lodged August that carried the decrease gets no before-lodging advice | packages/modules/ar/src/bas-lodged-rereview4.db.test.ts \u203a SS-PLAT-485: S1 text on lodged BASs and for periods not yet due (t1, t2) [T-0457] \u203a quarterly: the days of a quarter not yet ended are said to matter only for a BAS lodged on its own",
+      "commit": "bdb436b200c4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:53:57.284Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-503",
+      "file": ".agent/evidence/T-0488/20261223-205357-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/bas-stored-claim-t0488.db.test.ts \u203a SS-PLAT-503: a BAS between the decrease and the BAS stored as claiming it warns (U1) [T-0457, T-0488] \u203a August prepared late, after July and September were recorded in one batch, names September and says it is not claimed here either way | packages/modules/ar/src/bas-stored-claim-t0488.db.test.ts \u203a SS-PLAT-503: a BAS between the decrease and the BAS stored as claiming it warns (U1) [T-0457, T-0488] \u203a control: July's own page, and August when July and September were recorded on time, do not warn",
+      "commit": "bdb436b200c4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:53:57.284Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-504",
+      "file": ".agent/evidence/T-0488/20261223-205357-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/bas-stored-claim-t0488.db.test.ts \u203a SS-PLAT-504: the stored-claim warning says the consequence, the amount and what to do (U3, U4) [T-0457, T-0488] \u203a on the claiming BAS's own page it says this BAS and to claim it in the next BAS",
+      "commit": "bdb436b200c4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:53:57.284Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-507",
+      "file": ".agent/evidence/T-0488/20261223-205357-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/bas-stored-claim-timing-t0488.db.test.ts \u203a SS-PLAT-507: a BAS preparation with 60 lodgements recorded late stays fast (AC-5) [T-0488] \u203a prepares November in well under the ceiling, five times, beside the same history recorded on time",
+      "commit": "bdb436b200c4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:53:57.284Z",
+      "result": "passed"
+    }
+  ]
+}
