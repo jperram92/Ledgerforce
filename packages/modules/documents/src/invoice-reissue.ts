@@ -12,7 +12,8 @@
  *
  * `requestInvoiceReissue` queues at most one pending reissue per invoice: it takes a transaction
  * advisory lock for the invoice, and publishes only when no request for the invoice is still waiting
- * for the PDF job (no inbox row for `documents.invoice_pdf`). `invoiceReissueState` tells the API
+ * for the PDF job (no inbox row for `documents.invoice_pdf`; a request older than
+ * `REISSUE_REQUEST_LOST_AFTER_SECONDS` with no recorded failure is taken as lost). `invoiceReissueState` tells the API
  * whether such a request is waiting and since when, or has failed, so a person is told when the PDF
  * cannot be prepared (no renderer configured, or rendering keeps failing).
  */
@@ -24,6 +25,17 @@ type Trx = Transaction<Database>;
 
 /** The name of the PDF job's outbox handler (apps/worker `INVOICE_PDF_HANDLER`). */
 export const INVOICE_PDF_JOB_HANDLER = 'documents.invoice_pdf';
+
+/**
+ * A request still without an inbox row and without any recorded failure after this long is taken as
+ * lost — its job is gone (e.g. a pg-boss table restored without it) and no Sync issue exists to retry
+ * it — and no longer counts as pending, so a new request can be queued (T-0470 re-review L-1,
+ * DL-1701). Six hours is the outbox's longest retry backoff; a job that is merely retrying has a
+ * recorded failure and keeps blocking (its Sync issue is the way to retry it). A late run of the
+ * lost request is harmless: a reissue-only request never emails, and a request that finds the PDF
+ * in force stores nothing.
+ */
+export const REISSUE_REQUEST_LOST_AFTER_SECONDS = 6 * 60 * 60;
 
 export type PdfRequestPurpose = 'invoice_email' | 'reissue_only';
 export const PDF_PURPOSE_INVOICE_EMAIL: PdfRequestPurpose = 'invoice_email';
@@ -79,7 +91,11 @@ export async function invoiceReissueState(
        AND e.aggregate_id = ${input.invoiceId}::uuid
        AND NOT EXISTS (SELECT 1 FROM app.outbox_inbox i
                         WHERE i.tenant_id = e.tenant_id AND i.event_id = e.id
-                          AND i.handler = ${INVOICE_PDF_JOB_HANDLER})`.execute(trx);
+                          AND i.handler = ${INVOICE_PDF_JOB_HANDLER})
+       AND (e.created_at > clock_timestamp() - make_interval(secs => ${REISSUE_REQUEST_LOST_AFTER_SECONDS}::int)
+            OR EXISTS (SELECT 1 FROM app.outbox_delivery_failure f
+                        WHERE f.tenant_id = e.tenant_id AND f.event_id = e.id
+                          AND f.handler = ${INVOICE_PDF_JOB_HANDLER}))`.execute(trx);
   const r = rows[0];
   const since = r?.since ?? null;
   const waited = r?.waited ?? null;
