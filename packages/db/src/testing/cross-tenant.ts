@@ -289,6 +289,10 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
       createHash('sha256')
         .update(Buffer.from([0x25]))
         .digest('hex'),
+    // T-0487 (migration 0120): a version with its printed account recorded, so a generated reissue
+    // of it needs no review; the review seed stores its own legacy version (PREREQUISITES).
+    remittance_printed: () => 'none',
+    document_snapshot: () => '{}',
   },
   // T-0470 (migration 0118): a later version of a stored rendition; same PDF CHECKs as above, a
   // version of at least 2, a known reason, and "none printed" (no bank-account parent needed).
@@ -305,6 +309,18 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     reason: () => 'remittance_changed',
     remittance_printed: () => 'none',
     document_snapshot: () => '{}',
+  },
+  // T-0487 (migration 0120): a review of a legacy rendition (its generated parent has no marker);
+  // `mismatch` needs no confirmations; reason and digest CHECKs.
+  'app.document_rendition_review': {
+    document_type: () => 'customer_invoice',
+    outcome: () => 'mismatch',
+    seller_matches: () => 'false',
+    buyer_matches: () => 'false',
+    lines_match: () => 'false',
+    reason: () => 'cross-tenant seed review',
+    snapshot_sha256: () => 'a'.repeat(64),
+    sync_issue_ids: () => '{}',
   },
   // T-0050: supplier bills (draft so lines may be inserted; totals CHECKs).
   'app.supplier_bill': {
@@ -666,6 +682,31 @@ export const PREREQUISITES: Readonly<
     const original = rows[0]?.id;
     if (!original) throw new Error('cross-tenant seed: reissue without its original');
     row.set('supersedes_id', original);
+  },
+  // A review names the current legacy version of its document (migration 0120 guard): a version 1
+  // without a marker, stored here for a document of its own.
+  'app.document_rendition_review': async (admin, row) => {
+    const documentId = randomUUID();
+    const { rows } = await admin.query<{ id: string }>(
+      `INSERT INTO app.document_rendition
+         (tenant_id, company_id, document_type, document_id, file_name, content_type, size_bytes,
+          sha256, content)
+       VALUES ($1, $2, $3, $4, 'seed.pdf', 'application/pdf', 1, $5, '\\x25'::bytea)
+       RETURNING id`,
+      [
+        row.get('tenant_id'),
+        row.get('company_id'),
+        row.get('document_type'),
+        documentId,
+        createHash('sha256')
+          .update(Buffer.from([0x25]))
+          .digest('hex'),
+      ],
+    );
+    const legacy = rows[0]?.id;
+    if (!legacy) throw new Error('cross-tenant seed: no legacy rendition for the review');
+    row.set('document_id', documentId);
+    row.set('rendition_id', legacy);
   },
   // A Salesforce mapping row must name exactly one target profile (migration 0033): seed a
   // product posting profile of the same company and point the product_family mapping at it.

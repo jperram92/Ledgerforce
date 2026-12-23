@@ -6,6 +6,8 @@
  * constraint is validated, and a reissue of an upgraded row is accepted only as version 2 naming it.
  *
  * SS-PLAT-495 (upgrade) — existing renditions survive 0118 unchanged and read as unknown.
+ * SS-PLAT-511 (upgrade, T-0487) — once the review migration is applied, such a row is reissued only
+ *   after a person's review.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { copyFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
@@ -18,6 +20,7 @@ import { createTestDatabase, type TestDatabase } from './testing/test-db.ts';
 
 let tdb: TestDatabase;
 let partial = '';
+let through0118 = '';
 const T = '01900000-0000-7000-8000-000000495901';
 const C = '01900000-0000-7000-8000-000000495902';
 const DOCS = [randomUUID(), randomUUID()];
@@ -35,15 +38,21 @@ async function migrateWith(dir: string): Promise<string[]> {
 beforeAll(async () => {
   tdb = await createTestDatabase({ migrate: false });
   partial = mkdtempSync(join(tmpdir(), 'lf-0118-upgrade-'));
+  // T-0487: later migrations exist, so "0118 applied" is the sequence up to 0118, not the whole one.
+  through0118 = mkdtempSync(join(tmpdir(), 'lf-0118-upgrade-to-'));
   for (const f of readdirSync(DEFAULT_MIGRATIONS_DIR)) {
     if (/^\d{4}_.*\.sql$/.test(f) && f < '0118') {
       copyFileSync(join(DEFAULT_MIGRATIONS_DIR, f), join(partial, f));
+    }
+    if (/^\d{4}_.*\.sql$/.test(f) && f < '0119') {
+      copyFileSync(join(DEFAULT_MIGRATIONS_DIR, f), join(through0118, f));
     }
   }
 }, 120_000);
 
 afterAll(async () => {
   if (partial) rmSync(partial, { recursive: true, force: true });
+  if (through0118) rmSync(through0118, { recursive: true, force: true });
   await tdb.close();
 });
 
@@ -77,7 +86,7 @@ describe('SS-PLAT-495 migration 0118 on a database with stored renditions [T-047
       ).rows;
     const rowsBefore = await snapshot();
 
-    expect(await migrateWith(DEFAULT_MIGRATIONS_DIR)).toEqual([expect.stringMatching(/^0118_/)]);
+    expect(await migrateWith(through0118)).toEqual([expect.stringMatching(/^0118_/)]);
     expect(await snapshot()).toEqual(rowsBefore);
     const after = (
       await tdb.admin.query<Record<string, unknown>>(
@@ -120,5 +129,34 @@ describe('SS-PLAT-495 migration 0118 on a database with stored renditions [T-047
     };
     await expect(reissue(2, ids[1] ?? '')).rejects.toMatchObject({ code: '23514' });
     await expect(reissue(2, ids[0] ?? '')).resolves.toBeDefined();
+  }, 120_000);
+
+  it('SS-PLAT-511 (upgrade) after the review migration, an upgraded row is reissued only after a review [T-0487]', async () => {
+    const later = await migrateWith(DEFAULT_MIGRATIONS_DIR);
+    expect(later[0]).toMatch(/^0119_/);
+    const content = Buffer.from(`%PDF-1.7\nv2 of ${DOCS[1] ?? ''}\n%%EOF`);
+    await expect(
+      tdb.admin.query(
+        `INSERT INTO app.document_rendition_reissue
+           (tenant_id, company_id, document_type, document_id, version, supersedes_id, reason,
+            file_name, content_type, size_bytes, sha256, content, remittance_printed, document_snapshot)
+         VALUES ($1, $2, 'customer_invoice', $3, 2, $4, 'remittance_unknown', 'INV-2.pdf',
+                 'application/pdf', $5, $6, $7, 'none', '{}'::jsonb)`,
+        [
+          T,
+          C,
+          DOCS[1],
+          (
+            await tdb.admin.query<{ id: string }>(
+              `SELECT id FROM app.document_rendition WHERE document_id = $1`,
+              [DOCS[1]],
+            )
+          ).rows[0]?.id,
+          content.length,
+          createHash('sha256').update(content).digest('hex'),
+          content,
+        ],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
   }, 120_000);
 });
