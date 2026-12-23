@@ -1,0 +1,53 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:33491
+(node:10859) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts (2 tests | 2 failed) 1305ms
+     × SS-PLAT-493 twelve tenant jobs, one keyless and one keyed worker: the keyed worker sweeps all twelve 166ms
+     × SS-PLAT-461 the fan-out job waits, unfailed, and retention removes it before the next fan-out 42ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-493 a keyless worker takes no refund sweep job from a keyed one [T-0480] > SS-PLAT-493 twelve tenant jobs, one keyless and one keyed worker: the keyed worker sweeps all twelve
+AssertionError: expected 6 to be 12 // Object.is equality
+
+- Expected
++ Received
+
+- 12
++ 6
+
+ ❯ apps/worker/src/stripe-refund-sweep-mixed.db.test.ts:114:28
+    112|     expect(await states(ids)).toEqual(ids.map(() => 'completed'));
+    113|     // Every job was swept by the keyed worker; none was completed uns…
+    114|     expect(planning.count).toBe(12);
+       |                            ^
+    115|     expect(keylessLines.filter((l) => typeof l['jobs'] === 'number')).…
+    116|   }, 120_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-461 a single keyless worker leaves no failed or stuck sweep job [T-0459, T-0480] > SS-PLAT-461 the fan-out job waits, unfailed, and retention removes it before the next fan-out
+AssertionError: expected 'completed' to be 'created' // Object.is equality
+
+Expected: "created"
+Received: "completed"
+
+ ❯ apps/worker/src/stripe-refund-sweep-mixed.db.test.ts:141:78
+    139|     // Polls go by: the keyless worker takes nothing and nothing fails.
+    140|     for (let i = 0; i < 10; i++) await h.clock.tick(2_000);
+    141|     expect((await h.owner.getJobById(STRIPE_REFUND_SWEEP_QUEUE, id))?.…
+       |                                                                              ^
+    142|     expect(lines).toEqual([
+    143|       expect.objectContaining({ level: 'warn', event: 'stripe.refund_s…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  08:43:07
+   Duration  3.25s (transform 864ms, setup 0ms, import 1.18s, tests 1.30s, environment 0ms)
+

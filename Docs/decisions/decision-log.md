@@ -8169,3 +8169,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: re-review 3 item 4 and section "Before release"; hand-written examples had missed C1, R1 and S1.
 - Alternatives: pure model only (rejected: the logic is SQL); more database runs by default (rejected: about 0.3 s per history; the default keeps `pnpm test:db` quick, and the seeds can be raised for a hunt).
 - ADR: ADR-0140 amendment A7 · Status: accepted
+
+### DL-1688 — T-0479: one wrapper stores an escaping worker job error as class and code; every consumer listed and wrapped
+- Date: 2026-12-23 · By: claude · Task: T-0479 · Category: security
+- Decision: `apps/worker/src/job-errors.ts` adds `safeJobHandler(queue, handler)` and `JobFailure`. An error that escapes a pg-boss handler is rethrown as `JobFailure("<queue>: the job failed (<class> [<code>])")`, with class and code from connector-stripe's `errorSummary` (strict patterns) and no `cause`; a `JobFailure` the code built from safe facts (the sweeps' planning and count messages, job-data parse errors) passes through unchanged. The wrapper returns whatever the handler returns, so the outbox worker's per-job results (`deadletter` included) are unchanged, and it still throws, so each queue's retry limit, backoff and dead letter behave as before. All fifteen consumers are wrapped (AC-1 inventory in the T-0479 card): outbox.deliver, outbox.render, outbox.deliver.dead, ar.batch.run, ar.reminders.run, daily.fanout, security.notices.dispatch, security.notices.fanout, ap.inbox.poll, ap.inbox.fanout, stripe.refunds.sweep, stripe.refunds.sweep.fanout, stripe.payouts.sweep and its no-op. The per-site sanitisers (DL-1629, DL-1652) keep their messages but no longer need an eslint-disable: they throw `JobFailure` without a caught error in scope. SS-PLAT-491 starts each consumer on its real queue with a database (or owner URL) that fails with sentinel text and reads `pgboss.job.output`.
+- Why: T-0458 security review L5: daily, batch and security-notice consumers (and, found by the inventory, the outbox, dead-letter and inbox consumers and the owner's fan-outs) stored raw message and stack in a table without RLS.
+- Alternatives: catch at each site (rejected: thirteen copies, and the next consumer would miss it); a pg-boss option to drop output (none exists in 12.37.1); keep the original as `cause` (rejected: serialize-error stores it).
+- ADR: none (follows ADR-0049 amendment 1's rule for job output) · Status: accepted
+
+### DL-1689 — T-0480: a worker without the Stripe key consumes no refund sweep job; unclaimed jobs are removed by retention; SS-PLAT-461 amended
+- Date: 2026-12-23 · By: claude · Task: T-0480 · Category: security
+- Decision: `startStripeRefundSweepConsumer` (used by main.ts) starts the sweep worker when the worker has a Stripe client, and otherwise starts no consumer and logs one `stripe.refund_sweep_not_configured` warn line with the retention. T-0459's no-op consumer (`startStripeRefundSweepNoopWorker`) is removed. The fan-out sends each tenant job with `retentionSeconds = STRIPE_REFUND_SWEEP_RETENTION_SECONDS` (20 h): pg-boss maintenance deletes a job still waiting after that (its deletion only touches `state < 'active'`, so a running sweep is never removed and nothing is failed), before the next night's fan-out sends the tenant's next job with the next day's id. SS-PLAT-461 now says: a single keyless worker takes nothing, the job waits unfailed and retention removes it; its old test in `stripe-refund-sweep-noop.db.test.ts` is replaced by one in `stripe-refund-sweep-mixed.db.test.ts`. SS-PLAT-493: with one keyless and one keyed worker the keyed worker sweeps all twelve jobs (RED before: 6 of 12).
+- Why: T-0458 security review L1: the no-op completed about half the jobs beside a keyed worker, and the fixed per-tenant-per-day id stops a same-day fan-out from resending them.
+- Alternatives: log the job id in the no-op (the review's suggestion; rejected: it records the loss but does not prevent it); a reaper that completes jobs left after a grace period with `complete(..., {includeQueued})` (rejected: it also completes active jobs, a race); a lower priority or `startAfter` for keyless workers (pg-boss has neither per worker).
+- ADR: none (amends T-0459's DL-1652 behaviour) · Status: accepted
+
+### DL-1690 — T-0479 AC-3: each refund sweep document that cannot be checked is logged with ids, class and code
+- Date: 2026-12-23 · By: claude · Task: T-0479 · Category: security
+- Decision: `runTenantStripeRefundSweep` takes an optional `log` (default one JSON line on stdout) and, for every document whose check throws, logs `{level: 'warn', event: 'stripe.refund_sweep_document_failed', tenantId, companyId, refundId, check: 'unrecorded'|'failure', errorClass, errorCode}`; the job still fails with the count-only `JobFailure`. SS-PLAT-492.
+- Why: T-0458 security review I3: errors were collected and counted but never logged, so a failing night could not be diagnosed.
+- Alternatives: put the class and code list into the job error (rejected: job output should stay minimal and has no RLS; logs already carry tenant ids).
+- ADR: none · Status: accepted
+
+### DL-1691 — T-0479/T-0480 follow-up card T-0486: the payout sweep no-op and inbox poll log text
+- Date: 2026-12-23 · By: claude · Task: T-0480 · Category: security
+- Decision: card T-0486: (1) `startStripePayoutSweepNoopWorker` has the property T-0480 removed for refunds (a keyless worker can complete the daily payout sweep job beside a keyed one; DL-1623); (2) `ap.inbox.poll` logs `r.error` from the mailbox poll as text (`inbox-poll-jobs.ts`), which should be checked for raw provider text. Both are outside T-0479/T-0480's acceptance criteria.
+- Why: found while listing consumers (T-0479 AC-1) and designing T-0480.
+- Alternatives: fix in this branch (rejected: the cards' scope and the coordinator's instructions).
+- ADR: none · Status: accepted

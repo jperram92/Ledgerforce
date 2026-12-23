@@ -7,8 +7,8 @@
  * - `fanOutStripeRefundSweep` sends one `stripe.refunds.sweep` job per active tenant and UTC day;
  *   the job id is derived from queue, tenant and day, so a second fan-out that day adds nothing.
  *
- * Application side, as lf_app, in the worker (only when Stripe is configured; without the key
- * `startStripeRefundSweepNoopWorker` completes the jobs as a logged no-op, T-0459):
+ * Application side, as lf_app, in the worker (only when Stripe is configured; without the key the
+ * worker consumes nothing and unclaimed jobs are removed by retention, T-0480):
  * - `runTenantStripeRefundSweep` lists each company's candidates in one tenant transaction, then
  *   sweeps each document in its own tenant transaction (`sweepStripeRefund`: party lock, read-only
  *   lookup, one `ar.refund.stripe_unrecorded` event per stray document). It records nothing and
@@ -106,7 +106,11 @@ export async function fanOutStripeRefundSweep(
     const id = await owner.send(
       STRIPE_REFUND_SWEEP_QUEUE,
       { tenantId },
-      { id: jobId(STRIPE_REFUND_SWEEP_QUEUE, tenantId, day) },
+      // T-0480: a job no keyed worker claims is removed, not failed, before the next fan-out.
+      {
+        id: jobId(STRIPE_REFUND_SWEEP_QUEUE, tenantId, day),
+        retentionSeconds: STRIPE_REFUND_SWEEP_RETENTION_SECONDS,
+      },
     );
     if (id) sent += 1;
   }
@@ -250,22 +254,36 @@ export async function startStripeRefundSweepWorker(opts: {
 }
 
 /**
- * Worker without LF_STRIPE_SECRET_KEY (T-0459, T-0402 review I2, DL-1623): consume the per-tenant
- * sweep jobs the nightly fan-out sends on every deployment as a logged no-op, so they complete
- * instead of piling up until expiry; nothing is read, reported or sent.
+ * How long an unclaimed tenant sweep job waits before pg-boss's maintenance removes it (T-0480):
+ * 20 hours, so a deployment whose workers have no Stripe key never accumulates them, and every job
+ * is gone before the next night's fan-out (24 h later) sends that tenant's next one. A job is
+ * removed only while it is still waiting (created or retry); a running sweep is never touched.
  */
-export async function startStripeRefundSweepNoopWorker(opts: {
+export const STRIPE_REFUND_SWEEP_RETENTION_SECONDS = 20 * 3600;
+
+/**
+ * The worker's refund sweep consumer, chosen by its Stripe configuration (T-0480, DL-1689). With a
+ * client it runs the sweep. Without one it consumes nothing and logs one warn line: a keyless
+ * worker beside a keyed one must not complete sweeps the keyed one would run (review L1; T-0459's
+ * no-op consumer completed about half of them). Unclaimed jobs are removed by retention
+ * (`STRIPE_REFUND_SWEEP_RETENTION_SECONDS`), never failed. Returns the pg-boss worker id, or null.
+ */
+export async function startStripeRefundSweepConsumer(opts: {
   boss: PgBoss;
+  db: Kysely<Database>;
+  client: StripeClient | null;
+  outbox: DocumentOutbox;
   log: (line: Record<string, unknown>) => void;
-}): Promise<string> {
-  return opts.boss.work(
-    STRIPE_REFUND_SWEEP_QUEUE,
-    { batchSize: 1 },
-    safeJobHandler(STRIPE_REFUND_SWEEP_QUEUE, async (jobs) => {
-      opts.log({ level: 'warn', event: 'stripe.refund_sweep_not_configured', jobs: jobs.length });
-      await Promise.resolve();
-    }),
-  );
+}): Promise<string | null> {
+  if (opts.client) {
+    return startStripeRefundSweepWorker({ ...opts, client: opts.client });
+  }
+  opts.log({
+    level: 'warn',
+    event: 'stripe.refund_sweep_not_configured',
+    retentionSeconds: STRIPE_REFUND_SWEEP_RETENTION_SECONDS,
+  });
+  return Promise.resolve(null);
 }
 
 /** Owner instance: consume `stripe.refunds.sweep.fanout` (the schedule's job) by fanning out. */

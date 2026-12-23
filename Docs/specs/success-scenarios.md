@@ -1928,11 +1928,11 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 - Phase: MVP · Layer: **api-db** + unit · Screenshot evidence: no · Task(s): T-0463 (DL-1653)
 - **Given** a payout owner whose Stripe client fails with `RAW-STRIPE-TEXT company 0190aaaa-… amount 123.45` · **When** a signed `payout.paid` is delivered with `x-request-id: req-t0463-sentinel` · **Then** 500 `{statusCode: 500, message: 'Internal server error'}` and the captured stdout/stderr hold `unexpected error StripeApiError api_error on POST /webhooks/stripe (request req-t0463-sentinel)` and none of the raw text, UUID fragment, amount or stack frames
 
-| SS-PLAT-461 | Without LF_STRIPE_SECRET_KEY the worker consumes `stripe.refunds.sweep` jobs as a logged no-op: one `stripe.refund_sweep_not_configured` line per batch, the job completes, nothing is read, reported or sent (T-0402 review I2, DL-1623, DL-1652) | UC-08 | MVP | db-integration | no | apps/worker/src/stripe-refund-sweep-noop.db.test.ts | T-0459 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0459/manifest.json](../../.agent/evidence/T-0459/manifest.json) | pending (T-0459 branch) |
+| SS-PLAT-461 | Without LF_STRIPE_SECRET_KEY the worker consumes no `stripe.refunds.sweep` job: it logs one `stripe.refund_sweep_not_configured` line, the fan-out's job waits unfailed and pg-boss retention (20 h) removes it before the next fan-out; nothing is read, reported or sent (T-0402 review I2, DL-1623, DL-1652; amended by T-0480, DL-1689) | UC-08 | MVP | db-integration | no | apps/worker/src/stripe-refund-sweep-mixed.db.test.ts | T-0459, T-0480 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0480/manifest.json](../../.agent/evidence/T-0480/manifest.json) | pending (T-0480 branch) |
 
 ### SS-PLAT-461 — The refund sweep never piles up on deployments without Stripe
-- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0459 (DL-1652)
-- **Given** a tenant job on `stripe.refunds.sweep` and a worker without the Stripe key · **When** the no-op worker takes it · **Then** one warn line `{event: 'stripe.refund_sweep_not_configured', jobs: 1}`, the job is `completed` and the tenant has no new outbox event
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0459 (DL-1652), amended by T-0480 (DL-1689)
+- **Given** the nightly fan-out's job for the tenant and a single worker without the Stripe key · **When** the worker polls for 20 s of test clock · **Then** one warn line `stripe.refund_sweep_not_configured`, the job stays `created` (never failed); after 20 h and maintenance the job is gone and nothing waits or failed on the queue
 
 | SS-PLAT-462 | A database error while the refund sweep plans its work (the candidate queries) fails the job with class and code only: `pgboss.job.output` (no RLS) holds `… planning the sweep failed (error 42P01) …` and no raw database text, UUID fragment or `cause`; Stripe is never called (T-0448 security re-review, DL-1632, DL-1652) | UC-08 | MVP | db-integration | no | apps/worker/src/stripe-refund-sweep-noop.db.test.ts | T-0459 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0459/manifest.json](../../.agent/evidence/T-0459/manifest.json) | pending (T-0459 branch) |
 
@@ -2277,3 +2277,21 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-482 — Model-based property of the lodged-BAS warnings
 - Phase: MVP · Layer: **db-integration (property)** · Screenshot evidence: no · Task(s): T-0457 re-review 3
 - **Given** a generated history with the truth kept apart from LedgerForce's records · **When** any period not yet lodged is prepared · **Then** each decrease it claims that a lodged BAS claimed, and each it leaves out that no lodged BAS claimed and that belongs here, has a warning about it; histories that reach what the records cannot show (ADR-0140 A7) are counted, not asserted. **Given** a history recorded on time and in order · **Then** no lodged-BAS warning.
+
+| SS-PLAT-491 | No worker queue stores raw error text in `pgboss.job.output`: for each of thirteen consumers (outbox.deliver, outbox.render, outbox.deliver.dead, ar.reminders.run, ar.batch.run, security.notices.dispatch, ap.inbox.poll, stripe.refunds.sweep, stripe.payouts.sweep and the four owner fan-outs) a sentinel database error fails the job and the stored output holds class and code only — no sentinel, amount, message text or `cause` (T-0458 review L5, DL-1688) | UC-08 | MVP | db-integration | no | apps/worker/src/job-output.db.test.ts | T-0479 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0479/manifest.json](../../.agent/evidence/T-0479/manifest.json) | pending (T-0479 branch) |
+
+### SS-PLAT-491 — No raw error text in pg-boss job output, on any worker queue
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0479 (DL-1688)
+- **Given** each consumer started on its real queue with a database whose queries fail with `relation "app.zz_raw_t0479_…" does not exist (amount 123.45)` (code 42P01), or for fan-outs an owner URL naming a missing database (3D000) · **When** a job runs with retryLimit 0 · **Then** it fails (outbox: failed or retry) and its stored output contains the code and none of the sentinel, `beef`, `123.45`, `does not exist` or `"cause"`
+
+| SS-PLAT-492 | Each refund sweep document that cannot be checked is logged as one warn line with tenant, company, document, check, class and code and no message text; the job still fails with the count-only error (T-0458 review I3, DL-1690) | UC-08 | MVP | db-integration | no | apps/worker/src/stripe-refund-sweep.db.test.ts | T-0479 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0479/manifest.json](../../.agent/evidence/T-0479/manifest.json) | pending (T-0479 branch) |
+
+### SS-PLAT-492 — Refund sweep document failures are diagnosable
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0479 (DL-1690)
+- **Given** a tenant with refund sweep candidates and an unreachable Stripe API · **When** the tenant sweep runs · **Then** one `stripe.refund_sweep_document_failed` line per document `{errorClass: 'StripeApiError', errorCode: 'unreachable'}`, as many as the job error counts, none with the message text
+
+| SS-PLAT-493 | With one worker without the Stripe key and one with it on the refund sweep queue, every tenant job is swept by the keyed worker and none is completed unswept (T-0458 review L1, DL-1689) | UC-03, UC-08 | MVP | db-integration | no | apps/worker/src/stripe-refund-sweep-mixed.db.test.ts | T-0480 | green (local; verify.sh, CI and cross-review pending) | [.agent/evidence/T-0480/manifest.json](../../.agent/evidence/T-0480/manifest.json) | pending (T-0480 branch) |
+
+### SS-PLAT-493 — A keyless worker takes no refund sweep job from a keyed one
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0480 (DL-1689)
+- **Given** twelve tenant jobs on `stripe.refunds.sweep`, a keyless worker started first and a keyed worker · **When** both run until every job completes · **Then** the keyed worker planned all twelve sweeps and the keyless worker took none
