@@ -12,7 +12,8 @@
  *   line `unexpected error <class> [<code>] on <METHOD> <route pattern> (request <id>)`. The class
  *   and code pass strict patterns; the route is Express's pattern (`/ar/invoices/:id`), never the
  *   URL; the request id is the one the API echoes (requestIdMiddleware, already a safe token).
- *   No message, no stack, no `cause`. Nest's `IntrinsicException` stays unlogged, as by default.
+ *   T-0478: then `constraint <name>` for a database error on our schemas, and `at <path>:<line>`
+ *   for up to two application frames (`errorLocation`). No message, no stack, no `cause`. Nest's `IntrinsicException` stays unlogged, as by default.
  *
  * Method-scoped filters (e.g. InvoicePdfSignInFilter for its 401s) still run first for what they
  * catch; everything they do not catch ends here.
@@ -26,6 +27,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { type AbstractHttpAdapter, BaseExceptionFilter } from '@nestjs/core';
+import { fileURLToPath } from 'node:url';
 import type { Request } from 'express';
 import { requestIdOf } from '../audit/request-id.ts';
 
@@ -33,6 +35,60 @@ const NAME = /^[A-Za-z][A-Za-z0-9_]{0,99}$/;
 const CODE = /^[A-Za-z0-9_]{1,64}$/;
 const METHOD = /^[A-Z]{3,7}$/;
 const ROUTE = /^[A-Za-z0-9/:_.*-]{1,200}$/;
+
+/**
+ * The repository root of this install: `<root>/apps/api/{src,dist}/security/` holds this module in
+ * the source tree and in the built image alike.
+ */
+const APP_ROOT = fileURLToPath(new URL('../../../../', import.meta.url)).replace(/\/$/, '');
+/** One V8 stack frame: `at fn (location)` or `at location`, location `file:line:column`. */
+const FRAME = /^\s+at (?:.*?\()?((?:file:\/\/)?\/[^():]+):(\d{1,7}):\d{1,7}\)?$/;
+/** An application file relative to the root: source or built, never a dependency. */
+const APP_FILE = /^(?:apps|packages)\/(?:[A-Za-z0-9_.-]+\/){1,12}[A-Za-z0-9_.-]+\.(?:ts|js|mjs)$/;
+/** Our schemas (migrations): a constraint there is named by our DDL, never by data. */
+const OWN_SCHEMAS = new Set(['app', 'audit']);
+const CONSTRAINT = /^[a-z][a-z0-9_]{0,62}$/;
+
+/**
+ * Where an error was raised (T-0478, DL-1721): up to two application stack frames as
+ * `path:line`, relative to the install root. Frames are read only after the error's own header
+ * (`<name>: <message>`, which may hold request text and forged frames); when the stack does not
+ * start with that header, nothing is read. A frame counts only under the root, outside
+ * node_modules, without `..`, and through the strict APP_FILE pattern, so a path holds source file
+ * names only and a line only digits. In the built image the frames name `apps/api/dist/...js`, or
+ * the source file and line where Node maps them (`--enable-source-maps`, Dockerfile).
+ */
+export function errorLocation(error: unknown, root: string = APP_ROOT): string[] {
+  if (!(error instanceof Error) || typeof error.stack !== 'string') return [];
+  const header = Error.prototype.toString.call(error);
+  if (!error.stack.startsWith(`${header}\n`)) return [];
+  const found: string[] = [];
+  for (const line of error.stack.slice(header.length + 1).split('\n')) {
+    const m = FRAME.exec(line);
+    if (!m?.[1] || !m[2]) continue;
+    const file = m[1].startsWith('file://') ? decodeURIComponent(m[1].slice(7)) : m[1];
+    if (!file.startsWith(`${root}/`)) continue;
+    const rel = file.slice(root.length + 1);
+    if (rel.includes('node_modules/') || rel.split('/').includes('..') || !APP_FILE.test(rel)) {
+      continue;
+    }
+    found.push(`${rel}:${m[2]}`);
+    if (found.length === 2) break;
+  }
+  return found;
+}
+
+/** The violated constraint of a database error, only on our schemas and by a strict pattern. */
+export function errorConstraint(error: unknown): string | null {
+  if (typeof error !== 'object' || error === null) return null;
+  const { schema, constraint } = error as { schema?: unknown; constraint?: unknown };
+  return typeof schema === 'string' &&
+    OWN_SCHEMAS.has(schema) &&
+    typeof constraint === 'string' &&
+    CONSTRAINT.test(constraint)
+    ? constraint
+    : null;
+}
 
 /** Class and code of an error, each only when it matches its strict pattern. */
 export function errorFacts(error: unknown): { errorClass: string; errorCode: string | null } {
@@ -63,7 +119,9 @@ export function unexpectedErrorLine(error: unknown, req: Request | undefined): s
   const routePath = (req?.route as { path?: unknown } | undefined)?.path;
   const route = typeof routePath === 'string' && ROUTE.test(routePath) ? routePath : '-';
   const id = (req ? requestIdOf(req) : undefined) ?? '-';
-  return `unexpected error ${errorClass}${errorCode ? ` ${errorCode}` : ''} on ${method} ${route} (request ${id})`;
+  const constraint = errorConstraint(error);
+  const at = errorLocation(error);
+  return `unexpected error ${errorClass}${errorCode ? ` ${errorCode}` : ''}${constraint ? ` constraint ${constraint}` : ''} on ${method} ${route} (request ${id})${at.length > 0 ? ` at ${at.join(', ')}` : ''}`;
 }
 
 @Catch()

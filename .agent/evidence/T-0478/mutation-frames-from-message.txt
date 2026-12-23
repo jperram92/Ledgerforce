@@ -1,0 +1,35 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |api-unit| apps/api/src/security/error-location.test.ts (5 tests | 1 failed) 15ms
+     × never reads frames out of the message, and drops frames outside the root or off-pattern 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-unit| apps/api/src/security/error-location.test.ts > SS-PLAT-460 T-0478 errorLocation > never reads frames out of the message, and drops frames outside the root or off-pattern
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "apps/api/src/company_0190aaaa_beef_amount_123.45.ts:1",
++ ]
+
+ ❯ apps/api/src/security/error-location.test.ts:44:41
+     42|     const forged = new Error(`${RAW}\n    at /app/apps/api/src/${RAW.r…
+     43|     // Its real frames are outside /app; the forged one sits in the me…
+     44|     expect(errorLocation(forged, ROOT)).toEqual([]);
+       |                                         ^
+     45|     const e = withStack(new Error(RAW), [
+     46|       'eval (eval at f (/app/apps/api/src/x.ts:1:2), <anonymous>:1:1)',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  20:31:41
+   Duration  750ms (transform 87ms, setup 0ms, import 494ms, tests 15ms, environment 0ms)
+
