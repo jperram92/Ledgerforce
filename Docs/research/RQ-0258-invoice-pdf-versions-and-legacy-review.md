@@ -184,7 +184,7 @@ reasons keep today's behaviour.
    if the details change afterwards (`REVIEW_OUTDATED`).
 3. **Mismatch:** nothing is printed under the old number; the PDF stays blocked, the held email is
    not sent, and the page offers "Issue a credit note" and raise a new invoice.
-4. **Record:** append-only `app.document_rendition_review` (migration 0120), RLS ENABLE + FORCE,
+4. **Record:** append-only `app.document_rendition_review` (migration 0119 (reserved 0120; renumbered at merge)), RLS ENABLE + FORCE,
    insert-only for `lf_app`; a trigger refuses a `remittance_unknown` reissue without a latest
    `reissue` review; Sync issues closed as `ignored` with a note naming the review.
 5. **Earlier versions:** marked as replaced in the file name, a response header and the page; served

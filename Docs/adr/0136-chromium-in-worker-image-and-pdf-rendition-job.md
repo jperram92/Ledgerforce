@@ -482,7 +482,7 @@ had a remittance account are not handed out until a person handles them (item 7,
 **Status of this amendment: Proposed** (security; accepted under the DL-0691 delegation only after
 an independent security review of T-0487).
 
-1. **Review record.** Migration 0120 adds `app.document_rendition_review` (tenant-owned, RLS ENABLE
+1. **Review record.** Migration 0119 (reserved 0120; renumbered at merge) adds `app.document_rendition_review` (tenant-owned, RLS ENABLE
    + FORCE, SELECT/INSERT only, immutable): the version reviewed, outcome `reissue` or `mismatch`,
    the three confirmations, reason, digest of today's snapshot, reviewer, time and the Sync issues
    it closed. Reviews are append-only; the latest for a version decides.
@@ -504,7 +504,7 @@ an independent security review of T-0487).
 
 | Check | Where | How |
 |---|---|---|
-| Review table: RLS, immutability, trigger, permission mirrors (SS-PLAT-511) | `packages/db/src/document-rendition-review.db.test.ts`, `packages/db/src/rls.db.test.ts` | db tests |
+| Review table: RLS, immutability, trigger, permission mirrors (SS-PLAT-511) | `packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts`, `packages/db/src/rls.db.test.ts` | db tests |
 | Reviewed reissue, digest checks, refusal paths, held email once (SS-PLAT-511, SS-PLAT-512) | `apps/worker/src/invoice-pdf-review.db.test.ts` | db tests |
 | Reminders skip a held invoice email (SS-PLAT-513) | `packages/modules/ar/src/reminders-held-email.db.test.ts` | db tests |
 | Version list, marked downloads, review routes, permissions, step-up (SS-PLAT-509, SS-PLAT-510) | `apps/api/src/ar/invoice-pdf-versions.db.test.ts` | api-db tests |

@@ -267,7 +267,7 @@ after security review 1 (M-2, L-1, L-4; DL-1695, DL-1696); items 5–6 are added
 an independent security review of T-0487).
 
 1. **Two new permissions** (ADR-0023 catalogue, mirrored by `app.permission_known` in migration
-   0120): `ar.invoice.pdf_history.read` (read: Owner, Finance Admin, Approver, Auditor) and
+   0119, reserved 0120): `ar.invoice.pdf_history.read` (read: Owner, Finance Admin, Approver, Auditor) and
    `ar.invoice.pdf_review` (write: Owner, Finance Admin, Approver). `ar.invoice.pdf_review` is in
    `STEP_UP_PERMISSIONS` (fail-closed step-up, ADR-0025); both are in `TOKEN_FORBIDDEN_SCOPES`
    (ADR-0027; mirrored by `app.token_scope_allowed`): a bearer token never fetches a replaced bank
