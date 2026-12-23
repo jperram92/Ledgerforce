@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0486",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-519",
+      "file": ".agent/evidence/T-0486/20261223-205303-tests-db.json",
+      "test": "3 test(s): apps/worker/src/consumers.db.test.ts › SS-PLAT-519 the worker starts the consumers its configuration can serve [T-0486] › SS-PLAT-519 a bare worker: core consumers only, warnings for the rest, Stripe sweep jobs left waiting | apps/worker/src/consumers.db.test.ts › SS-PLAT-519 the worker starts the consumers its configuration can serve [T-0486] › SS-PLAT-519 a fully configured worker also consumes renders, the bills inbox and both Stripe sweeps | apps/worker/src/consumers.db.test.ts › SS-PLAT-519 the worker starts the consumers its configuration can serve [T-0486] › SS-PLAT-519 the Stripe key without the payout owner consumes the refund sweep only",
+      "commit": "d24e25d41c52",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:53:03.787Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-491",
+      "file": ".agent/evidence/T-0486/20261223-205303-tests-db.json",
+      "test": "14 test(s): apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 ar.reminders.run: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 ar.batch.run: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 security.notices.dispatch: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 ap.inbox.poll: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 stripe.refunds.sweep: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 stripe.payouts.sweep: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 outbox.deliver.dead: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 stripe.payouts.sweep (error after the sweep): the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 daily.fanout: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 security.notices.fanout: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 ap.inbox.fanout: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 stripe.refunds.sweep.fanout: the failed job stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 outbox.deliver: a delivery whose failure cannot be recorded stores class and code only | apps/worker/src/job-output.db.test.ts › SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output [T-0479] › SS-PLAT-491 outbox.render: a delivery whose failure cannot be recorded stores class and code only",
+      "commit": "d24e25d41c52",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:53:03.787Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-518",
+      "file": ".agent/evidence/T-0486/20261223-205303-tests-db.json",
+      "test": "1 test(s): apps/worker/src/job-output.db.test.ts › SS-PLAT-518 pg-boss's own completion statement carries no handler data [T-0486] › SS-PLAT-518 a reminder job and an outbox delivery complete with no stored output",
+      "commit": "d24e25d41c52",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:53:03.787Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-442",
+      "file": ".agent/evidence/T-0486/20261223-205303-tests-db.json",
+      "test": "6 test(s): apps/worker/src/stripe-payout-stuck.db.test.ts › SS-PLAT-442 a payout the sweep keeps failing to post raises one Sync issue [T-0448] › SS-PLAT-442 only the final attempt counts as final | apps/worker/src/stripe-payout-stuck.db.test.ts › SS-PLAT-442 a payout the sweep keeps failing to post raises one Sync issue [T-0448] › SS-PLAT-442 earlier attempts fail the job and report nothing; the final attempt reports the payout once | apps/worker/src/stripe-payout-stuck.db.test.ts › SS-PLAT-442 a payout the sweep keeps failing to post raises one Sync issue [T-0448] › a listing error fails the job with the error class and code, not its text | apps/worker/src/stripe-payout-stuck.db.test.ts › SS-PLAT-442 a payout the sweep keeps failing to post raises one Sync issue [T-0448] › SS-PLAT-442 a real sweep job whose listing fails stores no raw error text in pgboss.job.output [review F2] | apps/worker/src/stripe-payout-sweep-mixed.db.test.ts › SS-PLAT-442 a single unconfigured worker leaves no failed or stuck payout sweep job [T-0448, T-0486] › SS-PLAT-442 the job waits, unfailed, and the queue retention removes it 20 to 44 h after it was sent | apps/worker/src/stripe-payout-sweep-mixed.db.test.ts › SS-PLAT-442 a single unconfigured worker leaves no failed or stuck payout sweep job [T-0448, T-0486] › SS-PLAT-442 the owner sets the queue retention on an existing queue too (install is idempotent)",
+      "commit": "d24e25d41c52",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:53:03.787Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-516",
+      "file": ".agent/evidence/T-0486/20261223-205303-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-payout-sweep-mixed.db.test.ts › SS-PLAT-516 an unconfigured worker takes no payout sweep job from a configured one [T-0486] › SS-PLAT-516 twelve sweep jobs, one unconfigured and one configured worker: the configured worker runs all twelve",
+      "commit": "d24e25d41c52",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:53:03.787Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-517",
+      "file": ".agent/evidence/T-0486/20261223-205335-tests-unit.json",
+      "test": "2 test(s): apps/worker/src/inbox-poll-log.test.ts › SS-PLAT-517 inbox poll warnings hold the mailbox id and error kind only [T-0486] › SS-PLAT-517 known kinds keep today's text | apps/worker/src/inbox-poll-log.test.ts › SS-PLAT-517 inbox poll warnings hold the mailbox id and error kind only [T-0486] › SS-PLAT-517 raw text in the error or the mailbox id is never printed",
+      "commit": "d24e25d41c52",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:53:35.277Z",
+      "result": "passed"
+    }
+  ]
+}

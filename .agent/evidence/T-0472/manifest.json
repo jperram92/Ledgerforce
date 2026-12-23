@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0472",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-460",
+      "file": ".agent/evidence/T-0472/20261223-205341-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/security/middleware-errors.db.test.ts › SS-PLAT-460 errors raised before routing are logged without raw text or stack [T-0472] › SS-PLAT-460 malformed JSON carrying a sentinel: 400 with the parser message, nothing logged | apps/api/src/security/middleware-errors.db.test.ts › SS-PLAT-460 errors raised before routing are logged without raw text or stack [T-0472] › SS-PLAT-460 an undecodable URL parameter carrying a sentinel: no route matches (404), nothing logged | apps/api/src/security/middleware-errors.db.test.ts › SS-PLAT-460 errors raised before routing are logged without raw text or stack [T-0472] › SS-PLAT-460 a JSON body over the 100 kB limit carrying a sentinel: 413, one redacted line | apps/api/src/security/middleware-errors.db.test.ts › SS-PLAT-460 errors raised before routing are logged without raw text or stack [T-0472] › SS-PLAT-460 an unsupported charset carrying a sentinel: 415, one redacted line",
+      "commit": "d24e25d41c52",
+      "provider": "claude",
+      "timestamp": "2026-12-23T20:53:41.064Z",
+      "result": "passed"
+    }
+  ]
+}
