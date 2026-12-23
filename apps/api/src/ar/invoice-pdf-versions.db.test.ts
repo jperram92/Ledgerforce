@@ -1,0 +1,378 @@
+/**
+ * T-0487 (RQ-0258, DL-1711..DL-1714, ADR-0143 amendment 4): the API for earlier invoice PDF
+ * versions and for a person's review of a legacy PDF. Real NestJS app, real PostgreSQL as lf_app,
+ * real sessions, permissions and step-up.
+ *
+ * SS-PLAT-509 — `GET /ar/invoices/:id/pdf/versions` (ar.read) lists every version with date, size,
+ *   reason, state and printed bank details as a status, never an account id or number. An earlier
+ *   version downloads only with ar.invoice.pdf_history.read (Approver, Auditor; not the AR clerk),
+ *   marked as replaced in its file name and a header; the version in force is not served there.
+ * SS-PLAT-510 — `GET/POST /ar/invoices/:id/pdf/review` (ar.invoice.pdf_review, step-up,
+ *   Idempotency-Key): the view; refusals (permission, stale step-up, no key, changed details,
+ *   missing confirmations, short reason, no review needed, no PDF); a decision is recorded,
+ *   audited, queues one request and replays with the same key.
+ */
+import 'reflect-metadata';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import type { DocumentOutbox } from '@ledgerforce/ar';
+import {
+  CUSTOMER_INVOICE,
+  INVOICE_PDF_REQUESTED,
+  storeInvoiceRendition,
+  type PdfRenderPort,
+} from '@ledgerforce/documents';
+import {
+  addRemittanceAccounts,
+  createPostedInvoiceFixture,
+  designateRemittanceAccount,
+  type PostedInvoiceFixture,
+} from '@ledgerforce/documents/testing';
+import { LocalKeyringKms } from '@ledgerforce/shared/crypto';
+import { sql } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createApi, type Api } from '../app.ts';
+
+const kms = LocalKeyringKms.fromJson(
+  JSON.stringify({ active: 'k1', keys: { k1: randomBytes(32).toString('base64') } }),
+);
+/** An invoice whose PDF was reissued after the account changed: v1 replaced, v2 in force. */
+let hist: PostedInvoiceFixture;
+/** A legacy PDF (no marker) of a company that has had a remittance account: needs review. */
+let leg: PostedInvoiceFixture;
+/** An invoice of the same tenant as `leg` without any PDF, used for 404 and key reuse. */
+let accounts = { aud: '', aud2: '' };
+let api: Api;
+const cookies = new Map<string, string>();
+
+const renderer: PdfRenderPort = {
+  render: async (html: string) => {
+    const bsb = /06[23]-000/.exec(html)?.[0] ?? 'no-bsb';
+    return new TextEncoder().encode(`%PDF-1.7\n${bsb}\n%%EOF`);
+  },
+};
+
+const outbox: DocumentOutbox = {
+  publish: async (trx, e) => {
+    await sql`INSERT INTO app.outbox_event (company_id, topic, aggregate_type, aggregate_id, payload)
+              VALUES (${e.companyId}, ${e.topic}, ${e.aggregateType}, ${e.aggregateId}::uuid,
+                      ${JSON.stringify(e.payload)}::jsonb)`.execute(trx);
+  },
+};
+
+const store = (fx: PostedInvoiceFixture) =>
+  fx.f.inTenant((trx) =>
+    storeInvoiceRendition(trx, {
+      companyId: fx.f.companyId,
+      invoiceId: fx.invoiceId,
+      renderer,
+      sourceEventId: null,
+      kms,
+    }),
+  );
+
+async function person(fx: PostedInvoiceFixture, name: string, role: string, authAgoMs = 60_000) {
+  if (!api.sessions) throw new Error('sessions not configured');
+  const id = randomUUID();
+  await fx.f.admin.query(
+    `INSERT INTO app.app_user (id, tenant_id, email, display_name, status) VALUES ($1, $2, $3, $4, 'active')`,
+    [id, fx.f.tenantId, `${name.toLowerCase()}@pdf487.test`, name],
+  );
+  await fx.f.admin.query(
+    `INSERT INTO app.user_role (tenant_id, user_id, role) VALUES ($1, $2, $3)`,
+    [fx.f.tenantId, id, role],
+  );
+  cookies.set(
+    name,
+    await api.sessions.create(fx.f.tenantId, {
+      userId: id,
+      amr: ['pwd', 'otp'],
+      acr: null,
+      authTime: new Date(Date.now() - authAgoMs),
+    }),
+  );
+  return id;
+}
+
+const SAME_ORIGIN = {
+  'sec-fetch-site': 'same-origin',
+  'sec-fetch-mode': 'cors',
+  'sec-fetch-dest': 'empty',
+};
+
+function call(
+  method: string,
+  path: string,
+  who: string,
+  headers: Record<string, string> = {},
+  body?: unknown,
+): Promise<Response> {
+  const h: Record<string, string> = { ...SAME_ORIGIN, ...headers };
+  const c = cookies.get(who);
+  if (c) h.cookie = `lf_session=${c}`;
+  if (body !== undefined) h['content-type'] = 'application/json';
+  return fetch(`${api.url}${path}`, {
+    method,
+    headers: h,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+
+const base = (fx: PostedInvoiceFixture, invoiceId = fx.invoiceId) =>
+  `/ar/invoices/${invoiceId}/pdf`;
+const q = (fx: PostedInvoiceFixture) => `?company_id=${fx.f.companyId}`;
+
+const decide = (who: string, body: Record<string, unknown>, key: string | null = randomUUID()) =>
+  call(
+    'POST',
+    `${base(leg)}/review${q(leg)}`,
+    who,
+    key === null ? {} : { 'idempotency-key': key },
+    body,
+  );
+
+const reissueBody = (digest: string) => ({
+  outcome: 'reissue',
+  digest,
+  reason: 'Compared the old PDF with today: seller, buyer, lines and amounts are the same.',
+  seller_matches: true,
+  buyer_matches: true,
+  lines_match: true,
+});
+
+beforeAll(async () => {
+  hist = await createPostedInvoiceFixture('01900000-0000-7000-8000-000000509001');
+  leg = await createPostedInvoiceFixture('01900000-0000-7000-8000-000000509002', {
+    tdb: hist.f.tdb,
+  });
+  const h = await addRemittanceAccounts(hist, kms);
+  await store(hist);
+  await designateRemittanceAccount(hist, h.aud2);
+  await store(hist); // the reissue: version 2 printing B
+  accounts = await addRemittanceAccounts(leg, kms);
+  const content = Buffer.from('%PDF-1.7\nlegacy 062-000\n%%EOF');
+  await leg.f.inTenant((trx) =>
+    trx
+      .insertInto('app.document_rendition')
+      .values({
+        company_id: leg.f.companyId,
+        document_type: CUSTOMER_INVOICE,
+        document_id: leg.invoiceId,
+        file_name: `${leg.invoiceNo}.pdf`,
+        content_type: 'application/pdf',
+        size_bytes: content.length,
+        sha256: createHash('sha256').update(content).digest('hex'),
+        content,
+        source_event_id: null,
+      })
+      .execute(),
+  );
+  api = await createApi({
+    databaseUrl: hist.f.tdb.url('lf_app'),
+    sessions: {},
+    documentOutbox: outbox,
+  });
+  await person(hist, 'clerk', 'ar_clerk');
+  await person(hist, 'approver', 'approver');
+  await person(hist, 'auditor', 'auditor');
+  await person(hist, 'accountant', 'accountant');
+  await person(leg, 'legClerk', 'ar_clerk');
+  await person(leg, 'legApprover', 'approver');
+  await person(leg, 'legStale', 'approver', 3_600_000);
+  await person(leg, 'otherTenantApprover', 'approver');
+}, 240_000);
+
+afterAll(async () => {
+  await (api as Api | undefined)?.close();
+  await (leg as PostedInvoiceFixture | undefined)?.f.close();
+  await (hist as PostedInvoiceFixture | undefined)?.f.close();
+});
+
+describe('SS-PLAT-509 earlier PDF versions are listed for ar.read and downloaded marked as replaced [T-0487]', () => {
+  it('SS-PLAT-509 the list shows date, size, reason, state and printed bank details as a status, never an account', async () => {
+    const r = await call('GET', `${base(hist)}/versions${q(hist)}`, 'clerk');
+    expect(r.status).toBe(200);
+    const body = (await r.json()) as { versions: Record<string, unknown>[] };
+    expect(body.versions.map((v) => [v.version, v.state, v.printed, v.reason])).toEqual([
+      [2, 'current', 'in_force', 'remittance_changed'],
+      [1, 'replaced', 'replaced', null],
+    ]);
+    expect(body.versions[0]).toMatchObject({
+      file_name: `${hist.invoiceNo}.pdf`,
+      size_bytes: expect.any(Number),
+      stored_at: expect.any(String),
+    });
+    const text = JSON.stringify(body);
+    for (const secret of ['10203040', '50607080', '062-000', '063-000']) {
+      expect(text).not.toContain(secret);
+    }
+    expect(text).not.toMatch(/bank_account_id|"id"/);
+  });
+
+  it('SS-PLAT-509 an earlier version needs ar.invoice.pdf_history.read: the AR clerk and the Accountant are refused', async () => {
+    for (const who of ['clerk', 'accountant']) {
+      const r = await call('GET', `${base(hist)}/versions/1${q(hist)}`, who);
+      expect(r.status).toBe(403);
+      expect(await r.json()).toMatchObject({ permission: 'ar.invoice.pdf_history.read' });
+    }
+  });
+
+  it('SS-PLAT-509 the Approver and the Auditor get version 1 marked as replaced; the version in force is not served there', async () => {
+    for (const who of ['approver', 'auditor']) {
+      const r = await call('GET', `${base(hist)}/versions/1${q(hist)}`, who);
+      expect(r.status).toBe(200);
+      expect(r.headers.get('content-type')).toBe('application/pdf');
+      expect(r.headers.get('content-disposition')).toContain(
+        `${hist.invoiceNo}-version-1-REPLACED-do-not-send.pdf`,
+      );
+      expect(r.headers.get('x-ledgerforce-version-status')).toBe('replaced');
+      expect(r.headers.get('cache-control')).toBe('no-store');
+      expect(r.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(Buffer.from(await r.arrayBuffer()).toString('latin1')).toContain('062-000');
+    }
+    expect((await call('GET', `${base(hist)}/versions/2${q(hist)}`, 'approver')).status).toBe(404);
+    expect((await call('GET', `${base(hist)}/versions/3${q(hist)}`, 'approver')).status).toBe(404);
+    expect((await call('GET', `${base(hist)}/versions/x${q(hist)}`, 'approver')).status).toBe(404);
+    // A scripted cross-site request cannot tell a download from a 404 (DL-1587).
+    const cross = await call('GET', `${base(hist)}/versions/1${q(hist)}`, 'approver', {
+      'sec-fetch-site': 'cross-site',
+      'sec-fetch-mode': 'no-cors',
+      'sec-fetch-dest': 'empty',
+    });
+    expect(cross.status).toBe(404);
+  });
+
+  it('SS-PLAT-509 another tenant sees neither the list nor a version', async () => {
+    expect(
+      (await call('GET', `${base(hist)}/versions${q(hist)}`, 'otherTenantApprover')).status,
+    ).toBe(404);
+    expect(
+      (await call('GET', `${base(hist)}/versions/1${q(hist)}`, 'otherTenantApprover')).status,
+    ).toBe(404);
+  });
+
+  it('SS-PLAT-509 the legacy PDF that needs review downloads marked as such', async () => {
+    const list = (await (
+      await call('GET', `${base(leg)}/versions${q(leg)}`, 'legClerk')
+    ).json()) as { versions: Record<string, unknown>[] };
+    expect(list.versions.map((v) => [v.version, v.state, v.printed])).toEqual([
+      [1, 'needs_review', 'not_recorded'],
+    ]);
+    const r = await call('GET', `${base(leg)}/versions/1${q(leg)}`, 'legApprover');
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-disposition')).toContain(
+      `${leg.invoiceNo}-version-1-NEEDS-REVIEW-do-not-send.pdf`,
+    );
+    expect(r.headers.get('x-ledgerforce-version-status')).toBe('needs_review');
+  });
+});
+
+describe('SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-0487]', () => {
+  it('SS-PLAT-510 the view shows today’s document and the masked account; the AR clerk is refused', async () => {
+    expect((await call('GET', `${base(leg)}/review${q(leg)}`, 'legClerk')).status).toBe(403);
+    const r = await call('GET', `${base(leg)}/review${q(leg)}`, 'legApprover');
+    expect(r.status).toBe(200);
+    const v = (await r.json()) as Record<string, unknown>;
+    expect(v).toMatchObject({
+      version: 1,
+      file_name: `${leg.invoiceNo}.pdf`,
+      digest: expect.stringMatching(/^[0-9a-f]{64}$/),
+      email_held: false,
+      latest_review: null,
+      remittance: { account_name: 'Harbour Co Pty Ltd', bsb: '062-000', last3: '040' },
+      document: {
+        seller: { legal_name: 'Harbour Co Pty Ltd', abn: '51824753556' },
+        invoice_no: leg.invoiceNo,
+        gross: '1375.0000',
+      },
+    });
+    expect(JSON.stringify(v)).not.toContain('10203040');
+    // The current download still refuses, pointing to the review.
+    const pdf = await call('GET', `${base(leg)}${q(leg)}`, 'legClerk');
+    expect(pdf.status).toBe(409);
+    expect(await pdf.json()).toMatchObject({
+      error: 'pdf_needs_review',
+      message: expect.stringContaining('invoice page'),
+    });
+    void accounts;
+  });
+
+  it('SS-PLAT-510 refusals: stale step-up, no key, changed digest, missing confirmations, short reason', async () => {
+    const view = (await (
+      await call('GET', `${base(leg)}/review${q(leg)}`, 'legApprover')
+    ).json()) as {
+      digest: string;
+    };
+    // The download in the previous test queued its reissue-only request (T-0470); count from here.
+    const before = await countRequests();
+    const stale = await decide('legStale', reissueBody(view.digest));
+    expect(stale.status).toBe(401);
+    expect(await stale.json()).toMatchObject({ error: 'step_up_required' });
+    const noKey = await decide('legApprover', reissueBody(view.digest), null);
+    expect(noKey.status).toBe(400);
+    const changed = await decide('legApprover', reissueBody('0'.repeat(64)));
+    expect(changed.status).toBe(409);
+    expect(await changed.json()).toMatchObject({ error: 'review_details_changed' });
+    const unconfirmed = await decide('legApprover', {
+      ...reissueBody(view.digest),
+      lines_match: false,
+    });
+    expect(unconfirmed.status).toBe(422);
+    expect(await unconfirmed.json()).toMatchObject({ error: 'review_not_confirmed' });
+    const short = await decide('legApprover', { ...reissueBody(view.digest), reason: 'ok' });
+    expect(short.status).toBe(422);
+    expect(await short.json()).toMatchObject({ error: 'review_invalid_reason' });
+    const bad = await decide('legApprover', { ...reissueBody(view.digest), outcome: 'maybe' });
+    expect(bad.status).toBe(400);
+    expect(await countRequests()).toBe(before);
+  });
+
+  it('SS-PLAT-510 a reissue decision is recorded, audited and queues one request; the same key replays it', async () => {
+    const view = (await (
+      await call('GET', `${base(leg)}/review${q(leg)}`, 'legApprover')
+    ).json()) as {
+      digest: string;
+    };
+    const key = randomUUID();
+    const before = await countRequests();
+    const r = await decide('legApprover', reissueBody(view.digest), key);
+    expect(r.status).toBe(201);
+    const body = (await r.json()) as {
+      review: { id: string };
+      requested: string;
+      replayed: boolean;
+    };
+    expect(body).toMatchObject({
+      requested: 'reissue_only',
+      replayed: false,
+      review: { outcome: 'reissue', sync_issues_closed: 0 },
+    });
+    expect(await countRequests()).toBe(before + 1);
+    const audit = await leg.f.admin.query<{ after: Record<string, unknown> }>(
+      `SELECT after FROM audit.audit_log
+        WHERE entity_type = 'document_rendition_review' AND entity_id = $1`,
+      [body.review.id],
+    );
+    expect(audit.rows[0]?.after).toMatchObject({ outcome: 'reissue', invoice_id: leg.invoiceId });
+    const again = await decide('legApprover', reissueBody(view.digest), key);
+    expect(again.status).toBe(200);
+    expect(await again.json()).toMatchObject({ replayed: true, review: { id: body.review.id } });
+    expect(await countRequests()).toBe(before + 1);
+  });
+
+  it('SS-PLAT-510 a PDF in force needs no review; an invoice without a PDF is 404', async () => {
+    const r = await call('GET', `${base(hist)}/review${q(hist)}`, 'approver');
+    expect(r.status).toBe(409);
+    expect(await r.json()).toMatchObject({ error: 'review_not_needed' });
+    const none = await call('GET', `${base(leg, leg.draftId)}/review${q(leg)}`, 'legApprover');
+    expect(none.status).toBe(404);
+  });
+});
+
+async function countRequests(): Promise<number> {
+  const { rows } = await leg.f.admin.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM app.outbox_event
+      WHERE tenant_id = $1 AND aggregate_id = $2 AND topic = $3`,
+    [leg.f.tenantId, leg.invoiceId, INVOICE_PDF_REQUESTED],
+  );
+  return rows[0]?.n ?? 0;
+}

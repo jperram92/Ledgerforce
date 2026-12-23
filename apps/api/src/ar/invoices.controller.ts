@@ -27,9 +27,19 @@
  *     failed: no renderer, or rendering keeps failing) or, for a PDF stored before 0118 that the
  *     records cannot prove printed no account, needs a person (`pdf_needs_review`). A browser
  *     navigation (the Salesforce link) gets the same as a small HTML page with a retry link.
+ *   GET /ar/invoices/:id/pdf/versions?company_id= — every stored PDF version (T-0487, ADR-0143
+ *     amendment 4, DL-1711): ar.read; version, date, size, reason, state and what bank details it
+ *     printed as a status, never an account id or number.
+ *   GET /ar/invoices/:id/pdf/versions/:version?company_id= — an earlier version, or the legacy PDF
+ *     that needs review: ar.invoice.pdf_history.read; marked in the file name and
+ *     X-LedgerForce-Version-Status; the version in force is served by /pdf only (404 here).
+ *   GET|POST /ar/invoices/:id/pdf/review?company_id= — a person's review of a legacy PDF (DL-1712):
+ *     ar.invoice.pdf_review (step-up through STEP_UP_PERMISSIONS); the POST needs an
+ *     Idempotency-Key, is audited and replays with the same key.
  */
 import {
   BadRequestException,
+  Body,
   ConflictException,
   Controller,
   Get,
@@ -57,12 +67,20 @@ import {
 } from '@ledgerforce/ar';
 import {
   checkInvoiceRendition,
+  findInvoiceRenditionVersion,
   invoiceReissueState,
+  invoiceReviewView,
+  listInvoiceRenditionVersions,
+  recordRenditionReview,
+  RenditionReviewRefused,
   requestInvoiceReissue,
+  type InvoiceReviewView,
+  type RenditionReview,
 } from '@ledgerforce/documents';
 import { PostingError, type PostingOutbox } from '@ledgerforce/ledger';
 import type { Request, Response } from 'express';
 import { principalOf, tokenPrincipalOf } from '../auth/session-tenant-resolver.ts';
+import { Authz } from '../authz/authz.ts';
 import { InvoicePdfSignInFilter } from '../auth/sign-in-redirect.filter.ts';
 import { RequirePermission } from '../authz/permission.decorator.ts';
 import { contentDispositionAttachment } from '../security/content-disposition.ts';
@@ -137,11 +155,114 @@ const approvedView = (a: Approved, replayed: boolean) => ({
   replayed,
 });
 
+/** The file name of a version downloaded from the versions route: it says it must not be sent. */
+const markedName = (invoiceFile: string, version: number, state: string): string => {
+  const stem = invoiceFile.replace(/\.pdf$/i, '');
+  const mark = state === 'needs_review' ? 'NEEDS-REVIEW' : 'REPLACED';
+  return `${stem}-version-${String(version)}-${mark}-do-not-send.pdf`;
+};
+
+const reviewView = (r: RenditionReview) => ({
+  id: r.id,
+  outcome: r.outcome,
+  seller_matches: r.sellerMatches,
+  buyer_matches: r.buyerMatches,
+  lines_match: r.linesMatch,
+  reason: r.reason,
+  reviewed_by: r.reviewedBy,
+  reviewed_at: r.reviewedAt,
+  sync_issues_closed: r.syncIssueIds.length,
+});
+
+const reviewPageView = (v: InvoiceReviewView) => ({
+  version: v.version,
+  file_name: v.fileName,
+  stored_at: v.storedAt,
+  digest: v.digest,
+  document: {
+    seller: { legal_name: v.document.supplier.legalName, abn: v.document.supplier.abn },
+    buyer: { name: v.document.customer.name, abn: v.document.customer.abn },
+    invoice_no: v.document.invoiceNo,
+    issue_date: v.document.issueDate,
+    due_date: v.document.dueDate,
+    currency: v.document.currency,
+    pricing: v.document.pricing,
+    lines: v.document.lines.map((l) => ({
+      description: l.description,
+      quantity: l.quantity,
+      unit_price: l.unitPrice,
+      tax_code: l.taxCode,
+      net: l.net,
+      tax: l.tax,
+      gross: l.gross,
+    })),
+    net: v.document.net,
+    tax: v.document.tax,
+    gross: v.document.gross,
+  },
+  remittance: v.remittance
+    ? { account_name: v.remittance.name, bsb: v.remittance.bsb, last3: v.remittance.last3 }
+    : null,
+  email_held: v.emailHeld,
+  latest_review: v.latestReview ? reviewView(v.latestReview) : null,
+});
+
+const REVIEW_REFUSALS: Record<string, { status: 404 | 409 | 422; error: string }> = {
+  NOT_FOUND: { status: 404, error: 'not_found' },
+  NOT_NEEDED: { status: 409, error: 'review_not_needed' },
+  DETAILS_CHANGED: { status: 409, error: 'review_details_changed' },
+  NOT_CONFIRMED: { status: 422, error: 'review_not_confirmed' },
+  INVALID_REASON: { status: 422, error: 'review_invalid_reason' },
+  KEY_REUSED: { status: 422, error: 'idempotency_key_reused' },
+};
+const reviewRefusal = (e: unknown): never => {
+  if (e instanceof RenditionReviewRefused) {
+    const r = REVIEW_REFUSALS[e.reason] ?? { status: 422, error: 'review_refused' };
+    const body = { error: r.error, message: e.message };
+    if (r.status === 404) throw new NotFoundException(body);
+    if (r.status === 409) throw new ConflictException(body);
+    throw new UnprocessableEntityException(body);
+  }
+  throw e;
+};
+
+interface ReviewBody {
+  outcome: 'reissue' | 'mismatch';
+  digest: string;
+  reason: string;
+  sellerMatches: boolean;
+  buyerMatches: boolean;
+  linesMatch: boolean;
+}
+const reviewBody = (b: unknown): ReviewBody => {
+  const o = (typeof b === 'object' && b !== null ? b : {}) as Record<string, unknown>;
+  const bad = (field: string) =>
+    new BadRequestException({
+      error: 'invalid_request',
+      message: `${field} is missing or invalid`,
+    });
+  if (o.outcome !== 'reissue' && o.outcome !== 'mismatch') throw bad('outcome');
+  if (typeof o.digest !== 'string' || !/^[0-9a-f]{64}$/.test(o.digest)) throw bad('digest');
+  if (typeof o.reason !== 'string' || o.reason.length > 2000) throw bad('reason');
+  for (const f of ['seller_matches', 'buyer_matches', 'lines_match']) {
+    if (typeof o[f] !== 'boolean') throw bad(f);
+  }
+  return {
+    outcome: o.outcome,
+    digest: o.digest,
+    reason: o.reason,
+    sellerMatches: o.seller_matches === true,
+    buyerMatches: o.buyer_matches === true,
+    linesMatch: o.lines_match === true,
+  };
+};
+
 @Controller('ar/invoices')
 export class ArInvoicesController {
   constructor(
     private readonly tx: TenantTx,
     private readonly audit: AuditTrail,
+    private readonly authz: Authz,
     @Inject(DOCUMENT_OUTBOX) private readonly documents: DocumentOutbox | null,
     @Inject(POSTING_OUTBOX) private readonly posting: PostingOutbox | null,
   ) {}
@@ -322,6 +443,133 @@ export class ArInvoicesController {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Security-Policy', PDF_CSP);
     return new StreamableFile(pdf.content);
+  }
+
+  /** Every stored PDF version (T-0487, DL-1711); see the file comment. */
+  @Get(':id/pdf/versions')
+  @RequirePermission('ar.read')
+  async pdfVersions(@Param('id') id: string, @Query('company_id') companyId: unknown) {
+    const company = uuid(companyId, 'company_id');
+    const invoiceId = uuid(id, 'id');
+    const versions = await listInvoiceRenditionVersions(this.tx.get(), company, invoiceId);
+    if (versions.length === 0) {
+      throw new NotFoundException({ error: 'not_found', message: 'invoice PDF not found' });
+    }
+    return {
+      versions: versions.map((v) => ({
+        version: v.version,
+        file_name: v.fileName,
+        size_bytes: v.sizeBytes,
+        stored_at: v.createdAt,
+        reason: v.reason,
+        state: v.state,
+        printed: v.printed,
+      })),
+    };
+  }
+
+  /** An earlier version, marked (T-0487, DL-1711, DL-1714); see the file comment. */
+  @Get(':id/pdf/versions/:version')
+  @RequirePermission('ar.invoice.pdf_history.read')
+  async pdfVersion(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Param('id') id: string,
+    @Param('version') rawVersion: string,
+    @Query('company_id') companyId: unknown,
+  ): Promise<StreamableFile> {
+    const company = uuid(companyId, 'company_id');
+    const invoiceId = uuid(id, 'id');
+    const notFound = () =>
+      new NotFoundException({ error: 'not_found', message: 'invoice PDF version not found' });
+    if (!isSameOriginOrUserNavigation(req.headers)) throw notFound();
+    if (!/^[1-9][0-9]{0,4}$/.test(rawVersion)) throw notFound();
+    const v = await findInvoiceRenditionVersion(
+      this.tx.get(),
+      company,
+      invoiceId,
+      Number.parseInt(rawVersion, 10),
+    );
+    // The version in force is handed out by /pdf only, unmarked; never from here.
+    if (!v || v.state === 'current') throw notFound();
+    const current = (await listInvoiceRenditionVersions(this.tx.get(), company, invoiceId))[0];
+    const status = v.state === 'needs_review' ? 'needs_review' : 'replaced';
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Length', String(v.sizeBytes));
+    res.setHeader(
+      'Content-Disposition',
+      contentDispositionAttachment(markedName(current?.fileName ?? v.fileName, v.version, status)),
+    );
+    res.setHeader('X-LedgerForce-Version-Status', status);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', PDF_CSP);
+    return new StreamableFile(v.content);
+  }
+
+  /** What a person compares before deciding (T-0487, DL-1712). */
+  @Get(':id/pdf/review')
+  @RequirePermission('ar.invoice.pdf_review')
+  async pdfReview(@Param('id') id: string, @Query('company_id') companyId: unknown) {
+    const company = uuid(companyId, 'company_id');
+    const invoiceId = uuid(id, 'id');
+    const v = await invoiceReviewView(this.tx.get(), { companyId: company, invoiceId }).catch(
+      reviewRefusal,
+    );
+    return reviewPageView(v);
+  }
+
+  /** Records the decision (T-0487, DL-1712..DL-1714); step-up through STEP_UP_PERMISSIONS. */
+  @Post(':id/pdf/review')
+  @RequirePermission('ar.invoice.pdf_review')
+  async decidePdfReview(
+    @Res({ passthrough: true }) res: Response,
+    @Param('id') id: string,
+    @Query('company_id') companyId: unknown,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: unknown,
+  ) {
+    const company = uuid(companyId, 'company_id');
+    const invoiceId = uuid(id, 'id');
+    if (!key || key.length > 200) {
+      throw new BadRequestException({
+        error: 'idempotency_key_required',
+        message: 'send an Idempotency-Key header of 1 to 200 characters',
+      });
+    }
+    const decision = reviewBody(body);
+    if (!this.documents) {
+      throw new ServiceUnavailableException({
+        error: 'outbox_unavailable',
+        message: 'the review needs the document outbox; nothing was recorded',
+      });
+    }
+    const r = await recordRenditionReview(this.tx.get(), this.documents, {
+      companyId: company,
+      invoiceId,
+      ...decision,
+      reviewedBy: this.authz.userId(),
+      idempotencyKey: key,
+    }).catch(reviewRefusal);
+    res.status(r.created ? 201 : 200);
+    const view = {
+      review: reviewView(r.review),
+      requested: r.requested,
+      replayed: !r.created,
+    };
+    this.audit.describe({
+      entityType: 'document_rendition_review',
+      entityId: r.review.id,
+      after: {
+        invoice_id: invoiceId,
+        outcome: r.review.outcome,
+        reason: r.review.reason,
+        requested: r.requested,
+        replayed: !r.created,
+        sync_issues_closed: r.review.syncIssueIds,
+      },
+    });
+    return view;
   }
 
   @Post(':id/approve')
