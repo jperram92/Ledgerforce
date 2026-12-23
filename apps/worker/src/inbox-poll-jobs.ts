@@ -15,6 +15,7 @@ import type { Database } from '@ledgerforce/db';
 import type { Kysely } from 'kysely';
 import type { PgBoss } from 'pg-boss';
 import { activeTenantIds, jobId, parseTenantJob } from './daily-jobs.ts';
+import { safeJobHandler } from './job-errors.ts';
 
 export const INBOX_FANOUT_QUEUE = 'ap.inbox.fanout';
 export const INBOX_POLL_QUEUE = 'ap.inbox.poll';
@@ -67,25 +68,33 @@ export async function startInboxPollWorker(opts: {
   db: Kysely<Database>;
   deps: PollDeps;
 }): Promise<string> {
-  return opts.boss.work(INBOX_POLL_QUEUE, { batchSize: 1 }, async (jobs) => {
-    for (const job of jobs) {
-      const { tenantId } = parseTenantJob(job.data);
-      const results = await runTenantInboxPoll(opts.db, opts.deps, tenantId);
-      for (const r of results) {
-        if (r.status === 'failed') {
-          console.warn(`bills mailbox ${r.mailboxId}: poll failed (${r.error ?? 'unknown'})`);
-        } else if (r.error) {
-          // Backed off after a failed token re-seal (T-0256): still an operator signal.
-          console.warn(`bills mailbox ${r.mailboxId}: poll backed off (${r.error})`);
+  return opts.boss.work(
+    INBOX_POLL_QUEUE,
+    { batchSize: 1 },
+    safeJobHandler(INBOX_POLL_QUEUE, async (jobs) => {
+      for (const job of jobs) {
+        const { tenantId } = parseTenantJob(job.data);
+        const results = await runTenantInboxPoll(opts.db, opts.deps, tenantId);
+        for (const r of results) {
+          if (r.status === 'failed') {
+            console.warn(`bills mailbox ${r.mailboxId}: poll failed (${r.error ?? 'unknown'})`);
+          } else if (r.error) {
+            // Backed off after a failed token re-seal (T-0256): still an operator signal.
+            console.warn(`bills mailbox ${r.mailboxId}: poll backed off (${r.error})`);
+          }
         }
       }
-    }
-  });
+    }),
+  );
 }
 
 /** Owner instance: consume `ap.inbox.fanout` (the schedule's job) by fanning out per tenant. */
 export async function startInboxFanOutWorker(owner: PgBoss, ownerUrl: string): Promise<string> {
-  return owner.work(INBOX_FANOUT_QUEUE, { batchSize: 1 }, async () => {
-    await fanOutInboxPolls(owner, ownerUrl, new Date());
-  });
+  return owner.work(
+    INBOX_FANOUT_QUEUE,
+    { batchSize: 1 },
+    safeJobHandler(INBOX_FANOUT_QUEUE, async () => {
+      await fanOutInboxPolls(owner, ownerUrl, new Date());
+    }),
+  );
 }

@@ -1,0 +1,74 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:41695
+(node:13489) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts (2 tests | 1 failed) 23799ms
+     × SS-PLAT-461 the fan-out job waits, unfailed, and retention removes it before the next fan-out 22272ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-461 a single keyless worker leaves no failed or stuck sweep job [T-0459, T-0480] > SS-PLAT-461 the fan-out job waits, unfailed, and retention removes it before the next fan-out
+AssertionError: expected { …(35) } to be null
+
+- Expected:
+null
+
++ Received:
+{
+  "blocked": false,
+  "blocking": false,
+  "completedOn": null,
+  "createdOn": 2026-10-25T09:00:36.000Z,
+  "data": {
+    "tenantId": "01900000-0000-7000-8000-000000048001",
+  },
+  "deadLetter": null,
+  "deleteAfterSeconds": 604800,
+  "expireInSeconds": 900,
+  "groupId": null,
+  "groupTier": null,
+  "heartbeatOn": null,
+  "heartbeatSeconds": null,
+  "id": "be0aeed2-cf80-5819-a861-dd6090f80507",
+  "keepUntil": 2026-11-08T09:00:36.000Z,
+  "name": "stripe.refunds.sweep",
+  "output": null,
+  "pendingDependencies": 0,
+  "policy": "standard",
+  "priority": 0,
+  "retryBackoff": true,
+  "retryCount": 0,
+  "retryDelay": 600,
+  "retryDelayMax": null,
+  "retryLimit": 3,
+  "singletonKey": null,
+  "singletonOn": null,
+  "sourceCreatedOn": null,
+  "sourceId": null,
+  "sourceName": null,
+  "sourceOutput": null,
+  "sourceRetryCount": null,
+  "sourceRootId": null,
+  "startAfter": 2026-10-25T09:00:36.000Z,
+  "startedOn": null,
+  "state": "created",
+}
+
+ ❯ apps/worker/src/stripe-refund-sweep-mixed.db.test.ts:148:69
+    146|     await h.clock.tick(20 * 3600 * 1000 + 1_000);
+    147|     await h.owner.supervise(STRIPE_REFUND_SWEEP_QUEUE);
+    148|     expect(await h.owner.getJobById(STRIPE_REFUND_SWEEP_QUEUE, id)).to…
+       |                                                                     ^
+    149|     // Nothing waits, nothing failed (the queue's stored counts are re…
+    150|     const left = await f.admin.query<{ state: string }>(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  08:45:40
+   Duration  26.34s (transform 1.02s, setup 0ms, import 1.44s, tests 23.80s, environment 0ms)
+

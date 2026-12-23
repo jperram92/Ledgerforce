@@ -1,0 +1,288 @@
+# T-0474 query-plan and timing probe (temporary probe test, not committed): one bank account with 4000 statement lines and 4000 posted entries on its GL account, every other one matched; ANALYZE run; local initdb PostgreSQL. 'old' = build() at bdf700fc (four statements), 'new' = the one-statement build(). Three probe runs gave medians old/new 50.0/53.2, 46.4/43.8, 52.7/46.2 ms (p90 72.8/72.9, 51.6/47.5, 62.1/52.7); this file is the last run.
+lines 4000, unreconciled lines old/new 2000/2000, items 2000/2000
+same figures: {"book":["120020.0000","120020.0000"],"lines":["60000.0000","60000.0000"],"items":["60000.0000","60000.0000"]}
+same lists (ids, order): true
+alternating, 40 runs each after one warm-up: old build() (4 statements) median 52.7 ms p90 62.1 ms; new build() (1 statement) median 46.2 ms p90 52.7 ms
+----- old: EXPLAIN ANALYZE -----
+Aggregate (actual time=8.986..8.988 rows=1 loops=1)
+  Buffers: shared hit=395
+  ->  Hash Join (actual time=3.478..6.907 rows=4000 loops=1)
+        Hash Cond: (l.entry_id = e.id)
+        Buffers: shared hit=395
+        ->  Seq Scan on journal_line l (actual time=0.006..2.646 rows=4000 loops=1)
+              Filter: ((account_id = '01a2a211-1f61-7b4b-9723-9d951ffd1420'::uuid) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+              Rows Removed by Filter: 4000
+              Buffers: shared hit=146
+        ->  Hash (actual time=3.464..3.465 rows=4000 loops=1)
+              Buckets: 4096  Batches: 1  Memory Usage: 282kB
+              Buffers: shared hit=249
+              ->  Seq Scan on journal_entry e (actual time=0.051..3.016 rows=4000 loops=1)
+                    Filter: ((status <> 'draft'::text) AND (entry_date <= '2026-11-28'::date) AND (company_id = '01a2a211-1f5d-7964-b72b-02e9d409813f'::uuid) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                    Buffers: shared hit=249
+Planning:
+  Buffers: shared hit=8
+Planning Time: 0.290 ms
+Execution Time: 9.013 ms
+----- old: EXPLAIN ANALYZE -----
+Sort (actual time=11.504..11.591 rows=2000 loops=1)
+  Sort Key: l.posted_on, s.imported_at, l.line_no
+  Sort Method: quicksort  Memory: 377kB
+  Buffers: shared hit=391
+  ->  Nested Loop (actual time=4.469..8.322 rows=2000 loops=1)
+        Join Filter: (l.statement_id = s.id)
+        Buffers: shared hit=391
+        ->  Seq Scan on bank_statement s (actual time=0.006..0.006 rows=1 loops=1)
+              Filter: ((status = 'imported'::text) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+              Buffers: shared hit=1
+        ->  Hash Anti Join (actual time=4.453..7.128 rows=2000 loops=1)
+              Hash Cond: (l.id = m.statement_line_id)
+              Buffers: shared hit=390
+              ->  Seq Scan on bank_statement_line l (actual time=0.002..1.959 rows=4000 loops=1)
+                    Filter: ((posted_on <= '2026-11-28'::date) AND (bank_account_id = '01a2a211-1fc0-76b4-9df1-5c346329565e'::uuid) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                    Buffers: shared hit=94
+              ->  Hash (actual time=4.447..4.449 rows=2000 loops=1)
+                    Buckets: 2048  Batches: 1  Memory Usage: 141kB
+                    Buffers: shared hit=296
+                    ->  Hash Join (actual time=1.667..4.230 rows=2000 loops=1)
+                          Hash Cond: (e.id = m.journal_entry_id)
+                          Buffers: shared hit=296
+                          ->  Seq Scan on journal_entry e (actual time=0.057..2.085 rows=4000 loops=1)
+                                Filter: ((entry_date <= '2026-11-28'::date) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                Buffers: shared hit=249
+                          ->  Hash (actual time=1.604..1.605 rows=2000 loops=1)
+                                Buckets: 2048  Batches: 1  Memory Usage: 173kB
+                                Buffers: shared hit=47
+                                ->  Seq Scan on bank_match m (actual time=0.004..1.384 rows=2000 loops=1)
+                                      Filter: ((status = 'matched'::text) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                      Buffers: shared hit=47
+Planning:
+  Buffers: shared hit=13
+Planning Time: 0.459 ms
+Execution Time: 11.797 ms
+----- old: EXPLAIN ANALYZE -----
+Sort (actual time=14.482..14.611 rows=2000 loops=1)
+  Sort Key: e.entry_date, e.entry_no, e.id
+  Sort Method: quicksort  Memory: 283kB
+  Buffers: shared hit=536
+  ->  HashAggregate (actual time=10.732..12.280 rows=2000 loops=1)
+        Group Key: e.id
+        Filter: (sum((l.debit - l.credit)) <> '0'::numeric)
+        Batches: 1  Memory Usage: 1137kB
+        Buffers: shared hit=536
+        ->  Nested Loop Anti Join (actual time=6.844..9.948 rows=2000 loops=1)
+              Join Filter: ((e.id = o.debit_entry_id) OR (e.id = o.credit_entry_id))
+              Buffers: shared hit=536
+              ->  Hash Join (actual time=6.837..9.531 rows=2000 loops=1)
+                    Hash Cond: (l.entry_id = e.id)
+                    Buffers: shared hit=536
+                    ->  Seq Scan on journal_line l (actual time=0.007..2.016 rows=4000 loops=1)
+                          Filter: ((account_id = '01a2a211-1f61-7b4b-9723-9d951ffd1420'::uuid) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                          Rows Removed by Filter: 4000
+                          Buffers: shared hit=146
+                    ->  Hash (actual time=6.824..6.829 rows=2000 loops=1)
+                          Buckets: 2048  Batches: 1  Memory Usage: 179kB
+                          Buffers: shared hit=390
+                          ->  Hash Anti Join (actual time=4.087..6.525 rows=2000 loops=1)
+                                Hash Cond: (e.id = m.journal_entry_id)
+                                Buffers: shared hit=390
+                                ->  Seq Scan on journal_entry e (actual time=0.059..1.942 rows=4000 loops=1)
+                                      Filter: ((status <> 'draft'::text) AND (entry_date >= '2026-11-01'::date) AND (entry_date <= '2026-11-28'::date) AND (company_id = '01a2a211-1f5d-7964-b72b-02e9d409813f'::uuid) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                      Buffers: shared hit=249
+                                ->  Hash (actual time=4.024..4.027 rows=2000 loops=1)
+                                      Buckets: 2048  Batches: 1  Memory Usage: 141kB
+                                      Buffers: shared hit=141
+                                      ->  Hash Join (actual time=2.454..3.810 rows=2000 loops=1)
+                                            Hash Cond: (m.statement_line_id = sl.id)
+                                            Buffers: shared hit=141
+                                            ->  Seq Scan on bank_match m (actual time=0.004..0.972 rows=2000 loops=1)
+                                                  Filter: ((status = 'matched'::text) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                                  Buffers: shared hit=47
+                                            ->  Hash (actual time=2.443..2.445 rows=4000 loops=1)
+                                                  Buckets: 4096  Batches: 1  Memory Usage: 282kB
+                                                  Buffers: shared hit=94
+                                                  ->  Seq Scan on bank_statement_line sl (actual time=0.003..2.021 rows=4000 loops=1)
+                                                        Filter: ((posted_on <= '2026-11-28'::date) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                                        Buffers: shared hit=94
+              ->  Materialize (actual time=0.000..0.000 rows=0 loops=2000)
+                    ->  Nested Loop (actual time=0.004..0.005 rows=0 loops=1)
+                          ->  Nested Loop (actual time=0.004..0.004 rows=0 loops=1)
+                                ->  Seq Scan on bank_book_offset o (actual time=0.003..0.004 rows=0 loops=1)
+                                      Filter: ((bank_account_id = '01a2a211-1fc0-76b4-9df1-5c346329565e'::uuid) AND (status = 'matched'::text) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                ->  Index Scan using journal_entry_pkey on journal_entry d (never executed)
+                                      Index Cond: (id = o.debit_entry_id)
+                                      Filter: ((entry_date <= '2026-11-28'::date) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                          ->  Index Scan using journal_entry_pkey on journal_entry c (never executed)
+                                Index Cond: (id = o.credit_entry_id)
+                                Filter: ((entry_date <= '2026-11-28'::date) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+Planning:
+  Buffers: shared hit=34
+Planning Time: 0.788 ms
+Execution Time: 14.879 ms
+----- old: EXPLAIN ANALYZE -----
+Sort (actual time=0.008..0.009 rows=0 loops=1)
+  Sort Key: x.failed_on, x.stripe_payout_id
+  Sort Method: quicksort  Memory: 25kB
+  ->  Nested Loop Left Join (actual time=0.003..0.004 rows=0 loops=1)
+        Join Filter: (o.source_id = x.id)
+        ->  Nested Loop (actual time=0.003..0.003 rows=0 loops=1)
+              ->  Nested Loop (actual time=0.003..0.003 rows=0 loops=1)
+                    ->  Nested Loop (actual time=0.003..0.003 rows=0 loops=1)
+                          Join Filter: (x.stripe_payout_id = p.stripe_payout_id)
+                          ->  Seq Scan on stripe_payout_failure x (actual time=0.002..0.003 rows=0 loops=1)
+                                Filter: ((company_id = '01a2a211-1f5d-7964-b72b-02e9d409813f'::uuid) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                          ->  Seq Scan on stripe_payout p (never executed)
+                                Filter: (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)
+                    ->  Index Scan using journal_entry_pkey on journal_entry d (never executed)
+                          Index Cond: (id = p.entry_id)
+                          Filter: ((entry_date <= '2026-11-28'::date) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+              ->  Index Scan using journal_entry_pkey on journal_entry c (never executed)
+                    Index Cond: (id = x.entry_id)
+                    Filter: ((entry_date <= '2026-11-28'::date) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+        ->  Seq Scan on bank_book_offset o (never executed)
+              Filter: ((source_kind = 'stripe_payout_failure'::text) AND (bank_account_id = '01a2a211-1fc0-76b4-9df1-5c346329565e'::uuid) AND (status = 'matched'::text) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+Planning:
+  Buffers: shared hit=12
+Planning Time: 0.603 ms
+Execution Time: 0.045 ms
+----- new: EXPLAIN ANALYZE -----
+Append (actual time=5.600..28.656 rows=4001 loops=1)
+  Buffers: shared hit=1322
+  ->  Subquery Scan on book (actual time=5.599..5.604 rows=1 loops=1)
+        Buffers: shared hit=395
+        ->  Aggregate (actual time=5.597..5.601 rows=1 loops=1)
+              Buffers: shared hit=395
+              ->  Hash Join (actual time=2.495..5.045 rows=4000 loops=1)
+                    Hash Cond: (l.entry_id = e.id)
+                    Buffers: shared hit=395
+                    ->  Seq Scan on journal_line l (actual time=0.012..1.926 rows=4000 loops=1)
+                          Filter: ((account_id = '01a2a211-1f61-7b4b-9723-9d951ffd1420'::uuid) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                          Rows Removed by Filter: 4000
+                          Buffers: shared hit=146
+                    ->  Hash (actual time=2.474..2.476 rows=4000 loops=1)
+                          Buckets: 4096  Batches: 1  Memory Usage: 282kB
+                          Buffers: shared hit=249
+                          ->  Seq Scan on journal_entry e (actual time=0.075..2.039 rows=4000 loops=1)
+                                Filter: ((status <> 'draft'::text) AND (entry_date <= '2026-11-28'::date) AND (company_id = '01a2a211-1f5d-7964-b72b-02e9d409813f'::uuid) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                Buffers: shared hit=249
+  ->  Subquery Scan on "*SELECT* 2" (actual time=7.311..8.861 rows=2000 loops=1)
+        Buffers: shared hit=391
+        ->  WindowAgg (actual time=7.310..8.671 rows=2000 loops=1)
+              Buffers: shared hit=391
+              ->  Sort (actual time=7.291..7.393 rows=2000 loops=1)
+                    Sort Key: l_1.posted_on, s.imported_at, l_1.line_no
+                    Sort Method: quicksort  Memory: 267kB
+                    Buffers: shared hit=391
+                    ->  Nested Loop (actual time=3.802..6.273 rows=2000 loops=1)
+                          Join Filter: (l_1.statement_id = s.id)
+                          Buffers: shared hit=391
+                          ->  Seq Scan on bank_statement s (actual time=0.006..0.007 rows=1 loops=1)
+                                Filter: ((status = 'imported'::text) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                Buffers: shared hit=1
+                          ->  Hash Anti Join (actual time=3.793..6.056 rows=2000 loops=1)
+                                Hash Cond: (l_1.id = m.statement_line_id)
+                                Buffers: shared hit=390
+                                ->  Seq Scan on bank_statement_line l_1 (actual time=0.004..1.724 rows=4000 loops=1)
+                                      Filter: ((posted_on <= '2026-11-28'::date) AND (bank_account_id = '01a2a211-1fc0-76b4-9df1-5c346329565e'::uuid) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                      Buffers: shared hit=94
+                                ->  Hash (actual time=3.784..3.787 rows=2000 loops=1)
+                                      Buckets: 2048  Batches: 1  Memory Usage: 141kB
+                                      Buffers: shared hit=296
+                                      ->  Hash Join (actual time=1.161..3.552 rows=2000 loops=1)
+                                            Hash Cond: (e_1.id = m.journal_entry_id)
+                                            Buffers: shared hit=296
+                                            ->  Seq Scan on journal_entry e_1 (actual time=0.044..1.894 rows=4000 loops=1)
+                                                  Filter: ((entry_date <= '2026-11-28'::date) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                                  Buffers: shared hit=249
+                                            ->  Hash (actual time=1.112..1.113 rows=2000 loops=1)
+                                                  Buckets: 2048  Batches: 1  Memory Usage: 173kB
+                                                  Buffers: shared hit=47
+                                                  ->  Seq Scan on bank_match m (actual time=0.005..0.890 rows=2000 loops=1)
+                                                        Filter: ((status = 'matched'::text) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                                        Buffers: shared hit=47
+  ->  Subquery Scan on "*SELECT* 3" (actual time=13.218..13.868 rows=2000 loops=1)
+        Buffers: shared hit=536
+        ->  WindowAgg (actual time=13.217..13.671 rows=2000 loops=1)
+              Buffers: shared hit=536
+              ->  Sort (actual time=13.210..13.304 rows=2000 loops=1)
+                    Sort Key: items.ord_date, items.entry_no, items.ord_id
+                    Sort Method: quicksort  Memory: 283kB
+                    Buffers: shared hit=536
+                    ->  Subquery Scan on items (actual time=10.685..12.151 rows=2000 loops=1)
+                          Buffers: shared hit=536
+                          ->  HashAggregate (actual time=10.683..11.962 rows=2000 loops=1)
+                                Group Key: e_2.id
+                                Filter: (sum((l_2.debit - l_2.credit)) <> '0'::numeric)
+                                Batches: 1  Memory Usage: 1137kB
+                                Buffers: shared hit=536
+                                ->  Nested Loop Anti Join (actual time=6.579..9.654 rows=2000 loops=1)
+                                      Join Filter: ((e_2.id = o.debit_entry_id) OR (e_2.id = o.credit_entry_id))
+                                      Buffers: shared hit=536
+                                      ->  Hash Join (actual time=6.570..9.252 rows=2000 loops=1)
+                                            Hash Cond: (l_2.entry_id = e_2.id)
+                                            Buffers: shared hit=536
+                                            ->  Seq Scan on journal_line l_2 (actual time=0.009..2.038 rows=4000 loops=1)
+                                                  Filter: ((account_id = '01a2a211-1f61-7b4b-9723-9d951ffd1420'::uuid) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                                  Rows Removed by Filter: 4000
+                                                  Buffers: shared hit=146
+                                            ->  Hash (actual time=6.553..6.557 rows=2000 loops=1)
+                                                  Buckets: 2048  Batches: 1  Memory Usage: 179kB
+                                                  Buffers: shared hit=390
+                                                  ->  Hash Anti Join (actual time=3.834..6.189 rows=2000 loops=1)
+                                                        Hash Cond: (e_2.id = m_1.journal_entry_id)
+                                                        Buffers: shared hit=390
+                                                        ->  Seq Scan on journal_entry e_2 (actual time=0.056..1.895 rows=4000 loops=1)
+                                                              Filter: ((status <> 'draft'::text) AND (entry_date >= '2026-11-01'::date) AND (entry_date <= '2026-11-28'::date) AND (company_id = '01a2a211-1f5d-7964-b72b-02e9d409813f'::uuid) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                                              Buffers: shared hit=249
+                                                        ->  Hash (actual time=3.771..3.773 rows=2000 loops=1)
+                                                              Buckets: 2048  Batches: 1  Memory Usage: 141kB
+                                                              Buffers: shared hit=141
+                                                              ->  Hash Join (actual time=2.313..3.501 rows=2000 loops=1)
+                                                                    Hash Cond: (m_1.statement_line_id = sl.id)
+                                                                    Buffers: shared hit=141
+                                                                    ->  Seq Scan on bank_match m_1 (actual time=0.006..0.878 rows=2000 loops=1)
+                                                                          Filter: ((status = 'matched'::text) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                                                          Buffers: shared hit=47
+                                                                    ->  Hash (actual time=2.296..2.297 rows=4000 loops=1)
+                                                                          Buckets: 4096  Batches: 1  Memory Usage: 282kB
+                                                                          Buffers: shared hit=94
+                                                                          ->  Seq Scan on bank_statement_line sl (actual time=0.006..1.841 rows=4000 loops=1)
+                                                                                Filter: ((posted_on <= '2026-11-28'::date) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                                                                Buffers: shared hit=94
+                                      ->  Materialize (actual time=0.000..0.000 rows=0 loops=2000)
+                                            ->  Nested Loop (actual time=0.004..0.006 rows=0 loops=1)
+                                                  ->  Nested Loop (actual time=0.003..0.004 rows=0 loops=1)
+                                                        ->  Seq Scan on bank_book_offset o (actual time=0.003..0.003 rows=0 loops=1)
+                                                              Filter: ((bank_account_id = '01a2a211-1fc0-76b4-9df1-5c346329565e'::uuid) AND (status = 'matched'::text) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                                        ->  Index Scan using journal_entry_pkey on journal_entry d (never executed)
+                                                              Index Cond: (id = o.debit_entry_id)
+                                                              Filter: ((entry_date <= '2026-11-28'::date) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                                  ->  Index Scan using journal_entry_pkey on journal_entry c (never executed)
+                                                        Index Cond: (id = o.credit_entry_id)
+                                                        Filter: ((entry_date <= '2026-11-28'::date) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+  ->  Subquery Scan on "*SELECT* 4" (actual time=0.020..0.023 rows=0 loops=1)
+        ->  WindowAgg (actual time=0.020..0.022 rows=0 loops=1)
+              ->  Sort (actual time=0.018..0.020 rows=0 loops=1)
+                    Sort Key: x.failed_on, x.stripe_payout_id
+                    Sort Method: quicksort  Memory: 25kB
+                    ->  Nested Loop Left Join (actual time=0.006..0.008 rows=0 loops=1)
+                          Join Filter: (o_1.source_id = x.id)
+                          ->  Nested Loop (actual time=0.006..0.007 rows=0 loops=1)
+                                ->  Nested Loop (actual time=0.005..0.006 rows=0 loops=1)
+                                      ->  Nested Loop (actual time=0.004..0.005 rows=0 loops=1)
+                                            Join Filter: (x.stripe_payout_id = p.stripe_payout_id)
+                                            ->  Seq Scan on stripe_payout_failure x (actual time=0.004..0.004 rows=0 loops=1)
+                                                  Filter: ((company_id = '01a2a211-1f5d-7964-b72b-02e9d409813f'::uuid) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                            ->  Seq Scan on stripe_payout p (never executed)
+                                                  Filter: (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)
+                                      ->  Index Scan using journal_entry_pkey on journal_entry d_1 (never executed)
+                                            Index Cond: (id = p.entry_id)
+                                            Filter: ((entry_date <= '2026-11-28'::date) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                ->  Index Scan using journal_entry_pkey on journal_entry c_1 (never executed)
+                                      Index Cond: (id = x.entry_id)
+                                      Filter: ((entry_date <= '2026-11-28'::date) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                          ->  Seq Scan on bank_book_offset o_1 (never executed)
+                                Filter: ((source_kind = 'stripe_payout_failure'::text) AND (bank_account_id = '01a2a211-1fc0-76b4-9df1-5c346329565e'::uuid) AND (status = 'matched'::text) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+Planning:
+  Buffers: shared hit=67
+Planning Time: 8.130 ms
+Execution Time: 29.015 ms

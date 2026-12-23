@@ -3,9 +3,7 @@
  * on deployments without Stripe, and its planning errors. Real PostgreSQL; pg-boss through the
  * outbox harness (TestClock, no sleeps); assertions on the stored pg-boss job and captured log.
  *
- * SS-PLAT-461: without LF_STRIPE_SECRET_KEY the worker consumes `stripe.refunds.sweep` jobs as a
- *   logged no-op (`stripe.refund_sweep_not_configured`, one line per batch): the job completes and
- *   nothing is read, reported or sent.
+ * SS-PLAT-461: amended by T-0480 (DL-1689); its test is in stripe-refund-sweep-mixed.db.test.ts.
  * SS-PLAT-462: a database error while planning the sweep (the candidate queries) fails the job
  *   with class and code only: pgboss.job.output (pg-boss tables have no RLS) holds no raw database
  *   text and no `cause`.
@@ -27,7 +25,6 @@ import type { PgBoss } from 'pg-boss';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   installStripeRefundSweepSchedule,
-  startStripeRefundSweepNoopWorker,
   startStripeRefundSweepWorker,
   STRIPE_REFUND_SWEEP_QUEUE,
 } from './stripe-refund-sweep.ts';
@@ -69,16 +66,6 @@ class MissingCompanyTable implements KyselyPlugin {
   }
 }
 
-const tenantEvents = async () =>
-  Number(
-    (
-      await f.admin.query<{ n: string }>(
-        `SELECT count(*)::text AS n FROM app.outbox_event WHERE tenant_id = $1`,
-        [f.tenantId],
-      )
-    ).rows[0]?.n,
-  );
-
 beforeAll(async () => {
   f = await createLedgerFixture('01900000-0000-7000-8000-000000045901');
   h = await createOutboxHarness(f.tdb);
@@ -94,35 +81,10 @@ afterAll(async () => {
   await (f as LedgerFixture | undefined)?.close();
 });
 
-describe('SS-PLAT-461 an unconfigured worker consumes the refund sweep jobs as a logged no-op [T-0459]', () => {
-  it('SS-PLAT-461 the tenant job completes, one line per batch is logged, nothing is reported', async () => {
-    const before = await tenantEvents();
-    const jobId = (await h.owner.send(STRIPE_REFUND_SWEEP_QUEUE, { tenantId: f.tenantId })) ?? '';
-    expect(jobId).not.toBe('');
-    const w = await runtime();
-    const lines: Record<string, unknown>[] = [];
-    let seen: () => void = () => {};
-    const logged = new Promise<void>((r) => {
-      seen = r;
-    });
-    await startStripeRefundSweepNoopWorker({
-      boss: w,
-      log: (l) => {
-        lines.push(l);
-        seen();
-      },
-    });
-    await logged;
-    // A graceful stop waits for the running batch, so its completion is recorded when it returns.
-    await stop(w);
-    expect(lines).toEqual([
-      { level: 'warn', event: 'stripe.refund_sweep_not_configured', jobs: 1 },
-    ]);
-    const job = await h.owner.getJobById(STRIPE_REFUND_SWEEP_QUEUE, jobId);
-    expect(job?.state).toBe('completed');
-    expect(await tenantEvents()).toBe(before);
-  });
-});
+// SS-PLAT-461 was amended by T-0480 (DL-1689): a keyless worker no longer consumes the sweep jobs
+// as a no-op (beside a keyed worker it completed sweeps unswept, review L1). The scenario's test is
+// now in stripe-refund-sweep-mixed.db.test.ts: the single keyless worker takes nothing and the job
+// is removed unfailed by retention.
 
 describe('SS-PLAT-462 a planning error stores no raw database text in pgboss.job.output [T-0459]', () => {
   it('SS-PLAT-462 the job fails with class and code; no raw text, no UUID fragment, no cause', async () => {

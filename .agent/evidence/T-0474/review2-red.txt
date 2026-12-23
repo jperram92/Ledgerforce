@@ -1,0 +1,128 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae86f4972bb94dc45
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:45595
+ ❯ |db| packages/modules/bank/src/reconciliation-snapshot-check.db.test.ts (4 tests | 2 failed) 1473ms
+     × SS-PLAT-499 a statement voided while its report is read is refused STATEMENT_VOIDED, as serially 32ms
+     × SS-PLAT-499 a start date that moves after each of three reads ends the completion CONCURRENT_CHANGE; nothing stored, lock released 28ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/reconciliation-snapshot-check.db.test.ts > SS-PLAT-499: the report accepts a snapshot only when its statement is as that snapshot sees it [T-0474 re-review 2] > SS-PLAT-499 a statement voided while its report is read is refused STATEMENT_VOIDED, as serially
+AssertionError: promise resolved "{ …(20) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "adjustedStatementBalance": Money {},
++   "asOf": "2026-11-06",
++   "balanced": false,
++   "bankAccountId": "01a2a37e-687a-73af-b006-627e64c7b26d",
++   "bookBalance": Money {},
++   "companyId": "01a2a37e-67e4-7454-9617-86320881d129",
++   "currency": "AUD",
++   "difference": Money {},
++   "failedPayoutPairs": [],
++   "glAccountId": "01a2a37e-67ea-7ec3-8976-3608f175f204",
++   "reconciledPairs": [],
++   "reconciliationId": null,
++   "startDate": "2026-11-01",
++   "statementClosingBalance": Money {},
++   "statementId": "01a2a37e-6922-7e4c-b683-b711292bf1a5",
++   "unreconciledBookItems": [
++     {
++       "amount": Money {},
++       "entryDate": "2026-11-01",
++       "entryId": "01a2a37e-68a2-7f9e-a2d5-e7026076e98f",
++       "entryNo": "J8-000001",
++       "memo": "Stripe payout po_1T0474ChckP0001",
++       "sourceType": "payments_stripe_payout",
++     },
++   ],
++   "unreconciledBookTotal": Money {},
++   "unreconciledCount": 6,
++   "unreconciledLines": [
++     {
++       "amount": Money {},
++       "description": "EARLY 1",
++       "id": "01a2a37e-690e-7c0f-8b20-2bf9205badea",
++       "postedOn": "2026-11-01",
++       "reference": null,
++       "statementId": "01a2a37e-690c-7228-82dd-e23ef32decca",
++       "status": "unmatched",
++     },
++     {
++       "amount": Money {},
++       "description": "EARLY 2",
++       "id": "01a2a37e-6914-7cd1-b94d-a85c9ef10e1b",
++       "postedOn": "2026-11-02",
++       "reference": null,
++       "statementId": "01a2a37e-6913-73fc-9169-3b3772c86924",
++       "status": "unmatched",
++     },
++     {
++       "amount": Money {},
++       "description": "EARLY 3",
++       "id": "01a2a37e-6917-7842-b10d-aac4e62797c4",
++       "postedOn": "2026-11-03",
++       "reference": null,
++       "statementId": "01a2a37e-6916-746e-a81c-86a486f954a0",
++       "status": "unmatched",
++     },
++     {
++       "amount": Money {},
++       "description": "TIE 3",
++       "id": "01900000-0000-7000-8000-00000474f001",
++       "postedOn": "2026-11-06",
++       "reference": null,
++       "statementId": "01a2a37e-6927-7e30-8000-26ebc61d9cce",
++       "status": "unmatched",
++     },
++     {
++       "amount": Money {},
++       "description": "TIE 2",
++       "id": "01900000-0000-7000-8000-00000474f002",
++       "postedOn": "2026-11-06",
++       "reference": null,
++       "statementId": "01a2a37e-6926-7c1c-aa37-f758ccf1ade6",
++       "status": "unmatched",
++     },
++   ],
++   "unreconciledLinesTotal": Money {},
+  }
+
+ ❯ packages/modules/bank/src/reconciliation-snapshot-check.db.test.ts:353:26
+    351|       pause.resume();
+    352|     }
+    353|     await expect(reading).rejects.toMatchObject({ code: 'STATEMENT_VOI…
+       |                          ^
+    354|     await expect(
+    355|       f.inTenant((trx) => reconciliationReport(trx, { statementId: t1,…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/modules/bank/src/reconciliation-snapshot-check.db.test.ts > SS-PLAT-499: the report accepts a snapshot only when its statement is as that snapshot sees it [T-0474 re-review 2] > SS-PLAT-499 a start date that moves after each of three reads ends the completion CONCURRENT_CHANGE; nothing stored, lock released
+AssertionError: expected 'the statements of bank account 01a2a3…' not to contain '01a2a37e-687a-73af-b006-627e64c7b26d'
+
+Expected: "01a2a37e-687a-73af-b006-627e64c7b26d"
+Received: "the statements of bank account 01a2a37e-687a-73af-b006-627e64c7b26d kept changing while the report was read; try again"
+
+ ❯ packages/modules/bank/src/reconciliation-snapshot-check.db.test.ts:425:34
+    423|       );
+    424|     expect(refused).toMatchObject({ code: 'CONCURRENT_CHANGE' });
+    425|     expect(refused?.message).not.toContain(bankAccountId);
+       |                                  ^
+    426|     expect(refused?.message).toContain('try again');
+    427|     expect(voids).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed (4)
+   Start at  15:21:36
+   Duration  4.04s (transform 1.19s, setup 0ms, import 1.54s, tests 1.47s, environment 0ms)
+

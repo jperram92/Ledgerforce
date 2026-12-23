@@ -1,0 +1,8 @@
+=== mutation: outstanding items read from a second snapshot (one-line change in build())
+     × SS-PLAT-486 with E’s +300.00 posted between the report’s reads, the completion is still NOT_BALANCED and nothing is stored 94ms
+     × SS-PLAT-486 after the posting, serially, it is still NOT_BALANCED by -300.00 6ms
+     × SS-PLAT-487 with F’s +300.00 posted during the read, balance and items agree; the figures are those of a serial read 65ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  3 failed | 1 passed (4)
+exit=1
+=== the pre-T-0474 build() (separate statements): red-db.txt

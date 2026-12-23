@@ -1,0 +1,80 @@
+
+Running 2 tests using 2 workers
+
+[1/2] [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:560:3 › SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ 390 [T-0457]
+[2/2] [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:560:3 › SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ 1440 [T-0457]
+  1) [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:560:3 › SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ 1440 [T-0457] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Stored claim resting on a later record' })
+    Expected substring: "has never been claimed (GST overpaid, a credit error)"
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Stored claim resting on a later record' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Stored claim resting on a later record' })
+
+
+      565 |     await open(page, URL_NOV, width);
+      566 |     const stale = page.getByRole('region', { name: 'Stored claim resting on a later record' });
+    > 567 |     await expect(stale).toContainText('has never been claimed (GST overpaid, a credit error)');
+          |                         ^
+      568 |     await expect(stale).toContainText('BAS-7');
+      569 |     await expect(
+      570 |       stale.getByRole('link', { name: 'BAS for 1 Aug 2026 to 31 Aug 2026' }),
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-lodged-review.spec.ts:567:25
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-42419-figures-differ-1440-T-0457--chromium/error-context.md
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-42419-figures-differ-1440-T-0457--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-lodged-review-SS-P-42419-figures-differ-1440-T-0457--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-lodged-review-SS-P-42419-figures-differ-1440-T-0457--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  2) [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:560:3 › SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ 390 [T-0457] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Stored claim resting on a later record' })
+    Expected substring: "has never been claimed (GST overpaid, a credit error)"
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Stored claim resting on a later record' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Stored claim resting on a later record' })
+
+
+      565 |     await open(page, URL_NOV, width);
+      566 |     const stale = page.getByRole('region', { name: 'Stored claim resting on a later record' });
+    > 567 |     await expect(stale).toContainText('has never been claimed (GST overpaid, a credit error)');
+          |                         ^
+      568 |     await expect(stale).toContainText('BAS-7');
+      569 |     await expect(
+      570 |       stale.getByRole('link', { name: 'BAS for 1 Aug 2026 to 31 Aug 2026' }),
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-lodged-review.spec.ts:567:25
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-30f27--figures-differ-390-T-0457--chromium/error-context.md
+
+    Error Context: test-results/web-bas-lodged-review-SS-P-30f27--figures-differ-390-T-0457--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-lodged-review-SS-P-30f27--figures-differ-390-T-0457--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-lodged-review-SS-P-30f27--figures-differ-390-T-0457--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  2 failed
+    [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:560:3 › SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ 1440 [T-0457] 
+    [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:560:3 › SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ 390 [T-0457] 

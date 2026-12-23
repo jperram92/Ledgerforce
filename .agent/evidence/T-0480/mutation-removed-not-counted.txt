@@ -1,0 +1,43 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:39197
+(node:24521) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts (3 tests | 1 failed | 2 skipped) 25898ms
+     × SS-PLAT-494 no line after a night whose jobs ran; one warn line with the count after a night whose jobs waited, and after one whose jobs retention removed 24746ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-494 the nightly fan-out counts the previous night's unclaimed sweep jobs [T-0480] > SS-PLAT-494 no line after a night whose jobs ran; one warn line with the count after a night whose jobs waited, and after one whose jobs retention removed
+AssertionError: expected [] to deeply equal [ { level: 'warn', …(3) } ]
+
+- Expected
++ Received
+
+- [
+-   {
+-     "day": "2026-10-26",
+-     "event": "stripe.refund_sweep_unclaimed",
+-     "jobs": 1,
+-     "level": "warn",
+-   },
+- ]
++ []
+
+ ❯ apps/worker/src/stripe-refund-sweep-mixed.db.test.ts:232:36
+    230|     const nightC: Record<string, unknown>[] = [];
+    231|     await fanOutStripeRefundSweep(h.owner, url, new Date(h.clock.now()…
+    232|     expect(unclaimedLines(nightC)).toEqual([
+       |                                    ^
+    233|       {
+    234|         level: 'warn',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 skipped (3)
+   Start at  14:59:14
+   Duration  27.94s (transform 780ms, setup 0ms, import 1.11s, tests 25.90s, environment 0ms)
+

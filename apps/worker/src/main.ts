@@ -42,11 +42,7 @@ import {
   startStripePayoutSweepNoopWorker,
   startStripePayoutSweepWorker,
 } from './stripe-payout-sweep.ts';
-import {
-  startStripeRefundSweepNoopWorker,
-  startStripeRefundSweepWorker,
-  stripeRefundHandlers,
-} from './stripe-refund-sweep.ts';
+import { startStripeRefundSweepConsumer, stripeRefundHandlers } from './stripe-refund-sweep.ts';
 import { startSyncIssueWorker } from './sync-issue-worker.ts';
 
 let url: string;
@@ -203,16 +199,13 @@ if (kms)
 else console.warn('LF_KMS_PROVIDER not set: bills mailboxes are not polled');
 // The nightly sweep for Stripe refunds no document records, one job per tenant (T-0208): it only
 // looks and reports; it records nothing and creates nothing at Stripe.
-if (stripeClient) {
-  await startStripeRefundSweepWorker({ boss, db, client: stripeClient, outbox: documentOutbox });
-} else {
-  // The scheduler fans the nightly sweep out on every deployment; without the key consume each
-  // tenant's job as a logged no-op so it never piles up (T-0459, review I2).
-  await startStripeRefundSweepNoopWorker({
-    boss,
-    log: (line) => console.log(JSON.stringify(line)),
-  });
-}
+await startStripeRefundSweepConsumer({
+  boss,
+  db,
+  client: stripeClient,
+  outbox: documentOutbox,
+  log: (line) => console.log(JSON.stringify(line)),
+});
 // The nightly Stripe payout catch-up sweep (T-0402, ADR-0142): lists the payout owner's paid and
 // failed payouts of the last 30 days (GET only) and posts what the webhook missed (GP-027, GP-061)
 // through the webhook's own lock and dedupe. Needs the Stripe key and the payout owner (DL-1486).

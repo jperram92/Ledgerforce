@@ -1,0 +1,25 @@
+# T-0474 review fix timing (2026-12-23). Temporary probe test, not committed: one bank account with N statement lines and N posted entries on its GL account, every other one matched; ANALYZE; local initdb PostgreSQL, 4 CPUs, shared machine (load average 3-6 during the runs). 'before the fix' = reconciliation.ts at 440def66 (one statement, start date from statement()); 'with the fix' = this branch (snapshot also reads as-of and start date; a single read when nothing changes). Alternating, 3 rounds of 12 runs each (first a warm-up).
+
+## N = 4000
+lines 4000, unreconciled lines old/new 2000/2000, items 2000/2000
+same figures: {"book":["120020.0000","120020.0000"],"lines":["60000.0000","60000.0000"],"items":["60000.0000","60000.0000"]}
+same lists (ids, order): true
+before the fix (440def66): median 70.4 ms, min 55.1 ms, max 96.8 ms (12 runs, first is warm-up)
+with the fix (snapshot dates check): median 71.3 ms, min 47.9 ms, max 91.4 ms (12 runs, first is warm-up)
+before the fix (440def66): median 54.7 ms, min 49.6 ms, max 80.9 ms (12 runs, first is warm-up)
+with the fix (snapshot dates check): median 69.5 ms, min 50.6 ms, max 164.4 ms (12 runs, first is warm-up)
+before the fix (440def66): median 60.0 ms, min 47.5 ms, max 107.9 ms (12 runs, first is warm-up)
+with the fix (snapshot dates check): median 71.9 ms, min 57.8 ms, max 121.4 ms (12 runs, first is warm-up)
+
+## N = 40000
+lines 40000, unreconciled lines old/new 20000/20000, items 20000/20000
+same figures: {"book":["8400200.0000","8400200.0000"],"lines":["4200000.0000","4200000.0000"],"items":["4200000.0000","4200000.0000"]}
+same lists (ids, order): true
+before the fix (440def66): median 515.0 ms, min 412.8 ms, max 664.6 ms (12 runs, first is warm-up)
+with the fix (snapshot dates check): median 413.6 ms, min 395.7 ms, max 452.3 ms (12 runs, first is warm-up)
+before the fix (440def66): median 425.3 ms, min 387.7 ms, max 466.1 ms (12 runs, first is warm-up)
+with the fix (snapshot dates check): median 424.9 ms, min 392.4 ms, max 603.6 ms (12 runs, first is warm-up)
+before the fix (440def66): median 433.0 ms, min 397.2 ms, max 580.5 ms (12 runs, first is warm-up)
+with the fix (snapshot dates check): median 438.9 ms, min 395.4 ms, max 468.7 ms (12 runs, first is warm-up)
+
+Summary: at 40,000 lines medians before/with 515.0/413.6, 425.3/424.9, 433.0/438.9 ms; at 4000 lines 70.4/71.3, 54.7/69.5, 60.0/71.9 ms. Same figures and same list order in both. No regression beyond the machine's noise at 40,000; at 4000 the fix's medians are up to about 15 ms higher in two rounds, within the min/max spread of both (47-165 ms). The extra work is one min(posted_on) and one max(posted_on) over the account's lines in the hdr CTE, the reads statement() already does.
