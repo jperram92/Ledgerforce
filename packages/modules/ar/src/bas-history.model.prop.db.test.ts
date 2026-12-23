@@ -6,7 +6,7 @@
  * fast-check generates short histories of one company: decreases, adjustment notes, BAS periods
  * lodged with the ATO or not, recorded in LedgerForce or not (one at a time or in a batch), in any
  * order, preparations, waits, and BAS frequency settings that change during the year. Histories
- * play on their true days (re-review 4 T2): a simulated clock moves forward; each posting, note
+ * play on their true days (re-review 4 T2): a simulated clock moves forward; each decrease record, note
  * and lodgement record is moved to the moment it happened (test database only), and a lodgement
  * is recorded with its true lodgement day, which can be long before the day it is recorded.
  *
@@ -34,6 +34,8 @@
  * - a preparation over days of a BAS that was lodged but never recorded (`hiddenOverlap` steps);
  * - a record that differs from the lodged BAS because something was recorded on the lodgement day
  *   after the BAS was lodged (`sameDay` histories: not asserted from that record on).
+ * A preparation over days of a recorded lodgement must not be lodged: only its S2 warning is
+ * asserted (`overlapRecorded`).
  *
  * The decision logic is SQL inside the preparation, so the property runs against the database.
  * The pure day-coverage rules have their own properties in bas-coverage.test.ts. The runs are
@@ -125,6 +127,8 @@ interface Outcome {
   missedClaims: number;
   /** Steps over days of a lodgement never recorded (A7 case 1). */
   hiddenOverlap: number;
+  /** Preparations over days of a recorded lodgement: only the S2 warning is asserted. */
+  overlapRecorded: number;
   /** A record differed from the lodged BAS for a same-day reason (A7 case 3, A8). */
   sameDay: boolean;
   /** Records that differed from the lodged BAS where the records show it (A8): asserted. */
@@ -191,6 +195,7 @@ async function runHistory(settings: Settings, steps: readonly Step[], inOrder: b
     doubleClaims: 0,
     missedClaims: 0,
     hiddenOverlap: 0,
+    overlapRecorded: 0,
     sameDay: false,
     visibleDiffs: 0,
     acknowledged: 0,
@@ -263,8 +268,10 @@ async function runHistory(settings: Settings, steps: readonly Step[], inOrder: b
   try {
     for (const s of steps) {
       if (s.k === 'wait') {
+        // Simulated moments stay before today: a record is made at the real time and then moved,
+        // so a moment later than the real time would be in its future.
         const d = addDays(day, s.days);
-        if (d <= today) tick(d);
+        if (d < today) tick(d);
       } else if (s.k === 'decrease') {
         if (decs.length >= 2) continue;
         const date = `${(MONTHS[s.m] ?? JUL)[0].slice(0, 7)}-20`;
@@ -295,7 +302,7 @@ async function runHistory(settings: Settings, steps: readonly Step[], inOrder: b
         const lodged = [...truth.entries()];
         if (s.k === 'lodge' && lodged.some(([i]) => overlaps(PERIODS[i] ?? p, p))) continue;
         const asAt = later(day, addDays(p[1], 1));
-        if (asAt > today) continue;
+        if (asAt >= today) continue;
         tick(asAt);
         const prep = await prepare(x, p, asAt);
         log.push(`${s.k} ${name(p)} on ${asAt}`);
@@ -307,9 +314,26 @@ async function runHistory(settings: Settings, steps: readonly Step[], inOrder: b
             );
           }
         } else if (!o.sameDay) {
+          const recordedOver = lodged.filter(
+            ([i, t]) => t.recorded && overlaps(PERIODS[i] ?? p, p),
+          );
           if (lodged.some(([i, t]) => !t.recorded && overlaps(PERIODS[i] ?? p, p)))
             o.hiddenOverlap++;
-          else {
+          else if (recordedOver.length > 0) {
+            // A BAS over days of a recorded lodgement must not be lodged at all: the S2 warning
+            // says so, and the claims of its other days are not asserted.
+            o.overlapRecorded++;
+            for (const [i] of recordedOver) {
+              const q = PERIODS[i] ?? p;
+              if (
+                !prep.lodgedBasWarnings.some(
+                  (w) => w.code === 'PERIOD_OVERLAPS_LODGEMENT' && w.from === q[0] && w.to === q[1],
+                )
+              ) {
+                fail(`(S2) ${name(p)} overlaps the recorded ${name(q)} without saying so`);
+              }
+            }
+          } else {
             o.checked++;
             const here = claimsOf(prep, p, decs);
             for (const d of decs) {
@@ -709,6 +733,7 @@ describe('SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement war
       visibleDiffs: 0,
       acknowledged: 0,
       hiddenOverlap: 0,
+      overlapRecorded: 0,
       sameDayHistories: 0,
     };
     await fc.assert(
@@ -721,6 +746,7 @@ describe('SS-PLAT-482 SS-PLAT-484: model-based property of the BAS lodgement war
         totals.visibleDiffs += o.visibleDiffs;
         totals.acknowledged += o.acknowledged;
         totals.hiddenOverlap += o.hiddenOverlap;
+        totals.overlapRecorded += o.overlapRecorded;
         if (o.sameDay) totals.sameDayHistories++;
         expect(o.violations).toEqual([]);
       }),

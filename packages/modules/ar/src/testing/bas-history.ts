@@ -202,14 +202,15 @@ export async function issueAt(x: History, sourceId: string, issueDate: string, w
   ]);
 }
 
-/** A decrease (see `decrease`) whose journal entry was posted at `when`. */
+/**
+ * A decrease (see `decrease`) recorded at `when`: its variation row, which A8 replays by. The
+ * journal entry is left as posted (ledger tables are written only by the posting engine).
+ */
 export async function decreaseAt(x: History, variationDate: string, when: string) {
   const id = await decrease(x, variationDate);
   await moveRecordedAt(x, [
     [
-      `UPDATE app.journal_entry SET created_at = $1::timestamptz, posted_at = $1::timestamptz
-        WHERE company_id = $2::uuid
-          AND id = (SELECT entry_id FROM app.single_supply_variation WHERE id = $3::uuid)`,
+      'UPDATE app.single_supply_variation SET created_at = $1::timestamptz WHERE company_id = $2::uuid AND id = $3::uuid',
       [when, x.f.companyId, id],
     ],
   ]);

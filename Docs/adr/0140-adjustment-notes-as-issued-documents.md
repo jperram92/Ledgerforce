@@ -485,7 +485,8 @@ lodgement day stores what LedgerForce prepared when it was recorded. For each su
 a snapshot stored at lodgement (a preparer's confirmation states what was lodged and is not
 replayed), LedgerForce replays its lodgement day: it prepares the period as not lodged, knowing
 only the lodgement records, snapshots and adjustment notes recorded, and the journal entries
-posted, before the end of the lodgement day (report time zone). Where the stored claims differ
+posted (by the time their source row, which is written with the posting, was recorded),
+before the end of the lodgement day (report time zone). Where the stored claims differ
 from the replay, it warns:
 - a decrease stored as claimed that the replay does not claim (the reviewer's example: July and
   August recorded in one batch on 23 December; August is stored as claiming the July decrease,
@@ -495,7 +496,7 @@ from the replay, it warns:
   took the carry): if the BAS as lodged claimed it, a later claim is a debit error.
 
 The warning names the decrease, the BAS, its lodgement and recording days, and the later records
-it rests on (lodgements recorded or confirmed after the lodgement day; the decrease's posting if
+it rests on (lodgements recorded or confirmed after the lodgement day; the decrease's own record if
 after it). It appears on the BAS's own page; on the next BAS not yet lodged (no BAS with a
 snapshot lodged after that record lies in between, as r3 limits its warning); and on any BAS not
 yet lodged that carries the decrease. Postings and notes:
@@ -519,13 +520,14 @@ the BAS as lodged, correct the difference with the ATO, and expect later BASs to
 stored figures.
 
 **Model test on true days (SS-PLAT-484).** The model test now plays histories on their true days:
-postings, notes and records are moved to the simulated moment (test database only), lodgements
+decrease records, notes and lodgement records are moved to the simulated moment (test database only), lodgements
 are recorded with their true lodgement day, and batches of late records are generated. Assertions
 are strict: the warning must list the decrease and name a BAS that claimed it (A), or its own days
 or the BAS stored as claiming it (B), and must not say "Nothing to correct"; a record that differs
 visibly warns on its own page (R). Only two kinds of history are excluded: a preparation over days
 of a lodgement never recorded (A7 case 1) and a record that differs for a same-day reason (point 2
-above). Removing R17 or making S1 name wrong dates fails it, as do the C1, R1 and S1 removals
+above). A preparation over days of a recorded lodgement must not be lodged at all: only its
+S2 warning is asserted there. Removing R17 or making S1 name wrong dates fails it, as do the C1, R1 and S1 removals
 (`.agent/evidence/T-0457/mutation-check-4.txt`).
 
 | Check | Where | Gate |

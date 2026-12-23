@@ -407,28 +407,29 @@ const numeric = (v: string) => Money.of(v, 'AUD').toNumericString();
 
 /**
  * The decreases of the four sources (ADR-0140 R5) as CTE `decreases`: source type and id, contract,
- * document date, entry, and the positive net and GST of the decrease.
+ * document date, entry, the positive net and GST of the decrease, and `recorded_at`, when the
+ * source row was recorded (with its posting; ADR-0140 A8 replays by it).
  */
 const decreasesCte = (companyId: string) => sql`
       WITH decreases AS (
         SELECT 'single_supply_cancellation'::text AS source_type, x.contract_id AS source_id,
                x.contract_id, x.cancel_date AS document_date, x.entry_id,
-               x.decrease_net AS net, x.decrease_tax AS tax
+               x.decrease_net AS net, x.decrease_tax AS tax, x.created_at AS recorded_at
           FROM app.single_supply_cancellation x
          WHERE x.company_id = ${companyId}::uuid AND x.entry_id IS NOT NULL
         UNION ALL
         SELECT 'single_supply_refund', r.contract_id, r.contract_id, r.refund_date, r.entry_id,
-               r.net, r.tax
+               r.net, r.tax, r.created_at
           FROM app.single_supply_refund r
          WHERE r.company_id = ${companyId}::uuid
         UNION ALL
         SELECT 'single_supply_final_invoice', z.contract_id, z.contract_id, z.invoice_date,
-               z.entry_id, -z.price_change_net, -z.price_change_tax
+               z.entry_id, -z.price_change_net, -z.price_change_tax, z.created_at
           FROM app.single_supply_finalisation z
          WHERE z.company_id = ${companyId}::uuid AND z.price_change_net < 0
         UNION ALL
         SELECT 'single_supply_variation', w.id, w.contract_id, w.variation_date, w.entry_id,
-               -w.change_net, -w.change_tax
+               -w.change_net, -w.change_tax, w.created_at
           FROM app.single_supply_variation w
          WHERE w.company_id = ${companyId}::uuid AND w.entry_id IS NOT NULL AND w.change_net < 0)`;
 
@@ -603,7 +604,7 @@ async function decreaseTreatment(
   // lodgements, snapshots and notes recorded and entries posted before then.
   const before = knownOn ? endOfDay(knownOn) : null;
   const recordedAt = pId ? recordedAtOf(pId) : before;
-  const postedBefore = before ? sql`AND e.posted_at < ${before}` : sql``;
+  const postedBefore = before ? sql`AND d.recorded_at < ${before}` : sql``;
   const ownAll = (
     await sql<DecreaseRow & { held: boolean }>`
       ${decreasesCte(companyId)}
@@ -1465,16 +1466,17 @@ async function staleClaimWarnings(
     ).rows;
     const posted = new Map(
       (
-        await sql<{ id: string; on: string }>`
-          SELECT e.id::text,
-                 to_char((e.posted_at AT TIME ZONE app.sod_report_timezone())::date, 'YYYY-MM-DD') AS on
-            FROM app.journal_entry e
-           WHERE e.company_id = ${companyId}::uuid
-             AND e.id IN (${sql.join([...claimedLate, ...leftLate].map((m) => sql`${m.entryId}::uuid`))})
-             AND (e.posted_at AT TIME ZONE app.sod_report_timezone())::date > ${l.lodged_on}::date`.execute(
+        await sql<{ k: string; on: string }>`
+          ${decreasesCte(companyId)}
+          SELECT d.source_type || ':' || d.source_id::text AS k,
+                 to_char((d.recorded_at AT TIME ZONE app.sod_report_timezone())::date, 'YYYY-MM-DD') AS on
+            FROM decreases d
+           WHERE (d.source_type || ':' || d.source_id::text)
+                 IN (${sql.join([...claimedLate, ...leftLate].map((m) => sql`${`${m.sourceType}:${m.sourceId}`}`))})
+             AND (d.recorded_at AT TIME ZONE app.sod_report_timezone())::date > ${l.lodged_on}::date`.execute(
           trx,
         )
-      ).rows.map((r) => [r.id, r.on]),
+      ).rows.map((r) => [r.k, r.on]),
     );
     const causes = (ms: readonly MissingAdjustmentNote[]) => {
       const parts = [
@@ -1483,8 +1485,8 @@ async function staleClaimWarnings(
             `the BAS for ${period(o.p_from, o.p_to)} was ${o.what === 'confirmed' ? 'confirmed' : 'recorded as lodged'} on ${o.on}`,
         ),
         ...ms.flatMap((m) => {
-          const on = posted.get(m.entryId);
-          return on ? [`${m.reference} was posted on ${on}`] : [];
+          const on = posted.get(`${m.sourceType}:${m.sourceId}`);
+          return on ? [`${m.reference} was recorded on ${on}`] : [];
         }),
       ];
       return parts.length > 0 ? parts.join('; ') : `a record was made after ${l.lodged_on}`;
