@@ -2277,3 +2277,15 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-482 — Model-based property of the lodged-BAS warnings
 - Phase: MVP · Layer: **db-integration (property)** · Screenshot evidence: no · Task(s): T-0457 re-review 3
 - **Given** a generated history with the truth kept apart from LedgerForce's records · **When** any period not yet lodged is prepared · **Then** each decrease it claims that a lodged BAS claimed, and each it leaves out that no lodged BAS claimed and that belongs here, has a warning about it; histories that reach what the records cannot show (ADR-0140 A7) are counted, not asserted. **Given** a history recorded on time and in order · **Then** no lodged-BAS warning.
+
+| SS-PLAT-486 | A bank entry posted while `completeReconciliation` reads its report cannot make a statement that does not tie complete: every figure comes from one SQL statement (one snapshot); with the closing balance 300.00 too low and a +300.00 payout posted between the reads, the completion is refused NOT_BALANCED, as serially before and after the posting, and nothing is stored (T-0454 re-review R1, DL-1681) | UC-08 | MVP | db-integration | no | packages/modules/bank/src/reconciliation-snapshot.db.test.ts | T-0474 | green (local; verify.sh and review pending) | [.agent/evidence/T-0474/manifest.json](../../.agent/evidence/T-0474/manifest.json) | pending (T-0474 branch) |
+
+### SS-PLAT-486 — A posting during a completion cannot tear its report
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0474 (DL-1681)
+- **Given** November with A (651.00) matched and a closing balance of 351.00 · **When** the completion is paused after its book-balance read and payout E (+300.00, 08/11) is posted · **Then** `NOT_BALANCED`, no reconciliation row; serially afterwards `NOT_BALANCED` with difference -300.0000. The pre-T-0474 build() and a one-line second read of the items both store a balanced row.
+
+| SS-PLAT-487 | The reconciliation report shown on screen reads its book balance, lines, items and failed payouts from the same snapshot: read during a +300.00 posting, its balance, items and difference equal a serial read before the posting; a later read shows the entry in both; figures and order are unchanged for every existing report test and on a 4000-line account, and the report is no slower (DL-1681, DL-1682) | UC-08 | MVP | db-integration | no | packages/modules/bank/src/reconciliation-snapshot.db.test.ts | T-0474 | green (local; verify.sh and review pending) | [.agent/evidence/T-0474/manifest.json](../../.agent/evidence/T-0474/manifest.json) | pending (T-0474 branch) |
+
+### SS-PLAT-487 — The report on screen is one consistent read
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no (figures and layout unchanged) · Task(s): T-0474 (DL-1681, DL-1682)
+- **Given** the report of November balanced at 651.00 · **When** it is read while payout F (+300.00) is posted between its reads · **Then** book balance, outstanding items and difference equal the read before F; read again · **Then** book balance 1,251.0000 with F listed.

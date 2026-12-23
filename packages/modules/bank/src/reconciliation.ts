@@ -14,6 +14,7 @@
  *       T-0436) are not items once both are dated on or before as-of;
  *   adjusted statement balance = closing − unreconciled lines + outstanding book items; it ties
  *   when it equals the book balance (difference 0).
+ *   Every figure is read by ONE SQL statement, so from one READ COMMITTED snapshot (T-0474, DL-1681).
  * - completeReconciliation: store the report figures once the statement ties (app.bank_reconciliation).
  * - Failed Stripe payouts (T-0447, RQ-0251 Q3): the report lists the failed payouts whose GP-027
  *   and GP-061 entries are both outstanding book items (candidates for reconcileFailedPayoutPair)
@@ -209,6 +210,201 @@ export async function reconciliationReport(
   return build(trx, await statement(trx, input.statementId), input);
 }
 
+interface LineRow {
+  id: string;
+  statement_id: string;
+  posted_on: string;
+  description: string;
+  reference: string | null;
+  status: UnreconciledLine['status'];
+  amount: string;
+}
+
+interface ItemRow {
+  entry_id: string;
+  entry_no: string | null;
+  entry_date: string;
+  source_type: string;
+  memo: string | null;
+  amount: string;
+}
+
+interface PairRow {
+  stripe_payout_id: string;
+  failed_on: string;
+  amount: string;
+  payout_entry: string;
+  payout_no: string | null;
+  payout_date: string;
+  failure_entry: string;
+  failure_no: string | null;
+  failure_date: string;
+  offset_id: string | null;
+  matched_at: string | null;
+}
+
+/**
+ * Every figure of the report from ONE statement, so one READ COMMITTED snapshot (T-0474, T-0454
+ * security re-review R1, DL-1681): the book balance, the unreconciled lines, the outstanding book
+ * items and the failed payouts. Separate statements could see a journal posted (or a match made)
+ * between them, so a completion could store a statement that does not tie as balanced. The four
+ * parts are the queries the report used before, unchanged, as CTEs referenced once each (PostgreSQL
+ * inlines them, so each keeps its own plan); they come back as one UNION ALL of plain rows tagged
+ * by part, sorted in report order, all values as text (money stays exact, no float). Plain rows
+ * keep the report as fast as the four statements were (DL-1682: JSON aggregation was slower). REPEATABLE READ is not an option: the bank guards refuse it (DL-1640).
+ */
+interface SnapshotRow {
+  kind: 'b' | 'l' | 'i' | 'p';
+  n: number;
+  c1: string | null;
+  c2: string | null;
+  c3: string | null;
+  c4: string | null;
+  c5: string | null;
+  c6: string | null;
+  c7: string | null;
+  c8: string | null;
+  c9: string | null;
+  c10: string | null;
+  c11: string | null;
+}
+
+async function snapshot(
+  trx: Trx,
+  st: StatementRow,
+  asOf: string,
+  startDate: string,
+): Promise<{ balance: string; lines: LineRow[]; items: ItemRow[]; pairs: PairRow[] }> {
+  const r = await sql<SnapshotRow>`
+    WITH book AS (
+      SELECT coalesce(sum(l.debit - l.credit), 0)::text AS balance
+        FROM app.journal_line l
+        JOIN app.journal_entry e ON e.tenant_id = l.tenant_id AND e.id = l.entry_id
+       WHERE e.company_id = ${st.company_id} AND l.account_id = ${st.gl_account_id}
+         AND e.status <> 'draft' AND e.entry_date <= ${asOf}::date
+    ), lines AS (
+      SELECT l.id::text, l.statement_id::text, to_char(l.posted_on, 'YYYY-MM-DD') AS posted_on,
+             l.description, l.reference, l.status, l.amount::text,
+             l.posted_on AS ord_date, s.imported_at AS ord_imported, l.line_no AS ord_no
+        FROM app.bank_statement_line l
+        JOIN app.bank_statement s ON s.tenant_id = l.tenant_id AND s.id = l.statement_id
+       WHERE l.bank_account_id = ${st.bank_account_id} AND s.status = 'imported'
+         AND l.posted_on <= ${asOf}::date
+         AND NOT EXISTS (SELECT 1 FROM app.bank_match m
+                           JOIN app.journal_entry e ON e.tenant_id = m.tenant_id AND e.id = m.journal_entry_id
+                          WHERE m.tenant_id = l.tenant_id AND m.statement_line_id = l.id
+                            AND m.status = 'matched' AND e.entry_date <= ${asOf}::date)
+    ), items AS (
+      SELECT e.id::text AS entry_id, e.entry_no, to_char(e.entry_date, 'YYYY-MM-DD') AS entry_date,
+             e.source_type, e.memo, sum(l.debit - l.credit)::text AS amount,
+             e.entry_date AS ord_date, e.id AS ord_id
+        FROM app.journal_entry e
+        JOIN app.journal_line l ON l.tenant_id = e.tenant_id AND l.entry_id = e.id
+       WHERE e.company_id = ${st.company_id} AND l.account_id = ${st.gl_account_id}
+         AND e.status <> 'draft'
+         AND e.entry_date BETWEEN ${startDate}::date AND ${asOf}::date
+         AND NOT EXISTS (SELECT 1 FROM app.bank_match m
+                           JOIN app.bank_statement_line sl ON sl.tenant_id = m.tenant_id AND sl.id = m.statement_line_id
+                          WHERE m.tenant_id = e.tenant_id AND m.journal_entry_id = e.id
+                            AND m.status = 'matched' AND sl.posted_on <= ${asOf}::date)
+         -- T-0436 (RQ-0251 Q3): two entries reconciled against each other (a failed payout's GP-027
+         -- and GP-061 that never reached the bank) are no item once both are dated by as-of.
+         AND NOT EXISTS (SELECT 1 FROM app.bank_book_offset o
+                           JOIN app.journal_entry d ON d.tenant_id = o.tenant_id AND d.id = o.debit_entry_id
+                           JOIN app.journal_entry c ON c.tenant_id = o.tenant_id AND c.id = o.credit_entry_id
+                          WHERE o.tenant_id = e.tenant_id AND o.bank_account_id = ${st.bank_account_id}
+                            AND o.status = 'matched' AND e.id IN (o.debit_entry_id, o.credit_entry_id)
+                            AND d.entry_date <= ${asOf}::date AND c.entry_date <= ${asOf}::date)
+       GROUP BY e.id, e.entry_no, e.entry_date, e.source_type, e.memo
+      HAVING sum(l.debit - l.credit) <> 0
+    ), pairs AS (
+      SELECT x.stripe_payout_id, to_char(x.failed_on, 'YYYY-MM-DD') AS failed_on, x.amount::text,
+             d.id::text AS payout_entry, d.entry_no AS payout_no,
+             to_char(d.entry_date, 'YYYY-MM-DD') AS payout_date,
+             c.id::text AS failure_entry, c.entry_no AS failure_no,
+             to_char(c.entry_date, 'YYYY-MM-DD') AS failure_date,
+             o.id::text AS offset_id,
+             to_char(o.matched_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS matched_at,
+             x.failed_on AS ord_date
+        FROM app.stripe_payout_failure x
+        JOIN app.stripe_payout p ON p.tenant_id = x.tenant_id AND p.stripe_payout_id = x.stripe_payout_id
+        JOIN app.journal_entry d ON d.tenant_id = p.tenant_id AND d.id = p.entry_id
+        JOIN app.journal_entry c ON c.tenant_id = x.tenant_id AND c.id = x.entry_id
+        LEFT JOIN app.bank_book_offset o
+          ON o.tenant_id = x.tenant_id AND o.source_kind = 'stripe_payout_failure' AND o.source_id = x.id
+         AND o.bank_account_id = ${st.bank_account_id} AND o.status = 'matched'
+       WHERE x.company_id = ${st.company_id}
+         AND d.entry_date <= ${asOf}::date AND c.entry_date <= ${asOf}::date
+    )
+    SELECT 'b' AS kind, 0 AS n,
+           balance AS c1, NULL::text AS c2, NULL::text AS c3, NULL::text AS c4, NULL::text AS c5,
+           NULL::text AS c6, NULL::text AS c7, NULL::text AS c8, NULL::text AS c9, NULL::text AS c10,
+           NULL::text AS c11
+      FROM book
+    UNION ALL
+    SELECT 'l', row_number() OVER (ORDER BY ord_date, ord_imported, ord_no)::int,
+           id, statement_id, posted_on, description, reference, status, amount,
+           NULL, NULL, NULL, NULL
+      FROM lines
+    UNION ALL
+    SELECT 'i', row_number() OVER (ORDER BY ord_date, entry_no, ord_id)::int,
+           entry_id, entry_no, entry_date, source_type, memo, amount,
+           NULL, NULL, NULL, NULL, NULL
+      FROM items
+    UNION ALL
+    SELECT 'p', row_number() OVER (ORDER BY ord_date, stripe_payout_id)::int,
+           stripe_payout_id, failed_on, amount, payout_entry, payout_no, payout_date,
+           failure_entry, failure_no, failure_date, offset_id, matched_at
+      FROM pairs`.execute(trx);
+  // One row per item, tagged by part; n is its place in the report's order (row_number of the
+  // part's ORDER BY, so the database's collation decides as before); c1..c11 are the part's
+  // columns as text, in the order of the SELECT lists. No ORDER BY over the union: one sort per
+  // part, as before, and the rows are put in order here by n.
+  const rows = [...r.rows].sort((p, q) => p.n - q.n);
+  let balance: string | null = null;
+  const lines: LineRow[] = [];
+  const items: ItemRow[] = [];
+  const pairs: PairRow[] = [];
+  for (const x of rows) {
+    if (x.kind === 'b') balance = x.c1;
+    else if (x.kind === 'l')
+      lines.push({
+        id: x.c1 ?? '',
+        statement_id: x.c2 ?? '',
+        posted_on: x.c3 ?? '',
+        description: x.c4 ?? '',
+        reference: x.c5,
+        status: x.c6 as UnreconciledLine['status'],
+        amount: x.c7 ?? '',
+      });
+    else if (x.kind === 'i')
+      items.push({
+        entry_id: x.c1 ?? '',
+        entry_no: x.c2,
+        entry_date: x.c3 ?? '',
+        source_type: x.c4 ?? '',
+        memo: x.c5,
+        amount: x.c6 ?? '',
+      });
+    else
+      pairs.push({
+        stripe_payout_id: x.c1 ?? '',
+        failed_on: x.c2 ?? '',
+        amount: x.c3 ?? '',
+        payout_entry: x.c4 ?? '',
+        payout_no: x.c5,
+        payout_date: x.c6 ?? '',
+        failure_entry: x.c7 ?? '',
+        failure_no: x.c8,
+        failure_date: x.c9 ?? '',
+        offset_id: x.c10,
+        matched_at: x.c11,
+      });
+  }
+  if (balance === null) throw new Error('bank reconciliation report returned no book balance');
+  return { balance, lines, items, pairs };
+}
+
 async function build(
   trx: Trx,
   st: StatementRow,
@@ -225,35 +421,9 @@ async function build(
   const cur = st.currency;
   const zero = Money.zero(cur);
 
-  const book = await sql<{ balance: string }>`
-    SELECT coalesce(sum(l.debit - l.credit), 0)::text AS balance
-      FROM app.journal_line l
-      JOIN app.journal_entry e ON e.tenant_id = l.tenant_id AND e.id = l.entry_id
-     WHERE e.company_id = ${st.company_id} AND l.account_id = ${st.gl_account_id}
-       AND e.status <> 'draft' AND e.entry_date <= ${asOf}::date`.execute(trx);
-  const bookBalance = Money.of(book.rows[0]?.balance ?? '0', cur);
-
-  const lr = await sql<{
-    id: string;
-    statement_id: string;
-    posted_on: string;
-    description: string;
-    reference: string | null;
-    status: UnreconciledLine['status'];
-    amount: string;
-  }>`
-    SELECT l.id::text, l.statement_id::text, to_char(l.posted_on, 'YYYY-MM-DD') AS posted_on,
-           l.description, l.reference, l.status, l.amount::text
-      FROM app.bank_statement_line l
-      JOIN app.bank_statement s ON s.tenant_id = l.tenant_id AND s.id = l.statement_id
-     WHERE l.bank_account_id = ${st.bank_account_id} AND s.status = 'imported'
-       AND l.posted_on <= ${asOf}::date
-       AND NOT EXISTS (SELECT 1 FROM app.bank_match m
-                         JOIN app.journal_entry e ON e.tenant_id = m.tenant_id AND e.id = m.journal_entry_id
-                        WHERE m.tenant_id = l.tenant_id AND m.statement_line_id = l.id
-                          AND m.status = 'matched' AND e.entry_date <= ${asOf}::date)
-     ORDER BY l.posted_on, s.imported_at, l.line_no`.execute(trx);
-  const unreconciledLines = lr.rows.map((x): UnreconciledLine => ({
+  const snap = await snapshot(trx, st, asOf, st.start_date);
+  const bookBalance = Money.of(snap.balance, cur);
+  const unreconciledLines = snap.lines.map((x): UnreconciledLine => ({
     id: x.id,
     statementId: x.statement_id,
     postedOn: x.posted_on,
@@ -262,38 +432,7 @@ async function build(
     status: x.status,
     amount: Money.of(x.amount, cur),
   }));
-
-  const br = await sql<{
-    entry_id: string;
-    entry_no: string | null;
-    entry_date: string;
-    source_type: string;
-    memo: string | null;
-    amount: string;
-  }>`
-    SELECT e.id::text AS entry_id, e.entry_no, to_char(e.entry_date, 'YYYY-MM-DD') AS entry_date,
-           e.source_type, e.memo, sum(l.debit - l.credit)::text AS amount
-      FROM app.journal_entry e
-      JOIN app.journal_line l ON l.tenant_id = e.tenant_id AND l.entry_id = e.id
-     WHERE e.company_id = ${st.company_id} AND l.account_id = ${st.gl_account_id}
-       AND e.status <> 'draft'
-       AND e.entry_date BETWEEN ${st.start_date}::date AND ${asOf}::date
-       AND NOT EXISTS (SELECT 1 FROM app.bank_match m
-                         JOIN app.bank_statement_line sl ON sl.tenant_id = m.tenant_id AND sl.id = m.statement_line_id
-                        WHERE m.tenant_id = e.tenant_id AND m.journal_entry_id = e.id
-                          AND m.status = 'matched' AND sl.posted_on <= ${asOf}::date)
-       -- T-0436 (RQ-0251 Q3): two entries reconciled against each other (a failed payout's GP-027
-       -- and GP-061 that never reached the bank) are no item once both are dated by as-of.
-       AND NOT EXISTS (SELECT 1 FROM app.bank_book_offset o
-                         JOIN app.journal_entry d ON d.tenant_id = o.tenant_id AND d.id = o.debit_entry_id
-                         JOIN app.journal_entry c ON c.tenant_id = o.tenant_id AND c.id = o.credit_entry_id
-                        WHERE o.tenant_id = e.tenant_id AND o.bank_account_id = ${st.bank_account_id}
-                          AND o.status = 'matched' AND e.id IN (o.debit_entry_id, o.credit_entry_id)
-                          AND d.entry_date <= ${asOf}::date AND c.entry_date <= ${asOf}::date)
-     GROUP BY e.id, e.entry_no, e.entry_date, e.source_type, e.memo
-    HAVING sum(l.debit - l.credit) <> 0
-     ORDER BY e.entry_date, e.entry_no, e.id`.execute(trx);
-  const unreconciledBookItems = br.rows.map((x): OutstandingBookItem => ({
+  const unreconciledBookItems = snap.items.map((x): OutstandingBookItem => ({
     entryId: x.entry_id,
     entryNo: x.entry_no,
     entryDate: x.entry_date,
@@ -301,11 +440,9 @@ async function build(
     memo: x.memo,
     amount: Money.of(x.amount, cur),
   }));
-
-  const { failedPayoutPairs, reconciledPairs } = await failedPayouts(
-    trx,
-    st,
-    asOf,
+  const { failedPayoutPairs, reconciledPairs } = failedPayouts(
+    snap.pairs,
+    cur,
     unreconciledBookItems,
   );
 
@@ -337,50 +474,16 @@ async function build(
   };
 }
 
-interface PairRow {
-  stripe_payout_id: string;
-  failed_on: string;
-  amount: string;
-  payout_entry: string;
-  payout_no: string | null;
-  payout_date: string;
-  failure_entry: string;
-  failure_no: string | null;
-  failure_date: string;
-  offset_id: string | null;
-  matched_at: string | null;
-}
-
 /**
  * The failed payouts of the report (T-0447): those whose GP-027 and GP-061 are both outstanding
  * items, and the pairs reconciled on this bank account with both entries dated by as-of (the
- * report leaves those out of the items, T-0436). Read-only.
+ * report leaves those out of the items, T-0436). From the same snapshot as the items.
  */
-async function failedPayouts(
-  trx: Trx,
-  st: StatementRow,
-  asOf: string,
+function failedPayouts(
+  rows: PairRow[],
+  cur: string,
   items: OutstandingBookItem[],
-): Promise<{ failedPayoutPairs: FailedPayoutPair[]; reconciledPairs: ReconciledPair[] }> {
-  const { rows } = await sql<PairRow>`
-    SELECT x.stripe_payout_id, to_char(x.failed_on, 'YYYY-MM-DD') AS failed_on, x.amount::text,
-           d.id::text AS payout_entry, d.entry_no AS payout_no,
-           to_char(d.entry_date, 'YYYY-MM-DD') AS payout_date,
-           c.id::text AS failure_entry, c.entry_no AS failure_no,
-           to_char(c.entry_date, 'YYYY-MM-DD') AS failure_date,
-           o.id::text AS offset_id,
-           to_char(o.matched_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS matched_at
-      FROM app.stripe_payout_failure x
-      JOIN app.stripe_payout p ON p.tenant_id = x.tenant_id AND p.stripe_payout_id = x.stripe_payout_id
-      JOIN app.journal_entry d ON d.tenant_id = p.tenant_id AND d.id = p.entry_id
-      JOIN app.journal_entry c ON c.tenant_id = x.tenant_id AND c.id = x.entry_id
-      LEFT JOIN app.bank_book_offset o
-        ON o.tenant_id = x.tenant_id AND o.source_kind = 'stripe_payout_failure' AND o.source_id = x.id
-       AND o.bank_account_id = ${st.bank_account_id} AND o.status = 'matched'
-     WHERE x.company_id = ${st.company_id}
-       AND d.entry_date <= ${asOf}::date AND c.entry_date <= ${asOf}::date
-     ORDER BY x.failed_on, x.stripe_payout_id`.execute(trx);
-  const cur = st.currency;
+): { failedPayoutPairs: FailedPayoutPair[]; reconciledPairs: ReconciledPair[] } {
   const outstanding = new Map(items.map((i) => [i.entryId, i]));
   const pairOf = (r: PairRow): FailedPayoutPair => {
     const amount = Money.of(r.amount, cur);
@@ -446,10 +549,12 @@ export async function completeReconciliation(
 ): Promise<{ reconciliationId: string; report: ReconciliationReport }> {
   // Lock order: the bank account, then the statement (no deadlock with undoFailedPayoutPair or
   // runMatching, which lock the bank account first). FOR UPDATE here only (T-0454 review F1,
-  // DL-1642): it also excludes the FOR KEY SHARE of a bank_match insert's foreign-key check, so no
-  // match commits between the report's statements and a statement that does not tie can never
-  // read as balanced. The completion waits for no line, entry or payout lock, so a match holding
-  // those and waiting here forms no cycle.
+  // DL-1642): it also excludes the FOR KEY SHARE of a bank_match insert's foreign-key check, so a
+  // match waits for the completion. Together with the report read from one statement (one
+  // snapshot, T-0474, DL-1681), neither a match nor a journal posted meanwhile can make a statement
+  // that does not tie read as balanced: the figures checked and stored all come from that one
+  // snapshot. The completion waits for no line, entry or payout lock, so a match holding those and
+  // waiting here forms no cycle.
   const of = await statement(trx, input.statementId);
   await lockBankAccount(trx, of.bank_account_id, 'update');
   const st = await statement(trx, input.statementId, true);
