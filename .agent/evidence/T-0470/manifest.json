@@ -838,6 +838,168 @@
       "provider": "claude",
       "timestamp": "2026-12-23T15:29:27.167Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-498",
+      "file": ".agent/evidence/T-0470/20261223-155728-SS-PLAT-498-invoice-pdf-outdated-390.png",
+      "test": "web/invoice-pdf-outdated.spec.ts › SS-PLAT-498: an outdated PDF shows the reason and a retry on the invoice page @ 390 [T-0470]",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:28.056Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-498",
+      "file": ".agent/evidence/T-0470/20261223-155728-SS-PLAT-498-invoice-pdf-outdated-1440.png",
+      "test": "web/invoice-pdf-outdated.spec.ts › SS-PLAT-498: an outdated PDF shows the reason and a retry on the invoice page @ 1440 [T-0470]",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:28.055Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-498",
+      "file": ".agent/evidence/T-0470/20261223-155729-SS-PLAT-498-invoice-pdf-stalled-390.png",
+      "test": "web/invoice-pdf-outdated.spec.ts › SS-PLAT-498: a stalled PDF says what to do on the invoice page @ 390 [T-0470]",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:29.969Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-498",
+      "file": ".agent/evidence/T-0470/20261223-155730-SS-PLAT-498-invoice-pdf-stalled-1440.png",
+      "test": "web/invoice-pdf-outdated.spec.ts › SS-PLAT-498: a stalled PDF says what to do on the invoice page @ 1440 [T-0470]",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:30.017Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-498",
+      "file": ".agent/evidence/T-0470/20261223-155732-SS-PLAT-498-invoice-pdf-needs_review-1440.png",
+      "test": "web/invoice-pdf-outdated.spec.ts › SS-PLAT-498: a needs_review PDF says what to do on the invoice page @ 1440 [T-0470]",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:32.046Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-498",
+      "file": ".agent/evidence/T-0470/20261223-155732-SS-PLAT-498-invoice-pdf-needs_review-390.png",
+      "test": "web/invoice-pdf-outdated.spec.ts › SS-PLAT-498: a needs_review PDF says what to do on the invoice page @ 390 [T-0470]",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:32.120Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-498",
+      "file": ".agent/evidence/T-0470/20261223-155732-SS-PLAT-498-salesforce-pdf-preparing-1440.png",
+      "test": "web/invoice-pdf-outdated.spec.ts › SS-PLAT-498: the Salesforce link shows a readable preparing page @ 1440 [T-0470]",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:32.735Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-498",
+      "file": ".agent/evidence/T-0470/20261223-155732-SS-PLAT-498-salesforce-pdf-preparing-390.png",
+      "test": "web/invoice-pdf-outdated.spec.ts › SS-PLAT-498: the Salesforce link shows a readable preparing page @ 390 [T-0470]",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:32.859Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-498",
+      "file": ".agent/evidence/T-0470/20261223-155733-SS-PLAT-498-salesforce-pdf-stalled-1440.png",
+      "test": "web/invoice-pdf-outdated.spec.ts › SS-PLAT-498: the Salesforce link shows a readable stalled page @ 1440 [T-0470]",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:33.356Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-498",
+      "file": ".agent/evidence/T-0470/20261223-155733-SS-PLAT-498-salesforce-pdf-stalled-390.png",
+      "test": "web/invoice-pdf-outdated.spec.ts › SS-PLAT-498: the Salesforce link shows a readable stalled page @ 390 [T-0470]",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:33.475Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-498",
+      "file": ".agent/evidence/T-0470/20261223-155733-SS-PLAT-498-salesforce-pdf-needs_review-1440.png",
+      "test": "web/invoice-pdf-outdated.spec.ts › SS-PLAT-498: the Salesforce link shows a readable needs_review page @ 1440 [T-0470]",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:33.970Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-498",
+      "file": ".agent/evidence/T-0470/20261223-155734-SS-PLAT-498-salesforce-pdf-needs_review-390.png",
+      "test": "web/invoice-pdf-outdated.spec.ts › SS-PLAT-498: the Salesforce link shows a readable needs_review page @ 390 [T-0470]",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:34.093Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-489",
+      "file": ".agent/evidence/T-0470/20261223-155748-tests-db.json",
+      "test": "6 test(s): apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-489 the invoice email holds a stored PDF whose remittance account was replaced [T-0470] › SS-PLAT-489 reviewer L-3: store with A, approve A → B, deliver the stored event — no email, a reissue is requested; the reissue sends one email printing B | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-489 the invoice email holds a stored PDF whose remittance account was replaced [T-0470] › SS-PLAT-489 with the account unchanged the stored PDF is sent as today and nothing is requested | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-489 the invoice email holds a stored PDF whose remittance account was replaced [T-0470] › SS-PLAT-489 a PDF that prints no account (\"none\") is sent even after an account is designated | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-489 the invoice email holds a stored PDF whose remittance account was replaced [T-0470] › SS-PLAT-489 a legacy rendition (printed account unknown) is never sent as \"none printed\": permanent REISSUE_NEEDS_REVIEW, no request | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-489 the invoice email holds a stored PDF whose remittance account was replaced [T-0470] › SS-PLAT-489 without an outbox to request a reissue the email fails retryably and sends nothing | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-489 the invoice email holds a stored PDF whose remittance account was replaced [T-0470] › SS-PLAT-489 a change of the designation cannot commit while the email is being sent",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:48.957Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-497",
+      "file": ".agent/evidence/T-0470/20261223-155748-tests-db.json",
+      "test": "5 test(s): apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-497 the email locks the designation before it reads the body; archive and wiring [T-0470] › SS-PLAT-497 a designation change cannot commit while the email reads the body it prints | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-497 the email locks the designation before it reads the body; archive and wiring [T-0470] › SS-PLAT-497 archiving the designated account waits for the email (ar_settings lock alone) and neither side deadlocks | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-497 the email locks the designation before it reads the body; archive and wiring [T-0470] › SS-PLAT-497 an archive that holds the account row when the email starts ends without a deadlock (review L-2) | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-497 the email locks the designation before it reads the body; archive and wiring [T-0470] › SS-PLAT-497 a designation pointing to an account that is no longer active is not in force | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-497 the email locks the designation before it reads the body; archive and wiring [T-0470] › SS-PLAT-497 the worker wires its outbox into the invoice email (an outdated PDF requests a reissue)",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:48.957Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-500",
+      "file": ".agent/evidence/T-0470/20261223-155748-tests-db.json",
+      "test": "1 test(s): apps/worker/src/invoice-email-snapshot.db.test.ts › SS-PLAT-500 the invoice email is built from the snapshot of the PDF it attaches [T-0470] › SS-PLAT-500 after seller name, ABN and customer name change, subject, text and body show the originals with the new account",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:48.957Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-501",
+      "file": ".agent/evidence/T-0470/20261223-155748-tests-db.json",
+      "test": "1 test(s): apps/worker/src/invoice-email-snapshot.db.test.ts › SS-PLAT-501 the email of a served PDF without a snapshot names no seller, ABN or customer [T-0470] › SS-PLAT-501 a legacy PDF of a company that never had a remittance account: number, amount and due date only",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:48.957Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-496",
+      "file": ".agent/evidence/T-0470/20261223-155748-tests-db.json",
+      "test": "5 test(s): apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-496 a reissue requested by opening the PDF never emails the customer [T-0470] › SS-PLAT-496 an invoice never emailed: the reissue is stored and no email is sent | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-496 a reissue requested by opening the PDF never emails the customer [T-0470] › SS-PLAT-496 an invoice already emailed: the reissue is stored and nothing more is sent | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-496 a reissue requested by opening the PDF never emails the customer [T-0470] › SS-PLAT-496 an invoice already paid: the reissue is stored and no email is sent | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-496 a reissue requested by opening the PDF never emails the customer [T-0470] › SS-PLAT-496 the held email still sends once after its own reissue; an old stored event without a purpose still sends | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-496 a reissue requested by opening the PDF never emails the customer [T-0470] › SS-PLAT-496 a reissue-only request that finds the PDF in force stores and publishes nothing",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:48.957Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-502",
+      "file": ".agent/evidence/T-0470/20261223-155748-tests-db.json",
+      "test": "3 test(s): apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-502 reissue request guards [T-0470] › SS-PLAT-502 a held email is not lost when its own request finds the reissue already stored | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-502 reissue request guards [T-0470] › SS-PLAT-502 two concurrent requests with none pending queue one event (advisory lock) | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-502 reissue request guards [T-0470] › SS-PLAT-502 a request lost for longer than the age limit without a failure no longer blocks; one with a failure still does",
+      "commit": "1184f577a47b-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:57:48.957Z",
+      "result": "passed"
     }
   ]
 }
