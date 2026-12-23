@@ -18,7 +18,7 @@ keep the row and add the date and commit to its Source column.
 | [T-0428](../../.agent/backlog/T-0428.md) | Tax research: read GST Act s 29-20(3), 29-75, 29-80, s 195-1 and the 2022 adjustment-note Determination in full once legislation.gov.au or AustLII is reachable; confirm RQ-0245 and RQ-0246 | DL-1625, T-0457 accounting review 3; marked in the card, DL-1676 |
 | [T-0456](../../.agent/backlog/T-0456.md) | R6 BAS labels under credit_note_bas = ato_adjustment and on the cash basis: prove the moved labels and the GST reconciliation | DL-1625, T-0457 accounting review 3; marked in the card, DL-1676 |
 | [T-0460](../../.agent/backlog/T-0460.md) | BAS preparation lists decreases still waiting for an adjustment note from earlier periods; time-limit research | DL-1625 |
-| [T-0474](../../.agent/backlog/T-0474.md) | Reconciliation report reads balance, lines and items from one snapshot | DL-1662 |
+| [T-0474](../../.agent/backlog/T-0474.md) | Reconciliation report reads balance, lines and items from one snapshot | DL-1662; built and reviewed, merged to the working branch 2026-12-23 (4af1b73a); full verify pending |
 
 ## Checks and actions that are not cards
 
