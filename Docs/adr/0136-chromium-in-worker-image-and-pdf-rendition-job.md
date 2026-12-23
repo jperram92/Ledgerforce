@@ -388,8 +388,11 @@ payment-redirection guidance).
    The PDF job (`loadInvoiceRenditionSource`) treats a `remittance_changed` version as not stored:
    it renders the next version **from that version's snapshot** (item 6) and `insertInvoiceRendition`
    stores it under the same T-0461 checks (brand, bytes, posted invoice, account still in force at
-   store). A concurrent reissue of the same version loses quietly to the first (unique key). An
-   unknown account (stored before 0118) is decided by item 7, never reissued automatically.
+   store). A concurrent reissue of the same version does not "lose quietly" (the first text said so;
+   re-review I-4): when the other render has already committed, the chain trigger refuses this one
+   with 23514 before the unique key is reached; the outbox retries the delivery, and the retry finds
+   the new version in force and stores nothing. Only a truly simultaneous insert is resolved by the
+   unique key without an error. An unknown account (stored before 0118) is decided by item 7, never reissued automatically.
 4. **Email** (DL-1685, corrected by DL-1696). `storedInvoiceEmailHandler` locks the company's
    `ar_settings` row `FOR SHARE` before it loads the invoice body. That one lock keeps the
    designation fixed: a new designation updates the row, and archiving the designated account
@@ -400,12 +403,20 @@ payment-redirection guidance).
    outdated PDF sends nothing: the handler publishes the request with `purpose: 'invoice_email'` and
    ends; the reissue's stored event sends the email, once (dedupe key `invoice:<id>`). Without an
    outbox it fails retryably (`RenditionOutdatedError`). This replaces the store-to-email window that
-   correction 1 described as accepted. **Approval delay:** a maker-checker approval of a new
+   correction 1 described as accepted. **The email itself matches its PDF** (re-review M-3,
+   DL-1700): subject, text and HTML body are built from the attached version's snapshot plus the
+   remittance block in force and the payment link; a served PDF without a snapshot (item 7's
+   provable case) gets a plain body that names no seller, ABN or customer (number, amount due, due
+   date only). Only the recipients (current Billing contacts), the payment link with its amount due,
+   and the account in force (the one the check found the PDF prints) are read live. **Approval delay:** a maker-checker approval of a new
    remittance account, or an archive of the designated one, waits for any invoice email being sent
    in that company. The SMTP transport now has a 10 s connection, 10 s greeting and 30 s socket
    timeout (review L-3; nodemailer's defaults allowed minutes), so a dead or silent mail server holds
-   the approval for about 50 s at worst; a server that keeps answering slowly can take longer, up to
-   the transaction's own limits. Releasing the lock before the send was rejected: the email would
+   the approval for about 50 s at worst — after DNS resolution, and only for a server that stays
+   silent. The 30 s socket timeout counts each silence, not the whole send, so a server that keeps
+   answering slowly can hold the approval longer; no statement or transaction timeout is set in the
+   worker or the database that would cut it off (the first text claimed "the transaction's own
+   limits"; re-review I-2 found none). Releasing the lock before the send was rejected: the email would
    then send a PDF whose account could be replaced between check and send, which is the L-3 defect.
 5. **API download and Salesforce link**: ADR-0143 amendment 3.
 
@@ -415,8 +426,12 @@ payment-redirection guidance).
    pricing, branding with the logo bytes, accepted payment methods). It is NOT NULL on reissues and
    required on `document_rendition` whenever the marker is set; a CHECK refuses a `bankTransfer` key.
    A reissue renders the replaced version's snapshot unchanged plus the bank-transfer block of the
-   account in force now; nothing else is read live, so a later change of the company's legal name or
-   ABN, the customer's name or the branding never alters an issued tax invoice. The template prints no
+   account in force now; no invoice data is read live, so a later change of the company's legal name
+   or ABN, the customer's name or the branding never alters an issued tax invoice. The snapshot holds
+   data, not the template: fixed wording, layout and formatting come from the template code at the
+   time of the reissue, so a later template change alters how a reissue looks but not what it states
+   (re-review I-1; the first text said "nothing else is read live"). lf_app could insert a false
+   snapshot as a valid next version, as it could a false PDF; that gives no new power (re-review I-3). The template prints no
    address, terms, footer or contact details today; anything added later belongs in the snapshot.
 7. **PDFs stored before 0118** (unknown, no snapshot; DL-1694). The records cannot show that the
    printed seller and buyer details are unchanged (company and party have no history), so nothing is
@@ -432,6 +447,11 @@ payment-redirection guidance).
    publishes the stored event only when it stored a new version; the email ignores `reissue_only`
    stored events. So opening a PDF never emails the customer, whether the invoice was never emailed,
    already emailed or already paid.
+
+**Release condition:** card T-0487 (a person resolves legacy PDFs that need review, sends the held
+email, and sees earlier versions) must be done before the first release (Docs/process/
+release-conditions.md, DL-1702): until then a legacy PDF of a company that has had a remittance
+account cannot be handed out or emailed at all.
 
 Residual risks (for the security review): a customer who already received a PDF naming A keeps it
 (notices are T-0485); with no renderer configured a held email waits, as a first render does today.

@@ -233,7 +233,13 @@ after security review 1 (M-2, L-1, L-4; DL-1695, DL-1696); items 5–6 are added
    L-1; the first text called the write "idempotent in effect", which was false: every GET wrote an
    event and each led to a stored event). This is the only write a GET of this route makes; it runs
    under the same guards as the download and writes no audit row (read method). Without an outbox
-   the answer is still 409 (`stalled`).
+   the answer is still 409 (`stalled`). **A lost request** (re-review L-1, DL-1701): a request with
+   no inbox row counts as pending only while it is younger than six hours or has a recorded delivery
+   failure. A request whose job was lost (for example a pg-boss table restored without it) and that
+   never recorded a failure (so there is no Sync issue to retry) stops blocking after six hours, and
+   the next download queues a new reissue-only request. A failed request keeps blocking until its
+   Sync issue is retried, which is the repair. No second email can follow: reissue-only requests
+   never email, and a late run of the lost request finds the PDF in force and stores nothing.
 4. Serving the outdated PDF "with a warning to staff" was rejected (RQ-0256 F3): the PDF travels on
    without the warning.
 5. **A download never causes an email** (review M-2). The reissue-only purpose travels to the stored
