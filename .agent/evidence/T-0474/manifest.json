@@ -19,6 +19,24 @@
       "provider": "claude",
       "timestamp": "2026-12-23T08:45:25.278Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-486",
+      "file": ".agent/evidence/T-0474/20261223-151521-tests-db.json",
+      "test": "3 test(s): packages/modules/bank/src/reconciliation-snapshot.db.test.ts › SS-PLAT-486: a bank entry posted while a completion reads its report cannot make a statement that does not tie complete [T-0474] › SS-PLAT-486 serially, a closing balance 300.00 too low is NOT_BALANCED | packages/modules/bank/src/reconciliation-snapshot.db.test.ts › SS-PLAT-486: a bank entry posted while a completion reads its report cannot make a statement that does not tie complete [T-0474] › SS-PLAT-486 with E’s +300.00 posted between the report’s reads, the completion is still NOT_BALANCED and nothing is stored | packages/modules/bank/src/reconciliation-snapshot.db.test.ts › SS-PLAT-486: a bank entry posted while a completion reads its report cannot make a statement that does not tie complete [T-0474] › SS-PLAT-486 after the posting, serially, it is still NOT_BALANCED by -300.00",
+      "commit": "3a29576aa42a",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:15:21.954Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-487",
+      "file": ".agent/evidence/T-0474/20261223-151521-tests-db.json",
+      "test": "4 test(s): packages/modules/bank/src/reconciliation-snapshot.db.test.ts › SS-PLAT-487: the report on screen reads book balance and items from the same snapshot [T-0474] › SS-PLAT-487 with F’s +300.00 posted during the read, balance and items agree; the figures are those of a serial read | packages/modules/bank/src/reconciliation-start-date.db.test.ts › SS-PLAT-487: the report’s start date comes from the same snapshot as its figures [T-0474 V1] › SS-PLAT-487 the report read while S9 (an earlier line) is imported equals a serial read after the import | packages/modules/bank/src/reconciliation-start-date.db.test.ts › SS-PLAT-487: the report’s start date comes from the same snapshot as its figures [T-0474 V1] › SS-PLAT-487 serially, before the void, a closing balance of 652.00 is NOT_BALANCED by -5.00 | packages/modules/bank/src/reconciliation-start-date.db.test.ts › SS-PLAT-487: the report’s start date comes from the same snapshot as its figures [T-0474 V1] › SS-PLAT-487 S9 voided by lf_app during the completion: still NOT_BALANCED, nothing stored; serially after, -20.00",
+      "commit": "3a29576aa42a",
+      "provider": "claude",
+      "timestamp": "2026-12-23T15:15:21.954Z",
+      "result": "passed"
     }
   ]
 }
