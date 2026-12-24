@@ -1621,9 +1621,9 @@ async function staleClaimWarnings(
           SELECT x.source_type || ':' || x.source_id::text AS k,
                  to_char(o.period_from, 'YYYY-MM-DD') AS p_from,
                  to_char(o.period_to, 'YYYY-MM-DD') AS p_to
-            FROM app.bas_lodgement_snapshot_decrease x
-            JOIN app.bas_lodgement_snapshot os ON os.tenant_id = x.tenant_id AND os.id = x.snapshot_id
-            JOIN app.bas_lodgement o ON o.tenant_id = os.tenant_id AND o.id = os.lodgement_id
+            FROM app.bas_lodgement_record_decrease_effective x
+            JOIN app.bas_lodgement_record_effective os ON os.tenant_id = x.tenant_id AND os.id = x.snapshot_id
+            JOIN app.bas_lodgement_effective o ON o.tenant_id = os.tenant_id AND o.id = os.lodgement_id
            WHERE o.company_id = ${companyId}::uuid AND o.id <> ${l.id}::uuid
              AND x.treatment <> 'excluded'
              AND (x.source_type || ':' || x.source_id::text)
