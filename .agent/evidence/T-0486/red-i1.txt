@@ -1,0 +1,34 @@
+RED as T-0486 wired it (settings read only when the KMS is set), reproduced by putting `if (!kms) return null;` first in inboxDepsFromEnv:
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |unit| apps/worker/src/consumers-config.test.ts (2 tests | 1 failed) 11ms
+     × an invalid private-host or OAuth setting throws without the KMS too 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| apps/worker/src/consumers-config.test.ts > SS-PLAT-519 the bills inbox settings are checked at start on every worker [T-0486 review I1] > an invalid private-host or OAuth setting throws without the KMS too
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ apps/worker/src/consumers-config.test.ts:18:85
+     16| describe('SS-PLAT-519 the bills inbox settings are checked at start on…
+     17|   it('an invalid private-host or OAuth setting throws without the KMS …
+     18|     expect(() => inboxDepsFromEnv({ LF_MAILBOX_ALLOW_PRIVATE_HOSTS: 'y…
+       |                                                                                     ^
+     19|       'LF_MAILBOX_ALLOW_PRIVATE_HOSTS must be true or false',
+     20|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  02:42:14
+   Duration  2.61s (transform 1.42s, setup 0ms, import 2.45s, tests 11ms, environment 0ms)
+

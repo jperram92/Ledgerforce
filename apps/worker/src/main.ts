@@ -10,7 +10,6 @@
  * At start it reports pgboss functions whose search_path pin was lost (pgboss-pins.ts, T-0331).
  */
 import { writeFileSync } from 'node:fs';
-import { allowPrivateMailHostsFromEnv, mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
 import { databaseUrlFromEnv } from '@ledgerforce/db';
 import { reminderEmailHandler, SmtpSender, smtpConfigFromEnv } from '@ledgerforce/email';
 import {
@@ -23,7 +22,7 @@ import { kmsFromEnv } from '@ledgerforce/shared/crypto';
 import { sql } from 'kysely';
 import { PgBoss } from 'pg-boss';
 import { batchApprovedHandler } from './batch-jobs.ts';
-import { startWorkerConsumers } from './consumers.ts';
+import { inboxDepsFromEnv, startWorkerConsumers } from './consumers.ts';
 import { invoiceHandlersFromEnv } from './invoice-pdf-job.ts';
 import { createWorkerDb } from './pool-size.ts';
 import { checkPgBossPins } from './pgboss-pins.ts';
@@ -155,6 +154,8 @@ for (const warning of salesforce.warnings) console.warn(warning);
 // OAuth mailboxes refresh with LF_MAILBOX_OAUTH_*, every connection through the destination
 // guard, ADR-0105, ADR-0111), the Stripe refund sweep (with the key) and payout sweep (with the
 // key and payout owner), and dead letters.
+// Read on every worker, KMS or not, so an invalid mailbox setting stops the start (DL-1732).
+const inboxDeps = inboxDepsFromEnv(process.env, kms ?? null);
 const consumed = await startWorkerConsumers({
   boss,
   db,
@@ -163,13 +164,7 @@ const consumed = await startWorkerConsumers({
   posting: { outbox: ledgerOutbox(boss) },
   renders: Boolean(renderer),
   sender,
-  inbox: kms
-    ? {
-        kms,
-        oauth: mailboxOAuthConfigFromEnv(process.env),
-        allowPrivateHosts: allowPrivateMailHostsFromEnv(process.env),
-      }
-    : null,
+  inbox: inboxDeps,
   stripeClient,
   payoutOwner: stripePayoutOwnerFromEnv(process.env) ?? null,
   log: (line) => console.log(JSON.stringify(line)),

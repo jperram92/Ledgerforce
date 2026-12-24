@@ -22,6 +22,8 @@
  *   their text, and the job error carries no `cause` (security review F2).
  * - Without the Stripe key or the payout owner the worker consumes nothing (T-0486, DL-1719): the
  *   unclaimed nightly job is removed by the queue's 20 h retention, 20 to 44 h after it was sent.
+ * - T-0493 (DL-1732): the owner's nightly check (`stripe.payouts.sweep.check`, 16:00 UTC) logs a
+ *   count when the previous 24 hours' job was never claimed, so a skipped night is visible daily.
  */
 import {
   errorSummary,
@@ -38,6 +40,12 @@ import { JobFailure, safeJobHandler } from './job-errors.ts';
 
 export const STRIPE_PAYOUT_SWEEP_QUEUE = 'stripe.payouts.sweep';
 export const STRIPE_PAYOUT_SWEEP_CRON = '5 16 * * *';
+/**
+ * T-0493 (T-0486 security review L4, DL-1732): the owner's nightly check that the previous night's
+ * payout sweep job was claimed, five minutes before the schedule sends the next one.
+ */
+export const STRIPE_PAYOUT_SWEEP_CHECK_QUEUE = 'stripe.payouts.sweep.check';
+export const STRIPE_PAYOUT_SWEEP_CHECK_CRON = '0 16 * * *';
 /**
  * How long the nightly job waits for a configured worker before pg-boss's maintenance may remove it
  * (T-0486, DL-1719): 20 hours, the refund sweep's figure (DL-1689). pg-boss maintains a queue at
@@ -62,6 +70,66 @@ export async function installStripePayoutSweepSchedule(owner: PgBoss): Promise<v
     });
   }
   await owner.schedule(STRIPE_PAYOUT_SWEEP_QUEUE, STRIPE_PAYOUT_SWEEP_CRON, {}, { tz: 'UTC' });
+  if (!(await owner.getQueue(STRIPE_PAYOUT_SWEEP_CHECK_QUEUE))) {
+    await owner.createQueue(STRIPE_PAYOUT_SWEEP_CHECK_QUEUE, { retryLimit: 1, retryDelay: 600 });
+  }
+  await owner.schedule(
+    STRIPE_PAYOUT_SWEEP_CHECK_QUEUE,
+    STRIPE_PAYOUT_SWEEP_CHECK_CRON,
+    {},
+    { tz: 'UTC' },
+  );
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Owner instance (T-0493, DL-1732): how many of the previous 24 hours' payout sweep jobs no worker
+ * claimed, logged as one warn line `{level, event: 'stripe.payout_sweep_unclaimed', day, jobs}` (a
+ * count and the UTC day only) when not zero. A job still waiting counts; when no job of that window
+ * is left at all, the night counts as one: a claimed job stays for days (completed or failed),
+ * while an unclaimed one may already be removed by retention (20 to 44 h, DL-1692). A first night
+ * after install is counted once too, as for refunds (DL-1693). Reads pg-boss only; returns the count.
+ */
+export async function checkStripePayoutSweepClaimed(
+  owner: PgBoss,
+  now: Date,
+  log: (line: Record<string, unknown>) => void = (line) => console.log(JSON.stringify(line)),
+): Promise<number> {
+  const from = now.getTime() - DAY_MS;
+  const recent = (await owner.findJobs(STRIPE_PAYOUT_SWEEP_QUEUE)).filter((j) => {
+    const at = new Date(j.createdOn).getTime();
+    return at >= from && at <= now.getTime();
+  });
+  const waiting = recent.filter((j) => j.state === 'created').length;
+  const jobs = recent.length === 0 ? 1 : waiting;
+  if (jobs > 0) {
+    log({
+      level: 'warn',
+      event: 'stripe.payout_sweep_unclaimed',
+      day: new Date(from).toISOString().slice(0, 10),
+      jobs,
+    });
+  }
+  return jobs;
+}
+
+/** Owner instance: consume `stripe.payouts.sweep.check` (the check schedule's job). */
+export async function startStripePayoutSweepCheckWorker(
+  owner: PgBoss,
+  opts: {
+    readonly log?: (line: Record<string, unknown>) => void;
+    readonly now?: () => Date;
+  } = {},
+): Promise<string> {
+  const now = opts.now ?? (() => new Date());
+  return owner.work(
+    STRIPE_PAYOUT_SWEEP_CHECK_QUEUE,
+    { batchSize: 1 },
+    safeJobHandler(STRIPE_PAYOUT_SWEEP_CHECK_QUEUE, async () => {
+      await checkStripePayoutSweepClaimed(owner, now(), opts.log);
+    }),
+  );
 }
 
 export interface StripePayoutSweepDeps {

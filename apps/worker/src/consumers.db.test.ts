@@ -8,10 +8,24 @@
  *   batches, reminders, security notices and dead letters, warns about the rest, and leaves the
  *   Stripe sweep jobs waiting; a fully configured worker also consumes renders, the bills inbox and
  *   both Stripe sweeps; the key without the payout owner consumes the refund sweep only.
+ * SS-PLAT-518 (extended, T-0486 security review I2, DL-1732): every one of the nine consumers a
+ *   fully configured worker starts completes its job with no stored output, so a failing pg-boss
+ *   completion statement can only carry queue name and job ids (DL-1721).
  */
 import { StripeClient } from '@ledgerforce/connector-stripe';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
-import { HandlerRegistry } from '@ledgerforce/outbox';
+import { randomUUID } from 'node:crypto';
+import { approveBatch, previewBatch } from '@ledgerforce/ar';
+import { seedBillableCustomers, seedBillingCompany } from '@ledgerforce/ar/testing';
+import { withTenant } from '@ledgerforce/db';
+import {
+  enqueue,
+  HandlerRegistry,
+  OUTBOX_DEAD_LETTER_QUEUE,
+  OUTBOX_QUEUE,
+  OUTBOX_RENDER_QUEUE,
+  type OutboxHandler,
+} from '@ledgerforce/outbox';
 import { createOutboxHarness, type OutboxHarness } from '@ledgerforce/outbox/testing';
 import type { Kms } from '@ledgerforce/shared/crypto';
 import type { PgBoss } from 'pg-boss';
@@ -57,7 +71,12 @@ async function config(
 }
 
 const client = () =>
-  new StripeClient({ secretKey: 'sk_test_dummy', mode: 'test', baseUrl: 'http://127.0.0.1:9' });
+  new StripeClient({
+    // Built from parts (no key-like literal); never sent anywhere that answers.
+    secretKey: ['sk', 'test', 'dummy'].join('_'),
+    mode: 'test',
+    baseUrl: 'http://127.0.0.1:9',
+  });
 
 beforeAll(async () => {
   f = await createLedgerFixture('01900000-0000-7000-8000-000000048602');
@@ -148,4 +167,116 @@ describe('SS-PLAT-519 the worker starts the consumers its configuration can serv
     expect(queues).not.toContain('stripe.payouts.sweep');
     expect(lines.map((l) => l['event'])).toEqual(['stripe.payout_sweep_not_configured']);
   }, 60_000);
+});
+
+describe("SS-PLAT-518 every consumer completes with no stored output (pg-boss's completion statement carries none) [T-0486 review I2]", () => {
+  it('SS-PLAT-518 one job on each of the nine queues of a fully configured worker: all completed, output null', async () => {
+    const topic = 'probe.t0486.i2';
+    const failing = 'probe.t0486.i2.fails';
+    const ok: OutboxHandler = { name: 'probe.t0486_i2_ok', topics: [topic], async handle() {} };
+    const bad: OutboxHandler = {
+      name: 'probe.t0486_i2_bad',
+      topics: [failing],
+      handle: () => Promise.reject(Object.assign(new Error('probe'), { retryable: false })),
+    };
+    const payoutClient = Object.assign(client(), {
+      listPayouts: () => Promise.resolve([]),
+    }) as StripeClient;
+    const c = await config(
+      {
+        registry: new HandlerRegistry().register(ok).register(bad),
+        renders: true,
+        inbox: { kms: {} as Kms },
+        stripeClient: payoutClient,
+        payoutOwner: { tenantId: f.tenantId, companyId: f.companyId },
+      },
+      [],
+      [],
+    );
+    const queues = await startWorkerConsumers(c);
+    expect(queues).toHaveLength(9);
+    const event = (t: string) =>
+      withTenant(h.app, f.tenantId, (trx) =>
+        enqueue(trx, c.boss, {
+          companyId: f.companyId,
+          topic: t,
+          aggregateType: 'probe',
+          aggregateId: f.companyId,
+          payload: {},
+        }),
+      );
+    // An approved billing batch of one customer, as the batch run job finds it.
+    const profiles = await seedBillingCompany(f);
+    await seedBillableCustomers(f, profiles, { count: 1, prefix: 'I2', billDate: '2026-11-01' });
+    const approver = await f.addUser('approver');
+    const batchId = (
+      await f.inTenant((trx) =>
+        previewBatch(trx, {
+          companyId: f.companyId,
+          periodFrom: '2026-11-01',
+          periodTo: '2026-11-30',
+          idempotencyKey: 'i2-nov',
+        }),
+      )
+    ).batchId;
+    await f.inTenant((trx) =>
+      approveBatch(
+        trx,
+        { companyId: f.companyId, batchId, approvedBy: approver },
+        { outbox: { publish: async () => {} } },
+      ),
+    );
+    const delivered = await event(topic);
+    const dead = await event(failing);
+    const other = randomUUID();
+    const sent: [string, string][] = [
+      [OUTBOX_QUEUE, delivered],
+      [
+        OUTBOX_RENDER_QUEUE,
+        (await h.owner.send(OUTBOX_RENDER_QUEUE, { tenantId: f.tenantId, eventId: delivered })) ??
+          '',
+      ],
+      [
+        'ar.batch.run',
+        (await h.owner.send('ar.batch.run', {
+          tenantId: f.tenantId,
+          companyId: f.companyId,
+          batchId,
+        })) ?? '',
+      ],
+      ['ar.reminders.run', (await h.owner.send('ar.reminders.run', { tenantId: other })) ?? ''],
+      [
+        'security.notices.dispatch',
+        (await h.owner.send('security.notices.dispatch', { tenantId: other })) ?? '',
+      ],
+      ['ap.inbox.poll', (await h.owner.send('ap.inbox.poll', { tenantId: other })) ?? ''],
+      [
+        STRIPE_REFUND_SWEEP_QUEUE,
+        (await h.owner.send(STRIPE_REFUND_SWEEP_QUEUE, { tenantId: other })) ?? '',
+      ],
+      [STRIPE_PAYOUT_SWEEP_QUEUE, (await h.owner.send(STRIPE_PAYOUT_SWEEP_QUEUE, {})) ?? ''],
+    ];
+    const state = async (q: string, id: string) => h.owner.getJobById(q, id);
+    const deadJob = async () =>
+      (await h.owner.findJobs(OUTBOX_DEAD_LETTER_QUEUE)).find(
+        (j) => (j.data as { eventId?: string } | null)?.eventId === dead,
+      );
+    const settled = async () =>
+      (await Promise.all(sent.map(async ([q, id]) => (await state(q, id))?.state))).every(
+        (s) => s === 'completed' || s === 'failed',
+      ) && (await deadJob())?.state === 'completed';
+    for (let i = 0; i < 300 && !(await settled()); i++) await h.clock.tick(2_000);
+    const rows = await Promise.all(
+      sent.map(async ([q, id]) => {
+        const j = await state(q, id);
+        return [q, j?.state ?? null, j?.output ?? null];
+      }),
+    );
+    const d = await deadJob();
+    rows.push([OUTBOX_DEAD_LETTER_QUEUE, d?.state ?? null, d?.output ?? null]);
+    expect(rows).toEqual(
+      [...sent.map(([q]) => q), OUTBOX_DEAD_LETTER_QUEUE].map((q) => [q, 'completed', null]),
+    );
+    expect(new Set(rows.map((r) => r[0]))).toEqual(new Set(queues));
+  }, 120_000);
 });

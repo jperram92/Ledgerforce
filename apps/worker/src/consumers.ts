@@ -8,7 +8,11 @@
  * sweep, and one without the key or the payout owner never takes the payout sweep, so a configured
  * worker beside it runs them.
  */
-import type { PollDeps } from '@ledgerforce/ap';
+import {
+  allowPrivateMailHostsFromEnv,
+  mailboxOAuthConfigFromEnv,
+  type PollDeps,
+} from '@ledgerforce/ap';
 import type { DocumentOutbox } from '@ledgerforce/ar';
 import type { StripeClient } from '@ledgerforce/connector-stripe';
 import type { Database } from '@ledgerforce/db';
@@ -21,6 +25,7 @@ import {
   OUTBOX_RENDER_WORK,
   type HandlerRegistry,
 } from '@ledgerforce/outbox';
+import type { Kms } from '@ledgerforce/shared/crypto';
 import type { Kysely } from 'kysely';
 import type { PgBoss } from 'pg-boss';
 import { BATCH_RUN_QUEUE, startBatchWorker } from './batch-jobs.ts';
@@ -37,6 +42,21 @@ import {
   STRIPE_REFUND_SWEEP_QUEUE,
 } from './stripe-refund-sweep.ts';
 import { startSyncIssueWorker } from './sync-issue-worker.ts';
+
+/**
+ * The bills inbox's polling settings (T-0127, ADR-0105, ADR-0111), read on every worker so an
+ * invalid LF_MAILBOX_ALLOW_PRIVATE_HOSTS or LF_MAILBOX_OAUTH_* stops the process before any
+ * consumer starts, with or without the KMS (T-0486 security review I1, DL-1732). Without the KMS
+ * no mailbox is polled (passwords are sealed): null.
+ */
+export function inboxDepsFromEnv(
+  env: Record<string, string | undefined>,
+  kms: Kms | null,
+): PollDeps | null {
+  const oauth = mailboxOAuthConfigFromEnv(env);
+  const allowPrivateHosts = allowPrivateMailHostsFromEnv(env);
+  return kms ? { kms, oauth, allowPrivateHosts } : null;
+}
 
 export interface WorkerConsumerConfig {
   readonly boss: PgBoss;
