@@ -41,6 +41,15 @@
  *   One email per invoice: deliveries of one invoice's email are serialised with a per-invoice
  *   advisory lock (`lf.invoice_email:<id>`) taken before the dedupe check, so parallel deliveries
  *   (a second worker) send one email (security review L-1).
+ *   Payment link (T-0489, DL-1734): only when something is owed and Stripe is allowed by both the
+ *   methods the attached document prints and the company's live accepted methods.
+ * Rule for every customer email (T-0470 M-3, T-0489 DL-1733; applies to future statement and
+ *   credit/adjustment-note emails, card T-0497): what the email says about the seller, buyer and
+ *   amounts comes from the document the customer holds or receives — the attached version's
+ *   snapshot (an adjustment note's own snapshot; a statement's as-at data) — never from live data
+ *   that may have changed since. Without such a snapshot, the email names no seller and asks the
+ *   customer to check by phone on a number they already know. Only the recipients, the amount still
+ *   owed (stated as such) and the remittance account in force are live.
  * - sendRemittanceAdvice: one advice to the supplier's Remittance contact listing the bills paid
  *   (called by the payment-batch confirmation, T-0057).
  * Amounts are formatted from decimal strings (no floating point).
@@ -321,15 +330,29 @@ async function reviewedForReissue(
   return r !== undefined;
 }
 
-/** The payment link when the printed methods allow Stripe (T-0165), else null. */
+/**
+ * The payment link (T-0165), only when something is owed and Stripe is allowed by both the methods
+ * the document prints and the company's live accepted methods (T-0489, DL-1734): a link the PDF
+ * does not offer, or one the company no longer accepts, is not offered. `null` on either side means
+ * none saved, so the billing format decides, as before.
+ */
 async function linkFor(
   trx: Trx,
   deps: InvoiceEmailDeps,
   companyId: string,
   invoiceId: string,
   methods: readonly string[] | null | undefined,
+  amounts: InvoiceAmounts,
 ): Promise<InvoicePaymentLinkView | null> {
+  if (!amountIsOwed(amounts.owed)) return null;
   if (methods && !methods.includes('stripe')) return null;
+  const live = await trx
+    .selectFrom('app.ar_settings')
+    .select('accepted_payment_methods')
+    .where('company_id', '=', companyId)
+    .executeTakeFirst();
+  const accepted = live?.accepted_payment_methods ?? null;
+  if (accepted && !accepted.includes('stripe')) return null;
   return (await deps.paymentLinks?.ensure(trx, companyId, invoiceId)) ?? null;
 }
 
@@ -377,8 +400,15 @@ function invoiceEmail(
         const loaded = await loadInvoiceDocument(trx, companyId, invoiceId, {
           kms: deps.kms ?? null,
         });
-        const link = await linkFor(trx, deps, companyId, invoiceId, loaded.acceptedPaymentMethods);
         const amounts = await invoiceAmountOwed(trx, companyId, invoiceId, { lock: true });
+        const link = await linkFor(
+          trx,
+          deps,
+          companyId,
+          invoiceId,
+          loaded.acceptedPaymentMethods,
+          amounts,
+        );
         body = fullBody(loaded, link, amounts);
         const pdf = await source.pdfOf(trx, {
           companyId,
@@ -422,11 +452,19 @@ function invoiceEmail(
             companyId,
             invoiceId,
             printed.acceptedPaymentMethods,
+            amounts,
           );
           body = fullBody(doc, link, amounts);
         } else {
           const facts = await loadInvoiceDocument(trx, companyId, invoiceId, { kms: null });
-          const link = await linkFor(trx, deps, companyId, invoiceId, facts.acceptedPaymentMethods);
+          const link = await linkFor(
+            trx,
+            deps,
+            companyId,
+            invoiceId,
+            facts.acceptedPaymentMethods,
+            amounts,
+          );
           body = plainBody(facts, link, amounts);
         }
       }

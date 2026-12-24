@@ -1,0 +1,128 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:39683
+(node:15922) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/customer-email-details.db.test.ts (7 tests | 5 failed) 2124ms
+     × SS-PLAT-523 after the company is renamed, the reminder names the seller of the PDF in force 167ms
+     × SS-PLAT-523 without a stored PDF the reminder names no seller and asks the customer to check by phone 131ms
+     × SS-PLAT-523 a PDF stored before snapshots: no seller, the phone check instead 110ms
+     × SS-PLAT-524 Stripe printed but no longer accepted: no link 140ms
+     × SS-PLAT-524 part paid: the balance owing, the total and what was received; paid: "paid in full" and no link 301ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] > SS-PLAT-523 after the company is renamed, the reminder names the seller of the PDF in force
+AssertionError: expected 'Our records show that invoice INV-000…' to contain 'from Harbour Co Pty Ltd'
+
+- Expected
++ Received
+
+- from Harbour Co Pty Ltd
++ Our records show that invoice INV-000001 from Renamed Holdings Pty Ltd was due on 15 Nov 2026 and $1,375.00 is still outstanding.
++ If you have already paid, please disregard this reminder. Otherwise please arrange payment or contact us.
++
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:203:21
+    201|     await rename(x);
+    202|     const m = await remind(x);
+    203|     expect(m?.text).toContain(`from ${printed}`);
+       |                     ^
+    204|     expect(m?.text).not.toContain('Renamed Holdings');
+    205|     expect(m?.text).not.toContain(PHONE_CHECK);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] > SS-PLAT-523 without a stored PDF the reminder names no seller and asks the customer to check by phone
+AssertionError: expected 'Our records show that invoice INV-000…' not to contain 'Harbour Co Pty Ltd'
+
+- Expected
++ Received
+
+- Harbour Co Pty Ltd
++ Our records show that invoice INV-000001 from Harbour Co Pty Ltd was due on 15 Nov 2026 and $1,375.00 is still outstanding.
++ If you have already paid, please disregard this reminder. Otherwise please arrange payment or contact us.
++
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:212:25
+    210|     const live = await sellerOf(x);
+    211|     const m = await remind(x);
+    212|     expect(m?.text).not.toContain(live);
+       |                         ^
+    213|     expect(m?.text).toContain(PHONE_CHECK);
+    214|     expect(m?.text).toContain(x.invoiceNo);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] > SS-PLAT-523 a PDF stored before snapshots: no seller, the phone check instead
+AssertionError: expected 'Our records show that invoice INV-000…' not to contain 'Harbour Co Pty Ltd'
+
+- Expected
++ Received
+
+- Harbour Co Pty Ltd
++ Our records show that invoice INV-000001 from Harbour Co Pty Ltd was due on 15 Nov 2026 and $1,375.00 is still outstanding.
++ If you have already paid, please disregard this reminder. Otherwise please arrange payment or contact us.
++
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:238:25
+    236|     );
+    237|     const m = await remind(x);
+    238|     expect(m?.text).not.toContain(live);
+       |                         ^
+    239|     expect(m?.text).toContain(PHONE_CHECK);
+    240|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] > SS-PLAT-524 Stripe printed but no longer accepted: no link
+AssertionError: expected 'Please find attached tax invoice INV-…' not to contain 'Pay online'
+
+- Expected
++ Received
+
+- Pay online
++ Please find attached tax invoice INV-000001 from Harbour Co Pty Ltd.
++ Amount due: $1,375.00, due 19 Nov 2026.
++ Pay online: https://pay.example/inv/523
++
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:251:25
+    249|     const p = links();
+    250|     const m = await emailWith(x, p);
+    251|     expect(m?.text).not.toContain('Pay online');
+       |                         ^
+    252|     expect(p.asked).toBe(0);
+    253|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] > SS-PLAT-524 part paid: the balance owing, the total and what was received; paid: "paid in full" and no link
+AssertionError: expected 'Please find attached tax invoice INV-…' not to contain 'Pay online'
+
+- Expected
++ Received
+
+- Pay online
++ Please find attached tax invoice INV-000001 from Harbour Co Pty Ltd.
++ This invoice has been paid in full; nothing is due.
++ Pay online: https://pay.example/inv/523
++
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:295:25
+    293|     expect(n?.text).toContain('This invoice has been paid in full; not…
+    294|     expect(n?.text).not.toContain('Amount due');
+    295|     expect(n?.text).not.toContain('Pay online');
+       |                         ^
+    296|     expect(p.asked).toBe(0);
+    297|   }, 90_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 2 passed (7)
+   Start at  03:14:21
+   Duration  4.09s (transform 709ms, setup 0ms, import 1.27s, tests 2.12s, environment 0ms)
+

@@ -1,0 +1,19 @@
+
+> ledgerforce@0.0.0 evidence:tests /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+> node packages/testing/src/evidence/record-tests.ts --project db --require SS-PLAT-523 --require SS-PLAT-524 apps/worker/src/customer-email-details.db.test.ts
+
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:33375
+(node:29418) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ |db| apps/worker/src/customer-email-details.db.test.ts (7 tests) 2069ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  03:21:33
+   Duration  4.00s (transform 702ms, setup 0ms, import 1.24s, tests 2.07s, environment 0ms)
+
+JSON report written to /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/.agent/evidence/T-0489/20261224-032133-tests-db.json
+record-tests: 2 scenario(s) → .agent/evidence/T-0489/20261224-032133-tests-db.json: SS-PLAT-523=passed, SS-PLAT-524=passed

@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0489",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-523",
+      "file": ".agent/evidence/T-0489/20261224-031540-tests-db.json",
+      "test": "3 test(s): apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] › SS-PLAT-523 after the company is renamed, the reminder names the seller of the PDF in force | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] › SS-PLAT-523 without a stored PDF the reminder names no seller and asks the customer to check by phone | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] › SS-PLAT-523 a PDF stored before snapshots: no seller, the phone check instead",
+      "commit": "fbbdc8ec200c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:15:40.929Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-524",
+      "file": ".agent/evidence/T-0489/20261224-031540-tests-db.json",
+      "test": "4 test(s): apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] › SS-PLAT-524 Stripe printed but no longer accepted: no link | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] › SS-PLAT-524 Stripe accepted now but not printed on the PDF: no link | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] › SS-PLAT-524 Stripe on both sides, or nothing saved on either: the link is offered | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] › SS-PLAT-524 part paid: the balance owing, the total and what was received; paid: \"paid in full\" and no link",
+      "commit": "fbbdc8ec200c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:15:40.929Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-523",
+      "file": ".agent/evidence/T-0489/20261224-032133-tests-db.json",
+      "test": "3 test(s): apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] › SS-PLAT-523 after the company is renamed, the reminder names the seller of the PDF in force | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] › SS-PLAT-523 without a stored PDF the reminder names no seller and asks the customer to check by phone | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] › SS-PLAT-523 a PDF stored before snapshots: no seller, the phone check instead",
+      "commit": "fbbdc8ec200c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:21:33.368Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-524",
+      "file": ".agent/evidence/T-0489/20261224-032133-tests-db.json",
+      "test": "4 test(s): apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] › SS-PLAT-524 Stripe printed but no longer accepted: no link | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] › SS-PLAT-524 Stripe accepted now but not printed on the PDF: no link | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] › SS-PLAT-524 Stripe on both sides, or nothing saved on either: the link is offered | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] › SS-PLAT-524 part paid: the balance owing, the total and what was received; paid: \"paid in full\" and no link",
+      "commit": "fbbdc8ec200c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:21:33.368Z",
+      "result": "passed"
+    }
+  ]
+}
