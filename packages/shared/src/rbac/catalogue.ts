@@ -72,6 +72,11 @@ export const PERMISSIONS = P({
   'ar.invoice.approve': 'write',
   'ar.refund.create': 'write',
   'ar.refund.approve': 'write',
+  // T-0487, RQ-0258, DL-1711: the files of earlier invoice PDF versions (they may print a replaced
+  // bank account) and of a legacy PDF that needs review; never a token scope.
+  'ar.invoice.pdf_history.read': 'read',
+  // T-0487, DL-1712: a person's review of a legacy PDF before it is issued again; step-up.
+  'ar.invoice.pdf_review': 'write',
   // Accounts payable
   'ap.read': 'read',
   'ap.bill.enter': 'write',
@@ -193,6 +198,8 @@ export const ROLE_TEMPLATES: Readonly<Record<RoleId, RoleTemplate>> = Object.fre
       'ar.invoice.approve', // DL-0477
       'ar.refund.create',
       'ar.refund.approve',
+      'ar.invoice.pdf_history.read', // T-0487, DL-1711
+      'ar.invoice.pdf_review', // T-0487, DL-1712
       'security_notices.read', // T-0209, ADR-0097
       'security_notices.retry',
       'security_notices.acknowledge', // T-0289, ADR-0129
@@ -259,6 +266,8 @@ export const ROLE_TEMPLATES: Readonly<Record<RoleId, RoleTemplate>> = Object.fre
       'ar.batch.approve',
       'ar.invoice.approve', // DL-0477
       'ar.refund.approve',
+      'ar.invoice.pdf_history.read', // T-0487, DL-1711
+      'ar.invoice.pdf_review', // T-0487, DL-1712: checks and approves invoices
       'ap.read',
       'ap.bill.approve',
       'ap.payment_batch.approve',
@@ -347,6 +356,7 @@ export const STEP_UP_PERMISSIONS: readonly Permission[] = Object.freeze([
   'parties.bank_account.verify',
   'period.reopen',
   'period.lock.override',
+  'ar.invoice.pdf_review', // T-0487, DL-1712: decides what bank account a customer is told to pay
 ]);
 
 /**
@@ -363,6 +373,7 @@ export const TOKEN_FORBIDDEN_SCOPES: readonly Permission[] = Object.freeze([
   'settings.sod.manage',
   'subscription.manage',
   'security_notices.acknowledge', // T-0289, ADR-0129: an attestation by a person
+  'ar.invoice.pdf_history.read', // T-0487, DL-1711: a token never fetches a replaced bank account
 ]);
 
 /** A permission an API token may carry as a scope (ADR-0027). */

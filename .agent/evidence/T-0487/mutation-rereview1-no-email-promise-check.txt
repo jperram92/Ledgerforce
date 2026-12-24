@@ -1,0 +1,56 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:32957
+(node:13968) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-pdf-review.db.test.ts (21 tests | 1 failed | 20 skipped) 1453ms
+     × SS-PLAT-526 the decision carries what the page promised about the email; when that changed it is refused and nothing is recorded [re-review 1 L-6] 302ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-526 before the decision the person sees whether an email goes out, to whom and what is owed [T-0487] > SS-PLAT-526 the decision carries what the page promised about the email; when that changed it is refused and nothing is recorded [re-review 1 L-6]
+AssertionError: promise resolved "{ review: { …(12) }, …(2) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "created": true,
++   "requested": "invoice_email",
++   "review": {
++     "buyerMatches": true,
++     "id": "01a2a75e-f969-73ab-9a27-67c01b2aacc2",
++     "linesMatch": true,
++     "outcome": "reissue",
++     "reason": "Compared the old PDF with today: same seller, buyer, lines and amounts.",
++     "renditionId": "01a2a75e-f927-7506-9f62-4304bc518f48",
++     "reviewedAt": 2026-12-24T09:25:49.033Z,
++     "reviewedBy": "01a2a75e-f929-7ac4-8389-4f60dc9d38be",
++     "reviewerName": "approver e949887c",
++     "sellerMatches": true,
++     "snapshotSha256": "c948f32a0a0a380cbdb1842d6a3a79310480894b960c9d11e0944e30145ecfdf",
++     "syncIssueIds": [
++       "01a2a75e-f949-741d-922b-7caadcd4cd74",
++     ],
++   },
+  }
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:637:6
+    635|     await expect(
+    636|       decide(x, outbox, { ...reissueDecision(reviewer, v.digest), emai…
+    637|     ).rejects.toMatchObject({ reason: 'EMAIL_CHANGED' });
+       |      ^
+    638|     // The Billing To contact is removed after the page promised an em…
+    639|     await base.f.admin.query(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 20 skipped (21)
+   Start at  09:25:43
+   Duration  5.67s (transform 1.70s, setup 0ms, import 3.02s, tests 1.45s, environment 0ms)
+

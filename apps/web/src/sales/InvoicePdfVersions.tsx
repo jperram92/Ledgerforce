@@ -1,0 +1,574 @@
+/**
+ * Earlier PDF versions and the review of a legacy PDF on the invoice page (T-0487, RQ-0258,
+ * DL-1711..DL-1714, ADR-0143 amendment 4).
+ *
+ * - "PDF versions": every stored version with when, why, what bank details it printed (as a
+ *   status) and whether it is in force. An earlier version can be downloaded only by those allowed
+ *   to (ar.invoice.pdf_history.read), and the link and the file name say it is replaced and must not
+ *   be sent.
+ * - "Check this PDF": for a PDF stored before LedgerForce recorded what it prints, a person
+ *   allowed to (ar.invoice.pdf_review) compares the old PDF with today's seller, buyer and lines and
+ *   either issues it again with today's details or records that they do not match. A mismatch
+ *   prints nothing under the old number: the page offers a credit note and a new invoice instead.
+ * Nothing is decided in the browser: the API checks the comparison is still current (digest).
+ *
+ * Re-review 1 (DL-1760, DL-1761): the held email is sent whatever is owed (nothing owed: it says
+ * so); no Billing To contact is said; the decision carries the email promise (refused and reloaded
+ * when it changed); every earlier check is listed with who decided and why.
+ *
+ * Security review 1 (DL-1736..DL-1738): the details load only when the person asks (the view needs
+ * a fresh sign-in, asked here, never by leaving the page on its own); before deciding, the page says
+ * whether the held email goes out, to whom (masked) and what is still owed (nothing owed: no
+ * email); after the person's own mismatch, "They match" stays disabled (another person decides);
+ * while a decision is carried out, no form is offered.
+ */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { Money } from '@ledgerforce/ui';
+import { useId, useState } from 'react';
+import { AdminApiError } from '../admin/client.ts';
+import { Failure, Loading, useFailureRouting } from '../admin/common.tsx';
+import { timeLabel } from '../admin/dates.ts';
+import { useServices } from '../env.tsx';
+import { isStepUp, StepUpPrompt, useMutationFailureRouting } from '../purchases/StepUpPrompt.tsx';
+import type { PdfReview, PdfReviewDecision, PdfVersion } from './client.ts';
+
+/** Why a version exists, in plain words. */
+export function versionReasonText(v: Pick<PdfVersion, 'reason' | 'version'>): string {
+  if (v.reason === 'remittance_changed') return 'Issued again: the bank account changed';
+  if (v.reason === 'remittance_unknown') return 'Issued again after a person checked it';
+  return 'First issued';
+}
+
+/** What bank details a version printed, as a status. */
+export function printedText(p: PdfVersion['printed']): string {
+  switch (p) {
+    case 'none':
+      return 'No bank details';
+    case 'in_force':
+      return 'The bank account in use now';
+    case 'replaced':
+      return 'A bank account no longer in use';
+    case 'not_recorded':
+      return 'Not recorded (stored before this was kept)';
+  }
+}
+
+export function stateText(s: PdfVersion['state']): string {
+  switch (s) {
+    case 'current':
+      return 'In use — the PDF given out now';
+    case 'replaced':
+      return 'Replaced — do not send to the customer';
+    case 'needs_review':
+      return 'Needs checking — not sent';
+    case 'outdated':
+      return 'Being issued again — not sent';
+  }
+}
+
+/** What a reissue decision does about the email, in plain words. */
+function EmailOutcome({ review }: { review: PdfReview }) {
+  const e = review.email;
+  return (
+    <div role="group" aria-label="What happens to the email" className="admin-note">
+      {e.reason === 'held' ? (
+        <p>
+          If you issue it again, LedgerForce sends the held invoice email once to {e.to.join(', ')}
+          {e.cc.length > 0 ? `, with a copy to ${e.cc.join(', ')}` : ''}. The email states the
+          amount still owed; if nothing is owed, it says so and gives no way to pay.
+        </p>
+      ) : e.reason === 'no_recipient' ? (
+        <p>
+          The customer has no Billing To contact, so no email can be sent. Add one on the customer’s
+          page; the held invoice email is then sent when its Sync issue is retried.
+        </p>
+      ) : (
+        <p>No email is sent: this invoice’s email is not waiting for this check.</p>
+      )}
+    </div>
+  );
+}
+
+const reviewRefusalText = (e: unknown): string | null => {
+  if (!(e instanceof AdminApiError)) return null;
+  if (e.status === 409 && e.code === 'review_details_changed')
+    return 'The invoice details changed since this page was loaded. Compare them again below.';
+  if (e.status === 409 && e.code === 'review_email_changed')
+    return 'What happens to the email changed since this page was loaded. Check it again below.';
+  if (
+    (e.status === 409 || e.status === 422 || e.status === 404) &&
+    typeof e.body['message'] === 'string'
+  )
+    return e.body['message'];
+  return null;
+};
+
+function VersionsTable({
+  versions,
+  hrefOf,
+  canDownload,
+}: {
+  versions: PdfVersion[];
+  hrefOf: (v: number) => string;
+  canDownload: boolean;
+}) {
+  return (
+    <table className="admin-table" aria-label="PDF versions">
+      <thead>
+        <tr>
+          <th scope="col">Version</th>
+          <th scope="col">Stored</th>
+          <th scope="col">Why</th>
+          <th scope="col">Bank details printed</th>
+          <th scope="col">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {versions.map((v) => (
+          <tr key={v.version}>
+            <td data-label="Version">{v.version}</td>
+            <td data-label="Stored">{timeLabel(v.stored_at)}</td>
+            <td data-label="Why">{versionReasonText(v)}</td>
+            <td data-label="Bank details printed">{printedText(v.printed)}</td>
+            <td data-label="Status">
+              {stateText(v.state)}
+              {v.state !== 'current' && v.state !== 'outdated' && canDownload ? (
+                <>
+                  {' '}
+                  <a href={hrefOf(v.version)} download>
+                    Download version {v.version}
+                    {v.state === 'replaced'
+                      ? ' (replaced, do not send)'
+                      : ' (not checked, do not send)'}
+                  </a>
+                </>
+              ) : null}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function ReviewForm({
+  review,
+  invoiceId,
+  companyId,
+  oldHref,
+  canCredit,
+}: {
+  review: PdfReview;
+  invoiceId: string;
+  companyId: string;
+  oldHref: string;
+  canCredit: boolean;
+}) {
+  const { sales } = useServices();
+  const queryClient = useQueryClient();
+  const [key, setKey] = useState(() => `pdf-review-${crypto.randomUUID()}`);
+  const [seller, setSeller] = useState(false);
+  const [buyer, setBuyer] = useState(false);
+  const [lines, setLines] = useState(false);
+  const [reason, setReason] = useState('');
+  const reasonId = useId();
+  const hintId = useId();
+  const decide = useMutation({
+    mutationFn: (outcome: PdfReviewDecision['outcome']) =>
+      sales.decidePdfReview(
+        companyId,
+        invoiceId,
+        {
+          outcome,
+          digest: review.digest,
+          reason: reason.trim(),
+          seller_matches: seller,
+          buyer_matches: buyer,
+          lines_match: lines,
+          email_sends: review.email.sends,
+        },
+        key,
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['ar', 'invoice', invoiceId, 'pdf'] });
+    },
+    onError: async (e) => {
+      if (
+        e instanceof AdminApiError &&
+        (e.code === 'review_details_changed' || e.code === 'review_email_changed')
+      ) {
+        setKey(`pdf-review-${crypto.randomUUID()}`);
+        await queryClient.invalidateQueries({ queryKey: ['ar', 'invoice', invoiceId, 'pdf'] });
+      }
+    },
+  });
+  useMutationFailureRouting(decide.error);
+  const d = review.document;
+  const all = seller && buyer && lines && review.reissue_allowed;
+  const reasonOk = reason.trim().length >= 10;
+  const refused = reviewRefusalText(decide.error);
+
+  if (decide.isSuccess) {
+    return decide.data.review.outcome === 'reissue' ? (
+      <p className="admin-state" role="status">
+        Recorded. LedgerForce is preparing the PDF again with today’s details and the bank account
+        in use now
+        {decide.data.requested === 'invoice_email'
+          ? review.email.sends
+            ? ', and will then send the held invoice email to the customer once.'
+            : '. The held invoice email is sent once the customer has a Billing To contact and its Sync issue is retried.'
+          : '. No email is sent: this invoice’s email was not waiting for it.'}
+      </p>
+    ) : (
+      <div role="status">
+        <p className="admin-state">
+          Recorded that the PDF does not match today’s details. Nothing was printed or sent, and the
+          old PDF stays blocked.
+        </p>
+        <p className="admin-note">
+          To correct it, credit this invoice in full and raise a new invoice with today’s details.
+          {canCredit ? ' ' : ' Someone who issues credit notes can do this.'}
+          {canCredit ? (
+            <Link to="/sales/credit-notes" search={{ invoice: invoiceId }}>
+              Issue a credit note
+            </Link>
+          ) : null}
+        </p>
+      </div>
+    );
+  }
+  return (
+    <>
+      <p className="admin-note">
+        This PDF was stored before LedgerForce recorded which bank details a PDF shows, and the
+        company has changed bank accounts since. It is not sent or handed out until someone checks
+        it.{' '}
+        <a href={oldHref} download>
+          Download the stored PDF (not checked, do not send)
+        </a>{' '}
+        and compare it with today’s details below. If they match, LedgerForce issues it again with
+        today’s details and the bank account in use now. If they do not, nothing is printed under
+        this invoice number.
+      </p>
+      <dl className="pdf-facts" aria-label="Today’s details">
+        <dt>Seller</dt>
+        <dd>
+          {d.seller.legal_name}
+          {d.seller.abn ? `, ABN ${d.seller.abn}` : ''}
+        </dd>
+        <dt>Customer</dt>
+        <dd>
+          {d.buyer.name}
+          {d.buyer.abn ? `, ABN ${d.buyer.abn}` : ''}
+        </dd>
+        <dt>Invoice</dt>
+        <dd>
+          {d.invoice_no}, issued {d.issue_date}, due {d.due_date}
+        </dd>
+        <dt>Total</dt>
+        <dd>
+          <Money value={d.gross} /> {d.currency} (GST <Money value={d.tax} />)
+        </dd>
+        <dt>Still owed</dt>
+        <dd>
+          <Money value={review.amounts.owed} /> {d.currency}
+        </dd>
+        <dt>Bank account the new PDF shows</dt>
+        <dd>
+          {review.remittance
+            ? `${review.remittance.account_name}, BSB ${review.remittance.bsb}, account ending ${review.remittance.last3}`
+            : 'No bank details'}
+        </dd>
+      </dl>
+      <table className="admin-table" aria-label="Today’s lines">
+        <thead>
+          <tr>
+            <th scope="col">Description</th>
+            <th scope="col" className="num">
+              Quantity
+            </th>
+            <th scope="col" className="num">
+              Unit price
+            </th>
+            <th scope="col">Tax code</th>
+            <th scope="col" className="num">
+              Net
+            </th>
+            <th scope="col" className="num">
+              GST
+            </th>
+            <th scope="col" className="num">
+              Total
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {d.lines.map((l, i) => (
+            <tr key={i}>
+              <td data-label="Description">{l.description}</td>
+              <td data-label="Quantity" className="num">
+                {l.quantity}
+              </td>
+              <td data-label="Unit price" className="num">
+                <Money value={l.unit_price} />
+              </td>
+              <td data-label="Tax code">{l.tax_code}</td>
+              <td data-label="Net" className="num">
+                <Money value={l.net} />
+              </td>
+              <td data-label="GST" className="num">
+                <Money value={l.tax} />
+              </td>
+              <td data-label="Total" className="num">
+                <Money value={l.gross} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row" colSpan={4}>
+              Totals
+            </th>
+            <td data-label="Net" className="num">
+              <Money value={d.net} />
+            </td>
+            <td data-label="GST" className="num">
+              <Money value={d.tax} />
+            </td>
+            <td data-label="Total" className="num">
+              <Money value={d.gross} />
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+      <EmailOutcome review={review} />
+      {review.mismatch_by_you ? (
+        <p className="admin-note" role="note">
+          You recorded that this PDF does not match today’s details, so another person who can check
+          PDFs must decide to issue it again. To correct the invoice, credit it in full and raise a
+          new invoice.
+          {canCredit ? ' ' : ' Someone who issues credit notes can do this.'}
+          {canCredit ? (
+            <Link to="/sales/credit-notes" search={{ invoice: invoiceId }}>
+              Issue a credit note
+            </Link>
+          ) : null}
+        </p>
+      ) : null}
+      {review.reviews.length > 0 ? (
+        <section aria-label="Earlier checks of this PDF">
+          <h4>Earlier checks</h4>
+          <ul>
+            {review.reviews.map((r) => (
+              <li key={r.id}>
+                {timeLabel(r.reviewed_at)}, {r.reviewer_name}:{' '}
+                {r.outcome === 'reissue'
+                  ? 'issue it again (the details changed before the PDF was made)'
+                  : 'did not match'}
+                . “{r.reason}”
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      <div className="admin-form">
+        <fieldset>
+          <legend>What you compared with the stored PDF</legend>
+          <label className="check">
+            <input type="checkbox" checked={seller} onChange={(e) => setSeller(e.target.checked)} />
+            The seller’s name and ABN are the same
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={buyer} onChange={(e) => setBuyer(e.target.checked)} />
+            The customer is the same
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={lines} onChange={(e) => setLines(e.target.checked)} />
+            The dates, lines and amounts are the same
+          </label>
+        </fieldset>
+        <label htmlFor={reasonId}>What you checked and found</label>
+        <textarea
+          id={reasonId}
+          rows={2}
+          maxLength={500}
+          aria-describedby={hintId}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+        <p id={hintId} className="admin-note">
+          At least 10 characters. Kept with the decision in the audit log.
+        </p>
+      </div>
+      {decide.error && isStepUp(decide.error) ? (
+        <StepUpPrompt
+          error={decide.error}
+          why="Issuing an invoice PDF again decides which bank account the customer is told to pay."
+          onCancel={() => decide.reset()}
+        />
+      ) : null}
+      <div className="gl-actions">
+        <button
+          type="button"
+          className="primary"
+          disabled={!all || !reasonOk || decide.isPending}
+          onClick={() => decide.mutate('reissue')}
+        >
+          They match — issue it again
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={!reasonOk || decide.isPending}
+          onClick={() => decide.mutate('mismatch')}
+        >
+          They do not match
+        </button>
+      </div>
+      {refused ? (
+        <p className="refusal" role="alert">
+          {refused}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+export function InvoicePdfVersions({
+  invoiceId,
+  companyId,
+  apiBase,
+  canDownloadEarlier,
+  canReview,
+  canCredit,
+}: {
+  invoiceId: string;
+  companyId: string;
+  apiBase: string;
+  canDownloadEarlier: boolean;
+  canReview: boolean;
+  canCredit: boolean;
+}) {
+  const { sales } = useServices();
+  const queryClient = useQueryClient();
+  const versions = useQuery({
+    queryKey: ['ar', 'invoice', invoiceId, 'pdf', 'versions', companyId],
+    queryFn: async () => {
+      try {
+        return (await sales.pdfVersions(companyId, invoiceId)).versions;
+      } catch (e) {
+        if (e instanceof AdminApiError && e.status === 404) return [];
+        throw e;
+      }
+    },
+    enabled: !!companyId,
+  });
+  const needsReview = versions.data?.[0]?.state === 'needs_review';
+  // Loaded only when the person asks: the view needs a fresh sign-in (step-up).
+  const [started, setStarted] = useState(false);
+  const review = useQuery({
+    queryKey: ['ar', 'invoice', invoiceId, 'pdf', 'review', companyId],
+    queryFn: () => sales.pdfReview(companyId, invoiceId),
+    enabled: needsReview && canReview && started,
+    retry: false,
+  });
+  useFailureRouting(versions.error ?? (isStepUp(review.error) ? null : review.error));
+  const headingId = useId();
+  const reviewHeadingId = useId();
+  const hrefOf = (v: number) =>
+    `${apiBase}/ar/invoices/${encodeURIComponent(invoiceId)}/pdf/versions/${String(v)}?company_id=${encodeURIComponent(companyId)}`;
+
+  return (
+    <>
+      <section className="admin-block" aria-labelledby={headingId}>
+        <h2 id={headingId}>PDF versions</h2>
+        {versions.isPending ? (
+          <Loading what="the PDF versions" />
+        ) : versions.isError ? (
+          <Failure
+            heading="We could not load the PDF versions"
+            error={versions.error}
+            onRetry={() => void versions.refetch()}
+          />
+        ) : versions.data.length === 0 ? (
+          <p className="admin-note">No PDF of this invoice has been stored yet.</p>
+        ) : (
+          <>
+            <VersionsTable
+              versions={versions.data}
+              hrefOf={hrefOf}
+              canDownload={canDownloadEarlier}
+            />
+            {versions.data.length > 1 || needsReview ? (
+              <p className="admin-note">
+                {canDownloadEarlier
+                  ? 'Earlier versions are kept as records of what was sent. They may show a bank account that is no longer in use: never send them to the customer.'
+                  : 'Earlier versions are kept as records. An Owner, Finance Admin, Approver or Auditor can download them.'}
+              </p>
+            ) : null}
+          </>
+        )}
+      </section>
+      {needsReview ? (
+        <section className="admin-block" aria-labelledby={reviewHeadingId}>
+          <h2 id={reviewHeadingId}>Check this PDF</h2>
+          {!canReview ? (
+            <p className="admin-note">
+              This PDF was stored before LedgerForce recorded which bank details it shows, so it is
+              not sent. An Owner, Finance Admin or Approver must compare it with today’s details and
+              issue it again.
+            </p>
+          ) : !started ? (
+            <>
+              <p className="admin-note">
+                This PDF was stored before LedgerForce recorded which bank details it shows, so it
+                is not sent until someone compares it with today’s details. This needs a fresh
+                sign-in.
+              </p>
+              <div className="gl-actions">
+                <button type="button" className="primary" onClick={() => setStarted(true)}>
+                  Compare with today’s details
+                </button>
+              </div>
+            </>
+          ) : review.isPending ? (
+            <Loading what="the details to compare" />
+          ) : isStepUp(review.error) ? (
+            <StepUpPrompt
+              error={review.error}
+              why="The details to compare include who the invoice email goes to, so they are shown after a fresh sign-in."
+              onCancel={() => {
+                setStarted(false);
+                queryClient.removeQueries({
+                  queryKey: ['ar', 'invoice', invoiceId, 'pdf', 'review', companyId],
+                });
+              }}
+            />
+          ) : review.isError ? (
+            <Failure
+              heading="We could not load the details to compare"
+              error={review.error}
+              onRetry={() => void review.refetch()}
+            />
+          ) : review.data.pending ? (
+            <p className="admin-state" role="status">
+              A decision to issue this invoice again is being carried out: it is being issued again
+              with today’s details. The new PDF appears here when it is ready.
+            </p>
+          ) : (
+            <ReviewForm
+              key={review.data.digest}
+              review={review.data}
+              invoiceId={invoiceId}
+              companyId={companyId}
+              oldHref={hrefOf(review.data.version)}
+              canCredit={canCredit}
+            />
+          )}
+        </section>
+      ) : null}
+    </>
+  );
+}

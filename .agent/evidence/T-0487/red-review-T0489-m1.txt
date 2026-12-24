@@ -1,0 +1,62 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42749
+(node:15995) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-email-nothing-owed.db.test.ts (5 tests | 2 failed) 3780ms
+     × SS-PLAT-526 paid in full before the email: both parts say nothing is owed, with no payment instructions, bank details or link 341ms
+     × SS-PLAT-526 cleared by a credit note: nothing is owed, never "paid", and no payment details 202ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-nothing-owed.db.test.ts > SS-PLAT-526 the invoice email asks for money only when money is owed, in the HTML and the text [T-0487, T-0489 review M1] > SS-PLAT-526 paid in full before the email: both parts say nothing is owed, with no payment instructions, bank details or link
+AssertionError: text: expected 'Please find attached tax invoice INV-…' to contain 'Nothing is owed on this invoice, so t…'
+
+- Expected
++ Received
+
+- Nothing is owed on this invoice, so there is nothing to pay.
++ Please find attached tax invoice INV-000001 from Harbour Co Pty Ltd.
++ This invoice has been paid in full; nothing is due.
++ Pay online: https://pay.example/link/t0489
++
+
+ ❯ apps/worker/src/invoice-email-nothing-owed.db.test.ts:226:27
+    224|     const m = await email(x);
+    225|     for (const [where, body] of parts(m)) {
+    226|       expect(body, where).toContain(NOTHING_OWED);
+       |                           ^
+    227|       for (const p of PAYMENT) expect(body, `${where} has ${p}`).not.t…
+    228|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-nothing-owed.db.test.ts > SS-PLAT-526 the invoice email asks for money only when money is owed, in the HTML and the text [T-0487, T-0489 review M1] > SS-PLAT-526 cleared by a credit note: nothing is owed, never "paid", and no payment details
+AssertionError: text: expected 'Please find attached tax invoice INV-…' to contain 'Nothing is owed on this invoice, so t…'
+
+- Expected
++ Received
+
+- Nothing is owed on this invoice, so there is nothing to pay.
++ Please find attached tax invoice INV-000001 from Harbour Co Pty Ltd.
++ This invoice has been paid in full; nothing is due.
++ Pay online: https://pay.example/link/t0489
++
+
+ ❯ apps/worker/src/invoice-email-nothing-owed.db.test.ts:239:27
+    237|     const m = await email(x);
+    238|     for (const [where, body] of parts(m)) {
+    239|       expect(body, where).toContain(NOTHING_OWED);
+       |                           ^
+    240|       expect(body.toLowerCase(), where).not.toContain('paid in full');
+    241|       for (const p of PAYMENT) expect(body, `${where} has ${p}`).not.t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 passed (5)
+   Start at  09:09:03
+   Duration  8.11s (transform 1.88s, setup 0ms, import 3.07s, tests 3.78s, environment 0ms)
+

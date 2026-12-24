@@ -705,7 +705,7 @@ export interface BasLodgementSnapshotDecreaseTable {
   decrease_tax: string;
 }
 
-/** A version of a lodged BAS record (migration 0119, T-0464, ADR-0140 A10); immutable. */
+/** A version of a lodged BAS record (migration 0120, T-0464, ADR-0140 A10); immutable. */
 export interface BasLodgementStatementTable {
   id: Generated<string>;
   tenant_id: TenantId;
@@ -722,7 +722,7 @@ export interface BasLodgementStatementTable {
   created_at: Timestamp;
 }
 
-/** Labels of a lodgement statement (migration 0119); immutable. */
+/** Labels of a lodgement statement (migration 0120); immutable. */
 export interface BasLodgementStatementLabelTable {
   tenant_id: TenantId;
   statement_id: string;
@@ -730,7 +730,7 @@ export interface BasLodgementStatementLabelTable {
   amount: string;
 }
 
-/** Decreases of a lodgement statement (migration 0119); immutable. */
+/** Decreases of a lodgement statement (migration 0120); immutable. */
 export interface BasLodgementStatementDecreaseTable {
   id: Generated<string>;
   tenant_id: TenantId;
@@ -1449,6 +1449,26 @@ export interface DocumentRenditionReissueTable {
   created_at: Timestamp;
 }
 
+/** Migration 0120 (T-0487): a person's review of a legacy stored PDF; append-only. */
+export interface DocumentRenditionReviewTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  document_type: string;
+  document_id: string;
+  rendition_id: string;
+  outcome: 'reissue' | 'mismatch';
+  seller_matches: boolean;
+  buyer_matches: boolean;
+  lines_match: boolean;
+  reason: string;
+  snapshot_sha256: string;
+  sync_issue_ids: Generated<string[]>;
+  idempotency_key: string;
+  reviewed_by: string;
+  reviewed_at: Timestamp;
+}
+
 /** Migration 0044 (T-0050): supplier bill; frozen once posted. */
 export interface SupplierBillTable {
   id: Generated<string>;
@@ -1953,6 +1973,7 @@ export interface Database {
   'app.document_attachment': DocumentAttachmentTable;
   'app.document_rendition': DocumentRenditionTable;
   'app.document_rendition_reissue': DocumentRenditionReissueTable;
+  'app.document_rendition_review': DocumentRenditionReviewTable;
   'app.customer_prepayment': CustomerPrepaymentTable;
   'app.prepayment_application': PrepaymentApplicationTable;
   'app.sales_invoice_deposit': SalesInvoiceDepositTable;

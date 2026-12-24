@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0502",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-516",
+      "file": ".agent/evidence/T-0502/20261224-202211-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-payout-sweep-mixed.db.test.ts › SS-PLAT-516 an unconfigured worker takes no payout sweep job from a configured one [T-0486] › SS-PLAT-516 twelve sweep jobs, one unconfigured and one configured worker: the configured worker runs all twelve",
+      "commit": "2abf1a569b85-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:22:11.599Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-442",
+      "file": ".agent/evidence/T-0502/20261224-202211-tests-db.json",
+      "test": "2 test(s): apps/worker/src/stripe-payout-sweep-mixed.db.test.ts › SS-PLAT-442 a single unconfigured worker leaves no failed or stuck payout sweep job [T-0448, T-0486] › SS-PLAT-442 the job waits, unfailed, and the queue retention removes it 20 to 44 h after it was sent | apps/worker/src/stripe-payout-sweep-mixed.db.test.ts › SS-PLAT-442 a single unconfigured worker leaves no failed or stuck payout sweep job [T-0448, T-0486] › SS-PLAT-442 the owner sets the queue retention on an existing queue too (install is idempotent)",
+      "commit": "2abf1a569b85-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:22:11.599Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-522",
+      "file": ".agent/evidence/T-0502/20261224-202211-tests-db.json",
+      "test": "6 test(s): apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts › SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] › SS-PLAT-522 install stores the check schedule before the payout schedule, on its own queue | apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts › SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] › SS-PLAT-522 a job no worker claimed: one warn line with the day and a count; again once retention removed it | apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts › SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] › SS-PLAT-522 a job a configured worker ran: no line | apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts › SS-PLAT-522 a late or retried check gives the on-time answer [T-0493, re-review 1 R1] › SS-PLAT-522 run at 16:07, last night unclaimed and tonight’s job already run: one line for last night | apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts › SS-PLAT-522 a late or retried check gives the on-time answer [T-0493, re-review 1 R1] › SS-PLAT-522 run at 16:07, last night run and tonight’s job still waiting: no line | apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts › SS-PLAT-522 a late or retried check gives the on-time answer [T-0493, re-review 1 R1] › SS-PLAT-522 the check job retried the next morning: the window is the one before its 16:00",
+      "commit": "2abf1a569b85-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:22:11.599Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-493",
+      "file": ".agent/evidence/T-0502/20261224-202211-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-sweep-mixed.db.test.ts › SS-PLAT-493 a keyless worker takes no refund sweep job from a keyed one [T-0480] › SS-PLAT-493 twelve tenant jobs, one keyless and one keyed worker: the keyed worker sweeps all twelve",
+      "commit": "2abf1a569b85-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:22:11.599Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-461",
+      "file": ".agent/evidence/T-0502/20261224-202211-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-sweep-mixed.db.test.ts › SS-PLAT-461 a single keyless worker leaves no failed or stuck sweep job [T-0459, T-0480] › SS-PLAT-461 the fan-out job waits, unfailed, and retention removes it 20 to 44 h after it was sent",
+      "commit": "2abf1a569b85-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:22:11.599Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-494",
+      "file": ".agent/evidence/T-0502/20261224-202211-tests-db.json",
+      "test": "1 test(s): apps/worker/src/stripe-refund-sweep-mixed.db.test.ts › SS-PLAT-494 the nightly fan-out counts the previous night's unclaimed sweep jobs [T-0480] › SS-PLAT-494 no line after a night whose jobs ran; one warn line with the count after a night whose jobs waited, and after one whose jobs retention removed",
+      "commit": "2abf1a569b85-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:22:11.599Z",
+      "result": "passed"
+    }
+  ]
+}

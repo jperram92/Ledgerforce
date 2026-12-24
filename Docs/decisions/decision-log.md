@@ -8628,6 +8628,152 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - deduct GST-ADJ credits on GST paid (review m2; no product path posts them today). Left open, recorded on card T-0499.
 - ADR: none · Status: accepted
 
+### DL-1744 — T-0481: the BAS screen's default is the last full BAS period of the frequency in force, as at today in the report time zone
+- Date: 2026-12-24 · By: claude · Task: T-0481 · Category: accounting
+- Decision: With no from or to, the BAS screen opens on the last full BAS period. That is the first period ending before today, under the `tax_settings` row in force on its last day: a calendar month, a calendar quarter, or 1 July to 30 June. "Today" is the date in the tenant's report time zone (`app.sod_report_timezone()`, default Australia/Sydney), the same day rule as lodgement recording. It is never the browser's date or the server's UTC date. A setting change cuts a period at the change, giving a transitional period. Example: monthly to quarterly from 1 November gives October (monthly) until 31 December, then November to December (quarterly). From the first day of a new period, the period that just ended is the default. With no setting in force, the screen opens on the last calendar month, says that no BAS frequency is in force, and the preparation answers NO_TAX_SETTINGS as before. Explicit from/to always win. The screen states which period it opened on and as at which day and time zone.
+- Why: release condition T-0481 (DL-1676). A month default leads quarterly and annual companies to prepare and record a month. RQ-0261 sets out the reasoning. The ATO page and the legislation host could not be fetched in this session; the rule follows the stored settings and is only a default.
+- Alternatives:
+  - Browser date: rejected, because it depends on where the preparer sits.
+  - The frequency in force today for every period: rejected, because right after a change it would open on a period that has not ended or never existed under that frequency.
+  - Refusing a default when there are no settings: rejected, because the screen must still open.
+- ADR: none (within ADR-0071 and ADR-0140) · Status: accepted (gate 1 accounting, delegated, DL-0263)
+
+### DL-1745 — T-0481: `GET /tax/bas/default-period` (tax.read) gives the screen its default; the page falls back to last month if it fails
+- Date: 2026-12-24 · By: claude · Task: T-0481 · Category: technical
+- Decision: A read-only route, `GET /tax/bas/default-period?company_id`, returns `{from, to, frequency, today, time_zone}`.
+  - It needs `tax.read`, the same permission as the preparation, so a preparer without the tax-settings read permission still gets the default. Another tenant's company returns 404 (`companyOf`).
+  - The logic is in `packages/modules/tax/src/bas-default-period.ts`. `packages/modules/ar/src/single-supply-bas.ts` is not touched.
+  - The page asks the route only when the address has no from and no to, and prepares once it has answered. If the route fails, the page uses the browser's last calendar month, as before.
+  - No migration.
+- Why: the card says the default needs the API. A separate route keeps the preparation's contract (from and to required) unchanged.
+- Alternatives:
+  - Make from/to optional on `/tax/bas/single-supply`: rejected, because it changes a route another builder is changing (T-0488, T-0464).
+  - Read the tax settings in the page: rejected, because that needs another permission.
+- ADR: none (additive read route) · Status: accepted
+
+### DL-1759 — T-0481 accounting review 1: corrections to DL-1744 (first period in progress, joined settings rows, part-period note, no silent fallback)
+- Date: 2026-12-24 · By: claude · Task: T-0481 · Category: accounting
+- Decision: DL-1744 is corrected as follows. DL-1744 stays as written.
+  - P1. A setting in force today with none of its periods ended: the screen opens on the period in progress (a first quarter opens on 1 Oct to 31 Dec). The API returns `ended: false` and the note says "Your first BAS period in LedgerForce, <dates>, has not ended yet. A lodgement can be recorded once it has ended." Recording stays refused, because a lodgement day must be after the period and not after today (`recordBasLodgement`, tested). The last month with frequency null is kept only when no setting is in force today, and only then does the note say no frequency is in force. Later rows are read too, so a change already saved for a later month ends the period in progress early.
+  - P2. Consecutive settings rows with the same frequency and GST basis are joined before periods are cut, so a row saved again, or a change corrected back, cuts nothing. A row with another frequency or another basis still cuts. A basis change must cut, because the preparation refuses a period across it.
+  - Part periods. A period that is not a whole month, quarter or financial year is flagged (`part_of_period`, `settings_change_on` or `settings_start_on`). The note says, for example: "Opened on 1 Nov 2026 to 31 Dec 2026, part of a quarter, because the BAS settings change on 1 Nov 2026. Check that the ATO gave you a BAS for these dates."
+  - P3. When the default route fails, the screen shows the error with "Try again" and prepares nothing. The dates stay empty and can be chosen by hand. While the default loads, the dates are empty (optional point 2).
+- Not done: optional point 1. An address with only from or only to still completes to its month, as before this card; doing better needs the frequency before the first request.
+- Elsewhere: nothing else cuts at a settings row this way.
+  - `basisForPeriod` compares the basis only.
+  - `recordBasLodgement` does not read the settings.
+  - `credit-note-bas.ts midPeriod` checks only a change of the credit-note setting.
+  - The overlap and carry checks (`bas-coverage.ts nominalPeriodOf`, `uncoveredPeriods`, `laterGapPeriods`) use the natural period of the frequency in force in the day's month and never cut at a row. So a duplicate row changes nothing there either. After a real change inside a quarter, however, those checks describe the quarter in natural form (Oct to Dec), while the default opens on Nov to Dec. This was reported to the coordinator and not changed.
+- Why: T-0481 accounting review 1, FAIL on P1 to P3. The review is copied to `.agent/evidence/T-0481/accounting-review-1.md`.
+- Alternatives: for P3, a note that last month was opened (rejected; the coordinator asked for an error with a retry). For P1, refusing a default (rejected; the screen must open on something true).
+- ADR: none · Status: accepted (gate 1 accounting, delegated, DL-0263). Card T-0503 records the reviewer's oldest-unrecorded-period link.
+
+### DL-1758 — T-0502: worker clock tests jump through hours and wait for left-over clock moves
+- Date: 2026-12-24 · By: claude · Task: T-0502 · Category: technical
+- Decision:
+  - The outbox test harness gains tracked clock moves: `tick(ms)`, and `jump(ms)` (pg-boss `TestClock.setTime`, which fires nothing on the way; each timer passed fires once on the next tick).
+  - It also gains `idle()`, which waits for every tracked move. `close()` waits too.
+  - The retention and unclaimed tests (SS-PLAT-442, 461, 494, 522) pass 20 to 44 h with `jump` instead of ticking a polling worker through every 2 s. After each jump in a retention test, the worker polls three more times at the new time, so "it takes nothing" is still checked at that time.
+  - Each of these test files calls `h.idle()` first in `afterEach`, so a test that timed out mid-move finishes its move before the next test runs.
+  - Every assertion stays and no timeout is raised. Each test still fails under its mutation.
+  - Measured: SS-PLAT-461 went from 47.8 s to 0.21 s, SS-PLAT-442 from 63.4 s to 0.21 s, SS-PLAT-494 from 35.7 s to 0.11 s.
+- Why: under load 24 two retention tests hit the 120 s timeout, and the next test then failed with "tick() called while a tick is in progress" on the shared clock.
+- Alternatives:
+  - Raise the timeout. Rejected by the brief, and it hides the cost.
+  - A new harness, with a new clock, per test. Rejected: slower, and stopping an owner while a left-over tick still uses it raises unhandled errors.
+  - Pass time as an argument, as T-0493 did. Not possible here: pg-boss's retention reads the database clock.
+- ADR: none (test-only) · Status: accepted
+
+### DL-1711 — T-0487: earlier invoice PDF versions are listed for `ar.read`; their files need the new `ar.invoice.pdf_history.read`
+- Date: 2026-12-23 · By: claude · Task: T-0487 · Category: security
+- Decision: The invoice page lists every stored PDF version (version, stored date, size, why it was issued, whether it is in force, replaced or needs review, and what bank details it printed as a status — none / the account in force / an account no longer in force / not recorded — never the account id or number) for `ar.read`. Downloading an earlier version, or the legacy PDF that needs review, needs the new read permission `ar.invoice.pdf_history.read`: Owner, Finance Admin, Approver, and the Auditor (every read permission, design §6.4); not the AR clerk or the Accountant. It is in `TOKEN_FORBIDDEN_SCOPES` (an API token never fetches replaced bank details). Mirrored in `app.permission_known` and `app.token_scope_allowed` (migration 0120).
+- Why: RQ-0258 F1, F2, F6: earlier versions are records that must be retrievable, but a replaced version may print a compromised account; least privilege keeps the file from the roles that send invoices. No existing permission fits (`audit_log.read` would make the catalogue lie).
+- Alternatives: `ar.read` for everything (rejected: an AR clerk answering "please resend" could forward a replaced account); `audit_log.read` (rejected: wrong meaning); no download at all (rejected: records and disputes need the file).
+- ADR: ADR-0143 amendment 4 (Proposed, security; independent review pending) · Status: accepted (decision), ADR Proposed
+
+### DL-1712 — T-0487: a legacy PDF that needs review is issued again only after a person compares and confirms; a mismatch never prints today's details under the old number
+- Date: 2026-12-23 · By: claude · Task: T-0487 · Category: security
+- Decision: New write permission `ar.invoice.pdf_review` (Owner, Finance Admin, Approver), in `STEP_UP_PERMISSIONS` (fail-closed step-up, ADR-0025) and so never a token scope. `GET /ar/invoices/:id/pdf/review` shows today's seller (name, ABN, address), buyer, dates, lines and totals and the bank account the new PDF would print (masked to the last 3), with a digest (SHA-256 of today's bank-detail-free snapshot); the old PDF is downloadable beside it (`ar.invoice.pdf_history.read`). `POST /ar/invoices/:id/pdf/review` (Idempotency-Key, reason of 10–500 characters, the digest) records `reissue` (only with all three confirmations: seller, buyer, lines and amounts) or `mismatch`. A changed digest is 409 `review_details_changed`; the PDF job recomputes it before rendering and fails permanently with `REVIEW_OUTDATED` if the details changed after the confirmation. `mismatch` prints nothing: the PDF stays blocked, no email is sent, and the page offers "Issue a credit note" and a new invoice. Reviews are append-only; the latest decides.
+- Why: RQ-0258 F3, F4: without a snapshot the only new render is from today's data, which is the invoice as issued only if seller, buyer and items are unchanged (ATO tax invoice and adjustment note rules); otherwise it would be a second, different tax invoice under the same number.
+- Alternatives: automatic comparison (impossible: no snapshot); extracting text from the legacy PDF (rejected: fragile, still needs a person); releasing the legacy PDF as stored (rejected: it may print a replaced account); reusing `ar.invoice.approve` with `@RequireStepUp` (rejected: a dedicated permission fails closed through `STEP_UP_PERMISSIONS` and is named for what it allows).
+- ADR: ADR-0143 amendment 4, ADR-0136 amendment 7 (both Proposed) · Status: accepted (decision), ADR Proposed
+
+### DL-1713 — T-0487: the review record (migration 0120) and how it closes the Sync issues
+- Date: 2026-12-23 · By: claude · Task: T-0487 · Category: data-model
+- Decision: Migration 0120 adds `app.document_rendition_review` (tenant-owned, RLS ENABLE + FORCE, SELECT/INSERT for `lf_app`, immutable): the reviewed version (`rendition_id`, the current version when reviewed), outcome `reissue` | `mismatch`, the three confirmations (all true for `reissue`), reason, digest, reviewer, time and the ids of the Sync issues it closed. A trigger on `app.document_rendition_reissue` refuses a `remittance_unknown` row unless the latest review of the version it supersedes is `reissue`. The review sets the invoice's open Sync issues for its PDF requests and for its invoice email that failed with `REISSUE_NEEDS_REVIEW` to `ignored`, with `status_changed_by` the reviewer and the note "Resolved by PDF review <id> (<outcome>)" (migration 0030 has no open → resolved; `resolved` means a retry succeeded). Also mirrors the two new permissions (DL-1711, DL-1712).
+- Why: RQ-0258 F5: the decision must be provable and enforced below the application, so no path (the PDF job included) issues a legacy invoice again without a person.
+- Alternatives: retrying the Sync issues instead (rejected: a retry of the email would fail again until the PDF exists, and the API has no requeue for the PDF job's queue); a status column on the rendition (rejected: renditions are immutable).
+- ADR: ADR-0136 amendment 7 (Proposed) · Status: accepted
+
+### DL-1714 — T-0487: the held invoice email is sent once after a `reissue` review; earlier versions are never emailed and are marked as replaced
+- Date: 2026-12-23 · By: claude · Task: T-0487 · Category: security
+- Decision: After a `reissue` review the action queues one `documents.invoice_pdf.requested` with purpose `invoice_email` when the invoice email is held (no delivery under `invoice:<id>` and a recorded `REISSUE_NEEDS_REVIEW` failure of `email.invoice_posted` for the invoice), else `reissue_only`. The PDF job renders from today's data and announces it with that purpose; the stored email handler sends the new PDF with a body from its snapshot; `sendOnce` under `invoice:<id>` keeps it to one. Earlier versions are served only by `GET /ar/invoices/:id/pdf/versions/:version` as an attachment named `<number>-version-<n>-REPLACED-do-not-send.pdf`, with `X-LedgerForce-Version-Status: replaced`; no email path reads anything but the current version.
+- Why: RQ-0258 F7, F8; card AC-2a.
+- Alternatives: always `invoice_email` (rejected: would email an invoice whose email was never held); stamping the PDF (carded as T-0491: needs a PDF library or other approach; the bytes as issued must not change).
+- ADR: ADR-0143 amendment 4, ADR-0136 amendment 7 (Proposed) · Status: accepted
+
+### DL-1715 — T-0487: no overdue reminder while the invoice email is held (decided before release); follow-up T-0491
+- Date: 2026-12-23 · By: claude · Task: T-0487 · Category: product
+- Decision: `runOverdueReminders` skips an invoice whose invoice email is held: no delivery under `invoice:<id>` and either a recorded `REISSUE_NEEDS_REVIEW` failure of `email.invoice_posted` for it, or a `documents.invoice_pdf.requested` with purpose `invoice_email` still waiting for the PDF job. No `ar_reminder` row is written, so the step goes on the first run after the email is sent. Invoices never emailed for other reasons keep today's behaviour. Card T-0491 records a visible "replaced" stamp inside earlier-version PDFs and a guided credit-and-reissue flow after a mismatch.
+- Why: RQ-0258 F9: a customer must not be chased for an invoice it never received; Xero reminds only for sent invoices; LedgerForce cannot require "sent" for all invoices because email is optional.
+- Alternatives: reminders as today (rejected: chases unseen invoices); require a sent invoice email for every reminder (rejected: breaks companies that invoice from Salesforce or by hand).
+- ADR: none · Status: accepted
+
+### DL-1736 — T-0487 security review 1, M-1 and L-1: the review shows the email, recipients and amount owed; nothing owed means no email, decided again at send time; one review and one email at a time
+- Date: 2026-12-24 · By: claude · Task: T-0487 · Category: security
+- Decision: (1) `GET /ar/invoices/:id/pdf/review` adds `email {sends, reason: held|not_held|nothing_owed, to[], cc[]}` (addresses masked as `maskEmailAddress` does: first character, `•••`, domain), `amounts {total, owed}` (owed = the invoice's AR open item, `app.subledger_entry.open_amount`, control role AR_CONTROL; a read, not a ledger write), `pending`, `mismatch_by_you`, `reissue_allowed`. The view needs a fresh step-up like the decision (already so through STEP_UP_PERMISSIONS; now tested and stated), and the page loads it only when the person presses "Compare with today’s details", showing the step-up prompt on the page instead of leaving it. (2) A `reissue` decision asks for purpose `invoice_email` only when the email is held **and** something is owed; otherwise `reissue_only`, and the page says "Nothing is owed … so no email is sent". (3) At send time the stored invoice email takes a per-invoice advisory lock `lf.invoice_email:<id>` before its dedupe check, reads what is owed under the ledger's own open-item lock (`lf.open_item:<id>`, the lock `allocate` takes, since lf_app cannot `SELECT … FOR UPDATE`), and sends nothing for an invoice that had a `reissue` review when nothing is owed any more (a payment or credit after the review). (4) Every invoice email states the balance owing ("Amount due: <owed>"); when it differs from the total, the text and an HTML note below the invoice add "Invoice total X; payments and credits received Y"; when nothing is owed, "This invoice has been paid in full; nothing is due." This is DL-1734's behaviour, implemented here and merged into T-0489. (5) L-1: while the latest review is `reissue` with today's digest (its request will render), any new review is refused `PENDING` (409 `review_pending`); decisions stay serialised by `lf.invoice_pdf_reissue:<id>`. Tested with real parallel transactions (the second waits on the advisory lock, seen in `pg_stat_activity`) and real parallel deliveries (one email).
+- Why: security review 1 M-1, L-1 (`.agent/evidence/T-0487/security-review-1.md`); coordinator decisions 1 and 3. A person must see who gets an email before approving it; a paid invoice must not be presented as due.
+- Alternatives: decide "owed" only at review time (rejected: a payment can land between review and send); a row lock on the open item (rejected: lf_app has no UPDATE on `subledger_entry`, so `FOR SHARE` is not allowed; the advisory lock is the ledger's own convention); show unmasked addresses (rejected: masked elsewhere).
+- ADR: ADR-0136 amendment 7, ADR-0143 amendment 4 (Proposed) · Status: accepted
+
+### DL-1737 — T-0487 security review 1, M-2: after a mismatch, only another person may record a reissue of that PDF
+- Date: 2026-12-24 · By: claude · Task: T-0487 · Category: security
+- Decision: "Same details" means the same stored PDF version (`rendition_id`): the old PDF never changes, so neither does a finding about it, and a change and change back of today's details (which changes the digest) cannot bypass the rule. A person who recorded `mismatch` for a rendition can never record `reissue` for it; another person with `ar.invoice.pdf_review` can. Enforced in `recordRenditionReview` (refusal `NEEDS_ANOTHER_PERSON`, 409 `review_needs_another_person`, message pointing to the credit note) and in the 0119 guard trigger (`check_violation` when a mismatch by `NEW.reviewed_by` exists for the rendition). The trigger also sets `reviewed_at := clock_timestamp()` whatever the caller sends (coordinator decision 6). A repeat mismatch by the same person stays allowed. The page disables "They match" for that person and explains why, with the credit route. Limit: the database cannot tell who the session user is (no user GUC), so `reviewed_by` itself is trusted from the API, as for every other `*_by` column.
+- Why: security review 1 M-2; coordinator decision 2. Four-eyes after a negative finding, as in ADR-0116/SoD rules elsewhere.
+- Alternatives: compare digests (rejected: a trivial edit and revert gives a new digest and then the old one); forbid reissue after any mismatch (rejected: leaves only credit-and-reissue even when the first person erred).
+- ADR: ADR-0136 amendment 7 (Proposed) · Status: accepted
+
+### DL-1738 — T-0487 security review 1, L-2..L-4, I-4, I-5 and corrections: a mismatch keeps the Sync issues open; legacy failures without an error code count; migration is 0119
+- Date: 2026-12-24 · By: claude · Task: T-0487 · Category: security
+- Decision: (1) L-2: a `mismatch` no longer closes the invoice's Sync issues: they stay open (an open issue's text cannot change without a status change, 0030 trigger, so the note is not rewritten), so the invoice stays listed as needing action and its email stays held, which keeps overdue reminders off (DL-1715), until it is credited or another person records a `reissue`, which resolves them with the note "Resolved by PDF review <id> (reissue)". This changes the earlier SS-PLAT-511 expectation (issues `ignored` after a mismatch). (2) I-4 / coordinator decision 7: a failure recorded before failures carried an error code (T-0470 alone, on main) counts as `REISSUE_NEEDS_REVIEW` when `error_code IS NULL` and its message contains "stored before LedgerForce recorded what" (both messages of that error do), in `invoiceEmailHeld` and in the review's Sync-issue match. So no release query is needed. (3) L-3: tests now cover the seven surviving mutations (other invoices', other errors', other handlers' and other companies' issues; no lock; reissue without all ticks; form for everybody). (4) L-4: the page shows unit price, tax code, net and GST per line, and net, GST and total. (5) I-5: the version state "In use — sent to the customer" reads "In use — the PDF given out now". (6) Correction to DL-1713: the review table's migration is `0119_documents_rendition_review.sql`, not 0120; it is unmerged and edited in place on the coordinator's instruction. (7) Seller address: the PDF has never printed a seller address and `app.company` has no address column, so there is nothing to show or compare; ADR-0143 amendment 4 item 4 is corrected instead.
+- Why: security review 1 L-2, L-3, L-4, I-4, I-5; coordinator decisions 4, 5, 6, 7, 8.
+- Alternatives: rewrite the open issue's note (rejected: the 0030 trigger forbids it, and changing that rule is out of scope); a release query for old failures (rejected: matching them in code is tested and needs no manual step).
+- ADR: ADR-0136 amendment 7, ADR-0143 amendment 4 (Proposed) · Status: accepted
+
+### DL-1756 — T-0489 security review M1 and I3 (on the T-0487 code): when nothing is owed the invoice email asks for nothing, in the HTML too, and says "nothing is owed", never "paid"
+- Date: 2026-12-24 · By: claude · Task: T-0487 (review of T-0489) · Category: security
+- Decision: when the invoice's open item shows nothing owed at send time (paid, or cleared by a credit note), the stored and rendered invoice email's HTML is the invoice with no payment section: no "How to pay", no bank details, no card block, no payment link. It opens with "Nothing is owed on this invoice, so there is nothing to pay." The plain text says the same and carries no link; so does the plain (no-snapshot) body. The sentence is the same for paid and credited invoices (I3: "paid in full" was untrue after a credit note). The attached PDF is unchanged: it is the document of record. The render path now prints the PDF from the invoice HTML, not from the email body, so an email note never reaches a PDF. Notes go in with a replacement function, so a `$` in the text is never read as a pattern (review answer 4). Part paid and unpaid emails are unchanged.
+- Why: T-0489 security review M1. Most mail programs show the HTML, which still asked for the full amount and printed the bank account. A customer whose email was held and who paid meanwhile could pay twice.
+- Alternatives: a note above an unchanged HTML (rejected: the "How to pay" block and bank account would still invite payment); no email when nothing is owed (rejected for ordinary invoices: the customer still needs the tax invoice; kept only after a T-0487 review, DL-1736).
+- Evidence: apps/worker/src/invoice-email-nothing-owed.db.test.ts (SS-PLAT-526): paid, credited, part paid and unpaid, text and HTML. RED `.agent/evidence/T-0487/red-review-T0489-m1.txt`; the mutation that keeps the payment section fails 2 tests.
+- ADR: none (fix within DL-1736) · Status: accepted
+
+### DL-1757 — T-0489 security review I4: the open-item lock under the invoice email is tested on its own
+- Date: 2026-12-24 · By: claude · Task: T-0487 (review of T-0489) · Category: security
+- Decision: a db test holds the stored invoice email mid-send and allocates a receipt to the invoice. With the open-item lock the receipt waits until the email transaction ends. Removing only that lock (`invoiceAmountOwed` without `lock`) lets the receipt commit mid-send, and the test fails. The per-invoice email lock serialises emails, not allocations, so it does not cover this.
+- Why: T-0489 security review I4. The earlier six test files stayed green when the lock was removed.
+- Evidence: `.agent/evidence/T-0487/mutation-review-T0489-no-open-item-lock.txt`.
+- ADR: none · Status: accepted
+
+### DL-1760 — T-0487 re-review 1 K-1, L-5: a held invoice email goes out after a review whatever is owed, saying when nothing is; supersedes DL-1736's "nothing owed, no email"
+- Date: 2026-12-24 · By: claude · Task: T-0487 · Category: security
+- Decision: an ordinary first invoice email goes out even when nothing is owed by send time. It is the customer's copy of the tax invoice, clearly marked "Nothing is owed on this invoice, so there is nothing to pay.", with no payment section, bank details or link in the text or the HTML (DL-1756). The same now applies after a person's `reissue` review: a held email is requested and sent once whatever is owed. The review view no longer has `nothing_owed`, and the stored email no longer skips reviewed invoices with nothing owed. This supersedes the "no email" part of DL-1736; the rest of DL-1736 stands. Result for L-5: after the email the invoice is not held, so if a payment is later reversed the invoice is reminded as usual; it can no longer stay held, with reminders off and nothing open, without anyone being told. L-7 (a download reissues the PDF before the review's own request is handled) already sent the promised email once. A committed test now proves it: the review's request finds version 2 in force, renders nothing and announces it with purpose `invoice_email`.
+- Why: re-review 1 K-1 and L-5, and the coordinator's preference. A customer who never received the invoice should get it, and stating nothing is owed removes the double-payment risk the old rule guarded against.
+- Alternatives: keep "no email" and add a release path for reversed payments (rejected: more states and still silent until someone looks); send no email for any invoice with nothing owed (rejected: the customer has no tax invoice).
+- Evidence: apps/worker/src/invoice-pdf-review.db.test.ts (SS-PLAT-526 paid and paid-after-review, SS-PLAT-528 L-7); RED `.agent/evidence/T-0487/red-rereview1-L5-L10.txt`.
+- ADR: ADR-0136 amendment 7 (re-review 1 additions; Proposed) · Status: accepted
+
+### DL-1761 — T-0487 re-review 1 L-6, L-8, L-9, L-10: the decision carries the email promise; a failed outdated request does not block; every review shown; no Billing To contact said
+- Date: 2026-12-24 · By: claude · Task: T-0487 · Category: security
+- Decision:
+  1. L-6: `POST .../pdf/review` needs `email_sends`, the `email.sends` the page showed. `recordRenditionReview` recomputes it (held, and a Billing To contact exists) and refuses a `reissue` that differs: `EMAIL_CHANGED`, 409 `review_email_changed`, nothing recorded. The page shows the refusal, takes a new key and reloads the details.
+  2. L-8: a `reissue` counts as pending only while its PDF request has no open REVIEW_OUTDATED Sync issue. When a detail is changed back, a new decision is allowed, and it closes that issue with the review note.
+  3. L-9: the view returns every review of the PDF, newest first, with the reviewer's display name, and the page lists them under "Earlier checks".
+  4. L-10: with no Billing To contact the view says `no_recipient` with `sends: false`, and the page says to add one. A `reissue` still requests the email, which is sent once a contact exists and its Sync issue is retried.
+- Why: re-review 1 L-6, L-8, L-9 and L-10. None of them needed a separate card.
+- Evidence: worker db tests (SS-PLAT-526, 527, 528), API db test (400 without `email_sends`, 409 `review_email_changed`, `reviews`), Playwright `invoice-pdf-versions.spec.ts` at 1440 and 390 with axe. Two mutations, each caught by 1 test: no promise check, and an outdated request still counted as pending.
+- ADR: ADR-0143 amendment 4 (re-review 1 additions; Proposed) · Status: accepted
+
 ### DL-1739 — T-0464 (RQ-0257): what was lodged is recorded as append-only lodgement statements that supersede the stored snapshot
 - Date: 2026-12-24 · By: claude · Task: T-0464 · Category: accounting
 - Decision: a lodged BAS gets versioned records: the 0116 snapshot is version 0; `entered`, `revision` and `correction` statements are new versions with a reason, the labels as lodged and the decreases claimed (migration `ar_bas_lodgement_statement`, insert-only, RLS ENABLE and FORCE, immutable even for the table owner). The latest version is the effective record, read through security_invoker views. A correction may give the true lodgement day; a revision needs its day. ADR-0140 A10 R18 and R19.

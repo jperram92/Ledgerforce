@@ -92,10 +92,16 @@ export function monthEnd(day: string): string {
  * The BAS period a preparation runs for (T-0420). Neither date: the last full month before today.
  * Only one: the month that holds it. Both: as given.
  */
-export function basPeriod(s: RangeSearch, today: string): { from: string; to: string } {
+export function basPeriod(
+  s: RangeSearch,
+  today: string,
+  /** T-0481: the API's default (`GET /tax/bas/default-period`), used when no from or to is given. */
+  dflt?: { readonly from: string; readonly to: string },
+): { from: string; to: string } {
   if (s.from && s.to) return { from: s.from, to: s.to };
   if (s.from) return { from: s.from, to: monthEnd(s.from) };
   if (s.to) return { from: monthStart(s.to), to: s.to };
+  if (dflt) return { from: dflt.from, to: dflt.to };
   const d = new Date(`${monthStart(today)}T00:00:00Z`);
   d.setUTCDate(0);
   const to = d.toISOString().slice(0, 10);
@@ -217,4 +223,39 @@ export function reportMessage(error: unknown): string {
       return `LedgerForce did not record this: ${why}. Fix it and try again.`;
   }
   return messageFor(error);
+}
+
+const BAS_PERIOD_WORDS = { monthly: 'month', quarterly: 'quarter', annual: 'financial year' };
+
+/**
+ * T-0481 (DL-1744, corrected by DL-1759 after accounting review 1): the note that says which BAS
+ * period the screen opened on. The period in progress says it has not ended; a period cut at a
+ * settings change says it is part of a quarter or year and asks the user to check the ATO's dates.
+ */
+export function basDefaultNote(d: {
+  readonly from: string;
+  readonly to: string;
+  readonly frequency: 'monthly' | 'quarterly' | 'annual' | null;
+  readonly ended: boolean;
+  readonly part_of_period: boolean;
+  readonly settings_change_on: string | null;
+  readonly settings_start_on: string | null;
+  readonly today: string;
+  readonly time_zone: string;
+}): string {
+  const asAt = `as at ${dayWords(d.today)} (${d.time_zone})`;
+  if (d.frequency === null)
+    return `No BAS frequency is in force, so this opened on the last full month, ${asAt}.`;
+  const dates = `${dayWords(d.from)} to ${dayWords(d.to)}`;
+  const kind = BAS_PERIOD_WORDS[d.frequency];
+  const why = d.settings_start_on
+    ? `the BAS settings start on ${dayWords(d.settings_start_on)}`
+    : `the BAS settings change on ${dayWords(d.settings_change_on ?? d.from)}`;
+  const check = 'Check that the ATO gave you a BAS for these dates.';
+  if (!d.ended) {
+    const first = `Your first BAS period in LedgerForce, ${dates}, has not ended yet. A lodgement can be recorded once it has ended.`;
+    return d.part_of_period ? `${first} It is part of a ${kind}, because ${why}. ${check}` : first;
+  }
+  if (d.part_of_period) return `Opened on ${dates}, part of a ${kind}, because ${why}. ${check}`;
+  return `Opened on the last full ${kind} for the BAS frequency in force, ${asAt}.`;
 }

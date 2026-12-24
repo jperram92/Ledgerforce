@@ -12,7 +12,8 @@
  * Rules (selectDueReminders): an invoice is reminded when its open amount as at the run date is
  * positive (A1: paid before the run → nothing). The step is the latest enabled step whose
  * `days_overdue` has been reached. A step is sent once per invoice (A2: re-runs queue nothing), and
- * a lower step never follows a higher one. Money is NUMERIC text and decimal.js only.
+ * a lower step never follows a higher one. Money is NUMERIC text and decimal.js only. An invoice
+ * whose invoice email is held gets no reminder until the email is sent (T-0487, DL-1715).
  */
 import type { Database } from '@ledgerforce/db';
 import { Money } from '@ledgerforce/shared/money';
@@ -20,6 +21,7 @@ import { Decimal } from 'decimal.js';
 import { sql, type Transaction } from 'kysely';
 import { accountWriteBack } from './aged.ts';
 import type { DocumentOutbox } from './invoices.ts';
+import { invoicesWithHeldEmail } from './invoice-email-hold.ts';
 import { pausedParties } from './reminder-pause.ts';
 
 type Trx = Transaction<Database>;
@@ -158,7 +160,14 @@ export async function runOverdueReminders(
   ).rows;
   // UC-04: parties whose reminders are paused (T-0129, migration 0063) get none.
   const paused = await pausedParties(trx, companyId);
-  const items = allItems.filter((i) => !paused.has(i.party_id));
+  // T-0487 (DL-1715): no reminder for an invoice whose invoice email is held — the customer never
+  // received it. No log row either, so the step goes on the first run after the email is sent.
+  const held = await invoicesWithHeldEmail(
+    trx,
+    companyId,
+    allItems.map((i) => i.invoice_id),
+  );
+  const items = allItems.filter((i) => !paused.has(i.party_id) && !held.has(i.invoice_id));
   if (items.length === 0) return { queued: [] };
 
   const sent = await trx

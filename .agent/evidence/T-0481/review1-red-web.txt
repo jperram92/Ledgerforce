@@ -1,0 +1,47 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |web| apps/web/src/reports/logic.test.ts (15 tests | 2 failed) 28ms
+     × P1: the period in progress says it has not ended, with its dates, and never that no frequency is in force 11ms
+     × a period cut at a settings change says part of a quarter or year, its dates, and asks to check with the ATO 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/reports/logic.test.ts > SS-PLAT-536 BAS default note after accounting review 1 (DL-1759) [T-0481] > P1: the period in progress says it has not ended, with its dates, and never that no frequency is in force
+AssertionError: expected 'Opened on the last full quarter for t…' to be 'Your first BAS period in LedgerForce,…' // Object.is equality
+
+Expected: "Your first BAS period in LedgerForce, 1 Oct 2026 to 31 Dec 2026, has not ended yet. A lodgement can be recorded once it has ended."
+Received: "Opened on the last full quarter for the BAS frequency in force, as at 15 Nov 2026 (Australia/Sydney)."
+
+ ❯ apps/web/src/reports/logic.test.ts:175:18
+    173|   it('P1: the period in progress says it has not ended, with its dates…
+    174|     const note = basDefaultNote(base);
+    175|     expect(note).toBe(
+       |                  ^
+    176|       'Your first BAS period in LedgerForce, 1 Oct 2026 to 31 Dec 2026…
+    177|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |web| apps/web/src/reports/logic.test.ts > SS-PLAT-536 BAS default note after accounting review 1 (DL-1759) [T-0481] > a period cut at a settings change says part of a quarter or year, its dates, and asks to check with the ATO
+AssertionError: expected 'Opened on the last full quarter for t…' to be 'Opened on 1 Nov 2026 to 31 Dec 2026, …' // Object.is equality
+
+Expected: "Opened on 1 Nov 2026 to 31 Dec 2026, part of a quarter, because the BAS settings change on 1 Nov 2026. Check that the ATO gave you a BAS for these dates."
+Received: "Opened on the last full quarter for the BAS frequency in force, as at 3 Jan 2027 (Australia/Sydney)."
+
+ ❯ apps/web/src/reports/logic.test.ts:191:7
+    189|         today: '2027-01-03',
+    190|       }),
+    191|     ).toBe(
+       |       ^
+    192|       'Opened on 1 Nov 2026 to 31 Dec 2026, part of a quarter, because…
+    193|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 13 passed (15)
+   Start at  09:17:48
+   Duration  1.17s (transform 188ms, setup 117ms, import 238ms, tests 28ms, environment 577ms)
+

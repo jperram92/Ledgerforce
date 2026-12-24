@@ -323,7 +323,7 @@ export async function recordLodgedBasStatement(
   return { ...snap, replayed: false };
 }
 
-/** Insert a statement with its label and decrease rows (migration 0119). */
+/** Insert a statement with its label and decrease rows (migration 0120). */
 export async function insertLodgementStatement(
   trx: Trx,
   s: {

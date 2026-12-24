@@ -5,7 +5,7 @@
  * before the payout schedule fires) now logs one warn line, a count and the day only, when the
  * previous 24 hours' payout sweep job was never claimed (still waiting, or already removed by the
  * queue's retention); nothing when it ran. Real PostgreSQL; pg-boss through the outbox harness
- * (TestClock: time moves only through `clock.tick`, nothing sleeps). The jobs are sent at the
+ * (TestClock: time moves only through the harness's `tick` and `jump`, nothing sleeps). The jobs are sent at the
  * times the schedules would send them (16:05 and 16:00 UTC).
  *
  * T-0486 re-review 1 R1 (DL-1748): the window is the 24 hours before the check's scheduled 16:00
@@ -43,7 +43,7 @@ async function tickTo(hh: number, mm: number): Promise<void> {
   const d = new Date(t);
   let target = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), hh, mm);
   while (target <= t) target += 24 * HOUR;
-  await h.clock.tick(target - t);
+  await h.jump(target - t);
 }
 /** Sends tonight's payout sweep job, as the schedule does at 16:05. */
 const sendSweep = async () => (await h.owner.send(STRIPE_PAYOUT_SWEEP_QUEUE, {})) ?? '';
@@ -80,7 +80,7 @@ async function runWaitingSweeps(ids: string[]): Promise<void> {
       ids.map(async (id) => (await h.owner.getJobById(STRIPE_PAYOUT_SWEEP_QUEUE, id))?.state),
     );
   for (let i = 0; i < 300 && (await states()).some((st) => st !== 'completed'); i++) {
-    await h.clock.tick(2_000);
+    await h.tick(2_000);
   }
   expect(await states()).toEqual(ids.map(() => 'completed'));
   await b.stop({ graceful: false });
@@ -94,6 +94,8 @@ beforeAll(async () => {
 }, 240_000);
 
 afterEach(async () => {
+  // T-0502 (DL-1758): a test that timed out mid-move finishes it before anything else runs.
+  await h.idle();
   for (const b of running.splice(0)) await b.stop({ graceful: false });
   for (const j of await h.owner.findJobs(STRIPE_PAYOUT_SWEEP_QUEUE, { queued: true }))
     await h.owner.cancel(STRIPE_PAYOUT_SWEEP_QUEUE, j.id);
@@ -133,7 +135,7 @@ describe("SS-PLAT-522 the nightly check logs when the previous night's payout sw
     ]);
     // Retention (20 h) and the next maintenance remove the unclaimed job: a removed job counts too.
     await h.owner.supervise(STRIPE_PAYOUT_SWEEP_QUEUE);
-    await h.clock.tick(STRIPE_PAYOUT_SWEEP_RETENTION_SECONDS * 1000 + 6 * MIN);
+    await h.jump(STRIPE_PAYOUT_SWEEP_RETENTION_SECONDS * 1000 + 6 * MIN);
     await h.owner.supervise(STRIPE_PAYOUT_SWEEP_QUEUE);
     expect(await h.owner.findJobs(STRIPE_PAYOUT_SWEEP_QUEUE)).toEqual([]);
     // Checked as if retried later that night (its scheduled time stays the same 16:00).
@@ -200,7 +202,7 @@ describe('SS-PLAT-522 a late or retried check gives the on-time answer [T-0493, 
       (await h.owner.getJobById(STRIPE_PAYOUT_SWEEP_CHECK_QUEUE, check))?.state !== 'completed';
       i++
     ) {
-      await h.clock.tick(2_000);
+      await h.tick(2_000);
     }
     expect((await h.owner.getJobById(STRIPE_PAYOUT_SWEEP_CHECK_QUEUE, check))?.state).toBe(
       'completed',

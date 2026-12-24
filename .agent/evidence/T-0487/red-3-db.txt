@@ -1,0 +1,126 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:33839
+(node:28769) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-pdf-review.db.test.ts (6 tests | 5 failed) 3259ms
+     × SS-PLAT-511 the view shows today’s document and the masked account; a reissue review lets the PDF job store version 2 with a snapshot 353ms
+     × SS-PLAT-511 details changed after the decision: the PDF job stores nothing (REVIEW_OUTDATED); a new review then works 255ms
+     × SS-PLAT-511 a mismatch prints and sends nothing, keeps the PDF blocked and closes the Sync issues with a note 271ms
+     × SS-PLAT-512 held email: one email with the new PDF and a body from its snapshot; retries send nothing more 284ms
+     × SS-PLAT-512 an invoice whose email was not held gets no email from the review 230ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-511 a person resolves a legacy PDF that needs review [T-0487] > SS-PLAT-511 the view shows today’s document and the masked account; a reissue review lets the PDF job store version 2 with a snapshot
+RenditionError: invoice INV-000001: its PDF was stored before LedgerForce recorded what a PDF prints, and the company has had a remittance account since, so it may print a replaced account. It is not reissued or sent automatically: check the invoice and its bank details, then issue it again by hand (T-0487). Nothing was stored.
+ ❯ reissueDocument packages/modules/documents/src/invoice-rendition.ts:474:11
+    472|        WHERE company_id = ${input.companyId} AND id = ${input.invoiceI…
+    473|     const no = rows[0]?.invoice_no ?? input.invoiceId;
+    474|     throw new RenditionError(
+       |           ^
+    475|       'REISSUE_NEEDS_REVIEW',
+    476|       `invoice ${no}: its PDF was stored before LedgerForce recorded w…
+ ❯ loadInvoiceRenditionSource packages/modules/documents/src/invoice-rendition.ts:426:14
+ ❯ packages/outbox/src/deliver.ts:195:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ Object.prepare apps/worker/src/invoice-pdf-job.ts:120:22
+ ❯ deliverToHandler packages/outbox/src/deliver.ts:215:16
+ ❯ deliver packages/outbox/src/deliver.ts:246:17
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:265:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-511 a person resolves a legacy PDF that needs review [T-0487] > SS-PLAT-511 details changed after the decision: the PDF job stores nothing (REVIEW_OUTDATED); a new review then works
+AssertionError: expected RenditionError: invoice INV-000001: its P… { …(2) } to match object { code: 'REVIEW_OUTDATED', …(1) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+- {
+-   "code": "REVIEW_OUTDATED",
++ RenditionError {
++   "code": "REISSUE_NEEDS_REVIEW",
+    "retryable": false,
+  }
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:345:6
+    343|     await expect(
+    344|       run(x, invoicePdfHandler({ renderer, outbox, kms }), request?.id…
+    345|     ).rejects.toMatchObject({ code: 'REVIEW_OUTDATED', retryable: fals…
+       |      ^
+    346|     expect((await current(x))?.version).toBe(1);
+    347|     const again = await view(x);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-511 a person resolves a legacy PDF that needs review [T-0487] > SS-PLAT-511 a mismatch prints and sends nothing, keeps the PDF blocked and closes the Sync issues with a note
+AssertionError: expected [] to deeply equal [ …(2) ]
+
+- Expected
++ Received
+
+- [
+-   "01a2a49b-eb67-7484-9a46-ec9e7845d59a",
+-   "01a2a49b-eb73-7de7-abb2-647ef9cebc5f",
+- ]
++ []
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:380:47
+    378|     expect(r).toMatchObject({ created: true, requested: null });
+    379|     expect(outbox.events).toEqual([]);
+    380|     expect([...r.review.syncIssueIds].sort()).toEqual([issueId, pdfIss…
+       |                                               ^
+    381|     for (const id of [issueId, pdfIssue]) {
+    382|       expect(await issueOf(id)).toEqual({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-512 the held invoice email is sent once after the review [T-0487] > SS-PLAT-512 held email: one email with the new PDF and a body from its snapshot; retries send nothing more
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:404:25
+    402|     const { storedEvent, issueId } = await holdEmail(x, sender);
+    403|     const v = await view(x);
+    404|     expect(v.emailHeld).toBe(true);
+       |                         ^
+    405|     const outbox = recordingOutbox();
+    406|     const r = await decide(x, outbox, reissueDecision(reviewer, v.dige…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-512 the held invoice email is sent once after the review [T-0487] > SS-PLAT-512 an invoice whose email was not held gets no email from the review
+RenditionError: invoice INV-000001: its PDF was stored before LedgerForce recorded what a PDF prints, and the company has had a remittance account since, so it may print a replaced account. It is not reissued or sent automatically: check the invoice and its bank details, then issue it again by hand (T-0487). Nothing was stored.
+ ❯ reissueDocument packages/modules/documents/src/invoice-rendition.ts:474:11
+    472|        WHERE company_id = ${input.companyId} AND id = ${input.invoiceI…
+    473|     const no = rows[0]?.invoice_no ?? input.invoiceId;
+    474|     throw new RenditionError(
+       |           ^
+    475|       'REISSUE_NEEDS_REVIEW',
+    476|       `invoice ${no}: its PDF was stored before LedgerForce recorded w…
+ ❯ loadInvoiceRenditionSource packages/modules/documents/src/invoice-rendition.ts:426:14
+ ❯ packages/outbox/src/deliver.ts:195:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ Object.prepare apps/worker/src/invoice-pdf-job.ts:120:22
+ ❯ deliverToHandler packages/outbox/src/deliver.ts:215:16
+ ❯ deliver packages/outbox/src/deliver.ts:246:17
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:450:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 1 passed (6)
+   Start at  20:33:25
+   Duration  6.35s (transform 1.18s, setup 0ms, import 2.03s, tests 3.26s, environment 0ms)
+

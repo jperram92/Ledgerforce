@@ -1,0 +1,121 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:41875
+ ❯ |db| packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts (4 tests | 4 failed) 1911ms
+     × SS-PLAT-511 no review, then a mismatch review, refuse the reissue; a reissue review allows the next version 163ms
+     × SS-PLAT-511 a later mismatch review blocks a reissue that an earlier reissue review allowed 179ms
+     × SS-PLAT-511 a review names the current legacy version, needs all confirmations for reissue and a reason 211ms
+     × SS-PLAT-511 a review is never changed or removed, and another tenant sees none 181ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts > SS-PLAT-511 a legacy PDF is issued again only after a person reviews it [T-0487] > SS-PLAT-511 no review, then a mismatch review, refuse the reissue; a reissue review allows the next version
+AssertionError: promise resolved "{ id: '01a2a492-1789-786a-a630-b1cb3…' }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "id": "01a2a492-1789-786a-a630-b1cb308fcd11",
+  }
+
+ ❯ packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts:133:37
+    131|     const x = await fixture();
+    132|     const legacy = await insertLegacy(x);
+    133|     await expect(reissue(x, legacy)).rejects.toMatchObject({ code: '23…
+       |                                     ^
+    134|     await expect(reissue(x, legacy, 'remittance_changed')).rejects.toM…
+    135|       code: '23514',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |db| packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts > SS-PLAT-511 a legacy PDF is issued again only after a person reviews it [T-0487] > SS-PLAT-511 a later mismatch review blocks a reissue that an earlier reissue review allowed
+error: relation "app.document_rendition_review" does not exist
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts:108:22
+    106|   };
+    107|   return x.f.inTenant(async (trx) => {
+    108|     const { rows } = await sql<{ id: string }>`
+       |                      ^
+    109|       INSERT INTO app.document_rendition_review
+    110|         (company_id, document_type, document_id, rendition_id, outcome…
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts:108:22
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts:154:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |db| packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts > SS-PLAT-511 a legacy PDF is issued again only after a person reviews it [T-0487] > SS-PLAT-511 a review names the current legacy version, needs all confirmations for reissue and a reason
+AssertionError: expected error: relation "app.document_rendition_r… { …(15) } to match object { code: '23514' }
+(17 matching properties omitted from actual)
+
+- Expected
++ Received
+
+- {
+-   "code": "23514",
++ DatabaseError {
++   "code": "42P01",
+  }
+
+ ❯ packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts:166:42
+    164|     const x = await fixture();
+    165|     const legacy = await insertLegacy(x);
+    166|     await expect(review(x, randomUUID())).rejects.toMatchObject({ code…
+       |                                          ^
+    167|     await expect(review(x, legacy, { lines_match: false })).rejects.to…
+    168|       code: '23514',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |db| packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts > SS-PLAT-511 a legacy PDF is issued again only after a person reviews it [T-0487] > SS-PLAT-511 a review is never changed or removed, and another tenant sees none
+error: relation "app.document_rendition_review" does not exist
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts:108:22
+    106|   };
+    107|   return x.f.inTenant(async (trx) => {
+    108|     const { rows } = await sql<{ id: string }>`
+       |                      ^
+    109|       INSERT INTO app.document_rendition_review
+    110|         (company_id, document_type, document_id, rendition_id, outcome…
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts:108:22
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts:181:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  20:22:43
+   Duration  4.20s (transform 844ms, setup 0ms, import 1.19s, tests 1.91s, environment 0ms)
+

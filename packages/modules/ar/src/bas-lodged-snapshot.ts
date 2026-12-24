@@ -84,7 +84,7 @@ async function insertSnapshot(
     rows: readonly Row[];
   },
 ): Promise<void> {
-  // T-0464 (migration 0119, ADR-0140 A10): a decrease released by a statement of another
+  // T-0464 (migration 0120, ADR-0140 A10): a decrease released by a statement of another
   // lodgement may still be listed as claimed by that lodgement's superseded 0116 snapshot, which
   // the 0116 one-claim index counts. Such a record is stored as a statement of its own origin.
   const claimedRows = s.rows.filter((r) => r.treatment !== 'excluded');

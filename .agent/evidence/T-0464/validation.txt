@@ -6,3 +6,8 @@ Playwright bas-lodged-statement + bas-lodged-review + bas-preparation: 26 passed
 pnpm typecheck 0; eslint 0 (19 changed ts/tsx files); prettier --check 0; Semgrep 0 findings on 19 files
 evidence:tests db SS-PLAT-530..534 passed; api-db SS-PLAT-534 passed
 gate evidence T-0464 PASS; gate memory T-0464 PASS; verify.sh not run (coordinator instruction)
+# merge of T-0487 (cca0a382) and migration renumbered 0119 -> 0120, 2026-12-24
+vitest db packages/db/src + bas-lodged* + bas-stored* + model: 32 files, 1400 passed
+vitest db rls, migrate, search-path, document-rendition-upgrade, tax, single-supply-bas (cross-tenant), documents: 22 files, 1306 passed
+vitest unit migrate.test.ts 36 passed; api-db tax 16 passed; web reports + sales passed
+typecheck 0; eslint 0; prettier 0; Semgrep 0 findings (43 files); gate evidence PASS; gate memory PASS
