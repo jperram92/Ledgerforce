@@ -250,6 +250,18 @@ const SWITCHED_OFF = {
   next: `It was turned off while this record was being sent. If Salesforce should still be connected, ask ${OPERATOR} to turn it back on, then retry; otherwise ignore this issue.`,
 };
 
+/**
+ * Codes from connectors other than Salesforce that have their own words (T-0466 review L3,
+ * DL-1729). `PAYOUT_LATE_MATCH`: the Stripe connector's `stripe.payout.late_match` handler; its
+ * message names the payout, its entry number, the line's bank account and date.
+ */
+const OTHER_CODES: Record<string, { heading: string; next: string }> = {
+  PAYOUT_LATE_MATCH: {
+    heading: 'A failed Stripe payout is matched to a later bank deposit',
+    next: 'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry. Unmatching cannot be undone, and the bank may date the line a day later than Stripe, so check first.',
+  },
+};
+
 function knownCode(e: Pick<SyncIssueError, 'code' | 'message'>): keyof typeof CODES | null {
   if (e.code && e.code in CODES) return e.code as keyof typeof CODES;
   return SYNC_ERROR_CODES.find((c) => new RegExp(`\\b${c}\\b`).test(e.message)) ?? null;
@@ -276,6 +288,8 @@ export function explainError(
     return { heading: s.heading, next: s.next, code: null };
   }
   if (e.name === 'SalesforceConnectionNotFound') return { ...SWITCHED_OFF, code: null };
+  const other = e.code && Object.hasOwn(OTHER_CODES, e.code) ? OTHER_CODES[e.code] : undefined;
+  if (other) return { ...other, code: null };
   const base =
     e.kind !== null && e.kind in KINDS
       ? KINDS[e.kind as keyof typeof KINDS]
@@ -284,6 +298,39 @@ export function explainError(
         : UNKNOWN;
   const code = knownCode(e);
   return { heading: base.heading, next: code ? CODES[code] : base.next, code };
+}
+
+export const NOT_AFFECTED =
+  'Your books are not affected: documents keep posting while Salesforce is behind.';
+
+/**
+ * The issue page's title and gloss. A Stripe payout matched to a later deposit (T-0466 review L3,
+ * DL-1729) is not a record that failed to send, and the books do hold a match a person must check,
+ * so it says that instead; every other issue keeps the sending words.
+ */
+export function issueHeadline(
+  e: Pick<SyncIssueError, 'code'>,
+  record: string,
+  to: string,
+  status: SyncIssueStatus,
+): { title: string; gloss: string } {
+  const state = `Status: ${STATUS_WORD[status]}.`;
+  if (e.code === 'PAYOUT_LATE_MATCH') {
+    return {
+      title:
+        status === 'resolved'
+          ? `${record}: the bank match was corrected and the retry succeeded`
+          : `${record}: a failed Stripe payout is still matched to a bank deposit`,
+      gloss: `${state} The payout failure is posted; the bank match stays as it is until a person checks it.`,
+    };
+  }
+  return {
+    title:
+      status === 'resolved'
+        ? `${record} was sent to ${to} after a retry`
+        : `${record} was not sent to ${to}`,
+    gloss: `${state} ${NOT_AFFECTED}`,
+  };
 }
 
 const SYNC_MESSAGES: Record<string, string> = {

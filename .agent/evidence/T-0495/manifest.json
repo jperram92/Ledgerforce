@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0495",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-520",
+      "file": ".agent/evidence/T-0495/20261224-030034-tests-db.json",
+      "test": "8 test(s): packages/db/src/testing/test-db.db.test.ts › SS-PLAT-520 createTestDatabase().close() drops its database [T-0495] › names the database with this run prefix and drops it on close | packages/db/src/testing/test-db.db.test.ts › SS-PLAT-520 createTestDatabase().close() drops its database [T-0495] › drops a migrated database too | packages/db/src/testing/test-db.db.test.ts › SS-PLAT-520 createTestDatabase().close() drops its database [T-0495] › never cuts off a session the test still holds: close() resolves, warns, keeps the database | packages/db/src/testing/test-db.db.test.ts › SS-PLAT-520 createTestDatabase().close() drops its database [T-0495] › a failed drop cannot replace the error of a test that closes in finally | packages/db/src/testing/test-db.db.test.ts › SS-PLAT-520 dropTestDatabase never throws [T-0495] › refuses a name outside the run prefix without connecting | packages/db/src/testing/test-db.db.test.ts › SS-PLAT-520 dropTestDatabase never throws [T-0495] › reports a connection failure instead of throwing | packages/db/src/testing/test-db.db.test.ts › SS-PLAT-520 dropRunDatabases sweeps only this run [T-0495] › drops only databases of the given run prefix, with FORCE, and nothing else | packages/db/src/testing/test-db.db.test.ts › SS-PLAT-520 dropRunDatabases sweeps only this run [T-0495] › refuses any prefix that is not a run prefix",
+      "commit": "93132cff7752",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:00:34.811Z",
+      "result": "passed"
+    }
+  ]
+}

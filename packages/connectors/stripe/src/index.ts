@@ -9,3 +9,4 @@ export * from './payout-sweep.ts';
 export * from './payout-not-posted.ts';
 export * from './refund-sweep.ts';
 export * from './refund-failed.ts';
+export * from './payout-late-match.ts';

@@ -45,13 +45,35 @@ describe('T-0463 unexpectedErrorLine', () => {
       route: { path: '/ar/invoices/:id' },
     } as unknown as Request;
     const line = unexpectedErrorLine(new TypeError(RAW), req);
-    expect(line).toBe('unexpected error TypeError on GET /ar/invoices/:id (request -)');
+    // T-0478: then where it was raised (this file), as path:line only.
+    expect(line).toMatch(
+      /^unexpected error TypeError on GET \/ar\/invoices\/:id \(request -\) at apps\/api\/src\/security\/redacting-exception\.filter\.test\.ts:\d+(, [^ ]+:\d+)?$/,
+    );
     expect(line).not.toContain('beef');
   });
 
   it('without a request or route it still logs class and code only', () => {
-    expect(unexpectedErrorLine(new RangeError(RAW), undefined)).toBe(
+    expect(unexpectedErrorLine(new RangeError(RAW), undefined)).toMatch(
+      /^unexpected error RangeError on - - \(request -\) at apps\/api\/src\/security\/redacting-exception\.filter\.test\.ts:\d+(, [^ ]+:\d+)?$/,
+    );
+    // An error without application frames (or no stack) logs no location.
+    const bare = new RangeError(RAW);
+    bare.stack = String(bare);
+    expect(unexpectedErrorLine(bare, undefined)).toBe(
       'unexpected error RangeError on - - (request -)',
+    );
+  });
+
+  it('T-0478 a database error on our schemas adds the constraint name', () => {
+    const e = Object.assign(new Error(RAW), {
+      name: 'error',
+      code: '23505',
+      schema: 'app',
+      constraint: 'invoice_number_uq',
+    });
+    e.stack = String(e);
+    expect(unexpectedErrorLine(e, undefined)).toBe(
+      'unexpected error error 23505 constraint invoice_number_uq on - - (request -)',
     );
   });
 });

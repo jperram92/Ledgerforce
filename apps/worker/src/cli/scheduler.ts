@@ -25,7 +25,10 @@ import { beat, heartbeatPool } from '../heartbeat.ts';
 import { checkPgBossPins } from '../pgboss-pins.ts';
 import { installInboxPollSchedule, startInboxFanOutWorker } from '../inbox-poll-jobs.ts';
 import { startMaintenance } from '../queue-admin.ts';
-import { installStripePayoutSweepSchedule } from '../stripe-payout-sweep.ts';
+import {
+  installStripePayoutSweepSchedule,
+  startStripePayoutSweepCheckWorker,
+} from '../stripe-payout-sweep.ts';
 import {
   installStripeRefundSweepSchedule,
   startStripeRefundSweepFanOutWorker,
@@ -61,6 +64,8 @@ await installStripeRefundSweepSchedule(owner);
 await startStripeRefundSweepFanOutWorker(owner, url);
 // The nightly Stripe payout catch-up sweep (T-0402, ADR-0142): one job, no fan-out.
 await installStripePayoutSweepSchedule(owner);
+// T-0493 (DL-1732): logs a count when the previous night's payout sweep job was never claimed.
+await startStripePayoutSweepCheckWorker(owner);
 
 const pool = heartbeatPool(url);
 await beat(pool, heartbeat);

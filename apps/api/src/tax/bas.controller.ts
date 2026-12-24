@@ -216,6 +216,7 @@ function preparationView(p: SingleSupplyBasPreparation) {
       carried_in_tax: p.gstReconciliation.carriedInTax,
       control_after_moves: p.gstReconciliation.controlAfterMoves,
       reported_1a: p.gstReconciliation.reported1A,
+      adjustment_1b: p.gstReconciliation.adjustment1B,
       unexplained: p.gstReconciliation.unexplained,
       moved: p.gstReconciliation.moved.map((m) => ({
         direction: m.direction,

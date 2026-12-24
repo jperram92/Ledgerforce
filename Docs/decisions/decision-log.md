@@ -8352,6 +8352,156 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: documenting a manual repair for failed requests without a Sync issue (rejected: the recency rule is small and safe; a late run is harmless).
 - ADR: ADR-0136 amendment 6, ADR-0143 amendment 3 (Accepted) · Status: accepted
 
+### DL-1724 — Node 22.24.0, Vite 8.3.8, parse5 8.1.1 and domutils 4.1.2 for the image scan
+- Date: 2026-12-23 · By: claude (lead) · Task: T-0494 · Category: security
+- Decision: pin Node 22.24.0 (`.nvmrc`, both base images by digest) and Vite 8.3.8; force parse5 and domutils to their fixed versions with pnpm overrides, because jsdom and the LWC test preset still ask for older ones. Rename a made-up idempotency key in a Stripe test that the secret scan reads as an API key. Scanner thresholds and exception lists are unchanged.
+- Why: the image scan reports one Critical (Vite) and six High findings, all with fixes. Vite, parse5 and domutils are development tools; the scan lists them for the runtime images too.
+- Alternatives: remove the lockfile from the images so that the scan stops listing development tools (not chosen here: it would hide the finding instead of fixing it); Vite 8.4 (rejected: a minor upgrade is not needed for the fix).
+- ADR: none (development tools and a patch release of the runtime) · Status: accepted
+
+### DL-1725 — The PostgreSQL 17.12 crash in CI becomes T-0495
+- Date: 2026-12-23 · By: claude (lead) · Task: T-0495 · Category: process
+- Decision: research the segmentation fault as its own card before the release; do not change the workflow, the tests or the gate to get green.
+- Why: every failed coverage run examined on GitHub shows the same crash in PostgreSQL 17.12, the version the product runs on, and no newer 17 minor exists yet.
+- Alternatives: rerun until green (rejected: it fails every time); drop the second pass (rejected: weakens gate 2c).
+- ADR: none · Status: accepted
+
+### DL-1716 — A late-matched failed payout is flagged by a read-only handler on the GP-061 `ledger.entry.posted` event (T-0466, DL-1658)
+- Date: 2026-12-23 · By: claude · Task: T-0466 · Category: architecture
+- Decision: The Sync issue comes from a new read-only outbox handler `stripe.payout.late_match` (`packages/connectors/stripe/src/payout-late-match.ts`, registered in `apps/worker/src/main.ts`) subscribed to `ledger.entry.posted`. For a GP-061 entry (source type `payments_stripe_payout_failure`) it reads the payout's GP-027 entry and its **active** (`matched`) statement-line matches dated **after** `failed_on`; if any exist it fails permanently (`StripePayoutLateMatch`, `PAYOUT_LATE_MATCH`, `retryable: false`), so the outbox dead-letters the event at once into one Sync issue naming the payout, the line id(s), their dates and the failure date; otherwise, and for every other posting, it returns. Nothing is unmatched automatically; a line dated on `failed_on` is not flagged (DL-1640, DL-1658). Research gate (card step 1): (a) where — the posting engine already writes `ledger.entry.posted` in the GP-061 transaction, and both the webhook (apps/api `stripe-webhook.controller.ts`, `posting: { outbox }`) and the nightly sweep (worker, `ledgerOutbox(boss)`) post with it, so no new topic, no new config on `processPayoutObject` and no change in the posting path are needed; the precedent is `email.remittance_advice` on the same topic (T-0063 era) and the read-only report handlers of DL-1622 and the refund checks; (b) dedupe — see DL-1717; (c) the reconciliation screen — unchanged: the GP-061 already shows as an outstanding book item and the GP-027 as matched; a marker on the screen is carded as T-0492.
+- Why: commit order. The handler runs after the GP-061 transaction commits and reads committed rows. Match then failure: the failure takes the payout's advisory lock (`lockPayout`) and the 0112 guard takes the same lock in the match's transaction, so the failure either starts after the match committed or waits for it; the match is visible to the handler. Failure then match: the match waits for the failure's lock, then the 0112 guard sees the failure and refuses it (23514 `bank_match_payout_failed`), so there is nothing to flag. Both orders are tests in SS-PLAT-514. Raising inside the posting transaction would need an outbox handle in `processPayoutObject` (new configuration on two call sites) and a second issue model; a dead-lettered delivery is the Sync issues inbox's model (migration 0030), and a retry resolves the issue once the person has unmatched (T-0071). Xero, QuickBooks Online and Odoo likewise never undo a reconciled bank line on a later bank-side event; they leave it to the user (DL-1640).
+- Alternatives: a new outbox topic published by the connector inside the failure transaction (rejected: same result with more plumbing); refuse the failure posting (rejected, DL-1658: the failure is a fact the ledger must record); unmatch automatically (rejected: changes a person's reconciliation, may be under a completed one); a check at match time only (rejected: 0112 already refuses matches after the failure; the gap is matches before it).
+- ADR: none (no schema, API or posting change; an additional outbox consumer of an existing topic) · Status: accepted
+
+### DL-1717 — One Sync issue per payout: one GP-061 event per payout, all late lines in one message (T-0466)
+- Date: 2026-12-23 · By: claude · Task: T-0466 · Category: architecture
+- Decision: The issue is keyed by the GP-061 `ledger.entry.posted` event (the inbox key is event + handler). GP-061 is posted once per payout (idempotency key `stripe-payout-failure:<po_…>`, unique `stripe_payout_failure` row), and a redelivered failure returns `payout_failure_duplicate` without posting, so Stripe redelivering the webhook or the sweep re-listing the payout adds no event and no issue. All late-matched lines of the payout are listed in that one message (ordered by date and id); amounts and line descriptions are left out (descriptions can carry personal data; the line id and date identify it on the reconciliation screen). The message tells the person to unmatch (reopening a completed reconciliation first), re-match and retry the issue.
+- Why: the card's "one open Sync issue" and the coordinator's "one per payout however often Stripe redelivers"; the card's suggested key (payout + line) would give several issues for one payout when the GP-027 explains split lines, which is one decision for the person.
+- Alternatives: one issue per line (rejected: see above); a lookup of earlier reports by payout id, as DL-1622 does (rejected: not needed, the event is already unique per payout).
+- ADR: none · Status: accepted
+
+### DL-1718 — T-0466 tests: handler cases in the bank module, the inbox path in the worker with bank rows written as lf_app; T-0492 carded (T-0466)
+- Date: 2026-12-23 · By: claude · Task: T-0466 · Category: process
+- Decision: SS-PLAT-514 (`packages/modules/bank/src/payout-late-match.db.test.ts`) runs the connector's real posting path with a posting outbox that records each `ledger.entry.posted` event and calls the handler on the recorded GP-061 event: both commit orders (with real lock waits), the on-date line, three redeliveries, unmatch then success, other postings ignored. SS-PLAT-515 (`apps/worker/src/stripe-payout-late-match.db.test.ts`) runs the real outbox worker and Sync issue worker on the harness clock (no sleeps) and checks one open issue in the inbox. The worker does not depend on `@ledgerforce/bank`, so that test writes the bank account, statement, lines and matches as lf_app with plain SQL (the account-number ciphertext columns get random bytes of the checked lengths; nothing is decrypted) instead of adding a dev dependency. Worker change kept to the handler registration (another builder works in apps/worker on logging). SS-PLAT-465 (T-0454) is unchanged: it pins that the failure posts and the match stays. T-0492 is carded for a marker on the reconciliation screen.
+- Why: the coordinator's request for both commit orders and the redelivery case, with small apps/worker changes; no new dependency or lockfile change.
+- Alternatives: add `@ledgerforce/bank` as a worker dev dependency (rejected: lockfile change in a shared area for one fixture); test only the handler (rejected: the inbox path and the redelivery count need the real outbox).
+- ADR: none · Status: accepted
+
+### DL-1729 — Late-match issue: say the dates may differ by a day; name bank account, line date and entry number; own words on the Sync issue screen (T-0466, review L2 and L3)
+- Date: 2026-12-23 · By: claude · Task: T-0466 · Category: security
+- Decision: (L2) The check keeps comparing the line's date with Stripe's UTC failure date (`failed_on`), the same comparison as the 0112 guard (DL-1591, DL-1640), so check and guard agree. The message now says the failure date is UTC, that a deposit after it is *unlikely* (not impossible) to come from the payout, that the bank dates its lines in its own time zone so the dates may differ by a day, and to check the bank statement before unmatching because unmatching cannot be undone (the guard then refuses the line for this payout). Comparing local dates is carded as T-0496. (L3) The message names the payout, its payout entry by `entry_no`, and the matched line by bank account name and date; it drops the line UUID and "GP-027" (the bank screens show no line ids, so DL-1717's statement that the id identifies the line on screen is withdrawn). One entry has at most one active match (`bank_match_entry_active_uq`, review I1), so the message names one line. The Sync issue screen gets its own heading and next step for `PAYOUT_LATE_MATCH` (`apps/web/src/sync/logic.ts`, matched on the stored error code before the Salesforce defaults), and the issue page's title and gloss say a failed payout is still matched to a deposit instead of "was not sent to Stripe" and "your books are not affected … while Salesforce is behind" (`issueHeadline`).
+- Why: review L2 and L3. No company or bank account time zone is stored (the only stored zone, `sod_settings.report_timezone`, is tenant-wide and used for BAS periods and notice emails, not bank dates), so a local comparison needs a new setting and a guard change (migration) in both 0112 and the handler: wider than this fix. The error is one-sided (it can flag too much, east of UTC, never too little), so a softer message with an explicit check-first step is the safe interim.
+- Alternatives: compare with `failed_on + 1` in the handler only (rejected: the handler and the guard would disagree, and a real late match on the next day would go unflagged); use `report_timezone` (rejected: tenant-wide, not a bank date setting); keep the line UUID (rejected: not visible on any screen).
+- ADR: none · Status: accepted (supersedes DL-1717's sentence about the line id only)
+
+### DL-1730 — A release query lists late matches made before the check was deployed (T-0466, review L1)
+- Date: 2026-12-23 · By: claude · Task: T-0466 · Category: security
+- Decision: `Docs/process/release-conditions.md` gains a section *Queries to run at release* with the exact read-only SQL, run once per tenant with Stripe payouts as `lf_app` under `SET LOCAL app.tenant_id`, after the release is fully rolled out, plus a row in *Checks and actions that are not cards*. It applies the handler's rule (`posted_on > failed_on`, active match on the payout's entry) and returns company, payout, failure date, payout entry number, bank account and line date. `packages/modules/bank/src/payout-late-match.db.test.ts` (SS-PLAT-521) reads the SQL from the document and runs it: it returns exactly the payouts the handler flags, nothing in another tenant; a `>=` mutation fails it.
+- Why: review L1: events delivered before the handler existed (or completed by an older worker in a rolling deploy) are never checked. A one-off query is enough: no live tenant is known to have Stripe payouts yet, and a re-run job would need a new outbox replay mechanism.
+- Alternatives: replay every GP-061 event at start-up (rejected: new mechanism, re-raises issues people already ignored); a migration that scans (rejected: migrations run as `lf_migrator` across tenants and must not raise Sync issues).
+- ADR: none · Status: accepted
+
+### DL-1743 — Owner approved two protected changes: one Gitleaks entry, and 1 GB of shared memory for PostgreSQL (T-0494, T-0495)
+- Date: 2026-12-24 · By: claude (lead) · Task: T-0494, T-0495 · Category: security
+- Decision: (1) `.gitleaksignore` gains one entry, for `generic-api-key` at line 411 of `packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts` in commit 7fdf7507: a made-up idempotency label in a test. (2) `--shm-size=1g` on the three `postgres:17` services in `.github/workflows/ci.yml`, and `shm_size: 1gb` on the `postgres` service in `infra/compose/compose.yaml`. The product owner approved both on 2026-12-24.
+- Why: (1) the scan reads the whole history, and history is never rewritten; the working tree passes since T-0494. (2) PostgreSQL 15 to 19 can crash with a segmentation fault when its statistics area must grow while `/dev/shm` is full (RQ-0259 on the T-0495 branch); the fixed minor is due 2027-02-11.
+- Alternatives: ignore the file or the rule (rejected: would hide a real key); pin an older minor (rejected: 17.11 and 16.15 crash the same way); `min_dynamic_shared_memory` (works, but a GitHub service container takes no server command).
+- ADR: none · Status: accepted
+
+### DL-1726 — The CI segfault is the upstream pgstats bug on a full /dev/shm, not a 17.12 regression; no pinned minor or migration change
+- Date: 2026-12-24 · By: claude · Task: T-0495 · Category: technical
+- Decision:
+  - Cause (RQ-0259): the cumulative statistics area outgrows CI's 64 MB `/dev/shm`. A failed DSM resize leaves a statistics entry with no body, and the next reader segfaults. This is the upstream bug reported on pgsql-hackers and pgsql-bugs, back-patched to 15–19 on 2026-11-24 but in no release before the 2027-02-11 minors.
+  - Reproduced with real 17.12, 17.11 and 16.15 under a constrained `/dev/shm`. A crash needed about 490 undropped harness databases on 64 MB; nothing crashed at 1 GB or with `min_dynamic_shared_memory`.
+  - Pinning an older minor is therefore no remedy, and no migration is changed: migrations only expose the bug.
+  - Two proposals, not applied, need the owner's OK: `--shm-size=1g` for the three CI postgres services, and `shm_size` for the compose postgres. The exact diffs are in RQ-0259.
+  - Moving production to 17.13 when it is published needs a card then.
+- Why: every failed run shows the same process logging "could not resize shared memory segment … No space left on device" shortly before signal 11, and the reproduction gives the same backtrace as the upstream report.
+- Alternatives:
+  - pin 17.11 (rejected: it crashes the same way);
+  - drop gate 2c's second pass (rejected: it weakens a gate);
+  - edit the workflow here (rejected: it needs the owner's OK).
+- ADR: none · Status: accepted
+
+### DL-1727 — The db test harness drops its databases: close() without FORCE, an end-of-run sweep by the run's own prefix
+- Date: 2026-12-24 · By: claude · Task: T-0495 · Category: technical
+- Decision:
+  - Names: each db global setup picks `lf_test_<8 hex>_`, and test databases are `<prefix><12 hex>`.
+  - `TestDatabase.close()` ends its pools, then runs `DROP DATABASE` **without FORCE**. It never throws for a failed drop: it warns and leaves the database to the sweep. So a test's own connection is never cut off, and a `finally { close() }` cannot replace a test's error.
+  - Teardown drops the run's leftovers **WITH (FORCE)**. It matches the prefix with `starts_with` (`_` is a LIKE wildcard), accepts only `<prefix><12 hex>` names, and refuses any other prefix. A developer's database on `LF_TEST_DATABASE_URL`, another run's databases and pre-change databases are never touched.
+  - `migrate.db.test.ts` closes each test's database in `afterEach`; until now it leaked five of six per run.
+- Why: one CI server kept about 560 databases across gates 2b and 2c, which is what filled `/dev/shm` (RQ-0259 R1 and R7). Dropping keeps about one database per worker.
+- Alternatives:
+  - FORCE in `close()` (rejected: it kills pools a test still holds, and pg pools in 'throw' mode then crash the worker);
+  - sweeping every `lf_test_%` database (rejected: it could hit another run or a developer's database).
+- ADR: none (test harness only) · Status: accepted
+
+### DL-1728 — How the PostgreSQL crash was reproduced, and where the scripts live
+- Date: 2026-12-24 · By: claude · Task: T-0495 · Category: process
+- Decision:
+  - Binaries: Zonky embedded-postgres-binaries 17.12.0 and 17.11.0 from Maven Central (SHA-1 and SHA-256 checked), unpacked in the scratchpad and never committed or installed.
+  - Each server runs as an unprivileged system user on a private port, in a private mount namespace whose `/dev/shm` is a small tmpfs. There is no Docker, and other processes on the machine are untouched.
+  - The driver and shell scripts are kept as evidence under `.agent/evidence/T-0495/scripts/` (moved out of `packages/db`), not as tooling.
+- Why: the card asked for a real 17.12 reproduction without Docker. The namespace gives exactly CI's 64 MB `/dev/shm` without affecting the other builders.
+- Alternatives: an LD_PRELOAD shim that fails posix_fallocate (not needed: the real tmpfs limit reproduces it).
+- ADR: none (no dependency added) · Status: accepted
+
+### DL-1719 — T-0486 AC-1: a worker without the Stripe key or payout owner consumes no payout sweep job; the queue keeps an unclaimed job 20 h
+- Date: 2026-12-23 · By: claude · Task: T-0486 · Category: security
+- Decision: `startStripePayoutSweepConsumer` starts the payout sweep only with the Stripe key and the payout owner; otherwise it starts nothing and logs one `stripe.payout_sweep_not_configured` warn line with the retention. T-0448's no-op consumer (`startStripePayoutSweepNoopWorker`) is removed. The schedule sends the job, so the 20 h retention (`STRIPE_PAYOUT_SWEEP_RETENTION_SECONDS`, the refund sweep's figure) is set on the queue: `installStripePayoutSweepSchedule` creates it with that retention, or updates an existing queue (pg-boss `updateQueue`). An unclaimed job is removed unfailed 20 to 44 h after it was sent (maintenance at most once a day, DL-1692). SS-PLAT-516 (RED before: the configured worker ran 6 of 12 jobs); SS-PLAT-442's no-op clause amended, its test now in `stripe-payout-sweep-mixed.db.test.ts`. A nightly count of unclaimed payout jobs, as DL-1693 added for refunds, is carded as T-0493 (the job is sent by pg-boss's scheduler, not by our fan-out).
+- Why: T-0486 AC-1; the property T-0480 removed for refunds (review L1, DL-1691).
+- Alternatives: per-job retention (not possible: pg-boss's scheduler sends the job with the queue policy); keep the no-op and log the job id (rejected as in DL-1689).
+- ADR: none · Status: accepted
+
+### DL-1720 — T-0486 AC-2, AC-4: inbox poll warnings hold mailbox id and kind only; the worker's consumer wiring moves to consumers.ts and is tested
+- Date: 2026-12-23 · By: claude · Task: T-0486 · Category: security
+- Decision: (AC-2) `inboxPollWarning` builds the bills inbox poll's operator warning from the mailbox id and error kind, each through a strict pattern (UUID; `^[a-z][a-z_]{0,39}$`); anything else is printed as `(invalid id)` or `unknown`. `PollResult.error` is already a fixed set of kinds (connector errors are mapped to `ImapErrorKind` before they reach it; other errors propagate to the job wrapper), so today's lines do not change; the check keeps that true if the type widens. SS-PLAT-517. (AC-4) `startWorkerConsumers` (`apps/worker/src/consumers.ts`) holds the consumer start-up main.ts had and returns the queues it consumes; main.ts calls it and logs the list. SS-PLAT-519 checks three configurations (bare; fully configured; key without payout owner) against the queues, warnings and log lines, and that a bare worker leaves the Stripe sweep jobs waiting.
+- Why: T-0486 AC-2 and AC-4 (T-0479 security review, "not checked").
+- Alternatives: test main.ts by spawning the process (rejected: needs SMTP, KMS and Chromium configuration and a real process; the wiring is the part that decides).
+- ADR: none · Status: accepted
+
+### DL-1721 — T-0486 AC-3: pg-boss's own completion error is an accepted risk; the completion data of every consumer stays empty
+- Date: 2026-12-23 · By: claude · Task: T-0486 · Category: security
+- Decision: if pg-boss's completion statement fails after a handler returned, pg-boss 12.37.1 passes that database error to its own `fail`, which stores it (message, stack, own properties) in `pgboss.job.output`; `safeJobHandler` cannot reach it. Accepted, because the statement carries only pg-boss's queue name, job ids and the completion data, and the completion data of every consumer is empty (handlers return nothing; the outbox worker's completed results carry no output, its failure outputs are a handler name and a UUID, or an error name through a pattern). Errors about such a statement (connection, timeout, deadlock, serialisation) name processes, relations or tuple positions, never tenant data; the data-bearing errors (for example a NUL in JSON, whose CONTEXT quotes the data) need completion data. SS-PLAT-518 pins that a reminder job and an outbox delivery complete with no stored output; a handler that returns data fails it. Rejected: a custom pg-boss database adapter that rewrites errors (replaces pg-boss's connection handling for a statement that carries no data); settling jobs inside the wrapper (duplicates pg-boss's settle logic and its fencing).
+- Why: T-0486 AC-3 (T-0479 security review, answer 1).
+- Alternatives: as above.
+- ADR: none · Status: accepted
+
+### DL-1722 — T-0472: errors raised before routing need no extra middleware; regression test added
+- Date: 2026-12-23 · By: claude · Task: T-0472 · Category: security
+- Decision: no new Express error middleware. With the API created under NODE_ENV=production (Express would then log `err.stack` from its final handler), four requests carrying a sentinel were checked: malformed JSON 400 (Nest's BadRequestException with the parser's message, which names a position, not the text; nothing logged), an undecodable URL parameter 404 (the router finds no match; Nest's default body names the requested path to the requester; nothing logged), a body over 100 kB 413 and an unsupported charset 415 (each one redacted line from RedactingExceptionFilter; the 415 body names the charset, upper-cased, to the requester). No sentinel and no stack reached stdout or stderr. RQ-0255 addendum 2 lists the middleware that can call `next(err)`: only Nest's body parsers and the router; our own readers (statement import, logo upload, inbound webhooks), rate limiting and CSRF answer themselves. Echoing the requester's own path or charset back in the 404/415 body is Nest's and body-parser's default and is not logged; left as is.
+- Why: T-0472 as corrected (DL-1671).
+- Alternatives: a final Express error handler (rejected: Nest 12.1.2 already routes these errors to the global filter, addendum 1).
+- ADR: none · Status: accepted
+
+### DL-1723 — T-0478: the redacted API error line names where it was raised (path:line) and our constraint; the api image enables source maps
+- Date: 2026-12-23 · By: claude · Task: T-0478 · Category: security
+- Decision: `unexpectedErrorLine` adds ` constraint <name>` for a database error whose `schema` is `app` or `audit` (constraint names come from our DDL; pattern `^[a-z][a-z0-9_]{0,62}$`) and ` at <path>:<line>[, <path>:<line>]` for the first two application stack frames (`errorLocation`). Frames are read only after the error's own header (`Error.prototype.toString`, i.e. `<name>: <message>`, which can hold request text and forged frames); if the stack does not start with that header nothing is read. A frame counts only under the install root (derived from the filter module's own location, the same in src and dist), outside node_modules, without `..`, and if its relative path matches `^(apps|packages)/…\.(ts|js|mjs)$` with no spaces, quotes, query or colon; only the line number is kept, no column, function name or arguments. So a path holds a source file name and a line digits only. In the built image the API runs from `apps/api/dist` (SWC, source maps emitted): without source maps a frame reads `apps/api/dist/…js:<line>`; the api image and `pnpm start` now run `node --enable-source-maps`, which maps it to `apps/api/src/…ts:<line>` (evidence `built-image-smoke.txt`). Workspace packages run from their TypeScript source either way.
+- Why: T-0458 security review L4: a bare `Error` or `TypeError` could not be located from the line.
+- Alternatives: log the whole stack (rejected: the first line is the message); keep the column and function name (rejected: function names can come from dynamic code, and file:line is enough); `process.setSourceMapsEnabled(true)` in main.ts (rejected: modules imported before the call stay unmapped).
+- ADR: none · Status: accepted
+
+### DL-1731 — T-0486/T-0472/T-0478 security review 1, API: errorLocation never throws and names only existing files; RQ-0255 and DL-1722 corrected
+- Date: 2026-12-24 · By: claude · Task: T-0478, T-0472 · Category: security
+- Decision: (L1) `errorLocation` returns `[]` on any exception, for example a malformed `%` in a `file://` frame or a `stack` getter that throws, so the redacted line is always logged. (L2) Requiring the header to match the current message is not enough. V8 fixes the stack header when the error is constructed, so a message cut back later is a prefix of the original header, and the forged frame after it cannot be told apart by text. A frame now counts only if all of these hold: the file exists under the install root, it has at least that many lines, and the path has no `.` segment (on top of the existing rules: after the header, no `..`, not node_modules, APP_FILE pattern). Line counts of found files are cached (at most 5000 entries; misses are not cached). In the image, `apps/api/src` and the workspace sources are present (`prod` stage `COPY . .`, .dockerignore drops tests only), so mapped and dist frames still resolve. The built-dist smoke check gives the same locations with and without source maps. (L3) RQ-0255 addendum 3 corrects addendum 2, and this entry corrects DL-1722: the malformed-JSON 400 can quote up to ten characters of the body back to the requester, and an undecodable parameter on a real route is 400 `Failed to decode param '<raw>'`, not 404. Both are tested; nothing is logged for either. (I4) Corrupt gzip (400, one redacted line) and an aborted upload (one redacted line) are now tested too. The test's capture also takes `console.*` calls, which Vitest intercepts before the streams.
+- Why: review L1 to L3 and I4.
+- Alternatives: (L2) compare the stack header with the current message only (rejected: the review's case passes it); drop locations whenever the message has a newline (rejected: the message can be cut to one line after the stack was built, which is the review's case); read V8 call sites through `Error.prepareStackTrace` (rejected: a process-wide hook that every library shares).
+- ADR: none · Status: accepted (corrects DL-1722's statements on malformed JSON and the undecodable parameter; DL-1722 stays as written)
+
+### DL-1732 — T-0486 security review 1, worker: nightly payout-sweep unclaimed check (T-0493); inbox settings checked on every worker; SS-PLAT-518 covers all consumers
+- Date: 2026-12-24 · By: claude · Task: T-0493, T-0486 · Category: security
+- Decision: (L4, T-0493) The owner queue `stripe.payouts.sweep.check` runs at 16:00 UTC, five minutes before the payout schedule, and is installed with that schedule and consumed by the scheduler. It counts the previous 24 hours' payout sweep jobs still waiting (`created`). If no job of that window is left at all, the night counts as one: a claimed job stays for days (completed or failed), while an unclaimed one may already be removed by the 20 h retention (DL-1692), and a first night after install is counted too, as for refunds (DL-1693). When the count is not zero it logs one warn line `{level: 'warn', event: 'stripe.payout_sweep_unclaimed', day, jobs}` (count and UTC day only); at zero it logs nothing. It reads pg-boss only. (I1) `inboxDepsFromEnv` reads `LF_MAILBOX_ALLOW_PRIVATE_HOSTS` and `LF_MAILBOX_OAUTH_*` on every worker, so an invalid setting stops the start without the KMS too, before any consumer starts. That restores the behaviour from before T-0486 (DL-1720 had silently dropped it), and the failure now comes earlier than before. (I2) SS-PLAT-518 now sends one job to each of the nine queues of a fully configured worker: all complete with no stored output.
+- Why: review L4, I1 and I2. The payout job is sent by pg-boss's scheduler with a random id, so the refund fan-out's fixed-id lookup (DL-1693) is not available. The check reads by creation time instead and leaves the sending unchanged.
+- Alternatives: (L4) send the payout job from an owner fan-out with a fixed id per day, as for refunds (rejected: replaces the stored schedule of every deployment for an operator signal the check gives); log from the payout worker (rejected: an unconfigured deployment has none). (I1) keep the change (rejected: no reason to accept a bad setting silently on some workers).
+- ADR: none · Status: accepted
+
+### DL-1748 — T-0486 re-review 1: the payout check's window comes from its scheduled 16:00; errorLocation looks at 50 frames; the stack header is fixed at the first read (note for DL-1731)
+- Date: 2026-12-24 · By: claude · Task: T-0493, T-0478 · Category: security
+- Decision: (R1) `checkStripePayoutSweepClaimed` takes the window from the check's scheduled time: the 24 hours before the last 16:00 UTC at or before the time it is given. The owner's worker passes the check job's creation time, so a check that runs late (the scheduler stopped after queueing it, or a retry 10 minutes or a night later) gives the on-time answer, and tonight's 16:05 job is never in the window. Tested at 16:07 in both directions and for a retry the next morning (SS-PLAT-522). (R4) `errorLocation` looks at no more than the first 50 frames (V8 records 10 by default), so a stack padded with forged frames costs at most 50 file checks. (R2, note for DL-1731) On Node 22.23.5, V8 fixes the stack header at the first read of `.stack`, not when the error is constructed. The conclusion of DL-1731 stands: a message cut back after that read is a prefix of the header, and the forged frame cannot be told apart by text. The code comment is corrected; DL-1731 stays as written.
+- Why: re-review 1 R1, R2 and R4. R3 (a forged frame naming a real file and line can mislead a reader but carries no request data) and R5 (a deployment without Stripe payouts logs the line nightly; a manually sent claimed job hides a removed scheduled one) are accepted as the review describes.
+- Alternatives: (R1) anchor on the check's run time minus five minutes (rejected: wrong for a retry the next morning); look up the schedule's next run in pg-boss (rejected: the creation time is enough and is what the job carries). (R4) cache misses too (rejected: an unbounded cache keyed by forged names).
+- ADR: none · Status: accepted
+
 ### DL-1704 — T-0488 (re-review 5 U1): a BAS between the decrease and a later BAS stored as claiming it warns; ADR-0140 A9
 - Date: 2026-12-23 · By: claude · Task: T-0488 · Category: accounting
 - Decision: STORED_CLAIM_AFTER_LODGEMENT_DAY also replays late-recorded lodgements for a later period. A BAS not yet lodged whose period lies after a decrease's date and before the BAS stored as claiming it shows the warning, naming the claiming BAS and saying the decrease is not claimed in this BAS either way. ADR-0140 amendment A9 accepted under the DL-0263 delegation.
@@ -8422,3 +8572,58 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: re-review 3 Y1 (critical, rare): reference, date and GST can all be equal, on one contract or on two contracts sharing a reference (references are not unique), and the reader then finds the claimed decrease and adds nothing. The note number is unique per company and printed on the note. DL-1747 rejected it because a decrease may have no note yet; in this warning a decrease over $75.00 was claimed or would have been, which needs a note held, so the number is normally there, and the GST remains as the fallback.
 - Alternatives: the GST alone (fails Y1); the entry or variation id (means nothing to an owner); listing every same-day decrease together (harmless but loses the one-decrease action).
 - ADR: ADR-0140 A9 (corrected before merge) · Status: accepted
+
+### DL-1749 — R6 on the cash basis: a decrease is left out of, and carried from, the period its cash is paid in; today that is always its own entry period
+- Date: 2026-12-24 · By: claude · Task: T-0456 · Category: accounting
+- Decision:
+  - On the cash basis, each cash-settled share of a decrease is attributed to the period in which the cash is paid, and R6 applies to each share in that period. The $75 threshold stays on the whole decrease.
+  - Every R6 decrease LedgerForce can post on the cash basis is one GP-044d refund. It is a single bank payment with no open item, attributed in full on its date: cancellation, variation and final-invoice reduction post nothing that needs a note on cash.
+  - So, for a company that has always been on the cash basis, the period it is left out of is its own period, whole. SS-PLAT-540 checks this only for the entries its own fixture posts; it does not detect a new command that posts an open item (wording corrected 2026-12-24 after accounting review 1, m3).
+  - This does not hold after a change from accruals to cash: a GP-044a credit refunded after the change is counted again in the refund period (accounting review 1, M1; card T-0499).
+  - Card T-0505 holds the selection by settled share for the day a split settlement can be recorded; card T-0499 (release condition, DL-1765) holds the change-of-basis finding (split 2026-12-24 after accounting review 1).
+- Why: RQ-0262 Findings 1–2 (s 29-5(2) and the ATO cash-basis extracts recorded in RQ-0097, RQ-0171 and RQ-0184; the note rule recorded in RQ-0253). The ATO and vendor sites were not reachable from this session.
+- Alternatives:
+  - select cash-basis decreases by settled share now (rejected: no product path produces one, and the change would rewrite decreaseTreatment, which another builder is editing);
+  - apply the threshold per share (rejected: less conservative, unsourced).
+- ADR: none (within ADR-0140 R6/R8) · Status: accepted
+
+### DL-1750 — The GST reconciliation deducts the decreasing adjustments of GST collected reported at 1B
+- Date: 2026-12-24 · By: claude · Task: T-0456 · Category: accounting
+- Decision:
+  - `GstReconciliation` gains `adjustment1B`: GST-ADJ debits on the GST collected account, reported at 1B, in the reported set (the period's own, less the excluded entries', plus the carried-in entries' from their own periods). It is zero on the cash basis.
+  - `unexplained = reported1A − adjustment1B − controlAfterMoves`.
+  - The API returns `adjustment_1b`. The BAS page shows the row "Less: decreasing adjustments of GST collected reported at 1B" when it is not zero.
+  - Labels are unchanged: the T-0427 moves were already right under `ato_adjustment` and on the cash basis (SS-PLAT-538/539, five mutations killed).
+- Why: under `credit_note_bas = ato_adjustment` the decrease is in the control movement but at 1B, not 1A. The reconciliation showed false differences: October 1,100.00 (held decreases at 1B) and November 75.01 (the carried one). RED captured in `.agent/evidence/T-0456/red.txt`.
+- Alternatives:
+  - compare the control with 1A − 1B (rejected: 1B also holds input tax credits);
+  - report GST-ADJ decreases in 1A (rejected: contradicts GP-058).
+- ADR: none (an additive response field; ADR-0140 R6 presentation unchanged) · Status: accepted
+
+### DL-1751 — The T-0475 notice is no longer needed for cash-basis and ato_adjustment R6 figures
+- Date: 2026-12-24 · By: claude · Task: T-0456 · Category: process
+- Decision: T-0456 proves the R6 labels and the reconciliation on both settings for every decrease LedgerForce can post (SS-PLAT-538..541), so T-0475 AC-3 (m4 notice) is no longer a release need for these cases. T-0475's M2 (lodged-form labels) and m2 (G labels on error corrections) are unaffected.
+- Why: m4 asked for the notice "until T-0456 proves them" (DL-1673, DL-1676).
+- Alternatives: keep the notice (rejected as unnecessary; the product owner's release gate still reviews).
+- ADR: none · Status: accepted
+
+### DL-1765 — The T-0475 notice stays for a company whose GST basis has changed, until T-0499 is done (narrows DL-1751)
+- Date: 2026-12-24 · By: claude · Task: T-0456 · Category: process
+- Decision:
+  - DL-1751 holds only for a company whose GST basis has not changed.
+  - For a company whose basis has changed, the T-0475 m4 notice stays a release need until T-0499 is done.
+  - T-0499 is added to `Docs/process/release-conditions.md`. Its settled-share part moves to card T-0505, which is not a release condition.
+- Why: accounting review 1 (M1, M2) reproduced the problem. After a change from accruals to cash, a GP-044a credit refunded after the change is claimed twice, and an ordinary invoice paid after it is reported twice. After a change from cash to accruals, an invoice unpaid at the change is never reported. Nothing warns.
+- Alternatives: keep DL-1751 as written (rejected: four of the review's six cases are decreases LedgerForce can post).
+- ADR: none · Status: accepted
+
+### DL-1766 — Cash basis: the GST reconciliation says that unpaid invoices show in the difference
+- Date: 2026-12-24 · By: claude · Task: T-0456 · Category: accounting
+- Decision:
+  - On the cash basis, the BAS page adds one sentence to the GST reconciliation. The GST collected account follows invoices and credit notes as they are issued; 1A follows payments. GST on invoices not yet paid, or paid in another period, therefore also shows in the difference.
+  - No new figure is added.
+- Why: accounting review 1, m1. A cash final invoice of GST 580.00 shows −580.00 unexplained in its month and +580.00 when paid, although the labels are right.
+- Alternatives:
+  - a row "GST on invoices not yet paid" (deferred: it needs its own query by document, and it would hide a real error of the same size unless computed exactly);
+  - deduct GST-ADJ credits on GST paid (review m2; no product path posts them today). Left open, recorded on card T-0499.
+- ADR: none · Status: accepted

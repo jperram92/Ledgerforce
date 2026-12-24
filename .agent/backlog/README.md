@@ -17,9 +17,9 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 4 |
 | in_progress | 1 |
 | review | 166 |
-| todo | 53 |
-| verifying | 95 |
-| **total** | **326** |
+| todo | 54 |
+| verifying | 105 |
+| **total** | **337** |
 
 | Phase | Cards |
 |---|---:|
@@ -436,12 +436,15 @@ graph LR
 | [T-0446](T-0446.md) | Undo a reconciled failed-payout pair: refused under a completed reconciliation or a hard-locked period | MVP | verifying | T-0436 | UC-08 | 0 |
 | [T-0447](T-0447.md) | Failed Stripe payouts on the bank reconciliation screen: list pairs still outstanding, reconcile a pair (API route + UI action), screenshots | MVP | verifying | T-0436 | UC-08 | 0 |
 | [T-0454](T-0454.md) | unmatchLine takes the bank-account lock shared with completeReconciliation (lock order bank account → line) | MVP | verifying | T-0446 | UC-08 | 0 |
-| [T-0466](T-0466.md) | Stripe payout failure posted after its deposit was matched to a line dated after the failure raises a Sync issue | MVP | todo | T-0454 | UC-03, UC-08 | 0 |
+| [T-0466](T-0466.md) | Stripe payout failure posted after its deposit was matched to a line dated after the failure raises a Sync issue | MVP | verifying | T-0454 | UC-03, UC-08 | 0 |
 | [T-0474](T-0474.md) | Reconciliation report reads balance, lines and items from one snapshot | MVP | verifying | T-0454 | UC-08 | 0 |
 | [T-0477](T-0477.md) | Stripe: a rule for signed events that carry an organisation context | MVP | todo | T-0458 | UC-03 | 0 |
-| [T-0478](T-0478.md) | API error log: sanitised file and line for unexpected errors | MVP | todo | T-0463 | UC-08 | 0 |
+| [T-0478](T-0478.md) | API error log: sanitised file and line for unexpected errors | MVP | verifying | T-0463 | UC-08 | 0 |
 | [T-0479](T-0479.md) | Worker queues: no raw error text in pgboss.job.output | MVP | verifying | T-0459 | UC-08 | 0 |
 | [T-0480](T-0480.md) | Refund sweep: a worker without the Stripe key must not take jobs from one that has it | MVP | verifying | T-0459 | UC-03 | 0 |
+| [T-0486](T-0486.md) | Payout sweep: a worker without the Stripe key must not take the job; inbox poll log text | MVP | verifying | T-0480 | UC-03, UC-08 | 0 |
+| [T-0493](T-0493.md) | Payout sweep: log when the nightly job was never claimed | MVP | verifying | T-0486 | UC-03, UC-08 | 0 |
+| [T-0488](T-0488.md) | BAS warnings: an earlier BAS prepared late beside a claim made after lodgement; clearer warning and recording-form text | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0486](T-0486.md) | Payout sweep: a worker without the Stripe key must not take the job; inbox poll log text | MVP | todo | T-0480 | UC-03, UC-08 | 0 |
 | [T-0488](T-0488.md) | BAS warnings: an earlier BAS prepared late beside a claim made after lodgement; clearer warning and recording-form text | MVP | verifying | T-0457 | UC-04, UC-11 | 0 |
 
@@ -454,7 +457,7 @@ Existing T-0095 work saved as WIP at user request:
 - Not run: real Docker scanner tests, digest verification, full verifier, independent review. Original RED-before-implementation sequence is not established.
 - Next: reclaim T-0095, implement authorized workflow and prove seeded failures before full verification/review. Released to todo; no green checkpoint or completed acceptance criteria.
 - ADR-0043 was accepted in DL-0241; historical approval blockers below are superseded.
-| [T-0456](T-0456.md) | R6 BAS labels under credit_note_bas = ato_adjustment and on the cash basis: prove the moved labels and the GST reconciliation | MVP | todo | T-0427 | UC-04, UC-11 | 0 |
+| [T-0456](T-0456.md) | R6 BAS labels under credit_note_bas = ato_adjustment and on the cash basis: prove the moved labels and the GST reconciliation | MVP | verifying | T-0427 | UC-04, UC-11 | 0 |
 | [T-0457](T-0457.md) | BAS lodgement recorded late for an earlier period: warn when it changes which lodged BAS took a carried decrease | MVP | verifying | T-0427 | UC-04, UC-11 | 0 |
 | [T-0460](T-0460.md) | BAS preparation lists decreases still waiting for an adjustment note from earlier periods; time-limit research | MVP | todo | T-0427 | UC-01 | 0 |
 | [T-0461](T-0461.md) | Outbox prepare and rendition hardening from the T-0438 security review (read-only prepare, guarded insertInvoiceRendition, pool acquire timeout) | MVP | todo | T-0438 | UC-01, UC-02 | 0 |
@@ -470,9 +473,15 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0485](T-0485.md) | Decide how (and whether) customers of open invoices are told that the remittance account changed (T-0470 follow-up) | MVP | todo | T-0470 | UC-01, UC-02 | 0 |
 | [T-0487](T-0487.md) | Invoice PDF versions: list earlier versions, and a manual path for legacy PDFs that need review, including sending the held email (T-0470 follow-up; release condition) | MVP | todo | T-0470 | UC-01, UC-02 | 0 |
 | [T-0489](T-0489.md) | Customer emails other than the invoice email (overdue reminder; future statement and credit-note emails) must not contradict the issued document: seller name read live (T-0470 follow-up) | MVP | todo | T-0470 | UC-01, UC-04 | 0 |
+| [T-0494](T-0494.md) | Security updates: Node 22.24.0, Vite, parse5 and domutils (image scan failures); rename a test label the secret scan flags | MVP | verifying | — | UC-03 | 1 |
+| [T-0495](T-0495.md) | PostgreSQL 17.12 crashes with a segmentation fault in every GitHub coverage run | MVP | verifying | — | UC-03 | 0 |
 | [T-0463](T-0463.md) | API: unexpected errors from the Stripe webhook (and other routes) are logged without raw message text or stack | MVP | verifying | T-0448 | UC-03, UC-08 | 0 |
-| [T-0472](T-0472.md) | API: errors from plain Express middleware (outside Nest's filters) are logged without raw text or stack | MVP | todo | T-0463 | UC-03, UC-08 | 0 |
+| [T-0472](T-0472.md) | API: errors from plain Express middleware (outside Nest's filters) are logged without raw text or stack | MVP | verifying | T-0463 | UC-03, UC-08 | 0 |
 | [T-0475](T-0475.md) | Lodged BAS snapshot: store the labels in lodged form (whole dollars, no negatives); G labels on error corrections; cash-basis notice | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0476](T-0476.md) | BAS preparation: batch the per-contract GST drift query loop | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0481](T-0481.md) | BAS screen: open on the last full BAS period of the frequency in force, not always last month | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0482](T-0482.md) | BAS recording fence: fence changes to account_system_role (GST account roles) | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
+| [T-0492](T-0492.md) | Bank reconciliation screen marks a match that a later Stripe payout failure made impossible | MVP | todo | T-0466 | UC-08 | 0 |
+| [T-0496](T-0496.md) | Stripe payout failure date in the bank's time zone for the late-match check and the 0112 guard | MVP | todo | T-0466 | UC-03, UC-08 | 0 |
+| [T-0499](T-0499.md) | BAS after a change of GST basis: documents crossing the change are reported twice or never; warn, then report each once | MVP | todo | T-0456 | UC-04, UC-11 | 0 |
+| [T-0505](T-0505.md) | R6 on the cash basis by settled share, for the day a split settlement can be recorded | MVP | todo | T-0456 | UC-04, UC-11 | 0 |

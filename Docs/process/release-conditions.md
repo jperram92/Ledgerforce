@@ -16,10 +16,12 @@ keep the row and add the date and commit to its Source column.
 | [T-0475](../../.agent/backlog/T-0475.md) | Lodged BAS snapshot: store the labels in lodged form (whole dollars, no negatives); G labels on error corrections; cash-basis notice | DL-1666, DL-1673 |
 | [T-0481](../../.agent/backlog/T-0481.md) | BAS screen: open on the last full BAS period of the frequency in force, not always last month | T-0457 accounting review 3; marked in the card, DL-1676 |
 | [T-0428](../../.agent/backlog/T-0428.md) | Tax research: read GST Act s 29-20(3), 29-75, 29-80, s 195-1 and the 2022 adjustment-note Determination in full once legislation.gov.au or AustLII is reachable; confirm RQ-0245 and RQ-0246 | DL-1625, T-0457 accounting review 3; marked in the card, DL-1676 |
-| [T-0456](../../.agent/backlog/T-0456.md) | R6 BAS labels under credit_note_bas = ato_adjustment and on the cash basis: prove the moved labels and the GST reconciliation | DL-1625, T-0457 accounting review 3; marked in the card, DL-1676 |
+| [T-0456](../../.agent/backlog/T-0456.md) | R6 BAS labels under credit_note_bas = ato_adjustment and on the cash basis: prove the moved labels and the GST reconciliation | DL-1625, T-0457 accounting review 3; marked in the card, DL-1676; built and reviewed, merged to the working branch 2026-12-24; full verify pending. A change of basis is T-0499 |
+| [T-0499](../../.agent/backlog/T-0499.md) | BAS after a change of GST basis: documents crossing the change are reported twice or never; until done, the T-0475 notice stays for a company whose basis has changed | T-0456 accounting review 1 (M1, M2), DL-1765 |
 | [T-0460](../../.agent/backlog/T-0460.md) | BAS preparation lists decreases still waiting for an adjustment note from earlier periods; time-limit research | DL-1625 |
-| [T-0474](../../.agent/backlog/T-0474.md) | Reconciliation report reads balance, lines and items from one snapshot | DL-1662; built and reviewed, merged to the working branch 2026-12-23 (4af1b73a); full verify pending |
-| [T-0488](../../.agent/backlog/T-0488.md) | BAS warnings: an earlier BAS prepared late gives no warning (U1); clearer warning and recording-form text (U2 to U4); claim instructions say once only (review 1 V1, V2, DL-1709) | T-0457 accounting review 5, DL-1699; T-0488 accounting review 1 |
+| [T-0474](../../.agent/backlog/T-0474.md) | Reconciliation report reads balance, lines and items from one snapshot | DL-1662; built and reviewed, merged to the working branch 2026-12-23 (4af1b73a); full verify passed 2026-12-23 (40231ebe), on `main` since PR 17 |
+| [T-0495](../../.agent/backlog/T-0495.md) | PostgreSQL 17.12 crashes with a segmentation fault in every GitHub coverage run | DL-1725; cause found (RQ-0259), CI and compose fixed (dbf56a3d), tests drop their databases; GitHub full verify passed 2026-12-24. Still open: move to the fixed PostgreSQL minor due 2027-02-11 |
+| [T-0488](../../.agent/backlog/T-0488.md) | BAS warnings: an earlier BAS prepared late gives no warning (U1); clearer warning and recording-form text (U2 to U4); claim instructions say once only (review 1 V1, V2, DL-1709) | T-0457 accounting review 5, DL-1699; T-0488 accounting review 1; built and reviewed (four rounds), merged to the working branch 2026-12-24; full verify pending |
 | [T-0487](../../.agent/backlog/T-0487.md) | Invoice PDFs stored before migration 0118 that need review: an audited way to issue them again and send the held invoice email; earlier versions listed | T-0470 security re-review 2, DL-1702 |
 
 ## Checks and actions that are not cards
@@ -32,3 +34,43 @@ keep the row and add the date and commit to its Source column.
 | Recording form: say what to do when the figures differ from the lodged BAS, until T-0464 is done | Closed by T-0488 accounting review 1 ("the recording-form row can be closed"); text added in T-0457 (DL-1680), corrected in T-0488 (DL-1706) | T-0457 accounting reviews 4 and 5 |
 | A registered tax or BAS agent checks the BAS rules (ADR-0140); every review so far is an AI review working from extracts of ATO material | Product owner | T-0457 accounting reviews |
 | Cross-provider review (gate 8) of the cards still at `verifying` | Agents, when the other provider is available | AGENTS.md §2 |
+| Stripe payouts matched to a deposit after their failure, from before the late-match check was deployed: run the query under *Queries to run at release* once in every tenant that has Stripe payouts, after the release is fully rolled out; each row needs a person to check the line against the bank statement | Whoever operates the database, with the tenant's accountant | T-0466 security review L1, DL-1730 |
+
+## Queries to run at release
+
+### Stripe payouts matched to a later deposit (T-0466, DL-1730)
+
+The Sync issue for this case (DL-1716) is raised only when a payout failure's posting event is
+delivered to a worker that has the check. Failures handled before that (an older version, or an
+older worker during a rolling deploy) are never checked. This query lists every such match in one
+tenant; it applies the same rule as the check: the payout's entry is matched to a statement line
+dated after Stripe's failure date (UTC), and a line on the failure date is not listed. It only
+reads.
+
+Run it as `lf_app` (row-level security applies) in a transaction that names the tenant:
+`BEGIN; SET LOCAL app.tenant_id = '<tenant uuid>';`, the query, then `COMMIT;`. No rows means
+nothing to do. For each row, open the bank reconciliation screen for the bank account and compare
+the line with the statement before unmatching: unmatching cannot be undone, and the bank dates its
+lines in its own time zone, so the dates may differ by a day. The test that runs this exact text is
+`packages/modules/bank/src/payout-late-match.db.test.ts` (SS-PLAT-521).
+
+<!-- release-query: payout-late-match -->
+```sql
+SELECT x.company_id::text AS company_id, x.stripe_payout_id,
+       to_char(x.failed_on, 'YYYY-MM-DD') AS failed_on, e.entry_no AS payout_entry_no,
+       a.name AS bank_account, to_char(l.posted_on, 'YYYY-MM-DD') AS line_posted_on
+  FROM app.stripe_payout_failure x
+  JOIN app.stripe_payout p
+    ON p.tenant_id = x.tenant_id AND p.company_id = x.company_id
+   AND p.stripe_payout_id = x.stripe_payout_id
+  JOIN app.journal_entry e
+    ON e.tenant_id = p.tenant_id AND e.company_id = p.company_id AND e.id = p.entry_id
+  JOIN app.bank_match m
+    ON m.tenant_id = p.tenant_id AND m.journal_entry_id = p.entry_id AND m.status = 'matched'
+  JOIN app.bank_statement_line l
+    ON l.tenant_id = m.tenant_id AND l.id = m.statement_line_id
+  JOIN app.bank_account a
+    ON a.tenant_id = l.tenant_id AND a.id = l.bank_account_id
+ WHERE l.posted_on > x.failed_on
+ ORDER BY x.company_id, x.failed_on, x.stripe_payout_id;
+```

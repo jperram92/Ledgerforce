@@ -308,6 +308,7 @@ describe('T-0427: the route returns the R6 carry-in and the GST reconciliation',
       carried_in_tax: '100.0000',
       control_after_moves: '-100.0000',
       reported_1a: '-100.0000',
+      adjustment_1b: '0.0000',
       unexplained: '0.0000',
     });
     expect((b['gst_reconciliation'] as Record<string, unknown>)['moved']).toEqual([

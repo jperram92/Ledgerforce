@@ -1,0 +1,11 @@
+T-0486 review L1/L2 built-image smoke (apps/api/dist rebuilt with swc, existence check active)
+--- without --enable-source-maps
+source maps: false
+location: ["packages/db/src/env.ts:52","packages/db/src/env.ts:80"]
+line: unexpected error ConfigError on - - (request -) at packages/db/src/env.ts:52, packages/db/src/env.ts:80
+own frames: ["apps/api/dist/audit/request-id.js:8"]
+--- with --enable-source-maps
+source maps: true
+location: ["packages/db/src/env.ts:52","packages/db/src/env.ts:80"]
+line: unexpected error ConfigError on - - (request -) at packages/db/src/env.ts:52, packages/db/src/env.ts:80
+own frames: ["apps/api/src/audit/request-id.ts:12"]

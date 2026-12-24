@@ -1,0 +1,25 @@
+
+Running 20 tests using 2 workers
+
+  ✓   1 [chromium] › tests/e2e/web/sync-issues-payout-late-match.spec.ts:182:5 › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521: the inbox and the issue name the bank deposit and the next step @ 390 [T-0466] (5.3s)
+  ✓   2 [chromium] › tests/e2e/web/sync-issues-payout-late-match.spec.ts:182:5 › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521: the inbox and the issue name the bank deposit and the next step @ 1440 [T-0466] (5.3s)
+  ✓   3 [chromium] › tests/e2e/web/sync-issues-sign-in.spec.ts:304:5 › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: the inbox names every sign-in failure in plain words @ 1440 [T-0320] (4.1s)
+  ✓   4 [chromium] › tests/e2e/web/sync-issues-sign-in.spec.ts:325:5 › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: an untrusted instance address says who checks what @ 390 [T-0320] (3.9s)
+  ✓   5 [chromium] › tests/e2e/web/sync-issues-sign-in.spec.ts:325:5 › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: an untrusted instance address says who checks what @ 1440 [T-0320] (3.9s)
+  ✓   6 [chromium] › tests/e2e/web/sync-issues-sign-in.spec.ts:352:3 › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: not pre-authorised and a missing key name the Salesforce admin and the server operator [T-0320] (7.6s)
+  ✓   7 [chromium] › tests/e2e/web/sync-issues-sign-in.spec.ts:304:5 › SS-PLAT-295 sign-in failures in plain words › SS-PLAT-295: the inbox names every sign-in failure in plain words @ 390 [T-0320] (4.8s)
+  ✓   8 [chromium] › tests/e2e/web/sync-issues.spec.ts:418:5 › SS-PLAT-97 sync issues inbox › SS-PLAT-97: an Accountant opens the inbox from Settings @ 1440 [T-0092] (5.5s)
+  ✓   9 [chromium] › tests/e2e/web/sync-issues.spec.ts:591:5 › SS-PLAT-99 retry and ignore › SS-PLAT-99: the Owner retries after confirming @ 1440 [T-0092] (6.8s)
+  ✓  10 [chromium] › tests/e2e/web/sync-issues.spec.ts:418:5 › SS-PLAT-97 sync issues inbox › SS-PLAT-97: an Accountant opens the inbox from Settings @ 390 [T-0092] (4.4s)
+  ✓  11 [chromium] › tests/e2e/web/sync-issues.spec.ts:591:5 › SS-PLAT-99 retry and ignore › SS-PLAT-99: the Owner retries after confirming @ 390 [T-0092] (5.5s)
+  ✓  12 [chromium] › tests/e2e/web/sync-issues.spec.ts:453:3 › SS-PLAT-97 sync issues inbox › SS-PLAT-97: filter by status and page through all issues [T-0092] (5.6s)
+  ✓  13 [chromium] › tests/e2e/web/sync-issues.spec.ts:625:3 › SS-PLAT-99 retry and ignore › SS-PLAT-99: an Accountant ignores with a note, by keyboard; Cancel sends nothing [T-0092] (6.2s)
+  ✓  15 [chromium] › tests/e2e/web/sync-issues.spec.ts:667:5 › SS-PLAT-99 retry and ignore › SS-PLAT-99: an Auditor sees the actions disabled with the reason @ 1440 [T-0092] (4.1s)
+  ✓  16 [chromium] › tests/e2e/web/sync-issues.spec.ts:667:5 › SS-PLAT-99 retry and ignore › SS-PLAT-99: an Auditor sees the actions disabled with the reason @ 390 [T-0092] (3.7s)
+  ✓  14 [chromium] › tests/e2e/web/sync-issues.spec.ts:489:3 › SS-PLAT-97 sync issues inbox › SS-PLAT-97: loading, empty, error with Try again, and forbidden [T-0092] (13.9s)
+  ✓  18 [chromium] › tests/e2e/web/sync-issues.spec.ts:535:5 › SS-PLAT-98 one sync issue › SS-PLAT-98: error in plain words, payload reference and attempts @ 1440 [T-0092] (3.0s)
+  ✓  19 [chromium] › tests/e2e/web/sync-issues.spec.ts:535:5 › SS-PLAT-98 one sync issue › SS-PLAT-98: error in plain words, payload reference and attempts @ 390 [T-0092] (3.3s)
+  ✓  17 [chromium] › tests/e2e/web/sync-issues.spec.ts:689:3 › SS-PLAT-99 retry and ignore › SS-PLAT-99: status decides the actions; refusals in plain words; step-up [T-0092] (12.8s)
+  ✓  20 [chromium] › tests/e2e/web/sync-issues.spec.ts:567:3 › SS-PLAT-98 one sync issue › SS-PLAT-98: a refused record names the Salesforce code; an unknown id is not found [T-0092] (4.8s)
+
+  20 passed (1.0m)

@@ -51,6 +51,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s --health-timeout 5s --health-retries 20
+          --shm-size=1g
     env:
       LF_TEST_DATABASE_URL: postgres://postgres:ci_only_password@localhost:5432/postgres
     steps:
@@ -92,6 +93,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s --health-timeout 5s --health-retries 20
+          --shm-size=1g
     env:
       LF_TEST_DATABASE_URL: postgres://postgres:ci_only_password@localhost:5432/postgres
     steps:
@@ -149,6 +151,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s --health-timeout 5s --health-retries 20
+          --shm-size=1g
     env:
       LF_TEST_DATABASE_URL: postgres://postgres:ci_only_password@localhost:5432/postgres
     steps:

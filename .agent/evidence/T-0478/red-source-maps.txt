@@ -1,0 +1,37 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |api-unit| apps/api/src/security/error-location.test.ts (6 tests | 1 failed) 14ms
+     × the api image and `pnpm start` run node with --enable-source-maps (dist .js lines become src .ts lines) 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-unit| apps/api/src/security/error-location.test.ts > SS-PLAT-460 T-0478 the built image maps locations to the source > the api image and `pnpm start` run node with --enable-source-maps (dist .js lines become src .ts lines)
+AssertionError: expected 'AS api\nENV HOST=0.0.0.0 PORT=3000\nE…' to contain 'CMD ["node", "--enable-source-maps", …'
+
+- Expected
++ Received
+
+- CMD ["node", "--enable-source-maps", "apps/api/dist/main.js"]
++ AS api
++ ENV HOST=0.0.0.0 PORT=3000
++ EXPOSE 3000
++ CMD ["node", "apps/api/dist/main.js"]
++
+
+ ❯ apps/api/src/security/error-location.test.ts:96:7
+     94|     expect(
+     95|       api.slice(0, api.indexOf('\nFROM ') === -1 ? undefined : api.ind…
+     96|     ).toContain('CMD ["node", "--enable-source-maps", "apps/api/dist/m…
+       |       ^
+     97|     const pkg = JSON.parse(
+     98|       readFileSync(new URL('../../package.json', import.meta.url), 'ut…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  20:32:28
+   Duration  504ms (transform 58ms, setup 0ms, import 303ms, tests 14ms, environment 0ms)
+

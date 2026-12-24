@@ -1,0 +1,8 @@
+Mutation: existence and line-count check removed
+     × T-0486 review L2: a frame forged in a message that was cut back after the stack was built names nothing 7ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 7 passed (8)
+Mutation: '.' segment rule removed
+     × T-0486 review L2: a frame forged in a message that was cut back after the stack was built names nothing 4ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 7 passed (8)
