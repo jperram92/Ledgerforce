@@ -1,0 +1,9 @@
+T-0486 re-review 1 fixes (DL-1748), validated on 74101c38 after the container restart, 2026-12-24
+api-unit apps/api/src/security:
+      Tests  87 passed (87)
+api-db apps/api/src/security:
+      Tests  62 passed (62)
+db apps/worker stripe-payout* scheduler*:
+ Test Files  4 passed (4)
+      Tests  16 passed (16)
+typecheck 0, eslint 0, prettier clean, semgrep strict 0 findings (4 files)
