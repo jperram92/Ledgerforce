@@ -28,6 +28,7 @@ import { approveCustomerRefund, createCustomerRefund, payCustomerRefund } from '
 import { createSingleSupplyContract, recordSingleSupplyReceipt } from './single-supply.ts';
 import { prepareSingleSupplyBas } from './single-supply-bas.ts';
 import { cancelSingleSupply, refundCancelledSingleSupply } from './single-supply-cancel.ts';
+import { finaliseSingleSupply } from './single-supply-final.ts';
 import { reverseSingleSupplyReceipt } from './single-supply-reversal.ts';
 import { recordSingleSupplyVariation } from './single-supply-variation.ts';
 import { seedBillableCustomers, seedBillingCompany } from './testing/batch-fixture.ts';
@@ -553,5 +554,74 @@ describe('SS-PLAT-538 m3: two earlier periods, lodged out of order, carry into o
     await lodge(multi, OCT, today);
     expect((await prepare(multi, OCT)).carriedInTotal.decreaseTax).toBe('155.0100');
     expect((await prepare(multi, NOV)).carriedIn).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Accounting review 1 m4 (card T-0456): a final-invoice price reduction (GP-045c) under
+// `ato_adjustment`, without its note at October's lodgement.
+// ---------------------------------------------------------------------------------------------
+describe('SS-PLAT-538 m4: a final-invoice reduction under ato_adjustment is left out at 1B and carried in [T-0456]', () => {
+  let fin: Ctx;
+  let finC = '';
+
+  beforeAll(async () => {
+    fin = await setup('01900000-0000-7000-8000-000000045604', 'accrual');
+    finC = await contract(fin, [['2026-07-01', '3300.00']]);
+    const profile = await fin.f.inTenant(
+      async (trx) =>
+        (
+          await sql<{ id: string }>`
+            SELECT id::text FROM app.product_posting_profile
+             WHERE company_id = ${fin.f.companyId}::uuid AND code = 'PROFESSIONAL_SERVICES'`.execute(
+            trx,
+          )
+        ).rows[0]?.id ?? '',
+    );
+    // GP-045c: price 10,000.00 reduced to 8,800.00, GST −120.00 (GST-ADJ under ato_adjustment).
+    await fin.f.inTenant((trx) =>
+      finaliseSingleSupply(
+        trx,
+        {
+          companyId: fin.f.companyId,
+          contractId: finC,
+          invoiceDate: '2026-10-20',
+          lines: [{ description: 'Work completed', productProfileId: profile, amount: '8800.00' }],
+          priceChange: { variationDate: '2026-10-20', reason: 'Scope reduced' },
+          idempotencyKey: 'r6x-final-1',
+          createdBy: fin.owner,
+        },
+        { outbox: { publish: async () => {} } },
+      ),
+    );
+  }, 600_000);
+
+  afterAll(async () => {
+    await (fin as Ctx | undefined)?.f.close();
+  });
+
+  it('October leaves 120.00 out of 1B (G1 unchanged); November carries it at 1B; the difference is zero in both', async () => {
+    const oct = await prepare(fin, OCT);
+    expect(oct.missingAdjustmentNotes.map((m) => [m.sourceType, m.decreaseTax])).toEqual([
+      ['single_supply_final_invoice', '120.0000'],
+    ]);
+    expect(oct.excludedLabels).toEqual(full(BAS_LABELS, { '1B': '120.0000' }));
+    expect(oct.gstReconciliation).toMatchObject({ excludedTax: '120.0000', unexplained: '0.0000' });
+    await lodge(fin, OCT, today);
+    await issue(fin, 'single_supply_final_invoice', finC, '2026-10-25');
+    const nov = await prepare(fin, NOV);
+    expect(nov.carriedIn.map((m) => [m.sourceType, m.decreaseTax])).toEqual([
+      ['single_supply_final_invoice', '120.0000'],
+    ]);
+    expect(nov.carriedInLabels).toEqual(full(BAS_LABELS, { '1B': '120.0000' }));
+    expect(nov.reportedRaw).toMatchObject({ G1: '0.0000', '1A': '0.0000', '1B': '120.0000' });
+    expect(nov.gstReconciliation).toMatchObject({
+      gstControl: '0.0000',
+      carriedInTax: '120.0000',
+      controlAfterMoves: '-120.0000',
+      reported1A: '0.0000',
+      adjustment1B: '120.0000',
+      unexplained: '0.0000',
+    });
   });
 });

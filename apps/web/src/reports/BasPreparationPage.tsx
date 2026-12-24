@@ -118,7 +118,7 @@ const ledgerLink = (m: MissingAdjustmentNote) => (
   </Link>
 );
 
-function Reconciliation({ r }: { r: GstReconciliation }) {
+function Reconciliation({ r, basis }: { r: GstReconciliation; basis: BasPreparation['basis'] }) {
   const id = useId();
   const rows: readonly (readonly [string, string])[] = [
     ['GST collected in the ledger for this period', r.gst_control],
@@ -143,6 +143,16 @@ function Reconciliation({ r }: { r: GstReconciliation }) {
         adjustments reported at 1B (for example under the ATO adjustment setting) are in the GST
         collected account but not in 1A, so they are deducted from 1A before the difference.
       </p>
+      {basis === 'cash' ? (
+        // T-0456 accounting review m1 (DL-1766): on the cash basis 1A follows payments, the
+        // GST collected account follows invoices.
+        <p className="admin-note">
+          On the cash basis the GST collected account includes the GST of invoices and credit notes
+          as they are issued, while 1A includes it only as they are paid or refunded. GST on
+          invoices not yet paid, or paid in another period, therefore also shows in the difference
+          below; check any amount there against your unpaid and part-paid invoices.
+        </p>
+      ) : null}
       <table className="admin-table report-aged bas-recon" aria-label="GST reconciliation">
         <thead>
           <tr>
@@ -703,7 +713,7 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   </table>
                 </div>
               ) : null}
-              <Reconciliation r={bas.gst_reconciliation} />
+              <Reconciliation r={bas.gst_reconciliation} basis={bas.basis} />
             </>
           ) : null)}
       </>
