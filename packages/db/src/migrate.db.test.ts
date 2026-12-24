@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { migrate, MigrationChecksumError, MigrationMissingError } from './migrate.ts';
 import { createTestDatabase, type TestDatabase } from './testing/test-db.ts';
 
@@ -28,7 +28,9 @@ beforeEach(async () => {
   await client.connect();
 });
 
-afterAll(async () => {
+// T-0495: every test gets its own database and client, so each is closed (and the database
+// dropped) after that test; closing only the last one left the others on the server (RQ-0259).
+afterEach(async () => {
   await client.end().catch(() => undefined);
   await tdb.close();
 });

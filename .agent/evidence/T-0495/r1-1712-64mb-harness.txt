@@ -1,0 +1,26 @@
+# R1: 17.12, /dev/shm 64 MB, harness workload (create + bootstrap + 118 migrations, 4 parallel, never dropped)
+## server log excerpt
+2026-12-23 20:36:20.998 UTC [1778] LOG:  starting PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+2026-12-23 20:36:21.025 UTC [1778] LOG:  database system is ready to accept connections
+2026-12-23 20:43:44.745 UTC [8352] ERROR:  could not resize shared memory segment "/PostgreSQL.77131582" to 33554432 bytes: No space left on device
+2026-12-23 20:43:44.749 UTC [8314] ERROR:  could not resize shared memory segment "/PostgreSQL.4152364402" to 33554432 bytes: No space left on device
+2026-12-23 20:43:44.754 UTC [1778] LOG:  server process (PID 8314) was terminated by signal 11: Segmentation fault
+2026-12-23 20:43:44.754 UTC [1778] DETAIL:  Failed process was running: -- 0061 ??? Month-end close checklist (T-0078, UC-10, design ??3.5, DL-0404). Owner: packages/modules/reporting.
+2026-12-23 20:43:44.769 UTC [1778] LOG:  all server processes terminated; reinitializing
+2026-12-23 20:44:09.898 UTC [1778] LOG:  database system is ready to accept connections
+(total 'could not resize' lines: 2)
+2026-12-23 20:43:44.754 UTC [1778] DETAIL:  Failed process was running: -- 0061 ??? Month-end close checklist (T-0078, UC-10, design ??3.5, DL-0404). Owner: packages/modules/reporting.
+	--
+## driver: /dev/shm use as databases accumulate (db index, seconds, kB used)
+0 0 3100
+20 15 5148
+40 29 9244
+70 54 13340
+100 76 21532
+170 134 29724
+230 175 46108
+370 295 62492
+db 480 done, 392 s, /dev/shm used 62492 kB
+db 490 done, 400 s, /dev/shm used 62492 kB
+Error: Connection terminated unexpectedly
+note: the first 8 databases came from a trial run of 8 against the same server (the 'already exists' lines of the driver)

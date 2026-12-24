@@ -93,6 +93,16 @@ The global setup also applies `bootstrap/01_cluster_roles.sql`. Each test file t
 - `admin`: a superuser `pg.Pool` for seeding and verification. It bypasses RLS.
 - `app`: a `Kysely<Database>` connected as `lf_app`.
 - `url(role)`: a connection string for the given role.
+- `close()`: ends both pools, then drops the database (T-0495, RQ-0259). Close any connection of
+  your own first. A database another session still uses is not cut off: `close()` warns, does not
+  throw, and leaves it for the sweep.
+
+Database names are `lf_test_<8 hex>_<12 hex>`. The first part is a prefix chosen per run. At
+teardown the global setup drops every database still carrying this run's prefix, with FORCE, and
+no other database: not a developer's own on `LF_TEST_DATABASE_URL`, and not another run's on the
+same server (`src/testing/test-db-cleanup.ts`). Before this change, one CI server kept about 560
+databases across gates 2b and 2c. Their statistics filled Docker's 64 MB `/dev/shm`, and
+PostgreSQL 15–19 then segfaulted (an upstream bug, fixed after 17.12).
 
 ### Cross-tenant suite (SS-PLAT-04)
 
