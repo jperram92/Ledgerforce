@@ -3,6 +3,7 @@ export * from './invoice-document.ts';
 export * from './invoice-html.ts';
 export * from './invoice-rendition.ts';
 export * from './invoice-reissue.ts';
+export * from './invoice-amounts.ts';
 export * from './invoice-rendition-review.ts';
 export * from './pdf.ts';
 export * from './statement-html.ts';

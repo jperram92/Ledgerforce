@@ -14,6 +14,21 @@
  *   open Sync issues caused by the review being needed, and for `reissue` queues one PDF request:
  *   purpose `invoice_email` when the invoice email is held (it is then sent once, with the new PDF),
  *   else `reissue_only`. A `mismatch` prints and sends nothing.
+ *
+ * Security review 1 (DL-1736..DL-1738):
+ * - The view says, before the decision, whether an email will go out, to whom (masked) and what is
+ *   still owed. Nothing owed (paid or credited in full): the PDF is issued again, no email is sent.
+ *   The stored invoice email decides again at send time (packages/modules/email).
+ * - After a person records `mismatch`, the same person cannot record `reissue` for that version,
+ *   whatever today's details are ("same details" = the same stored PDF, which never changes; so a
+ *   change and change back cannot bypass it). Another person with the permission can. The 0119
+ *   trigger enforces the same.
+ * - No second review while a `reissue` is pending (its request will render with today's digest);
+ *   decisions are serialised per invoice with the reissue lock.
+ * - A `mismatch` keeps the invoice's Sync issues open, so the invoice stays visible as needing action
+ *   (and its email held, so no reminder) until it is credited or another person issues it again; the
+ *   invoice page says what to do. A `reissue` resolves them (status ignored, note naming it).
+ * - Failures recorded before the error code existed (T-0470 alone) count by their message.
  */
 import { invoiceEmailHeld } from '@ledgerforce/ar';
 import type { Database } from '@ledgerforce/db';
@@ -32,6 +47,12 @@ import {
   type ReissueOutbox,
 } from './invoice-reissue.ts';
 import {
+  amountIsOwed,
+  invoiceAmountOwed,
+  invoiceEmailRecipients,
+  type InvoiceAmounts,
+} from './invoice-amounts.ts';
+import {
   checkInvoiceRendition,
   CUSTOMER_INVOICE,
   INVOICE_PDF_REQUESTED,
@@ -44,6 +65,13 @@ type Trx = Transaction<Database>;
 
 /** The invoice email's handler (packages/modules/email `email.invoice_posted`). */
 const INVOICE_EMAIL_HANDLER = 'email.invoice_posted';
+
+/**
+ * A REISSUE_NEEDS_REVIEW failure, also one recorded before failures carried an error code (T-0470
+ * alone; security review I-4): both messages of that error contain this phrase. Kept in step with
+ * invoice-rendition.ts (PDF job) and packages/modules/email invoice-email.ts.
+ */
+export const NEEDS_REVIEW_MESSAGE_PHRASE = 'stored before LedgerForce recorded what';
 
 /** Whether a version is the one in force, an earlier one, or the current one that is blocked. */
 export type RenditionVersionState =
@@ -183,7 +211,11 @@ export type RenditionReviewRefusal =
   /** A reason of 10 to 500 characters is required. */
   | 'INVALID_REASON'
   /** The Idempotency-Key was used for a review of another invoice. */
-  | 'KEY_REUSED';
+  | 'KEY_REUSED'
+  /** This person recorded a mismatch for this PDF; another person must decide to issue it again. */
+  | 'NEEDS_ANOTHER_PERSON'
+  /** A decision to issue it again is being carried out. */
+  | 'PENDING';
 
 export class RenditionReviewRefused extends Error {
   readonly reason: RenditionReviewRefusal;
@@ -224,6 +256,24 @@ export interface InvoiceReviewView {
   readonly remittance: { name: string; bsb: string; last3: string } | null;
   /** The invoice email is held and would be sent once after a `reissue` decision. */
   readonly emailHeld: boolean;
+  /**
+   * What a `reissue` decision does about the email: `held` sends it once (to the masked
+   * recipients), `nothing_owed` sends none (paid or credited), `not_held` sends none (already sent,
+   * or the invoice was never emailed by LedgerForce).
+   */
+  readonly email: {
+    readonly sends: boolean;
+    readonly reason: 'held' | 'not_held' | 'nothing_owed';
+    readonly to: readonly string[];
+    readonly cc: readonly string[];
+  };
+  readonly amounts: InvoiceAmounts;
+  /** A `reissue` decision is being carried out: no other decision now. */
+  readonly pending: boolean;
+  /** The viewer recorded a mismatch for this PDF. */
+  readonly mismatchByViewer: boolean;
+  /** The viewer may record `reissue` now (not pending, no mismatch of theirs). */
+  readonly reissueAllowed: boolean;
   readonly latestReview: RenditionReview | null;
 }
 
@@ -338,7 +388,7 @@ async function remittanceShown(
 /** What a person compares before deciding (see the file comment). */
 export async function invoiceReviewView(
   trx: Trx,
-  input: { companyId: string; invoiceId: string },
+  input: { companyId: string; invoiceId: string; viewerId?: string },
 ): Promise<InvoiceReviewView> {
   const rendition = await versionNeedingReview(trx, input.companyId, input.invoiceId, false);
   const { doc, digest } = await todaysDocument(trx, input.companyId, input.invoiceId);
@@ -346,6 +396,22 @@ export async function invoiceReviewView(
   void _b;
   void _p;
   void _br;
+  const emailHeld = await invoiceEmailHeld(trx, input.companyId, input.invoiceId);
+  const amounts = await invoiceAmountOwed(trx, input.companyId, input.invoiceId);
+  const latestReview = await latestReviewOf(trx, input.companyId, rendition.id);
+  const pending = isPending(latestReview, digest);
+  const mismatchByViewer = input.viewerId
+    ? await mismatchRecordedBy(trx, input.companyId, rendition.id, input.viewerId)
+    : false;
+  const reason = !emailHeld ? 'not_held' : amountIsOwed(amounts.owed) ? 'held' : 'nothing_owed';
+  const recipients =
+    reason === 'held'
+      ? await invoiceEmailRecipients(
+          trx,
+          input.companyId,
+          await partyOf(trx, input.companyId, input.invoiceId),
+        )
+      : { to: [], cc: [] };
   return {
     renditionId: rendition.id,
     version: rendition.version,
@@ -354,9 +420,45 @@ export async function invoiceReviewView(
     digest,
     document,
     remittance: await remittanceShown(trx, input.companyId, doc),
-    emailHeld: await invoiceEmailHeld(trx, input.companyId, input.invoiceId),
-    latestReview: await latestReviewOf(trx, input.companyId, rendition.id),
+    emailHeld,
+    email: { sends: reason === 'held', reason, to: recipients.to, cc: recipients.cc },
+    amounts,
+    pending,
+    mismatchByViewer,
+    reissueAllowed: !pending && !mismatchByViewer,
+    latestReview,
   };
+}
+
+/** A `reissue` review whose request will render: its digest is still today's. */
+const isPending = (latest: RenditionReview | null, digest: string): boolean =>
+  latest?.outcome === 'reissue' && latest.snapshotSha256 === digest;
+
+async function mismatchRecordedBy(
+  trx: Trx,
+  companyId: string,
+  renditionId: string,
+  userId: string,
+): Promise<boolean> {
+  const r = await trx
+    .selectFrom('app.document_rendition_review')
+    .select('id')
+    .where('company_id', '=', companyId)
+    .where('rendition_id', '=', renditionId)
+    .where('outcome', '=', 'mismatch')
+    .where('reviewed_by', '=', userId)
+    .executeTakeFirst();
+  return r !== undefined;
+}
+
+async function partyOf(trx: Trx, companyId: string, invoiceId: string): Promise<string> {
+  const inv = await trx
+    .selectFrom('app.sales_invoice')
+    .select('party_id')
+    .where('company_id', '=', companyId)
+    .where('id', '=', invoiceId)
+    .executeTakeFirstOrThrow();
+  return inv.party_id;
 }
 
 export interface RecordRenditionReviewInput {
@@ -382,7 +484,9 @@ async function openReviewIssues(trx: Trx, companyId: string, invoiceId: string):
        AND si.status = 'open'
        AND ((si.handler = ${INVOICE_PDF_JOB_HANDLER} AND e.topic = ${INVOICE_PDF_REQUESTED})
             OR (si.handler = ${INVOICE_EMAIL_HANDLER} AND e.topic = ${INVOICE_PDF_STORED}))
-       AND si.error_code = 'REISSUE_NEEDS_REVIEW'
+       AND (si.error_code = 'REISSUE_NEEDS_REVIEW'
+            OR (si.error_code IS NULL
+                AND strpos(si.error_message, ${NEEDS_REVIEW_MESSAGE_PHRASE}) > 0))
      ORDER BY si.id
      FOR UPDATE OF si`.execute(trx);
   return rows.map((r) => r.id);
@@ -418,6 +522,7 @@ export async function recordRenditionReview(
     trx,
   );
   const rendition = await versionNeedingReview(trx, input.companyId, input.invoiceId, true);
+  const latest = await latestReviewOf(trx, input.companyId, rendition.id);
   const reason = input.reason.trim();
   if (reason.length < 10 || reason.length > 500) {
     throw new RenditionReviewRefused(
@@ -435,13 +540,30 @@ export async function recordRenditionReview(
     );
   }
   const { digest } = await todaysDocument(trx, input.companyId, input.invoiceId);
+  if (isPending(latest, digest)) {
+    throw new RenditionReviewRefused(
+      'PENDING',
+      'a decision to issue this invoice again is being carried out; wait for the new PDF',
+    );
+  }
   if (digest !== input.digest) {
     throw new RenditionReviewRefused(
       'DETAILS_CHANGED',
       'the invoice details changed since the page was loaded; compare them again',
     );
   }
+  if (
+    input.outcome === 'reissue' &&
+    (await mismatchRecordedBy(trx, input.companyId, rendition.id, input.reviewedBy))
+  ) {
+    throw new RenditionReviewRefused(
+      'NEEDS_ANOTHER_PERSON',
+      'you recorded that this PDF does not match the invoice today, so another person with the ' +
+        'permission must decide to issue it again. To correct the invoice, credit it and raise a new one.',
+    );
+  }
   const held = await invoiceEmailHeld(trx, input.companyId, input.invoiceId);
+  const amounts = await invoiceAmountOwed(trx, input.companyId, input.invoiceId);
   const issues = await openReviewIssues(trx, input.companyId, input.invoiceId);
   const inserted = await trx
     .insertInto('app.document_rendition_review')
@@ -463,28 +585,28 @@ export async function recordRenditionReview(
     .returning(REVIEW_COLUMNS)
     .executeTakeFirstOrThrow();
   const review = reviewOf(inserted);
-  if (issues.length > 0) {
+  if (issues.length > 0 && review.outcome === 'reissue') {
     await sql`
       UPDATE app.sync_issue
          SET status = 'ignored',
-             note = ${`Resolved by PDF review ${review.id} (${review.outcome})`},
+             note = ${`Resolved by PDF review ${review.id} (reissue)`},
              status_changed_by = ${input.reviewedBy}::uuid
        WHERE id = ANY(${issues}::uuid[]) AND status = 'open'`.execute(trx);
   }
+  // A mismatch leaves the issues open as they are (security review L-2): the invoice stays listed
+  // as needing action. An open issue's text cannot change without a status change (0030 trigger);
+  // the invoice page shows the mismatch and what to do next.
   if (input.outcome !== 'reissue') return { review, created: true, requested: null };
-  const inv = await trx
-    .selectFrom('app.sales_invoice')
-    .select('party_id')
-    .where('company_id', '=', input.companyId)
-    .where('id', '=', input.invoiceId)
-    .executeTakeFirstOrThrow();
-  const purpose = held ? PDF_PURPOSE_INVOICE_EMAIL : PDF_PURPOSE_REISSUE_ONLY;
+  const partyId = await partyOf(trx, input.companyId, input.invoiceId);
+  // Nothing owed (paid or credited): the PDF is issued again, the email is not sent (DL-1736).
+  const purpose =
+    held && amountIsOwed(amounts.owed) ? PDF_PURPOSE_INVOICE_EMAIL : PDF_PURPOSE_REISSUE_ONLY;
   await outbox.publish(trx, {
     companyId: input.companyId,
     topic: INVOICE_PDF_REQUESTED,
     aggregateType: 'sales_invoice',
     aggregateId: input.invoiceId,
-    payload: { partyId: inv.party_id, purpose, reviewId: review.id },
+    payload: { partyId, purpose, reviewId: review.id },
   });
   return { review, created: true, requested: purpose };
 }

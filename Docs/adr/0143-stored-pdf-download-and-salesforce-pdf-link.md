@@ -267,7 +267,7 @@ after security review 1 (M-2, L-1, L-4; DL-1695, DL-1696); items 5–6 are added
 an independent security review of T-0487).
 
 1. **Two new permissions** (ADR-0023 catalogue, mirrored by `app.permission_known` in migration
-   0119, reserved 0120): `ar.invoice.pdf_history.read` (read: Owner, Finance Admin, Approver, Auditor) and
+   0119; the round reserved 0120, corrected by DL-1738): `ar.invoice.pdf_history.read` (read: Owner, Finance Admin, Approver, Auditor) and
    `ar.invoice.pdf_review` (write: Owner, Finance Admin, Approver). `ar.invoice.pdf_review` is in
    `STEP_UP_PERMISSIONS` (fail-closed step-up, ADR-0025); both are in `TOKEN_FORBIDDEN_SCOPES`
    (ADR-0027; mirrored by `app.token_scope_allowed`): a bearer token never fetches a replaced bank
@@ -298,6 +298,24 @@ an independent security review of T-0487).
    email is held, else `reissue_only`). The same Idempotency-Key replays the stored review.
 6. **The download of the current version** keeps answering 409 `pdf_needs_review` until the reissue
    is stored; the message points to the review on the invoice page.
+7. **Corrections and additions after security review 1** (2026-12-24, DL-1736..DL-1738; still
+   Proposed, needs a second independent security review):
+   - *Item 4 corrected.* The view shows the seller's name and ABN only. "address" was wrong: no
+     LedgerForce invoice PDF has ever printed a seller address and `app.company` has no address
+     column, so there is no address to show or compare. (The coordinator preferred showing the
+     address; that needs the address to exist first, which is outside T-0487.)
+   - *Step-up on the view.* `GET …/pdf/review` needs a fresh step-up like the decision
+     (`ar.invoice.pdf_review` is in `STEP_UP_PERMISSIONS`), because it shows the masked recipients
+     and the bank account the new PDF would print. The page loads it only when the person asks and
+     shows the step-up prompt on the page.
+   - *New view fields.* `email {sends, reason: held|not_held|nothing_owed, to[], cc[]}` (masked as
+     `maskEmailAddress`), `amounts {total, owed}`, `pending`, `mismatch_by_you`, `reissue_allowed`;
+     each line also shows unit price, tax code, net and GST.
+   - *Item 5 changed.* A `mismatch` no longer closes the Sync issues (they stay open until a
+     `reissue` by another person resolves them); `reissue` asks for `invoice_email` only when the
+     email is held and something is owed. New refusals: 409 `review_needs_another_person` (the same
+     person recorded a mismatch for this version) and 409 `review_pending` (a reissue is being
+     carried out).
 
 ## Links
 

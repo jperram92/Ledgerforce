@@ -11,6 +11,12 @@
  *   Idempotency-Key): the view; refusals (permission, stale step-up, no key, changed details,
  *   missing confirmations, short reason, no review needed, no PDF); a decision is recorded,
  *   audited, queues one request and replays with the same key.
+ * Security review 1 (DL-1736..DL-1738):
+ * SS-PLAT-526 — the view says whether an email goes out (`email`), to whom (masked) and what is
+ *   owed (`amounts`), and needs a fresh step-up like the decision.
+ * SS-PLAT-527 — after the person's own mismatch, their reissue is 409 `review_needs_another_person`
+ *   and the view says so (`mismatch_by_you`, `reissue_allowed`); another person may decide.
+ * SS-PLAT-528 — while a reissue is pending, the view says so and a decision is 409 `review_pending`.
  */
 import 'reflect-metadata';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -178,6 +184,7 @@ beforeAll(async () => {
   await person(leg, 'legClerk', 'ar_clerk');
   await person(leg, 'legApprover', 'approver');
   await person(leg, 'legStale', 'approver', 3_600_000);
+  await person(leg, 'legOwner', 'owner');
   await person(leg, 'otherTenantApprover', 'approver');
 }, 240_000);
 
@@ -277,6 +284,11 @@ describe('SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-04
       file_name: `${leg.invoiceNo}.pdf`,
       digest: expect.stringMatching(/^[0-9a-f]{64}$/),
       email_held: false,
+      email: { sends: false, reason: 'not_held', to: [], cc: [] },
+      amounts: { total: '1375.0000', owed: '1375.0000' },
+      pending: false,
+      mismatch_by_you: false,
+      reissue_allowed: true,
       latest_review: null,
       remittance: { account_name: 'Harbour Co Pty Ltd', bsb: '062-000', last3: '040' },
       document: {
@@ -326,15 +338,49 @@ describe('SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-04
     expect(await countRequests()).toBe(before);
   });
 
-  it('SS-PLAT-510 a reissue decision is recorded, audited and queues one request; the same key replays it', async () => {
+  it('SS-PLAT-526 the view needs a fresh step-up, like the decision', async () => {
+    const r = await call('GET', `${base(leg)}/review${q(leg)}`, 'legStale');
+    expect(r.status).toBe(401);
+    expect(await r.json()).toMatchObject({ error: 'step_up_required' });
+  });
+
+  it('SS-PLAT-527 after their own mismatch a person is refused a reissue with a reason; the view says so', async () => {
     const view = (await (
       await call('GET', `${base(leg)}/review${q(leg)}`, 'legApprover')
-    ).json()) as {
+    ).json()) as { digest: string };
+    const before = await countRequests();
+    const m = await decide('legApprover', {
+      ...reissueBody(view.digest),
+      outcome: 'mismatch',
+      buyer_matches: false,
+      reason: 'The buyer on the stored PDF is not the buyer of the invoice today.',
+    });
+    expect(m.status).toBe(201);
+    expect(await m.json()).toMatchObject({ requested: null, review: { outcome: 'mismatch' } });
+    const mine = (await (
+      await call('GET', `${base(leg)}/review${q(leg)}`, 'legApprover')
+    ).json()) as Record<string, unknown>;
+    expect(mine).toMatchObject({ mismatch_by_you: true, reissue_allowed: false, pending: false });
+    const refused = await decide('legApprover', reissueBody(view.digest));
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({
+      error: 'review_needs_another_person',
+      message: expect.stringContaining('credit it'),
+    });
+    const theirs = (await (
+      await call('GET', `${base(leg)}/review${q(leg)}`, 'legOwner')
+    ).json()) as Record<string, unknown>;
+    expect(theirs).toMatchObject({ mismatch_by_you: false, reissue_allowed: true });
+    expect(await countRequests()).toBe(before);
+  });
+
+  it('SS-PLAT-510 SS-PLAT-527 a reissue decision by another person is recorded, audited and queues one request; the same key replays it', async () => {
+    const view = (await (await call('GET', `${base(leg)}/review${q(leg)}`, 'legOwner')).json()) as {
       digest: string;
     };
     const key = randomUUID();
     const before = await countRequests();
-    const r = await decide('legApprover', reissueBody(view.digest), key);
+    const r = await decide('legOwner', reissueBody(view.digest), key);
     expect(r.status).toBe(201);
     const body = (await r.json()) as {
       review: { id: string };
@@ -353,10 +399,24 @@ describe('SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-04
       [body.review.id],
     );
     expect(audit.rows[0]?.after).toMatchObject({ outcome: 'reissue', invoice_id: leg.invoiceId });
-    const again = await decide('legApprover', reissueBody(view.digest), key);
+    const again = await decide('legOwner', reissueBody(view.digest), key);
     expect(again.status).toBe(200);
     expect(await again.json()).toMatchObject({ replayed: true, review: { id: body.review.id } });
     expect(await countRequests()).toBe(before + 1);
+  });
+
+  it('SS-PLAT-528 while the reissue is pending the view says so and another decision is refused', async () => {
+    const v = (await (await call('GET', `${base(leg)}/review${q(leg)}`, 'legOwner')).json()) as {
+      digest: string;
+      pending: boolean;
+      reissue_allowed: boolean;
+    };
+    expect(v).toMatchObject({ pending: true, reissue_allowed: false });
+    const before = await countRequests();
+    const r = await decide('legOwner', reissueBody(v.digest));
+    expect(r.status).toBe(409);
+    expect(await r.json()).toMatchObject({ error: 'review_pending' });
+    expect(await countRequests()).toBe(before);
   });
 
   it('SS-PLAT-510 a PDF in force needs no review; an invoice without a PDF is 404', async () => {

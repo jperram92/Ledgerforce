@@ -1,0 +1,25 @@
+
+> ledgerforce@0.0.0 evidence:tests /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+> node packages/testing/src/evidence/record-tests.ts --project db --require SS-PLAT-526 --require SS-PLAT-527 --require SS-PLAT-528 --require SS-PLAT-529 apps/worker/src/invoice-pdf-review.db.test.ts packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts
+
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37905
+(node:28978) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ |db| packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts (6 tests) 2414ms
+     ✓ SS-PLAT-511 a review names the current legacy version, needs all confirmations for reissue and a reason  400ms
+     ✓ SS-PLAT-511 a review is never changed or removed, and another tenant sees none  359ms
+ ✓ |db| apps/worker/src/invoice-pdf-review.db.test.ts (16 tests) 4915ms
+     ✓ SS-PLAT-511 the view shows today’s document and the masked account; a reissue review lets the PDF job store version 2 with a snapshot  383ms
+     ✓ SS-PLAT-511 refusals: details changed before the decision, missing confirmations, a short reason, no review needed, no PDF, a reused key  399ms
+     ✓ SS-PLAT-528 two deliveries of the held email at the same time send one email  307ms
+
+ Test Files  2 passed (2)
+      Tests  22 passed (22)
+   Start at  03:03:13
+   Duration  7.59s (transform 1.84s, setup 0ms, import 3.07s, tests 7.33s, environment 0ms)
+
+JSON report written to /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/.agent/evidence/T-0487/20261224-030312-tests-db.json
+record-tests: 6 scenario(s) → .agent/evidence/T-0487/20261224-030312-tests-db.json: SS-PLAT-511=passed, SS-PLAT-529=passed, SS-PLAT-512=passed, SS-PLAT-526=passed, SS-PLAT-527=passed, SS-PLAT-528=passed

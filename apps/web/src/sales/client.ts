@@ -315,6 +315,17 @@ export interface PdfReview {
   };
   remittance: { account_name: string; bsb: string; last3: string } | null;
   email_held: boolean;
+  /** Security review 1 (DL-1736): what a reissue does about the email; addresses are masked. */
+  email: {
+    sends: boolean;
+    reason: 'held' | 'not_held' | 'nothing_owed';
+    to: string[];
+    cc: string[];
+  };
+  amounts: { total: string; owed: string };
+  pending: boolean;
+  mismatch_by_you: boolean;
+  reissue_allowed: boolean;
   latest_review: PdfReviewRecord | null;
 }
 

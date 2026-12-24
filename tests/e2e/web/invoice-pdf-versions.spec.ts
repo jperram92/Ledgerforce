@@ -12,6 +12,16 @@
  *   the new PDF would show, next to a marked download of the stored PDF; "They match" needs all three
  *   confirmations and a reason, asks for a fresh sign-in when the API says so, and is then recorded
  *   (the held email is sent once); "They do not match" prints nothing and offers a credit note.
+ * Security review 1 (DL-1736..DL-1738):
+ * SS-PLAT-526 — the details load only when the person asks (the view needs a fresh sign-in, asked on
+ *   the page, never by leaving it on its own); the page says before the decision whether an email
+ *   goes out, to whom (masked) and what is still owed; nothing owed: no email, and it says so; the
+ *   lines show unit price, tax code and net, with net, GST and total.
+ * SS-PLAT-527 — after the person's own mismatch, "They match" stays disabled and the page explains
+ *   why and points to the credit note.
+ * SS-PLAT-528 — while a decision is being carried out, no form is offered.
+ * SS-PLAT-529 — "They match" needs all three ticks; a person without the permission gets no form and
+ *   the details are not requested.
  * At 1440 and 390 with axe WCAG 2.2 AA; screenshots in .agent/evidence/T-0487/.
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -159,13 +169,19 @@ const review = {
     due_date: '2026-06-16',
     currency: 'AUD',
     pricing: 'exclusive',
-    lines: [line],
+    // Two at 200.00: the unit price differs from the line's net (security review L-4).
+    lines: [{ ...line, quantity: '2.0000', unit_price: '200.0000' }],
     net: '400.0000',
     tax: '40.0000',
     gross: '440.0000',
   },
   remittance: { account_name: 'Harbour & Co Pty Ltd', bsb: '063-000', last3: '080' },
   email_held: true,
+  email: { sends: true, reason: 'held', to: ['a•••@acme.example'], cc: ['b•••@acme.example'] },
+  amounts: { total: '440.0000', owed: '440.0000' },
+  pending: false,
+  mismatch_by_you: false,
+  reissue_allowed: true,
   latest_review: null,
 };
 
@@ -174,10 +190,14 @@ interface Fake {
   posted: { body: unknown; key: string | undefined }[];
   /** What the review POST answers next. */
   answers: { status: number; body: unknown }[];
+  /** What the review GET answers next (then `review`). */
+  views: { status: number; body: unknown }[];
+  /** How many times the review GET was called. */
+  viewed: number;
 }
 
 async function fakeApi(page: Page, role: 'approver' | 'ar_clerk'): Promise<Fake> {
-  const fake: Fake = { errors: [], posted: [], answers: [] };
+  const fake: Fake = { errors: [], posted: [], answers: [], views: [], viewed: 0 };
   page.on('console', (m) => {
     if (m.type() === 'error' && !/status of (401|403|404|409)/.test(m.text()))
       fake.errors.push(m.text());
@@ -208,8 +228,11 @@ async function fakeApi(page: Page, role: 'approver' | 'ar_clerk'): Promise<Fake>
       if (path === `/ar/invoices/${LEG}`) return send(route, 200, detail(LEG, 'INV-000312'));
       if (path === `/ar/invoices/${HIST}/pdf/versions`) return send(route, 200, histVersions);
       if (path === `/ar/invoices/${LEG}/pdf/versions`) return send(route, 200, legVersions);
-      if (path === `/ar/invoices/${LEG}/pdf/review` && req.method() === 'GET')
-        return send(route, 200, review);
+      if (path === `/ar/invoices/${LEG}/pdf/review` && req.method() === 'GET') {
+        fake.viewed += 1;
+        const v = fake.views.shift() ?? { status: 200, body: review };
+        return send(route, v.status, v.body);
+      }
       if (path === `/ar/invoices/${LEG}/pdf/review` && req.method() === 'POST') {
         fake.posted.push({ body: req.postDataJSON(), key: req.headers()['idempotency-key'] });
         const a = fake.answers.shift() ?? { status: 500, body: { error: 'unexpected' } };
@@ -226,6 +249,13 @@ async function open(page: Page, path: string, width: number) {
   await page.goto(`${origin}${path}`);
   await expect(page.locator('h1')).toHaveCount(1);
   await page.evaluate(() => document.fonts.ready);
+}
+
+/** Opens the comparison: the details load only on this click. */
+async function startCheck(page: Page) {
+  const check = page.getByRole('region', { name: 'Check this PDF' });
+  await check.getByRole('button', { name: 'Compare with today’s details' }).click();
+  return check;
 }
 
 async function axe(page: Page, width: number) {
@@ -269,7 +299,9 @@ for (const width of [1440, 390]) {
     const table = region.getByRole('table', { name: 'PDF versions' });
     await expect(table.getByRole('row')).toHaveCount(3);
     await expect(table).toContainText('Issued again: the bank account changed');
-    await expect(table).toContainText('In use — sent to the customer');
+    // Security review I-5: the page does not claim the PDF was sent.
+    await expect(table).toContainText('In use — the PDF given out now');
+    await expect(table).not.toContainText('sent to the customer');
     await expect(table).toContainText('Replaced — do not send to the customer');
     await expect(table).toContainText('A bank account no longer in use');
     await expect(region).toContainText('never send them to the customer');
@@ -317,7 +349,7 @@ for (const width of [1440, 390]) {
   }) => {
     const fake = await fakeApi(page, 'approver');
     await open(page, `/sales/invoices/${LEG}`, width);
-    const check = page.getByRole('region', { name: 'Check this PDF' });
+    const check = await startCheck(page);
     await expect(
       check.getByRole('definition').filter({ hasText: 'account ending 080' }),
     ).toHaveCount(1);
@@ -330,11 +362,12 @@ for (const width of [1440, 390]) {
     await expect(match).toBeDisabled();
     await check.getByLabel('The seller’s name and ABN are the same').check();
     await check.getByLabel('The customer is the same').check();
-    await check.getByLabel('The dates, lines and amounts are the same').check();
     await expect(match).toBeDisabled();
     await check
       .getByLabel('What you checked and found')
       .fill('Compared the June PDF: same seller, ABN, customer, lines and total.');
+    await expect(match, 'two ticks and a reason are not enough').toBeDisabled();
+    await check.getByLabel('The dates, lines and amounts are the same').check();
     await expect(match).toBeEnabled();
     await axe(page, width);
     await evidence('SS-PLAT-511', `invoice-pdf-review-${String(width)}`);
@@ -372,7 +405,7 @@ for (const width of [1440, 390]) {
   }) => {
     const fake = await fakeApi(page, 'approver');
     await open(page, `/sales/invoices/${LEG}`, width);
-    const check = page.getByRole('region', { name: 'Check this PDF' });
+    const check = await startCheck(page);
     await check.getByLabel('The seller’s name and ABN are the same').check();
     await check
       .getByLabel('What you checked and found')
@@ -389,6 +422,137 @@ for (const width of [1440, 390]) {
     });
     await axe(page, width);
     await evidence('SS-PLAT-511', `invoice-pdf-review-mismatch-${String(width)}`);
+    expect(fake.errors).toEqual([]);
+  });
+
+  test(`SS-PLAT-526: the details load on request, a fresh sign-in is asked on the page, and the email, recipients, amounts and line details are shown @ ${String(width)} [T-0487]`, async ({
+    page,
+    evidence,
+  }) => {
+    const fake = await fakeApi(page, 'approver');
+    await open(page, `/sales/invoices/${LEG}`, width);
+    const check = page.getByRole('region', { name: 'Check this PDF' });
+    await expect(check.getByRole('button', { name: 'Compare with today’s details' })).toBeVisible();
+    expect(fake.viewed, 'nothing is requested before the person asks').toBe(0);
+    fake.views.push({ status: 401, body: { error: 'step_up_required', max_age: 300 } });
+    await startCheck(page);
+    await expect(page.getByRole('heading', { name: 'Confirm it’s you' })).toBeVisible();
+    expect(page.url(), 'the page is not left on its own').toContain(`/sales/invoices/${LEG}`);
+    await page.getByRole('button', { name: 'Not now' }).click();
+    await startCheck(page);
+    const email = check.getByRole('group', { name: 'What happens to the email' });
+    await expect(email).toContainText('sends the held invoice email once to a•••@acme.example');
+    await expect(email).toContainText('copy to b•••@acme.example');
+    await expect(check.getByRole('term').filter({ hasText: 'Still owed' })).toHaveCount(1);
+    const lines = check.getByRole('table', { name: 'Today’s lines' });
+    for (const h of ['Unit price', 'Tax code', 'Net', 'GST', 'Total'])
+      await expect(lines.getByRole('columnheader', { name: h, exact: true })).toHaveCount(1);
+    await expect(lines).toContainText('GST');
+    const first = lines.getByRole('row').nth(1);
+    await expect(first).toContainText('200.00');
+    await expect(first).toContainText('400.00');
+    await expect(lines.getByRole('rowheader', { name: 'Totals' })).toHaveCount(1);
+    expect(fake.viewed).toBe(2);
+    await axe(page, width);
+    await evidence('SS-PLAT-526', `invoice-pdf-review-email-${String(width)}`);
+    expect(fake.errors).toEqual([]);
+  });
+
+  test(`SS-PLAT-526: nothing owed — the page says no email goes out @ ${String(width)} [T-0487]`, async ({
+    page,
+    evidence,
+  }) => {
+    const fake = await fakeApi(page, 'approver');
+    fake.views.push({
+      status: 200,
+      body: {
+        ...review,
+        email: { sends: false, reason: 'nothing_owed', to: [], cc: [] },
+        amounts: { total: '440.0000', owed: '0.0000' },
+      },
+    });
+    await open(page, `/sales/invoices/${LEG}`, width);
+    const check = await startCheck(page);
+    const email = check.getByRole('group', { name: 'What happens to the email' });
+    await expect(email).toContainText('Nothing is owed on this invoice');
+    await expect(email).toContainText('no email is sent');
+    await expect(email).not.toContainText('@acme.example');
+    await axe(page, width);
+    await evidence('SS-PLAT-526', `invoice-pdf-review-paid-${String(width)}`);
+    expect(fake.errors).toEqual([]);
+  });
+
+  test(`SS-PLAT-527: after your own mismatch "They match" stays disabled, with why and the credit note @ ${String(width)} [T-0487]`, async ({
+    page,
+    evidence,
+  }) => {
+    const fake = await fakeApi(page, 'approver');
+    fake.views.push({
+      status: 200,
+      body: {
+        ...review,
+        mismatch_by_you: true,
+        reissue_allowed: false,
+        latest_review: {
+          id: id(0x487f2),
+          outcome: 'mismatch',
+          seller_matches: true,
+          buyer_matches: false,
+          lines_match: true,
+          reason: 'The June PDF names Acme Holdings.',
+          reviewed_by: id(0x48711),
+          reviewed_at: '2026-12-22T05:00:00.000Z',
+          sync_issues_closed: 0,
+        },
+      },
+    });
+    await open(page, `/sales/invoices/${LEG}`, width);
+    const check = await startCheck(page);
+    await check.getByLabel('The seller’s name and ABN are the same').check();
+    await check.getByLabel('The customer is the same').check();
+    await check.getByLabel('The dates, lines and amounts are the same').check();
+    await check.getByLabel('What you checked and found').fill('Checked again, it matches now.');
+    await expect(check.getByRole('button', { name: 'They match — issue it again' })).toBeDisabled();
+    await expect(check).toContainText('You recorded that this PDF does not match');
+    await expect(check).toContainText('another person');
+    // The Approver does not issue credit notes, so the page says who does (an AR clerk sees a link).
+    const why = check.getByRole('note');
+    await expect(why).toContainText('credit it in full and raise a new invoice');
+    await expect(why).toContainText('Someone who issues credit notes can do this');
+    await axe(page, width);
+    await evidence('SS-PLAT-527', `invoice-pdf-review-mismatch-by-you-${String(width)}`);
+    expect(fake.posted).toEqual([]);
+    expect(fake.errors).toEqual([]);
+  });
+
+  test(`SS-PLAT-528: while a decision is carried out no form is offered @ ${String(width)} [T-0487]`, async ({
+    page,
+    evidence,
+  }) => {
+    const fake = await fakeApi(page, 'approver');
+    fake.views.push({ status: 200, body: { ...review, pending: true, reissue_allowed: false } });
+    await open(page, `/sales/invoices/${LEG}`, width);
+    const check = await startCheck(page);
+    await expect(check).toContainText('being issued again');
+    await expect(check.getByRole('button', { name: /They (do not )?match/ })).toHaveCount(0);
+    await axe(page, width);
+    await evidence('SS-PLAT-528', `invoice-pdf-review-pending-${String(width)}`);
+    expect(fake.errors).toEqual([]);
+  });
+
+  test(`SS-PLAT-529: an AR clerk gets no form and the details are not requested @ ${String(width)} [T-0487]`, async ({
+    page,
+    evidence,
+  }) => {
+    const fake = await fakeApi(page, 'ar_clerk');
+    await open(page, `/sales/invoices/${LEG}`, width);
+    const check = page.getByRole('region', { name: 'Check this PDF' });
+    await expect(check).toContainText('An Owner, Finance Admin or Approver must compare it');
+    await expect(check.getByRole('button')).toHaveCount(0);
+    await expect(check.getByRole('checkbox')).toHaveCount(0);
+    expect(fake.viewed).toBe(0);
+    await axe(page, width);
+    await evidence('SS-PLAT-529', `invoice-pdf-review-clerk-${String(width)}`);
     expect(fake.errors).toEqual([]);
   });
 }
