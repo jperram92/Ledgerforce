@@ -242,6 +242,30 @@ describe('SS-PLAT-532: the stored-claim warning stays on every later BAS until a
   });
 });
 
+describe('SS-PLAT-532: an entered record that shows the claim ends the repeated warning (ADR-0140 A9, review V1) [T-0464, T-0488]', () => {
+  it('August entered as claiming the decrease: October and November stop warning and nothing is carried', async () => {
+    const x = await fresh();
+    const d = await decreaseAt(x, '2026-07-20', at('2026-07-20'));
+    await issueAt(x, d, '2026-08-25', at('2026-08-25'));
+    // July, August and September lodged on time, recorded late in one batch (the review's history).
+    await lodgeAt(x, JUL, '2026-08-21', at('2026-10-25'));
+    const aug = await lodgeAt(x, AUG, '2026-09-21', at('2026-10-25', 1));
+    await lodgeAt(x, SEP, '2026-10-21', at('2026-10-25', 2));
+    expect(ids(find((await prepare(x, OCT)).lodgedBasWarnings, STALE)[0])).toEqual([d]);
+    expect(ids(find((await prepare(x, NOV)).lodgedBasWarnings, STALE)[0])).toEqual([d]);
+    await restate(x, aug.lodgement.lodgementId, {
+      kind: 'entered',
+      claimed: [{ sourceId: d }],
+      reason: 'Checked the August BAS as lodged: it claimed the decrease',
+    });
+    for (const p of [AUG, SEP, OCT, NOV]) {
+      expect(find((await prepare(x, p)).lodgedBasWarnings, STALE)).toEqual([]);
+    }
+    expect(carried(await prepare(x, OCT))).toEqual([]);
+    expect(carried(await prepare(x, NOV))).toEqual([]);
+  });
+});
+
 describe('SS-PLAT-533: statement refusals, replay and immutability [T-0464]', () => {
   it('refuses a missing reason, a revision without a day, a correction day before the period end, an unknown decrease; replays the same statement', async () => {
     const x = await fresh();
