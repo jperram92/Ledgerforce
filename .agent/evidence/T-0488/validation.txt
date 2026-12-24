@@ -35,3 +35,15 @@ pnpm typecheck 0; eslint changed files 0; prettier --check changed files 0
 evidence:tests db (4 files): SS-PLAT-483, 485, 503, 504 passed
 gate evidence T-0488: PASS (6), exit 0; gate memory T-0488: PASS, exit 0
 verify.sh: not run (coordinator instruction)
+
+# T-0488 accounting re-review 2 fixes (X1 to X9) 2026-12-24
+RED: red-5-rereview2.txt (7 failed: contract reference alone, no amount, wrong later-period wording, 128 words, BAS to correct not named)
+vitest db bas-stored* bas-lodged* adjustment-notes-review + tax: 20 files, 119 tests, exit 0
+vitest api-db apps/api/src/tax: 12 passed; vitest web apps/web/src/reports: 11 passed
+mutation X1 (reference without date): 3 of 7 fail (mutation-check-x1.txt)
+model default (45710 x 40, 8 tests): passed
+playwright bas-lodged-review.spec.ts: 16 passed (green-5-e2e-rereview2.txt); screenshots 20261224-0313*
+final texts: texts-rereview2.txt (15 forms, 101 to 125 words)
+pnpm typecheck 0; eslint changed files 0; prettier --check changed files 0
+gate evidence T-0488 PASS; gate memory T-0488 PASS (see below)
+verify.sh: not run (coordinator instruction)

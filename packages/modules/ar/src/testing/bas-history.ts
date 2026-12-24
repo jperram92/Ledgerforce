@@ -234,3 +234,58 @@ export async function lodgeAt(x: History, p: Period, lodgedOn: string, when: str
   }
   return r;
 }
+
+/**
+ * Several decreases on ONE contract (T-0488 re-review 2, X1): each `[variationDate, variedNet,
+ * when]` varies the contract down to `variedNet`, recorded at `when`. Returns the variation ids.
+ */
+export async function contractDecreasesAt(
+  x: History,
+  changes: readonly (readonly [string, string, string])[],
+): Promise<{ reference: string; ids: string[] }> {
+  const n = ++x.seq;
+  const reference = `RH-${String(n)}`;
+  const k = await x.f.inTenant((trx) =>
+    createSingleSupplyContract(trx, {
+      companyId: x.f.companyId,
+      partyId: x.acme,
+      reference,
+      contractDate: '2026-07-01',
+      knownNet: '10000.00',
+      confirmedBy: x.owner,
+      idempotencyKey: `rh-contract-${String(n)}`,
+    }),
+  );
+  await x.f.inTenant((trx) =>
+    recordSingleSupplyReceipt(trx, {
+      companyId: x.f.companyId,
+      contractId: k.contractId,
+      receiptDate: '2026-07-01',
+      gross: '3300.00',
+      depositTo: { accountId: x.f.acct['1010'] ?? '' },
+      idempotencyKey: `rh-${String(n)}-r`,
+    }),
+  );
+  const ids: string[] = [];
+  for (const [i, [variationDate, variedNet, when]] of changes.entries()) {
+    const v = await x.f.inTenant((trx) =>
+      recordSingleSupplyVariation(trx, {
+        companyId: x.f.companyId,
+        contractId: k.contractId,
+        variationDate,
+        variedNet,
+        reason: 'Scope reduced at the customer request',
+        idempotencyKey: `rh-vary-${String(n)}-${String(i)}`,
+        createdBy: x.owner,
+      }),
+    );
+    await moveRecordedAt(x, [
+      [
+        'UPDATE app.single_supply_variation SET created_at = $1::timestamptz WHERE company_id = $2::uuid AND id = $3::uuid',
+        [when, x.f.companyId, v.variationId],
+      ],
+    ]);
+    ids.push(v.variationId);
+  }
+  return { reference, ids };
+}

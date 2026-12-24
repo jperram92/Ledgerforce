@@ -317,7 +317,7 @@ const SEPTEMBER_AFTER_BATCH = {
     {
       code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
       message:
-        'GST of $75.01 may never have been claimed (GST overpaid, a credit error). Check the BAS for August 2026 as lodged. If neither it nor any other BAS has claimed BAS-7, add BAS-7 to 1B on this BAS and keep a note. Claim BAS-7 once only. Why: that BAS (lodged 21 Sep 2026, recorded 23 Dec 2026) is stored as claiming BAS-7 (20 Jul 2026, GST $75.01); on its lodgement day it would not have been, because the BAS for July 2026 was recorded only on 23 Dec 2026.',
+        'GST of $75.01 may never have been claimed (GST overpaid, a credit error). It is for the BAS-7 decrease of 20 Jul 2026. Check the BAS for August 2026 as lodged. If neither that BAS nor any other has claimed this decrease, add $75.01 to 1B on this BAS and keep a note. Claim it once only. Why: the BAS for August 2026 was lodged on 21 Sep 2026 and recorded on 23 Dec 2026. It is stored as claiming this decrease, but LedgerForce would not have claimed it on the lodgement day, because the BAS for July 2026 was not recorded until 23 Dec 2026.',
       from: '2026-08-01',
       to: '2026-08-31',
       decreases: [{ ...DECREASE, entry_date: '2026-07-20' }],
@@ -338,7 +338,7 @@ const JUNE_BETWEEN = {
     {
       code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
       message:
-        'GST of $75.01 may never have been claimed (GST overpaid, a credit error). BAS-7 is not claimed in this BAS either way. Check the BAS for July 2026 as lodged. If neither it nor any other BAS has claimed BAS-7, add BAS-7 to 1B on a BAS lodged after it and keep a note. Claim BAS-7 once only. Why: that BAS (lodged 21 Aug 2026, recorded 23 Dec 2026) is stored as claiming BAS-7 (20 May 2026, GST $75.01); on its lodgement day it would not have been, because the BAS for May 2026 was recorded only on 23 Dec 2026.',
+        'GST of $75.01 may never have been claimed (GST overpaid, a credit error). It is for the BAS-7 decrease of 20 May 2026. It is not claimed in this BAS either way. Check the BAS for July 2026 as lodged. If neither that BAS nor any other has claimed this decrease, add $75.01 to 1B on a BAS for a later period than July 2026 and keep a note. Claim it once only. Why: the BAS for July 2026 was lodged on 21 Aug 2026 and recorded on 23 Dec 2026. It is stored as claiming this decrease, but LedgerForce would not have claimed it on the lodgement day, because the BAS for May 2026 was not recorded until 23 Dec 2026.',
       from: '2026-07-01',
       to: '2026-07-31',
       decreases: [{ ...DECREASE, entry_date: '2026-05-20' }],
@@ -586,7 +586,7 @@ for (const width of [1440, 390]) {
   }) => {
     const f = await fakeApi(page, 'accountant');
     await open(page, URL_NOV, width);
-    const stale = page.getByRole('region', { name: 'Stored claim resting on a later record' });
+    const stale = page.getByRole('region', { name: 'Check a BAS that was recorded late' });
     // Text as amended by T-0488 (U3, U4).
     await expect(stale).toContainText('may never have been claimed (GST overpaid, a credit error)');
     await expect(stale).toContainText('BAS-7');
@@ -642,12 +642,15 @@ test.describe('T-0488 BAS warnings', () => {
     }) => {
       const f = await fakeApi(page, 'accountant');
       await open(page, URL_JUN, width);
-      const stale = page.getByRole('region', { name: 'Stored claim resting on a later record' });
+      const stale = page.getByRole('region', { name: 'Check a BAS that was recorded late' });
       await expect(stale).toContainText('GST of $75.01 may never have been claimed');
-      await expect(stale).toContainText('BAS-7 is not claimed in this BAS either way.');
-      // Review V1 (DL-1709), re-review 1 W2, W4 (DL-1742): the action first, with its condition.
-      await expect(stale).toContainText('If neither it nor any other BAS has claimed BAS-7');
-      await expect(stale).toContainText('Claim BAS-7 once only.');
+      await expect(stale).toContainText('It is for the BAS-7 decrease of 20 May 2026.');
+      await expect(stale).toContainText('It is not claimed in this BAS either way.');
+      // Review V1 (DL-1709), re-review 1 (DL-1742), re-review 2 X1, X2, X4 (DL-1747).
+      await expect(stale).toContainText(
+        'If neither that BAS nor any other has claimed this decrease, add $75.01 to 1B on a BAS for a later period than July 2026',
+      );
+      await expect(stale).toContainText('Claim it once only.');
       await expect(
         stale.getByRole('link', { name: 'BAS for 1 July 2026 to 31 July 2026' }),
       ).toHaveAttribute('href', '/reports/bas?from=2026-07-01&to=2026-07-31');
