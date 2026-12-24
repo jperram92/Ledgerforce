@@ -39,8 +39,9 @@ const STALE = 'STORED_CLAIM_AFTER_LODGEMENT_DAY';
 const FIRST =
   /^GST of \$[\d.,]+(?: in total \(\d decreases\))? may (?:never have been claimed \(GST overpaid, a credit error\)|be claimed twice \(GST underpaid, a debit error\))\. /;
 /** Every form of the warning stays within this many words (re-review 1 W2). */
-// Re-review 2 X6 (DL-1747): the ceiling is set from the real longest form (125, both lodged on one day).
-const CEILING = 125;
+// Re-review 3 (DL-1755, superseding the 125 of DL-1747): 130 words for one decrease, no ceiling for
+// a list of decreases.
+const CEILING = 130;
 const words = (t: string) => t.split(/\s+/).length;
 
 const b = newHistoryBase();
@@ -60,11 +61,11 @@ async function textOf(x: History, p: Period, tag: string, asAt?: string) {
   // The action ("Check ...") comes straight after the first sentence (or the "either way" note).
   // Re-review 2 X1: the decrease is identified first ("It is for ..."), then the action.
   expect(t.replace(FIRST, '')).toMatch(
-    /^It is for .+?\. (?:It is not claimed in this BAS either way\. )?Check /,
+    /^It is for .+?\. (?:(?:It is|They are) not claimed in this BAS either way\. )?Check /,
   );
   expect(t).toMatch(/ Why: /);
   expect(t.indexOf(' Why: ')).toBeGreaterThan(t.indexOf('Check '));
-  expect(words(t)).toBeLessThanOrEqual(CEILING);
+  if ((w[0]?.decreases.length ?? 0) === 1) expect(words(t)).toBeLessThanOrEqual(CEILING);
   return { t, w: w[0] };
 }
 

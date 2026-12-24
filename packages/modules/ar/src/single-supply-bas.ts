@@ -1575,37 +1575,62 @@ async function staleClaimWarnings(
       `GST of ${dollars(ms.reduce((t, m) => t.plus(m.decreaseTax), new Decimal(0)))}` +
       (ms.length > 1 ? ` in total (${String(ms.length)} decreases)` : '');
     // T-0488 re-review 2 (X1 to X8, DL-1747): the decrease is identified by its contract
-    // reference and date (and its GST when the contract has another decrease that day), then called
-    // "this decrease"; the amount to add is given; the action follows the first sentence, then the
-    // single record that matters as the reason.
+    // reference and date, then called "this decrease"; the amount to add is given; the action
+    // follows the first sentence, then the single record that matters as the reason.
+    // Re-review 3 Y1 (DL-1755, supersedes DL-1747's GST naming): a reference is not unique and two
+    // decreases can share reference, date and GST, so when the company has more than one decrease
+    // with that reference on that day, each is named by its adjustment note number (unique per
+    // company, printed on the note); by its GST only if it has no note.
     const sameDay = new Map<string, number>();
+    const noteNo = new Map<string, string>();
     {
-      const keys = [...claimedLate, ...leftLate].map((m) => m.contractId);
-      if (keys.length > 0) {
+      const named = [...claimedLate, ...leftLate];
+      if (named.length > 0) {
+        const refs = [...new Set(named.map((m) => m.reference))];
         const rows = (
           await sql<{ k: string; n: string }>`
             ${decreasesCte(companyId)}
-            SELECT d.contract_id::text || ':' || to_char(e.entry_date, 'YYYY-MM-DD') AS k,
+            SELECT c.reference || '|' || to_char(e.entry_date, 'YYYY-MM-DD') AS k,
                    count(*)::text AS n
               FROM decreases d
+              JOIN app.single_supply_contract c ON c.company_id = ${companyId}::uuid AND c.id = d.contract_id
               JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
-             WHERE d.contract_id::text IN (${sql.join(keys.map((k) => sql`${k}`))})
+             WHERE c.reference IN (${sql.join(refs.map((r) => sql`${r}`))})
              GROUP BY 1`.execute(trx)
         ).rows;
         for (const r of rows) sameDay.set(r.k, Number.parseInt(r.n, 10));
+        const notes = (
+          await sql<{ k: string; no: string }>`
+            SELECT n.source_type || ':' || n.source_id::text AS k, n.adjustment_note_no AS no
+              FROM app.adjustment_note n
+             WHERE n.company_id = ${companyId}::uuid
+               AND n.source_id::text IN (${sql.join(named.map((m) => sql`${m.sourceId}`))})`.execute(
+            trx,
+          )
+        ).rows;
+        for (const r of notes) noteNo.set(r.k, r.no);
       }
     }
     const tax = (m: MissingAdjustmentNote) => dollars(new Decimal(m.decreaseTax));
-    const nameOf = (m: MissingAdjustmentNote) =>
-      `${m.reference} decrease of ${day(m.entryDate)}` +
-      ((sameDay.get(`${m.contractId}:${m.entryDate}`) ?? 1) > 1 ? ` with GST of ${tax(m)}` : '');
+    const twin = (m: MissingAdjustmentNote) =>
+      (sameDay.get(`${m.reference}|${m.entryDate}`) ?? 1) > 1;
+    const nameOf = (m: MissingAdjustmentNote) => {
+      const base = `${m.reference} decrease of ${day(m.entryDate)}`;
+      if (!twin(m)) return base;
+      const no = noteNo.get(`${m.sourceType}:${m.sourceId}`);
+      return no ? `${base} (adjustment note ${no})` : `${base} with GST of ${tax(m)}`;
+    };
     const itIsFor = (ms: readonly MissingAdjustmentNote[]) =>
       ms.length === 1
         ? `It is for the ${ms[0] ? nameOf(ms[0]) : 'decrease'}.`
         : `It is for ${String(ms.length)} decreases: ` +
           ms
             .slice(0, LISTED_MAX)
-            .map((m) => `${nameOf(m)}, ${tax(m)}`)
+            .map((m) => {
+              // Re-review 3: a name that already carries the GST does not repeat it.
+              const name = nameOf(m);
+              return name.endsWith(tax(m)) ? name : `${name}, ${tax(m)}`;
+            })
             .join('; ') +
           (ms.length > LISTED_MAX ? ` and ${String(ms.length - LISTED_MAX)} more` : '') +
           '.';
@@ -1648,7 +1673,9 @@ async function staleClaimWarnings(
         message:
           `${gst(claimedLate)} may never have been claimed (GST overpaid, a credit error). ` +
           `${itIsFor(claimedLate)} ` +
-          (between ? 'It is not claimed in this BAS either way. ' : '') +
+          (between
+            ? `${claimedLate.length === 1 ? 'It is' : 'They are'} not claimed in this BAS either way. `
+            : '') +
           `Check ${thatName} as lodged. ${action} ` +
           `Why: ${thatName} was lodged on ${day(l.lodged_on)} and recorded on ` +
           `${day(l.recorded_on)}. It is stored as claiming ${one ? 'this decrease' : 'these decreases'}, ` +
@@ -1719,7 +1746,7 @@ async function staleClaimWarnings(
                 `needs correcting. If either claimed it, do not claim it again.`
               : `For each decrease that both BASs claimed, correct the BAS lodged later with the ` +
                 `ATO (on the same day, the BAS for the later period). If only one claimed it, ` +
-                `nothing needs correcting. Do not claim any of them again.`)
+                `nothing needs correcting. If either BAS claimed a decrease, do not claim it again.`)
           : here
             ? `If it claimed ${one ? 'this decrease' : 'any of them'}, leave ${one ? 'it' : 'those'} out of this BAS.`
             : `If it claimed ${one ? 'this decrease' : 'any of them'}, do not claim ${one ? 'it' : 'those'} again.`;
@@ -1727,7 +1754,9 @@ async function staleClaimWarnings(
         only.length > 0
           ? `because ${only
               .map(({ c }) => `the BAS for ${span(c.p_from, c.p_to)}`)
-              .join(' and ')} was already recorded as claiming ${one ? 'it' : 'them'}`
+              .join(
+                ' and ',
+              )} ${only.length > 1 ? 'were' : 'was'} already recorded as claiming ${one ? 'it' : 'them'}`
           : `because ${causes(leftLate)}`;
       out.push({
         code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',

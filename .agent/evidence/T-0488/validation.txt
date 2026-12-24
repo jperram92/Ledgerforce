@@ -52,3 +52,9 @@ vitest db bas-stored* bas-lodged* adjustment-notes-review + tax: 20 files, 119 t
 vitest api-db apps/api/src/tax: exit 0; pnpm typecheck 0; eslint 0; prettier --check 0
 semgrep (infra/security/semgrep.yml, --error --strict, 9 changed .ts files): 0 findings, exit 0
 gate evidence T-0488 PASS exit 0; gate memory T-0488 PASS exit 0
+# re-review 3 fix (Y1, DL-1755), 2026-12-24
+RED: red-6-rereview3.txt (2 Y1 tests fail: GST naming / no naming); mutation-check-rereview3.txt (5 tests red)
+vitest db bas-stored* bas-lodged* adjustment-notes-review + tax: 20 files, 123 tests, exit 0
+vitest api-db apps/api/src/tax: 12 passed; model default: 8 passed; Playwright bas-lodged-review: 16 passed
+evidence:tests db SS-PLAT-503/504 passed; pnpm typecheck 0; eslint 0; prettier 0; Semgrep 0 findings
+gate evidence T-0488 PASS; gate memory T-0488 PASS; verify.sh not run (coordinator instruction)

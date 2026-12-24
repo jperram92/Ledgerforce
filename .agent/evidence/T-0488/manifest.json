@@ -325,6 +325,60 @@
       "provider": "claude",
       "timestamp": "2026-12-24T03:20:46.625Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-505",
+      "file": ".agent/evidence/T-0488/20261224-091620-SS-PLAT-505-bas-recording-form-1440.png",
+      "test": "web/bas-lodged-review.spec.ts › T-0488 BAS warnings › SS-PLAT-505 the recording form separates a lodged BAS that was wrong from one that was right, and says nothing about when to record @ 1440 [T-0488]",
+      "commit": "4803a3158444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:16:20.108Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-506",
+      "file": ".agent/evidence/T-0488/20261224-091622-SS-PLAT-506-bas-stored-claim-between-1440.png",
+      "test": "web/bas-lodged-review.spec.ts › T-0488 BAS warnings › SS-PLAT-506 a BAS between the decrease and the BAS stored as claiming it says the GST at stake first and that it is not claimed here @ 1440 [T-0488]",
+      "commit": "4803a3158444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:16:22.114Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-505",
+      "file": ".agent/evidence/T-0488/20261224-091624-SS-PLAT-505-bas-recording-form-390.png",
+      "test": "web/bas-lodged-review.spec.ts › T-0488 BAS warnings › SS-PLAT-505 the recording form separates a lodged BAS that was wrong from one that was right, and says nothing about when to record @ 390 [T-0488]",
+      "commit": "4803a3158444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:16:24.100Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-506",
+      "file": ".agent/evidence/T-0488/20261224-091625-SS-PLAT-506-bas-stored-claim-between-390.png",
+      "test": "web/bas-lodged-review.spec.ts › T-0488 BAS warnings › SS-PLAT-506 a BAS between the decrease and the BAS stored as claiming it says the GST at stake first and that it is not claimed here @ 390 [T-0488]",
+      "commit": "4803a3158444-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:16:25.921Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-503",
+      "file": ".agent/evidence/T-0488/20261224-091633-tests-db.json",
+      "test": "8 test(s): packages/modules/ar/src/bas-stored-claim-rereview1-t0488.db.test.ts › SS-PLAT-503: the claim instruction comes first and holds whoever claimed it (re-review 1 W2, W4) [T-0488] › July to September recorded in one batch: October, August itself and a BAS in between | packages/modules/ar/src/bas-stored-claim-rereview1-t0488.db.test.ts › SS-PLAT-503: the claim instruction comes first and holds whoever claimed it (re-review 1 W2, W4) [T-0488] › a BAS in between: July and September recorded in one batch, August prepared | packages/modules/ar/src/bas-stored-claim-rereview1-t0488.db.test.ts › SS-PLAT-503: the claim instruction comes first and holds whoever claimed it (re-review 1 W2, W4) [T-0488] › two decreases: the text works for each one (W3) | packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts › SS-PLAT-503: the decrease is identified by reference and date, and the amount to add is given (re-review 2 X1, X2, X4, X5) [T-0488] › one contract, two decreases: 10 Jul claimed in July, 20 Jul never claimed; September names the 20 Jul decrease | packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts › SS-PLAT-503: the decrease is identified by reference and date, and the amount to add is given (re-review 2 X1, X2, X4, X5) [T-0488] › Y1: two decreases of one contract on one day with the same GST, one claimed and one not: named by adjustment note | packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts › SS-PLAT-503: the decrease is identified by reference and date, and the amount to add is given (re-review 2 X1, X2, X4, X5) [T-0488] › Y1: two contracts sharing a reference, each with a decrease on one day: named by adjustment note | packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts › SS-PLAT-503: the decrease is identified by reference and date, and the amount to add is given (re-review 2 X1, X2, X4, X5) [T-0488] › a BAS in between says \"a BAS for a later period than\" the claiming BAS; the own page says \"your next BAS\" | packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts › SS-PLAT-503: the decrease is identified by reference and date, and the amount to add is given (re-review 2 X1, X2, X4, X5) [T-0488] › several late records: only the one that matters is the cause, within the ceiling (X5, X6)",
+      "commit": "4803a3158444-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:16:33.934Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-504",
+      "file": ".agent/evidence/T-0488/20261224-091633-tests-db.json",
+      "test": "8 test(s): packages/modules/ar/src/bas-stored-claim-rereview1-t0488.db.test.ts › SS-PLAT-504: a claim stored on another BAS is named, and the BAS lodged later is corrected, in either order (re-review 1 W1) [T-0488] › August lodged first and stored as claiming; September stored as leaving it out | packages/modules/ar/src/bas-stored-claim-rereview1-t0488.db.test.ts › SS-PLAT-504: a claim stored on another BAS is named, and the BAS lodged later is corrected, in either order (re-review 1 W1) [T-0488] › September lodged later and stored as claiming; August, lodged first, stored as leaving it out | packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts › SS-PLAT-504: the BAS to correct is named, on a tie the later period; one claim needs nothing (re-review 2 X3) [T-0488] › August lodged first and stored as claiming: correct September | packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts › SS-PLAT-504: the BAS to correct is named, on a tie the later period; one claim needs nothing (re-review 2 X3) [T-0488] › September lodged before August, August stored as claiming: correct August, lodged later | packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts › SS-PLAT-504: the BAS to correct is named, on a tie the later period; one claim needs nothing (re-review 2 X3) [T-0488] › both lodged on one day: correct the BAS for the later period | packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts › SS-PLAT-504: re-review 3 wording for several decreases and two claiming BASs (DL-1755) [T-0488] › two decreases and a BAS in between: \"They are not claimed in this BAS either way\" | packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts › SS-PLAT-504: re-review 3 wording for several decreases and two claiming BASs (DL-1755) [T-0488] › two decreases claimed twice: \"If either BAS claimed a decrease, do not claim it again\" | packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts › SS-PLAT-504: re-review 3 wording for several decreases and two claiming BASs (DL-1755) [T-0488] › two BASs each stored as claiming a decrease: \"were already recorded\"",
+      "commit": "4803a3158444-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:16:33.934Z",
+      "result": "passed"
     }
   ]
 }

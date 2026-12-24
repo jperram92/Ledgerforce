@@ -238,13 +238,15 @@ export async function lodgeAt(x: History, p: Period, lodgedOn: string, when: str
 /**
  * Several decreases on ONE contract (T-0488 re-review 2, X1): each `[variationDate, variedNet,
  * when]` varies the contract down to `variedNet`, recorded at `when`. Returns the variation ids.
+ * `reference` (re-review 3 Y1) gives the contract a reference another contract may already have:
+ * references are not unique.
  */
 export async function contractDecreasesAt(
   x: History,
   changes: readonly (readonly [string, string, string])[],
+  reference = `RH-${String(x.seq + 1)}`,
 ): Promise<{ reference: string; ids: string[] }> {
   const n = ++x.seq;
-  const reference = `RH-${String(n)}`;
   const k = await x.f.inTenant((trx) =>
     createSingleSupplyContract(trx, {
       companyId: x.f.companyId,
@@ -288,4 +290,14 @@ export async function contractDecreasesAt(
     ids.push(v.variationId);
   }
   return { reference, ids };
+}
+
+/** The number of the adjustment note issued for a decrease (re-review 3 Y1). */
+export async function noteNumber(x: History, sourceId: string): Promise<string> {
+  const r = await x.f.inTenant((trx) =>
+    sql<{ no: string }>`
+      SELECT adjustment_note_no AS no FROM app.adjustment_note
+       WHERE company_id = ${x.f.companyId}::uuid AND source_id = ${sourceId}::uuid`.execute(trx),
+  );
+  return r.rows[0]?.no ?? '';
 }

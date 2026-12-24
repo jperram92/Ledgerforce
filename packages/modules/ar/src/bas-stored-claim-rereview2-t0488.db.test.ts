@@ -25,6 +25,7 @@ import {
   issueAt,
   lodgeAt,
   newHistoryBase,
+  noteNumber,
   prepare,
   startHistory,
   type History,
@@ -38,11 +39,11 @@ const OCT: Period = ['2026-10-01', '2026-10-31'];
 const tenant = (n: number) => `01900000-0000-7000-8000-0000004886${String(n)}`;
 const STALE = 'STORED_CLAIM_AFTER_LODGEMENT_DAY';
 /**
- * Set from the real longest form (re-review 2 X6): "claimed twice" with both BASs lodged on one
- * day, 125 words; a BAS in between, 122; several late records with ranges that are not whole
- * months, 116 (was 128 before X5).
+ * Re-review 3 (DL-1755): 130 words for one decrease, set from the real longest form ("claimed
+ * twice", both lodged on one day, seen from the next BAS: 129). No ceiling for a list of decreases:
+ * the action comes early, and each decrease is named with its GST.
  */
-const CEILING = 125;
+const CEILING = 130;
 const words = (t: string) => t.split(/\s+/).length;
 
 const b = newHistoryBase();
@@ -58,7 +59,7 @@ async function textOf(x: History, p: Period, tag: string, asAt?: string) {
   expect(w).toHaveLength(1);
   const t = w[0]?.message ?? '';
   report(tag, t);
-  expect(words(t)).toBeLessThanOrEqual(CEILING);
+  if (ids(w[0]).length === 1) expect(words(t)).toBeLessThanOrEqual(CEILING);
   return { t, w: w[0] };
 }
 
@@ -103,14 +104,17 @@ describe('SS-PLAT-503: the decrease is identified by reference and date, and the
     );
   });
 
-  it('two decreases of one contract on one day are told apart by their GST', async () => {
+  // Re-review 3 Y1 (DL-1755): reference, date and GST can all be equal, so a second decrease with
+  // the same reference on the same day is named by its adjustment note number, which is unique per
+  // company and printed on the note. Supersedes the GST naming of DL-1747 for this case.
+  it('Y1: two decreases of one contract on one day with the same GST, one claimed and one not: named by adjustment note', async () => {
     const x = await fresh();
     const {
       reference,
       ids: [first = '', second = ''],
     } = await contractDecreasesAt(x, [
       ['2026-07-20', '9249.90', at('2026-07-20')],
-      ['2026-07-20', '8399.80', at('2026-07-20', 1)],
+      ['2026-07-20', '8499.80', at('2026-07-20', 1)],
     ]);
     await issueAt(x, first, '2026-07-21', at('2026-07-21'));
     await issueAt(x, second, '2026-08-25', at('2026-08-25'));
@@ -120,12 +124,45 @@ describe('SS-PLAT-503: the decrease is identified by reference and date, and the
     const { t, w } = await textOf(
       x,
       SEP,
-      'credit, two decreases of one contract on one day (September)',
+      'credit, Y1: one contract, two decreases on one day with the same GST (September)',
       '2026-11-10',
     );
     expect(ids(w)).toEqual([second]);
-    expect(t).toContain(`It is for the ${reference} decrease of 20 Jul 2026 with GST of $85.01. `);
-    expect(t).toContain('add $85.01 to 1B on this BAS');
+    const no = await noteNumber(x, second);
+    expect(no).not.toBe('');
+    expect(t).toContain(
+      `It is for the ${reference} decrease of 20 Jul 2026 (adjustment note ${no}). `,
+    );
+    expect(t).not.toContain(await noteNumber(x, first));
+    expect(t).not.toContain('with GST of');
+    expect(t).toContain('add $75.01 to 1B on this BAS');
+  });
+
+  it('Y1: two contracts sharing a reference, each with a decrease on one day: named by adjustment note', async () => {
+    const x = await fresh();
+    const a = await contractDecreasesAt(x, [['2026-07-20', '9249.90', at('2026-07-20')]], 'RH-77');
+    const c = await contractDecreasesAt(
+      x,
+      [['2026-07-20', '9249.90', at('2026-07-20', 1)]],
+      'RH-77',
+    );
+    const [claimed = ''] = a.ids;
+    const [missed = ''] = c.ids;
+    await issueAt(x, claimed, '2026-07-21', at('2026-07-21'));
+    await issueAt(x, missed, '2026-08-25', at('2026-08-25'));
+    await prepare(x, JUL, '2026-08-21');
+    await lodgeAt(x, JUL, '2026-08-21', at('2026-11-02', 1));
+    await lodgeAt(x, AUG, '2026-09-21', at('2026-11-02', 2));
+    const { t, w } = await textOf(
+      x,
+      SEP,
+      'credit, Y1: two contracts RH-77, a decrease each on one day (September)',
+      '2026-11-10',
+    );
+    expect(ids(w)).toEqual([missed]);
+    const no = await noteNumber(x, missed);
+    expect(t).toContain(`It is for the RH-77 decrease of 20 Jul 2026 (adjustment note ${no}). `);
+    expect(t).not.toContain(await noteNumber(x, claimed));
   });
 
   it('a BAS in between says "a BAS for a later period than" the claiming BAS; the own page says "your next BAS"', async () => {
@@ -223,6 +260,64 @@ describe('SS-PLAT-504: the BAS to correct is named, on a tie the later period; o
     expect(t).toContain(
       'correct the BAS for September 2026 (this BAS) with the ATO: both were lodged that day, and it is for ' +
         'the later period.',
+    );
+  });
+});
+
+describe('SS-PLAT-504: re-review 3 wording for several decreases and two claiming BASs (DL-1755) [T-0488]', () => {
+  it('two decreases and a BAS in between: "They are not claimed in this BAS either way"', async () => {
+    const x = await fresh();
+    const d = await decreaseAt(x, '2026-07-20', at('2026-07-20'));
+    const e = await decreaseAt(x, '2026-07-22', at('2026-07-22'));
+    await issueAt(x, d, '2026-08-25', at('2026-08-25'));
+    await issueAt(x, e, '2026-08-26', at('2026-08-26'));
+    await lodgeAt(x, JUL, '2026-08-21', at('2026-11-02', 1));
+    await lodgeAt(x, SEP, '2026-10-21', at('2026-11-02', 2));
+    const { t, w } = await textOf(
+      x,
+      AUG,
+      'credit, two decreases, BAS in between (August)',
+      '2026-11-10',
+    );
+    expect(ids(w)).toHaveLength(2);
+    expect(t).toContain('They are not claimed in this BAS either way. ');
+    expect(t).not.toContain('It is not claimed');
+  });
+
+  it('two decreases claimed twice: "If either BAS claimed a decrease, do not claim it again"', async () => {
+    const x = await fresh();
+    const d = await decreaseAt(x, '2026-07-20', at('2026-07-20'));
+    const e = await decreaseAt(x, '2026-07-22', at('2026-07-22'));
+    await issueAt(x, d, '2026-08-25', at('2026-08-25'));
+    await issueAt(x, e, '2026-08-26', at('2026-08-26'));
+    await lodgeAt(x, JUL, '2026-08-21', at('2026-08-21'));
+    await lodgeAt(x, AUG, '2026-09-21', at('2026-11-02', 1));
+    await lodgeAt(x, SEP, '2026-10-21', at('2026-11-02', 2));
+    const { t, w } = await textOf(
+      x,
+      OCT,
+      'debit, two decreases claimed twice (October)',
+      '2026-11-21',
+    );
+    expect(ids(w)).toHaveLength(2);
+    expect(t).toContain('If either BAS claimed a decrease, do not claim it again.');
+    expect(t).not.toContain('Do not claim any of them again');
+  });
+
+  it('two BASs each stored as claiming a decrease: "were already recorded"', async () => {
+    const x = await fresh();
+    const d = await decreaseAt(x, '2026-07-20', at('2026-07-20'));
+    await issueAt(x, d, '2026-08-25', at('2026-08-25'));
+    const e = await decreaseAt(x, '2026-07-22', at('2026-07-22'));
+    await issueAt(x, e, '2026-10-05', at('2026-10-05'));
+    await lodgeAt(x, JUL, '2026-08-21', at('2026-08-21'));
+    await lodgeAt(x, AUG, '2026-09-21', at('2026-12-02', 1));
+    await lodgeAt(x, SEP, '2026-10-21', at('2026-12-02', 2));
+    await lodgeAt(x, OCT, '2026-11-21', at('2026-12-02', 3));
+    const { t, w } = await textOf(x, OCT, 'debit, two claiming BASs (October, own page)');
+    expect(ids(w)).toHaveLength(2);
+    expect(t).toContain(
+      'because the BAS for August 2026 and the BAS for September 2026 were already recorded as claiming them.',
     );
   });
 });
