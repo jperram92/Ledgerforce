@@ -104,6 +104,17 @@ describe('SS-PLAT-509: a revision or a correction supersedes the stored record a
     expect(julPage.snapshot?.origin).toBe('revision');
     // August, not yet lodged, carries it.
     expect(carried(await prepare(x, AUG))).toEqual([d]);
+    // Recording August stores the claim, although July's superseded snapshot still lists it
+    // (stored as a statement of origin at_lodgement, version 1).
+    const aug = await lodge(x, AUG, '2026-09-21');
+    expect(aug.snapshot?.origin).toBe('at_lodgement');
+    expect(aug.snapshot?.version).toBe(1);
+    expect(
+      (aug.snapshot?.decreases ?? [])
+        .filter((m) => m.treatment === 'carried_in')
+        .map((m) => m.sourceId),
+    ).toEqual([d]);
+    expect(carried(await prepare(x, SEP))).toEqual([]);
   });
 
   it('a mistyped lodgement day is corrected; the preparation holds notes as at the corrected day', async () => {

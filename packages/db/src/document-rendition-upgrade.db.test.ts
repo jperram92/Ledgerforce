@@ -77,7 +77,10 @@ describe('SS-PLAT-495 migration 0118 on a database with stored renditions [T-047
       ).rows;
     const rowsBefore = await snapshot();
 
-    expect(await migrateWith(DEFAULT_MIGRATIONS_DIR)).toEqual([expect.stringMatching(/^0118_/)]);
+    // 0118 is applied first; later migrations (0119 onwards, T-0464) follow it.
+    const applied = await migrateWith(DEFAULT_MIGRATIONS_DIR);
+    expect(applied[0]).toMatch(/^0118_/);
+    expect(applied.every((m) => m >= '0118_')).toBe(true);
     expect(await snapshot()).toEqual(rowsBefore);
     const after = (
       await tdb.admin.query<Record<string, unknown>>(
