@@ -1,0 +1,10 @@
+Mutation 1: release query WHERE l.posted_on >= x.failed_on
+     × SS-PLAT-521 as lf_app in the tenant: the matches the handler would flag (M on 09/11 after 07/11, X on 11/11 after 10/11), not D (unmatched), E (same day) or N (refused) 27ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+-     "stripe_payout_id": "po_1T0466LateM0001",
+-     "stripe_payout_id": "po_1T0466LateX0001",
+      Tests  1 failed | 1 passed | 8 skipped (10)
+Mutation 2: message without '(UTC)'
+     × SS-PLAT-521 a failure at 20:00 UTC on 10/11 (11/11 in Sydney) with X matched to the 11/11 line: flagged, and the message names the bank account, the line date and the journal entry number, says the dates may differ by a day and to check the statement before unmatching 63ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 9 skipped (10)

@@ -30,6 +30,10 @@ services:
   postgres:
     <<: *hardening
     image: postgres:17.11-bookworm@sha256:858bb5e98eed02eb8cafbcdc007f9a65d1b613972028944a8ec2133ccaf80d27
+    # /dev/shm holds PostgreSQL's dynamic shared memory (statistics, parallel query). When Docker's
+    # small default fills up, PostgreSQL 15 to 19 before the February 2027 minors can crash with a
+    # segmentation fault (T-0495, RQ-0259). It is a limit: only what is written uses memory.
+    shm_size: 1gb
     environment:
       POSTGRES_DB: ledgerforce
       POSTGRES_USER: postgres

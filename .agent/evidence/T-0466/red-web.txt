@@ -1,0 +1,50 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |web| apps/web/src/sync/sync-logic.test.ts (29 tests | 2 failed) 71ms
+     × names the bank reconciliation, not Salesforce, and says to check the statement first 22ms
+     × the inbox heading is the same from the code alone, whatever the error name 8ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/sync/sync-logic.test.ts > SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) > names the bank reconciliation, not Salesforce, and says to check the statement first
+AssertionError: expected { …(3) } to deeply equal { …(3) }
+
+- Expected
++ Received
+
+  {
+    "code": null,
+-   "heading": "A failed Stripe payout is matched to a later bank deposit",
+-   "next": "Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry. Unmatching cannot be undone, and the bank may date the line a day later than Stripe, so check first.",
++   "heading": "Something went wrong while sending",
++   "next": "Read the message below. Retry once the cause is fixed; if it keeps failing, tell whoever looks after your Salesforce connection.",
+  }
+
+ ❯ apps/web/src/sync/sync-logic.test.ts:206:32
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |web| apps/web/src/sync/sync-logic.test.ts > SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) > the inbox heading is the same from the code alone, whatever the error name
+AssertionError: expected 'Something went wrong while sending' to be 'A failed Stripe payout is matched to …' // Object.is equality
+
+Expected: "A failed Stripe payout is matched to a later bank deposit"
+Received: "Something went wrong while sending"
+
+ ❯ apps/web/src/sync/sync-logic.test.ts:215:62
+    213|
+    214|   it('the inbox heading is the same from the code alone, whatever the …
+    215|     expect(explainError({ ...late, name: 'Error' }).heading).toBe(
+       |                                                              ^
+    216|       'A failed Stripe payout is matched to a later bank deposit',
+    217|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 27 passed (29)
+   Start at  20:57:59
+   Duration  3.04s (transform 363ms, setup 344ms, import 389ms, tests 71ms, environment 1.73s)
+

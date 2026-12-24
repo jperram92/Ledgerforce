@@ -1,0 +1,26 @@
+# pnpm test:db (projects db + api-db), local PostgreSQL 16.15 servers started by the harness; machine shared with other builders' test servers
+## before: exit 0 wall 501 s
+ Test Files  295 passed (295)
+      Tests  3158 passed (3158)
+   Duration  377.31s (transform 25.16s, setup 0ms, import 272.42s, tests 806.98s, environment 23ms)
+## after: exit 0 wall 464 s
+ Test Files  296 passed (296)
+      Tests  3166 passed (3166)
+   Duration  458.47s (transform 17.09s, setup 0ms, import 271.06s, tests 1035.32s, environment 62ms)
+[db] dropped 6 test database(s) left by this run
+## trace: exit 0 wall 756 s
+ Test Files  296 passed (296)
+      Tests  3166 passed (3166)
+   Duration  751.94s (transform 25.07s, setup 0ms, import 388.28s, tests 1758.10s, environment 110ms)
+[db] dropped 6 test database(s) left by this run
+
+before = d25b1ce3 harness; after = this change before the migrate.db.test.ts fix; trace = after plus a temporary create/close trace (not committed)
+
+## trace result
+created 325, closed 319, dropped at close 317; not dropped at close: 2 (test-db.db.test.ts, its deliberate 55006 cases); never closed: 6, all packages/db/src/migrate.db.test.ts (fixed: cleanup moved to afterEach)
+
+## final (93132cff, with the migrate.db.test.ts fix): exit 0 wall 458 s
+ Test Files  296 passed (296)
+      Tests  3166 passed (3166)
+   Duration  456.10s (transform 18.35s, setup 0ms, import 281.30s, tests 1025.75s, environment 34ms)
+no '[db] dropped N test database(s)' line and no 'not dropped at close' warning: the sweep found nothing left

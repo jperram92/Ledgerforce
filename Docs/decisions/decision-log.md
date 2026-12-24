@@ -8365,3 +8365,83 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: every failed coverage run examined on GitHub shows the same crash in PostgreSQL 17.12, the version the product runs on, and no newer 17 minor exists yet.
 - Alternatives: rerun until green (rejected: it fails every time); drop the second pass (rejected: weakens gate 2c).
 - ADR: none · Status: accepted
+
+### DL-1716 — A late-matched failed payout is flagged by a read-only handler on the GP-061 `ledger.entry.posted` event (T-0466, DL-1658)
+- Date: 2026-12-23 · By: claude · Task: T-0466 · Category: architecture
+- Decision: The Sync issue comes from a new read-only outbox handler `stripe.payout.late_match` (`packages/connectors/stripe/src/payout-late-match.ts`, registered in `apps/worker/src/main.ts`) subscribed to `ledger.entry.posted`. For a GP-061 entry (source type `payments_stripe_payout_failure`) it reads the payout's GP-027 entry and its **active** (`matched`) statement-line matches dated **after** `failed_on`; if any exist it fails permanently (`StripePayoutLateMatch`, `PAYOUT_LATE_MATCH`, `retryable: false`), so the outbox dead-letters the event at once into one Sync issue naming the payout, the line id(s), their dates and the failure date; otherwise, and for every other posting, it returns. Nothing is unmatched automatically; a line dated on `failed_on` is not flagged (DL-1640, DL-1658). Research gate (card step 1): (a) where — the posting engine already writes `ledger.entry.posted` in the GP-061 transaction, and both the webhook (apps/api `stripe-webhook.controller.ts`, `posting: { outbox }`) and the nightly sweep (worker, `ledgerOutbox(boss)`) post with it, so no new topic, no new config on `processPayoutObject` and no change in the posting path are needed; the precedent is `email.remittance_advice` on the same topic (T-0063 era) and the read-only report handlers of DL-1622 and the refund checks; (b) dedupe — see DL-1717; (c) the reconciliation screen — unchanged: the GP-061 already shows as an outstanding book item and the GP-027 as matched; a marker on the screen is carded as T-0492.
+- Why: commit order. The handler runs after the GP-061 transaction commits and reads committed rows. Match then failure: the failure takes the payout's advisory lock (`lockPayout`) and the 0112 guard takes the same lock in the match's transaction, so the failure either starts after the match committed or waits for it; the match is visible to the handler. Failure then match: the match waits for the failure's lock, then the 0112 guard sees the failure and refuses it (23514 `bank_match_payout_failed`), so there is nothing to flag. Both orders are tests in SS-PLAT-514. Raising inside the posting transaction would need an outbox handle in `processPayoutObject` (new configuration on two call sites) and a second issue model; a dead-lettered delivery is the Sync issues inbox's model (migration 0030), and a retry resolves the issue once the person has unmatched (T-0071). Xero, QuickBooks Online and Odoo likewise never undo a reconciled bank line on a later bank-side event; they leave it to the user (DL-1640).
+- Alternatives: a new outbox topic published by the connector inside the failure transaction (rejected: same result with more plumbing); refuse the failure posting (rejected, DL-1658: the failure is a fact the ledger must record); unmatch automatically (rejected: changes a person's reconciliation, may be under a completed one); a check at match time only (rejected: 0112 already refuses matches after the failure; the gap is matches before it).
+- ADR: none (no schema, API or posting change; an additional outbox consumer of an existing topic) · Status: accepted
+
+### DL-1717 — One Sync issue per payout: one GP-061 event per payout, all late lines in one message (T-0466)
+- Date: 2026-12-23 · By: claude · Task: T-0466 · Category: architecture
+- Decision: The issue is keyed by the GP-061 `ledger.entry.posted` event (the inbox key is event + handler). GP-061 is posted once per payout (idempotency key `stripe-payout-failure:<po_…>`, unique `stripe_payout_failure` row), and a redelivered failure returns `payout_failure_duplicate` without posting, so Stripe redelivering the webhook or the sweep re-listing the payout adds no event and no issue. All late-matched lines of the payout are listed in that one message (ordered by date and id); amounts and line descriptions are left out (descriptions can carry personal data; the line id and date identify it on the reconciliation screen). The message tells the person to unmatch (reopening a completed reconciliation first), re-match and retry the issue.
+- Why: the card's "one open Sync issue" and the coordinator's "one per payout however often Stripe redelivers"; the card's suggested key (payout + line) would give several issues for one payout when the GP-027 explains split lines, which is one decision for the person.
+- Alternatives: one issue per line (rejected: see above); a lookup of earlier reports by payout id, as DL-1622 does (rejected: not needed, the event is already unique per payout).
+- ADR: none · Status: accepted
+
+### DL-1718 — T-0466 tests: handler cases in the bank module, the inbox path in the worker with bank rows written as lf_app; T-0492 carded (T-0466)
+- Date: 2026-12-23 · By: claude · Task: T-0466 · Category: process
+- Decision: SS-PLAT-514 (`packages/modules/bank/src/payout-late-match.db.test.ts`) runs the connector's real posting path with a posting outbox that records each `ledger.entry.posted` event and calls the handler on the recorded GP-061 event: both commit orders (with real lock waits), the on-date line, three redeliveries, unmatch then success, other postings ignored. SS-PLAT-515 (`apps/worker/src/stripe-payout-late-match.db.test.ts`) runs the real outbox worker and Sync issue worker on the harness clock (no sleeps) and checks one open issue in the inbox. The worker does not depend on `@ledgerforce/bank`, so that test writes the bank account, statement, lines and matches as lf_app with plain SQL (the account-number ciphertext columns get random bytes of the checked lengths; nothing is decrypted) instead of adding a dev dependency. Worker change kept to the handler registration (another builder works in apps/worker on logging). SS-PLAT-465 (T-0454) is unchanged: it pins that the failure posts and the match stays. T-0492 is carded for a marker on the reconciliation screen.
+- Why: the coordinator's request for both commit orders and the redelivery case, with small apps/worker changes; no new dependency or lockfile change.
+- Alternatives: add `@ledgerforce/bank` as a worker dev dependency (rejected: lockfile change in a shared area for one fixture); test only the handler (rejected: the inbox path and the redelivery count need the real outbox).
+- ADR: none · Status: accepted
+
+### DL-1729 — Late-match issue: say the dates may differ by a day; name bank account, line date and entry number; own words on the Sync issue screen (T-0466, review L2 and L3)
+- Date: 2026-12-23 · By: claude · Task: T-0466 · Category: security
+- Decision: (L2) The check keeps comparing the line's date with Stripe's UTC failure date (`failed_on`), the same comparison as the 0112 guard (DL-1591, DL-1640), so check and guard agree. The message now says the failure date is UTC, that a deposit after it is *unlikely* (not impossible) to come from the payout, that the bank dates its lines in its own time zone so the dates may differ by a day, and to check the bank statement before unmatching because unmatching cannot be undone (the guard then refuses the line for this payout). Comparing local dates is carded as T-0496. (L3) The message names the payout, its payout entry by `entry_no`, and the matched line by bank account name and date; it drops the line UUID and "GP-027" (the bank screens show no line ids, so DL-1717's statement that the id identifies the line on screen is withdrawn). One entry has at most one active match (`bank_match_entry_active_uq`, review I1), so the message names one line. The Sync issue screen gets its own heading and next step for `PAYOUT_LATE_MATCH` (`apps/web/src/sync/logic.ts`, matched on the stored error code before the Salesforce defaults), and the issue page's title and gloss say a failed payout is still matched to a deposit instead of "was not sent to Stripe" and "your books are not affected … while Salesforce is behind" (`issueHeadline`).
+- Why: review L2 and L3. No company or bank account time zone is stored (the only stored zone, `sod_settings.report_timezone`, is tenant-wide and used for BAS periods and notice emails, not bank dates), so a local comparison needs a new setting and a guard change (migration) in both 0112 and the handler: wider than this fix. The error is one-sided (it can flag too much, east of UTC, never too little), so a softer message with an explicit check-first step is the safe interim.
+- Alternatives: compare with `failed_on + 1` in the handler only (rejected: the handler and the guard would disagree, and a real late match on the next day would go unflagged); use `report_timezone` (rejected: tenant-wide, not a bank date setting); keep the line UUID (rejected: not visible on any screen).
+- ADR: none · Status: accepted (supersedes DL-1717's sentence about the line id only)
+
+### DL-1730 — A release query lists late matches made before the check was deployed (T-0466, review L1)
+- Date: 2026-12-23 · By: claude · Task: T-0466 · Category: security
+- Decision: `Docs/process/release-conditions.md` gains a section *Queries to run at release* with the exact read-only SQL, run once per tenant with Stripe payouts as `lf_app` under `SET LOCAL app.tenant_id`, after the release is fully rolled out, plus a row in *Checks and actions that are not cards*. It applies the handler's rule (`posted_on > failed_on`, active match on the payout's entry) and returns company, payout, failure date, payout entry number, bank account and line date. `packages/modules/bank/src/payout-late-match.db.test.ts` (SS-PLAT-521) reads the SQL from the document and runs it: it returns exactly the payouts the handler flags, nothing in another tenant; a `>=` mutation fails it.
+- Why: review L1: events delivered before the handler existed (or completed by an older worker in a rolling deploy) are never checked. A one-off query is enough: no live tenant is known to have Stripe payouts yet, and a re-run job would need a new outbox replay mechanism.
+- Alternatives: replay every GP-061 event at start-up (rejected: new mechanism, re-raises issues people already ignored); a migration that scans (rejected: migrations run as `lf_migrator` across tenants and must not raise Sync issues).
+- ADR: none · Status: accepted
+
+### DL-1743 — Owner approved two protected changes: one Gitleaks entry, and 1 GB of shared memory for PostgreSQL (T-0494, T-0495)
+- Date: 2026-12-24 · By: claude (lead) · Task: T-0494, T-0495 · Category: security
+- Decision: (1) `.gitleaksignore` gains one entry, for `generic-api-key` at line 411 of `packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts` in commit 7fdf7507: a made-up idempotency label in a test. (2) `--shm-size=1g` on the three `postgres:17` services in `.github/workflows/ci.yml`, and `shm_size: 1gb` on the `postgres` service in `infra/compose/compose.yaml`. The product owner approved both on 2026-12-24.
+- Why: (1) the scan reads the whole history, and history is never rewritten; the working tree passes since T-0494. (2) PostgreSQL 15 to 19 can crash with a segmentation fault when its statistics area must grow while `/dev/shm` is full (RQ-0259 on the T-0495 branch); the fixed minor is due 2027-02-11.
+- Alternatives: ignore the file or the rule (rejected: would hide a real key); pin an older minor (rejected: 17.11 and 16.15 crash the same way); `min_dynamic_shared_memory` (works, but a GitHub service container takes no server command).
+- ADR: none · Status: accepted
+
+### DL-1726 — The CI segfault is the upstream pgstats bug on a full /dev/shm, not a 17.12 regression; no pinned minor or migration change
+- Date: 2026-12-24 · By: claude · Task: T-0495 · Category: technical
+- Decision:
+  - Cause (RQ-0259): the cumulative statistics area outgrows CI's 64 MB `/dev/shm`. A failed DSM resize leaves a statistics entry with no body, and the next reader segfaults. This is the upstream bug reported on pgsql-hackers and pgsql-bugs, back-patched to 15–19 on 2026-11-24 but in no release before the 2027-02-11 minors.
+  - Reproduced with real 17.12, 17.11 and 16.15 under a constrained `/dev/shm`. A crash needed about 490 undropped harness databases on 64 MB; nothing crashed at 1 GB or with `min_dynamic_shared_memory`.
+  - Pinning an older minor is therefore no remedy, and no migration is changed: migrations only expose the bug.
+  - Two proposals, not applied, need the owner's OK: `--shm-size=1g` for the three CI postgres services, and `shm_size` for the compose postgres. The exact diffs are in RQ-0259.
+  - Moving production to 17.13 when it is published needs a card then.
+- Why: every failed run shows the same process logging "could not resize shared memory segment … No space left on device" shortly before signal 11, and the reproduction gives the same backtrace as the upstream report.
+- Alternatives:
+  - pin 17.11 (rejected: it crashes the same way);
+  - drop gate 2c's second pass (rejected: it weakens a gate);
+  - edit the workflow here (rejected: it needs the owner's OK).
+- ADR: none · Status: accepted
+
+### DL-1727 — The db test harness drops its databases: close() without FORCE, an end-of-run sweep by the run's own prefix
+- Date: 2026-12-24 · By: claude · Task: T-0495 · Category: technical
+- Decision:
+  - Names: each db global setup picks `lf_test_<8 hex>_`, and test databases are `<prefix><12 hex>`.
+  - `TestDatabase.close()` ends its pools, then runs `DROP DATABASE` **without FORCE**. It never throws for a failed drop: it warns and leaves the database to the sweep. So a test's own connection is never cut off, and a `finally { close() }` cannot replace a test's error.
+  - Teardown drops the run's leftovers **WITH (FORCE)**. It matches the prefix with `starts_with` (`_` is a LIKE wildcard), accepts only `<prefix><12 hex>` names, and refuses any other prefix. A developer's database on `LF_TEST_DATABASE_URL`, another run's databases and pre-change databases are never touched.
+  - `migrate.db.test.ts` closes each test's database in `afterEach`; until now it leaked five of six per run.
+- Why: one CI server kept about 560 databases across gates 2b and 2c, which is what filled `/dev/shm` (RQ-0259 R1 and R7). Dropping keeps about one database per worker.
+- Alternatives:
+  - FORCE in `close()` (rejected: it kills pools a test still holds, and pg pools in 'throw' mode then crash the worker);
+  - sweeping every `lf_test_%` database (rejected: it could hit another run or a developer's database).
+- ADR: none (test harness only) · Status: accepted
+
+### DL-1728 — How the PostgreSQL crash was reproduced, and where the scripts live
+- Date: 2026-12-24 · By: claude · Task: T-0495 · Category: process
+- Decision:
+  - Binaries: Zonky embedded-postgres-binaries 17.12.0 and 17.11.0 from Maven Central (SHA-1 and SHA-256 checked), unpacked in the scratchpad and never committed or installed.
+  - Each server runs as an unprivileged system user on a private port, in a private mount namespace whose `/dev/shm` is a small tmpfs. There is no Docker, and other processes on the machine are untouched.
+  - The driver and shell scripts are kept as evidence under `.agent/evidence/T-0495/scripts/` (moved out of `packages/db`), not as tooling.
+- Why: the card asked for a real 17.12 reproduction without Docker. The namespace gives exactly CI's 64 MB `/dev/shm` without affecting the other builders.
+- Alternatives: an LD_PRELOAD shim that fails posix_fallocate (not needed: the real tmpfs limit reproduces it).
+- ADR: none (no dependency added) · Status: accepted

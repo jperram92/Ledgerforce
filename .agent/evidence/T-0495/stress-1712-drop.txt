@@ -1,0 +1,18 @@
+# R7: 17.12, /dev/shm 64 MB, harness workload with DROP DATABASE ... WITH (FORCE) after each database's migrations (LF_T495_DROP=1), 700 databases
+driver exit 0
+ENOSPC errors: 0
+db 680 done, 659 s, /dev/shm used 1052 kB
+db 690 done, 668 s, /dev/shm used 1052 kB
+finished: 700 started, 0 failed, /dev/shm used 1052 kB
+## driver
+db 100 done, 98 s, /dev/shm used 1052 kB
+db 200 done, 195 s, /dev/shm used 1052 kB
+db 300 done, 292 s, /dev/shm used 1052 kB
+db 400 done, 393 s, /dev/shm used 1052 kB
+db 500 done, 480 s, /dev/shm used 1052 kB
+db 600 done, 582 s, /dev/shm used 1052 kB
+finished: 700 started, 0 failed, /dev/shm used 1052 kB
+## server log excerpt
+2026-12-23 21:06:20.038 UTC [2847] postmaster LOG:  starting PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+2026-12-23 21:06:20.071 UTC [2847] postmaster LOG:  database system is ready to accept connections
+(total 'could not resize' lines: 0)

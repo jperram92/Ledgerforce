@@ -1,0 +1,26 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34493
+ ❯ |db| packages/modules/bank/src/payout-late-match.db.test.ts (8 tests | 1 failed) 2967ms
+     × SS-PLAT-521 a failure at 20:00 UTC on 10/11 (11/11 in Sydney) with X matched to the 11/11 line: flagged, and the message names the bank account, the line date and the journal entry number, says the dates may differ by a day and to check the statement before unmatching 45ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/payout-late-match.db.test.ts > SS-PLAT-521 the late-match message names what a person sees and warns that the bank date may differ by a day [T-0466 review L2, L3] > SS-PLAT-521 a failure at 20:00 UTC on 10/11 (11/11 in Sydney) with X matched to the 11/11 line: flagged, and the message names the bank account, the line date and the journal entry number, says the dates may differ by a day and to check the statement before unmatching
+AssertionError: expected 'Stripe payout po_1T0466LateX0001 fail…' to be 'Stripe payout po_1T0466LateX0001 fail…' // Object.is equality
+
+Expected: "Stripe payout po_1T0466LateX0001 failed on 2026-11-10 (UTC), but its payout entry J8-000005 is matched to the statement line dated 2026-11-11 on bank account Operating. A deposit after the failure is unlikely to come from this payout, but the bank dates its lines in its own time zone, so the dates may differ by a day. Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry this issue to close it."
+Received: "Stripe payout po_1T0466LateX0001 failed on 2026-11-10, but its GP-027 payout entry is matched to statement line 01a2a4b0-2bf5-769b-8a80-2b16cb017e10 dated 2026-11-11, dated after the failure: that deposit cannot come from this payout. Unmatch the line on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry this issue to close it."
+
+ ❯ packages/modules/bank/src/payout-late-match.db.test.ts:445:30
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+   Start at  20:55:34
+   Duration  5.39s (transform 997ms, setup 0ms, import 1.35s, tests 2.97s, environment 0ms)
+

@@ -7,7 +7,7 @@ import { useMemo } from 'react';
 import { useServices } from '../env.tsx';
 import { AdminApiError } from '../admin/client.ts';
 import { createSyncClient, type SyncClient } from './client.ts';
-import { syncMessageFor } from './logic.ts';
+import { NOT_AFFECTED, syncMessageFor } from './logic.ts';
 
 export const SYNC_KEY = ['sync', 'issues'] as const;
 export const issueKey = (id: string) => [...SYNC_KEY, 'one', id] as const;
@@ -15,8 +15,7 @@ export const issueKey = (id: string) => [...SYNC_KEY, 'one', id] as const;
 export const SYNC_READERS = 'Only the Owner, a Finance Admin, an Accountant or an Auditor';
 export const SYNC_MANAGERS = 'Only the Owner, a Finance Admin or an Accountant';
 
-export const NOT_AFFECTED =
-  'Your books are not affected: documents keep posting while Salesforce is behind.';
+export { NOT_AFFECTED };
 
 export function useSyncClient(): SyncClient {
   const { env } = useServices();

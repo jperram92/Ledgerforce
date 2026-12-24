@@ -15,6 +15,7 @@ import { databaseUrlFromEnv } from '@ledgerforce/db';
 import { reminderEmailHandler, SmtpSender, smtpConfigFromEnv } from '@ledgerforce/email';
 import {
   StripeClient,
+  stripePayoutLateMatchHandler,
   stripePayoutNotPostedHandler,
   stripePayoutOwnerFromEnv,
 } from '@ledgerforce/connector-stripe';
@@ -147,6 +148,9 @@ for (const handler of stripeRefundHandlers({
 // A payout the nightly sweep still cannot post on its final attempt is reported once; this
 // read-only handler turns the report into a Sync issue naming the payout (T-0448, review L3).
 registry.register(stripePayoutNotPostedHandler());
+// A payout failure posted after its GP-027 was matched to a line dated after the failure: one
+// Sync issue per payout, read-only, on the GP-061 ledger.entry.posted event (T-0466, DL-1716).
+registry.register(stripePayoutLateMatchHandler());
 if (!stripeClient) {
   console.warn(
     'LF_STRIPE_SECRET_KEY not set: approved Stripe refunds are not sent or swept nightly; their send retries and Stripe re-checks become Sync issues (STRIPE_NOT_CONFIGURED)',
