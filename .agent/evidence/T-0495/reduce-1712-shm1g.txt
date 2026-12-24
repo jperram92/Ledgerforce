@@ -1,0 +1,8 @@
+# reduce-1712-shm1g (one database, CREATE TABLE tN; INSERT INTO tN, per reduce.sh)
+PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+psql exit 0 after 85 s
+ENOSPC errors: 0
+## server log excerpt
+2026-12-23 21:03:52.510 UTC [32299] postmaster LOG:  starting PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+2026-12-23 21:03:52.521 UTC [32299] postmaster LOG:  database system is ready to accept connections
+(total 'could not resize' lines: 0)

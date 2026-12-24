@@ -2396,3 +2396,12 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-485 — Plain advice on lodged BASs and on what LedgerForce knows
 - Phase: MVP · Layer: **db-integration, e2e** · Screenshot evidence: yes · Task(s): T-0457 re-review 4
 - **Given** a lodged August that carried a decrease, September unrecorded · **Then** the S1 warning says to record that lodgement and check both BASs as lodged. **Given** a quarterly company preparing August to September on 15 November · **Then** October is named with the sentence about a quarter not yet ended. **When** any BAS page is shown · **Then** it says LedgerForce knows only the lodgements recorded in it, and the recording form says what to do when the lodged figures differ.
+
+| SS-PLAT-520 | The db test harness drops each test database at `close()` without cutting off a session the test still holds, never lets a failed drop hide a test's error, and at the end of the run drops every database left with the run's own prefix, and no other, so one server across gates 2b and 2c no longer fills `/dev/shm` (T-0495, RQ-0259, DL-1727) | UC-03 | MVP | db-integration | no | packages/db/src/testing/test-db.db.test.ts | T-0495 | green (local; GitHub gate 2c, verify.sh and cross-review pending) | [.agent/evidence/T-0495/manifest.json](../../.agent/evidence/T-0495/manifest.json) | pending (feat/T-0495-pg17-crash) |
+
+### SS-PLAT-520 — Test databases are dropped, and only this run's
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0495
+- **When** a test closes its database · **Then** the database is gone.
+- **Given** a session the test still holds · **When** it closes · **Then** `close()` resolves, warns with the database and SQLSTATE 55006, the session keeps working, and the database stays for the sweep.
+- **Given** a test that fails and closes in `finally` · **Then** its own error is reported.
+- **When** the sweep runs for a prefix · **Then** it drops that run's databases, WITH (FORCE), and leaves another run's, a pre-change `lf_test_<hex>`, a non-harness name under the prefix and LIKE look-alikes. It refuses any prefix that is not a run prefix.

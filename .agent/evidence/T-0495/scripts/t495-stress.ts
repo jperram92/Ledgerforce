@@ -1,9 +1,18 @@
-// Temporary T-0495 driver (not committed): create databases and migrate them, as the db test
-// harness does (test-db.ts), against LF_T495_URL; report /dev/shm use of the server's namespace.
+// T-0495 evidence driver (RQ-0259 R1/R7): create databases and migrate them as the db test harness
+// does (packages/db/src/testing/test-db.ts), against LF_T495_URL, and report the /dev/shm use of the
+// server's mount namespace (LF_T495_PM = postmaster PID). LF_T495_DROP=1 drops each database after
+// its migrations. Run from the repository root:
+//   node --experimental-strip-types .agent/evidence/T-0495/scripts/t495-stress.ts
+// Started by stress.sh; not part of any test suite.
 import { execFileSync } from 'node:child_process';
-import pg from 'pg';
-import { bootstrapCluster, bootstrapDatabase } from './src/bootstrap.ts';
-import { migrate } from './src/migrate.ts';
+import { createRequire } from 'node:module';
+import type pgTypes from 'pg';
+import { bootstrapCluster, bootstrapDatabase } from '../../../../packages/db/src/bootstrap.ts';
+import { migrate } from '../../../../packages/db/src/migrate.ts';
+
+const pg = createRequire(new URL('../../../../packages/db/package.json', import.meta.url))(
+  'pg',
+) as typeof pgTypes;
 
 const base = process.env['LF_T495_URL'] ?? 'postgres://postgres@127.0.0.1:55495';
 const pm = process.env['LF_T495_PM'] ?? '';

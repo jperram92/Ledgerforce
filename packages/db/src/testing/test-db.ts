@@ -5,7 +5,11 @@
  *   tdb.admin   — pg.Pool as the superuser on this database (seeding / verification, bypasses RLS)
  *   tdb.app     — Kysely<Database> as lf_app (the application role: RLS applies)
  *   tdb.url(r)  — connection string for 'lf_app' | 'lf_migrator' | 'lf_backup' | 'superuser'
- *   await tdb.close();
+ *   await tdb.close();  — ends the pools, then drops the database (T-0495, test-db-cleanup.ts)
+ *
+ * Names are `<run prefix><12 hex>`; the prefix comes from the global setup, which drops whatever
+ * this run left behind at teardown. close() never cuts off a connection the test still holds and
+ * never throws for a failed drop: it warns and leaves the database to that sweep.
  */
 import { randomBytes } from 'node:crypto';
 import type { Kysely } from 'kysely';
@@ -16,6 +20,7 @@ import { migrate } from '../migrate.ts';
 import { createPool } from '../pool.ts';
 import type { Database } from '../schema.ts';
 import { createDb } from '../tenant.ts';
+import { dropTestDatabase } from './test-db-cleanup.ts';
 
 export type TestRole = 'lf_app' | 'lf_migrator' | 'lf_backup' | 'superuser';
 
@@ -42,7 +47,8 @@ export async function createTestDatabase(opts: {
   migrate: boolean;
   migrationsDir?: string;
 }): Promise<TestDatabase> {
-  const name = `lf_test_${randomBytes(6).toString('hex')}`;
+  const prefix = inject('lfTestDb').databasePrefix;
+  const name = `${prefix}${randomBytes(6).toString('hex')}`;
   const root = new pg.Client({ connectionString: connString('postgres', 'superuser') });
   await root.connect();
   try {
@@ -71,8 +77,25 @@ export async function createTestDatabase(opts: {
     app,
     url: (role) => connString(name, role),
     close: async () => {
-      await app.destroy();
-      await admin.end();
+      try {
+        await app.destroy();
+        await admin.end();
+      } finally {
+        const out = await dropTestDatabase(
+          async () => {
+            const c = new pg.Client({ connectionString: connString('postgres', 'superuser') });
+            await c.connect();
+            return c;
+          },
+          prefix,
+          name,
+        );
+        if (!out.dropped) {
+          console.warn(
+            `[db] test database ${name} not dropped at close, left for the end-of-run sweep: ${out.reason}`,
+          );
+        }
+      }
     },
   };
 }

@@ -8365,3 +8365,41 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: every failed coverage run examined on GitHub shows the same crash in PostgreSQL 17.12, the version the product runs on, and no newer 17 minor exists yet.
 - Alternatives: rerun until green (rejected: it fails every time); drop the second pass (rejected: weakens gate 2c).
 - ADR: none · Status: accepted
+
+### DL-1726 — The CI segfault is the upstream pgstats bug on a full /dev/shm, not a 17.12 regression; no pinned minor or migration change
+- Date: 2026-12-24 · By: claude · Task: T-0495 · Category: technical
+- Decision:
+  - Cause (RQ-0259): the cumulative statistics area outgrows CI's 64 MB `/dev/shm`. A failed DSM resize leaves a statistics entry with no body, and the next reader segfaults. This is the upstream bug reported on pgsql-hackers and pgsql-bugs, back-patched to 15–19 on 2026-11-24 but in no release before the 2027-02-11 minors.
+  - Reproduced with real 17.12, 17.11 and 16.15 under a constrained `/dev/shm`. A crash needed about 490 undropped harness databases on 64 MB; nothing crashed at 1 GB or with `min_dynamic_shared_memory`.
+  - Pinning an older minor is therefore no remedy, and no migration is changed: migrations only expose the bug.
+  - Two proposals, not applied, need the owner's OK: `--shm-size=1g` for the three CI postgres services, and `shm_size` for the compose postgres. The exact diffs are in RQ-0259.
+  - Moving production to 17.13 when it is published needs a card then.
+- Why: every failed run shows the same process logging "could not resize shared memory segment … No space left on device" shortly before signal 11, and the reproduction gives the same backtrace as the upstream report.
+- Alternatives:
+  - pin 17.11 (rejected: it crashes the same way);
+  - drop gate 2c's second pass (rejected: it weakens a gate);
+  - edit the workflow here (rejected: it needs the owner's OK).
+- ADR: none · Status: accepted
+
+### DL-1727 — The db test harness drops its databases: close() without FORCE, an end-of-run sweep by the run's own prefix
+- Date: 2026-12-24 · By: claude · Task: T-0495 · Category: technical
+- Decision:
+  - Names: each db global setup picks `lf_test_<8 hex>_`, and test databases are `<prefix><12 hex>`.
+  - `TestDatabase.close()` ends its pools, then runs `DROP DATABASE` **without FORCE**. It never throws for a failed drop: it warns and leaves the database to the sweep. So a test's own connection is never cut off, and a `finally { close() }` cannot replace a test's error.
+  - Teardown drops the run's leftovers **WITH (FORCE)**. It matches the prefix with `starts_with` (`_` is a LIKE wildcard), accepts only `<prefix><12 hex>` names, and refuses any other prefix. A developer's database on `LF_TEST_DATABASE_URL`, another run's databases and pre-change databases are never touched.
+  - `migrate.db.test.ts` closes each test's database in `afterEach`; until now it leaked five of six per run.
+- Why: one CI server kept about 560 databases across gates 2b and 2c, which is what filled `/dev/shm` (RQ-0259 R1 and R7). Dropping keeps about one database per worker.
+- Alternatives:
+  - FORCE in `close()` (rejected: it kills pools a test still holds, and pg pools in 'throw' mode then crash the worker);
+  - sweeping every `lf_test_%` database (rejected: it could hit another run or a developer's database).
+- ADR: none (test harness only) · Status: accepted
+
+### DL-1728 — How the PostgreSQL crash was reproduced, and where the scripts live
+- Date: 2026-12-24 · By: claude · Task: T-0495 · Category: process
+- Decision:
+  - Binaries: Zonky embedded-postgres-binaries 17.12.0 and 17.11.0 from Maven Central (SHA-1 and SHA-256 checked), unpacked in the scratchpad and never committed or installed.
+  - Each server runs as an unprivileged system user on a private port, in a private mount namespace whose `/dev/shm` is a small tmpfs. There is no Docker, and other processes on the machine are untouched.
+  - The driver and shell scripts are kept as evidence under `.agent/evidence/T-0495/scripts/` (moved out of `packages/db`), not as tooling.
+- Why: the card asked for a real 17.12 reproduction without Docker. The namespace gives exactly CI's 64 MB `/dev/shm` without affecting the other builders.
+- Alternatives: an LD_PRELOAD shim that fails posix_fallocate (not needed: the real tmpfs limit reproduces it).
+- ADR: none (no dependency added) · Status: accepted

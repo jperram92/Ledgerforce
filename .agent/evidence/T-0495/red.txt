@@ -1,0 +1,18 @@
+# RED 1: test file only (cleanup module missing)
+ FAIL  |db| packages/db/src/testing/test-db.db.test.ts [ packages/db/src/testing/test-db.db.test.ts ]
+Error: Cannot find module './test-db-cleanup.ts' imported from packages/db/src/testing/test-db.db.test.ts
+ Test Files  1 failed (1)
+      Tests  no tests
+
+# RED 2: cleanup module present, harness unchanged
+     × names the database with this run prefix and drops it on close 5ms
+     × drops a migrated database too 1080ms
+     × never cuts off a session the test still holds: close() resolves, warns, keeps the database 62ms
+     × refuses a name outside the run prefix without connecting 7ms
+     × reports a connection failure instead of throwing 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected true to be false // Object.is equality
+AssertionError: expected "warn" to be called with arguments: [ StringContaining{…} ]
+AssertionError: expected { dropped: false, …(1) } to deeply equal { dropped: false, …(1) }
+AssertionError: expected { dropped: false, …(1) } to deeply equal { dropped: false, …(1) }
+      Tests  5 failed | 3 passed (8)

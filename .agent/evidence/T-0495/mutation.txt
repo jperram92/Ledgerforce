@@ -1,0 +1,16 @@
+# Mutation 1: LIKE instead of starts_with, name check removed
+ × |db| packages/db/src/testing/test-db.db.test.ts > dropRunDatabases (global teardown sweep) > drops only databases of the given run prefix, with FORCE, and nothing else 199ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 7 passed (8)
+
+# Mutation 2: no DROP in dropTestDatabase
+ × |db| packages/db/src/testing/test-db.db.test.ts > createTestDatabase().close() > names the database with this run prefix and drops it on close 45ms
+ × |db| packages/db/src/testing/test-db.db.test.ts > createTestDatabase().close() > drops a migrated database too 684ms
+ × |db| packages/db/src/testing/test-db.db.test.ts > createTestDatabase().close() > never cuts off a session the test still holds: close() resolves, warns, keeps the database 58ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  3 failed | 5 passed (8)
+
+# Mutation 3: sweep without FORCE
+ × |db| packages/db/src/testing/test-db.db.test.ts > dropRunDatabases (global teardown sweep) > drops only databases of the given run prefix, with FORCE, and nothing else 5178ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 7 passed (8)

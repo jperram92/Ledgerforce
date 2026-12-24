@@ -471,7 +471,7 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0487](T-0487.md) | Invoice PDF versions: list earlier versions, and a manual path for legacy PDFs that need review, including sending the held email (T-0470 follow-up; release condition) | MVP | todo | T-0470 | UC-01, UC-02 | 0 |
 | [T-0489](T-0489.md) | Customer emails other than the invoice email (overdue reminder; future statement and credit-note emails) must not contradict the issued document: seller name read live (T-0470 follow-up) | MVP | todo | T-0470 | UC-01, UC-04 | 0 |
 | [T-0494](T-0494.md) | Security updates: Node 22.24.0, Vite, parse5 and domutils (image scan failures); rename a test label the secret scan flags | MVP | verifying | — | UC-03 | 1 |
-| [T-0495](T-0495.md) | PostgreSQL 17.12 crashes with a segmentation fault in every GitHub coverage run | MVP | todo | — | UC-03 | 0 |
+| [T-0495](T-0495.md) | PostgreSQL 17.12 crashes with a segmentation fault in every GitHub coverage run | MVP | verifying | — | UC-03 | 0 |
 | [T-0463](T-0463.md) | API: unexpected errors from the Stripe webhook (and other routes) are logged without raw message text or stack | MVP | verifying | T-0448 | UC-03, UC-08 | 0 |
 | [T-0472](T-0472.md) | API: errors from plain Express middleware (outside Nest's filters) are logged without raw text or stack | MVP | todo | T-0463 | UC-03, UC-08 | 0 |
 | [T-0475](T-0475.md) | Lodged BAS snapshot: store the labels in lodged form (whole dollars, no negatives); G labels on error corrections; cash-basis notice | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
