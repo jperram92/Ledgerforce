@@ -8462,3 +8462,22 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - a row "GST on invoices not yet paid" (deferred: it needs its own query by document, and it would hide a real error of the same size unless computed exactly);
   - deduct GST-ADJ credits on GST paid (review m2; no product path posts them today). Left open, recorded on card T-0499.
 - ADR: none · Status: accepted
+
+### DL-1762 — After a change of GST basis, every BAS lists the documents crossing it and refuses to be recorded without the preparer's statement
+- Date: 2026-12-24 · By: claude · Task: T-0499 · Category: accounting
+- Decision:
+  - `basisChangeItems` (tax module) lists, for a BAS period on the basis in force after the latest change, the documents dated before the change that were open at it and are still open at the period start or settled in the period: amount and GST open at the change, GST settled in the period, and whether it is counted again (accruals → cash) or not reported (cash → accruals). `prepareBas` returns it; the BAS page shows it as a warning above the labels.
+  - `recordBasLodgement` refuses `BASIS_CHANGE_NOT_ADJUSTED` while the list is not empty, unless the preparer states that they adjusted the figures they lodged.
+  - Postings, goldens and the label figures are unchanged.
+- Why: T-0499 AC-1 measured on real postings that accruals → cash reports the settled share twice and cash → accruals never reports the unpaid share (RQ-0264 Finding 1). The transition rule cannot be sourced from what this session can reach (Finding 3), so the product must not give a figure silently (coordinator, step B1).
+- Alternatives: correct the figures now (rejected until the rule is sourced: ADR-0146, step 2); refuse preparation outright (rejected: the preparer needs the figures and the list to adjust them); a notice only (rejected: the coordinator asked for a blocking warning).
+- ADR: ADR-0146 to be written as Proposed in step 2 · Status: accepted
+
+### DL-1763 — The preparer's statement is kept in the audit log; the settings screen warns before a change of basis
+- Date: 2026-12-24 · By: claude · Task: T-0499 · Category: process
+- Decision:
+  - `POST /reports/bas/lodgements` takes an optional boolean `basis_change_adjusted`. When true it is passed to the tax module and written in the lodgement's audit row (`after.basis_change_adjusted`). No migration: until T-0464 (entry of lodged figures) merges, the audit row is the record, as the coordinator allowed.
+  - `GET /setup/tax/basis-change?company_id=&effective_from=&gst_basis=` (settings.tax.manage) lists the documents that would be open at a proposed change, with GST totals; the tax settings screen shows them before saving.
+- Why: AC-2; the coordinator asked for a simple recorded statement until T-0464 merges and for a warning on the settings screen before the basis is changed.
+- Alternatives: a column on `bas_lodgement` (deferred: T-0464 changes that table; a column now would collide); refuse the settings change (rejected: changing basis is lawful, S1 of RQ-0264).
+- ADR: none (additive optional request field and a read-only route) · Status: accepted

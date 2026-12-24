@@ -1,0 +1,28 @@
+# T-0499 B1 mutations (tests written after the code they prove)
+
+## M1: recordBasLodgement without the basis-change guard
+× SS-PLAT-548 recording a lodgement after a change of basis needs the preparer to state the figures were adjusted [T-0499] > October and November are refused BASIS_CHANGE_NOT_ADJUSTED without the statement, on both paths 31ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 13 passed (14)
+
+## M2: list only documents that move in the period (drop 'still open at the period start')
+× SS-PLAT-546 accruals → cash: a document reported on accruals is counted again when settled in cash after the change [T-0499] > October (cash): the credit allocated to an invoice moves no cash and nothing is reported; every document open at the change is listed 64ms
+× SS-PLAT-547 cash → accruals: the share of a cash-basis document settled after the change is never reported [T-0499] > October and November list each document open at the change; its GST is reported by no BAS (SS-PLAT-548) 40ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 12 passed (14)
+
+## M3: list documents closed before the period (drop the period condition)
+× SS-PLAT-546 accruals → cash: a document reported on accruals is counted again when settled in cash after the change [T-0499] > November lists each document open at the change with the share settled in it, counted again (SS-PLAT-548) 56ms
+× SS-PLAT-547 cash → accruals: the share of a cash-basis document settled after the change is never reported [T-0499] > October and November list each document open at the change; its GST is reported by no BAS (SS-PLAT-548) 100ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 12 passed (14)
+
+## M4: preview ignores the basis before the change
+× SS-PLAT-548 before the change is saved, the settings screen can list what it will affect [T-0499] > the same basis again lists nothing 24ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 13 passed (14)
+
+## M5: the API does not pass the preparer's statement to the tax module
+× SS-PLAT-548: after a change of GST basis the route lists the documents open at it and refuses a lodgement without the statement [T-0499] > recording October is refused 409 without the statement, 400 for a non-boolean, and recorded and audited with it 114ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 13 passed (14)

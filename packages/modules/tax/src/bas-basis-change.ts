@@ -93,6 +93,42 @@ export async function basisChangeItems(
   const companyId = q.companyId.toLowerCase();
   const change = await latestBasisChange(trx, companyId, q.from);
   if (!change || change.toBasis !== q.basis) return { change: null, items: [] };
+  return { change, items: await openAtChange(trx, companyId, change, { from: q.from, to: q.to }) };
+}
+
+/**
+ * Before a change of GST basis is saved (the settings screen, T-0499): the documents dated before
+ * `effectiveFrom` and open at it (allocations recorded so far), with the GST at risk. Empty when
+ * the basis in force before `effectiveFrom` is the same, or none is.
+ */
+export async function basisChangePreview(
+  trx: Transaction<Database>,
+  q: { companyId: string; effectiveFrom: string; gstBasis: GstBasis },
+): Promise<BasisChangeListing> {
+  const companyId = q.companyId.toLowerCase();
+  const before = (
+    await sql<{ gst_basis: GstBasis }>`
+      SELECT gst_basis FROM app.tax_settings
+       WHERE company_id = ${companyId}::uuid AND effective_from < ${q.effectiveFrom}::date
+       ORDER BY effective_from DESC LIMIT 1`.execute(trx)
+  ).rows[0];
+  if (!before || before.gst_basis === q.gstBasis) return { change: null, items: [] };
+  const change: BasisChange = {
+    effectiveFrom: q.effectiveFrom,
+    fromBasis: before.gst_basis,
+    toBasis: q.gstBasis,
+  };
+  return { change, items: await openAtChange(trx, companyId, change, null) };
+}
+
+/** Documents dated before `change` and open at it; with `period`, still open or moving in it. */
+async function openAtChange(
+  trx: Transaction<Database>,
+  companyId: string,
+  change: BasisChange,
+  period: { from: string; to: string } | null,
+): Promise<BasisChangeItem[]> {
+  const q = period ?? { from: change.effectiveFrom, to: change.effectiveFrom };
   const rows = (
     await sql<{
       entry_id: string;
@@ -136,7 +172,8 @@ export async function basisChangeItems(
         FROM per_item p
         JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = p.entry_id
        GROUP BY p.entry_id, e.entry_no, e.source_type, e.entry_date
-      HAVING sum(p.open_at_change) > 0 AND (sum(p.open_at_from) > 0 OR bool_or(p.moved_in_period))
+      HAVING sum(p.open_at_change) > 0
+         AND (${period === null} OR sum(p.open_at_from) > 0 OR bool_or(p.moved_in_period))
        ORDER BY e.entry_date, e.entry_no, p.entry_id`.execute(trx)
   ).rows;
   const items: BasisChangeItem[] = [];
@@ -151,13 +188,16 @@ export async function basisChangeItems(
       entryIds: [r.entry_id],
     });
     const ratio = new Decimal(r.open_at_change).div(new Decimal(r.original).abs());
-    const settledInPeriod = await basLabels(trx, {
-      companyId,
-      basis: 'cash',
-      from: q.from,
-      to: q.to,
-      entryIds: [r.entry_id],
-    });
+    const settledInPeriod =
+      period === null
+        ? (Object.fromEntries(BAS_LABELS.map((l) => [l, '0.0000'])) as Record<BasLabel, string>)
+        : await basLabels(trx, {
+            companyId,
+            basis: 'cash',
+            from: period.from,
+            to: period.to,
+            entryIds: [r.entry_id],
+          });
     // A document with no GST (a receipt or payment left unallocated) is not at risk.
     if (allZero(whole) && allZero(settledInPeriod)) continue;
     const sign = new Decimal(r.original).isNegative() ? -1 : 1;
@@ -168,7 +208,7 @@ export async function basisChangeItems(
       entryDate: r.entry_date,
       partyId: r.party_id,
       entryBasis: change.fromBasis,
-      effect: q.basis === 'cash' ? 'reported_again' : 'not_reported',
+      effect: change.toBasis === 'cash' ? 'reported_again' : 'not_reported',
       originalGross: cents(new Decimal(r.original)),
       openAtChange: cents(new Decimal(r.open_at_change).times(sign)),
       gstOpenAtChange: {
@@ -178,7 +218,16 @@ export async function basisChangeItems(
       settledInPeriod,
     });
   }
-  return { change, items };
+  return items;
+}
+
+/** The GST open at the change over a listing (1A and 1B, NUMERIC(19,4) text). */
+export function basisChangeGstTotal(
+  items: readonly BasisChangeItem[],
+): Record<'1A' | '1B', string> {
+  const sum = (l: '1A' | '1B') =>
+    cents(items.reduce((t, i) => t.plus(i.gstOpenAtChange[l]), new Decimal(0)));
+  return { '1A': sum('1A'), '1B': sum('1B') };
 }
 
 /** True when every label of a record is zero. */

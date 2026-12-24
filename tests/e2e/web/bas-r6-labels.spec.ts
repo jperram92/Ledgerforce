@@ -244,16 +244,64 @@ const CASH_JANUARY = {
   },
 };
 
+// T-0499 (SS-PLAT-548, ADR-0146 Proposed): accruals until September, cash from 1 October; an
+// invoice of 1,375.00 (GST 125.00) and a bill of 2,750.00 (GST 250.00) dated in September and open
+// at the change. The page names them and the form needs the preparer's statement.
+const BASIS_OCTOBER = {
+  ...PREPARED,
+  basis: 'cash',
+  missing_adjustment_notes: [],
+  missing_adjustment_notes_total: TOTALS_ZERO,
+  lodgement_warnings: [],
+  basis_change: { effective_from: '2026-10-01', from_basis: 'accrual', to_basis: 'cash' },
+  basis_change_items: [
+    {
+      entry_id: id(0x4991),
+      entry_no: 'INV-000123',
+      source_type: 'ar_invoice',
+      entry_date: '2026-09-05',
+      party_id: ACME,
+      entry_basis: 'accrual',
+      effect: 'reported_again',
+      original_gross: '1375.0000',
+      open_at_change: '825.0000',
+      gst_open_at_change: { '1A': '75.0000', '1B': '0.0000' },
+      settled_in_period: { G1: '825.0000', '1A': '75.0000', '1B': '0.0000' },
+    },
+    {
+      entry_id: id(0x4992),
+      entry_no: 'BILL-000045',
+      source_type: 'ap_bill',
+      entry_date: '2026-09-03',
+      party_id: ACME,
+      entry_basis: 'accrual',
+      effect: 'reported_again',
+      original_gross: '-2750.0000',
+      open_at_change: '-2750.0000',
+      gst_open_at_change: { '1A': '0.0000', '1B': '250.0000' },
+      settled_in_period: { G1: '0.0000', '1A': '0.0000', '1B': '0.0000' },
+    },
+  ],
+};
+
 interface Fake {
   errors: string[];
   calls: string[];
   posts: { key: string | null; body: unknown }[];
   lodged: boolean;
   clean: boolean;
+  basisChange: boolean;
 }
 
 async function fakeApi(page: Page, who: keyof typeof ME): Promise<Fake> {
-  const f: Fake = { errors: [], calls: [], posts: [], lodged: false, clean: false };
+  const f: Fake = {
+    errors: [],
+    calls: [],
+    posts: [],
+    lodged: false,
+    clean: false,
+    basisChange: false,
+  };
   page.on('console', (m) => {
     if (m.type() === 'error' && !/status of (400|401|403|404|409|422|503)/.test(m.text()))
       f.errors.push(m.text());
@@ -296,6 +344,8 @@ async function fakeApi(page: Page, who: keyof typeof ME): Promise<Fake> {
         if (url.searchParams.get('from') === '2026-11-01') return send(route, 200, NOVEMBER);
         if (url.searchParams.get('from') === '2026-12-01') return send(route, 200, ATO_DECEMBER);
         if (url.searchParams.get('from') === '2027-01-01') return send(route, 200, CASH_JANUARY);
+        if (url.searchParams.get('from') === '2026-10-01' && who === 'accountant' && f.basisChange)
+          return send(route, 200, BASIS_OCTOBER);
         return send(route, 200, f.lodged ? LODGED : PREPARED);
       }
       if (path === '/tax/bas/lodgements' && req.method() === 'POST') {
@@ -457,6 +507,55 @@ test.describe('T-0456', () => {
       ).toHaveCount(0);
       await assertPage(page, width);
       await evidence('SS-PLAT-541', `bas-cash-reconciliation-note-${String(width)}`);
+      expect(f.errors).toEqual([]);
+    });
+  }
+});
+
+test.describe('T-0499', () => {
+  test.use({ evidenceTaskId: 'T-0499' });
+  for (const width of [1440, 390]) {
+    test(`SS-PLAT-548 after a change of GST basis the page names the documents open at it and the lodgement needs the preparer's statement @ ${String(width)} [T-0499]`, async ({
+      page,
+      evidence,
+    }) => {
+      const f = await fakeApi(page, 'accountant');
+      f.basisChange = true;
+      await open(page, URL_OCT, width);
+      const region = page.getByRole('region', { name: 'Change of GST basis' });
+      await expect(region).toContainText('changed from accruals to cash on 1 Oct 2026');
+      await expect(region).toContainText(
+        'Their GST was reported in full on the accruals basis, and the figures below count again',
+      );
+      const table = region.getByRole('table', {
+        name: 'Documents open at the change of GST basis',
+      });
+      await expect(table.locator('tbody tr')).toHaveCount(2);
+      await expect(table.locator('tbody tr').first()).toContainText('Invoice INV-000123');
+      expect(await amounts(table)).toEqual([
+        '825.00',
+        '75.00',
+        '75.00',
+        '-2750.00',
+        '250.00',
+        '0.00',
+      ]);
+      const statement = page.getByRole('checkbox', {
+        name: 'I adjusted the figures I lodged for the documents listed under Change of GST basis',
+      });
+      await expect(statement).not.toBeChecked();
+      await page.getByLabel('Lodged on').fill('2026-11-20');
+      await page.getByRole('button', { name: 'Record lodgement' }).click();
+      expect(f.posts).toEqual([]); // the statement is required
+      await assertPage(page, width);
+      await evidence('SS-PLAT-548', `bas-basis-change-warning-${String(width)}`);
+      await statement.check();
+      await page.getByRole('button', { name: 'Record lodgement' }).click();
+      await expect.poll(() => f.posts.length).toBe(1);
+      expect(f.posts[0]?.body).toMatchObject({
+        lodged_on: '2026-11-20',
+        basis_change_adjusted: true,
+      });
       expect(f.errors).toEqual([]);
     });
   }

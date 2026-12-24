@@ -37,6 +37,7 @@ import {
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BAS_LABELS, type GstBasis } from './bas.ts';
+import { basisChangePreview } from './bas-basis-change.ts';
 import { recordBasLodgement } from './bas-lodgement.ts';
 import { prepareBas } from './bas-preparation.ts';
 import { seedTaxCodes, taxCodeIdOn } from './tax-codes.ts';
@@ -561,5 +562,43 @@ describe('SS-PLAT-548 recording a lodgement after a change of basis needs the pr
   it('with the statement October records, and a replay without it returns the record', async () => {
     expect((await lodge(toAccrual, OCT, true)).replayed).toBe(false);
     expect((await lodge(toAccrual, OCT)).replayed).toBe(true);
+  });
+});
+
+describe('SS-PLAT-548 before the change is saved, the settings screen can list what it will affect [T-0499]', () => {
+  const preview = (w: World, gstBasis: GstBasis) =>
+    w.f.inTenant((trx) =>
+      basisChangePreview(trx, { companyId: w.f.companyId, effectiveFrom: '2026-10-01', gstBasis }),
+    );
+
+  it('a change to the other basis lists every document open at that day with the GST at risk', async () => {
+    const p = await preview(toCash, 'cash');
+    expect(p.change).toEqual({
+      effectiveFrom: '2026-10-01',
+      fromBasis: 'accrual',
+      toBasis: 'cash',
+    });
+    expect(
+      p.items.map((i) => [
+        i.entryId,
+        i.openAtChange,
+        i.gstOpenAtChange['1A'],
+        i.gstOpenAtChange['1B'],
+      ]),
+    ).toEqual([
+      [toCash.bill, '-2750.0000', '0.0000', '250.0000'],
+      [toCash.inv1, '825.0000', '75.0000', '0.0000'],
+      [toCash.inv2, '1375.0000', '125.0000', '0.0000'],
+      [toCash.cn, '-220.0000', '-20.0000', '0.0000'],
+      [toCash.cn2, '-220.0000', '-20.0000', '0.0000'],
+    ]);
+    expect(p.items.map((i) => i.effect)).toEqual(Array(5).fill('reported_again'));
+    expect((await preview(toAccrual, 'accrual')).items.map((i) => i.effect)).toEqual(
+      Array(5).fill('not_reported'),
+    );
+  });
+
+  it('the same basis again lists nothing', async () => {
+    expect(await preview(toCash, 'accrual')).toEqual({ change: null, items: [] });
   });
 });

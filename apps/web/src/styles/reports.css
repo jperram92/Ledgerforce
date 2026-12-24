@@ -163,3 +163,10 @@
 .bas-lodge {
   margin-top: var(--s2);
 }
+/* T-0499: the preparer's statement after a change of GST basis takes the whole row. */
+.bas-lodge .bas-statement {
+  grid-column: 1 / -1;
+}
+.bas-lodge .bas-statement input[type='checkbox'] {
+  width: auto;
+}

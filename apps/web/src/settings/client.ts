@@ -57,6 +57,23 @@ export interface TaxCode {
   status: string;
 }
 
+/** T-0499: documents open at a proposed change of GST basis (`GET /setup/tax/basis-change`). */
+export interface BasisChangePreview {
+  company_id: string;
+  change: { effective_from: string; from_basis: GstBasis; to_basis: GstBasis } | null;
+  items: {
+    entry_id: string;
+    entry_no: string | null;
+    source_type: string;
+    entry_date: string;
+    party_id: string | null;
+    effect: 'reported_again' | 'not_reported';
+    open_at_change: string;
+    gst_open_at_change: { '1A': string; '1B': string };
+  }[];
+  gst_open_at_change: { '1A': string; '1B': string };
+}
+
 export interface TaxSettingsView {
   company_id: string;
   as_of: string;
@@ -295,6 +312,11 @@ export interface SettingsClient {
     key: string,
   ): Promise<{ settings: TaxSettingsValue; changed: boolean }>;
   addStandardTaxCodes(companyId: string, key: string): Promise<{ inserted: number }>;
+  basisChange(
+    companyId: string,
+    effectiveFrom: string,
+    gstBasis: GstBasis,
+  ): Promise<BasisChangePreview>;
   bankAccounts(companyId: string): Promise<BankAccountsView>;
   addBankAccount(
     companyId: string,
@@ -426,6 +448,11 @@ export function createSettingsClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Se
     saveTax: (c, value, key) => send('PUT', '/setup/tax', { company_id: c, ...value }, key),
     addStandardTaxCodes: (c, key) =>
       send('POST', '/setup/tax/codes/standard', { company_id: c }, key),
+    basisChange: (c, effectiveFrom, gstBasis) =>
+      send(
+        'GET',
+        `/setup/tax/basis-change${q(c)}&effective_from=${encodeURIComponent(effectiveFrom)}&gst_basis=${encodeURIComponent(gstBasis)}`,
+      ),
     bankAccounts: (c) => send('GET', `/setup/bank-accounts${q(c)}`),
     addBankAccount: (c, input, key) =>
       send('POST', '/setup/bank-accounts', { company_id: c, ...input }, key),

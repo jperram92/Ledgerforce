@@ -16,6 +16,10 @@
  * - `POST /setup/tax/codes/standard {company_id}` (settings.tax.manage, Idempotency-Key,
  *   audited) adds the standard Australian codes the company lacks (seedTaxCodes): 201 when some
  *   were added, 200 `{inserted:0}` otherwise.
+ * - T-0499 (ADR-0146 Proposed, DL-1763): `GET /setup/tax/basis-change?company_id=&effective_from=
+ *   &gst_basis=` (settings.tax.manage): before a change of GST basis is saved, the documents dated
+ *   before `effective_from` and open at it, whose GST the BAS will count twice or never, with the
+ *   GST totals. Empty when the basis does not change. Reads only.
  */
 import {
   BadRequestException,
@@ -32,6 +36,8 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
+  basisChangeGstTotal,
+  basisChangePreview,
   CREDIT_NOTE_BAS,
   creditNoteBasRefusal,
   lockTaxSettings,
@@ -124,6 +130,54 @@ export class TaxSettingsController {
       as_of: asOf,
       settings: settingsView(await taxSettingsOf(trx, companyId, asOf)),
       codes,
+    };
+  }
+
+  @Get('basis-change')
+  @RequirePermission('settings.tax.manage')
+  async basisChange(
+    @Query('company_id') companyIdIn: unknown,
+    @Query('effective_from') effectiveFromIn: unknown,
+    @Query('gst_basis') gstBasisIn: unknown,
+  ) {
+    const companyId = uuid(companyIdIn, 'company_id');
+    if (typeof effectiveFromIn !== 'string' || !/^\d{4}-\d{2}-01$/.test(effectiveFromIn))
+      throw new BadRequestException({
+        error: 'INVALID_TAX_SETTINGS',
+        message: 'effective_from must be the 1st of a month (YYYY-MM-01)',
+      });
+    if (gstBasisIn !== 'cash' && gstBasisIn !== 'accrual')
+      throw new BadRequestException({
+        error: 'INVALID_TAX_SETTINGS',
+        message: 'gst_basis must be cash or accrual',
+      });
+    const trx = this.tx.get();
+    await companyOf(trx, companyId);
+    const p = await basisChangePreview(trx, {
+      companyId,
+      effectiveFrom: effectiveFromIn,
+      gstBasis: gstBasisIn,
+    });
+    return {
+      company_id: companyId,
+      change: p.change
+        ? {
+            effective_from: p.change.effectiveFrom,
+            from_basis: p.change.fromBasis,
+            to_basis: p.change.toBasis,
+          }
+        : null,
+      items: p.items.map((i) => ({
+        entry_id: i.entryId,
+        entry_no: i.entryNo,
+        source_type: i.sourceType,
+        entry_date: i.entryDate,
+        party_id: i.partyId,
+        effect: i.effect,
+        open_at_change: i.openAtChange,
+        gst_open_at_change: i.gstOpenAtChange,
+      })),
+      gst_open_at_change: basisChangeGstTotal(p.items),
     };
   }
 

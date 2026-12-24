@@ -179,6 +179,9 @@ export interface BasPreparation {
   as_at: string;
   held_on: string;
   labels: Record<string, string>;
+  /** T-0499; absent from older responses. */
+  basis_change?: BasisChange | null;
+  basis_change_items?: BasisChangeItem[];
   lodgement: BasLodgement | null;
   missing_adjustment_notes: MissingAdjustmentNote[];
   missing_adjustment_notes_total: DecreaseTotals;
@@ -279,6 +282,30 @@ export interface RecordLodgement {
   to: string;
   lodged_on: string;
   reference?: string;
+  /** T-0499: the preparer adjusted the lodged figures for the documents crossing a basis change. */
+  basis_change_adjusted?: boolean;
+}
+
+/** T-0499 (ADR-0146 Proposed): the latest change of GST basis behind the period. */
+export interface BasisChange {
+  effective_from: string;
+  from_basis: 'accrual' | 'cash';
+  to_basis: 'accrual' | 'cash';
+}
+
+/** A document dated before the change of basis and open at it. */
+export interface BasisChangeItem {
+  entry_id: string;
+  entry_no: string | null;
+  source_type: string;
+  entry_date: string;
+  party_id: string | null;
+  entry_basis: 'accrual' | 'cash';
+  effect: 'reported_again' | 'not_reported';
+  original_gross: string;
+  open_at_change: string;
+  gst_open_at_change: { '1A': string; '1B': string };
+  settled_in_period: Record<string, string>;
 }
 
 export interface RangeQuery {

@@ -1,9 +1,10 @@
 /**
  * SS-PLAT-546 (GP-044 path): a GP-044a cancellation reported on the accruals basis, then a change
- * to the cash basis, then the GP-044b refund of the customer credit (T-0505, RQ-0264, ADR-0146).
+ * to the cash basis, then the GP-044b refund of the customer credit (T-0499, RQ-0264, ADR-0146).
  * Against a real PostgreSQL as lf_app; every journal through the posting engine. The cash query
  * attributes the 44a entry to the refund period in proportion to the credit refunded, so the
- * decrease already reported in September is counted again in November; BAS preparation lists it.
+ * decrease already reported in September is counted again in November; BAS preparation lists it
+ * (SS-PLAT-548), in October too while the credit is open.
  */
 import { randomUUID } from 'node:crypto';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
@@ -133,7 +134,7 @@ afterAll(async () => {
   await (f as LedgerFixture | undefined)?.close();
 });
 
-describe('SS-PLAT-546 GP-044a on accruals, change to cash, GP-044b refund [T-0505]', () => {
+describe('SS-PLAT-546 GP-044a on accruals, change to cash, GP-044b refund [T-0499]', () => {
   it('July and September (accruals): the whole supply attributed at the receipt, the whole decrease at the cancellation', async () => {
     expect((await prepare('2026-07-01', '2026-07-31')).raw).toEqual(
       full({ G1: '11000.0000', '1A': '1000.0000' }),
@@ -143,11 +144,28 @@ describe('SS-PLAT-546 GP-044a on accruals, change to cash, GP-044b refund [T-050
     );
   });
 
+  it('October (cash): the open credit is listed, nothing is counted yet', async () => {
+    const oct = await prepare('2026-10-01', '2026-10-31');
+    expect(oct.raw).toEqual(full({}));
+    expect(oct.basisChangeItems.map((i) => [i.entryId, i.gstOpenAtChange['1A']])).toEqual([
+      [cancelEntry, '-1000.0000'],
+    ]);
+  });
+
   it('November (cash): the refund makes the cash query count the 44a decrease again, and it is listed', async () => {
     const nov = await prepare('2026-11-01', '2026-11-30');
     expect(nov.raw).toEqual(full({ G1: '-11000.0000', '1A': '-1000.0000' }));
     expect(
-      nov.basisChangeItems.map((i) => [i.entryId, i.entryBasis, i.effect, i.labels['1A']]),
-    ).toEqual([[cancelEntry, 'accrual', 'reported_again', '-1000.0000']]);
+      nov.basisChangeItems.map((i) => [
+        i.entryId,
+        i.entryBasis,
+        i.effect,
+        i.openAtChange,
+        i.gstOpenAtChange['1A'],
+        i.settledInPeriod['1A'],
+      ]),
+    ).toEqual([
+      [cancelEntry, 'accrual', 'reported_again', '-3300.0000', '-1000.0000', '-1000.0000'],
+    ]);
   });
 });

@@ -78,6 +78,42 @@ const CODES = [
   status: 'active',
 }));
 
+// T-0499 (SS-PLAT-548): accruals until December 2026; from January 2027 cash. An invoice of
+// 1,375.00 (GST 125.00) and a bill of 2,750.00 (GST 250.00) are open at the change.
+const BASIS_PREVIEW = {
+  company_id: CO,
+  change: { effective_from: '2027-01-01', from_basis: 'accrual', to_basis: 'cash' },
+  items: [
+    {
+      entry_id: id(0x4995),
+      entry_no: 'BILL-000045',
+      source_type: 'ap_bill',
+      entry_date: '2026-11-03',
+      party_id: null,
+      effect: 'reported_again',
+      open_at_change: '-2750.0000',
+      gst_open_at_change: { '1A': '0.0000', '1B': '250.0000' },
+    },
+    {
+      entry_id: id(0x4996),
+      entry_no: 'INV-000123',
+      source_type: 'ar_invoice',
+      entry_date: '2026-11-05',
+      party_id: null,
+      effect: 'reported_again',
+      open_at_change: '1375.0000',
+      gst_open_at_change: { '1A': '125.0000', '1B': '0.0000' },
+    },
+  ],
+  gst_open_at_change: { '1A': '125.0000', '1B': '250.0000' },
+};
+const NO_CHANGE = {
+  company_id: CO,
+  change: null,
+  items: [],
+  gst_open_at_change: { '1A': '0.0000', '1B': '0.0000' },
+};
+
 interface Settings {
   effective_from: string;
   gst_basis: string;
@@ -127,6 +163,15 @@ async function fakeApi(page: Page, who: keyof typeof ME, settings: Settings | nu
             settings: f.settings,
             codes: CODES,
           });
+        // T-0499: what a change of GST basis would affect.
+        if (path === '/setup/tax/basis-change') {
+          if (!perms.includes('settings.tax.manage'))
+            return send(route, 403, { error: 'forbidden', permission: 'settings.tax.manage' });
+          const toCash =
+            url.searchParams.get('gst_basis') === 'cash' &&
+            url.searchParams.get('effective_from') === '2027-01-01';
+          return send(route, 200, toCash ? BASIS_PREVIEW : NO_CHANGE);
+        }
         if (path === '/setup/wizard')
           return send(route, 200, {
             company_id: CO,
@@ -361,4 +406,35 @@ test('SS-PLAT-305: an Accountant sees the credit-note setting read-only [T-0298]
   await evidence('SS-PLAT-305', 'credit-note-read-only-390');
   expect(f.writes).toEqual([]);
   expect(f.errors).toEqual([]);
+});
+
+test.describe('T-0499', () => {
+  test.use({ evidenceTaskId: 'T-0499' });
+  for (const width of [1440, 390]) {
+    test(`SS-PLAT-548 before a change of GST basis the settings screen names the documents open at the change @ ${String(width)} [T-0499]`, async ({
+      page,
+      evidence,
+    }) => {
+      const f = await fakeApi(page, 'fa', QUARTERLY_NET);
+      await open(page, '/settings/tax', width);
+      const notice = page.getByRole('region', { name: 'Before you change the GST basis' });
+      await expect(notice).toHaveCount(0); // the same basis: nothing to say
+      await page.getByRole('radio', { name: /^Cash basis/ }).check();
+      await page.getByLabel('Applies from').fill('2027-01');
+      await expect(notice).toContainText(
+        '2 documents issued before 1 Jan 2027 will still be open when the basis changes from accruals to cash',
+      );
+      await expect(notice).toContainText('the cash-basis BAS will count it again as it is paid');
+      const table = notice.getByRole('table', {
+        name: 'Documents open at the change of GST basis',
+      });
+      await expect(table.locator('tbody tr')).toHaveCount(2);
+      await assertPage(page, width);
+      await evidence('SS-PLAT-548', `settings-basis-change-notice-${String(width)}`);
+      await page.getByRole('radio', { name: /^Accrual basis/ }).check();
+      await expect(notice).toHaveCount(0);
+      expect(f.writes).toEqual([]);
+      expect(f.errors).toEqual([]);
+    });
+  }
 });

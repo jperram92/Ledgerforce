@@ -23,6 +23,7 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { PageHead, useAccess } from '../admin/common.tsx';
 import { useServices } from '../env.tsx';
 import type {
+  BasisChangeItem,
   BasLodgementWarning,
   BasPreparation,
   ConfirmationCandidate,
@@ -402,9 +403,94 @@ function LodgedWarning({
   );
 }
 
+const DOCUMENT_WORDS: Record<string, string> = {
+  ar_invoice: 'Invoice',
+  ar_credit_note: 'Credit note',
+  ar_write_off: 'Write-off',
+  ar_prepayment: 'Prepayment',
+  ap_bill: 'Supplier bill',
+  single_supply_cancellation: 'Contract cancellation',
+};
+const documentWords = (t: string) => DOCUMENT_WORDS[t] ?? t.replace(/_/g, ' ');
+const isZero = (v: string | undefined) => v === undefined || /^-?0*(\.0*)?$/.test(v);
+const gstOf = (r: { '1A'?: string; '1B'?: string }) =>
+  isZero(r['1A']) ? (r['1B'] ?? '0') : (r['1A'] ?? '0');
+const BASIS_NAMES = { accrual: 'accruals', cash: 'cash' } as const;
+
+/**
+ * T-0499 (ADR-0146 Proposed, DL-1763): documents dated before a change of GST basis and open at
+ * it. The figures above count their GST again (accruals to cash) or leave it out (cash to
+ * accruals); recording the lodgement needs the preparer's statement that they adjusted it.
+ */
+function BasisChangeWarning({ bas }: { bas: BasPreparation }) {
+  const id = useId();
+  const items = bas.basis_change_items ?? [];
+  const change = bas.basis_change;
+  if (!change || items.length === 0) return null;
+  const again = change.to_basis === 'cash';
+  return (
+    <section className="admin-block bas-warning" aria-labelledby={id}>
+      <h2 id={id}>Change of GST basis</h2>
+      <p>
+        The GST basis changed from {BASIS_NAMES[change.from_basis]} to{' '}
+        {BASIS_NAMES[change.to_basis]} on {dayWords(change.effective_from)}.{' '}
+        {items.length === 1 ? 'This document was' : `These ${String(items.length)} documents were`}{' '}
+        issued before the change and still open at it.{' '}
+        {again
+          ? `${items.length === 1 ? 'Its' : 'Their'} GST was reported in full on the accruals basis, and the figures below count again the part paid or refunded in this period.`
+          : 'Only the part paid before the change was reported on the cash basis; the figures below do not report the rest, in this period or any other.'}{' '}
+        LedgerForce does not correct these figures yet. Adjust the figures you lodge (ask your
+        registered tax or BAS agent how), and state that you did when you record the lodgement.
+      </p>
+      <table
+        className="admin-table report-aged bas-notes"
+        aria-label="Documents open at the change of GST basis"
+      >
+        <thead>
+          <tr>
+            <th scope="col">Document</th>
+            <th scope="col">Date</th>
+            <th scope="col" className="num">
+              Open at the change
+            </th>
+            <th scope="col" className="num">
+              GST open at the change
+            </th>
+            <th scope="col" className="num">
+              {again ? 'GST counted again here' : 'GST settled here, not reported'}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((i: BasisChangeItem) => (
+            <tr key={i.entry_id}>
+              <th scope="row" data-label="Document">
+                {documentWords(i.source_type)}
+                {i.entry_no ? ` ${i.entry_no}` : ''}
+              </th>
+              <td data-label="Date">{dayWords(i.entry_date)}</td>
+              <td data-label="Open" className="num">
+                <Money value={i.open_at_change} />
+              </td>
+              <td data-label="GST open" className="num">
+                <Money value={gstOf(i.gst_open_at_change)} />
+              </td>
+              <td data-label={again ? 'Again here' : 'Not reported'} className="num">
+                <Money value={gstOf(i.settled_in_period)} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 function LodgementForm({ bas, onDone }: { bas: BasPreparation; onDone: () => void }) {
   const { reports } = useServices();
   const base = useId();
+  const crossing = (bas.basis_change_items ?? []).length > 0;
+  const [adjusted, setAdjusted] = useState(false);
   const [lodgedOn, setLodgedOn] = useState('');
   const [reference, setReference] = useState('');
   const [key] = useState(() => `bas-lodge-${crypto.randomUUID()}`);
@@ -417,6 +503,7 @@ function LodgementForm({ bas, onDone }: { bas: BasPreparation; onDone: () => voi
           to: bas.to,
           lodged_on: lodgedOn,
           ...(reference.trim() ? { reference: reference.trim() } : {}),
+          ...(crossing && adjusted ? { basis_change_adjusted: true } : {}),
         },
         key,
       ),
@@ -467,6 +554,22 @@ function LodgementForm({ bas, onDone }: { bas: BasPreparation; onDone: () => voi
             }}
           />
         </div>
+        {crossing ? (
+          <div className="field bas-statement">
+            <label htmlFor={`${base}-adjusted`}>
+              <input
+                id={`${base}-adjusted`}
+                type="checkbox"
+                required
+                checked={adjusted}
+                onChange={(e) => {
+                  setAdjusted(e.target.checked);
+                }}
+              />{' '}
+              I adjusted the figures I lodged for the documents listed under Change of GST basis
+            </label>
+          </div>
+        ) : null}
         <div className="actions">
           <button type="submit" className="secondary" disabled={m.isPending}>
             Record lodgement
@@ -527,6 +630,7 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   {co?.name}, {dayWords(bas.from)} to {dayWords(bas.to)}, {BASIS_WORDS[bas.basis]}.
                   Amounts in {co?.base_currency}.
                 </ReportScope>
+                <BasisChangeWarning bas={bas} />
                 <h2>Lodgement</h2>
                 <p className="admin-note">
                   LedgerForce knows only the lodgements recorded in it: a BAS lodged with the ATO

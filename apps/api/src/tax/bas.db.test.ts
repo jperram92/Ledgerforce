@@ -28,8 +28,9 @@ import {
   recordSingleSupplyVariation,
 } from '@ledgerforce/ar';
 import { seedBillableCustomers, seedBillingCompany } from '@ledgerforce/ar/testing';
+import { post } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
-import { recordBasLodgement, setTaxSettings } from '@ledgerforce/tax';
+import { recordBasLodgement, setTaxSettings, taxCodeIdOn } from '@ledgerforce/tax';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApi, type Api } from '../app.ts';
@@ -544,5 +545,127 @@ describe('SS-PLAT-474: the review warnings reach the API; a confirmation is idem
     const again = await confirm();
     expect(again.status).toBe(200);
     expect((await json(again))['replayed']).toBe(true);
+  });
+});
+
+describe('SS-PLAT-548: after a change of GST basis the route lists the documents open at it and refuses a lodgement without the statement [T-0499]', () => {
+  let invoice = '';
+  let cookie = '';
+  const as = (method: string, path: string, body?: unknown) =>
+    fetch(`${api.url}${path}`, {
+      method,
+      headers: {
+        'sec-fetch-site': 'same-origin',
+        cookie: `lf_session=${cookie}`,
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(method === 'GET' ? {} : { 'idempotency-key': `k-${randomUUID()}` }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+
+  beforeAll(async () => {
+    // The other tenant: accruals until September, cash from 1 October; an invoice of 1,100.00
+    // (GST 100.00) dated in September and unpaid at the change.
+    const user = randomUUID();
+    await other.admin.query(
+      `INSERT INTO app.app_user (id, tenant_id, email, display_name, status) VALUES ($1, $2, $3, $4, 'active')`,
+      [user, other.tenantId, 'accountant@basis.test', 'accountant'],
+    );
+    await other.admin.query(
+      'INSERT INTO app.user_role (tenant_id, user_id, role) VALUES ($1, $2, $3)',
+      [other.tenantId, user, 'accountant'],
+    );
+    const [acme = ''] = await seedBillableCustomers(other, await seedBillingCompany(other), {
+      count: 1,
+      prefix: 'Basis',
+      billDate: '2026-09-01',
+    });
+    invoice = await other.inTenant(async (trx) => {
+      for (const [effectiveFrom, gstBasis] of [
+        ['2026-07-01', 'accrual'],
+        ['2026-10-01', 'cash'],
+      ] as const)
+        await setTaxSettings(trx, {
+          companyId: other.companyId,
+          effectiveFrom,
+          gstBasis,
+          basFrequency: 'monthly',
+        });
+      const gst = (await taxCodeIdOn(trx, other.companyId, 'GST', '2026-09-10')) ?? '';
+      return (
+        await post(trx, {
+          companyId: other.companyId,
+          idempotencyKey: 'basis-change-invoice',
+          entryDate: '2026-09-10',
+          sourceType: 'ar_invoice',
+          lines: [
+            { account: { role: 'AR_CONTROL' }, debit: '1100.00', partyId: acme },
+            {
+              account: { id: other.acct['4110'] ?? '' },
+              credit: '1000.00',
+              taxCodeId: gst,
+              taxAmount: '100.00',
+            },
+            { account: { role: 'GST_COLLECTED' }, credit: '100.00', taxCodeId: gst },
+          ],
+        })
+      ).entryId;
+    });
+    cookie = await (api.sessions ?? { create: async () => '' }).create(other.tenantId, {
+      userId: user,
+      amr: ['pwd', 'otp'],
+      acr: null,
+      authTime: new Date(Date.now() - 30 * 60 * 1000),
+    });
+  }, 300_000);
+
+  it('October lists the invoice with the GST open at the change', async () => {
+    const r = await as(
+      'GET',
+      `/tax/bas/single-supply?company_id=${other.companyId}&from=2026-10-01&to=2026-10-31`,
+    );
+    expect(r.status).toBe(200);
+    const b = await json(r);
+    expect(b['basis_change']).toEqual({
+      effective_from: '2026-10-01',
+      from_basis: 'accrual',
+      to_basis: 'cash',
+    });
+    expect(b['basis_change_items']).toEqual([
+      expect.objectContaining({
+        entry_id: invoice,
+        source_type: 'ar_invoice',
+        entry_date: '2026-09-10',
+        entry_basis: 'accrual',
+        effect: 'reported_again',
+        open_at_change: '1100.0000',
+        gst_open_at_change: { '1A': '100.0000', '1B': '0.0000' },
+      }),
+    ]);
+  });
+
+  it('recording October is refused 409 without the statement, 400 for a non-boolean, and recorded and audited with it', async () => {
+    const body = {
+      company_id: other.companyId,
+      from: '2026-10-01',
+      to: '2026-10-31',
+      lodged_on: '2026-11-20',
+    };
+    const refused = await as('POST', '/tax/bas/lodgements', body);
+    expect(refused.status).toBe(409);
+    expect((await json(refused))['error']).toBe('BASIS_CHANGE_NOT_ADJUSTED');
+    const badFlag = await as('POST', '/tax/bas/lodgements', {
+      ...body,
+      basis_change_adjusted: 'yes',
+    });
+    expect(badFlag.status).toBe(400);
+    const ok = await as('POST', '/tax/bas/lodgements', { ...body, basis_change_adjusted: true });
+    expect(ok.status).toBe(201);
+    const id = (await json(ok))['lodgement_id'];
+    const audit = await other.admin.query<{ after: Record<string, unknown> }>(
+      `SELECT after FROM audit.audit_log WHERE entity_type = 'bas_lodgement' AND tenant_id = $1 AND entity_id = $2`,
+      [other.tenantId, id],
+    );
+    expect(audit.rows.map((r) => r.after['basis_change_adjusted'])).toEqual([true]);
   });
 });

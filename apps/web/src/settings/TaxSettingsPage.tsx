@@ -9,6 +9,7 @@
  * a BAS period. The API decides both rules; the screen states them and says its refusals.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Money } from '@ledgerforce/ui';
 import { Link } from '@tanstack/react-router';
 import { useId, useMemo, useState } from 'react';
 import {
@@ -25,6 +26,7 @@ import { useCompany } from '../sales/InvoicesPage.tsx';
 import {
   createSettingsClient,
   type BasFrequency,
+  type BasisChangePreview,
   type CreditNoteBas,
   type GstBasis,
   type TaxSettingsView,
@@ -142,6 +144,73 @@ function Codes({ t }: { t: TaxSettingsView }) {
   );
 }
 
+const BASIS_NAME = { accrual: 'accruals', cash: 'cash' } as const;
+
+/**
+ * T-0499 (ADR-0146 Proposed, DL-1763): before the GST basis is changed, the documents issued
+ * before the change and still open at it, whose GST the BAS will count twice or never.
+ */
+function BasisChangeNotice({ p }: { p: BasisChangePreview }) {
+  const id = useId();
+  if (!p.change) return null;
+  const n = p.items.length;
+  const again = p.change.to_basis === 'cash';
+  return (
+    <section className="bas-warning" aria-labelledby={id}>
+      <h3 id={id}>Before you change the GST basis</h3>
+      <p>
+        {n === 1 ? '1 document' : `${String(n)} documents`} issued before{' '}
+        {dayText(p.change.effective_from)} will still be open when the basis changes from{' '}
+        {BASIS_NAME[p.change.from_basis]} to {BASIS_NAME[p.change.to_basis]}: GST on sales{' '}
+        <Money value={p.gst_open_at_change['1A']} />, GST on purchases{' '}
+        <Money value={p.gst_open_at_change['1B']} />.{' '}
+        {again
+          ? 'Their GST was reported on the accruals basis, and the cash-basis BAS will count it again as it is paid.'
+          : 'Their GST not yet paid was not reported on the cash basis, and the accruals-basis BAS will not report it.'}{' '}
+        LedgerForce does not correct this yet: each BAS after the change lists these documents, and
+        recording its lodgement needs your statement that you adjusted the figures. Ask your
+        registered tax or BAS agent how to adjust them.
+      </p>
+      <table className="admin-table" aria-label="Documents open at the change of GST basis">
+        <thead>
+          <tr>
+            <th scope="col">Document</th>
+            <th scope="col">Date</th>
+            <th scope="col" className="num">
+              Open
+            </th>
+            <th scope="col" className="num">
+              GST
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {p.items.map((i) => (
+            <tr key={i.entry_id}>
+              <th scope="row" data-label="Document">
+                {i.entry_no ?? i.source_type.replace(/_/g, ' ')}
+              </th>
+              <td data-label="Date">{dayText(i.entry_date)}</td>
+              <td data-label="Open" className="num">
+                <Money value={i.open_at_change} />
+              </td>
+              <td data-label="GST" className="num">
+                <Money
+                  value={
+                    /^-?0*(\.0*)?$/.test(i.gst_open_at_change['1A'])
+                      ? i.gst_open_at_change['1B']
+                      : i.gst_open_at_change['1A']
+                  }
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
   const { env } = useServices();
   const client = useMemo(() => createSettingsClient(env), [env]);
@@ -166,6 +235,13 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
   const sendCnb = creditNoteBasFor(basis, cnb);
   const offPeriod = sendCnb !== inForce && !isBasPeriodStart(from, freq);
   const taxKey = ['setup', 'tax', companyId] as const;
+  // T-0499 (ADR-0146 Proposed): what a change of GST basis from that month will affect.
+  const monthOk = /^\d{4}-\d{2}$/.test(from);
+  const preview = useQuery({
+    queryKey: ['setup', 'tax', companyId, 'basis-change', from, basis] as const,
+    queryFn: () => client.basisChange(companyId, `${from}-01`, basis as GstBasis),
+    enabled: basis !== '' && monthOk,
+  });
 
   const save = useMutation({
     mutationFn: (v: {
@@ -304,6 +380,9 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
           <p className="admin-note">
             A change applies from the first day of that month; earlier months keep their settings.
           </p>
+          {preview.data?.change && preview.data.items.length > 0 ? (
+            <BasisChangeNotice p={preview.data} />
+          ) : null}
           {offPeriod ? (
             <p className="admin-note">
               That month is inside a BAS period, so the new credit-note choice will be refused.

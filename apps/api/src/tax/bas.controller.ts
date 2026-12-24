@@ -9,7 +9,7 @@
  *   warnings; since T-0427 (ADR-0140 R6) also `carried_in` (decreases brought in from an earlier
  *   lodged period, with that period), `carried_in_total` and `gst_reconciliation`. INVALID_PERIOD 400; NO_TAX_SETTINGS, BASIS_CHANGED_IN_PERIOD and the other
  *   preparation refusals 422; another tenant's company 404.
- * - `POST /tax/bas/lodgements {company_id, from, to, lodged_on, reference?}` (tax.bas.prepare,
+ * - `POST /tax/bas/lodgements {company_id, from, to, lodged_on, reference?, basis_change_adjusted?}` (tax.bas.prepare,
  *   Idempotency-Key, audited): `recordBasLodgement`. 201 when recorded; 200 with `replayed` for
  *   the same period and day again (nothing written, not audited again); ALREADY_LODGED and
  *   PERIOD_OVERLAPS_LODGEMENT 409; INVALID_LODGEMENT and INVALID_PERIOD 400.
@@ -163,6 +163,27 @@ function preparationView(p: SingleSupplyBasPreparation) {
     as_at: p.asAt,
     held_on: p.heldOn,
     labels: p.labels,
+    // T-0499 (ADR-0146 Proposed): documents open at a change of GST basis behind this period.
+    basis_change: p.basisChange
+      ? {
+          effective_from: p.basisChange.effectiveFrom,
+          from_basis: p.basisChange.fromBasis,
+          to_basis: p.basisChange.toBasis,
+        }
+      : null,
+    basis_change_items: p.basisChangeItems.map((i) => ({
+      entry_id: i.entryId,
+      entry_no: i.entryNo,
+      source_type: i.sourceType,
+      entry_date: i.entryDate,
+      party_id: i.partyId,
+      entry_basis: i.entryBasis,
+      effect: i.effect,
+      original_gross: i.originalGross,
+      open_at_change: i.openAtChange,
+      gst_open_at_change: i.gstOpenAtChange,
+      settled_in_period: i.settledInPeriod,
+    })),
     lodgement: p.lodgement ? lodgementView(p.lodgement) : null,
     missing_adjustment_notes: p.missingAdjustmentNotes.map(decreaseView),
     missing_adjustment_notes_total: totalsView(p.missingAdjustmentNotesTotal),
@@ -258,6 +279,11 @@ export class BasController {
     const reference = b['reference'];
     if (reference !== undefined && reference !== null && typeof reference !== 'string')
       bad('reference must be text', 'INVALID_LODGEMENT');
+    // T-0499 (ADR-0146 Proposed, DL-1763): the preparer's statement that the lodged figures were
+    // adjusted for documents crossing a change of GST basis; recorded in the audit entry.
+    const adjusted = b['basis_change_adjusted'];
+    if (adjusted !== undefined && typeof adjusted !== 'boolean')
+      bad('basis_change_adjusted must be true or false', 'INVALID_LODGEMENT');
     const trx = this.tx.get();
     await companyOf(trx, companyId);
     const {
@@ -270,6 +296,7 @@ export class BasController {
       to,
       lodgedOn,
       ...(typeof reference === 'string' ? { reference } : {}),
+      ...(adjusted === true ? { basisChangeAdjusted: true } : {}),
       recordedBy: this.authz.userId(),
     }).catch(refusal);
     if (l.replayed) res.status(200);
@@ -277,7 +304,13 @@ export class BasController {
       this.audit.describe({
         entityType: 'bas_lodgement',
         entityId: l.lodgementId,
-        after: { from: l.from, to: l.to, lodged_on: l.lodgedOn, reference: l.reference },
+        after: {
+          from: l.from,
+          to: l.to,
+          lodged_on: l.lodgedOn,
+          reference: l.reference,
+          ...(adjusted === true ? { basis_change_adjusted: true } : {}),
+        },
       });
     return {
       ...lodgementView(l),
