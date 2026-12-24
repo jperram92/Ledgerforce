@@ -485,3 +485,4 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0496](T-0496.md) | Stripe payout failure date in the bank's time zone for the late-match check and the 0112 guard | MVP | todo | T-0466 | UC-03, UC-08 | 0 |
 | [T-0499](T-0499.md) | BAS after a change of GST basis: documents crossing the change are reported twice or never; warn, then report each once | MVP | todo | T-0456 | UC-04, UC-11 | 0 |
 | [T-0505](T-0505.md) | R6 on the cash basis by settled share, for the day a split settlement can be recorded | MVP | todo | T-0456 | UC-04, UC-11 | 0 |
+| [T-0502](T-0502.md) | Worker clock tests: pass 20 to 44 h without ticking a polling worker; a timed-out test cannot break the next | MVP | verifying | T-0486 | UC-03, UC-08 | 0 |

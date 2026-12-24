@@ -2,7 +2,7 @@
  * T-0486 (T-0479/T-0480 follow-up, DL-1719): a worker without the Stripe key or the payout owner
  * must not take the nightly payout sweep job from one that has them, and a deployment whose only
  * worker lacks them must still leave no failed or stuck job. Real PostgreSQL; pg-boss through the
- * outbox harness (TestClock: time moves only through `clock.tick`, nothing sleeps). Both
+ * outbox harness (TestClock: time moves only through the harness's `tick` and `jump`, nothing sleeps). Both
  * "processes" start the consumer as main.ts does (`startStripePayoutSweepConsumer`).
  *
  * SS-PLAT-516: one unconfigured and one configured worker; every payout sweep job is run by the
@@ -57,6 +57,8 @@ beforeAll(async () => {
 }, 240_000);
 
 afterEach(async () => {
+  // T-0502 (DL-1758): a test that timed out mid-move finishes it before anything else runs.
+  await h.idle();
   for (const b of running.splice(0)) await b.stop({ graceful: false });
   for (const j of await h.owner.findJobs(STRIPE_PAYOUT_SWEEP_QUEUE, { queued: true }))
     await h.owner.cancel(STRIPE_PAYOUT_SWEEP_QUEUE, j.id);
@@ -90,7 +92,7 @@ describe('SS-PLAT-516 an unconfigured worker takes no payout sweep job from a co
       log: () => {},
     });
     for (let i = 0; i < 300 && (await states(ids)).some((s) => s !== 'completed'); i++) {
-      await h.clock.tick(2_000);
+      await h.tick(2_000);
     }
     expect(await states(ids)).toEqual(ids.map(() => 'completed'));
     expect(done).toHaveLength(12);
@@ -110,7 +112,7 @@ describe('SS-PLAT-442 a single unconfigured worker leaves no failed or stuck pay
       deps: null,
       log: (l) => lines.push(l),
     });
-    for (let i = 0; i < 10; i++) await h.clock.tick(2_000);
+    for (let i = 0; i < 10; i++) await h.tick(2_000);
     expect((await h.owner.getJobById(STRIPE_PAYOUT_SWEEP_QUEUE, id))?.state).toBe('created');
     expect(lines).toEqual([
       {
@@ -122,10 +124,15 @@ describe('SS-PLAT-442 a single unconfigured worker leaves no failed or stuck pay
     // pg-boss maintains a queue at most once a day (DL-1692): maintenance now; past the 20 h
     // retention the job is still waiting, and the next day's maintenance removes it.
     await h.owner.supervise(STRIPE_PAYOUT_SWEEP_QUEUE);
-    await h.clock.tick(STRIPE_PAYOUT_SWEEP_RETENTION_SECONDS * 1000 + 1_000);
+    // T-0502 (DL-1758): hours pass at once (jump), not one 2 s poll at a time.
+    await h.jump(STRIPE_PAYOUT_SWEEP_RETENTION_SECONDS * 1000 + 1_000);
+    // The worker polls again at the new time and still takes nothing.
+    for (let i = 0; i < 3; i++) await h.tick(2_000);
     await h.owner.supervise(STRIPE_PAYOUT_SWEEP_QUEUE);
     expect((await h.owner.getJobById(STRIPE_PAYOUT_SWEEP_QUEUE, id))?.state).toBe('created');
-    await h.clock.tick(4 * 3600 * 1000);
+    await h.jump(4 * 3600 * 1000);
+    // The worker polls again at the new time and still takes nothing.
+    for (let i = 0; i < 3; i++) await h.tick(2_000);
     await h.owner.supervise(STRIPE_PAYOUT_SWEEP_QUEUE);
     expect(await h.owner.getJobById(STRIPE_PAYOUT_SWEEP_QUEUE, id)).toBeNull();
     const left = await f.admin.query<{ state: string }>(

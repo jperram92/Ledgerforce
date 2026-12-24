@@ -1,0 +1,147 @@
+Mutation no-retention-refund:  1 file changed, 1 deletion(-)
+diff --git a/apps/worker/src/stripe-refund-sweep.ts b/apps/worker/src/stripe-refund-sweep.ts
+index b500e921..938b6397 100644
+--- a/apps/worker/src/stripe-refund-sweep.ts
++++ b/apps/worker/src/stripe-refund-sweep.ts
+@@ -128,7 +128,6 @@ export async function fanOutStripeRefundSweep(
+       // 20 to 44 h after it was sent (DL-1692).
+       {
+         id: jobId(STRIPE_REFUND_SWEEP_QUEUE, tenantId, day),
+-        retentionSeconds: STRIPE_REFUND_SWEEP_RETENTION_SECONDS,
+       },
+     );
+     if (id) sent += 1;
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:38827
+(node:16584) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-493 a keyless worker takes no refund sweep job from a keyed one [T-0480] > SS-PLAT-493 twelve tenant jobs, one keyless and one keyed worker: the keyed worker sweeps all twelve 361ms
+ × |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-461 a single keyless worker leaves no failed or stuck sweep job [T-0459, T-0480] > SS-PLAT-461 the fan-out job waits, unfailed, and retention removes it 20 to 44 h after it was sent 155ms
+   → expected { …(35) } to be null
+ × |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-494 the nightly fan-out counts the previous night's unclaimed sweep jobs [T-0480] > SS-PLAT-494 no line after a night whose jobs ran; one warn line with the count after a night whose jobs waited, and after one whose jobs retention removed 120ms
+   → expected { …(35) } to be null
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-461 a single keyless worker leaves no failed or stuck sweep job [T-0459, T-0480] > SS-PLAT-461 the fan-out job waits, unfailed, and retention removes it 20 to 44 h after it was sent
+AssertionError: expected { …(35) } to be null
+
+- Expected:
+null
+
++ Received:
+{
+  "blocked": false,
+  "blocking": false,
+  "completedOn": null,
+  "createdOn": 2026-10-25T09:00:30.000Z,
+  "data": {
+    "tenantId": "01900000-0000-7000-8000-000000048001",
+  },
+  "deadLetter": null,
+  "deleteAfterSeconds": 604800,
+  "expireInSeconds": 900,
+  "groupId": null,
+  "groupTier": null,
+  "heartbeatOn": null,
+  "heartbeatSeconds": null,
+  "id": "be0aeed2-cf80-5819-a861-dd6090f80507",
+  "keepUntil": 2026-11-08T09:00:30.000Z,
+  "name": "stripe.refunds.sweep",
+  "output": null,
+  "pendingDependencies": 0,
+  "policy": "standard",
+  "priority": 0,
+  "retryBackoff": true,
+  "retryCount": 0,
+  "retryDelay": 600,
+  "retryDelayMax": null,
+  "retryLimit": 3,
+  "singletonKey": null,
+  "singletonOn": null,
+  "sourceCreatedOn": null,
+  "sourceId": null,
+  "sourceName": null,
+  "sourceOutput": null,
+  "sourceRetryCount": null,
+  "sourceRootId": null,
+  "startAfter": 2026-10-25T09:00:30.000Z,
+  "startedOn": null,
+  "state": "created",
+}
+
+ ❯ apps/worker/src/stripe-refund-sweep-mixed.db.test.ts:176:69
+    174|     for (let i = 0; i < 3; i++) await h.tick(2_000);
+    175|     await h.owner.supervise(STRIPE_REFUND_SWEEP_QUEUE);
+    176|     expect(await h.owner.getJobById(STRIPE_REFUND_SWEEP_QUEUE, id)).to…
+       |                                                                     ^
+    177|     // Nothing waits, nothing failed (the queue's stored counts are re…
+    178|     const left = await f.admin.query<{ state: string }>(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-494 the nightly fan-out counts the previous night's unclaimed sweep jobs [T-0480] > SS-PLAT-494 no line after a night whose jobs ran; one warn line with the count after a night whose jobs waited, and after one whose jobs retention removed
+AssertionError: expected { …(35) } to be null
+
+- Expected:
+null
+
++ Received:
+{
+  "blocked": false,
+  "blocking": false,
+  "completedOn": null,
+  "createdOn": 2026-10-27T09:01:03.000Z,
+  "data": {
+    "tenantId": "01900000-0000-7000-8000-000000048001",
+  },
+  "deadLetter": null,
+  "deleteAfterSeconds": 604800,
+  "expireInSeconds": 900,
+  "groupId": null,
+  "groupTier": null,
+  "heartbeatOn": null,
+  "heartbeatSeconds": null,
+  "id": "1f10d716-9b78-5440-ad3c-f2bdab061dc4",
+  "keepUntil": 2026-11-10T09:01:03.000Z,
+  "name": "stripe.refunds.sweep",
+  "output": null,
+  "pendingDependencies": 0,
+  "policy": "standard",
+  "priority": 0,
+  "retryBackoff": true,
+  "retryCount": 0,
+  "retryDelay": 600,
+  "retryDelayMax": null,
+  "retryLimit": 3,
+  "singletonKey": null,
+  "singletonOn": null,
+  "sourceCreatedOn": null,
+  "sourceId": null,
+  "sourceName": null,
+  "sourceOutput": null,
+  "sourceRetryCount": null,
+  "sourceRootId": null,
+  "startAfter": 2026-10-27T09:01:03.000Z,
+  "startedOn": null,
+  "state": "created",
+}
+
+ ❯ apps/worker/src/stripe-refund-sweep-mixed.db.test.ts:234:71
+    232|     await h.owner.supervise(STRIPE_REFUND_SWEEP_QUEUE);
+    233|     for (const id of ids(dayOf(b))) {
+    234|       expect(await h.owner.getJobById(STRIPE_REFUND_SWEEP_QUEUE, id)).…
+       |                                                                       ^
+    235|     }
+    236|     await h.jump(86_400_000 - STRIPE_REFUND_SWEEP_RETENTION_SECONDS * …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  20:15:13
+   Duration  7.64s (transform 2.32s, setup 0ms, import 3.15s, tests 2.33s, environment 0ms)
+

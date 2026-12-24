@@ -1,0 +1,78 @@
+Mutation: idle() returns at once (harness.ts); expected RED.
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:33231
+(node:24248) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| packages/outbox/src/testing/harness.db.test.ts (2 tests | 2 failed) 1712ms
+     × a move still running is waited for by idle(); a raw move meanwhile fails, a move after idle() works 26ms
+     × jump passes 24 h at once and idle() waits for it too 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/outbox/src/testing/harness.db.test.ts > T-0502 tracked clock moves in the outbox harness > a move still running is waited for by idle(); a raw move meanwhile fails, a move after idle() works
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ packages/outbox/src/testing/harness.db.test.ts:35:22
+     33|     await expect(h.clock.tick(1)).rejects.toThrow(/in progress/);
+     34|     await h.idle();
+     35|     expect(finished).toBe(true);
+       |                      ^
+     36|     await left;
+     37|     await h.tick(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/outbox/src/testing/harness.db.test.ts > T-0502 tracked clock moves in the outbox harness > jump passes 24 h at once and idle() waits for it too
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ packages/outbox/src/testing/harness.db.test.ts:48:22
+     46|     });
+     47|     await h.idle();
+     48|     expect(finished).toBe(true);
+       |                      ^
+     49|     await j;
+     50|     expect(h.clock.now()).toBe(start + 24 * 3600 * 1000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: TestClock: setTime() called while a tick is in progress
+ ❯ #enter node_modules/.pnpm/pg-boss@12.37.1_@opentelemetry+api@1.9.1/node_modules/pg-boss/dist/clock.js:125:19
+ ❯ TestClock.setTime node_modules/.pnpm/pg-boss@12.37.1_@opentelemetry+api@1.9.1/node_modules/pg-boss/dist/clock.js:65:20
+ ❯ Object.jump packages/outbox/src/testing/harness.ts:86:31
+ ❯ packages/outbox/src/testing/harness.db.test.ts:44:17
+ ❯ node_modules/.pnpm/@vitest+runner@4.1.12/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11
+ ❯ node_modules/.pnpm/@vitest+runner@4.1.12/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26
+ ❯ node_modules/.pnpm/@vitest+runner@4.1.12/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20
+ ❯ runWithCancel node_modules/.pnpm/@vitest+runner@4.1.12/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10
+ ❯ node_modules/.pnpm/@vitest+runner@4.1.12/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20
+
+This error originated in "packages/outbox/src/testing/harness.db.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+     Errors  1 error
+   Start at  20:19:16
+   Duration  4.86s (transform 628ms, setup 0ms, import 1.21s, tests 1.71s, environment 0ms)
+
