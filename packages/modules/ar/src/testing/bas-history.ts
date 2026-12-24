@@ -332,3 +332,48 @@ export async function noteNumber(x: History, sourceId: string): Promise<string> 
   );
   return r.rows[0]?.no ?? '';
 }
+
+/**
+ * T-0464 model (DL-1741): a lodgement recorded without a snapshot and confirmed at once, both moved
+ * to `when`; the confirmation stores `claimed`. Returns the lodgement id and the confirmed record.
+ */
+export async function lodgeConfirmedAt(
+  x: History,
+  p: Period,
+  lodgedOn: string,
+  claimed: readonly string[],
+  when: string,
+) {
+  const l = await lodgeWithoutSnapshot(x, p, lodgedOn);
+  const snapshot = await confirm(x, l.lodgementId, claimed);
+  await moveRecordedAt(x, [
+    [
+      'UPDATE app.bas_lodgement SET created_at = $1::timestamptz WHERE company_id = $2::uuid AND id = $3::uuid',
+      [when, x.f.companyId, l.lodgementId],
+    ],
+    [
+      'UPDATE app.bas_lodgement_snapshot SET created_at = $1::timestamptz WHERE company_id = $2::uuid AND lodgement_id = $3::uuid',
+      [when, x.f.companyId, l.lodgementId],
+    ],
+  ]);
+  return { lodgementId: l.lodgementId, snapshot };
+}
+
+/** T-0464 model (DL-1741): a lodgement statement (see `restate`) recorded at `when`. */
+export async function restateAt(
+  x: History,
+  lodgementId: string,
+  s: Parameters<typeof restate>[2],
+  when: string,
+) {
+  const r = await restate(x, lodgementId, s);
+  if (!r.replayed) {
+    await moveRecordedAt(x, [
+      [
+        'UPDATE app.bas_lodgement_statement SET created_at = $1::timestamptz WHERE company_id = $2::uuid AND id = $3::uuid',
+        [when, x.f.companyId, r.snapshotId],
+      ],
+    ]);
+  }
+  return r;
+}
