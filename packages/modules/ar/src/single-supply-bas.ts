@@ -1560,8 +1560,16 @@ async function staleClaimWarnings(
     const subject =
       `${self ? 'This BAS' : `The BAS for ${span(l.from, l.to)}`} (lodged ${day(l.lodged_on)}, ` +
       `recorded ${day(l.recorded_on)})`;
+    // Review V3 (T-0488): the decrease and the BAS are named, not "it".
+    const named = (ms: readonly MissingAdjustmentNote[]) =>
+      ms.length === 1 ? (ms[0]?.reference ?? 'the decrease') : 'these decreases';
+    const that = `the BAS for ${span(l.from, l.to)}`;
     if (claimedLate.length > 0) {
-      const it = claimedLate.length === 1 ? 'it' : 'them';
+      const d = named(claimedLate);
+      // Review V1 (T-0488, ADR-0140 A9): every instruction to claim carries the condition that no
+      // BAS lodged since has claimed it, and says to claim it once only. LedgerForce cannot see a
+      // claim added by hand to a later BAS (until T-0464), so the warning can repeat after one.
+      const once = `and no BAS lodged since has claimed ${d}`;
       out.push({
         code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
         other: { from: l.from, to: l.to },
@@ -1571,18 +1579,25 @@ async function staleClaimWarnings(
           `${subject} is stored as claiming ${listed(claimedLate)}, which LedgerForce would not ` +
           `have claimed on its lodgement day, because ${causes(claimedLate)}. ` +
           (self
-            ? `Check this BAS as lodged. If it did not claim ${it}, claim ${it} in your next BAS.`
+            ? `Check this BAS as lodged. If this BAS did not claim ${d}, ${once}, add ${d} to ` +
+              `1B on your next BAS and keep a note.`
             : between
-              ? `${claimedLate.length === 1 ? 'It is' : 'They are'} not claimed in this BAS ` +
-                `either way. Check that BAS as lodged: if it did not claim ${it}, claim ${it} ` +
-                `in a BAS after it.`
-              : `Check that BAS as lodged. If it did not claim ${it}, add ${it} to 1B on this ` +
-                `BAS when you lodge it, and keep a note.`),
+              ? `${d} ${claimedLate.length === 1 ? 'is' : 'are'} not claimed in this BAS ` +
+                `either way. Check ${that} as lodged: if it did not claim ${d}, ${once}, add ` +
+                `${d} to 1B on a BAS lodged after it and keep a note.`
+              : `Check ${that} as lodged. If it did not claim ${d}, ${once}, add ${d} to 1B on ` +
+                `this BAS and keep a note.`) +
+          ` Claim ${d} once only.`,
       });
     }
     if (leftLate.length > 0) {
-      const it = leftLate.length === 1 ? 'it' : 'them';
+      const d = named(leftLate);
       const here = !self && leftLate.some((m) => carriedHere.has(`${m.sourceType}:${m.sourceId}`));
+      // Review V2 (T-0488): if it claimed the decrease and another BAS claimed it too, the GST was
+      // claimed twice and one of them is corrected with the ATO.
+      const both =
+        `If a BAS lodged since also claimed ${d}, the GST was claimed twice: correct one of ` +
+        `them with the ATO.`;
       out.push({
         code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
         other: { from: l.from, to: l.to },
@@ -1592,10 +1607,10 @@ async function staleClaimWarnings(
           `stored as leaving out ${listed(leftLate)}, which LedgerForce would have claimed on its ` +
           `lodgement day; since then ${causes(leftLate)}. ` +
           (self
-            ? `Check this BAS as lodged. If it claimed ${it}, do not claim ${it} again in a later BAS.`
+            ? `Check this BAS as lodged. If this BAS claimed ${d}, do not claim ${d} again. ${both}`
             : here
-              ? `Check that BAS as lodged. If it claimed ${it}, leave ${it} out of this BAS.`
-              : `Check that BAS as lodged. If it claimed ${it}, do not claim ${it} again.`),
+              ? `Check ${that} as lodged. If it claimed ${d}, leave ${d} out of this BAS. ${both}`
+              : `Check ${that} as lodged. If it claimed ${d}, do not claim ${d} again. ${both}`),
       });
     }
   }

@@ -19,7 +19,7 @@ keep the row and add the date and commit to its Source column.
 | [T-0456](../../.agent/backlog/T-0456.md) | R6 BAS labels under credit_note_bas = ato_adjustment and on the cash basis: prove the moved labels and the GST reconciliation | DL-1625, T-0457 accounting review 3; marked in the card, DL-1676 |
 | [T-0460](../../.agent/backlog/T-0460.md) | BAS preparation lists decreases still waiting for an adjustment note from earlier periods; time-limit research | DL-1625 |
 | [T-0474](../../.agent/backlog/T-0474.md) | Reconciliation report reads balance, lines and items from one snapshot | DL-1662; built and reviewed, merged to the working branch 2026-12-23 (4af1b73a); full verify pending |
-| [T-0488](../../.agent/backlog/T-0488.md) | BAS warnings: an earlier BAS prepared late gives no warning (U1); clearer warning and recording-form text (U2 to U4) | T-0457 accounting review 5, DL-1699 |
+| [T-0488](../../.agent/backlog/T-0488.md) | BAS warnings: an earlier BAS prepared late gives no warning (U1); clearer warning and recording-form text (U2 to U4); claim instructions say once only (review 1 V1, V2, DL-1709) | T-0457 accounting review 5, DL-1699; T-0488 accounting review 1 |
 | [T-0487](../../.agent/backlog/T-0487.md) | Invoice PDFs stored before migration 0118 that need review: an audited way to issue them again and send the held invoice email; earlier versions listed | T-0470 security re-review 2, DL-1702 |
 
 ## Checks and actions that are not cards
@@ -29,6 +29,6 @@ keep the row and add the date and commit to its Source column.
 | Subscribe the Stripe webhook endpoint to `payout.failed` | Product owner (Stripe dashboard) | T-0402, T-0448 |
 | Any database that ran migration 0116 before 0117: run the first two queries of DL-1674 and both queries of DL-1677 as a superuser; every row they return needs a designed repair | Whoever operates the database | DL-1677 |
 | BAS page: say that LedgerForce knows only the lodgements recorded in it | Done in T-0457 (re-review 4, DL-1680) | T-0457 accounting review 4 |
-| Recording form: say what to do when the figures differ from the lodged BAS, until T-0464 is done | Reopened: text added in T-0457 (DL-1680); corrected in T-0488 (DL-1706), awaiting its accounting review | T-0457 accounting reviews 4 and 5 |
+| Recording form: say what to do when the figures differ from the lodged BAS, until T-0464 is done | Closed by T-0488 accounting review 1 ("the recording-form row can be closed"); text added in T-0457 (DL-1680), corrected in T-0488 (DL-1706) | T-0457 accounting reviews 4 and 5 |
 | A registered tax or BAS agent checks the BAS rules (ADR-0140); every review so far is an AI review working from extracts of ATO material | Product owner | T-0457 accounting reviews |
 | Cross-provider review (gate 8) of the cards still at `verifying` | Agents, when the other provider is available | AGENTS.md §2 |

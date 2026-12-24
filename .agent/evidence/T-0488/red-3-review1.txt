@@ -1,0 +1,70 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42001
+ ❯ |db| packages/modules/ar/src/bas-stored-claim-review1-t0488.db.test.ts (3 tests | 3 failed) 2807ms
+     × October, then November after October is lodged and recorded, and August itself 347ms
+     × November while October is lodged but not yet recorded 442ms
+     × August claims the decrease, September claims it again; both recorded late 456ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-stored-claim-review1-t0488.db.test.ts > SS-PLAT-503: every claim instruction says to claim once only, if no BAS lodged since has claimed it (review V1, V3) [T-0488] > October, then November after October is lodged and recorded, and August itself
+AssertionError: expected 'GST of $75.01 may never have been cla…' to contain 'and no BAS lodged since has claimed B…'
+
+Expected: "and no BAS lodged since has claimed BAS-"
+Received: "GST of $75.01 may never have been claimed (GST overpaid, a credit error). The BAS for 1 Aug 2026 to 31 Aug 2026 (lodged 21 Sep 2026, recorded 24 Dec 2026) is stored as claiming RH-1 (20 Jul 2026, GST $75.01), which LedgerForce would not have claimed on its lodgement day, because the BAS for 1 Jul 2026 to 31 Jul 2026 was recorded only on 24 Dec 2026. Check that BAS as lodged. If it did not claim it, add it to 1B on this BAS when you lodge it, and keep a note."
+
+ ❯ claimTexts packages/modules/ar/src/bas-stored-claim-review1-t0488.db.test.ts:75:17
+     73|   for (const t of texts) {
+     74|     if (/may never have been claimed/.test(t)) {
+     75|       expect(t).toContain(CONDITION);
+       |                 ^
+     76|       expect(t).toMatch(ONCE);
+     77|       // V3: no bare "it" for the BAS or the decrease in the instructi…
+ ❯ packages/modules/ar/src/bas-stored-claim-review1-t0488.db.test.ts:88:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-stored-claim-review1-t0488.db.test.ts > SS-PLAT-503: every claim instruction says to claim once only, if no BAS lodged since has claimed it (review V1, V3) [T-0488] > November while October is lodged but not yet recorded
+AssertionError: expected 'GST of $75.01 may never have been cla…' to contain 'and no BAS lodged since has claimed B…'
+
+Expected: "and no BAS lodged since has claimed BAS-"
+Received: "GST of $75.01 may never have been claimed (GST overpaid, a credit error). The BAS for 1 Aug 2026 to 31 Aug 2026 (lodged 21 Sep 2026, recorded 24 Dec 2026) is stored as claiming RH-1 (20 Jul 2026, GST $75.01), which LedgerForce would not have claimed on its lodgement day, because the BAS for 1 Jul 2026 to 31 Jul 2026 was recorded only on 24 Dec 2026. Check that BAS as lodged. If it did not claim it, add it to 1B on this BAS when you lodge it, and keep a note."
+
+ ❯ claimTexts packages/modules/ar/src/bas-stored-claim-review1-t0488.db.test.ts:75:17
+     73|   for (const t of texts) {
+     74|     if (/may never have been claimed/.test(t)) {
+     75|       expect(t).toContain(CONDITION);
+       |                 ^
+     76|       expect(t).toMatch(ONCE);
+     77|       // V3: no bare "it" for the BAS or the decrease in the instructi…
+ ❯ packages/modules/ar/src/bas-stored-claim-review1-t0488.db.test.ts:110:10
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-stored-claim-review1-t0488.db.test.ts > SS-PLAT-504: a BAS stored as leaving a decrease out says to correct one BAS with the ATO if both claimed it (review V2) [T-0488] > August claims the decrease, September claims it again; both recorded late
+AssertionError: expected 'GST of $75.01 may be claimed twice (G…' to match /correct one of them with the ATO/
+
+- Expected:
+/correct one of them with the ATO/
+
++ Received:
+"GST of $75.01 may be claimed twice (GST underpaid, a debit error). This BAS (lodged 21 Oct 2026, recorded 23 Oct 2026) is stored as leaving out RH-1 (20 Jul 2026, GST $75.01), which LedgerForce would have claimed on its lodgement day; since then the BAS for 1 Aug 2026 to 31 Aug 2026 was recorded only on 23 Oct 2026. Check this BAS as lodged. If it claimed it, do not claim it again in a later BAS."
+
+ ❯ packages/modules/ar/src/bas-stored-claim-review1-t0488.db.test.ts:134:17
+    132|     expect(twice.length).toBeGreaterThan(0);
+    133|     for (const t of twice) {
+    134|       expect(t).toMatch(/correct one of them with the ATO/);
+       |                 ^
+    135|       expect(t).toMatch(/do not claim BAS-\S+ again/);
+    136|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  02:26:21
+   Duration  5.18s (transform 1.03s, setup 0ms, import 1.36s, tests 2.81s, environment 0ms)
+

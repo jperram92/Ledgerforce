@@ -317,7 +317,7 @@ const SEPTEMBER_AFTER_BATCH = {
     {
       code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
       message:
-        'GST of $75.01 may never have been claimed (GST overpaid, a credit error). The BAS for 1 Aug 2026 to 31 Aug 2026 (lodged 21 Sep 2026, recorded 23 Dec 2026) is stored as claiming BAS-7 (20 Jul 2026, GST $75.01), which LedgerForce would not have claimed on its lodgement day, because the BAS for 1 Jul 2026 to 31 Jul 2026 was recorded only on 23 Dec 2026. Check that BAS as lodged. If it did not claim it, add it to 1B on this BAS when you lodge it, and keep a note.',
+        'GST of $75.01 may never have been claimed (GST overpaid, a credit error). The BAS for 1 Aug 2026 to 31 Aug 2026 (lodged 21 Sep 2026, recorded 23 Dec 2026) is stored as claiming BAS-7 (20 Jul 2026, GST $75.01), which LedgerForce would not have claimed on its lodgement day, because the BAS for 1 Jul 2026 to 31 Jul 2026 was recorded only on 23 Dec 2026. Check the BAS for 1 Aug 2026 to 31 Aug 2026 as lodged. If it did not claim BAS-7, and no BAS lodged since has claimed BAS-7, add BAS-7 to 1B on this BAS and keep a note. Claim BAS-7 once only.',
       from: '2026-08-01',
       to: '2026-08-31',
       decreases: [{ ...DECREASE, entry_date: '2026-07-20' }],
@@ -338,7 +338,7 @@ const JUNE_BETWEEN = {
     {
       code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
       message:
-        'GST of $75.01 may never have been claimed (GST overpaid, a credit error). The BAS for 1 Jul 2026 to 31 Jul 2026 (lodged 21 Aug 2026, recorded 23 Dec 2026) is stored as claiming BAS-7 (20 May 2026, GST $75.01), which LedgerForce would not have claimed on its lodgement day, because the BAS for 1 May 2026 to 31 May 2026 was recorded only on 23 Dec 2026. It is not claimed in this BAS either way. Check that BAS as lodged: if it did not claim it, claim it in a BAS after it.',
+        'GST of $75.01 may never have been claimed (GST overpaid, a credit error). The BAS for 1 Jul 2026 to 31 Jul 2026 (lodged 21 Aug 2026, recorded 23 Dec 2026) is stored as claiming BAS-7 (20 May 2026, GST $75.01), which LedgerForce would not have claimed on its lodgement day, because the BAS for 1 May 2026 to 31 May 2026 was recorded only on 23 Dec 2026. BAS-7 is not claimed in this BAS either way. Check the BAS for 1 Jul 2026 to 31 Jul 2026 as lodged: if it did not claim BAS-7, and no BAS lodged since has claimed BAS-7, add BAS-7 to 1B on a BAS lodged after it and keep a note. Claim BAS-7 once only.',
       from: '2026-07-01',
       to: '2026-07-31',
       decreases: [{ ...DECREASE, entry_date: '2026-05-20' }],
@@ -644,7 +644,10 @@ test.describe('T-0488 BAS warnings', () => {
       await open(page, URL_JUN, width);
       const stale = page.getByRole('region', { name: 'Stored claim resting on a later record' });
       await expect(stale).toContainText('GST of $75.01 may never have been claimed');
-      await expect(stale).toContainText('It is not claimed in this BAS either way.');
+      await expect(stale).toContainText('BAS-7 is not claimed in this BAS either way.');
+      // Review V1 (DL-1709): the instruction carries the condition and "once only".
+      await expect(stale).toContainText('and no BAS lodged since has claimed BAS-7');
+      await expect(stale).toContainText('Claim BAS-7 once only.');
       await expect(
         stale.getByRole('link', { name: 'BAS for 1 July 2026 to 31 July 2026' }),
       ).toHaveAttribute('href', '/reports/bas?from=2026-07-01&to=2026-07-31');

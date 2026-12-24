@@ -8387,3 +8387,17 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: none considered.
 - ADR: ADR-0140 A9 · Status: accepted
 
+
+### DL-1709 — T-0488 (accounting review 1, V1 to V3): every claim instruction carries "no BAS lodged since has claimed it" and "once only"
+- Date: 2026-12-24 · By: claude · Task: T-0488 · Category: accounting
+- Decision: STORED_CLAIM_AFTER_LODGEMENT_DAY texts for a decrease that may never have been claimed say "If <BAS> did not claim <ref>, and no BAS lodged since has claimed <ref>, add <ref> to 1B on <this BAS / your next BAS / a BAS lodged after it> and keep a note. Claim <ref> once only." Texts for a decrease stored as left out add "If a BAS lodged since also claimed <ref>, the GST was claimed twice: correct one of them with the ATO." The decrease is named by its reference and the BAS by its period. The texts reach about 100 words; the own-page test ceiling moves from 80 to 100 because completeness comes first. Supersedes the action wording in DL-1705 (that entry stays as written). No API or export carries a separate claim instruction; the recording form (U2) tells no one to claim and is unchanged.
+- Why: review 1 V1 (critical): following the old advice on October and again on November claimed the GST twice, because LedgerForce cannot see a claim added by hand. V2 (major): the "claimed twice" text left out the correction. V3: "it" stood for both the BAS and the decrease.
+- Alternatives: ending the warning after a BAS lodged on the same day as the late record (reviewer's option; not taken here, because an unrecorded later BAS cannot be seen, and T-0464 stores entered claims that settle it).
+- ADR: ADR-0140 A9 (corrected before merge) · Status: accepted
+
+### DL-1710 — T-0488 (review 1 V4, A9): the model reaches the BAS in between often; the warning may repeat until T-0464
+- Date: 2026-12-24 · By: claude · Task: T-0488 · Category: process
+- Decision: the model test adds gap histories shaped like U1 (weight 2 of 11: decrease, own period lodged, note, a later period lodged past one or two, batch record, the periods between and after prepared, sometimes the next lodged and recorded) and asserts at least max(1, runs/20) BASs in between per run (`betweenClaims`); seed 45710 at 40 runs reaches 5. ADR-0140 A9 states that the stored-claim warning can repeat after a BAS that already made the claim until T-0464, whose entered records settle it; T-0464's criteria include ending that repetition.
+- Why: review 1 V4 (2 to 4 in-between cases per 250 histories) and item 5 of the coordinator's review summary.
+- Alternatives: raising the weight of catch-up gap orders only (rejected: the in-between case also needs the between period prepared after the batch, which catch-up histories rarely do).
+- ADR: ADR-0140 A9 · Status: accepted

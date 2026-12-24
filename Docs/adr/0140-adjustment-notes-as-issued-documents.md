@@ -552,9 +552,11 @@ accepted under the DL-0263 delegation, A7 as superseded in part by A8, with thes
 
 ## Amendment A9 (2026-12-23, T-0488): a BAS between the decrease and the claiming BAS; warning and form text; replay cost
 
-Status: **Accepted** (category accounting, DL-0263 delegation; DL-1704..DL-1708). Source:
+Status: **Accepted** (category accounting, DL-0263 delegation; DL-1704..DL-1710). Source:
 accounting re-review 5 of T-0457 (`.agent/evidence/T-0457/accounting-review-5.md`, U1 to U4 and
-"not verified: speed").
+"not verified: speed"), and accounting review 1 of T-0488
+(`.agent/evidence/T-0488/accounting-review-1.md`, V1 to V4), which corrected the warning text
+below before this amendment reached `main`.
 
 **R17 (addition, U1).** A lodgement recorded after its lodgement day for a period *after* the BAS
 being prepared is also replayed. When it is stored as claiming a decrease dated before the BAS
@@ -566,17 +568,35 @@ the claiming BAS and saying it is not claimed here either way. This corrects poi
 to A7 and A8 (an earlier BAS prepared late gave no warning). Point 2 (BASs after the next are
 silent once it is recorded) stands until T-0464.
 
-**Warning text (U3, U4).** STORED_CLAIM_AFTER_LODGEMENT_DAY starts with the consequence and the
-amount ("GST of $75.01 may never have been claimed (GST overpaid, a credit error)." or "... may be
-claimed twice (GST underpaid, a debit error)."), names the BAS with its written lodgement and
-recording days ("This BAS" on its own page), the decreases and the later records, and ends with
-what to do:
-- own page: check this BAS as lodged; if it did not claim it, claim it in your next BAS (or, for a
-  decrease stored as left out: if it claimed it, do not claim it again in a later BAS);
-- the next BAS or one that carries it: if that BAS did not claim it, add it to 1B on this BAS when
-  you lodge it, and keep a note (or: leave it out of this BAS);
-- a BAS in between: it is not claimed in this BAS either way; claim it in a BAS after the claiming
-  one if that BAS did not claim it.
+**Warning text (U3, U4; corrected by review V1 to V3, DL-1709).** STORED_CLAIM_AFTER_LODGEMENT_DAY
+starts with the consequence and the amount ("GST of $75.01 may never have been claimed (GST
+overpaid, a credit error)." or "... may be claimed twice (GST underpaid, a debit error)."), names
+the BAS with its written lodgement and recording days ("This BAS" on its own page), the decreases
+and the later records, and ends with what to do. The decrease is named by its reference (or "these
+decreases") and the BAS by its period, never "it" where both could be meant (V3).
+
+For a decrease that may never have been claimed, every instruction to claim carries the condition
+that no BAS lodged since has claimed it, and ends "Claim <decrease> once only." (V1):
+- own page: "Check this BAS as lodged. If this BAS did not claim RH-1, and no BAS lodged since has
+  claimed RH-1, add RH-1 to 1B on your next BAS and keep a note. Claim RH-1 once only.";
+- the next BAS or a later one: "Check the BAS for 1 Aug 2026 to 31 Aug 2026 as lodged. If it did
+  not claim RH-1, and no BAS lodged since has claimed RH-1, add RH-1 to 1B on this BAS and keep a
+  note. Claim RH-1 once only.";
+- a BAS in between: "RH-1 is not claimed in this BAS either way. Check the BAS for ... as lodged:
+  if it did not claim RH-1, and no BAS lodged since has claimed RH-1, add RH-1 to 1B on a BAS
+  lodged after it and keep a note. Claim RH-1 once only."
+
+For a decrease stored as left out that may be claimed twice: "If it claimed RH-1, do not claim
+RH-1 again" (or, where this BAS carries it, "leave RH-1 out of this BAS"), followed by "If a BAS
+lodged since also claimed RH-1, the GST was claimed twice: correct one of them with the ATO." (V2).
+The texts run to about 100 words; completeness comes before the 80-word aim.
+
+**The warning can repeat after a BAS that already made the claim.** LedgerForce stores what its
+own preparation claimed. A claim the preparer adds to a later BAS by hand (as the warning tells
+them to) is not stored, so the warning shows again on each later BAS not yet lodged, and on the
+claiming BAS's own page. The condition and "once only" make following it again harmless. T-0464
+ends the repetition: an entered record of the BAS that made the claim settles the warning.
+
 Dates are written ("21 Oct 2026"), not ISO.
 
 **Recording form (U2).** The notice no longer says when to record or to "correct the difference".
@@ -598,11 +618,14 @@ October, and others). Check (B) is stated for them: when LedgerForce stores a la
 the decrease, the BAS in between must list it and name that later BAS. The A8 model paragraph's
 "only two kinds of history are excluded" is corrected as the note to A7 and A8 says: (A) and (B)
 are also not asserted for a decrease already warned about once, nor over days of a recorded
-lodgement (only the S2 warning is).
+lodgement (only the S2 warning is). Review V4 (DL-1710): gap histories shaped like U1 are
+generated with weight 2 of 11, and the property asserts at least one BAS in between per 20 runs
+(`betweenClaims`), so the case cannot fall to zero unnoticed.
 
 | Check | Where | Gate |
 |---|---|---|
 | U1 history, control, own-page text | `packages/modules/ar/src/bas-stored-claim-t0488.db.test.ts` (SS-PLAT-503, 504) | `pnpm test:db` |
+| Review V1 to V3: the condition and "once only" on October, November (October recorded or not) and August; V2 correction | `packages/modules/ar/src/bas-stored-claim-review1-t0488.db.test.ts` (SS-PLAT-503, 504) | `pnpm test:db` |
 | Form text; a BAS between, at 1440 and 390, axe clean | `tests/e2e/web/bas-lodged-review.spec.ts` (SS-PLAT-505, 506) | Playwright |
 | 60 late lodgements, timing ceiling | `packages/modules/ar/src/bas-stored-claim-timing-t0488.db.test.ts` (SS-PLAT-507) | `pnpm test:db` |
 | Model with gap orders; U1 as a fixed history | `packages/modules/ar/src/bas-history.model.prop.db.test.ts` (SS-PLAT-508) | `pnpm test:db` |

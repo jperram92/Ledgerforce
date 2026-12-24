@@ -106,7 +106,9 @@ describe('SS-PLAT-483: a stored claim resting on records made after the lodgemen
     expect(next[0]?.message).toContain(
       'The BAS for 1 Aug 2026 to 31 Aug 2026 (lodged 21 Sep 2026, recorded',
     );
-    expect(next[0]?.message).toMatch(/add it to 1B on this BAS when you lodge it/);
+    expect(next[0]?.message).toMatch(
+      /and no BAS lodged since has claimed \S+, add \S+ to 1B on this BAS and keep a note\. Claim \S+ once only\./,
+    );
     expect(next[0]?.message).not.toMatch(/Nothing to correct/);
     // October: no lodgement with a snapshot after August yet, so still the next BAS.
     expect(ids(find((await prepare(x, OCT)).lodgedBasWarnings, STALE)[0])).toEqual([d]);

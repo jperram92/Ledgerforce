@@ -5,7 +5,8 @@
  * - SS-PLAT-503 (U1): July (decrease, no note) and September are lodged, then recorded in one batch,
  *   so September is stored as claiming the decrease. August, prepared late, is a BAS between the
  *   decrease's own period and the claiming BAS: it shows the stored-claim warning, which says the
- *   decrease is not claimed in August either way. October, the next BAS, says to add it to 1B.
+ *   decrease is not claimed in August either way. October, the next BAS, says to add it to 1B
+ *   (review V1: only if no BAS lodged since has claimed it, and once only).
  * - SS-PLAT-504 (U3, U4): the warning starts with the consequence and the amount, says what to do,
  *   names this BAS as "this BAS" on its own page, and uses written dates.
  *
@@ -92,12 +93,12 @@ describe('SS-PLAT-503: a BAS between the decrease and the BAS stored as claiming
       `the BAS for 1 Jul 2026 to 31 Jul 2026 was recorded only on ${written(today)}`,
     );
     expect(w[0]?.message).toMatch(/not claimed in this BAS either way/);
-    expect(w[0]?.message).not.toMatch(/add it to 1B on this BAS/);
+    expect(w[0]?.message).not.toMatch(/to 1B on this BAS/);
     // October, the next BAS after September, says what to do.
     const oct = find((await prepare(x, OCT)).lodgedBasWarnings, STALE);
     expect(oct[0]).toMatchObject(p(SEP));
     expect(oct[0]?.message).toMatch(
-      /If it did not claim it, add it to 1B on this BAS when you lodge it, and keep a note/,
+      /If it did not claim RH-1, and no BAS lodged since has claimed RH-1, add RH-1 to 1B on this BAS and keep a note\. Claim RH-1 once only\./,
     );
   });
 
@@ -124,9 +125,11 @@ describe('SS-PLAT-504: the stored-claim warning says the consequence, the amount
       /^GST of \$75\.01 may never have been claimed \(GST overpaid, a credit error\)\. This BAS \(lodged 21 Oct 2026, recorded /,
     );
     expect(own[0]?.message).toMatch(
-      /Check this BAS as lodged\. If it did not claim it, claim it in your next BAS\./,
+      /Check this BAS as lodged\. If this BAS did not claim RH-1, and no BAS lodged since has claimed RH-1, add RH-1 to 1B on your next BAS and keep a note\. Claim RH-1 once only\./,
     );
     expect(own[0]?.message).not.toMatch(/that BAS|\d{4}-\d{2}-\d{2}|later\)/);
-    expect(own[0]?.message.split(/\s+/).length).toBeLessThan(80);
+    // Review V1-V3 (DL-1709): the condition, "once only" and the names come first; the text stays
+    // complete, so the ceiling is 100 words (97 here).
+    expect(own[0]?.message.split(/\s+/).length).toBeLessThanOrEqual(100);
   });
 });

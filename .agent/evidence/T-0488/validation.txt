@@ -10,3 +10,15 @@ evidence:tests db (4 files): 18 tests passed, exit 0
 gate evidence: PASS: 6 scenario(s) with passed evidence
 gate memory: PASS: T-0488: required steps ticked for status verifying, 1 linked RQ(s) resolved, HANDOVER present
 verify.sh: not run (coordinator instruction)
+
+# T-0488 accounting review 1 fixes (V1 to V4) 2026-12-24
+RED: red-3-review1.txt (3 failed for the right reasons: no condition, no ATO correction)
+vitest db bas-stored* bas-lodged* + tax: 17 files, 99 tests, exit 0
+mutation V1 (weaker condition): 2 of 3 review tests fail (mutation-check-v1.txt)
+model (A)(B) seeds 45710, 5501, 9311, 4242 x 250 in parallel: all exit 0; betweenClaims 28, 30, 32, 22 (was 2 to 4) (model-runs-review1.txt)
+model default (45710 x 40, 8 tests): passed, betweenClaims 5
+playwright bas-lodged-review.spec.ts: 16 passed (green-3-e2e-review1.txt); screenshots refreshed 20261224-0232*
+pnpm typecheck: exit 0; eslint changed files: exit 0; prettier --check changed files: exit 0
+evidence:tests db (3 files): SS-PLAT-483, 485, 503, 504 passed
+gate evidence T-0488: PASS (6 scenarios), exit 0; gate memory T-0488: PASS, exit 0
+verify.sh: not run (coordinator instruction)

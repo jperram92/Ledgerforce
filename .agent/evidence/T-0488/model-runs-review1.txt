@@ -1,0 +1,17 @@
+# T-0488 review 1 V4: model (A)(B) with gap histories, 4 seeds x 250 runs in parallel (2026-12-24)
+SS-PLAT-482 (A)(B) seed 4242 runs 250 {"histories":250,"checked":988,"doubleClaims":27,"missedClaims":88,"betweenClaims":22,"visibleDiffs":30,"acknowledged":0,"hiddenOverlap":31,"overlapRecorded":15,"sameDayHistories":14}
+exit 0
+SS-PLAT-482 (A)(B) seed 45710 runs 250 {"histories":250,"checked":993,"doubleClaims":38,"missedClaims":104,"betweenClaims":28,"visibleDiffs":36,"acknowledged":0,"hiddenOverlap":37,"overlapRecorded":24,"sameDayHistories":13}
+exit 0
+SS-PLAT-482 (A)(B) seed 5501 runs 250 {"histories":250,"checked":946,"doubleClaims":24,"missedClaims":98,"betweenClaims":30,"visibleDiffs":31,"acknowledged":0,"hiddenOverlap":35,"overlapRecorded":18,"sameDayHistories":12}
+exit 0
+SS-PLAT-482 (A)(B) seed 9311 runs 250 {"histories":250,"checked":958,"doubleClaims":33,"missedClaims":110,"betweenClaims":32,"visibleDiffs":40,"acknowledged":1,"hiddenOverlap":35,"overlapRecorded":38,"sameDayHistories":5}
+exit 0
+      Tests  1 passed | 7 skipped (8)
+      Tests  1 passed | 7 skipped (8)
+      Tests  1 passed | 7 skipped (8)
+      Tests  1 passed | 7 skipped (8)
+
+# default run (seed 45710, 40 runs, all 8 tests)
+SS-PLAT-482 (A)(B) seed 45710 runs 40 {"histories":40,"checked":163,"doubleClaims":7,"missedClaims":19,"betweenClaims":5,"visibleDiffs":6,"acknowledged":0,"hiddenOverlap":7,"overlapRecorded":3,"sameDayHistories":1}
+SS-PLAT-482 (C) seed 45710 preparations checked: 29
