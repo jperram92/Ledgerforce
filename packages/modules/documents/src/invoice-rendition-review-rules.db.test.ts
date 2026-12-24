@@ -1,11 +1,14 @@
 /**
- * T-0487 (RQ-0258 F5, DL-1713, migration 0120): the database rules of a person's review of a legacy
+ * T-0487 (RQ-0258 F5, DL-1713, DL-1737, migration 0119): the database rules of a person's review of a legacy
  * invoice PDF (stored before 0118, printed account unknown). Real PostgreSQL as lf_app under RLS.
  *
  * SS-PLAT-511 (rules) — a legacy PDF is never superseded without a latest `reissue` review: no review
  *   and a `mismatch` review are refused, a `reissue` review allows exactly the next version; a
  *   review names the current legacy version only, needs all three confirmations for `reissue` and a
  *   reason, and can never be changed or removed; another tenant sees none.
+ * SS-PLAT-527 (rules; T-0487 security review M-2, I-3) — after a person records a `mismatch` for a
+ *   version, a `reissue` of that version by the same person is refused whatever today's details
+ *   are; another person with the permission may record it; the database sets `reviewed_at` itself.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -92,9 +95,14 @@ interface ReviewOver {
   buyer_matches?: boolean;
   lines_match?: boolean;
   reason?: string;
+  /** The reviewer; a new Approver when absent. */
+  by?: string;
+  /** A time the caller tries to set; the trigger replaces it. */
+  reviewed_at?: string;
 }
 async function review(x: PostedInvoiceFixture, renditionId: string, over: ReviewOver = {}) {
-  const user = await x.f.addUser('approver');
+  const user = over.by ?? (await x.f.addUser('approver'));
+  const at = over.reviewed_at ?? null;
   const v = {
     rendition_id: renditionId,
     outcome: 'reissue',
@@ -108,10 +116,12 @@ async function review(x: PostedInvoiceFixture, renditionId: string, over: Review
     const { rows } = await sql<{ id: string }>`
       INSERT INTO app.document_rendition_review
         (company_id, document_type, document_id, rendition_id, outcome, seller_matches,
-         buyer_matches, lines_match, reason, snapshot_sha256, reviewed_by, idempotency_key)
+         buyer_matches, lines_match, reason, snapshot_sha256, reviewed_by, idempotency_key,
+         reviewed_at)
       VALUES (${x.f.companyId}, ${CUSTOMER_INVOICE}, ${x.invoiceId}::uuid, ${v.rendition_id}::uuid,
               ${v.outcome}, ${v.seller_matches}, ${v.buyer_matches}, ${v.lines_match}, ${v.reason},
-              ${'a'.repeat(64)}, ${user}::uuid, ${randomUUID()})
+              ${'a'.repeat(64)}, ${user}::uuid, ${randomUUID()},
+              coalesce(${at}::timestamptz, clock_timestamp()))
       RETURNING id`.execute(trx);
     return rows[0]?.id ?? '';
   });
@@ -202,5 +212,41 @@ describe('SS-PLAT-511 a legacy PDF is issued again only after a person reviews i
       sql<{ n: number }>`SELECT count(*)::int AS n FROM app.document_rendition_review`.execute(trx),
     );
     expect(seen.rows[0]?.n).toBe(0);
+  }, 60_000);
+});
+
+describe('SS-PLAT-527 after a mismatch, only another person may record a reissue (rules) [T-0487]', () => {
+  it('SS-PLAT-527 the person who recorded a mismatch cannot record a reissue of that version; another person can, and the version is then issued', async () => {
+    const x = await fixture();
+    const legacy = await insertLegacy(x);
+    const first = await x.f.addUser('approver');
+    await review(x, legacy, {
+      by: first,
+      outcome: 'mismatch',
+      buyer_matches: false,
+      reason: 'The customer was renamed after the invoice was issued.',
+    });
+    // Any digest, any time later: the old PDF is the same, so is the finding (DL-1737).
+    await expect(review(x, legacy, { by: first })).rejects.toMatchObject({ code: '23514' });
+    await expect(reissue(x, legacy)).rejects.toMatchObject({ code: '23514' });
+    // The same person may record another mismatch (it blocks nothing more).
+    await expect(
+      review(x, legacy, { by: first, outcome: 'mismatch', lines_match: false }),
+    ).resolves.toMatch(/^[0-9a-f-]{36}$/);
+    const second = await x.f.addUser('owner');
+    await expect(review(x, legacy, { by: second })).resolves.toMatch(/^[0-9a-f-]{36}$/);
+    await expect(reissue(x, legacy)).resolves.toMatchObject({ id: expect.any(String) });
+  }, 60_000);
+
+  it('SS-PLAT-527 the database sets reviewed_at: a review dated in the future by its caller is stored with the current time', async () => {
+    const x = await fixture();
+    const legacy = await insertLegacy(x);
+    const id = await review(x, legacy, { reviewed_at: '2999-01-01T00:00:00Z' });
+    const { rows } = await base.f.admin.query<{ late: boolean }>(
+      `SELECT reviewed_at > clock_timestamp() + interval '1 minute' AS late
+         FROM app.document_rendition_review WHERE id = $1`,
+      [id],
+    );
+    expect(rows[0]?.late).toBe(false);
   }, 60_000);
 });

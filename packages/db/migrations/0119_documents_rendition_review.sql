@@ -1,8 +1,9 @@
--- 0119 — T-0487 (RQ-0258, DL-1711..DL-1713, ADR-0136 amendment 7, ADR-0143 amendment 4).
+-- 0119 — T-0487 (RQ-0258, DL-1711..DL-1713, DL-1736..DL-1738, ADR-0136 amendment 7,
+-- ADR-0143 amendment 4).
 -- Owner: packages/modules/documents.
--- Numbering: the round reserved 0120 for T-0487 and the documents refer to "migration 0120"; the
--- runner refuses a gap, and no 0119 exists yet, so the file is 0119 on this branch. The coordinator
--- renumbers migrations at merge.
+-- Numbering: the round reserved 0120 for T-0487; the runner refuses a gap and no 0119 exists yet,
+-- so this file is 0119 (the decision log's DL-1713 says 0120; corrected by DL-1738). The
+-- coordinator renumbers migrations at merge. Unmerged, so the security review's fixes are made here.
 --
 -- A PDF stored before 0118 whose printed account the records cannot prove ("unknown", no snapshot)
 -- is never reissued automatically (DL-1694). A person compares it with today's seller, buyer and
@@ -14,6 +15,10 @@
 --    characters), the SHA-256 of today's bank-detail-free snapshot the person saw, the reviewer,
 --    the time, the Sync issues it closed and the request's Idempotency-Key (replay per reviewer).
 --    The latest review of a version decides. Never updated or deleted (sod_never_changed).
+--    The database sets reviewed_at (clock_timestamp()), whatever the caller sends (review I-3).
+--    After a person records `mismatch` for a version, a `reissue` of that version by the same person
+--    is refused, whatever today's details are: the stored PDF does not change, so neither does the
+--    finding; another person with the permission may record it (review M-2, DL-1737).
 -- 2. A BEFORE INSERT trigger on app.document_rendition_reissue: a version that supersedes a legacy
 --    version, or any `remittance_unknown` version, is accepted only when the latest review of the
 --    version it supersedes is `reissue`. No code path, the PDF job included, can issue a legacy
@@ -58,6 +63,7 @@ CREATE FUNCTION app.document_rendition_review_guard() RETURNS trigger
   SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
+  NEW.reviewed_at := clock_timestamp(); -- never the caller's (security review I-3)
   IF NOT EXISTS (
        SELECT 1 FROM app.document_rendition r
         WHERE r.tenant_id = NEW.tenant_id AND r.company_id = NEW.company_id
@@ -76,11 +82,19 @@ BEGIN
     RAISE EXCEPTION 'a review names the current version of a PDF stored without its printed account'
       USING ERRCODE = 'check_violation';
   END IF;
+  IF NEW.outcome = 'reissue' AND EXISTS (
+       SELECT 1 FROM app.document_rendition_review v
+        WHERE v.tenant_id = NEW.tenant_id AND v.company_id = NEW.company_id
+          AND v.rendition_id = NEW.rendition_id AND v.outcome = 'mismatch'
+          AND v.reviewed_by = NEW.reviewed_by) THEN
+    RAISE EXCEPTION 'this person recorded that the PDF does not match; another person must decide to issue it again (T-0487, DL-1737)'
+      USING ERRCODE = 'check_violation';
+  END IF;
   RETURN NEW;
 END
 $$;
 COMMENT ON FUNCTION app.document_rendition_review_guard() IS
-  'T-0487: only the current, legacy (printed account unknown) version of a document is reviewed.';
+  'T-0487: only the current, legacy (printed account unknown) version of a document is reviewed; reviewed_at is the database''s; after a mismatch only another person records a reissue.';
 CREATE TRIGGER document_rendition_review_guard
   BEFORE INSERT ON app.document_rendition_review
   FOR EACH ROW EXECUTE FUNCTION app.document_rendition_review_guard();

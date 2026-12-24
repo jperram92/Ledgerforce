@@ -32,14 +32,26 @@
  *   customer's current Billing contacts — where to send, not what the invoice says), the payment
  *   link and its amount due (the amount still owed today) and the remittance account (the one in
  *   force, which the check found is the one the PDF prints) (T-0470 re-review M-3, DL-1700).
+ *   Amount due (T-0487 security review M-1, DL-1736; T-0489 AC-3): the balance owing when the email
+ *   is sent, from the invoice's AR open item, held with the ledger's open-item lock until the email
+ *   transaction ends. When it differs from the total, text and HTML (a note below the invoice, never
+ *   inside it) also say "Invoice total X; payments and credits received Y". The PDF is unchanged.
+ *   An invoice whose PDF was issued again after a person's review (T-0487) is not emailed when
+ *   nothing is owed any more (paid or credited since); that is decided here, at send time.
+ *   One email per invoice: deliveries of one invoice's email are serialised with a per-invoice
+ *   advisory lock (`lf.invoice_email:<id>`) taken before the dedupe check, so parallel deliveries
+ *   (a second worker) send one email (security review L-1).
  * - sendRemittanceAdvice: one advice to the supplier's Remittance contact listing the bills paid
  *   (called by the payment-batch confirmation, T-0057).
  * Amounts are formatted from decimal strings (no floating point).
  */
 import type { Database } from '@ledgerforce/db';
 import {
+  amountIsOwed,
   checkInvoiceRendition,
   checkRenderSize,
+  invoiceAmountOwed,
+  type InvoiceAmounts,
   formatDate,
   formatMoney,
   INVOICE_PDF_REQUESTED,
@@ -64,7 +76,8 @@ import {
   type RenderLimits,
 } from '@ledgerforce/documents';
 import type { OutboxEvent, OutboxHandler } from '@ledgerforce/outbox';
-import type { Transaction } from 'kysely';
+import { Money } from '@ledgerforce/shared/money';
+import { sql, type Transaction } from 'kysely';
 import { resolveRecipients, type EmailPurpose } from './recipients.ts';
 import type { EmailMessage, EmailSender } from './sender.ts';
 
@@ -202,17 +215,54 @@ interface InvoiceEmailBody {
   readonly html: string;
 }
 
+/**
+ * What the email says is due (DL-1736): the balance owing, with the total and what was received
+ * when they differ; "paid in full" when nothing is owed. Amounts are NUMERIC text (no floats).
+ */
+function amountLines(
+  amounts: InvoiceAmounts,
+  currency: string,
+  due: string,
+): { text: string; note: string | null } {
+  if (!amountIsOwed(amounts.owed)) {
+    return { text: 'This invoice has been paid in full; nothing is due.', note: null };
+  }
+  const line = `Amount due: ${formatMoney(amounts.owed)}, due ${formatDate(due)}.`;
+  if (amounts.owed === amounts.total) return { text: line, note: null };
+  const received = Money.fromNumeric(amounts.total, currency)
+    .sub(Money.fromNumeric(amounts.owed, currency))
+    .toNumericString();
+  const note =
+    `Invoice total ${formatMoney(amounts.total)}; payments and credits received ` +
+    `${formatMoney(received)}.`;
+  return { text: `${line}\n${note}`, note: `${line} ${note}` };
+}
+
+/** Puts a note under the invoice in the HTML body (the tax invoice itself is not changed). */
+const withNote = (html: string, note: string | null): string =>
+  note === null
+    ? html
+    : html.replace(
+        /<\/body><\/html>\s*$/,
+        `<p class="due-note">${escapeHtml(note)}</p>\n</body></html>`,
+      );
+
 /** The full body: the tax invoice as HTML, with subject and text naming the seller. */
-function fullBody(doc: InvoiceDocument, link: InvoicePaymentLinkView | null): InvoiceEmailBody {
+function fullBody(
+  doc: InvoiceDocument,
+  link: InvoicePaymentLinkView | null,
+  amounts: InvoiceAmounts,
+): InvoiceEmailBody {
   const withLink = link ? { ...doc, paymentLink: link } : doc;
+  const due = amountLines(amounts, doc.currency, doc.dueDate);
   return {
     invoiceNo: doc.invoiceNo,
     subject: `Tax invoice ${doc.invoiceNo} from ${doc.supplier.legalName}`,
     text:
       `Please find attached tax invoice ${doc.invoiceNo} from ${doc.supplier.legalName}.\n` +
-      `Amount due: ${formatMoney(link ? link.amountDue : doc.gross)}, due ${formatDate(doc.dueDate)}.\n` +
+      `${due.text}\n` +
       (link ? `Pay online: ${link.url}\n` : ''),
-    html: renderInvoiceHtml(withLink),
+    html: withNote(renderInvoiceHtml(withLink), due.note),
   };
 }
 
@@ -230,29 +280,45 @@ export const PLAIN_INVOICE_EMAIL_SENDER_CHECK =
  * due and the due date of the posted invoice (which cannot change) and the payment link.
  */
 function plainBody(
-  facts: { invoiceNo: string; gross: string; dueDate: string },
+  facts: { invoiceNo: string; gross: string; dueDate: string; currency: string },
   link: InvoicePaymentLinkView | null,
+  amounts: InvoiceAmounts,
 ): InvoiceEmailBody {
   const e = escapeHtml;
-  const amount = formatMoney(link ? link.amountDue : facts.gross);
-  const due = formatDate(facts.dueDate);
+  const due = amountLines(amounts, facts.currency, facts.dueDate);
   return {
     invoiceNo: facts.invoiceNo,
     subject: `Invoice ${facts.invoiceNo}`,
     text:
       `Please find attached invoice ${facts.invoiceNo}.\n` +
       `${PLAIN_INVOICE_EMAIL_SENDER_CHECK}\n` +
-      `Amount due: ${amount}, due ${due}.\n` +
+      `${due.text}\n` +
       (link ? `Pay online: ${link.url}\n` : ''),
     html:
       '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
       `<title>Invoice ${e(facts.invoiceNo)}</title></head><body>` +
       `<p>Please find attached invoice ${e(facts.invoiceNo)}.</p>` +
       `<p>${e(PLAIN_INVOICE_EMAIL_SENDER_CHECK)}</p>` +
-      `<p>Amount due: ${e(amount)}, due ${e(due)}.</p>` +
+      `<p>${e(due.note ?? due.text)}</p>` +
       (link ? `<p><a href="${e(link.url)}">Pay online</a></p>` : '') +
       '</body></html>',
   };
+}
+
+/** Whether a person decided to issue the invoice's PDF again (T-0487 review, outcome reissue). */
+async function reviewedForReissue(
+  trx: Trx,
+  companyId: string,
+  invoiceId: string,
+): Promise<boolean> {
+  const r = await trx
+    .selectFrom('app.document_rendition_review')
+    .select('id')
+    .where('company_id', '=', companyId)
+    .where('document_id', '=', invoiceId)
+    .where('outcome', '=', 'reissue')
+    .executeTakeFirst();
+  return r !== undefined;
 }
 
 /** The payment link when the printed methods allow Stripe (T-0165), else null. */
@@ -291,6 +357,11 @@ function invoiceEmail(
       }
       const invoiceId = event.aggregateId;
       const key = `invoice:${invoiceId}`;
+      // One delivery of this invoice's email at a time (security review L-1): a parallel one waits
+      // here, then finds the email sent.
+      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`lf.invoice_email:${invoiceId}`}, 0))`.execute(
+        trx,
+      );
       if (await alreadySent(trx, companyId, key)) return;
       // Recipients are always the customer's current Billing contacts (where to send, not content).
       const recipients = await resolveRecipients(trx, companyId, partyId, 'invoice');
@@ -307,7 +378,8 @@ function invoiceEmail(
           kms: deps.kms ?? null,
         });
         const link = await linkFor(trx, deps, companyId, invoiceId, loaded.acceptedPaymentMethods);
-        body = fullBody(loaded, link);
+        const amounts = await invoiceAmountOwed(trx, companyId, invoiceId, { lock: true });
+        body = fullBody(loaded, link, amounts);
         const pdf = await source.pdfOf(trx, {
           companyId,
           invoiceId,
@@ -328,6 +400,12 @@ function invoiceEmail(
         });
         if (!stored) return;
         attachment = stored;
+        // Held open by the open-item lock until this transaction (and so the send) ends.
+        const amounts = await invoiceAmountOwed(trx, companyId, invoiceId, { lock: true });
+        // Issued again after a person's review and nothing owed any more: no email (DL-1736).
+        if (!amountIsOwed(amounts.owed) && (await reviewedForReissue(trx, companyId, invoiceId))) {
+          return;
+        }
         if (stored.snapshot !== null && stored.snapshot !== undefined) {
           // The body is the attached PDF's document: its snapshot plus the account in force
           // (the check above found the PDF's account still in force) (T-0470 re-review M-3).
@@ -345,11 +423,11 @@ function invoiceEmail(
             invoiceId,
             printed.acceptedPaymentMethods,
           );
-          body = fullBody(doc, link);
+          body = fullBody(doc, link, amounts);
         } else {
           const facts = await loadInvoiceDocument(trx, companyId, invoiceId, { kms: null });
           const link = await linkFor(trx, deps, companyId, invoiceId, facts.acceptedPaymentMethods);
-          body = plainBody(facts, link);
+          body = plainBody(facts, link, amounts);
         }
       }
       await sendOnce(trx, deps.sender, {

@@ -1,0 +1,44 @@
+T-0487 security review 1 — mutation run 2 (2026-12-24, claude). Script: an adaptation of the review's mut487.py with today's strings plus 11 db and 5 web mutations for the fixes of this round.
+DB: npx vitest run --project db --project api-db packages/modules/documents/src/invoice-rendition-review apps/worker/src/invoice-pdf-review apps/api/src/ar/invoice-pdf-versions packages/modules/ar/src/reminders
+Web: npx playwright test tests/e2e/web/invoice-pdf-versions
+
+POST ignores digest -> CAUGHT ['Tests  4 failed | 37 passed (41)', 'Tests 4 ⎯⎯⎯⎯⎯⎯⎯']
+render ignores digest -> CAUGHT ['Tests  1 failed | 40 passed (41)', 'Tests 1 ⎯⎯⎯⎯⎯⎯⎯']
+always invoice_email -> CAUGHT ['Tests  5 failed | 36 passed (41)', 'Tests 5 ⎯⎯⎯⎯⎯⎯⎯']
+closes other invoices issues -> CAUGHT ['Tests  1 failed | 40 passed (41)', 'Tests 1 ⎯⎯⎯⎯⎯⎯⎯']
+closes issues with other errors -> CAUGHT ['Tests  1 failed | 40 passed (41)', 'Tests 1 ⎯⎯⎯⎯⎯⎯⎯']
+closes issues of any handler -> CAUGHT ['Tests  1 failed | 40 passed (41)', 'Tests 1 ⎯⎯⎯⎯⎯⎯⎯']
+review trigger off -> CAUGHT ['Tests  3 failed | 38 passed (41)', 'Tests 3 ⎯⎯⎯⎯⎯⎯⎯']
+version route serves current -> CAUGHT ['Tests  1 failed | 40 passed (41)', 'Tests 1 ⎯⎯⎯⎯⎯⎯⎯']
+version route no fetch guard -> CAUGHT ['Tests  1 failed | 40 passed (41)', 'Tests 1 ⎯⎯⎯⎯⎯⎯⎯']
+reminders not held -> CAUGHT ['Tests  2 failed | 39 passed (41)', 'Tests 2 ⎯⎯⎯⎯⎯⎯⎯']
+held ignores delivery -> CAUGHT ['Tests  1 failed | 40 passed (41)', 'Tests 1 ⎯⎯⎯⎯⎯⎯⎯']
+no lock -> CAUGHT ['Tests  1 failed | 40 passed (41)', 'Tests 1 ⎯⎯⎯⎯⎯⎯⎯']
+no audit -> CAUGHT ['Tests  1 failed | 40 passed (41)', 'Tests 1 ⎯⎯⎯⎯⎯⎯⎯']
+company scope -> CAUGHT ['Tests  1 failed | 40 passed (41)', 'Tests 1 ⎯⎯⎯⎯⎯⎯⎯']
+M-2 service: same person may reissue -> CAUGHT ['Tests  2 failed | 39 passed (41)', 'Tests 2 ⎯⎯⎯⎯⎯⎯⎯']
+M-2 trigger: same person may reissue -> CAUGHT ['Tests  1 failed | 40 passed (41)', 'Tests 1 ⎯⎯⎯⎯⎯⎯⎯']
+I-3 trigger: caller sets reviewed_at -> CAUGHT ['Tests  1 failed | 40 passed (41)', 'Tests 1 ⎯⎯⎯⎯⎯⎯⎯']
+L-1 no pending check -> CAUGHT ['Tests  3 failed | 38 passed (41)', 'Tests 3 ⎯⎯⎯⎯⎯⎯⎯']
+L-1 email: no per-invoice lock -> SURVIVES ['5 passed (5)', 'Tests  41 passed (41)']
+M-1 email: no recheck of owed -> CAUGHT ['Tests  1 failed | 40 passed (41)', 'Tests 1 ⎯⎯⎯⎯⎯⎯⎯']
+M-1 email: amount due is the total -> CAUGHT ['Tests  1 failed | 40 passed (41)', 'Tests 1 ⎯⎯⎯⎯⎯⎯⎯']
+M-1 view: addresses not masked -> CAUGHT ['Tests  1 failed | 40 passed (41)', 'Tests 1 ⎯⎯⎯⎯⎯⎯⎯']
+M-1 owed ignores payments -> CAUGHT ['Tests  21 failed | 20 passed (41)', 'Tests 21 ⎯⎯⎯⎯⎯⎯⎯']
+I-4 hold: legacy failures ignored -> CAUGHT ['Tests  1 failed | 40 passed (41)', 'Tests 1 ⎯⎯⎯⎯⎯⎯⎯']
+L-2 mismatch closes issues -> CAUGHT ['Tests  2 failed | 39 passed (41)', 'Tests 2 ⎯⎯⎯⎯⎯⎯⎯']
+web: reissue without ticks -> CAUGHT ['2 failed', '16 passed (1.0m)']
+web: download link for everybody -> CAUGHT ['2 failed', '16 passed (1.6m)']
+web: review form for everybody -> CAUGHT ['2 failed', '16 passed (1.2m)']
+web: no bank account shown -> CAUGHT ['2 failed', '16 passed (1.1m)']
+web: reissue allowed after own mismatch -> CAUGHT ['2 failed', '16 passed (1.2m)']
+web: review loads without asking -> CAUGHT ['2 failed', '16 passed (1.1m)']
+web: no email outcome -> CAUGHT ['4 failed', '14 passed (1.5m)']
+web: form while pending -> CAUGHT ['2 failed', '16 passed (1.1m)']
+web: no unit price (first run) -> SURVIVES ['18 passed']  -- the test checked 400.00, which the net also shows; the fixture now has 2 x 200.00 and the test checks 200.00:
+web: no unit price -> CAUGHT ['2 failed', '16 passed (58.1s)']
+
+Equivalent mutant: 'L-1 email: no per-invoice lock' survives because the stored invoice email also takes the ledger's open-item advisory lock (lf.open_item:<id>) before sending, which serialises the two deliveries; sendOnce's own dedupe check then finds the first delivery's row. With both locks removed the parallel-delivery test fails:
+both locks off -> CAUGHT ['Tests 1 ⎯⎯⎯⎯⎯⎯⎯']
+
+The seven mutations that survived security review 1 (closes other invoices' issues, closes issues with other errors, closes issues of any handler, no lock, company scope, web: reissue without ticks, web: review form for everybody) are all CAUGHT.

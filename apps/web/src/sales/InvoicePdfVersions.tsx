@@ -11,6 +11,12 @@
  *   either issues it again with today's details or records that they do not match. A mismatch
  *   prints nothing under the old number: the page offers a credit note and a new invoice instead.
  * Nothing is decided in the browser: the API checks the comparison is still current (digest).
+ *
+ * Security review 1 (DL-1736..DL-1738): the details load only when the person asks (the view needs
+ * a fresh sign-in, asked here, never by leaving the page on its own); before deciding, the page says
+ * whether the held email goes out, to whom (masked) and what is still owed (nothing owed: no
+ * email); after the person's own mismatch, "They match" stays disabled (another person decides);
+ * while a decision is carried out, no form is offered.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -47,7 +53,7 @@ export function printedText(p: PdfVersion['printed']): string {
 export function stateText(s: PdfVersion['state']): string {
   switch (s) {
     case 'current':
-      return 'In use — sent to the customer';
+      return 'In use — the PDF given out now';
     case 'replaced':
       return 'Replaced — do not send to the customer';
     case 'needs_review':
@@ -55,6 +61,29 @@ export function stateText(s: PdfVersion['state']): string {
     case 'outdated':
       return 'Being issued again — not sent';
   }
+}
+
+/** What a reissue decision does about the email, in plain words. */
+function EmailOutcome({ review }: { review: PdfReview }) {
+  const e = review.email;
+  return (
+    <div role="group" aria-label="What happens to the email" className="admin-note">
+      {e.reason === 'held' ? (
+        <p>
+          If you issue it again, LedgerForce sends the held invoice email once to {e.to.join(', ')}
+          {e.cc.length > 0 ? `, with a copy to ${e.cc.join(', ')}` : ''}. The email states the
+          amount still owed.
+        </p>
+      ) : e.reason === 'nothing_owed' ? (
+        <p>
+          Nothing is owed on this invoice (it is paid or credited), so no email is sent. The PDF is
+          issued again for the records only.
+        </p>
+      ) : (
+        <p>No email is sent: this invoice’s email is not waiting for this check.</p>
+      )}
+    </div>
+  );
 }
 
 const reviewRefusalText = (e: unknown): string | null => {
@@ -166,7 +195,7 @@ function ReviewForm({
   });
   useMutationFailureRouting(decide.error);
   const d = review.document;
-  const all = seller && buyer && lines;
+  const all = seller && buyer && lines && review.reissue_allowed;
   const reasonOk = reason.trim().length >= 10;
   const refused = reviewRefusalText(decide.error);
 
@@ -177,7 +206,9 @@ function ReviewForm({
         in use now
         {decide.data.requested === 'invoice_email'
           ? ', and will then send the held invoice email to the customer once.'
-          : '. No email is sent: this invoice’s email was not waiting for it.'}
+          : review.email.reason === 'nothing_owed'
+            ? '. No email is sent: nothing is owed on this invoice.'
+            : '. No email is sent: this invoice’s email was not waiting for it.'}
       </p>
     ) : (
       <div role="status">
@@ -229,6 +260,10 @@ function ReviewForm({
         <dd>
           <Money value={d.gross} /> {d.currency} (GST <Money value={d.tax} />)
         </dd>
+        <dt>Still owed</dt>
+        <dd>
+          <Money value={review.amounts.owed} /> {d.currency}
+        </dd>
         <dt>Bank account the new PDF shows</dt>
         <dd>
           {review.remittance
@@ -244,7 +279,17 @@ function ReviewForm({
               Quantity
             </th>
             <th scope="col" className="num">
-              Amount
+              Unit price
+            </th>
+            <th scope="col">Tax code</th>
+            <th scope="col" className="num">
+              Net
+            </th>
+            <th scope="col" className="num">
+              GST
+            </th>
+            <th scope="col" className="num">
+              Total
             </th>
           </tr>
         </thead>
@@ -255,13 +300,53 @@ function ReviewForm({
               <td data-label="Quantity" className="num">
                 {l.quantity}
               </td>
-              <td data-label="Amount" className="num">
+              <td data-label="Unit price" className="num">
+                <Money value={l.unit_price} />
+              </td>
+              <td data-label="Tax code">{l.tax_code}</td>
+              <td data-label="Net" className="num">
+                <Money value={l.net} />
+              </td>
+              <td data-label="GST" className="num">
+                <Money value={l.tax} />
+              </td>
+              <td data-label="Total" className="num">
                 <Money value={l.gross} />
               </td>
             </tr>
           ))}
         </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row" colSpan={4}>
+              Totals
+            </th>
+            <td data-label="Net" className="num">
+              <Money value={d.net} />
+            </td>
+            <td data-label="GST" className="num">
+              <Money value={d.tax} />
+            </td>
+            <td data-label="Total" className="num">
+              <Money value={d.gross} />
+            </td>
+          </tr>
+        </tfoot>
       </table>
+      <EmailOutcome review={review} />
+      {review.mismatch_by_you ? (
+        <p className="admin-note" role="note">
+          You recorded that this PDF does not match today’s details, so another person who can check
+          PDFs must decide to issue it again. To correct the invoice, credit it in full and raise a
+          new invoice.
+          {canCredit ? ' ' : ' Someone who issues credit notes can do this.'}
+          {canCredit ? (
+            <Link to="/sales/credit-notes" search={{ invoice: invoiceId }}>
+              Issue a credit note
+            </Link>
+          ) : null}
+        </p>
+      ) : null}
       {review.latest_review ? (
         <p className="admin-note">
           Last checked {timeLabel(review.latest_review.reviewed_at)}:{' '}
@@ -350,6 +435,7 @@ export function InvoicePdfVersions({
   canCredit: boolean;
 }) {
   const { sales } = useServices();
+  const queryClient = useQueryClient();
   const versions = useQuery({
     queryKey: ['ar', 'invoice', invoiceId, 'pdf', 'versions', companyId],
     queryFn: async () => {
@@ -363,13 +449,15 @@ export function InvoicePdfVersions({
     enabled: !!companyId,
   });
   const needsReview = versions.data?.[0]?.state === 'needs_review';
+  // Loaded only when the person asks: the view needs a fresh sign-in (step-up).
+  const [started, setStarted] = useState(false);
   const review = useQuery({
     queryKey: ['ar', 'invoice', invoiceId, 'pdf', 'review', companyId],
     queryFn: () => sales.pdfReview(companyId, invoiceId),
-    enabled: needsReview && canReview,
+    enabled: needsReview && canReview && started,
     retry: false,
   });
-  useFailureRouting(versions.error ?? review.error);
+  useFailureRouting(versions.error ?? (isStepUp(review.error) ? null : review.error));
   const headingId = useId();
   const reviewHeadingId = useId();
   const hrefOf = (v: number) =>
@@ -415,14 +503,43 @@ export function InvoicePdfVersions({
               not sent. An Owner, Finance Admin or Approver must compare it with today’s details and
               issue it again.
             </p>
+          ) : !started ? (
+            <>
+              <p className="admin-note">
+                This PDF was stored before LedgerForce recorded which bank details it shows, so it
+                is not sent until someone compares it with today’s details. This needs a fresh
+                sign-in.
+              </p>
+              <div className="gl-actions">
+                <button type="button" className="primary" onClick={() => setStarted(true)}>
+                  Compare with today’s details
+                </button>
+              </div>
+            </>
           ) : review.isPending ? (
             <Loading what="the details to compare" />
+          ) : isStepUp(review.error) ? (
+            <StepUpPrompt
+              error={review.error}
+              why="The details to compare include who the invoice email goes to, so they are shown after a fresh sign-in."
+              onCancel={() => {
+                setStarted(false);
+                queryClient.removeQueries({
+                  queryKey: ['ar', 'invoice', invoiceId, 'pdf', 'review', companyId],
+                });
+              }}
+            />
           ) : review.isError ? (
             <Failure
               heading="We could not load the details to compare"
               error={review.error}
               onRetry={() => void review.refetch()}
             />
+          ) : review.data.pending ? (
+            <p className="admin-state" role="status">
+              A decision to issue this invoice again is being carried out: it is being issued again
+              with today’s details. The new PDF appears here when it is ready.
+            </p>
           ) : (
             <ReviewForm
               key={review.data.digest}

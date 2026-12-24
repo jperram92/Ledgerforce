@@ -208,6 +208,303 @@
       "provider": "claude",
       "timestamp": "2026-12-23T20:56:30.511Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-509",
+      "file": ".agent/evidence/T-0487/20261224-030211-SS-PLAT-509-invoice-pdf-versions-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-509: the invoice page lists PDF versions; an Approver downloads version 1 marked as replaced @ 1440 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:11.756Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-509",
+      "file": ".agent/evidence/T-0487/20261224-030212-SS-PLAT-509-invoice-pdf-versions-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-509: the invoice page lists PDF versions; an Approver downloads version 1 marked as replaced @ 390 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:12.468Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-509",
+      "file": ".agent/evidence/T-0487/20261224-030215-SS-PLAT-509-invoice-pdf-versions-clerk-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-509: an AR clerk sees the versions but no download of an earlier one @ 1440 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:15.279Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-509",
+      "file": ".agent/evidence/T-0487/20261224-030215-SS-PLAT-509-invoice-pdf-versions-clerk-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-509: an AR clerk sees the versions but no download of an earlier one @ 390 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:15.700Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-511",
+      "file": ".agent/evidence/T-0487/20261224-030219-SS-PLAT-511-invoice-pdf-review-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 390 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:19.498Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-511",
+      "file": ".agent/evidence/T-0487/20261224-030220-SS-PLAT-511-invoice-pdf-review-step-up-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 390 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:20.419Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-511",
+      "file": ".agent/evidence/T-0487/20261224-030221-SS-PLAT-511-invoice-pdf-review-recorded-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 390 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:21.233Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-511",
+      "file": ".agent/evidence/T-0487/20261224-030219-SS-PLAT-511-invoice-pdf-review-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 1440 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:19.503Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-511",
+      "file": ".agent/evidence/T-0487/20261224-030221-SS-PLAT-511-invoice-pdf-review-step-up-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 1440 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:21.108Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-511",
+      "file": ".agent/evidence/T-0487/20261224-030222-SS-PLAT-511-invoice-pdf-review-recorded-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 1440 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:22.704Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-511",
+      "file": ".agent/evidence/T-0487/20261224-030224-SS-PLAT-511-invoice-pdf-review-mismatch-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-511: \"They do not match\" prints nothing and offers a credit note @ 390 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:24.552Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-511",
+      "file": ".agent/evidence/T-0487/20261224-030226-SS-PLAT-511-invoice-pdf-review-mismatch-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-511: \"They do not match\" prints nothing and offers a credit note @ 1440 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:26.416Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-526",
+      "file": ".agent/evidence/T-0487/20261224-030228-SS-PLAT-526-invoice-pdf-review-email-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-526: the details load on request, a fresh sign-in is asked on the page, and the email, recipients, amounts and line details are shown @ 390 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:28.196Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-526",
+      "file": ".agent/evidence/T-0487/20261224-030230-SS-PLAT-526-invoice-pdf-review-email-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-526: the details load on request, a fresh sign-in is asked on the page, and the email, recipients, amounts and line details are shown @ 1440 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:30.086Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-526",
+      "file": ".agent/evidence/T-0487/20261224-030231-SS-PLAT-526-invoice-pdf-review-paid-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-526: nothing owed — the page says no email goes out @ 390 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:31.409Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-526",
+      "file": ".agent/evidence/T-0487/20261224-030233-SS-PLAT-526-invoice-pdf-review-paid-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-526: nothing owed — the page says no email goes out @ 1440 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:33.575Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-527",
+      "file": ".agent/evidence/T-0487/20261224-030234-SS-PLAT-527-invoice-pdf-review-mismatch-by-you-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-527: after your own mismatch \"They match\" stays disabled, with why and the credit note @ 390 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:34.448Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-528",
+      "file": ".agent/evidence/T-0487/20261224-030236-SS-PLAT-528-invoice-pdf-review-pending-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-528: while a decision is carried out no form is offered @ 390 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:36.786Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-527",
+      "file": ".agent/evidence/T-0487/20261224-030236-SS-PLAT-527-invoice-pdf-review-mismatch-by-you-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-527: after your own mismatch \"They match\" stays disabled, with why and the credit note @ 1440 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:36.903Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-529",
+      "file": ".agent/evidence/T-0487/20261224-030238-SS-PLAT-529-invoice-pdf-review-clerk-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-529: an AR clerk gets no form and the details are not requested @ 390 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:38.812Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-528",
+      "file": ".agent/evidence/T-0487/20261224-030239-SS-PLAT-528-invoice-pdf-review-pending-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-528: while a decision is carried out no form is offered @ 1440 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:39.008Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-529",
+      "file": ".agent/evidence/T-0487/20261224-030240-SS-PLAT-529-invoice-pdf-review-clerk-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › SS-PLAT-529: an AR clerk gets no form and the details are not requested @ 1440 [T-0487]",
+      "commit": "07fee514dceb-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T03:02:40.396Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-511",
+      "file": ".agent/evidence/T-0487/20261224-030312-tests-db.json",
+      "test": "8 test(s): apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-511 a person resolves a legacy PDF that needs review [T-0487] › SS-PLAT-511 the view shows today’s document and the masked account; a reissue review lets the PDF job store version 2 with a snapshot | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-511 a person resolves a legacy PDF that needs review [T-0487] › SS-PLAT-511 refusals: details changed before the decision, missing confirmations, a short reason, no review needed, no PDF, a reused key | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-511 a person resolves a legacy PDF that needs review [T-0487] › SS-PLAT-511 details changed after the decision: the PDF job stores nothing (REVIEW_OUTDATED); a new review then works | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-511 a person resolves a legacy PDF that needs review [T-0487] › SS-PLAT-511 SS-PLAT-529 a mismatch prints and sends nothing, keeps the PDF blocked and keeps the Sync issues open with a note saying what to do | packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts › SS-PLAT-511 a legacy PDF is issued again only after a person reviews it [T-0487] › SS-PLAT-511 no review, then a mismatch review, refuse the reissue; a reissue review allows the next version | packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts › SS-PLAT-511 a legacy PDF is issued again only after a person reviews it [T-0487] › SS-PLAT-511 a later mismatch review blocks a reissue that an earlier reissue review allowed | packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts › SS-PLAT-511 a legacy PDF is issued again only after a person reviews it [T-0487] › SS-PLAT-511 a review names the current legacy version, needs all confirmations for reissue and a reason | packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts › SS-PLAT-511 a legacy PDF is issued again only after a person reviews it [T-0487] › SS-PLAT-511 a review is never changed or removed, and another tenant sees none",
+      "commit": "07fee514dceb-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:03:12.810Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-529",
+      "file": ".agent/evidence/T-0487/20261224-030312-tests-db.json",
+      "test": "4 test(s): apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-511 a person resolves a legacy PDF that needs review [T-0487] › SS-PLAT-511 SS-PLAT-529 a mismatch prints and sends nothing, keeps the PDF blocked and keeps the Sync issues open with a note saying what to do | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-529 which Sync issues a review touches, and held emails from before error codes [T-0487] › SS-PLAT-529 a reissue review resolves only this invoice’s REISSUE_NEEDS_REVIEW issues of the PDF job and the invoice email in this company | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-529 which Sync issues a review touches, and held emails from before error codes [T-0487] › SS-PLAT-529 an email held before failures carried an error code counts as held, and the review resolves its issue | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-529 which Sync issues a review touches, and held emails from before error codes [T-0487] › SS-PLAT-529 after a mismatch the email stays held, so the invoice is not reminded, and another person’s reissue resolves the issues",
+      "commit": "07fee514dceb-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:03:12.810Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-512",
+      "file": ".agent/evidence/T-0487/20261224-030312-tests-db.json",
+      "test": "2 test(s): apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-512 the held invoice email is sent once after the review [T-0487] › SS-PLAT-512 held email: one email with the new PDF and a body from its snapshot; retries send nothing more | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-512 the held invoice email is sent once after the review [T-0487] › SS-PLAT-512 an invoice whose email was not held gets no email from the review",
+      "commit": "07fee514dceb-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:03:12.810Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-526",
+      "file": ".agent/evidence/T-0487/20261224-030312-tests-db.json",
+      "test": "3 test(s): apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-526 before the decision the person sees whether an email goes out, to whom and what is owed [T-0487] › SS-PLAT-526 the view names the masked recipient and the amount owed; paid in full, the PDF is issued again and no email is sent | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-526 before the decision the person sees whether an email goes out, to whom and what is owed [T-0487] › SS-PLAT-526 a payment after the review is caught at send time: no email, also when the old held event is retried | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-526 before the decision the person sees whether an email goes out, to whom and what is owed [T-0487] › SS-PLAT-526 part paid: the email states the balance owing, the total and what was received, never the total as due",
+      "commit": "07fee514dceb-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:03:12.810Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-527",
+      "file": ".agent/evidence/T-0487/20261224-030312-tests-db.json",
+      "test": "3 test(s): apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-527 after a mismatch, only another person may record a reissue [T-0487] › SS-PLAT-527 the person who recorded the mismatch is refused and told why, also after a change and change back; another person may issue it | packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts › SS-PLAT-527 after a mismatch, only another person may record a reissue (rules) [T-0487] › SS-PLAT-527 the person who recorded a mismatch cannot record a reissue of that version; another person can, and the version is then issued | packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts › SS-PLAT-527 after a mismatch, only another person may record a reissue (rules) [T-0487] › SS-PLAT-527 the database sets reviewed_at: a review dated in the future by its caller is stored with the current time",
+      "commit": "07fee514dceb-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:03:12.810Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-528",
+      "file": ".agent/evidence/T-0487/20261224-030312-tests-db.json",
+      "test": "3 test(s): apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-528 one review at a time, one email per invoice [T-0487] › SS-PLAT-528 a second review is refused while a reissue is pending | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-528 one review at a time, one email per invoice [T-0487] › SS-PLAT-528 two reviews at the same time: the second waits on the per-invoice lock and is then refused; one review, one request | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-528 one review at a time, one email per invoice [T-0487] › SS-PLAT-528 two deliveries of the held email at the same time send one email",
+      "commit": "07fee514dceb-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:03:12.810Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-509",
+      "file": ".agent/evidence/T-0487/20261224-030328-tests-api-db.json",
+      "test": "5 test(s): apps/api/src/ar/invoice-pdf-versions.db.test.ts › SS-PLAT-509 earlier PDF versions are listed for ar.read and downloaded marked as replaced [T-0487] › SS-PLAT-509 the list shows date, size, reason, state and printed bank details as a status, never an account | apps/api/src/ar/invoice-pdf-versions.db.test.ts › SS-PLAT-509 earlier PDF versions are listed for ar.read and downloaded marked as replaced [T-0487] › SS-PLAT-509 an earlier version needs ar.invoice.pdf_history.read: the AR clerk and the Accountant are refused | apps/api/src/ar/invoice-pdf-versions.db.test.ts › SS-PLAT-509 earlier PDF versions are listed for ar.read and downloaded marked as replaced [T-0487] › SS-PLAT-509 the Approver and the Auditor get version 1 marked as replaced; the version in force is not served there | apps/api/src/ar/invoice-pdf-versions.db.test.ts › SS-PLAT-509 earlier PDF versions are listed for ar.read and downloaded marked as replaced [T-0487] › SS-PLAT-509 another tenant sees neither the list nor a version | apps/api/src/ar/invoice-pdf-versions.db.test.ts › SS-PLAT-509 earlier PDF versions are listed for ar.read and downloaded marked as replaced [T-0487] › SS-PLAT-509 the legacy PDF that needs review downloads marked as such",
+      "commit": "07fee514dceb-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:03:28.578Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-510",
+      "file": ".agent/evidence/T-0487/20261224-030328-tests-api-db.json",
+      "test": "7 test(s): apps/api/src/ar/invoice-pdf-versions.db.test.ts › SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-0487] › SS-PLAT-510 the view shows today’s document and the masked account; the AR clerk is refused | apps/api/src/ar/invoice-pdf-versions.db.test.ts › SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-0487] › SS-PLAT-510 refusals: stale step-up, no key, changed digest, missing confirmations, short reason | apps/api/src/ar/invoice-pdf-versions.db.test.ts › SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-0487] › SS-PLAT-526 the view needs a fresh step-up, like the decision | apps/api/src/ar/invoice-pdf-versions.db.test.ts › SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-0487] › SS-PLAT-527 after their own mismatch a person is refused a reissue with a reason; the view says so | apps/api/src/ar/invoice-pdf-versions.db.test.ts › SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-0487] › SS-PLAT-510 SS-PLAT-527 a reissue decision by another person is recorded, audited and queues one request; the same key replays it | apps/api/src/ar/invoice-pdf-versions.db.test.ts › SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-0487] › SS-PLAT-528 while the reissue is pending the view says so and another decision is refused | apps/api/src/ar/invoice-pdf-versions.db.test.ts › SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-0487] › SS-PLAT-510 a PDF in force needs no review; an invoice without a PDF is 404",
+      "commit": "07fee514dceb-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:03:28.578Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-526",
+      "file": ".agent/evidence/T-0487/20261224-030328-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ar/invoice-pdf-versions.db.test.ts › SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-0487] › SS-PLAT-526 the view needs a fresh step-up, like the decision",
+      "commit": "07fee514dceb-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:03:28.578Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-527",
+      "file": ".agent/evidence/T-0487/20261224-030328-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ar/invoice-pdf-versions.db.test.ts › SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-0487] › SS-PLAT-527 after their own mismatch a person is refused a reissue with a reason; the view says so | apps/api/src/ar/invoice-pdf-versions.db.test.ts › SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-0487] › SS-PLAT-510 SS-PLAT-527 a reissue decision by another person is recorded, audited and queues one request; the same key replays it",
+      "commit": "07fee514dceb-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:03:28.578Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-528",
+      "file": ".agent/evidence/T-0487/20261224-030328-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/ar/invoice-pdf-versions.db.test.ts › SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-0487] › SS-PLAT-528 while the reissue is pending the view says so and another decision is refused",
+      "commit": "07fee514dceb-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:03:28.578Z",
+      "result": "passed"
     }
   ]
 }

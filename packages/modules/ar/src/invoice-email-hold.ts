@@ -6,7 +6,8 @@
  * An invoice's email is held when no invoice email was delivered (`app.email_delivery` under
  * `invoice:<id>`) and either
  * - its invoice email failed because the stored PDF needs a person's review (a delivery failure of
- *   `email.invoice_posted` with `REISSUE_NEEDS_REVIEW` on an event of the invoice), or
+ *   `email.invoice_posted` with `REISSUE_NEEDS_REVIEW` on an event of the invoice; one recorded
+ *   before failures carried an error code is recognised by its message), or
  * - a PDF request that a held invoice email waits for has not been handled by the PDF job yet: a
  *   `documents.invoice_pdf.requested` with the explicit purpose `invoice_email`, which only the
  *   stored email handler (holding an email whose PDF is outdated) and a review publish. The first
@@ -24,6 +25,11 @@ const INVOICE_EMAIL_HANDLER = 'email.invoice_posted';
 const PDF_JOB_HANDLER = 'documents.invoice_pdf';
 const PDF_REQUESTED = 'documents.invoice_pdf.requested';
 const NEEDS_REVIEW = 'REISSUE_NEEDS_REVIEW';
+/**
+ * A failure recorded before failures carried an error code (T-0470 alone, security review I-4):
+ * both messages of REISSUE_NEEDS_REVIEW contain this phrase (documents NEEDS_REVIEW_MESSAGE_PHRASE).
+ */
+const NEEDS_REVIEW_PHRASE = 'stored before LedgerForce recorded what';
 
 /** The ids among `invoiceIds` whose invoice email is held (see the file comment). */
 export async function invoicesWithHeldEmail(
@@ -42,7 +48,10 @@ export async function invoicesWithHeldEmail(
                       JOIN app.outbox_delivery_failure f
                         ON f.tenant_id = e.tenant_id AND f.event_id = e.id
                      WHERE e.company_id = ${companyId} AND e.aggregate_id = i.id
-                       AND f.handler = ${INVOICE_EMAIL_HANDLER} AND f.error_code = ${NEEDS_REVIEW})
+                       AND f.handler = ${INVOICE_EMAIL_HANDLER}
+                       AND (f.error_code = ${NEEDS_REVIEW}
+                            OR (f.error_code IS NULL
+                                AND strpos(f.error_message, ${NEEDS_REVIEW_PHRASE}) > 0)))
             OR EXISTS (SELECT 1 FROM app.outbox_event e
                         WHERE e.company_id = ${companyId} AND e.aggregate_id = i.id
                           AND e.topic = ${PDF_REQUESTED}

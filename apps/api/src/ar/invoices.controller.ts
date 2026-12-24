@@ -204,6 +204,13 @@ const reviewPageView = (v: InvoiceReviewView) => ({
     ? { account_name: v.remittance.name, bsb: v.remittance.bsb, last3: v.remittance.last3 }
     : null,
   email_held: v.emailHeld,
+  // Security review 1 (DL-1736..DL-1738): what a reissue does about the email (masked
+  // recipients), what is owed, and whether this person may decide now.
+  email: { sends: v.email.sends, reason: v.email.reason, to: v.email.to, cc: v.email.cc },
+  amounts: { total: v.amounts.total, owed: v.amounts.owed },
+  pending: v.pending,
+  mismatch_by_you: v.mismatchByViewer,
+  reissue_allowed: v.reissueAllowed,
   latest_review: v.latestReview ? reviewView(v.latestReview) : null,
 });
 
@@ -214,6 +221,8 @@ const REVIEW_REFUSALS: Record<string, { status: 404 | 409 | 422; error: string }
   NOT_CONFIRMED: { status: 422, error: 'review_not_confirmed' },
   INVALID_REASON: { status: 422, error: 'review_invalid_reason' },
   KEY_REUSED: { status: 422, error: 'idempotency_key_reused' },
+  NEEDS_ANOTHER_PERSON: { status: 409, error: 'review_needs_another_person' },
+  PENDING: { status: 409, error: 'review_pending' },
 };
 const reviewRefusal = (e: unknown): never => {
   if (e instanceof RenditionReviewRefused) {
@@ -507,15 +516,20 @@ export class ArInvoicesController {
     return new StreamableFile(v.content);
   }
 
-  /** What a person compares before deciding (T-0487, DL-1712). */
+  /**
+   * What a person compares before deciding (T-0487, DL-1712); like the decision it needs a fresh
+   * step-up (STEP_UP_PERMISSIONS covers ar.invoice.pdf_review), as it shows masked recipients.
+   */
   @Get(':id/pdf/review')
   @RequirePermission('ar.invoice.pdf_review')
   async pdfReview(@Param('id') id: string, @Query('company_id') companyId: unknown) {
     const company = uuid(companyId, 'company_id');
     const invoiceId = uuid(id, 'id');
-    const v = await invoiceReviewView(this.tx.get(), { companyId: company, invoiceId }).catch(
-      reviewRefusal,
-    );
+    const v = await invoiceReviewView(this.tx.get(), {
+      companyId: company,
+      invoiceId,
+      viewerId: this.authz.userId(),
+    }).catch(reviewRefusal);
     return reviewPageView(v);
   }
 
