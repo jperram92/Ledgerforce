@@ -8,9 +8,11 @@ import { AdminApiError } from '../admin/client.ts';
 import { createSyncClient, listQueryString, PAGE_SIZE } from './client.ts';
 import {
   actionsFor,
+  connectorLabel,
   ERROR_KINDS,
   explainError,
   inboxSearch,
+  issueHeadline,
   recordLabel,
   STATUS_FILTERS,
   STATUS_WORD,
@@ -187,6 +189,60 @@ describe('SS-PLAT-98: the error in plain words (P6, P9)', () => {
     for (const code of SYNC_ERROR_CODES) {
       expect(explainError({ ...base, kind: 'rejected', code, retryable: false }).code).toBe(code);
     }
+  });
+});
+
+describe('SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3)', () => {
+  const late = {
+    name: 'StripePayoutLateMatch',
+    kind: null,
+    code: 'PAYOUT_LATE_MATCH',
+    http_status: null,
+    retryable: false,
+    message:
+      'Stripe payout po_x failed on 2026-11-10 (UTC), but its payout entry JNL-000001 is matched …',
+  };
+
+  it('names the bank reconciliation, not Salesforce, and says to check the statement first', () => {
+    expect(explainError(late)).toEqual({
+      heading: 'A failed Stripe payout is matched to a later bank deposit',
+      next: 'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry. Unmatching cannot be undone, and the bank may date the line a day later than Stripe, so check first.',
+      code: null,
+    });
+    expect(JSON.stringify(explainError(late))).not.toContain('Salesforce');
+  });
+
+  it('the inbox heading is the same from the code alone, whatever the error name', () => {
+    expect(explainError({ ...late, name: 'Error' }).heading).toBe(
+      'A failed Stripe payout is matched to a later bank deposit',
+    );
+  });
+
+  it('the connector is named Stripe', () => {
+    expect(connectorLabel('stripe')).toBe('Stripe');
+  });
+
+  it('the issue page says what needs checking, not that a record was not sent or that books are unaffected', () => {
+    expect(issueHeadline(late, 'Journal entry X', 'Stripe', 'open')).toEqual({
+      title: 'Journal entry X: a failed Stripe payout is still matched to a bank deposit',
+      gloss:
+        'Status: Needs a person. The payout failure is posted; the bank match stays as it is until a person checks it.',
+    });
+    expect(issueHeadline(late, 'Journal entry X', 'Stripe', 'resolved').title).toBe(
+      'Journal entry X: the bank match was corrected and the retry succeeded',
+    );
+  });
+
+  it('every other issue keeps its page title and gloss', () => {
+    const other = { ...late, name: 'SalesforceApiError', code: null };
+    expect(issueHeadline(other, 'Invoice INV-1', 'Salesforce', 'open')).toEqual({
+      title: 'Invoice INV-1 was not sent to Salesforce',
+      gloss:
+        'Status: Needs a person. Your books are not affected: documents keep posting while Salesforce is behind.',
+    });
+    expect(issueHeadline(other, 'Invoice INV-1', 'Salesforce', 'resolved').title).toBe(
+      'Invoice INV-1 was sent to Salesforce after a retry',
+    );
   });
 });
 

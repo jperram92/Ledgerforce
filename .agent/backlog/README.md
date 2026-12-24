@@ -17,9 +17,9 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 4 |
 | in_progress | 1 |
 | review | 166 |
-| todo | 53 |
-| verifying | 95 |
-| **total** | **326** |
+| todo | 58 |
+| verifying | 98 |
+| **total** | **334** |
 
 | Phase | Cards |
 |---|---:|
@@ -436,7 +436,7 @@ graph LR
 | [T-0446](T-0446.md) | Undo a reconciled failed-payout pair: refused under a completed reconciliation or a hard-locked period | MVP | verifying | T-0436 | UC-08 | 0 |
 | [T-0447](T-0447.md) | Failed Stripe payouts on the bank reconciliation screen: list pairs still outstanding, reconcile a pair (API route + UI action), screenshots | MVP | verifying | T-0436 | UC-08 | 0 |
 | [T-0454](T-0454.md) | unmatchLine takes the bank-account lock shared with completeReconciliation (lock order bank account → line) | MVP | verifying | T-0446 | UC-08 | 0 |
-| [T-0466](T-0466.md) | Stripe payout failure posted after its deposit was matched to a line dated after the failure raises a Sync issue | MVP | todo | T-0454 | UC-03, UC-08 | 0 |
+| [T-0466](T-0466.md) | Stripe payout failure posted after its deposit was matched to a line dated after the failure raises a Sync issue | MVP | verifying | T-0454 | UC-03, UC-08 | 0 |
 | [T-0474](T-0474.md) | Reconciliation report reads balance, lines and items from one snapshot | MVP | verifying | T-0454 | UC-08 | 0 |
 | [T-0477](T-0477.md) | Stripe: a rule for signed events that carry an organisation context | MVP | todo | T-0458 | UC-03 | 0 |
 | [T-0478](T-0478.md) | API error log: sanitised file and line for unexpected errors | MVP | todo | T-0463 | UC-08 | 0 |
@@ -478,3 +478,5 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0476](T-0476.md) | BAS preparation: batch the per-contract GST drift query loop | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0481](T-0481.md) | BAS screen: open on the last full BAS period of the frequency in force, not always last month | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0482](T-0482.md) | BAS recording fence: fence changes to account_system_role (GST account roles) | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
+| [T-0492](T-0492.md) | Bank reconciliation screen marks a match that a later Stripe payout failure made impossible | MVP | todo | T-0466 | UC-08 | 0 |
+| [T-0496](T-0496.md) | Stripe payout failure date in the bank's time zone for the late-match check and the 0112 guard | MVP | todo | T-0466 | UC-03, UC-08 | 0 |
