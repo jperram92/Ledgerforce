@@ -38,8 +38,9 @@ const tenant = (n: number) => `01900000-0000-7000-8000-0000004887${String(n)}`;
 const STALE = 'STORED_CLAIM_AFTER_LODGEMENT_DAY';
 const FIRST =
   /^GST of \$[\d.,]+(?: in total \(\d decreases\))? may (?:never have been claimed \(GST overpaid, a credit error\)|be claimed twice \(GST underpaid, a debit error\))\. /;
-/** Every form of the warning stays within this many words (re-review 1 W2; the longest form, a BAS in between, is 101). */
-const CEILING = 105;
+/** Every form of the warning stays within this many words (re-review 1 W2). */
+// Re-review 2 X6 (DL-1747): the ceiling is set from the real longest form (125, both lodged on one day).
+const CEILING = 125;
 const words = (t: string) => t.split(/\s+/).length;
 
 const b = newHistoryBase();
@@ -57,7 +58,10 @@ async function textOf(x: History, p: Period, tag: string, asAt?: string) {
   report(tag, t);
   expect(t).toMatch(FIRST);
   // The action ("Check ...") comes straight after the first sentence (or the "either way" note).
-  expect(t.replace(FIRST, '')).toMatch(/^(?:\S+ is not claimed in this BAS either way\. )?Check /);
+  // Re-review 2 X1: the decrease is identified first ("It is for ..."), then the action.
+  expect(t.replace(FIRST, '')).toMatch(
+    /^It is for .+?\. (?:It is not claimed in this BAS either way\. )?Check /,
+  );
   expect(t).toMatch(/ Why: /);
   expect(t.indexOf(' Why: ')).toBeGreaterThan(t.indexOf('Check '));
   expect(words(t)).toBeLessThanOrEqual(CEILING);
@@ -90,13 +94,14 @@ describe('SS-PLAT-503: the claim instruction comes first and holds whoever claim
     // Missed by both: add it once. Claimed by August only, or by a later BAS only: the condition
     // is false, so nothing is added.
     expect(next.t).toContain(
-      'Check the BAS for August 2026 as lodged. If neither it nor any other BAS ' +
-        'has claimed RH-1, add RH-1 to 1B on this BAS and keep a note. Claim RH-1 once only. Why: ',
+      'Check the BAS for August 2026 as lodged. If neither that BAS nor any other has claimed ' +
+        'this decrease, add $75.01 to 1B on this BAS and keep a note. Claim it once only. Why: ',
     );
     const own = await textOf(x, AUG, 'credit, own page (August)');
     expect(own.t).toContain(
-      'Check this BAS as lodged. If neither it nor any other BAS has claimed RH-1, add ' +
-        'RH-1 to 1B on your next BAS and keep a note. Claim RH-1 once only. Why: this BAS (lodged',
+      'Check this BAS as lodged. If neither this BAS nor any other has claimed this decrease, ' +
+        'add $75.01 to 1B on your next BAS and keep a note. Claim it once only. Why: this BAS was ' +
+        'lodged on',
     );
   });
 
@@ -107,9 +112,9 @@ describe('SS-PLAT-503: the claim instruction comes first and holds whoever claim
     await lodgeAt(x, SEP, '2026-10-21', at('2026-11-02', 2));
     const between = await textOf(x, AUG, 'credit, BAS in between (August)', '2026-11-10');
     expect(between.t).toContain(
-      'RH-1 is not claimed in this BAS either way. Check the BAS for September 2026 as ' +
-        'lodged. If neither it nor any other BAS has claimed RH-1, add RH-1 to 1B on a ' +
-        'BAS lodged after it and keep a note.',
+      'It is not claimed in this BAS either way. Check the BAS for September 2026 as lodged. If ' +
+        'neither that BAS nor any other has claimed this decrease, add $75.01 to 1B on a BAS for a ' +
+        'later period than September 2026 and keep a note.',
     );
   });
 
@@ -122,8 +127,8 @@ describe('SS-PLAT-503: the claim instruction comes first and holds whoever claim
     await lodgeAt(x, AUG, '2026-09-21', at('2026-11-21', 2));
     const two = await textOf(x, SEP, 'credit, two decreases (September)', '2026-11-21');
     expect(two.t).toContain(
-      'Add to 1B on this BAS each of them that neither it nor any other BAS has claimed, and ' +
-        'keep a note. Claim each once only.',
+      'For each decrease that neither that BAS nor any other has claimed, add its GST to 1B on ' +
+        'this BAS and keep a note. Claim each once only.',
     );
   });
 });
@@ -143,10 +148,11 @@ describe('SS-PLAT-504: a claim stored on another BAS is named, and the BAS lodge
       const { t } = await textOf(x, p, tag, p === OCT ? '2026-11-21' : undefined);
       // The other claim is August's, lodged on 21 Sep, before September (21 Oct): the text names
       // August and says to correct the BAS lodged later, which is September.
-      expect(t).toContain('The BAS for August 2026 is stored as claiming RH-1.');
+      expect(t).toContain('The BAS for August 2026 is stored as claiming this decrease.');
       expect(t).toContain(
-        'If both BASs claimed RH-1, the GST was claimed twice: correct the BAS lodged later with ' +
-          'the ATO, and do not claim RH-1 again.',
+        'If both BASs claimed it, correct the BAS for September 2026' +
+          (p === SEP ? ' (this BAS)' : '') +
+          ' with the ATO: it was lodged later.',
       );
       expect(t).not.toMatch(/lodged since also claimed/);
     }
@@ -166,8 +172,8 @@ describe('SS-PLAT-504: a claim stored on another BAS is named, and the BAS lodge
     );
     // September (21 Oct) was lodged after August (21 Sep): it is named and is the one corrected.
     expect(t).toContain(
-      'Check this BAS as lodged. The BAS for September 2026 is stored as claiming RH-1.',
+      'Check this BAS as lodged. The BAS for September 2026 is stored as claiming this decrease.',
     );
-    expect(t).toContain('correct the BAS lodged later with the ATO');
+    expect(t).toContain('correct the BAS for September 2026 with the ATO: it was lodged later.');
   });
 });

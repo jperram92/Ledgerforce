@@ -37,9 +37,10 @@ const OCT: Period = ['2026-10-01', '2026-10-31'];
 const NOV: Period = ['2026-11-01', '2026-11-30'];
 const tenant = (n: number) => `01900000-0000-7000-8000-0000004889${String(n)}`;
 const STALE = 'STORED_CLAIM_AFTER_LODGEMENT_DAY';
-// Re-review 1 W4 (DL-1742) shortened the condition; its meaning is unchanged.
-const CONDITION = 'If neither it nor any other BAS has claimed RH-';
-const ONCE = /Claim RH-\d+ once only\./;
+// Re-review 1 W4 (DL-1742) and re-review 2 X1 (DL-1747) reworded the condition; its meaning is
+// unchanged: no BAS, the one named or another, has claimed the decrease.
+const CONDITION = 'BAS nor any other has claimed this decrease';
+const ONCE = /Claim it once only\./;
 
 const b = newHistoryBase();
 let n = 10;
@@ -89,10 +90,10 @@ describe('SS-PLAT-503: every claim instruction says to claim once only, if no BA
     const oct = claimTexts((await prepare(x, OCT)).lodgedBasWarnings);
     expect(oct).toHaveLength(1);
     expect(oct[0]).toContain(
-      'Check the BAS for August 2026 as lodged. If neither it nor any other BAS has claimed RH-',
+      'Check the BAS for August 2026 as lodged. If neither that BAS nor any other has claimed this decrease',
     );
     expect(oct[0]).toMatch(
-      /add RH-\d+ to 1B on this BAS and keep a note\. Claim RH-\d+ once only\. Why: /,
+      /add \$75\.01 to 1B on this BAS and keep a note\. Claim it once only\. Why: /,
     );
     await lodge(x, OCT, '2026-11-21');
     // November repeats the warning: LedgerForce cannot see what October claimed by hand.
@@ -102,7 +103,7 @@ describe('SS-PLAT-503: every claim instruction says to claim once only, if no BA
     const own = claimTexts((await prepare(x, AUG)).lodgedBasWarnings);
     expect(own).toHaveLength(1);
     expect(own[0]).toContain(
-      'Check this BAS as lodged. If neither it nor any other BAS has claimed RH-',
+      'Check this BAS as lodged. If neither this BAS nor any other has claimed this decrease',
     );
     expect(own[0]).toMatch(ONCE);
   });
@@ -137,8 +138,10 @@ describe('SS-PLAT-504: a BAS stored as leaving a decrease out says to correct on
     expect(twice.length).toBeGreaterThan(0);
     for (const t of twice) {
       // Re-review 1 W1 (DL-1742): the other BAS is named and the one lodged later is corrected.
-      expect(t).toMatch(/correct the BAS lodged later with the ATO/);
-      expect(t).toMatch(/do not claim RH-\d+ again/);
+      expect(t).toMatch(
+        /correct the BAS for \w+ 2026(?: \(this BAS\))? with the ATO: it was lodged later/,
+      );
+      expect(t).toMatch(/do not claim it again/);
     }
   });
 });

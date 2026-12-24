@@ -91,11 +91,12 @@ describe('SS-PLAT-483: a stored claim resting on records made after the lodgemen
     expect(ids(own[0])).toEqual([d]);
     // Text as amended by T-0488 (re-review 5 U3, U4; DL-1705; re-review 1 W2, DL-1742).
     expect(own[0]?.message).toMatch(
-      /^GST of \$75\.01 may never have been claimed \(GST overpaid, a credit error\)\. Check this BAS as lodged\. /,
+      /^GST of \$75\.01 may never have been claimed \(GST overpaid, a credit error\)\. It is for the \S+ decrease of 20 Jul 2026\. Check this BAS as lodged\. /,
     );
-    expect(own[0]?.message).toContain('Why: this BAS (lodged 21 Sep 2026, recorded ');
+    // Re-review 2 (DL-1747).
+    expect(own[0]?.message).toContain('Why: this BAS was lodged on 21 Sep 2026 and recorded on ');
     expect(own[0]?.message).toContain(
-      `the BAS for July 2026 was recorded only on ${written(today)}`,
+      `the BAS for July 2026 was not recorded until ${written(today)}`,
     );
 
     const sep = await prepare(x, SEP);
@@ -105,9 +106,9 @@ describe('SS-PLAT-483: a stored claim resting on records made after the lodgemen
     expect(next[0]).toMatchObject(p(AUG));
     expect(ids(next[0])).toEqual([d]);
     expect(next[0]?.message).toContain('Check the BAS for August 2026 as lodged.');
-    expect(next[0]?.message).toContain('Why: that BAS (lodged 21 Sep 2026, recorded');
+    expect(next[0]?.message).toContain('Why: the BAS for August 2026 was lodged on 21 Sep 2026');
     expect(next[0]?.message).toMatch(
-      /If neither it nor any other BAS has claimed \S+, add \S+ to 1B on this BAS and keep a note\. Claim \S+ once only\./,
+      /If neither that BAS nor any other has claimed this decrease, add \$75\.01 to 1B on this BAS and keep a note\. Claim it once only\./,
     );
     expect(next[0]?.message).not.toMatch(/Nothing to correct/);
     // October: no lodgement with a snapshot after August yet, so still the next BAS.
@@ -154,10 +155,10 @@ describe('SS-PLAT-483: a stored claim resting on records made after the lodgemen
     expect(ids(own[0])).toEqual([d]);
     expect(own[0]?.message).toMatch(/^GST of \$75\.01 may be claimed twice/);
     expect(own[0]?.message).toMatch(
-      /Why: this BAS \(lodged 21 Oct 2026, recorded [^)]*\) is stored as leaving out/,
+      /Why: LedgerForce would have claimed this decrease in this BAS on its lodgement day, 21 Oct 2026\. It was left out when this BAS was recorded on /,
     );
     expect(own[0]?.message).toContain(
-      `the BAS for August 2026 was recorded only on ${written(today)}`,
+      'because the BAS for August 2026 was already recorded as claiming it.',
     );
     const oct = find((await prepare(x, OCT)).lodgedBasWarnings, STALE);
     expect(oct[0]).toMatchObject(p(SEP));

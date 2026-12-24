@@ -186,7 +186,8 @@ const LODGED_TITLES: Record<LodgedBasWarning['code'], string> = {
     'Not carried: an unconfirmed lodgement is assumed to have claimed it',
   LATER_PERIOD_NOT_RECORDED: 'Later period without a lodgement record',
   PERIOD_OVERLAPS_LODGEMENT: 'Overlaps a recorded lodgement',
-  STORED_CLAIM_AFTER_LODGEMENT_DAY: 'Stored claim resting on a later record',
+  // T-0488 re-review 2 X8 (DL-1747): a heading an owner understands.
+  STORED_CLAIM_AFTER_LODGEMENT_DAY: 'Check a BAS that was recorded late',
 };
 
 function ConfirmForm({

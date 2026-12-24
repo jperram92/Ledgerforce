@@ -1568,59 +1568,104 @@ async function staleClaimWarnings(
       ];
       return parts.length > 0 ? parts.join('; ') : `a record was made after ${day(l.lodged_on)}`;
     };
-    const listed = (ms: readonly MissingAdjustmentNote[]) =>
-      ms
-        .slice(0, LISTED_MAX)
-        .map(
-          (m) => `${m.reference} (${day(m.entryDate)}, GST ${dollars(new Decimal(m.decreaseTax))})`,
-        )
-        .join(', ') + (ms.length > LISTED_MAX ? ` and ${String(ms.length - LISTED_MAX)} more` : '');
     const gst = (ms: readonly MissingAdjustmentNote[]) =>
       `GST of ${dollars(ms.reduce((t, m) => t.plus(m.decreaseTax), new Decimal(0)))}` +
       (ms.length > 1 ? ` in total (${String(ms.length)} decreases)` : '');
-    // T-0488 re-review 1 (W2, DL-1742): the action follows the first sentence; the reasons last.
-    const dates = `lodged ${day(l.lodged_on)}, recorded ${day(l.recorded_on)}`;
-    const that = self ? 'this BAS' : `the BAS for ${span(l.from, l.to)}`;
-    // Review V3, W3: the decrease is named; for several, the text works per decrease.
-    const named = (ms: readonly MissingAdjustmentNote[]) =>
-      ms.length === 1 ? (ms[0]?.reference ?? 'the decrease') : 'these decreases';
+    // T-0488 re-review 2 (X1 to X8, DL-1747): the decrease is identified by its contract
+    // reference and date (and its GST when the contract has another decrease that day), then called
+    // "this decrease"; the amount to add is given; the action follows the first sentence, then the
+    // single record that matters as the reason.
+    const sameDay = new Map<string, number>();
+    {
+      const keys = [...claimedLate, ...leftLate].map((m) => m.contractId);
+      if (keys.length > 0) {
+        const rows = (
+          await sql<{ k: string; n: string }>`
+            ${decreasesCte(companyId)}
+            SELECT d.contract_id::text || ':' || to_char(e.entry_date, 'YYYY-MM-DD') AS k,
+                   count(*)::text AS n
+              FROM decreases d
+              JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
+             WHERE d.contract_id::text IN (${sql.join(keys.map((k) => sql`${k}`))})
+             GROUP BY 1`.execute(trx)
+        ).rows;
+        for (const r of rows) sameDay.set(r.k, Number.parseInt(r.n, 10));
+      }
+    }
+    const tax = (m: MissingAdjustmentNote) => dollars(new Decimal(m.decreaseTax));
+    const nameOf = (m: MissingAdjustmentNote) =>
+      `${m.reference} decrease of ${day(m.entryDate)}` +
+      ((sameDay.get(`${m.contractId}:${m.entryDate}`) ?? 1) > 1 ? ` with GST of ${tax(m)}` : '');
+    const itIsFor = (ms: readonly MissingAdjustmentNote[]) =>
+      ms.length === 1
+        ? `It is for the ${ms[0] ? nameOf(ms[0]) : 'decrease'}.`
+        : `It is for ${String(ms.length)} decreases: ` +
+          ms
+            .slice(0, LISTED_MAX)
+            .map((m) => `${nameOf(m)}, ${tax(m)}`)
+            .join('; ') +
+          (ms.length > LISTED_MAX ? ` and ${String(ms.length - LISTED_MAX)} more` : '') +
+          '.';
+    const thatName = self ? 'this BAS' : `the BAS for ${span(l.from, l.to)}`;
+    // X5: the record that matters: the BAS of the decrease's own period, or the decrease itself,
+    // recorded (or confirmed) after the lodgement day.
+    const ownCause = (ms: readonly MissingAdjustmentNote[]) => {
+      const parts = new Set<string>();
+      for (const m of ms) {
+        const o = later.find((r) => r.p_from <= m.entryDate && m.entryDate <= r.p_to);
+        const on = posted.get(`${m.sourceType}:${m.sourceId}`);
+        if (o)
+          parts.add(
+            `the BAS for ${span(o.p_from, o.p_to)} was not ${o.what === 'confirmed' ? 'confirmed' : 'recorded'} until ${day(o.on)}`,
+          );
+        else if (on) parts.add(`the ${nameOf(m)} was not recorded until ${day(on)}`);
+      }
+      return parts.size > 0 ? [...parts].join(', and ') : causes(ms);
+    };
     if (claimedLate.length > 0) {
       const one = claimedLate.length === 1;
-      const d = named(claimedLate);
-      const where = self ? 'your next BAS' : between ? 'a BAS lodged after it' : 'this BAS';
+      const where = self
+        ? 'your next BAS'
+        : between
+          ? `a BAS for a later period than ${span(l.from, l.to)}`
+          : 'this BAS';
+      const neither = `neither ${self ? 'this' : 'that'} BAS nor any other has claimed`;
       // Review V1, W4 (ADR-0140 A9): every instruction to claim carries the condition that no
       // other BAS has claimed it, and says to claim it once only. LedgerForce cannot see a claim
       // added by hand to a later BAS (until T-0464), so the warning can repeat after one.
       const action = one
-        ? `If neither it nor any other BAS has claimed ${d}, add ${d} to 1B on ${where} and ` +
-          `keep a note. Claim ${d} once only.`
-        : `Add to 1B on ${where} each of them that neither it nor any other BAS has claimed, ` +
-          `and keep a note. Claim each once only.`;
+        ? `If ${neither} this decrease, add ${claimedLate[0] ? tax(claimedLate[0]) : ''} to 1B ` +
+          `on ${where} and keep a note. Claim it once only.`
+        : `For each decrease that ${neither}, add its GST to 1B on ${where} and keep a note. ` +
+          `Claim each once only.`;
       out.push({
         code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
         other: { from: l.from, to: l.to },
         decreases: claimedLate,
         message:
           `${gst(claimedLate)} may never have been claimed (GST overpaid, a credit error). ` +
-          (between ? `${one ? `${d} is` : 'They are'} not claimed in this BAS either way. ` : '') +
-          `Check ${that} as lodged. ${action} ` +
-          `Why: ${self ? 'this BAS' : 'that BAS'} (${dates}) is stored as claiming ` +
-          `${listed(claimedLate)}; on its lodgement day it would not have been, because ` +
-          `${causes(claimedLate)}.`,
+          `${itIsFor(claimedLate)} ` +
+          (between ? 'It is not claimed in this BAS either way. ' : '') +
+          `Check ${thatName} as lodged. ${action} ` +
+          `Why: ${thatName} was lodged on ${day(l.lodged_on)} and recorded on ` +
+          `${day(l.recorded_on)}. It is stored as claiming ${one ? 'this decrease' : 'these decreases'}, ` +
+          `but LedgerForce would not have claimed ${one ? 'it' : 'them'} on the lodgement day, ` +
+          `because ${ownCause(claimedLate)}.`,
       });
     }
     if (leftLate.length > 0) {
       const one = leftLate.length === 1;
-      const d = named(leftLate);
       const here = !self && leftLate.some((m) => carriedHere.has(`${m.sourceType}:${m.sourceId}`));
-      // Re-review 1 W1 (DL-1742): the BAS stored as claiming each decrease is named, and the one
-      // lodged later is corrected (R10: the decrease belongs to the first BAS lodged while the note
-      // was held), whichever was lodged first.
+      // Re-review 1 W1, re-review 2 X3 (DL-1742, DL-1747): the BAS stored as claiming each
+      // decrease is named, and the BAS to correct is named: the one lodged later (R10: the decrease
+      // belongs to the first BAS lodged while the note was held), on a same-day tie the BAS for the
+      // later period.
       const claimers = (
-        await sql<{ k: string; p_from: string; p_to: string }>`
+        await sql<{ k: string; p_from: string; p_to: string; lodged_on: string }>`
           SELECT x.source_type || ':' || x.source_id::text AS k,
                  to_char(o.period_from, 'YYYY-MM-DD') AS p_from,
-                 to_char(o.period_to, 'YYYY-MM-DD') AS p_to
+                 to_char(o.period_to, 'YYYY-MM-DD') AS p_to,
+                 to_char(o.lodged_on, 'YYYY-MM-DD') AS lodged_on
             FROM app.bas_lodgement_record_decrease_effective x
             JOIN app.bas_lodgement_record_effective os ON os.tenant_id = x.tenant_id AND os.id = x.snapshot_id
             JOIN app.bas_lodgement_effective o ON o.tenant_id = os.tenant_id AND o.id = os.lodgement_id
@@ -1630,36 +1675,67 @@ async function staleClaimWarnings(
                  IN (${sql.join(leftLate.map((m) => sql`${`${m.sourceType}:${m.sourceId}`}`))})
            ORDER BY o.period_from`.execute(trx)
       ).rows;
-      const refOf = new Map(leftLate.map((m) => [`${m.sourceType}:${m.sourceId}`, m.reference]));
-      const byClaimer = new Map<string, string[]>();
+      const byKey = new Map(leftLate.map((m) => [`${m.sourceType}:${m.sourceId}`, m]));
+      const groups = new Map<
+        string,
+        { c: (typeof claimers)[number]; ms: MissingAdjustmentNote[] }
+      >();
       for (const c of claimers) {
-        const name = `the BAS for ${span(c.p_from, c.p_to)}`;
-        byClaimer.set(name, [...(byClaimer.get(name) ?? []), refOf.get(c.k) ?? 'a decrease']);
+        const m = byKey.get(c.k);
+        if (!m) continue;
+        const k = `${c.p_from}|${c.p_to}`;
+        const g = groups.get(k) ?? { c, ms: [] };
+        g.ms.push(m);
+        groups.set(k, g);
       }
-      const stored = [...byClaimer.entries()].map(
-        ([name, refs]) => `${name} is stored as claiming ${refs.join(' and ')}`,
+      const toCorrect = (c: (typeof claimers)[number]) => {
+        const mineLater =
+          l.lodged_on > c.lodged_on || (l.lodged_on === c.lodged_on && l.from > c.p_from);
+        // Named by its period even on its own page, so the reader cannot mistake which BAS.
+        const name = mineLater
+          ? `the BAS for ${span(l.from, l.to)}${self ? ' (this BAS)' : ''}`
+          : `the BAS for ${span(c.p_from, c.p_to)}`;
+        return (
+          `correct ${name} with the ATO: ` +
+          (l.lodged_on === c.lodged_on
+            ? 'both were lodged that day, and it is for the later period.'
+            : 'it was lodged later.')
+        );
+      };
+      const stored = [...groups.values()].map(
+        ({ c, ms }) =>
+          `The BAS for ${span(c.p_from, c.p_to)} is stored as claiming ` +
+          (one ? 'this decrease.' : `${ms.map(nameOf).join(' and ')}.`),
       );
+      const only = [...groups.values()];
       const action =
-        stored.length > 0
-          ? `${stored.join('; ').replace(/^t/, 'T')}. ` +
-            (one
-              ? `If both BASs claimed ${d}, the GST was claimed twice: correct the BAS lodged ` +
-                `later with the ATO, and do not claim ${d} again.`
-              : `For each decrease both BASs claimed, the GST was claimed twice: correct the BAS ` +
-                `lodged later with the ATO, and do not claim it again.`)
+        only.length > 0
+          ? `${stored.join(' ')} ` +
+            (one && only[0]
+              ? `If both BASs claimed it, ${toCorrect(only[0].c)} If only one claimed it, nothing ` +
+                `needs correcting. If either claimed it, do not claim it again.`
+              : `For each decrease that both BASs claimed, correct the BAS lodged later with the ` +
+                `ATO (on the same day, the BAS for the later period). If only one claimed it, ` +
+                `nothing needs correcting. Do not claim any of them again.`)
           : here
-            ? `If it claimed ${one ? d : 'any of them'}, leave ${one ? d : 'those'} out of this BAS.`
-            : `If it claimed ${one ? d : 'any of them'}, do not claim ${one ? d : 'those'} again.`;
+            ? `If it claimed ${one ? 'this decrease' : 'any of them'}, leave ${one ? 'it' : 'those'} out of this BAS.`
+            : `If it claimed ${one ? 'this decrease' : 'any of them'}, do not claim ${one ? 'it' : 'those'} again.`;
+      const why =
+        only.length > 0
+          ? `because ${only
+              .map(({ c }) => `the BAS for ${span(c.p_from, c.p_to)}`)
+              .join(' and ')} was already recorded as claiming ${one ? 'it' : 'them'}`
+          : `because ${causes(leftLate)}`;
       out.push({
         code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
         other: { from: l.from, to: l.to },
         decreases: leftLate,
         message:
           `${gst(leftLate)} may be claimed twice (GST underpaid, a debit error). ` +
-          `Check ${that} as lodged. ${action} ` +
-          `Why: ${self ? 'this BAS' : 'that BAS'} (${dates}) is stored as leaving out ` +
-          `${listed(leftLate)}; on its lodgement day it would have claimed ` +
-          `${one ? 'it' : 'them'}, but since then ${causes(leftLate)}.`,
+          `${itIsFor(leftLate)} Check ${thatName} as lodged. ${action} ` +
+          `Why: LedgerForce would have claimed ${one ? 'this decrease' : 'these decreases'} in ` +
+          `${thatName} on its lodgement day, ${day(l.lodged_on)}. ${one ? 'It was' : 'They were'} ` +
+          `left out when ${self ? 'this' : 'that'} BAS was recorded on ${day(l.recorded_on)}, ${why}.`,
       });
     }
   }

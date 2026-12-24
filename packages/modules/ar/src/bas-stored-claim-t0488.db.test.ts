@@ -86,17 +86,21 @@ describe('SS-PLAT-503: a BAS between the decrease and the BAS stored as claiming
       /^GST of \$75\.01 may never have been claimed \(GST overpaid, a credit error\)\. /,
     );
     expect(w[0]?.message).toContain('Check the BAS for September 2026 as lodged.');
+    // Re-review 2 (DL-1747): the reasons name the lodgement and recording days and the one record
+    // that matters.
     expect(w[0]?.message).toContain(
-      `Why: that BAS (lodged 21 Oct 2026, recorded ${written(today)}) is stored as claiming`,
+      `Why: the BAS for September 2026 was lodged on 21 Oct 2026 and recorded on ${written(today)}. It is stored as claiming this decrease`,
     );
-    expect(w[0]?.message).toContain(`the BAS for July 2026 was recorded only on ${written(today)}`);
+    expect(w[0]?.message).toContain(
+      `the BAS for July 2026 was not recorded until ${written(today)}`,
+    );
     expect(w[0]?.message).toMatch(/not claimed in this BAS either way/);
     expect(w[0]?.message).not.toMatch(/to 1B on this BAS/);
     // October, the next BAS after September, says what to do.
     const oct = find((await prepare(x, OCT)).lodgedBasWarnings, STALE);
     expect(oct[0]).toMatchObject(p(SEP));
     expect(oct[0]?.message).toMatch(
-      /If neither it nor any other BAS has claimed RH-1, add RH-1 to 1B on this BAS and keep a note\. Claim RH-1 once only\./,
+      /If neither that BAS nor any other has claimed this decrease, add \$75\.01 to 1B on this BAS and keep a note\. Claim it once only\./,
     );
   });
 
@@ -120,11 +124,11 @@ describe('SS-PLAT-504: the stored-claim warning says the consequence, the amount
     const own = find((await prepare(x, SEP)).lodgedBasWarnings, STALE);
     expect(ids(own[0])).toEqual([d]);
     expect(own[0]?.message).toMatch(
-      /^GST of \$75\.01 may never have been claimed \(GST overpaid, a credit error\)\. Check this BAS as lodged\. If neither it nor any other BAS has claimed RH-1, add RH-1 to 1B on your next BAS and keep a note\. Claim RH-1 once only\. Why: this BAS \(lodged 21 Oct 2026, recorded /,
+      /^GST of \$75\.01 may never have been claimed \(GST overpaid, a credit error\)\. It is for the RH-1 decrease of 20 Jul 2026\. Check this BAS as lodged\. If neither this BAS nor any other has claimed this decrease, add \$75\.01 to 1B on your next BAS and keep a note\. Claim it once only\. Why: this BAS was lodged on 21 Oct 2026 and recorded on /,
     );
     expect(own[0]?.message).not.toMatch(/that BAS|\d{4}-\d{2}-\d{2}|later\)/);
-    // Review V1-V3 (DL-1709), re-review 1 W2 (DL-1742): the action comes first; the ceiling for
-    // every form is in bas-stored-claim-rereview1-t0488.db.test.ts.
-    expect(own[0]?.message.split(/\s+/).length).toBeLessThanOrEqual(100);
+    // Review V1-V3 (DL-1709), re-review 1 W2 (DL-1742), re-review 2 X6 (DL-1747): the action comes
+    // first; the ceiling for every form (125) is in bas-stored-claim-rereview2-t0488.db.test.ts.
+    expect(own[0]?.message.split(/\s+/).length).toBeLessThanOrEqual(125);
   });
 });
