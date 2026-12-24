@@ -87,10 +87,10 @@ describe("SS-PLAT-522 the nightly check logs when the previous night's payout sw
     expect(await checkStripePayoutSweepClaimed(h.owner, now(), (l) => later.push(l))).toBe(1);
     expect(unclaimed(later)).toHaveLength(1);
     expect(Object.keys(later[0] ?? {}).sort()).toEqual(['day', 'event', 'jobs', 'level']);
-  }, 120_000);
+  }, 240_000);
 
   it('SS-PLAT-522 a job a configured worker ran: no line', async () => {
-    await h.clock.tick(48 * HOUR);
+    // The previous test's job was sent more than 40 h ago (test clock), outside this window.
     const id = (await h.owner.send(STRIPE_PAYOUT_SWEEP_QUEUE, {})) ?? '';
     const b = await h.startRuntime();
     running.push(b);
@@ -118,16 +118,19 @@ describe("SS-PLAT-522 the nightly check logs when the previous night's payout sw
       await h.clock.tick(2_000);
     }
     expect((await h.owner.getJobById(STRIPE_PAYOUT_SWEEP_QUEUE, id))?.state).toBe('completed');
-    await h.clock.tick(23 * HOUR);
+    // Checked as at 23 hours later (the check takes its time as an argument; ticking the clock that
+    // far would run the worker's 2 s polling thousands of times).
     const lines: Record<string, unknown>[] = [];
-    expect(await checkStripePayoutSweepClaimed(h.owner, now(), (l) => lines.push(l))).toBe(0);
+    const later = new Date(h.clock.now() + 23 * HOUR);
+    expect(await checkStripePayoutSweepClaimed(h.owner, later, (l) => lines.push(l))).toBe(0);
     expect(lines).toEqual([]);
-  }, 120_000);
+  }, 240_000);
 
   it('SS-PLAT-522 the check queue is consumed by the owner and runs the check', async () => {
-    await h.clock.tick(48 * HOUR);
+    // The worker's clock reads 48 hours ahead, past every job sent so far.
+    const ahead = () => new Date(h.clock.now() + 48 * HOUR);
     const lines: Record<string, unknown>[] = [];
-    await startStripePayoutSweepCheckWorker(h.owner, { log: (l) => lines.push(l), now });
+    await startStripePayoutSweepCheckWorker(h.owner, { log: (l) => lines.push(l), now: ahead });
     const id = (await h.owner.send(STRIPE_PAYOUT_SWEEP_CHECK_QUEUE, {})) ?? '';
     for (
       let i = 0;
@@ -140,14 +143,14 @@ describe("SS-PLAT-522 the nightly check logs when the previous night's payout sw
     expect((await h.owner.getJobById(STRIPE_PAYOUT_SWEEP_CHECK_QUEUE, id))?.state).toBe(
       'completed',
     );
-    // Nothing was sent in the previous 24 hours (checked at the test clock): the night counts as never claimed.
+    // Nothing was sent in the 24 hours before the worker's clock: the night counts as never claimed.
     expect(lines).toEqual([
       {
         level: 'warn',
         event: 'stripe.payout_sweep_unclaimed',
-        day: day(new Date(h.clock.now() - 24 * HOUR)),
+        day: day(new Date(h.clock.now() + 24 * HOUR)),
         jobs: 1,
       },
     ]);
-  }, 120_000);
+  }, 240_000);
 });

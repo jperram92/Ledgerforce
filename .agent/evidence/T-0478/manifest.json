@@ -19,6 +19,24 @@
       "provider": "claude",
       "timestamp": "2026-12-23T20:53:57.924Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-460",
+      "file": ".agent/evidence/T-0478/20261224-030223-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/security/error-log.db.test.ts › SS-PLAT-460 unexpected API errors are logged without raw text or stack [T-0463] › SS-PLAT-460 a Stripe error from the webhook answers 500; the log has class, code, route and request id only | apps/api/src/security/error-log.db.test.ts › SS-PLAT-460 unexpected API errors are logged without raw text or stack [T-0463] › SS-PLAT-460 a 400 keeps its body and is not logged | apps/api/src/security/error-log.db.test.ts › SS-PLAT-460 unexpected API errors are logged without raw text or stack [T-0463] › SS-PLAT-460 a 503 HttpException keeps its body and is not logged",
+      "commit": "db6c4c516fd4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:02:23.093Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-460",
+      "file": ".agent/evidence/T-0478/20261224-030233-tests-api-unit.json",
+      "test": "8 test(s): apps/api/src/security/error-location.test.ts › SS-PLAT-460 T-0478 errorLocation › names the first two application frames as path:line, skipping node_modules and node internals | apps/api/src/security/error-location.test.ts › SS-PLAT-460 T-0478 errorLocation › keeps built-image frames (dist .js) useful | apps/api/src/security/error-location.test.ts › SS-PLAT-460 T-0478 errorLocation › never reads frames out of the message, and drops frames outside the root or off-pattern | apps/api/src/security/error-location.test.ts › SS-PLAT-460 T-0478 errorLocation › T-0486 review L1: never throws — a malformed % in a file:// frame or a throwing stack getter gives no location | apps/api/src/security/error-location.test.ts › SS-PLAT-460 T-0478 errorLocation › T-0486 review L2: a frame forged in a message that was cut back after the stack was built names nothing | apps/api/src/security/error-location.test.ts › SS-PLAT-460 T-0478 errorLocation › a real error raised here is located in this file | apps/api/src/security/error-location.test.ts › SS-PLAT-460 T-0478 errorConstraint › names a constraint on our schemas only, through a strict pattern | apps/api/src/security/error-location.test.ts › SS-PLAT-460 T-0478 the built image maps locations to the source › the api image and `pnpm start` run node with --enable-source-maps (dist .js lines become src .ts lines)",
+      "commit": "db6c4c516fd4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:02:33.043Z",
+      "result": "passed"
     }
   ]
 }

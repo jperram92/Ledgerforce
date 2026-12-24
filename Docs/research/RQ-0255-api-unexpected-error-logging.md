@@ -130,3 +130,18 @@ So every error that reaches Express's chain goes through Nest's global filter (a
 reaches Express's final handler, which would log `err.stack` outside the test environment. The 404
 and 415 bodies echo the requester's own path or charset back to the requester only. DL-1722.
 
+
+## Addendum 3 (2026-12-24, T-0486 security review 1 L3 and I4) — corrections to addendum 2
+
+Addendum 2 stays as written; these rows correct it (DL-1731). Checked with
+`middleware-errors.db.test.ts` (NODE_ENV=production):
+
+| Addendum 2 said | Correct |
+|---|---|
+| Malformed JSON: the 400 carries "the parser's message (a position, not the text)" | Depends on the input. For an unexpected token at the start, V8's message quotes up to the first ten characters of the body (`Unexpected token 'z', "zz_raw_t04"... is not valid JSON`). It is a piece of request text, but it goes back only to the requester, in a JSON answer with `nosniff` and CSP `default-src 'none'`. Nothing is logged. |
+| Undecodable `%` parameter: "does not match the route, 404" | Only when no route matches that path. On a route with a parameter (`/users/:id`, `/periods/:id/reopen-requests`), the router's decoding fails with 400 `Failed to decode param '<raw>'`, a Nest BadRequestException naming the raw parameter to the requester. Nothing is logged. Both cases are tested. |
+| (not listed) | Corrupt gzip body (`Content-Encoding: gzip` with no gzip data): 400 `{statusCode, message: 'incorrect header check'}`, one redacted line (`Z_DATA_ERROR`). |
+| (not listed) | Upload aborted mid-body: no answer (the client is gone), one redacted line (`BadRequestError ECONNABORTED`). |
+
+The conclusion of addendum 2 holds: every error that Express middleware passes on reaches Nest's
+global filter, and nothing raw is logged.

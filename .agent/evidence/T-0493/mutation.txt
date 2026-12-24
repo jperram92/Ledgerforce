@@ -1,9 +1,9 @@
 Mutation 1: count only waiting jobs (a removed job is not counted)
-     × SS-PLAT-522 a job no worker claimed: one warn line with the day and a count; again once retention removed it 30583ms
-     × SS-PLAT-522 the check queue is consumed by the owner and runs the check 29788ms
+     × SS-PLAT-522 a job no worker claimed: one warn line with the day and a count; again once retention removed it 16733ms
+     × SS-PLAT-522 the check queue is consumed by the owner and runs the check 17ms
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
       Tests  2 failed | 2 passed (4)
 Mutation 2: every job of the window counts, claimed or not
-     × SS-PLAT-522 a job a configured worker ran: no line 33380ms
+     × SS-PLAT-522 a job a configured worker ran: no line 34ms
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
       Tests  1 failed | 3 passed (4)

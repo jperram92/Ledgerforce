@@ -1,12 +1,16 @@
 
  RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
 
-[db] test PostgreSQL ready (local) on 127.0.0.1:37321
-(node:31364) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+[db] test PostgreSQL ready (local) on 127.0.0.1:44783
+(node:20108) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
 (Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] > SS-PLAT-522 install stores the check schedule before the payout schedule, on its own queue 5ms
+ ✓ |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] > SS-PLAT-522 a job no worker claimed: one warn line with the day and a count; again once retention removed it 12340ms
+ ✓ |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] > SS-PLAT-522 a job a configured worker ran: no line 25ms
+ ✓ |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] > SS-PLAT-522 the check queue is consumed by the owner and runs the check 5ms
 
  Test Files  1 passed (1)
       Tests  4 passed (4)
-   Start at  02:35:36
-   Duration  68.73s (transform 1.51s, setup 0ms, import 2.16s, tests 65.14s, environment 0ms)
+   Start at  02:59:24
+   Duration  14.60s (transform 581ms, setup 0ms, import 814ms, tests 13.09s, environment 0ms)
 

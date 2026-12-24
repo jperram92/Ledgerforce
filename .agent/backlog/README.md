@@ -443,7 +443,7 @@ graph LR
 | [T-0479](T-0479.md) | Worker queues: no raw error text in pgboss.job.output | MVP | verifying | T-0459 | UC-08 | 0 |
 | [T-0480](T-0480.md) | Refund sweep: a worker without the Stripe key must not take jobs from one that has it | MVP | verifying | T-0459 | UC-03 | 0 |
 | [T-0486](T-0486.md) | Payout sweep: a worker without the Stripe key must not take the job; inbox poll log text | MVP | verifying | T-0480 | UC-03, UC-08 | 0 |
-| [T-0493](T-0493.md) | Payout sweep: log when the nightly job was never claimed | MVP | todo | T-0486 | UC-03, UC-08 | 0 |
+| [T-0493](T-0493.md) | Payout sweep: log when the nightly job was never claimed | MVP | verifying | T-0486 | UC-03, UC-08 | 0 |
 | [T-0488](T-0488.md) | BAS warnings: an earlier BAS prepared late beside a claim made after lodgement; clearer warning and recording-form text | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 
 ## Latest update — 2026-11-01
