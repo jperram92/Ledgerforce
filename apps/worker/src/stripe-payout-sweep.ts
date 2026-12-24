@@ -83,23 +83,35 @@ export async function installStripePayoutSweepSchedule(owner: PgBoss): Promise<v
 
 const DAY_MS = 86_400_000;
 
+/** The check's scheduled time: the last 16:00 UTC at or before `at` (T-0486 re-review 1 R1). */
+export function stripePayoutSweepCheckSlot(at: Date): Date {
+  const d = new Date(at.getTime());
+  const slot = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 16, 0);
+  return new Date(slot <= at.getTime() ? slot : slot - DAY_MS);
+}
+
 /**
- * Owner instance (T-0493, DL-1732): how many of the previous 24 hours' payout sweep jobs no worker
- * claimed, logged as one warn line `{level, event: 'stripe.payout_sweep_unclaimed', day, jobs}` (a
- * count and the UTC day only) when not zero. A job still waiting counts; when no job of that window
- * is left at all, the night counts as one: a claimed job stays for days (completed or failed),
- * while an unclaimed one may already be removed by retention (20 to 44 h, DL-1692). A first night
- * after install is counted once too, as for refunds (DL-1693). Reads pg-boss only; returns the count.
+ * Owner instance (T-0493, DL-1732; window DL-1748): how many payout sweep jobs of the night before
+ * the check's scheduled 16:00 no worker claimed, logged as one warn line `{level, event:
+ * 'stripe.payout_sweep_unclaimed', day, jobs}` (a count and the UTC day only) when not zero. The
+ * window is the 24 hours before the last 16:00 UTC at or before `at`; pass the check job's creation
+ * time, so a check that runs late (the scheduler stopped after queueing it, or a retry) gives the
+ * on-time answer and never counts tonight's job (sent at 16:05). A job still waiting counts; when
+ * no job of that window is left at all, the night counts as one: a claimed job stays for days
+ * (completed or failed), while an unclaimed one may already be removed by retention (20 to 44 h,
+ * DL-1692). A first night after install is counted once too, as for refunds (DL-1693). Reads
+ * pg-boss only; returns the count.
  */
 export async function checkStripePayoutSweepClaimed(
   owner: PgBoss,
-  now: Date,
+  at: Date,
   log: (line: Record<string, unknown>) => void = (line) => console.log(JSON.stringify(line)),
 ): Promise<number> {
-  const from = now.getTime() - DAY_MS;
+  const to = stripePayoutSweepCheckSlot(at).getTime();
+  const from = to - DAY_MS;
   const recent = (await owner.findJobs(STRIPE_PAYOUT_SWEEP_QUEUE)).filter((j) => {
-    const at = new Date(j.createdOn).getTime();
-    return at >= from && at <= now.getTime();
+    const t = new Date(j.createdOn).getTime();
+    return t >= from && t < to;
   });
   const waiting = recent.filter((j) => j.state === 'created').length;
   const jobs = recent.length === 0 ? 1 : waiting;
@@ -114,20 +126,21 @@ export async function checkStripePayoutSweepClaimed(
   return jobs;
 }
 
-/** Owner instance: consume `stripe.payouts.sweep.check` (the check schedule's job). */
+/**
+ * Owner instance: consume `stripe.payouts.sweep.check` (the check schedule's job). The window is
+ * taken from the job's creation time (its scheduled 16:00), not from when it runs (DL-1748).
+ */
 export async function startStripePayoutSweepCheckWorker(
   owner: PgBoss,
-  opts: {
-    readonly log?: (line: Record<string, unknown>) => void;
-    readonly now?: () => Date;
-  } = {},
+  opts: { readonly log?: (line: Record<string, unknown>) => void } = {},
 ): Promise<string> {
-  const now = opts.now ?? (() => new Date());
   return owner.work(
     STRIPE_PAYOUT_SWEEP_CHECK_QUEUE,
-    { batchSize: 1 },
-    safeJobHandler(STRIPE_PAYOUT_SWEEP_CHECK_QUEUE, async () => {
-      await checkStripePayoutSweepClaimed(owner, now(), opts.log);
+    { batchSize: 1, includeMetadata: true },
+    safeJobHandler(STRIPE_PAYOUT_SWEEP_CHECK_QUEUE, async (jobs) => {
+      for (const job of jobs) {
+        await checkStripePayoutSweepClaimed(owner, new Date(job.createdOn), opts.log);
+      }
     }),
   );
 }

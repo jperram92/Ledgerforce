@@ -50,6 +50,9 @@ const APP_FILE = /^(?:apps|packages)\/(?:[A-Za-z0-9_.-]+\/){1,12}[A-Za-z0-9_.-]+
 const OWN_SCHEMAS = new Set(['app', 'audit']);
 const CONSTRAINT = /^[a-z][a-z0-9_]{0,62}$/;
 
+/** How many stack frames `errorLocation` looks at, at most (V8 records 10 by default). */
+const MAX_FRAMES = 50;
+
 /** Line counts of application files already read (only files that exist under a root). */
 const LINES = new Map<string, number>();
 const LINES_MAX = 5000;
@@ -76,8 +79,10 @@ function lineCount(path: string): number | null {
  * frames); when the stack does not start with that header, nothing is read. A frame counts only
  * under the root, outside node_modules, without `.` or `..` segments, through the strict APP_FILE
  * pattern, and for a file that exists there with at least that many lines: a frame forged in a
- * message that was cut back after the stack was built (V8 fixes the header at construction, so the
- * cut message is a prefix of it and cannot be told apart by text) names nothing. A path holds
+ * message that was cut back after the stack was built names nothing: V8 fixes the header at the
+ * first read of `.stack` (DL-1748, correcting DL-1731's "at construction"), so a message cut after
+ * that read is a prefix of the header and the forged frame cannot be told apart by text. At most
+ * 50 frames are looked at. A path holds
  * source file names only and a line only digits. Never throws: any failure gives no location, so
  * the redacted line is always logged. In the built image the frames name `apps/api/dist/...js`, or
  * the source file and line where Node maps them (`--enable-source-maps`, Dockerfile).
@@ -97,7 +102,9 @@ function locate(error: unknown, root: string): string[] {
   const header = Error.prototype.toString.call(error);
   if (!stack.startsWith(`${header}\n`)) return [];
   const found: string[] = [];
-  for (const line of stack.slice(header.length + 1).split('\n')) {
+  // At most MAX_FRAMES frames are looked at, so a stack padded with forged frames costs no more
+  // than that many file checks (T-0486 re-review 1 R4, DL-1748).
+  for (const line of stack.slice(header.length + 1).split('\n', MAX_FRAMES)) {
     const m = FRAME.exec(line);
     if (!m?.[1] || !m[2]) continue;
     const file = m[1].startsWith('file://') ? decodeURIComponent(m[1].slice(7)) : m[1];

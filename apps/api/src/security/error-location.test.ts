@@ -133,6 +133,26 @@ describe('SS-PLAT-460 T-0478 errorLocation', () => {
     ).toEqual(['apps/api/src/x.ts:5']);
   });
 
+  it('T-0486 re-review 1 R4 (DL-1748): only the first 50 frames are looked at', () => {
+    const missing = Array.from(
+      { length: 50 },
+      (_, i) => `f${String(i)} (/app/apps/api/src/no${String(i)}.ts:1:1)`,
+    );
+    // A real file as the 51st frame is never reached; as the 50th it is.
+    expect(
+      errorLocation(
+        withStack(new Error('x'), [...missing, 'g (/app/apps/api/src/x.ts:2:1)']),
+        ROOT,
+      ),
+    ).toEqual([]);
+    expect(
+      errorLocation(
+        withStack(new Error('x'), [...missing.slice(0, 49), 'g (/app/apps/api/src/x.ts:2:1)']),
+        ROOT,
+      ),
+    ).toEqual(['apps/api/src/x.ts:2']);
+  });
+
   it('a real error raised here is located in this file', () => {
     const at = errorLocation(new Error(RAW));
     expect(at[0]).toMatch(/^apps\/api\/src\/security\/error-location\.test\.ts:\d+$/);
