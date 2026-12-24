@@ -87,6 +87,7 @@ import {
 import type { OutboxEvent, OutboxHandler } from '@ledgerforce/outbox';
 import { Money } from '@ledgerforce/shared/money';
 import { sql, type Transaction } from 'kysely';
+import { amountText } from './amount-text.ts';
 import { resolveRecipients, type EmailPurpose } from './recipients.ts';
 import type { EmailMessage, EmailSender } from './sender.ts';
 
@@ -243,15 +244,35 @@ function amountLines(
   if (!amountIsOwed(amounts.owed)) {
     return { text: NOTHING_OWED_NOTE, note: NOTHING_OWED_NOTE, owed: false };
   }
-  const line = `Amount due: ${formatMoney(amounts.owed)}, due ${formatDate(due)}.`;
+  const line = `Amount due: ${amountText(amounts.owed, currency)}, due ${formatDate(due)}.`;
   if (amounts.owed === amounts.total) return { text: line, note: null, owed: true };
   const received = Money.fromNumeric(amounts.total, currency)
     .sub(Money.fromNumeric(amounts.owed, currency))
     .toNumericString();
   const note =
-    `Invoice total ${formatMoney(amounts.total)}; payments and credits received ` +
-    `${formatMoney(received)}.`;
+    `Invoice total ${amountText(amounts.total, currency)}; payments and credits received ` +
+    `${amountText(received, currency)}.`;
   return { text: `${line}\n${note}`, note: `${line} ${note}`, owed: true };
+}
+
+/**
+ * Said when something is owed but the email can show no way to pay (T-0489 security review L3,
+ * DL-1757): no payment link and no bank-transfer or card block.
+ */
+export const CONTACT_TO_PAY_LINE = 'Contact us on a number you already know to arrange payment.';
+
+/**
+ * The methods the email may show: those the document prints that the company still accepts (a
+ * method switched off since, such as the card link, is never mentioned; T-0489 review L3). `null`
+ * printed = none saved when printed (the payment link alone, as before); `null` live = none saved
+ * now (the printed ones stand).
+ */
+function methodsShown(
+  printed: readonly string[] | null | undefined,
+  live: readonly string[] | null,
+): readonly string[] | null {
+  if (!printed) return null;
+  return live ? printed.filter((m) => live.includes(m)) : printed;
 }
 
 /**
@@ -276,22 +297,31 @@ function fullBody(
   doc: InvoiceDocument,
   link: InvoicePaymentLinkView | null,
   amounts: InvoiceAmounts,
+  live: readonly string[] | null,
 ): InvoiceEmailBody & { documentHtml: string } {
   const due = amountLines(amounts, doc.currency, doc.dueDate);
   const offered = due.owed ? link : null;
   const withLink = offered ? { ...doc, paymentLink: offered } : doc;
-  // `doc` carries no link (it is added only when owed); no methods and no account → no section.
+  const methods = methodsShown(doc.acceptedPaymentMethods, live);
+  // Nothing owed: no methods and no account → no payment section (DL-1756). Owed: only the methods
+  // still accepted (L-3).
   const shown: InvoiceDocument = due.owed
-    ? withLink
+    ? { ...withLink, acceptedPaymentMethods: methods }
     : { ...doc, acceptedPaymentMethods: [], bankTransfer: null };
+  const noWayToPay = due.owed && (methods === null ? !offered : methods.length === 0);
   return {
     invoiceNo: doc.invoiceNo,
     subject: `Tax invoice ${doc.invoiceNo} from ${doc.supplier.legalName}`,
     text:
       `Please find attached tax invoice ${doc.invoiceNo} from ${doc.supplier.legalName}.\n` +
       `${due.text}\n` +
-      (offered ? `Pay online: ${offered.url}\n` : ''),
-    html: withNote(renderInvoiceHtml(shown), due.note, !due.owed),
+      (offered ? `Pay online: ${offered.url}\n` : '') +
+      (noWayToPay ? `${CONTACT_TO_PAY_LINE}\n` : ''),
+    html: withNote(
+      renderInvoiceHtml(shown),
+      noWayToPay ? `${due.note ?? due.text} ${CONTACT_TO_PAY_LINE}` : due.note,
+      !due.owed,
+    ),
     documentHtml: renderInvoiceHtml(withLink),
   };
 }
@@ -317,6 +347,8 @@ function plainBody(
   const e = escapeHtml;
   const due = amountLines(amounts, facts.currency, facts.dueDate);
   const offered = due.owed ? link : null;
+  // This body never shows bank details; without a link there is no way to pay in it (L-3).
+  const contact = due.owed && !offered;
   return {
     invoiceNo: facts.invoiceNo,
     subject: `Invoice ${facts.invoiceNo}`,
@@ -324,7 +356,8 @@ function plainBody(
       `Please find attached invoice ${facts.invoiceNo}.\n` +
       `${PLAIN_INVOICE_EMAIL_SENDER_CHECK}\n` +
       `${due.text}\n` +
-      (offered ? `Pay online: ${offered.url}\n` : ''),
+      (offered ? `Pay online: ${offered.url}\n` : '') +
+      (contact ? `${CONTACT_TO_PAY_LINE}\n` : ''),
     html:
       '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
       `<title>Invoice ${e(facts.invoiceNo)}</title></head><body>` +
@@ -332,6 +365,7 @@ function plainBody(
       `<p>${e(PLAIN_INVOICE_EMAIL_SENDER_CHECK)}</p>` +
       `<p>${e(due.note ?? due.text)}</p>` +
       (offered ? `<p><a href="${e(offered.url)}">Pay online</a></p>` : '') +
+      (contact ? `<p>${e(CONTACT_TO_PAY_LINE)}</p>` : '') +
       '</body></html>',
   };
 }
@@ -342,6 +376,16 @@ function plainBody(
  * does not offer, or one the company no longer accepts, is not offered. `null` on either side means
  * none saved, so the billing format decides, as before.
  */
+/** The company's accepted payment methods now (null = none saved). */
+async function liveMethods(trx: Trx, companyId: string): Promise<readonly string[] | null> {
+  const live = await trx
+    .selectFrom('app.ar_settings')
+    .select('accepted_payment_methods')
+    .where('company_id', '=', companyId)
+    .executeTakeFirst();
+  return live?.accepted_payment_methods ?? null;
+}
+
 async function linkFor(
   trx: Trx,
   deps: InvoiceEmailDeps,
@@ -352,12 +396,7 @@ async function linkFor(
 ): Promise<InvoicePaymentLinkView | null> {
   if (!amountIsOwed(amounts.owed)) return null;
   if (methods && !methods.includes('stripe')) return null;
-  const live = await trx
-    .selectFrom('app.ar_settings')
-    .select('accepted_payment_methods')
-    .where('company_id', '=', companyId)
-    .executeTakeFirst();
-  const accepted = live?.accepted_payment_methods ?? null;
+  const accepted = await liveMethods(trx, companyId);
   if (accepted && !accepted.includes('stripe')) return null;
   return (await deps.paymentLinks?.ensure(trx, companyId, invoiceId)) ?? null;
 }
@@ -415,7 +454,7 @@ function invoiceEmail(
           loaded.acceptedPaymentMethods,
           amounts,
         );
-        const full = fullBody(loaded, link, amounts);
+        const full = fullBody(loaded, link, amounts, await liveMethods(trx, companyId));
         body = full;
         const pdf = await source.pdfOf(trx, {
           companyId,
@@ -459,7 +498,7 @@ function invoiceEmail(
             printed.acceptedPaymentMethods,
             amounts,
           );
-          body = fullBody(doc, link, amounts);
+          body = fullBody(doc, link, amounts, await liveMethods(trx, companyId));
         } else {
           const facts = await loadInvoiceDocument(trx, companyId, invoiceId, { kms: null });
           const link = await linkFor(

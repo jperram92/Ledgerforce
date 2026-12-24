@@ -1,0 +1,25 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+ ❯ |unit| packages/modules/email/src/amount-text.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/email/src/amount-text.test.ts [ packages/modules/email/src/amount-text.test.ts ]
+Error: Cannot find module './amount-text.ts' imported from /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/packages/modules/email/src/amount-text.test.ts
+ ❯ packages/modules/email/src/amount-text.test.ts:6:1
+      4|  */
+      5| import { describe, expect, it } from 'vitest';
+      6| import { amountText } from './amount-text.ts';
+       | ^
+      7|
+      8| describe('SS-PLAT-524 amounts in customer emails name a currency other…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  09:35:15
+   Duration  196ms (transform 6ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

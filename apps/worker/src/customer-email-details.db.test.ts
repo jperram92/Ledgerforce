@@ -4,9 +4,14 @@
  * through the engine.
  *
  * SS-PLAT-523 — the overdue reminder names the seller as on the invoice the customer holds (the
- *   snapshot of the PDF version in force), also after the company is renamed; without a snapshot (no
- *   stored PDF, or a PDF stored before snapshots) it names no seller and tells the customer to check
- *   by phone on a number they already know.
+ *   snapshot of the PDF version in force), also after the company is renamed. When LedgerForce never
+ *   stored or sent a PDF of the invoice there is nothing to contradict: it names the seller from the
+ *   company's current settings and does not say "the invoice we sent" (T-0489 review L2, DL-1756..).
+ *   Only a PDF whose seller is unknown (stored before snapshots, or an invoice email sent without a
+ *   stored PDF) gets the nameless reminder, in the reviewer's wording. The reminder states what is
+ *   owed when it is sent, under the open-item lock, and is not sent when nothing is (review L1).
+ * T-0489 review L3, I2 (DL-1757..): when something is owed and the invoice email can show no way to
+ *   pay, it says to contact the business; it never mentions a card link that is switched off.
  * SS-PLAT-524 — the invoice email states the balance owing when it is sent (part paid: also the
  *   total and what was received; nothing owed: "Nothing is owed on this invoice", no payment link, in
  *   the text and the HTML — T-0489 security review M1, I3, DL-1756), and a payment link is
@@ -60,6 +65,29 @@ class CapturingSender implements EmailSender {
     return `<${String(this.sent.length)}@sink.example>`;
   }
 }
+
+/** Holds every send open until released (the reminder's transaction stays open mid-send). */
+class GatedSender extends CapturingSender {
+  release: () => void = () => {};
+  private readonly gate = new Promise<void>((r) => (this.release = r));
+  private handed: () => void = () => {};
+  readonly handedOver = new Promise<void>((r) => (this.handed = r));
+  override async send(m: EmailMessage): Promise<string> {
+    const id = await super.send(m);
+    this.handed();
+    await this.gate;
+    return id;
+  }
+}
+
+const stillPending = (p: Promise<unknown>, ms = 800) =>
+  Promise.race([
+    p.then(
+      () => 'settled',
+      () => 'settled',
+    ),
+    new Promise((r) => setTimeout(() => r('pending'), ms)),
+  ]);
 
 const outbox: InvoiceEventOutbox = {
   publish: async (trx, e) => {
@@ -135,8 +163,24 @@ async function remind(x: PostedInvoiceFixture): Promise<EmailMessage | undefined
   return sender.sent[0];
 }
 
-const PHONE_CHECK =
-  'The invoice we sent shows who it is from. If you are not expecting this reminder, phone us on a number you already know.';
+/** The nameless reminder's words (T-0489 review answer 1). */
+const NAMELESS = [
+  'We have left our name out because we cannot confirm how it appears on your copy. Check that you have an invoice with this number and who it is from.',
+  'This email contains no bank details or payment link. If anything looks wrong, phone the business on a number you already have, not one from an email.',
+];
+const CONTACT_LINE = 'Contact us on a number you already know to arrange payment.';
+
+/** Runs a reminder; returns what was sent (possibly nothing). */
+async function remindAll(x: PostedInvoiceFixture, sender = new CapturingSender()) {
+  const id = await event(x, REMINDER_QUEUED_TOPIC, {
+    invoiceNo: x.invoiceNo,
+    dueDate: '2026-11-15',
+    amountDue: '1375.0000',
+    step: 1,
+  });
+  await run(x, reminderEmailHandler({ sender }), id);
+  return sender.sent;
+}
 
 /** A provider that records whether a link was asked for. */
 function links(): InvoicePaymentLinkProvider & { asked: number } {
@@ -204,19 +248,20 @@ describe('SS-PLAT-523 the reminder names the seller as on the invoice the custom
     const m = await remind(x);
     expect(m?.text).toContain(`from ${printed}`);
     expect(m?.text).not.toContain('Renamed Holdings');
-    expect(m?.text).not.toContain(PHONE_CHECK);
+    for (const l of NAMELESS) expect(m?.text).not.toContain(l);
   }, 60_000);
 
-  it('SS-PLAT-523 without a stored PDF the reminder names no seller and asks the customer to check by phone', async () => {
+  it('SS-PLAT-523 LedgerForce never stored or sent a PDF: the reminder names the seller from the current settings and does not say "the invoice we sent" [review L2]', async () => {
     const x = await fixture();
-    const live = await sellerOf(x);
+    await rename(x);
     const m = await remind(x);
-    expect(m?.text).not.toContain(live);
-    expect(m?.text).toContain(PHONE_CHECK);
+    expect(m?.text).toContain('from Renamed Holdings Pty Ltd');
+    expect(m?.text).not.toContain('invoice we sent');
+    for (const l of NAMELESS) expect(m?.text).not.toContain(l);
     expect(m?.text).toContain(x.invoiceNo);
   }, 60_000);
 
-  it('SS-PLAT-523 a PDF stored before snapshots: no seller, the phone check instead', async () => {
+  it('SS-PLAT-523 a PDF stored before snapshots: no seller, in the reviewer’s wording [review L2]', async () => {
     const x = await fixture();
     const live = await sellerOf(x);
     const content = Buffer.from('%PDF-1.7\nlegacy\n%%EOF');
@@ -238,7 +283,58 @@ describe('SS-PLAT-523 the reminder names the seller as on the invoice the custom
     );
     const m = await remind(x);
     expect(m?.text).not.toContain(live);
-    expect(m?.text).toContain(PHONE_CHECK);
+    expect(m?.text).not.toContain('invoice we sent');
+    for (const l of NAMELESS) expect(m?.text).toContain(l);
+    expect(m?.text).toContain(
+      `This is a reminder about invoice ${x.invoiceNo}, due on 15 Nov 2026. $1,375.00 is still outstanding.`,
+    );
+  }, 60_000);
+
+  it('SS-PLAT-523 an invoice email was sent but no PDF is stored (the seller it printed is unknown): no seller [review L2]', async () => {
+    const x = await fixture();
+    const live = await sellerOf(x);
+    await base.f.admin.query(
+      `INSERT INTO app.email_delivery (tenant_id, company_id, purpose, dedupe_key, to_addrs, subject)
+       VALUES ($1, $2, 'invoice', $3, ARRAY['ap@acme.example'], 'Tax invoice')`,
+      [x.f.tenantId, x.f.companyId, `invoice:${x.invoiceId}`],
+    );
+    const m = await remind(x);
+    expect(m?.text).not.toContain(live);
+    for (const l of NAMELESS) expect(m?.text).toContain(l);
+  }, 60_000);
+
+  it('SS-PLAT-523 the reminder states what is owed when it is sent; paid in full after it was queued, nothing is sent [review L1]', async () => {
+    const part = await fixture();
+    await pay(part, '375.00');
+    const [m] = await remindAll(part);
+    expect(m?.text).toContain(`${formatMoney('1000.0000')} is still outstanding`);
+    expect(m?.text).not.toContain(formatMoney('1375.0000'));
+
+    const paid = await fixture();
+    await pay(paid, '1375.00');
+    expect(await remindAll(paid)).toEqual([]);
+    const logged = await base.f.admin.query(
+      `SELECT 1 FROM app.email_delivery WHERE company_id = $1 AND purpose = 'reminder'`,
+      [paid.f.companyId],
+    );
+    expect(logged.rows).toEqual([]);
+  }, 60_000);
+
+  it('SS-PLAT-523 a receipt allocated while the reminder is being sent waits for it (the open-item lock) [review L1]', async () => {
+    const x = await fixture();
+    const sender = new GatedSender();
+    const sending = remindAll(x, sender);
+    let paying: Promise<unknown> | undefined;
+    try {
+      await sender.handedOver;
+      paying = pay(x, '1375.00');
+      expect(await stillPending(paying)).toBe('pending');
+    } finally {
+      sender.release();
+    }
+    await sending;
+    await paying;
+    expect(sender.sent).toHaveLength(1);
   }, 60_000);
 });
 
@@ -300,4 +396,33 @@ describe('SS-PLAT-524 the invoice email states what is owed and offers a link on
     }
     expect(p.asked).toBe(0);
   }, 90_000);
+
+  it('SS-PLAT-524 Stripe printed, live bank transfer only, no link: no mention of the card link and a contact line in text and HTML [review L3]', async () => {
+    const x = await fixture();
+    await acceptMethods(x, ['stripe']);
+    await storePdf(x);
+    await acceptMethods(x, ['bank_transfer']);
+    const m = await emailWith(x, links());
+    for (const body of [m?.text ?? '', m?.html ?? '']) {
+      expect(body).not.toContain('secure payment link');
+      expect(body).not.toContain('Pay online by card');
+      expect(body).toContain(CONTACT_LINE);
+    }
+  }, 60_000);
+
+  it('SS-PLAT-524 nothing saved when printed, live bank transfer only: a contact line [review L3]', async () => {
+    const x = await fixture();
+    await storePdf(x);
+    await acceptMethods(x, ['bank_transfer']);
+    const m = await emailWith(x, links());
+    for (const body of [m?.text ?? '', m?.html ?? '']) expect(body).toContain(CONTACT_LINE);
+  }, 60_000);
+
+  it('SS-PLAT-524 a way to pay is shown (the payment link): no contact line [review L3]', async () => {
+    const x = await fixture();
+    await storePdf(x);
+    const m = await emailWith(x, links());
+    expect(m?.text).toContain('Pay online');
+    for (const body of [m?.text ?? '', m?.html ?? '']) expect(body).not.toContain(CONTACT_LINE);
+  }, 60_000);
 });
