@@ -195,6 +195,8 @@ const LODGED = {
 
 // T-0456 (SS-PLAT-541, DL-1750): `credit_note_bas = ato_adjustment` — the carried decrease is a 1B
 // adjustment (G1 and 1A unchanged); GST collected includes it, so 1A less the 1B part reconciles.
+const TOTALS_ZERO = { decrease_net: '0.0000', decrease_tax: '0.0000', decrease_gross: '0.0000' };
+
 const ATO_DECEMBER = {
   ...NOVEMBER,
   from: '2026-12-01',
@@ -211,6 +213,33 @@ const ATO_DECEMBER = {
     adjustment_1b: '100.0000',
     unexplained: '0.0000',
     moved: NOVEMBER.gst_reconciliation.moved,
+  },
+};
+
+// T-0456 accounting review m1 (DL-1766): on the cash basis an unpaid invoice's GST is in the
+// control account but not yet in 1A, so it shows in the difference; the page says so.
+const CASH_JANUARY = {
+  ...PREPARED,
+  from: '2027-01-01',
+  to: '2027-01-31',
+  basis: 'cash',
+  as_at: '2027-02-15',
+  held_on: '2027-02-15',
+  labels: { ...LABELS, G1: '0.0000', '1A': '0.0000' },
+  missing_adjustment_notes: [],
+  missing_adjustment_notes_total: TOTALS_ZERO,
+  lodgement_warnings: [],
+  carried_in: [],
+  carried_in_total: TOTALS_ZERO,
+  gst_reconciliation: {
+    gst_control: '-580.0000',
+    excluded_tax: '0.0000',
+    carried_in_tax: '0.0000',
+    control_after_moves: '-580.0000',
+    reported_1a: '0.0000',
+    adjustment_1b: '0.0000',
+    unexplained: '580.0000',
+    moved: [],
   },
 };
 
@@ -265,6 +294,7 @@ async function fakeApi(page: Page, who: keyof typeof ME): Promise<Fake> {
           });
         if (url.searchParams.get('from') === '2026-11-01') return send(route, 200, NOVEMBER);
         if (url.searchParams.get('from') === '2026-12-01') return send(route, 200, ATO_DECEMBER);
+        if (url.searchParams.get('from') === '2027-01-01') return send(route, 200, CASH_JANUARY);
         return send(route, 200, f.lodged ? LODGED : PREPARED);
       }
       if (path === '/tax/bas/lodgements' && req.method() === 'POST') {
@@ -405,6 +435,27 @@ test.describe('T-0456', () => {
       );
       await assertPage(page, width);
       await evidence('SS-PLAT-541', `bas-ato-adjustment-reconciliation-${String(width)}`);
+      expect(f.errors).toEqual([]);
+    });
+  }
+
+  for (const width of [1440, 390]) {
+    test(`SS-PLAT-541 on the cash basis the page explains that unpaid invoices show in the difference @ ${String(width)} [T-0456]`, async ({
+      page,
+      evidence,
+    }) => {
+      const f = await fakeApi(page, 'accountant');
+      await open(page, '/reports/bas?from=2027-01-01&to=2027-01-31', width);
+      const region = page.getByRole('region', { name: 'GST reconciliation' });
+      await expect(region).toContainText('On the cash basis the GST collected account includes');
+      await expect(region).toContainText('GST on invoices not yet paid');
+      await expect(
+        region.getByRole('row', {
+          name: /Less: decreasing adjustments of GST collected reported at 1B/,
+        }),
+      ).toHaveCount(0);
+      await assertPage(page, width);
+      await evidence('SS-PLAT-541', `bas-cash-reconciliation-note-${String(width)}`);
       expect(f.errors).toEqual([]);
     });
   }

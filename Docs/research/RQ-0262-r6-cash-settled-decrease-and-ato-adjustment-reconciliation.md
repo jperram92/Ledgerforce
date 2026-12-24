@@ -5,7 +5,7 @@ status: answered
 opened: 2026-12-24
 resolved: 2026-12-24
 opened_by: claude
-linked_tasks: [T-0456, T-0475, T-0499]
+linked_tasks: [T-0456, T-0475, T-0499, T-0505]
 linked_adrs: [ADR-0140]
 superseded_by:
 ---
@@ -77,8 +77,8 @@ only the accruals basis with `credit_note_bas = net`. T-0456 asks:
      the cash basis (Finding 1).
    - Any future command that posts a cash-basis R6 decrease with an AR or AP open item (a partial
      or instalment refund, or a cash-basis credit note) must first extend R6 to select by settled
-     share (card T-0499). A database test fails if a cash-basis R6 decrease entry ever carries an
-     open item (SS-PLAT-540).
+     share (card T-0505). SS-PLAT-540 checks that no R6 decrease entry of its own fixture has an
+     open item; it does not detect a new command, so it is not a guard (accounting review 1, m3).
 3. **The cash-basis amounts moved (Q2; source, tested).** The share reported in the refund's own
    period is the whole refund: G1 −gross and 1A −GST. That is exactly the amount `excludedLabels`
    leaves out. The carried-in amount is computed from the same entry over its own period, so it is
@@ -106,15 +106,19 @@ only the accruals basis with `credit_note_bas = net`. T-0456 asks:
    before that credit is refunded, the cash-basis query counts the 44a entry in the refund period.
    It does so by allocation to a cash refund, so a decrease already reported on the accruals basis
    could be reported again. This is a basis-change transition question (not R6, and not the
-   card's scope). It is recorded in card T-0499 with the cross-period selection of Finding 2.
+   card's scope). It is recorded in card T-0499 (accounting review 1 reproduced it, M1). The cross-period selection of Finding 2 is card T-0505.
 
 ## Conclusion
 
 - **AC-3.** A decrease is left out of, and carried from, the period in which it is attributed. On
   the cash basis that is the period in which its cash is paid, share by share. Today every R6
   decrease on the cash basis is one payment in its entry period, so that period is the one it is
-  left out of, whole. A test guards the assumption, and card T-0499 holds the extension for the
-  day a split settlement can be recorded. Decision DL-1749.
+  left out of, whole, **for a company that has always been on the cash basis**. It does not hold
+  after a change from accruals to cash: a GP-044a credit reported on the accruals basis and refunded
+  after the change is counted again in the refund period, and the same happens to ordinary invoices
+  and bills (accounting review 1, M1, reproduced; card T-0499, a release condition). SS-PLAT-540
+  checks only its own fixture. Card T-0505 holds the extension for the day a split settlement can
+  be recorded. Decision DL-1749.
 - **AC-2.** The moved amount is the refund's whole contribution in its own period, and the carried
   amount equals it (SS-PLAT-539).
 - **AC-1.** The reconciliation gains `adjustment1B`, the decreasing adjustments of GST collected
@@ -122,9 +126,10 @@ only the accruals basis with `credit_note_bas = net`. T-0456 asks:
   DL-1750. Labels are unchanged: the T-0427 label moves were already right under `ato_adjustment`
   (SS-PLAT-538 proves them, with mutations).
 - **Q4.** The cash-basis and `ato_adjustment` figures of R6 are proven for every decrease
-  LedgerForce can post, so the T-0475 m4 notice is no longer needed for these cases. T-0475's other
-  items (M2 lodged-form labels, m2 G labels on error corrections) are unaffected. Decision
-  DL-1751.
+  LedgerForce can post while the company's GST basis stays the same, so the T-0475 m4 notice is no
+  longer needed for these cases (DL-1751). It stays for a company whose basis has changed, until
+  T-0499 is done (DL-1765). T-0475's other items (M2 lodged-form labels, m2 G labels on error
+  corrections) are unaffected.
 
 ## Confidence
 
