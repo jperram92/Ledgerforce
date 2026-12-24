@@ -1,0 +1,32 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+ ❯ |web| apps/web/src/sync/sync-logic.test.ts (32 tests | 1 failed) 33ms
+     × SS-PLAT-545 a failure dated on the bank's date (T-0496): the same advice without "a day later than Stripe" 12ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/sync/sync-logic.test.ts > SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) > SS-PLAT-545 a failure dated on the bank's date (T-0496): the same advice without "a day later than Stripe"
+AssertionError: expected { …(3) } to deeply equal { …(3) }
+
+- Expected
++ Received
+
+  {
+    "code": null,
+    "heading": "A failed Stripe payout is matched to a later bank deposit",
+-   "next": "Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry. Unmatching cannot be undone, so check first.",
++   "next": "Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry. Unmatching cannot be undone, and the bank may date the line a day later than Stripe, so check first.",
+  }
+
+ ❯ apps/web/src/sync/sync-logic.test.ts:221:33
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 31 passed (32)
+   Start at  09:05:36
+   Duration  2.03s (transform 291ms, setup 271ms, import 316ms, tests 33ms, environment 1.09s)
+
