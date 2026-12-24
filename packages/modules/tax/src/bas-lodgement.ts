@@ -18,12 +18,16 @@
 import type { Database } from '@ledgerforce/db';
 import { DomainError } from '@ledgerforce/shared';
 import { sql, type Transaction } from 'kysely';
+import { basisChangeItems, latestBasisChange } from './bas-basis-change.ts';
 import { checkBasPeriod } from './bas-preparation.ts';
 
 type Trx = Transaction<Database>;
 
 export type BasLodgementErrorCode =
-  'INVALID_LODGEMENT' | 'ALREADY_LODGED' | 'PERIOD_OVERLAPS_LODGEMENT';
+  | 'INVALID_LODGEMENT'
+  | 'ALREADY_LODGED'
+  | 'PERIOD_OVERLAPS_LODGEMENT'
+  | 'BASIS_CHANGE_NOT_ADJUSTED';
 
 export class BasLodgementError extends DomainError {
   declare readonly code: BasLodgementErrorCode;
@@ -50,6 +54,12 @@ export interface RecordBasLodgement {
   readonly lodgedOn: string;
   readonly reference?: string;
   readonly recordedBy?: string;
+  /**
+   * T-0499 (ADR-0146 Proposed, DL-1763): the preparer states that the lodged figures were adjusted
+   * for the documents crossing a change of GST basis. Required while BAS preparation lists any
+   * (`basisChangeItems`); otherwise BASIS_CHANGE_NOT_ADJUSTED.
+   */
+  readonly basisChangeAdjusted?: boolean;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -166,6 +176,25 @@ export async function recordBasLodgement(trx: Trx, c: RecordBasLodgement): Promi
       'PERIOD_OVERLAPS_LODGEMENT',
       `${c.from}..${c.to} overlaps the lodged BAS period ${other.period_from}..${other.period_to}`,
     );
+  }
+  // T-0499 (ADR-0146 Proposed, DL-1763): after a change of GST basis the prepared figures count
+  // the GST of documents open at the change twice or never; recording them needs the preparer's
+  // statement that the lodged figures were adjusted.
+  if (c.basisChangeAdjusted !== true) {
+    const change = await latestBasisChange(trx, companyId, c.from);
+    const basis = change?.toBasis;
+    const crossing = basis
+      ? await basisChangeItems(trx, { companyId, basis, from: c.from, to: c.to })
+      : { change: null, items: [] };
+    if (crossing.items.length > 0 && crossing.change) {
+      fail(
+        'BASIS_CHANGE_NOT_ADJUSTED',
+        `${String(crossing.items.length)} document(s) dated before the change of GST basis on ` +
+          `${crossing.change.effectiveFrom} were open at it, so the prepared figures for ` +
+          `${c.from}..${c.to} ${basis === 'cash' ? 'count their GST settled in this period again' : 'leave their GST out'}; ` +
+          `adjust the figures you lodge and state that you did (basis change adjusted)`,
+      );
+    }
   }
   const inserted = await sql<{ id: string }>`
     INSERT INTO app.bas_lodgement (company_id, period_from, period_to, lodged_on, reference, recorded_by)

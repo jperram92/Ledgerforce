@@ -12,6 +12,7 @@
 import type { Database } from '@ledgerforce/db';
 import { sql, type Transaction } from 'kysely';
 import { basLabels, type BasLabel, type GstBasis } from './bas.ts';
+import { basisChangeItems, type BasisChange, type BasisChangeItem } from './bas-basis-change.ts';
 import {
   BasPreparationError,
   presentBas,
@@ -40,6 +41,17 @@ export interface PreparedBas {
   /** The labels to report: never negative. */
   readonly labels: Record<PresentedBasLabel, string>;
   readonly moves: readonly PresentationMove[];
+  /**
+   * The latest change of GST basis behind this period, when this period is on the new basis
+   * (T-0499, ADR-0146 Proposed), else null.
+   */
+  readonly basisChange: BasisChange | null;
+  /**
+   * Documents dated before that change and open at it: their GST is counted again (accruals →
+   * cash) or by no BAS (cash → accruals). Listed, not corrected; recording the lodgement needs the
+   * preparer's statement that the figures were adjusted (`recordBasLodgement`).
+   */
+  readonly basisChangeItems: readonly BasisChangeItem[];
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -101,5 +113,17 @@ export async function prepareBas(trx: Transaction<Database>, q: PrepareBas): Pro
   const companyId = q.companyId.toLowerCase();
   const raw = await basLabels(trx, { companyId, basis, from: q.from, to: q.to });
   const { labels, moves } = presentBas(raw);
-  return { companyId, from: q.from, to: q.to, basis, basFrequency, raw, labels, moves };
+  const crossing = await basisChangeItems(trx, { companyId, basis, from: q.from, to: q.to });
+  return {
+    companyId,
+    from: q.from,
+    to: q.to,
+    basis,
+    basFrequency,
+    raw,
+    labels,
+    moves,
+    basisChange: crossing.change,
+    basisChangeItems: crossing.items,
+  };
 }

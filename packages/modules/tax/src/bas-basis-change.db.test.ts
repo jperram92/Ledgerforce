@@ -1,5 +1,5 @@
 /**
- * SS-PLAT-546..549: documents that cross a change of GST basis (T-0505, RQ-0264, ADR-0146,
+ * SS-PLAT-546..549: documents that cross a change of GST basis (T-0499, RQ-0264, ADR-0146,
  * DL-1762..DL-1764), against a real PostgreSQL as lf_app, every journal through the posting engine
  * from the Approved golden tables (GP-001 invoice, GP-029 credit note, GP-006 refund, GP-008 bill,
  * GP-009 payment, GP-024 write-off, GP-026 recovery).
@@ -12,9 +12,10 @@
  * - cash → accruals: the share settled after the change is never reported.
  * - A debt written off before the change and recovered after it is reported once on both paths;
  *   a credit note allocated to an invoice (no cash) moves nothing by itself.
- * BAS preparation lists each crossing document with its settled share in the period
- * (`basisChangeItems`) so the preparer sees what the figures count again or leave out; the
- * treatment itself is ADR-0146 (Proposed).
+ * BAS preparation lists each document open at the change (`basisChangeItems`, with the GST open at
+ * the change and the share settled in the period) for every period on the new basis while it is
+ * open or moves; recording the lodgement is refused unless the preparer states that the figures
+ * were adjusted (SS-PLAT-548). The treatment itself is ADR-0146 (Proposed).
  */
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -36,6 +37,7 @@ import {
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BAS_LABELS, type GstBasis } from './bas.ts';
+import { recordBasLodgement } from './bas-lodgement.ts';
 import { prepareBas } from './bas-preparation.ts';
 import { seedTaxCodes, taxCodeIdOn } from './tax-codes.ts';
 import { setTaxSettings } from './tax-settings.ts';
@@ -236,9 +238,12 @@ const items = async (w: World, p: [string, string]) =>
     i.entryId,
     i.entryBasis,
     i.effect,
-    i.labels.G1,
-    i.labels['1A'],
-    i.labels['1B'],
+    i.openAtChange,
+    i.gstOpenAtChange['1A'],
+    i.gstOpenAtChange['1B'],
+    i.settledInPeriod.G1,
+    i.settledInPeriod['1A'],
+    i.settledInPeriod['1B'],
   ]);
 
 let toCash: World;
@@ -254,7 +259,7 @@ afterAll(async () => {
   await (toAccrual as World | undefined)?.f.close();
 });
 
-describe('SS-PLAT-546 accruals → cash: a document reported on accruals is counted again when settled in cash after the change [T-0505]', () => {
+describe('SS-PLAT-546 accruals → cash: a document reported on accruals is counted again when settled in cash after the change [T-0499]', () => {
   it('September (accruals) reports every document in full on its date', async () => {
     expect((await prepare(toCash, SEP)).raw).toEqual(
       full({
@@ -267,10 +272,72 @@ describe('SS-PLAT-546 accruals → cash: a document reported on accruals is coun
     );
   });
 
-  it('October (cash): the credit allocated to an invoice moves no cash, nothing is reported or listed', async () => {
+  it('October (cash): the credit allocated to an invoice moves no cash and nothing is reported; every document open at the change is listed', async () => {
     const oct = await prepare(toCash, OCT);
     expect(oct.raw).toEqual(full({}));
-    expect(oct.basisChangeItems).toEqual([]);
+    expect(oct.basisChange).toEqual({
+      effectiveFrom: '2026-10-01',
+      fromBasis: 'accrual',
+      toBasis: 'cash',
+    });
+    // Listed while open: their GST will be counted again when paid (SS-PLAT-548).
+    expect(await items(toCash, OCT)).toEqual([
+      [
+        toCash.bill,
+        'accrual',
+        'reported_again',
+        '-2750.0000',
+        '0.0000',
+        '250.0000',
+        '0.0000',
+        '0.0000',
+        '0.0000',
+      ],
+      [
+        toCash.inv1,
+        'accrual',
+        'reported_again',
+        '825.0000',
+        '75.0000',
+        '0.0000',
+        '0.0000',
+        '0.0000',
+        '0.0000',
+      ],
+      [
+        toCash.inv2,
+        'accrual',
+        'reported_again',
+        '1375.0000',
+        '125.0000',
+        '0.0000',
+        '0.0000',
+        '0.0000',
+        '0.0000',
+      ],
+      [
+        toCash.cn,
+        'accrual',
+        'reported_again',
+        '-220.0000',
+        '-20.0000',
+        '0.0000',
+        '0.0000',
+        '0.0000',
+        '0.0000',
+      ],
+      [
+        toCash.cn2,
+        'accrual',
+        'reported_again',
+        '-220.0000',
+        '-20.0000',
+        '0.0000',
+        '0.0000',
+        '0.0000',
+        '0.0000',
+      ],
+    ]);
   });
 
   it('November (cash): the cash query counts again 825 + 1,155 − 220 of sales and the 2,750 bill; the recovery is counted once', async () => {
@@ -285,17 +352,57 @@ describe('SS-PLAT-546 accruals → cash: a document reported on accruals is coun
     );
   });
 
-  it('November lists each document counted again with its share (SS-PLAT-548)', async () => {
+  it('November lists each document open at the change with the share settled in it, counted again (SS-PLAT-548)', async () => {
     expect(await items(toCash, NOV)).toEqual([
-      [toCash.bill, 'accrual', 'reported_again', '0.0000', '0.0000', '250.0000'],
-      [toCash.inv1, 'accrual', 'reported_again', '825.0000', '75.0000', '0.0000'],
-      [toCash.inv2, 'accrual', 'reported_again', '1155.0000', '105.0000', '0.0000'],
-      [toCash.cn, 'accrual', 'reported_again', '-220.0000', '-20.0000', '0.0000'],
+      [
+        toCash.bill,
+        'accrual',
+        'reported_again',
+        '-2750.0000',
+        '0.0000',
+        '250.0000',
+        '0.0000',
+        '0.0000',
+        '250.0000',
+      ],
+      [
+        toCash.inv1,
+        'accrual',
+        'reported_again',
+        '825.0000',
+        '75.0000',
+        '0.0000',
+        '825.0000',
+        '75.0000',
+        '0.0000',
+      ],
+      [
+        toCash.inv2,
+        'accrual',
+        'reported_again',
+        '1375.0000',
+        '125.0000',
+        '0.0000',
+        '1155.0000',
+        '105.0000',
+        '0.0000',
+      ],
+      [
+        toCash.cn,
+        'accrual',
+        'reported_again',
+        '-220.0000',
+        '-20.0000',
+        '0.0000',
+        '-220.0000',
+        '-20.0000',
+        '0.0000',
+      ],
     ]);
   });
 });
 
-describe('SS-PLAT-547 cash → accruals: the share of a cash-basis document settled after the change is never reported [T-0505]', () => {
+describe('SS-PLAT-547 cash → accruals: the share of a cash-basis document settled after the change is never reported [T-0499]', () => {
   it('September (cash) reports only the 550 received', async () => {
     expect((await prepare(toAccrual, SEP)).raw).toEqual(full({ G1: '550.0000', '1A': '50.0000' }));
   });
@@ -304,18 +411,114 @@ describe('SS-PLAT-547 cash → accruals: the share of a cash-basis document sett
     expect((await prepare(toAccrual, NOV)).raw).toEqual(full({ '1A': '125.0000' }));
   });
 
-  it('November lists each document whose settled share no BAS reports (SS-PLAT-548)', async () => {
-    expect(await items(toAccrual, NOV)).toEqual([
-      [toAccrual.bill, 'cash', 'not_reported', '0.0000', '0.0000', '250.0000'],
-      [toAccrual.inv1, 'cash', 'not_reported', '825.0000', '75.0000', '0.0000'],
-      [toAccrual.inv2, 'cash', 'not_reported', '1155.0000', '105.0000', '0.0000'],
-      [toAccrual.cn, 'cash', 'not_reported', '-220.0000', '-20.0000', '0.0000'],
+  it('October and November list each document open at the change; its GST is reported by no BAS (SS-PLAT-548)', async () => {
+    expect(await items(toAccrual, OCT)).toEqual([
+      [
+        toAccrual.bill,
+        'cash',
+        'not_reported',
+        '-2750.0000',
+        '0.0000',
+        '250.0000',
+        '0.0000',
+        '0.0000',
+        '0.0000',
+      ],
+      [
+        toAccrual.inv1,
+        'cash',
+        'not_reported',
+        '825.0000',
+        '75.0000',
+        '0.0000',
+        '0.0000',
+        '0.0000',
+        '0.0000',
+      ],
+      [
+        toAccrual.inv2,
+        'cash',
+        'not_reported',
+        '1375.0000',
+        '125.0000',
+        '0.0000',
+        '0.0000',
+        '0.0000',
+        '0.0000',
+      ],
+      [
+        toAccrual.cn,
+        'cash',
+        'not_reported',
+        '-220.0000',
+        '-20.0000',
+        '0.0000',
+        '0.0000',
+        '0.0000',
+        '0.0000',
+      ],
+      [
+        toAccrual.cn2,
+        'cash',
+        'not_reported',
+        '-220.0000',
+        '-20.0000',
+        '0.0000',
+        '0.0000',
+        '0.0000',
+        '0.0000',
+      ],
     ]);
-    expect(await items(toAccrual, OCT)).toEqual([]);
+    expect(await items(toAccrual, NOV)).toEqual([
+      [
+        toAccrual.bill,
+        'cash',
+        'not_reported',
+        '-2750.0000',
+        '0.0000',
+        '250.0000',
+        '0.0000',
+        '0.0000',
+        '250.0000',
+      ],
+      [
+        toAccrual.inv1,
+        'cash',
+        'not_reported',
+        '825.0000',
+        '75.0000',
+        '0.0000',
+        '825.0000',
+        '75.0000',
+        '0.0000',
+      ],
+      [
+        toAccrual.inv2,
+        'cash',
+        'not_reported',
+        '1375.0000',
+        '125.0000',
+        '0.0000',
+        '1155.0000',
+        '105.0000',
+        '0.0000',
+      ],
+      [
+        toAccrual.cn,
+        'cash',
+        'not_reported',
+        '-220.0000',
+        '-20.0000',
+        '0.0000',
+        '-220.0000',
+        '-20.0000',
+        '0.0000',
+      ],
+    ]);
   });
 });
 
-describe('SS-PLAT-549 flows reported once across the change [T-0505]', () => {
+describe('SS-PLAT-549 flows reported once across the change [T-0499]', () => {
   it('a debt written off before the change and recovered after it: GST once on both paths, and never listed', async () => {
     // accruals → cash: invoice 1A +125 (July), write-off 1B +125 (September), recovery 1A +125
     // (November, cash receipt): net 125 once. cash → accruals: nothing until the recovery, 1A +125.
@@ -329,5 +532,34 @@ describe('SS-PLAT-549 flows reported once across the change [T-0505]', () => {
   it('a period with no change behind it lists nothing', async () => {
     expect((await prepare(toCash, SEP)).basisChangeItems).toEqual([]);
     expect((await prepare(toAccrual, SEP)).basisChangeItems).toEqual([]);
+  });
+});
+
+describe('SS-PLAT-548 recording a lodgement after a change of basis needs the preparer to state the figures were adjusted [T-0499]', () => {
+  const lodge = (w: World, p: [string, string], adjusted?: boolean) =>
+    w.f.inTenant((trx) =>
+      recordBasLodgement(trx, {
+        companyId: w.f.companyId,
+        from: p[0],
+        to: p[1],
+        lodgedOn: '2026-12-10',
+        ...(adjusted === undefined ? {} : { basisChangeAdjusted: adjusted }),
+      }),
+    );
+
+  it('September (before the change) records as before', async () => {
+    expect((await lodge(toCash, SEP)).replayed).toBe(false);
+  });
+
+  it('October and November are refused BASIS_CHANGE_NOT_ADJUSTED without the statement, on both paths', async () => {
+    for (const w of [toCash, toAccrual])
+      for (const p of [OCT, NOV])
+        await expect(lodge(w, p)).rejects.toMatchObject({ code: 'BASIS_CHANGE_NOT_ADJUSTED' });
+    await expect(lodge(toCash, OCT, false)).rejects.toThrow(/open at it/);
+  });
+
+  it('with the statement October records, and a replay without it returns the record', async () => {
+    expect((await lodge(toAccrual, OCT, true)).replayed).toBe(false);
+    expect((await lodge(toAccrual, OCT)).replayed).toBe(true);
   });
 });
