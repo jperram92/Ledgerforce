@@ -464,7 +464,7 @@ function releaseQuery(): string {
     new URL('../../../../Docs/process/release-conditions.md', import.meta.url),
     'utf8',
   );
-  const m = /<!-- release-query: payout-late-match -->\s*```sql\n([\s\S]*?)```/.exec(doc);
+  const m = /release-query: payout-late-match -->\s*```sql\n([\s\S]*?)```/.exec(doc);
   if (!m?.[1]) throw new Error('release query not found in release-conditions.md');
   return m[1].trim().replace(/;$/, '');
 }
