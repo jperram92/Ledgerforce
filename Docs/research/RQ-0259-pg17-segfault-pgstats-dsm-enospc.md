@@ -292,6 +292,9 @@ that are named are `LWLockAcquire ← pgstat_fetch_entry ← … StartAutoVacWor
 
 ## Proposed changes needing the owner's OK (not applied)
 
+> **Applied 2026-12-24.** The product owner approved both diffs below; they are in commit dbf56a3d
+> (DL-1743). "Not applied" in this record describes the state when it was written.
+
 **CI** (`.github/workflows/ci.yml`): add `--shm-size=1g` to each of the three `postgres:17`
 services (`db`, `invariants`, `verify`). R5 shows 60,000 relations with no ENOSPC at 1 GB. The
 runner has 16 GB of RAM, and tmpfs uses only what is written.
