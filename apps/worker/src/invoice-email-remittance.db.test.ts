@@ -11,6 +11,9 @@
  *   body print B; an unchanged account and a PDF that prints none send as today; a legacy rendition
  *   (account unknown) is held, never treated as "none printed"; without an outbox the email fails
  *   retryably; the check holds the remittance designation until the email transaction ends.
+ * T-0489 re-review 1 N1, N3 (DL-1771): the email body shows bank details only when the attached PDF
+ *   printed them, so it never gives an account the PDF does not; with nothing else shown it says to
+ *   contact the business. Bank details shown count as a way to pay (no contact line then).
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { withTenant, type Database } from '@ledgerforce/db';
@@ -27,7 +30,12 @@ import {
   designateRemittanceAccount,
   type PostedInvoiceFixture,
 } from '@ledgerforce/documents/testing';
-import { storedInvoiceEmailHandler, type EmailMessage, type EmailSender } from '@ledgerforce/email';
+import {
+  CONTACT_TO_PAY_LINE,
+  storedInvoiceEmailHandler,
+  type EmailMessage,
+  type EmailSender,
+} from '@ledgerforce/email';
 import { deliver, enqueue, HandlerRegistry, type OutboxHandler } from '@ledgerforce/outbox';
 import { createOutboxHarness, type OutboxHarness } from '@ledgerforce/outbox/testing';
 import { LocalKeyringKms, type Kms } from '@ledgerforce/shared/crypto';
@@ -185,6 +193,45 @@ describe('SS-PLAT-489 the invoice email holds a stored PDF whose remittance acco
     expect(sender.sent).toHaveLength(1);
     expect(pdfText(sender.sent[0])).toContain('no-bsb');
     expect(outbox.events).toEqual([]);
+  }, 60_000);
+
+  it('SS-PLAT-524 a PDF that prints no account: the email body shows no account designated since, and says to contact the business [T-0489 re-review N1]', async () => {
+    const { x, aud, aud2 } = await scenario();
+    await archiveRemittanceAccount(x, aud);
+    const outbox = recordingOutbox();
+    await storePdf(x, outbox);
+    await designateRemittanceAccount(x, aud2);
+    const sender = new CapturingSender();
+    await run(
+      x,
+      storedInvoiceEmailHandler({ sender, kms, outbox }),
+      await event(x, INVOICE_PDF_STORED),
+    );
+    expect(sender.sent).toHaveLength(1);
+    const m = sender.sent[0];
+    for (const body of [m?.html ?? '', m?.text ?? '']) {
+      expect(body).not.toContain('063-000');
+      expect(body).not.toContain('50607080');
+      expect(body).toContain(CONTACT_TO_PAY_LINE);
+    }
+  }, 60_000);
+
+  it('SS-PLAT-524 a PDF that prints the account in force: the body shows it and, being a way to pay, no contact line [T-0489 re-review N3]', async () => {
+    const { x } = await scenario();
+    const outbox = recordingOutbox();
+    await storePdf(x, outbox);
+    const sender = new CapturingSender();
+    await run(
+      x,
+      storedInvoiceEmailHandler({ sender, kms, outbox }),
+      await event(x, INVOICE_PDF_STORED),
+    );
+    const m = sender.sent[0];
+    expect(m?.html).toContain('062-000');
+    expect(m?.html).toContain('10203040');
+    for (const body of [m?.html ?? '', m?.text ?? '']) {
+      expect(body).not.toContain(CONTACT_TO_PAY_LINE);
+    }
   }, 60_000);
 
   // Changed by the T-0470 security review (M-1, DL-1697): a legacy PDF of a company that has had a

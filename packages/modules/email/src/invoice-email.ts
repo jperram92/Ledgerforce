@@ -36,8 +36,10 @@
  *   is sent, from the invoice's AR open item, held with the ledger's open-item lock until the email
  *   transaction ends. When it differs from the total, text and HTML (a note below the invoice, never
  *   inside it) also say "Invoice total X; payments and credits received Y". The PDF is unchanged.
- *   An invoice whose PDF was issued again after a person's review (T-0487) is not emailed when
- *   nothing is owed any more (paid or credited since); that is decided here, at send time.
+ *   When nothing is owed (paid or credited), the email still goes out as the customer's copy of the
+ *   invoice, saying so and giving no way to pay (DL-1756, DL-1760). Ways to pay shown: the printed
+ *   methods still accepted, and bank details only when the attached PDF printed them; when none is
+ *   shown, a contact line (T-0489, DL-1770, DL-1771).
  *   One email per invoice: deliveries of one invoice's email are serialised with a per-invoice
  *   advisory lock (`lf.invoice_email:<id>`) taken before the dedupe check, so parallel deliveries
  *   (a second worker) send one email (security review L-1).
@@ -47,9 +49,12 @@
  *   credit/adjustment-note emails, card T-0497): what the email says about the seller, buyer and
  *   amounts comes from the document the customer holds or receives — the attached version's
  *   snapshot (an adjustment note's own snapshot; a statement's as-at data) — never from live data
- *   that may have changed since. Without such a snapshot, the email names no seller and asks the
- *   customer to check by phone on a number they already know. Only the recipients, the amount still
- *   owed (stated as such) and the remittance account in force are live.
+ *   that may have changed since. When the document was never stored or sent by LedgerForce there is
+ *   nothing to contradict, so the seller comes from the current settings; only when what was printed
+ *   is unknown (stored before snapshots, or sent without a stored copy) does the email name no
+ *   seller and ask the customer to check by phone on a number they already know (DL-1770). Only the
+ *   recipients, the amount still owed (stated as such) and the remittance account in force (shown
+ *   only where the document printed one, DL-1771) are live.
  * - sendRemittanceAdvice: one advice to the supplier's Remittance contact listing the bills paid
  *   (called by the payment-batch confirmation, T-0057).
  * Amounts are formatted from decimal strings (no floating point).
@@ -216,7 +221,13 @@ type PdfSource = (
 type StoredSource = (
   trx: Trx,
   c: { companyId: string; invoiceId: string; partyId: string; aggregateType: string },
-) => Promise<{ filename: string; content: Uint8Array; snapshot: unknown } | null>;
+) => Promise<{
+  filename: string;
+  content: Uint8Array;
+  snapshot: unknown;
+  /** Whether the attached PDF printed a remittance account (T-0489 re-review N1). */
+  printsAccount: boolean;
+} | null>;
 
 /** Subject, text and HTML of an invoice email. */
 interface InvoiceEmailBody {
@@ -375,12 +386,6 @@ function plainBody(
   };
 }
 
-/**
- * The payment link (T-0165), only when something is owed and Stripe is allowed by both the methods
- * the document prints and the company's live accepted methods (T-0489, DL-1734): a link the PDF
- * does not offer, or one the company no longer accepts, is not offered. `null` on either side means
- * none saved, so the billing format decides, as before.
- */
 /** The company's accepted payment methods now (null = none saved). */
 async function liveMethods(trx: Trx, companyId: string): Promise<readonly string[] | null> {
   const live = await trx
@@ -391,6 +396,12 @@ async function liveMethods(trx: Trx, companyId: string): Promise<readonly string
   return live?.accepted_payment_methods ?? null;
 }
 
+/**
+ * The payment link (T-0165), only when something is owed and Stripe is allowed by both the methods
+ * the document prints and the company's live accepted methods (T-0489, DL-1734): a link the PDF
+ * does not offer, or one the company no longer accepts, is not offered. `null` on either side means
+ * none saved, so the billing format decides, as before.
+ */
 async function linkFor(
   trx: Trx,
   deps: InvoiceEmailDeps,
@@ -488,13 +499,16 @@ function invoiceEmail(
         if (stored.snapshot !== null && stored.snapshot !== undefined) {
           // The body is the attached PDF's document: its snapshot plus the account in force
           // (the check above found the PDF's account still in force) (T-0470 re-review M-3).
+          // Only when the PDF printed an account: an account designated after a PDF that printed
+          // none is never shown, so the email gives no account the PDF does not (T-0489 re-review
+          // N1, DL-1771); the contact line then appears when nothing else is shown.
           const printed = invoiceDocumentFromSnapshot(stored.snapshot);
           const r = await remittanceFor(trx, companyId, {
             kms: deps.kms ?? null,
             currency: printed.currency,
             acceptedPaymentMethods: printed.acceptedPaymentMethods,
           });
-          const doc = { ...printed, bankTransfer: r.bankTransfer };
+          const doc = { ...printed, bankTransfer: stored.printsAccount ? r.bankTransfer : null };
           const link = await linkFor(
             trx,
             deps,
@@ -603,6 +617,7 @@ export function storedInvoiceEmailHandler(deps: InvoiceEmailDeps): OutboxHandler
         filename: check.rendition.fileName,
         content: check.rendition.content,
         snapshot: check.rendition.snapshot,
+        printsAccount: check.rendition.printed.kind === 'account',
       };
     },
   });

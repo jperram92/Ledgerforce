@@ -8478,3 +8478,18 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - Mutations, each caught: reminder without the open-item lock, reminder sent when nothing is owed, nameless reminder without a PDF, no contact line.
 - Note: first written as DL-1758, which was reserved for T-0502. The coordinator renumbered it to DL-1770 before this branch merged, and nothing else changed.
 - Status: accepted
+
+### DL-1771 — T-0489 re-review 1 N1 to N6: bank details only when the PDF printed them; old rule texts corrected; three rules tested; payment-link follow-ups carded; DL-1733 (as changed by DL-1770), DL-1734 and DL-1770 confirmed by the security review
+- Date: 2026-12-24 · By: claude · Task: T-0489 · Category: security
+- Decision:
+  1. N1: the stored invoice email shows bank details only when the attached PDF printed an account (`printed.kind === 'account'`). An account designated after a PDF that printed none is never shown: the email gives no account the PDF does not. With nothing else shown, the contact line appears (DL-1770). The alternative, issuing the PDF again, was not chosen: the PDF was correct when issued, and the email can simply not add to it.
+  2. N2: three texts said "without a snapshot, no seller". They now follow DL-1770: RQ-0260 (addendum; the original text kept), the rule in the `invoice-email.ts` file comment, and T-0497 AC-1. The outdated file-comment line about reviewed invoices not being emailed when nothing is owed now follows DL-1760. The `linkFor` comment is back above `linkFor` (N8).
+  3. N3: committed tests for three rules the reviewer's mutations left green: bank details shown count as a way to pay, the contact line in the plain body, and the reminder's invoice-email lock. Each fails when its rule is removed.
+  4. N5 (links already emailed after Stripe is turned off) and N6 ("$" in the payment-link block for other currencies) are T-0501 AC-4 and AC-5.
+  5. The security re-review passed. DL-1733 as changed by DL-1770, DL-1734 and DL-1770 are accepted, as recorded on the coordinator's instruction. Their ADR status is unchanged ("none").
+- Why: T-0489 security re-review 1 (`.agent/evidence/T-0489/security-review-2.md`).
+- Not done: N7 (the plain text gives neither the bank details nor the contact line when the HTML shows bank details; Info, the PDF has them). The N8 case of a company without a legal name was not changed.
+- Evidence:
+  - RED: `red-rereview1-N1.txt`.
+  - Mutations, each caught by 1 test: `mutation-rereview1-*.txt` (four files).
+- Status: accepted

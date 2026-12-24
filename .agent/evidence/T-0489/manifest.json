@@ -262,6 +262,222 @@
       "provider": "claude",
       "timestamp": "2026-12-24T20:32:35.505Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-523",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "8 test(s): apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] › SS-PLAT-523 after the company is renamed, the reminder names the seller of the PDF in force | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] › SS-PLAT-523 LedgerForce never stored or sent a PDF: the reminder names the seller from the current settings and does not say \"the invoice we sent\" [review L2] | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] › SS-PLAT-523 a PDF stored before snapshots: no seller, in the reviewer’s wording [review L2] | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] › SS-PLAT-523 an invoice email was sent but no PDF is stored (the seller it printed is unknown): no seller [review L2] | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] › SS-PLAT-523 the reminder states what is owed when it is sent; paid in full after it was queued, nothing is sent [review L1] | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] › SS-PLAT-523 a receipt allocated while the reminder is being sent waits for it (the open-item lock) [review L1] | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-523 SS-PLAT-524 the plain body and the reminder lock [T-0489 re-review N3] › SS-PLAT-524 a PDF stored before snapshots (plain body), something owed and no link: the contact line in text and HTML | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-523 SS-PLAT-524 the plain body and the reminder lock [T-0489 re-review N3] › SS-PLAT-523 the reminder waits for an invoice email of the same invoice being sent (the invoice-email lock)",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-524",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "12 test(s): apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] › SS-PLAT-524 Stripe printed but no longer accepted: no link | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] › SS-PLAT-524 Stripe accepted now but not printed on the PDF: no link | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] › SS-PLAT-524 Stripe on both sides, or nothing saved on either: the link is offered | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] › SS-PLAT-524 part paid: the balance owing, the total and what was received; paid: \"nothing is owed\" and no link, text and HTML | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] › SS-PLAT-524 Stripe printed, live bank transfer only, no link: no mention of the card link and a contact line in text and HTML [review L3] | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] › SS-PLAT-524 nothing saved when printed, live bank transfer only: a contact line [review L3] | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] › SS-PLAT-524 a way to pay is shown (the payment link): no contact line [review L3] | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-524 an invoice in a currency other than AUD names it in the email and the reminder [T-0489 review I2] › SS-PLAT-524 a company whose base currency is NZD issues an NZD invoice: \"1,375.00 NZD\", never \"$\", in the invoice email (text and HTML) and the reminder | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-523 SS-PLAT-524 the plain body and the reminder lock [T-0489 re-review N3] › SS-PLAT-524 a PDF stored before snapshots (plain body), something owed and no link: the contact line in text and HTML | apps/worker/src/customer-email-details.db.test.ts › SS-PLAT-523 SS-PLAT-524 the plain body and the reminder lock [T-0489 re-review N3] › SS-PLAT-523 the reminder waits for an invoice email of the same invoice being sent (the invoice-email lock) | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-489 the invoice email holds a stored PDF whose remittance account was replaced [T-0470] › SS-PLAT-524 a PDF that prints no account: the email body shows no account designated since, and says to contact the business [T-0489 re-review N1] | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-489 the invoice email holds a stored PDF whose remittance account was replaced [T-0470] › SS-PLAT-524 a PDF that prints the account in force: the body shows it and, being a way to pay, no contact line [T-0489 re-review N3]",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-526",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "10 test(s): apps/worker/src/invoice-email-nothing-owed.db.test.ts › SS-PLAT-526 the invoice email asks for money only when money is owed, in the HTML and the text [T-0487, T-0489 review M1] › SS-PLAT-526 paid in full before the email: both parts say nothing is owed, with no payment instructions, bank details or link | apps/worker/src/invoice-email-nothing-owed.db.test.ts › SS-PLAT-526 the invoice email asks for money only when money is owed, in the HTML and the text [T-0487, T-0489 review M1] › SS-PLAT-526 cleared by a credit note: nothing is owed, never \"paid\", and no payment details | apps/worker/src/invoice-email-nothing-owed.db.test.ts › SS-PLAT-526 the invoice email asks for money only when money is owed, in the HTML and the text [T-0487, T-0489 review M1] › SS-PLAT-526 part paid: both parts give the balance, total and received, with the payment details | apps/worker/src/invoice-email-nothing-owed.db.test.ts › SS-PLAT-526 the invoice email asks for money only when money is owed, in the HTML and the text [T-0487, T-0489 review M1] › SS-PLAT-526 unpaid: the amount due with the payment details | apps/worker/src/invoice-email-nothing-owed.db.test.ts › SS-PLAT-526 the amount the email states cannot change while it is sent: the open-item lock [T-0487 review I4] › SS-PLAT-526 a receipt allocated to the invoice mid-send waits for the email to finish, then commits | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-526 before the decision the person sees whether an email goes out, to whom and what is owed [T-0487] › SS-PLAT-526 the view names the masked recipient and the amount owed; paid in full, the PDF is issued again and the held email still goes out once, saying nothing is owed and giving no way to pay; the email is then no longer held [re-review 1 K-1, L-5] | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-526 before the decision the person sees whether an email goes out, to whom and what is owed [T-0487] › SS-PLAT-526 a payment after the review: the email still goes out once, saying nothing is owed; retrying the old held event sends nothing more | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-526 before the decision the person sees whether an email goes out, to whom and what is owed [T-0487] › SS-PLAT-526 the decision carries what the page promised about the email; when that changed it is refused and nothing is recorded [re-review 1 L-6] | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-526 before the decision the person sees whether an email goes out, to whom and what is owed [T-0487] › SS-PLAT-526 no Billing To contact: the view says so and promises no email [re-review 1 L-10] | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-526 before the decision the person sees whether an email goes out, to whom and what is owed [T-0487] › SS-PLAT-526 part paid: the email states the balance owing, the total and what was received, never the total as due",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-489",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "8 test(s): apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-489 the invoice email holds a stored PDF whose remittance account was replaced [T-0470] › SS-PLAT-489 reviewer L-3: store with A, approve A → B, deliver the stored event — no email, a reissue is requested; the reissue sends one email printing B | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-489 the invoice email holds a stored PDF whose remittance account was replaced [T-0470] › SS-PLAT-489 with the account unchanged the stored PDF is sent as today and nothing is requested | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-489 the invoice email holds a stored PDF whose remittance account was replaced [T-0470] › SS-PLAT-489 a PDF that prints no account (\"none\") is sent even after an account is designated | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-489 the invoice email holds a stored PDF whose remittance account was replaced [T-0470] › SS-PLAT-524 a PDF that prints no account: the email body shows no account designated since, and says to contact the business [T-0489 re-review N1] | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-489 the invoice email holds a stored PDF whose remittance account was replaced [T-0470] › SS-PLAT-524 a PDF that prints the account in force: the body shows it and, being a way to pay, no contact line [T-0489 re-review N3] | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-489 the invoice email holds a stored PDF whose remittance account was replaced [T-0470] › SS-PLAT-489 a legacy rendition (printed account unknown) is never sent as \"none printed\": permanent REISSUE_NEEDS_REVIEW, no request | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-489 the invoice email holds a stored PDF whose remittance account was replaced [T-0470] › SS-PLAT-489 without an outbox to request a reissue the email fails retryably and sends nothing | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-489 the invoice email holds a stored PDF whose remittance account was replaced [T-0470] › SS-PLAT-489 a change of the designation cannot commit while the email is being sent",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-497",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "5 test(s): apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-497 the email locks the designation before it reads the body; archive and wiring [T-0470] › SS-PLAT-497 a designation change cannot commit while the email reads the body it prints | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-497 the email locks the designation before it reads the body; archive and wiring [T-0470] › SS-PLAT-497 archiving the designated account waits for the email (ar_settings lock alone) and neither side deadlocks | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-497 the email locks the designation before it reads the body; archive and wiring [T-0470] › SS-PLAT-497 an archive that holds the account row when the email starts ends without a deadlock (review L-2) | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-497 the email locks the designation before it reads the body; archive and wiring [T-0470] › SS-PLAT-497 a designation pointing to an account that is no longer active is not in force | apps/worker/src/invoice-email-remittance.db.test.ts › SS-PLAT-497 the email locks the designation before it reads the body; archive and wiring [T-0470] › SS-PLAT-497 the worker wires its outbox into the invoice email (an outdated PDF requests a reissue)",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-500",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "1 test(s): apps/worker/src/invoice-email-snapshot.db.test.ts › SS-PLAT-500 the invoice email is built from the snapshot of the PDF it attaches [T-0470] › SS-PLAT-500 after seller name, ABN and customer name change, subject, text and body show the originals with the new account",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-501",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "1 test(s): apps/worker/src/invoice-email-snapshot.db.test.ts › SS-PLAT-501 the email of a served PDF without a snapshot names no seller, ABN or customer [T-0470] › SS-PLAT-501 a legacy PDF of a company that never had a remittance account: number, amount and due date only",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-496",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "5 test(s): apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-496 a reissue requested by opening the PDF never emails the customer [T-0470] › SS-PLAT-496 an invoice never emailed: the reissue is stored and no email is sent | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-496 a reissue requested by opening the PDF never emails the customer [T-0470] › SS-PLAT-496 an invoice already emailed: the reissue is stored and nothing more is sent | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-496 a reissue requested by opening the PDF never emails the customer [T-0470] › SS-PLAT-496 an invoice already paid: the reissue is stored and no email is sent | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-496 a reissue requested by opening the PDF never emails the customer [T-0470] › SS-PLAT-496 the held email still sends once after its own reissue; an old stored event without a purpose still sends | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-496 a reissue requested by opening the PDF never emails the customer [T-0470] › SS-PLAT-496 a reissue-only request that finds the PDF in force stores and publishes nothing",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-502",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "5 test(s): apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-502 reissue request guards [T-0470] › SS-PLAT-502 a held email is not lost when its own request finds the reissue already stored | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-502 reissue request guards [T-0470] › SS-PLAT-502 two concurrent requests with none pending queue one event (advisory lock) | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-502 reissue request guards [T-0470] › SS-PLAT-502 a request lost for longer than the age limit without a failure no longer blocks; one with a failure still does | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-502 a failed request blocks only while its Sync issue is unresolved or its failure is recent [T-0470] › SS-PLAT-502 the reviewer case: 30 days old, failure 30 days old, no Sync issue — a new request is queued; no second version or email follows | apps/worker/src/invoice-pdf-reissue-only.db.test.ts › SS-PLAT-502 a failed request blocks only while its Sync issue is unresolved or its failure is recent [T-0470] › SS-PLAT-502 the same request with an open Sync issue still blocks",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-511",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "4 test(s): apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-511 a person resolves a legacy PDF that needs review [T-0487] › SS-PLAT-511 the view shows today’s document and the masked account; a reissue review lets the PDF job store version 2 with a snapshot | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-511 a person resolves a legacy PDF that needs review [T-0487] › SS-PLAT-511 refusals: details changed before the decision, missing confirmations, a short reason, no review needed, no PDF, a reused key | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-511 a person resolves a legacy PDF that needs review [T-0487] › SS-PLAT-511 details changed after the decision: the PDF job stores nothing (REVIEW_OUTDATED); a new review then works | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-511 a person resolves a legacy PDF that needs review [T-0487] › SS-PLAT-511 SS-PLAT-529 a mismatch prints and sends nothing, keeps the PDF blocked and keeps the Sync issues open with a note saying what to do",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-529",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "4 test(s): apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-511 a person resolves a legacy PDF that needs review [T-0487] › SS-PLAT-511 SS-PLAT-529 a mismatch prints and sends nothing, keeps the PDF blocked and keeps the Sync issues open with a note saying what to do | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-529 which Sync issues a review touches, and held emails from before error codes [T-0487] › SS-PLAT-529 a reissue review resolves only this invoice’s REISSUE_NEEDS_REVIEW issues of the PDF job and the invoice email in this company | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-529 which Sync issues a review touches, and held emails from before error codes [T-0487] › SS-PLAT-529 an email held before failures carried an error code counts as held, and the review resolves its issue | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-529 which Sync issues a review touches, and held emails from before error codes [T-0487] › SS-PLAT-529 after a mismatch the email stays held, so the invoice is not reminded, and another person’s reissue resolves the issues",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-512",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "2 test(s): apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-512 the held invoice email is sent once after the review [T-0487] › SS-PLAT-512 held email: one email with the new PDF and a body from its snapshot; retries send nothing more | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-512 the held invoice email is sent once after the review [T-0487] › SS-PLAT-512 an invoice whose email was not held gets no email from the review",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-527",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "2 test(s): apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-527 after a mismatch, only another person may record a reissue [T-0487] › SS-PLAT-527 the person who recorded the mismatch is refused and told why, also after a change and change back; another person may issue it | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-527 every earlier review is shown with who decided and why [re-review 1 L-9] › SS-PLAT-527 after A’s mismatch and B’s reissue that became outdated, C sees both, newest first, with names and reasons",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-528",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "5 test(s): apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-528 one review at a time, one email per invoice [T-0487] › SS-PLAT-528 a second review is refused while a reissue is pending | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-528 one review at a time, one email per invoice [T-0487] › SS-PLAT-528 a download reissues the PDF before the review’s own request is handled: the promised email still goes out, once [re-review 1 L-7] | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-528 one review at a time, one email per invoice [T-0487] › SS-PLAT-528 a detail changed after the decision and changed back: the failed request does not leave the invoice stuck; a new decision issues it and closes the failure [re-review 1 L-8] | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-528 one review at a time, one email per invoice [T-0487] › SS-PLAT-528 two reviews at the same time: the second waits on the per-invoice lock and is then refused; one review, one request | apps/worker/src/invoice-pdf-review.db.test.ts › SS-PLAT-528 one review at a time, one email per invoice [T-0487] › SS-PLAT-528 two deliveries of the held email at the same time send one email",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-411",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "3 test(s): apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-411 rendering runs on its own queue [T-0390] › SS-PLAT-411 SS-PLAT-412 posted → request (no render on outbox.deliver) → render on outbox.render → stored → email with the stored PDF | apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-411 rendering runs on its own queue [T-0390] › SS-PLAT-411 with groupConcurrency 1 one fetch statement takes one job per tenant; the other tenant renders next | apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-411 two render workers never run one tenant twice at once [T-0390 security review M-1] › SS-PLAT-411 with OUTBOX_RENDER_WORK two workers fetching one job each at the same moment never take two jobs of one tenant; the other tenant takes the second slot",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-412",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "4 test(s): apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-411 rendering runs on its own queue [T-0390] › SS-PLAT-411 SS-PLAT-412 posted → request (no render on outbox.deliver) → render on outbox.render → stored → email with the stored PDF | apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-412 the invoice email attaches the stored PDF [T-0390] › SS-PLAT-412 without a stored rendition the email fails retryably, renders nothing and sends nothing | apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-412 the invoice email attaches the stored PDF [T-0390] › SS-PLAT-412 with a payment link the link is in the body only; the attachment is still the stored PDF | apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-412 a stored-PDF event cannot attach another tenant's or company's PDF [T-0390 security review L-2] › SS-PLAT-412 an event in tenant A naming tenant B's invoice, or in company A2 naming company A's invoice, attaches nothing and sends nothing; the lookup sees no other tenant's or company's rendition",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-413",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "2 test(s): apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-413 an invoice over the size cap [T-0390] › SS-PLAT-413 dead-letters at once as TOO_LARGE without rendering or emailing; the one-click retry returns to outbox.render | apps/worker/src/invoice-render-queue.db.test.ts › SS-PLAT-413 the legacy rendering invoice email cannot bypass the size cap [T-0390 security review L-1] › SS-PLAT-413 invoiceEmailHandler refuses an invoice over the cap (TOO_LARGE) before rendering and a renderer result that is no PDF (NOT_A_PDF); nothing is sent",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC01-03",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "1 test(s): packages/modules/email/src/invoice-email.db.test.ts › SS-UC01-03 / SS-UC02-04: invoice emailed with its PDF to Billing To and CC › SS-UC01-03 SS-UC02-04 the posted invoice event sends one email To the Billing To contact, Cc the Billing CC, with the PDF attached; redelivery sends nothing",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC02-04",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "1 test(s): packages/modules/email/src/invoice-email.db.test.ts › SS-UC01-03 / SS-UC02-04: invoice emailed with its PDF to Billing To and CC › SS-UC01-03 SS-UC02-04 the posted invoice event sends one email To the Billing To contact, Cc the Billing CC, with the PDF attached; redelivery sends nothing",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC06-08",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "2 test(s): packages/modules/email/src/invoice-email.db.test.ts › SS-UC06-08: Remittance advices emailed › SS-UC06-08 the supplier Remittance contact receives one advice listing the bills paid | packages/modules/email/src/invoice-email.db.test.ts › SS-UC06-08: Remittance advices emailed › a party without the contact role gets no email: NO_RECIPIENT",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC01-15",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "3 test(s): packages/modules/email/src/invoice-email.db.test.ts › SS-UC01-15: the emailed invoice follows the accepted payment methods (T-0165) › SS-UC01-15 with [bank_transfer] no Stripe link is requested or sent, and the email shows the bank-transfer block [T-0165] | packages/modules/email/src/invoice-email.db.test.ts › SS-UC01-15: the emailed invoice follows the accepted payment methods (T-0165) › SS-UC01-15 with [bank_transfer, stripe] the link is requested once and sent with both blocks [T-0165] | packages/modules/email/src/invoice-email.db.test.ts › SS-UC01-15: the emailed invoice follows the accepted payment methods (T-0165) › SS-UC01-16 with a KMS the emailed invoice prints the designated remittance account and the phone line; the delivery record holds no number [T-0180]",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC01-16",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "1 test(s): packages/modules/email/src/invoice-email.db.test.ts › SS-UC01-15: the emailed invoice follows the accepted payment methods (T-0165) › SS-UC01-16 with a KMS the emailed invoice prints the designated remittance account and the phone line; the delivery record holds no number [T-0180]",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC04-01",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "1 test(s): packages/modules/email/src/reminder-email.db.test.ts › SS-UC04-01: Reminder 1 at 7 days overdue › SS-UC04-01 the Billing To contact receives reminder 1 (SMTP sink), with Billing CC copied",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC04-03",
+      "file": ".agent/evidence/T-0489/20261224-205222-tests-db.json",
+      "test": "1 test(s): packages/modules/email/src/reminder-email.db.test.ts › SS-UC04-03: Reminders are idempotent per step › SS-UC04-03 a same-day re-run queues nothing and a re-delivered event sends no second email",
+      "commit": "80302ad8cba4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:52:22.843Z",
+      "result": "passed"
     }
   ]
 }

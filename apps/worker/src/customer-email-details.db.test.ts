@@ -34,6 +34,7 @@ import {
   type PostedInvoiceFixture,
 } from '@ledgerforce/documents/testing';
 import {
+  CONTACT_TO_PAY_LINE,
   NOTHING_OWED_NOTE,
   REMINDER_QUEUED_TOPIC,
   reminderEmailHandler,
@@ -125,6 +126,27 @@ const run = (x: PostedInvoiceFixture, handler: OutboxHandler, eventId: string) =
 /** Stores the invoice's PDF (version 1, with its snapshot) through the real PDF job. */
 const storePdf = async (x: PostedInvoiceFixture) =>
   run(x, invoicePdfHandler({ renderer, outbox }), await event(x, INVOICE_PDF_REQUESTED));
+
+/** A PDF stored before snapshots (no snapshot, printed account unknown), as legacy rows are. */
+const storeLegacyPdf = (x: PostedInvoiceFixture) => {
+  const content = Buffer.from('%PDF-1.7\nlegacy\n%%EOF');
+  return inApp(x, (trx) =>
+    trx
+      .insertInto('app.document_rendition')
+      .values({
+        company_id: x.f.companyId,
+        document_type: CUSTOMER_INVOICE,
+        document_id: x.invoiceId,
+        file_name: `${x.invoiceNo}.pdf`,
+        content_type: 'application/pdf',
+        size_bytes: content.length,
+        sha256: createHash('sha256').update(content).digest('hex'),
+        content,
+        source_event_id: null,
+      })
+      .execute(),
+  );
+};
 
 /** The company's live accepted payment methods (null = none saved). */
 async function acceptMethods(x: PostedInvoiceFixture, methods: string[] | null): Promise<void> {
@@ -448,4 +470,35 @@ describe('SS-PLAT-524 an invoice in a currency other than AUD names it in the em
     expect(r?.text).toContain('1,000.00 NZD is still outstanding');
     expect(r?.text).not.toContain('$');
   }, 90_000);
+});
+
+describe('SS-PLAT-523 SS-PLAT-524 the plain body and the reminder lock [T-0489 re-review N3]', () => {
+  it('SS-PLAT-524 a PDF stored before snapshots (plain body), something owed and no link: the contact line in text and HTML', async () => {
+    const x = await fixture();
+    await storeLegacyPdf(x);
+    const sender = new CapturingSender();
+    await run(x, storedInvoiceEmailHandler({ sender, outbox }), await event(x, INVOICE_PDF_STORED));
+    expect(sender.sent).toHaveLength(1);
+    const m = sender.sent[0];
+    expect(m?.subject).toBe(`Invoice ${x.invoiceNo}`);
+    for (const body of [m?.text ?? '', m?.html ?? '']) expect(body).toContain(CONTACT_TO_PAY_LINE);
+  }, 60_000);
+
+  it('SS-PLAT-523 the reminder waits for an invoice email of the same invoice being sent (the invoice-email lock)', async () => {
+    const x = await fixture();
+    const c = await base.f.admin.connect();
+    let sending: Promise<unknown> | undefined;
+    try {
+      await c.query('BEGIN');
+      await c.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [
+        `lf.invoice_email:${x.invoiceId}`,
+      ]);
+      sending = remindAll(x);
+      expect(await stillPending(sending)).toBe('pending');
+    } finally {
+      await c.query('COMMIT');
+      c.release();
+    }
+    expect(await sending).toHaveLength(1);
+  }, 60_000);
 });

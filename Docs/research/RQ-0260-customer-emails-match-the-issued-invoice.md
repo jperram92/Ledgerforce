@@ -118,3 +118,35 @@ Metadata policy (DL-1587) and the pdfUrl origin rule (T-0449) are untouched.
   companies without a renderer only and errs on the safe side.
 - The balance owing is read when the email is sent; a payment allocated a minute later is not
   reflected. Xero behaves the same way (F1).
+
+## Addendum — 2026-12-24 (T-0489 security reviews 1 and re-review 1; DL-1756, DL-1770, DL-1771)
+
+This addendum changes F3, conclusions 1 and 2, and the residual risks above. Those sections are kept
+as first written.
+
+- **Seller (conclusion 1, as changed by DL-1770):**
+  - When LedgerForce never stored a PDF of the invoice and never emailed it, the customer holds
+    nothing from LedgerForce to contradict. The reminder names the seller from the company's current
+    settings and does not say "the invoice we sent".
+  - It names **no seller** only when the printed seller is unknown: a PDF stored before 0118, or an
+    invoice email recorded with no stored PDF. That second case covers F3's "company without a
+    renderer", which emails a PDF rendered at posting and records the email.
+  - The nameless wording is now the reviewer's: "We have left our name out because we cannot confirm
+    how it appears on your copy. Check that you have an invoice with this number and who it is from.
+    This email contains no bank details or payment link. If anything looks wrong, phone the business
+    on a number you already have, not one from an email."
+- **Amount (conclusion 2, as changed by DL-1756 and DL-1770):**
+  - When nothing is owed, the text and the HTML say "Nothing is owed on this invoice, so there is
+    nothing to pay." and offer no way to pay. Neither part says "paid", because a credit note may have
+    cleared the invoice.
+  - The reminder reads what is owed when it is sent, under the invoice-email and open-item locks, and
+    is not sent when nothing is owed.
+  - Amounts in a currency other than AUD carry the currency code.
+- **Ways to pay (DL-1770, DL-1771):**
+  - The email shows only the payment methods that are printed and still accepted.
+  - It shows bank details only when the attached PDF printed them.
+  - When nothing else is shown it says "Contact us on a number you already know to arrange payment."
+- **Residual risks, replaced:** the risk "a rendered-at-posting invoice gets reminders without a
+  seller name" still stands, for the reason above. In addition, an invoice that LedgerForce never
+  sent but the business sent another way under an older name gets the current name; LedgerForce
+  cannot know about that copy.
