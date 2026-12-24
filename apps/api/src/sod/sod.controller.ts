@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Get,
   Headers,
@@ -8,7 +9,7 @@ import {
   Query,
   Res,
 } from '@nestjs/common';
-import { holdBasRecordingFenceForTenant } from '@ledgerforce/db';
+import { BasRecordingBusyError, holdBasRecordingFenceForTenant } from '@ledgerforce/db';
 import { SOD_THRESHOLDS, type SodSettings, type SodThreshold } from '@ledgerforce/shared/sod';
 import type { Response } from 'express';
 import { sql } from 'kysely';
@@ -45,15 +46,22 @@ const fixed4 = (v: string): string => {
   return `${i.replace(/^0+(?=\d)/, '')}.${f.padEnd(4, '0')}`;
 };
 
-/** The change requested in the body, applied to the current settings. */
-function changed(body: unknown, current: SodSettings): { next: SodSettings; reason: string } {
+/** The fields a request sent, validated before any lock or wait (security review 1 L3, DL-1769). */
+interface SodPatch {
+  smallTeamMode?: boolean;
+  thresholds: Partial<Record<SodThreshold, string>>;
+  reportTimezone?: string;
+  reason: string;
+}
+
+function parse(body: unknown): SodPatch {
   if (typeof body !== 'object' || body === null) throw bad();
   const b = body as Record<string, unknown>;
   for (const k of Object.keys(b)) {
     if (!['small_team_mode', 'thresholds', 'report_timezone', 'reason'].includes(k)) throw bad();
   }
   if (typeof b.reason !== 'string' || b.reason.trim() === '' || b.reason.length > 2000) throw bad();
-  const thresholds = { ...current.thresholds };
+  const thresholds: Partial<Record<SodThreshold, string>> = {};
   if (b.thresholds !== undefined) {
     if (typeof b.thresholds !== 'object' || b.thresholds === null) throw bad();
     for (const [k, v] of Object.entries(b.thresholds as Record<string, unknown>)) {
@@ -70,14 +78,43 @@ function changed(body: unknown, current: SodSettings): { next: SodSettings; reas
     throw bad();
   }
   return {
-    next: {
-      smallTeamMode: (b.small_team_mode as boolean | undefined) ?? current.smallTeamMode,
-      thresholds,
-      reportTimezone: (b.report_timezone as string | undefined) ?? current.reportTimezone,
-    },
+    ...(b.small_team_mode !== undefined ? { smallTeamMode: b.small_team_mode as boolean } : {}),
+    thresholds,
+    ...(b.report_timezone !== undefined ? { reportTimezone: b.report_timezone as string } : {}),
     reason: b.reason.trim(),
   };
 }
+
+/**
+ * Only what the request changes: the fields it sent that differ from the settings it was sent
+ * against (read before any lock). The settings page sends every field; a field it did not change
+ * must not write back an older value over a change that committed while this request waited
+ * (security review 1 L2, DL-1769).
+ */
+function delta(p: SodPatch, seen: SodSettings): SodPatch {
+  const thresholds: Partial<Record<SodThreshold, string>> = {};
+  for (const t of SOD_THRESHOLDS) {
+    const v = p.thresholds[t];
+    if (v !== undefined && v !== seen.thresholds[t]) thresholds[t] = v;
+  }
+  return {
+    ...(p.smallTeamMode !== undefined && p.smallTeamMode !== seen.smallTeamMode
+      ? { smallTeamMode: p.smallTeamMode }
+      : {}),
+    thresholds,
+    ...(p.reportTimezone !== undefined && p.reportTimezone !== seen.reportTimezone
+      ? { reportTimezone: p.reportTimezone }
+      : {}),
+    reason: p.reason,
+  };
+}
+
+/** The patch applied to the settings in force. */
+const apply = (p: SodPatch, current: SodSettings): SodSettings => ({
+  smallTeamMode: p.smallTeamMode ?? current.smallTeamMode,
+  thresholds: { ...current.thresholds, ...p.thresholds },
+  reportTimezone: p.reportTimezone ?? current.reportTimezone,
+});
 
 const same = (a: SodSettings, b: SodSettings): boolean =>
   a.smallTeamMode === b.smallTeamMode &&
@@ -130,20 +167,43 @@ export class SodController {
     // ADR-0085, DL-0711: required before the body is read; not stored (replay-safe by state).
     requireKey(key);
     const trx = this.tx.get();
-    // T-0482 (DL-1746): the report time zone is a BAS input (the day a note is held, a lodgement
-    // recorded): wait for any lodged BAS being recorded in this tenant, before anything else.
-    await holdBasRecordingFenceForTenant(trx);
+    // Security review 1 (DL-1769), L3: validate everything first, before any lock or wait.
+    const patch = parse(body);
+    if (patch.reportTimezone !== undefined) {
+      const zone = await sql<{ ok: boolean }>`
+        SELECT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = ${patch.reportTimezone}) AS ok`.execute(
+        trx,
+      );
+      if (!zone.rows[0]?.ok) throw bad();
+    }
+    const seen = await loadSodSettings(trx);
+    const wanted = delta(patch, seen.settings);
+    // T-0482 (DL-1746, DL-1769): the report time zone is a BAS input (the day a note is held, a
+    // lodgement recorded). Only a request that changes it waits for a lodged BAS being recorded
+    // in this tenant, and at most BAS_FENCE_WAIT_MS (then 409). It holds no lock of its own
+    // before the fence (the reads above take none).
+    if (wanted.reportTimezone !== undefined) {
+      try {
+        await holdBasRecordingFenceForTenant(trx);
+      } catch (e) {
+        if (e instanceof BasRecordingBusyError) {
+          throw new ConflictException({ error: 'bas_recording_in_progress', message: e.message });
+        }
+        throw e;
+      }
+    }
+    // L2: after the fence (never before), one settings change at a time per tenant; each applies
+    // only what it changes to the settings in force once it holds the lock.
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${'lf.sod-settings:'} || current_setting('app.tenant_id'), 0))`.execute(
+      trx,
+    );
     const current = await loadSodSettings(trx);
-    const { next, reason } = changed(body, current.settings);
+    const next = apply(wanted, current.settings);
+    const reason = patch.reason;
     if (current.setAt !== null && same(next, current.settings)) {
       res.status(200);
       return view(current.settings, current.setAt);
     }
-    const zone = await sql<{ ok: boolean }>`
-      SELECT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = ${next.reportTimezone}) AS ok`.execute(
-      trx,
-    );
-    if (!zone.rows[0]?.ok) throw bad();
     const t = next.thresholds;
     const row = await sql<{ id: string; set_at: Date }>`
       INSERT INTO app.sod_settings (small_team_mode, bill_self_approval_threshold,

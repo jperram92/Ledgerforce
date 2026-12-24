@@ -1,0 +1,56 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:43951
+stderr | packages/modules/gl/src/rebind.db.test.ts
+pg pool: pool end() timed out; destroyed the remaining connections {"destroyed":2,"endTimeoutMs":5000}
+
+stdout | packages/modules/gl/src/rebind.db.test.ts
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+
+stdout | packages/modules/gl/src/rebind.db.test.ts
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+
+ ❯ |db| packages/modules/gl/src/rebind.db.test.ts (8 tests | 2 failed) 68987ms
+     × SS-PLAT-537 L1: a re-bind naming a company another tenant is recording is refused at once, as a random id is 2034ms
+     × SS-PLAT-537 L3: past the bounded wait the re-bind is refused BAS_RECORDING_IN_PROGRESS and nothing changes 60004ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/gl/src/rebind.db.test.ts > SS-PLAT-537 security review 1: tenant-scoped fence and a bounded wait [T-0482] > SS-PLAT-537 L1: a re-bind naming a company another tenant is recording is refused at once, as a random id is
+AssertionError: expected 'waited' to be 'UNKNOWN_ACCOUNT' // Object.is equality
+
+Expected: "UNKNOWN_ACCOUNT"
+Received: "waited"
+
+ ❯ packages/modules/gl/src/rebind.db.test.ts:257:23
+    255|         new Promise<string>((r) => setTimeout(() => r('waited'), 2_000…
+    256|       ]);
+    257|       expect(outcome).toBe('UNKNOWN_ACCOUNT');
+       |                       ^
+    258|       expect(await waiters()).toBe(0);
+    259|     } finally {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/modules/gl/src/rebind.db.test.ts > SS-PLAT-537 security review 1: tenant-scoped fence and a bounded wait [T-0482] > SS-PLAT-537 L3: past the bounded wait the re-bind is refused BAS_RECORDING_IN_PROGRESS and nothing changes
+Error: Test timed out in 60000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ packages/modules/gl/src/rebind.db.test.ts:264:3
+    262|   }, 60_000);
+    263|
+    264|   it('SS-PLAT-537 L3: past the bounded wait the re-bind is refused BAS…
+       |   ^
+    265|     const before = await boundTo('ROUNDING');
+    266|     const target = before === spareExpense ? assetAccount : spareExpen…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 6 passed (8)
+   Start at  20:30:47
+   Duration  71.95s (transform 461ms, setup 0ms, import 942ms, tests 68.99s, environment 0ms)
+

@@ -9,6 +9,11 @@
  * the BAS reads (GST_COLLECTED, GST_PAID …), so it holds the BAS recording fence in SHARE mode. It
  * waits while a lodged BAS is being recorded, and it takes the fence as its first statement, so it
  * holds no other lock (no relation, row or advisory lock) while it waits.
+ *
+ * T-0482 security review 1 (DL-1769): L1 — the fence key includes the caller's tenant, so a
+ * re-bind naming another tenant's company never waits for that tenant's recording: it is refused
+ * at once, as a random id is. L3 — the wait is bounded: past it the re-bind is refused
+ * BAS_RECORDING_IN_PROGRESS ("A BAS is being recorded; try again in a moment.").
  */
 import { closeBasRecordingFence, createDb, withTenant, type Database } from '@ledgerforce/db';
 import { createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
@@ -195,5 +200,83 @@ describe('SS-PLAT-537: a re-bind waits for a BAS being recorded and takes the fe
     await recorder;
     expect(await change).toMatchObject({ role: 'ROUNDING', accountId: target, changed: true });
     expect(await boundTo('ROUNDING')).toBe(target);
+  }, 60_000);
+});
+
+describe('SS-PLAT-537 security review 1: tenant-scoped fence and a bounded wait [T-0482]', () => {
+  const holdRecorder = async (tenant: string, company: string) => {
+    let release = () => {};
+    let closed = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const fenced = new Promise<void>((r) => (closed = r));
+    const recorder = withTenant(db, tenant, async (trx) => {
+      await closeBasRecordingFence(trx, company);
+      closed();
+      await gate;
+    });
+    await fenced;
+    return async () => {
+      release();
+      await recorder;
+    };
+  };
+  const waiters = async () =>
+    (
+      await tdb.admin.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM pg_locks
+          WHERE locktype = 'advisory' AND NOT granted
+            AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`,
+      )
+    ).rows[0]?.n ?? 0;
+
+  it('SS-PLAT-537 L1: a re-bind naming a company another tenant is recording is refused at once, as a random id is', async () => {
+    const T2 = '01900000-0000-7000-8000-000000014602';
+    await tdb.admin.query('INSERT INTO app.tenant (id, name) VALUES ($1, $2)', [
+      T2,
+      'Other Pty Ltd',
+    ]);
+    const foreign =
+      (
+        await tdb.admin.query<{ id: string }>(
+          `INSERT INTO app.company (tenant_id, name, base_currency) VALUES ($1, 'Other Pty Ltd', 'AUD') RETURNING id`,
+          [T2],
+        )
+      ).rows[0]?.id ?? '';
+    const release = await holdRecorder(T2, foreign);
+    try {
+      const outcome = await Promise.race([
+        inTenant((trx) =>
+          rebindSystemRole(trx, { companyId: foreign, role: 'ROUNDING', accountId: spareExpense }),
+        ).then(
+          () => 'bound',
+          (e: unknown) => (e instanceof RebindError ? e.code : String(e)),
+        ),
+        // Long enough to see a wait (the refusal takes milliseconds); not a sleep deciding success.
+        new Promise<string>((r) => setTimeout(() => r('waited'), 2_000)),
+      ]);
+      expect(outcome).toBe('UNKNOWN_ACCOUNT');
+      expect(await waiters()).toBe(0);
+    } finally {
+      await release();
+    }
+  }, 60_000);
+
+  it('SS-PLAT-537 L3: past the bounded wait the re-bind is refused BAS_RECORDING_IN_PROGRESS and nothing changes', async () => {
+    const before = await boundTo('ROUNDING');
+    const target = before === spareExpense ? assetAccount : spareExpense;
+    const release = await holdRecorder(T, companyId);
+    try {
+      const e = await inTenant((trx) =>
+        rebindSystemRole(trx, { companyId, role: 'ROUNDING', accountId: target, fenceWaitMs: 300 }),
+      ).catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(RebindError);
+      expect(e).toMatchObject({
+        code: 'BAS_RECORDING_IN_PROGRESS',
+        message: 'A BAS is being recorded; try again in a moment.',
+      });
+    } finally {
+      await release();
+    }
+    expect(await boundTo('ROUNDING')).toBe(before);
   }, 60_000);
 });

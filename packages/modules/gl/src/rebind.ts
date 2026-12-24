@@ -10,15 +10,24 @@
  * BAS recording fence (T-0482, T-0457 security re-review 2 L-B, DL-1746): the BAS labels recognise
  * the GST accounts by these roles, so a re-bind holds the fence in SHARE mode until commit, as its
  * first statement (before any read, row or other lock): it waits while a lodged BAS is being
- * recorded, and a recording never sees two states of the roles.
+ * recorded, and a recording never sees two states of the roles. Security review 1 (DL-1769): the
+ * key includes the caller's tenant, so another tenant's company id is refused at once (no read
+ * before the fence is needed, and none is held while waiting); the wait is bounded, then
+ * BAS_RECORDING_IN_PROGRESS.
  */
-import { holdBasRecordingFence, type Database } from '@ledgerforce/db';
+import {
+  BAS_FENCE_WAIT_MS,
+  BasRecordingBusyError,
+  holdBasRecordingFenceWithin,
+  type Database,
+} from '@ledgerforce/db';
 import { sql, type Transaction } from 'kysely';
 import { bindingTableFor, isSystemRole } from './system-roles.ts';
 
 type Trx = Transaction<Database>;
 
-export type RebindErrorCode = 'UNKNOWN_ROLE' | 'UNKNOWN_ACCOUNT' | 'REBIND_REFUSED';
+export type RebindErrorCode =
+  'UNKNOWN_ROLE' | 'UNKNOWN_ACCOUNT' | 'REBIND_REFUSED' | 'BAS_RECORDING_IN_PROGRESS';
 
 export class RebindError extends Error {
   readonly code: RebindErrorCode;
@@ -41,7 +50,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function rebindSystemRole(
   trx: Trx,
-  c: { companyId: string; role: string; accountId: string },
+  c: {
+    companyId: string;
+    role: string;
+    accountId: string;
+    /** How long to wait for a BAS being recorded (DL-1769); default BAS_FENCE_WAIT_MS. */
+    fenceWaitMs?: number;
+  },
 ): Promise<RebindResult> {
   const companyId = c.companyId.toLowerCase();
   if (!isSystemRole(c.role))
@@ -51,7 +66,13 @@ export async function rebindSystemRole(
     throw new RebindError('UNKNOWN_ACCOUNT', 'account not found in this company');
   }
   const accountId = c.accountId.toLowerCase();
-  await holdBasRecordingFence(trx, companyId);
+  try {
+    await holdBasRecordingFenceWithin(trx, companyId, c.fenceWaitMs ?? BAS_FENCE_WAIT_MS);
+  } catch (e) {
+    if (e instanceof BasRecordingBusyError)
+      throw new RebindError('BAS_RECORDING_IN_PROGRESS', e.message);
+    throw e;
+  }
   const account = await trx
     .selectFrom('app.account')
     .select('id')

@@ -6,6 +6,15 @@
  * or writes anything else of its own: a settings change waits while a lodged BAS is being
  * recorded, and while it waits it holds no row or advisory lock, only the shared catalogue and
  * table read locks a request takes (which a recorder never waits for).
+ *
+ * Security review 1 (DL-1769):
+ * - L2: two changes that wait together do not overwrite each other. After the fence, an exclusive
+ *   per-tenant lock serialises them, and each applies only the fields it sent to the settings it
+ *   then reads.
+ * - L3: the body is validated first, and the fence is taken only when the time zone really
+ *   changes. A threshold change or an invalid body answers at once during a recording. The wait
+ *   is bounded: past it the answer is 409 bas_recording_in_progress, "A BAS is being recorded;
+ *   try again in a moment."
  */
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
@@ -58,7 +67,7 @@ afterAll(async () => {
   await (tdb as TestDatabase | undefined)?.close();
 });
 
-const change = (zone: string) =>
+const post = (body: Record<string, unknown>) =>
   fetch(`${api.url}/sod/settings`, {
     method: 'POST',
     headers: {
@@ -67,8 +76,42 @@ const change = (zone: string) =>
       'content-type': 'application/json',
       'idempotency-key': `fence-${randomUUID()}`,
     },
-    body: JSON.stringify({ report_timezone: zone, reason: 'Head office moved' }),
+    body: JSON.stringify({ reason: 'Head office moved', ...body }),
   });
+const change = (zone: string) => post({ report_timezone: zone });
+
+/** A stand-in recorder holding the company's fence until released. */
+async function holdRecorder(company: string) {
+  let release = () => {};
+  let closed = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  const fenced = new Promise<void>((r) => (closed = r));
+  const recorder = withTenant(db, T, async (trx) => {
+    await closeBasRecordingFence(trx, company);
+    closed();
+    await gate;
+  });
+  await fenced;
+  return async () => {
+    release();
+    await recorder;
+  };
+}
+const latest = async (n = 1) =>
+  (
+    await tdb.admin.query<{
+      report_timezone: string;
+      small_team_mode: boolean;
+      bill_self_approval_threshold: string;
+    }>(
+      `SELECT report_timezone, small_team_mode, bill_self_approval_threshold::text
+         FROM app.sod_settings WHERE tenant_id = $1 ORDER BY set_at DESC, id DESC LIMIT $2`,
+      [T, n],
+    )
+  ).rows;
+/** Settles within `ms`, or 'pending' (a bound for a broken test, not a sleep deciding success). */
+const within = <R>(p: Promise<R>, ms: number) =>
+  Promise.race([p, new Promise<'pending'>((r) => setTimeout(() => r('pending'), ms))]);
 
 describe('SS-PLAT-537 a report time zone change waits for a BAS being recorded [T-0482]', () => {
   it('SS-PLAT-537 POST /sod/settings waits for the recorder of either company, holding no row or advisory lock', async () => {
@@ -129,5 +172,135 @@ describe('SS-PLAT-537 a report time zone change waits for a BAS being recorded [
       await recorder;
       expect((await res).status).toBe(201);
     }
+  }, 60_000);
+});
+
+describe('SS-PLAT-537 security review 1: no lost update, fence only for a zone change, bounded wait [T-0482]', () => {
+  it('SS-PLAT-537 L3: during a recording a threshold change answers 201 and an invalid body 400, at once', async () => {
+    const release = await holdRecorder(companies[0] ?? '');
+    try {
+      const ok = await within(post({ thresholds: { bill_self_approval: '1500' } }), 5_000);
+      expect(ok === 'pending' ? 'pending' : ok.status).toBe(201);
+      const bad = await within(post({ thresholds: { bill_self_approval: 'x' } }), 5_000);
+      expect(bad === 'pending' ? 'pending' : bad.status).toBe(400);
+    } finally {
+      await release();
+    }
+  }, 60_000);
+
+  it('SS-PLAT-537 L2: two changes of different fields sent together during a recording both stay', async () => {
+    const release = await holdRecorder(companies[1] ?? '');
+    const a = post({ report_timezone: 'Australia/Adelaide', small_team_mode: true });
+    const b = post({
+      report_timezone: 'Australia/Adelaide',
+      thresholds: { bill_self_approval: '2500' },
+    });
+    // Both are waiting for the recording before it ends.
+    for (let i = 0; i < 400; i++) {
+      const n = (
+        await tdb.admin.query<{ n: number }>(
+          `SELECT count(DISTINCT pid)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`,
+        )
+      ).rows[0]?.n;
+      if (n === 2) break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    await release();
+    expect([(await a).status, (await b).status]).toEqual([201, 201]);
+    expect((await latest())[0]).toEqual({
+      report_timezone: 'Australia/Adelaide',
+      small_team_mode: true,
+      bill_self_approval_threshold: '2500.0000',
+    });
+  }, 60_000);
+
+  it('SS-PLAT-537 L2: two changes of the same field sent together both commit, one after the other', async () => {
+    const release = await holdRecorder(companies[0] ?? '');
+    const a = post({ report_timezone: 'Australia/Darwin' });
+    const b = post({ report_timezone: 'Australia/Hobart' });
+    for (let i = 0; i < 400; i++) {
+      const n = (
+        await tdb.admin.query<{ n: number }>(
+          `SELECT count(DISTINCT pid)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`,
+        )
+      ).rows[0]?.n;
+      if (n === 2) break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    await release();
+    expect([(await a).status, (await b).status]).toEqual([201, 201]);
+    const [last, before] = await latest(2);
+    expect(new Set([last?.report_timezone, before?.report_timezone])).toEqual(
+      new Set(['Australia/Darwin', 'Australia/Hobart']),
+    );
+    // Neither wrote back an older copy of the other fields.
+    for (const r of [last, before]) {
+      expect(r).toMatchObject({ small_team_mode: true, bill_self_approval_threshold: '2500.0000' });
+    }
+  }, 60_000);
+
+  it('SS-PLAT-537 L2: two full forms, as the settings page sends them, each changing one field, both stay', async () => {
+    const now = (await (
+      await fetch(`${api.url}/sod/settings`, { headers: { cookie: `lf_session=${cookie}` } })
+    ).json()) as {
+      small_team_mode: boolean;
+      thresholds: Record<string, string>;
+      report_timezone: string;
+    };
+    const zone =
+      now.report_timezone === 'Australia/Brisbane' ? 'Australia/Sydney' : 'Australia/Brisbane';
+    const release = await holdRecorder(companies[0] ?? '');
+    const a = post({
+      thresholds: now.thresholds,
+      small_team_mode: !now.small_team_mode,
+      report_timezone: zone,
+    });
+    const b = post({
+      thresholds: { ...now.thresholds, journal_approval: '7777' },
+      small_team_mode: now.small_team_mode,
+      report_timezone: zone,
+    });
+    for (let i = 0; i < 400; i++) {
+      const n = (
+        await tdb.admin.query<{ n: number }>(
+          `SELECT count(DISTINCT pid)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`,
+        )
+      ).rows[0]?.n;
+      if (n === 2) break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    await release();
+    expect([(await a).status, (await b).status]).toEqual([201, 201]);
+    const last = (
+      await tdb.admin.query<{
+        small_team_mode: boolean;
+        journal_approval_threshold: string;
+        report_timezone: string;
+      }>(
+        `SELECT small_team_mode, journal_approval_threshold::text, report_timezone
+           FROM app.sod_settings WHERE tenant_id = $1 ORDER BY set_at DESC, id DESC LIMIT 1`,
+        [T],
+      )
+    ).rows[0];
+    expect(last).toEqual({
+      small_team_mode: !now.small_team_mode,
+      journal_approval_threshold: '7777.0000',
+      report_timezone: zone,
+    });
+  }, 60_000);
+
+  it('SS-PLAT-537 L3: a zone change waits at most the bound, then 409 with a clear message', async () => {
+    const release = await holdRecorder(companies[1] ?? '');
+    try {
+      const r = await post({ report_timezone: 'Australia/Perth' });
+      expect(r.status).toBe(409);
+      expect(await r.json()).toEqual({
+        error: 'bas_recording_in_progress',
+        message: 'A BAS is being recorded; try again in a moment.',
+      });
+    } finally {
+      await release();
+    }
+    expect((await latest())[0]?.report_timezone).not.toBe('Australia/Perth');
   }, 60_000);
 });

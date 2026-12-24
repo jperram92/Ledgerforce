@@ -1,0 +1,35 @@
+Mutation L3: fence for every change: 'if (wanted.reportTimezone !== undefined) {' -> 'if (true) {'
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44461
+ ❯ |api-db| apps/api/src/sod/sod-settings-fence.db.test.ts (5 tests | 1 failed) 24034ms
+     × SS-PLAT-537 L3: during a recording a threshold change answers 201 and an invalid body 400, at once 5019ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/sod/sod-settings-fence.db.test.ts > SS-PLAT-537 security review 1: no lost update, fence only for a zone change, bounded wait [T-0482] > SS-PLAT-537 L3: during a recording a threshold change answers 201 and an invalid body 400, at once
+AssertionError: expected 'pending' to be 201 // Object.is equality
+
+- Expected:
+201
+
++ Received:
+"pending"
+
+ ❯ apps/api/src/sod/sod-settings-fence.db.test.ts:183:56
+    181|     try {
+    182|       const ok = await within(post({ thresholds: { bill_self_approval:…
+    183|       expect(ok === 'pending' ? 'pending' : ok.status).toBe(201);
+       |                                                        ^
+    184|       const bad = await within(post({ thresholds: { bill_self_approval…
+    185|       expect(bad === 'pending' ? 'pending' : bad.status).toBe(400);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  20:36:28
+   Duration  40.72s (transform 9.76s, setup 0ms, import 14.30s, tests 24.03s, environment 0ms)
+
