@@ -65,10 +65,89 @@ function amountOf(label: string, v: string): string {
 interface Candidate {
   source_type: string;
   source_id: string;
+  contract_id: string;
+  reference: string;
   entry_id: string;
   entry_date: string;
   net: string;
   tax: string;
+}
+
+/** The decreases with GST over $75 a BAS ending on `periodTo` can deal with: posted, dated up to then. */
+async function candidatesOf(trx: Trx, companyId: string, periodTo: string): Promise<Candidate[]> {
+  return (
+    await sql<Candidate>`
+      WITH decreases AS (
+        SELECT 'single_supply_cancellation'::text AS source_type, x.contract_id AS source_id,
+               x.contract_id, x.entry_id, x.decrease_net AS net, x.decrease_tax AS tax
+          FROM app.single_supply_cancellation x
+         WHERE x.company_id = ${companyId}::uuid AND x.entry_id IS NOT NULL
+        UNION ALL
+        SELECT 'single_supply_refund', r.contract_id, r.contract_id, r.entry_id, r.net, r.tax
+          FROM app.single_supply_refund r WHERE r.company_id = ${companyId}::uuid
+        UNION ALL
+        SELECT 'single_supply_final_invoice', z.contract_id, z.contract_id, z.entry_id,
+               -z.price_change_net, -z.price_change_tax
+          FROM app.single_supply_finalisation z
+         WHERE z.company_id = ${companyId}::uuid AND z.price_change_net < 0
+        UNION ALL
+        SELECT 'single_supply_variation', w.id, w.contract_id, w.entry_id, -w.change_net,
+               -w.change_tax
+          FROM app.single_supply_variation w
+         WHERE w.company_id = ${companyId}::uuid AND w.entry_id IS NOT NULL AND w.change_net < 0)
+      SELECT d.source_type, d.source_id::text AS source_id, d.contract_id::text AS contract_id,
+             c.reference, d.entry_id::text AS entry_id,
+             to_char(e.entry_date, 'YYYY-MM-DD') AS entry_date, d.net::text AS net, d.tax::text AS tax
+        FROM decreases d
+        JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
+        JOIN app.single_supply_contract c ON c.company_id = ${companyId}::uuid AND c.id = d.contract_id
+       WHERE e.entry_date <= ${periodTo}::date
+         AND d.tax > ${ADJUSTMENT_NOTE_REQUIRED_OVER}::numeric
+       ORDER BY e.entry_date, c.reference, d.source_type, d.source_id`.execute(trx)
+  ).rows;
+}
+
+export interface StatementCandidate {
+  readonly sourceType: string;
+  readonly sourceId: string;
+  readonly contractId: string;
+  readonly reference: string;
+  readonly entryId: string;
+  readonly entryDate: string;
+  readonly decreaseNet: string;
+  readonly decreaseTax: string;
+  /** Dated in the BAS's own period (claimed there or left out) or earlier (carried in). */
+  readonly ownPeriod: boolean;
+}
+
+/** What a statement for this lodgement can list (T-0464): for the statement form. */
+export async function lodgedBasStatementCandidates(
+  trx: Trx,
+  q: { companyId: string; lodgementId: string },
+): Promise<StatementCandidate[]> {
+  const companyId = q.companyId.toLowerCase();
+  if (!/^[0-9a-f-]{36}$/i.test(q.lodgementId)) return [];
+  const l = (
+    await sql<{ period_from: string; period_to: string }>`
+      SELECT to_char(period_from, 'YYYY-MM-DD') AS period_from,
+             to_char(period_to, 'YYYY-MM-DD') AS period_to
+        FROM app.bas_lodgement_effective
+       WHERE company_id = ${companyId}::uuid AND id = ${q.lodgementId.toLowerCase()}::uuid`.execute(
+      trx,
+    )
+  ).rows[0];
+  if (!l) return [];
+  return (await candidatesOf(trx, companyId, l.period_to)).map((m) => ({
+    sourceType: m.source_type,
+    sourceId: m.source_id,
+    contractId: m.contract_id,
+    reference: m.reference,
+    entryId: m.entry_id,
+    entryDate: m.entry_date,
+    decreaseNet: Money.of(m.net, 'AUD').toNumericString(),
+    decreaseTax: Money.of(m.tax, 'AUD').toNumericString(),
+    ownPeriod: m.entry_date >= l.period_from,
+  }));
 }
 
 /** Record a lodgement statement (see the file comment). */
@@ -127,34 +206,7 @@ export async function recordLodgedBasStatement(
       fail('INVALID_STATEMENT', `unknown label ${k}`);
   }
 
-  // The decreases with GST over $75 this BAS can deal with: posted, dated up to its period end.
-  const candidates = (
-    await sql<Candidate>`
-      WITH decreases AS (
-        SELECT 'single_supply_cancellation'::text AS source_type, x.contract_id AS source_id,
-               x.entry_id, x.decrease_net AS net, x.decrease_tax AS tax
-          FROM app.single_supply_cancellation x
-         WHERE x.company_id = ${companyId}::uuid AND x.entry_id IS NOT NULL
-        UNION ALL
-        SELECT 'single_supply_refund', r.contract_id, r.entry_id, r.net, r.tax
-          FROM app.single_supply_refund r WHERE r.company_id = ${companyId}::uuid
-        UNION ALL
-        SELECT 'single_supply_final_invoice', z.contract_id, z.entry_id, -z.price_change_net,
-               -z.price_change_tax
-          FROM app.single_supply_finalisation z
-         WHERE z.company_id = ${companyId}::uuid AND z.price_change_net < 0
-        UNION ALL
-        SELECT 'single_supply_variation', w.id, w.entry_id, -w.change_net, -w.change_tax
-          FROM app.single_supply_variation w
-         WHERE w.company_id = ${companyId}::uuid AND w.entry_id IS NOT NULL AND w.change_net < 0)
-      SELECT d.source_type, d.source_id::text AS source_id, d.entry_id::text AS entry_id,
-             to_char(e.entry_date, 'YYYY-MM-DD') AS entry_date, d.net::text AS net, d.tax::text AS tax
-        FROM decreases d
-        JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
-       WHERE e.entry_date <= ${l.period_to}::date
-         AND d.tax > ${ADJUSTMENT_NOTE_REQUIRED_OVER}::numeric
-       ORDER BY e.entry_date, d.source_type, d.source_id`.execute(trx)
-  ).rows;
+  const candidates = await candidatesOf(trx, companyId, l.period_to);
   const key = (m: { sourceType: string; sourceId: string }) =>
     `${m.sourceType}:${m.sourceId.toLowerCase()}`;
   const byKey = new Map(candidates.map((m) => [`${m.source_type}:${m.source_id}`, m]));

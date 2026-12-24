@@ -24,6 +24,14 @@
  *   confirmation (as a set of decreases) is already stored, decided under the lodgement lock
  *   (security review L2, DL-1667); ALREADY_CONFIRMED (a different one) and ALREADY_CLAIMED 409;
  *   NOT_A_CANDIDATE 422; unknown lodgement 404; a source_type outside the four sources 400.
+ * - `POST /tax/bas/lodgements/:id/statements {company_id, kind, reason, lodged_on?, revised_on?,
+ *   labels?, claimed: [{source_type, source_id}]}` (tax.bas.prepare, Idempotency-Key, audited;
+ *   T-0464, ADR-0140 A10, DL-1709): `recordLodgedBasStatement` stores a new version of the record
+ *   (entered, revision or correction) that supersedes the previous one. 201 when stored; 200 with
+ *   `replayed` when the same statement is the effective record already; INVALID_STATEMENT and
+ *   NOT_A_CANDIDATE 422; ALREADY_CLAIMED 409; unknown lodgement 404; a malformed body 400. The
+ *   preparation of a lodged BAS adds `statement_candidates`, and `snapshot` adds `version`,
+ *   `lodged_on`, `revised_on`, `reason` and `history`.
  *
  * Money in responses is a decimal string ("100.0000").
  */
@@ -44,7 +52,9 @@ import {
 } from '@nestjs/common';
 import {
   confirmLodgedBasDecreases,
+  lodgedBasStatementCandidates,
   LodgedBasError,
+  recordLodgedBasStatement,
   prepareSingleSupplyBas,
   recordLodgedBas,
   type LodgedBasSnapshot,
@@ -78,7 +88,7 @@ const refusal = (e: unknown): never => {
   if (e instanceof LodgedBasError) {
     if (e.code === 'UNKNOWN_LODGEMENT')
       throw new NotFoundException({ error: e.code, message: e.message });
-    if (e.code === 'NOT_A_CANDIDATE')
+    if (e.code === 'NOT_A_CANDIDATE' || e.code === 'INVALID_STATEMENT')
       throw new UnprocessableEntityException({ error: e.code, message: e.message });
     throw new ConflictException({ error: e.code, message: e.message });
   }
@@ -141,6 +151,22 @@ const snapshotView = (s: LodgedBasSnapshot) => ({
   recorded_by: s.recordedBy,
   recorded_at: s.recordedAt,
   recorded_on: s.recordedOn,
+  // T-0464 (ADR-0140 A10): the version of the record and every version.
+  version: s.version,
+  lodged_on: s.lodgedOn,
+  revised_on: s.revisedOn,
+  reason: s.reason,
+  history: s.history.map((h) => ({
+    version: h.version,
+    origin: h.origin,
+    lodged_on: h.lodgedOn,
+    revised_on: h.revisedOn,
+    reason: h.reason,
+    recorded_by: h.recordedBy,
+    recorded_at: h.recordedAt,
+    recorded_on: h.recordedOn,
+    superseded: h.superseded,
+  })),
 });
 
 const lodgedWarningView = (w: LodgedBasWarning) => ({
@@ -237,7 +263,24 @@ export class BasController {
       to,
       ...(asAt === undefined ? {} : { asAt }),
     }).catch(refusal);
-    return preparationView(p);
+    // T-0464: what a lodgement statement can list, for a lodged BAS.
+    const statementCandidates = p.lodgement
+      ? await lodgedBasStatementCandidates(trx, { companyId, lodgementId: p.lodgement.lodgementId })
+      : [];
+    return {
+      ...preparationView(p),
+      statement_candidates: statementCandidates.map((m) => ({
+        source_type: m.sourceType,
+        source_id: m.sourceId,
+        contract_id: m.contractId,
+        reference: m.reference,
+        entry_id: m.entryId,
+        entry_date: m.entryDate,
+        decrease_net: m.decreaseNet,
+        decrease_tax: m.decreaseTax,
+        own_period: m.ownPeriod,
+      })),
+    };
   }
 
   @Post('lodgements')
@@ -332,6 +375,87 @@ export class BasController {
         claimed: [
           ...new Map(claimed.map((c) => [`${c.sourceType}:${c.sourceId}`, c])).values(),
         ].map((c) => ({ source_type: c.sourceType, source_id: c.sourceId })),
+      },
+    });
+    return { ...snapshotView(s), replayed: false };
+  }
+
+  @Post('lodgements/:id/statements')
+  @HttpCode(201)
+  @RequirePermission('tax.bas.prepare')
+  async statement(
+    @Res({ passthrough: true }) res: Response,
+    @Headers('idempotency-key') key: string | undefined,
+    @Param('id') idIn: unknown,
+    @Body() body: unknown,
+  ) {
+    requireKey(key);
+    const b = bodyOf(body);
+    const companyId = uuid(b['company_id'], 'company_id');
+    const lodgementId = uuid(idIn, 'id');
+    const kind = b['kind'];
+    if (kind !== 'entered' && kind !== 'revision' && kind !== 'correction')
+      bad('kind must be entered, revision or correction', 'INVALID_STATEMENT');
+    const reason = b['reason'];
+    if (typeof reason !== 'string') bad('reason must be text', 'INVALID_STATEMENT');
+    const optionalDay = (name: string) =>
+      b[name] === undefined || b[name] === null
+        ? undefined
+        : dateOf(b[name], name, 'INVALID_STATEMENT');
+    const lodgedOn = optionalDay('lodged_on');
+    const revisedOn = optionalDay('revised_on');
+    const labelsIn = b['labels'];
+    let labels: Record<string, string> | undefined;
+    if (labelsIn !== undefined && labelsIn !== null) {
+      if (typeof labelsIn !== 'object' || Array.isArray(labelsIn))
+        bad('labels must be an object of label amounts', 'INVALID_STATEMENT');
+      labels = {};
+      for (const [k, v] of Object.entries(labelsIn as Record<string, unknown>)) {
+        if (typeof v !== 'string')
+          bad('label amounts must be decimal strings', 'INVALID_STATEMENT');
+        labels[k] = v as string;
+      }
+    }
+    const claimedIn = b['claimed'];
+    if (!Array.isArray(claimedIn)) bad('claimed must be a list', 'INVALID_STATEMENT');
+    const claimed = (claimedIn as unknown[]).map((x) => {
+      const o = typeof x === 'object' && x !== null ? (x as Record<string, unknown>) : {};
+      const sourceType = o['source_type'];
+      if (typeof sourceType !== 'string' || !SOURCE_TYPES.includes(sourceType)) {
+        bad(`source_type must be one of ${SOURCE_TYPES.join(', ')}`, 'INVALID_STATEMENT');
+      }
+      return { sourceType: sourceType as string, sourceId: uuid(o['source_id'], 'source_id') };
+    });
+    const trx = this.tx.get();
+    await companyOf(trx, companyId);
+    const s = await recordLodgedBasStatement(trx, {
+      companyId,
+      lodgementId,
+      kind: kind as 'entered' | 'revision' | 'correction',
+      reason: reason as string,
+      ...(lodgedOn === undefined ? {} : { lodgedOn }),
+      ...(revisedOn === undefined ? {} : { revisedOn }),
+      ...(labels === undefined ? {} : { labels }),
+      claimed,
+      recordedBy: this.authz.userId(),
+    }).catch(refusal);
+    if (s.replayed) {
+      res.status(200);
+      return { ...snapshotView(s), replayed: true };
+    }
+    this.audit.describe({
+      entityType: 'bas_lodgement_statement',
+      entityId: s.snapshotId,
+      after: {
+        lodgement_id: s.lodgementId,
+        version: s.version,
+        kind: s.origin,
+        lodged_on: s.lodgedOn,
+        revised_on: s.revisedOn,
+        reason: s.reason,
+        claimed: s.decreases
+          .filter((d) => d.treatment !== 'excluded')
+          .map((d) => ({ source_type: d.sourceType, source_id: d.sourceId })),
       },
     });
     return { ...snapshotView(s), replayed: false };

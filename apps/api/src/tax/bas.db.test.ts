@@ -545,3 +545,72 @@ describe('SS-PLAT-474: the review warnings reach the API; a confirmation is idem
     expect((await json(again))['replayed']).toBe(true);
   });
 });
+
+describe('SS-PLAT-513: a lodgement statement is recorded over HTTP [T-0464]', () => {
+  it('records an entered statement for October (201, audited), replays it (200) and refuses 422, 403, 400, 404', async () => {
+    const oct = await json(await prepare('from=2026-10-01&to=2026-10-31'));
+    const snap = oct['snapshot'] as Record<string, unknown>;
+    const lodgementId = String(snap['lodgement_id']);
+    // The GET lists what the statement form can claim for a lodged BAS.
+    expect(oct['statement_candidates']).toEqual([
+      expect.objectContaining({
+        source_id: variation,
+        reference: 'BAS-1',
+        decrease_tax: '100.0000',
+      }),
+    ]);
+    const path = `/tax/bas/lodgements/${lodgementId}/statements`;
+    const body = {
+      company_id: f.companyId,
+      kind: 'entered',
+      reason: 'The BAS as lodged claimed the decrease',
+      labels: { '1A': '200.00' },
+      claimed: [{ source_type: 'single_supply_variation', source_id: variation }],
+    };
+    const post = (b: Record<string, unknown>, who = 'accountant', key?: string | null) =>
+      call('POST', path, who, { body: b, ...(key === undefined ? {} : { key }) });
+    expect((await post(body, 'clerk')).status).toBe(403);
+    expect((await post(body, 'accountant', null)).status).toBe(400);
+    expect((await post({ ...body, kind: 'rewrite' })).status).toBe(400);
+    expect((await post({ ...body, claimed: 'all' })).status).toBe(400);
+    const noReason = await post({ ...body, reason: '' });
+    expect(noReason.status).toBe(422);
+    expect((await json(noReason))['error']).toBe('INVALID_STATEMENT');
+    const unknown = await call(
+      'POST',
+      `/tax/bas/lodgements/${randomUUID()}/statements`,
+      'accountant',
+      {
+        body,
+      },
+    );
+    expect(unknown.status).toBe(404);
+    const ok = await post(body);
+    expect(ok.status).toBe(201);
+    const s = await json(ok);
+    expect(s).toMatchObject({
+      lodgement_id: lodgementId,
+      origin: 'entered',
+      version: 1,
+      reason: 'The BAS as lodged claimed the decrease',
+      recorded_by: people['accountant']?.id,
+      replayed: false,
+    });
+    expect((s['labels'] as Record<string, string>)['1A']).toBe('200.0000');
+    expect(s['history']).toEqual([
+      expect.objectContaining({ version: 0, origin: 'at_lodgement', superseded: true }),
+      expect.objectContaining({ version: 1, origin: 'entered', superseded: false }),
+    ]);
+    const again = await post(body);
+    expect(again.status).toBe(200);
+    expect(await json(again)).toMatchObject({ snapshot_id: s['snapshot_id'], replayed: true });
+    const audit = await f.admin.query<{ entity_id: string }>(
+      `SELECT entity_id FROM audit.audit_log WHERE entity_type = 'bas_lodgement_statement' AND tenant_id = $1`,
+      [f.tenantId],
+    );
+    expect(audit.rows.map((a) => a.entity_id)).toEqual([s['snapshot_id']]);
+    // The GET of October now shows the entered record.
+    const after = await json(await prepare('from=2026-10-01&to=2026-10-31'));
+    expect(after['snapshot']).toMatchObject({ origin: 'entered', version: 1 });
+  });
+});
