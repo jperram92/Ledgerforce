@@ -818,7 +818,9 @@ export async function acceptSuggestion(
         JOIN app.stripe_payout_failure x
           ON x.tenant_id = p.tenant_id AND x.stripe_payout_id = p.stripe_payout_id
        WHERE p.id = ${s.source_id}
-         AND app.payout_failure_bank_date(x.failed_on, x.failed_at, p.arrival_date, ${line.bank_account_id}::uuid) <= ${line.posted_on}::date`.execute(trx);
+         AND app.payout_failure_bank_date(x.failed_on, x.failed_at, p.arrival_date, ${line.bank_account_id}::uuid) <= ${line.posted_on}::date`.execute(
+      trx,
+    );
     const f = failed.rows[0];
     if (f) {
       throw new BankMatchError(

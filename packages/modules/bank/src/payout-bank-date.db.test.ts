@@ -185,7 +185,11 @@ async function setup(seed: string, zone: string | null, lines: string[], into?: 
   const bankAccountId = await f.inTenant(async (trx) => {
     const p = await trx
       .insertInto('app.party')
-      .values({ company_id: f.companyId, legal_name: 'Stripe Payments Australia Pty Ltd', status: 'active' })
+      .values({
+        company_id: f.companyId,
+        legal_name: 'Stripe Payments Australia Pty Ltd',
+        status: 'active',
+      })
       .returning('id')
       .executeTakeFirstOrThrow();
     await trx
@@ -416,7 +420,9 @@ const bankDate = (c: Ctx, failedOn: string, failedAt: string | null, arrival: st
       (
         await sql<{ d: string }>`
           SELECT to_char(app.payout_failure_bank_date(${failedOn}::date, ${failedAt}::timestamptz,
-                         ${arrival}::date, ${c.bankAccountId}::uuid), 'YYYY-MM-DD') AS d`.execute(trx)
+                         ${arrival}::date, ${c.bankAccountId}::uuid), 'YYYY-MM-DD') AS d`.execute(
+          trx,
+        )
       ).rows[0]?.d,
   );
 
@@ -486,9 +492,10 @@ describe('SS-PLAT-542 one function gives the failure’s date at the bank [T-049
     );
     expect(zone.rows[0]?.statement_timezone).toBe('Australia/Sydney');
     await expect(
-      syd.f.admin.query(`UPDATE app.bank_account SET statement_timezone = 'Mars/Olympus' WHERE id = $1`, [
-        syd.bankAccountId,
-      ]),
+      syd.f.admin.query(
+        `UPDATE app.bank_account SET statement_timezone = 'Mars/Olympus' WHERE id = $1`,
+        [syd.bankAccountId],
+      ),
     ).rejects.toMatchObject({ code: '23514' });
     await expect(
       syd.f.inTenant((trx) =>
@@ -549,7 +556,10 @@ describe('SS-PLAT-543 the guard and the late-match handler compare on the bank d
     await match(syd, h, syd.entry[H] ?? '');
     await payout(syd, G, 10700, '2026-11-05', '2026-11-08T12:59:00Z');
     await payout(syd, H, 10800, '2026-11-05', '2026-11-08T13:00:00Z');
-    expect(await flagged(syd, G)).toMatchObject({ errorCode: 'PAYOUT_LATE_MATCH', stripePayoutId: G });
+    expect(await flagged(syd, G)).toMatchObject({
+      errorCode: 'PAYOUT_LATE_MATCH',
+      stripePayoutId: G,
+    });
     expect(await flagged(syd, H)).toBeNull();
   });
 
@@ -566,7 +576,10 @@ describe('SS-PLAT-543 the guard and the late-match handler compare on the bank d
     const r = await lineBy(nyc, 'STRIPE R');
     await match(nyc, r, nyc.entry[R] ?? '');
     await payout(nyc, R, 12200, '2026-11-05', '2026-11-07T02:00:00Z');
-    expect(await flagged(nyc, R)).toMatchObject({ errorCode: 'PAYOUT_LATE_MATCH', stripePayoutId: R });
+    expect(await flagged(nyc, R)).toMatchObject({
+      errorCode: 'PAYOUT_LATE_MATCH',
+      stripePayoutId: R,
+    });
   });
 });
 
@@ -637,7 +650,9 @@ describe('SS-PLAT-545 the message and the release query [T-0496]', () => {
   it('SS-PLAT-545 the release query lists exactly what the handler flags, with the bank date: G and P (Sydney), R (New York); not A, B, H, K or T', async () => {
     const q = releaseQuery();
     const run = (c: Ctx) =>
-      c.f.inTenant(async (trx) => (await sql<Record<string, unknown>>`${sql.raw(q)}`.execute(trx)).rows);
+      c.f.inTenant(
+        async (trx) => (await sql<Record<string, unknown>>`${sql.raw(q)}`.execute(trx)).rows,
+      );
     expect(await run(syd)).toEqual([
       {
         company_id: syd.f.companyId,

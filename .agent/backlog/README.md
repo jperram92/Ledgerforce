@@ -480,3 +480,4 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0482](T-0482.md) | BAS recording fence: fence changes to account_system_role (GST account roles) | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0492](T-0492.md) | Bank reconciliation screen marks a match that a later Stripe payout failure made impossible | MVP | todo | T-0466 | UC-08 | 0 |
 | [T-0496](T-0496.md) | Stripe payout failure date in the bank's time zone for the late-match check and the 0112 guard | MVP | in_progress | T-0466 | UC-03, UC-08 | 0 |
+| [T-0500](T-0500.md) | Bank account statement time zone: a setting on the bank account screen once a bank outside Sydney time can be added (T-0496 follow-up) | Phase 1 | todo | T-0496 | UC-03, UC-08 | 0 |

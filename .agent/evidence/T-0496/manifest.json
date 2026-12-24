@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0496",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-521",
+      "file": ".agent/evidence/T-0496/20261224-203505-SS-PLAT-521-inbox-payout-late-match-390.png",
+      "test": "web/sync-issues-payout-late-match.spec.ts › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521 SS-PLAT-545: the inbox and the issue name the bank deposit, the bank's date and the next step @ 390 [T-0466] [T-0496]",
+      "commit": "47ebb94df778-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:35:05.685Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-521",
+      "file": ".agent/evidence/T-0496/20261224-203508-SS-PLAT-521-issue-payout-late-match-390.png",
+      "test": "web/sync-issues-payout-late-match.spec.ts › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521 SS-PLAT-545: the inbox and the issue name the bank deposit, the bank's date and the next step @ 390 [T-0466] [T-0496]",
+      "commit": "47ebb94df778-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:35:08.605Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-545",
+      "file": ".agent/evidence/T-0496/20261224-203508-SS-PLAT-545-issue-payout-late-match-bank-date-390.png",
+      "test": "web/sync-issues-payout-late-match.spec.ts › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521 SS-PLAT-545: the inbox and the issue name the bank deposit, the bank's date and the next step @ 390 [T-0466] [T-0496]",
+      "commit": "47ebb94df778-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:35:08.864Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-521",
+      "file": ".agent/evidence/T-0496/20261224-203505-SS-PLAT-521-inbox-payout-late-match-1440.png",
+      "test": "web/sync-issues-payout-late-match.spec.ts › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521 SS-PLAT-545: the inbox and the issue name the bank deposit, the bank's date and the next step @ 1440 [T-0466] [T-0496]",
+      "commit": "47ebb94df778-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:35:05.784Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-521",
+      "file": ".agent/evidence/T-0496/20261224-203509-SS-PLAT-521-issue-payout-late-match-1440.png",
+      "test": "web/sync-issues-payout-late-match.spec.ts › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521 SS-PLAT-545: the inbox and the issue name the bank deposit, the bank's date and the next step @ 1440 [T-0466] [T-0496]",
+      "commit": "47ebb94df778-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:35:09.439Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-545",
+      "file": ".agent/evidence/T-0496/20261224-203509-SS-PLAT-545-issue-payout-late-match-bank-date-1440.png",
+      "test": "web/sync-issues-payout-late-match.spec.ts › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521 SS-PLAT-545: the inbox and the issue name the bank deposit, the bank's date and the next step @ 1440 [T-0466] [T-0496]",
+      "commit": "47ebb94df778-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:35:09.970Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-542",
+      "file": ".agent/evidence/T-0496/20261224-203921-tests-db.json",
+      "test": "8 test(s): packages/db/src/payout-bank-date-upgrade.db.test.ts › SS-PLAT-542 the bank-date migration on a database with bank accounts [T-0496] › SS-PLAT-542 a bank account stored before is unchanged and dates in Australia/Sydney; failures get a nullable instant | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-542 one function gives the failure’s date at the bank [T-0496] › SS-PLAT-542 Sydney: 20:00 UTC is the next day; 12:59 and 13:00 UTC are either side of local midnight | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-542 one function gives the failure’s date at the bank [T-0496] › SS-PLAT-542 Sydney daylight saving: midnight is 14:00 UTC under AEST and 13:00 UTC under AEDT | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-542 one function gives the failure’s date at the bank [T-0496] › SS-PLAT-542 a zone behind UTC: 02:00 UTC on 07/11 is 06/11 in New York, but never before arrival | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-542 one function gives the failure’s date at the bank [T-0496] › SS-PLAT-542 a failure recorded without its instant keeps its stored date | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-542 one function gives the failure’s date at the bank [T-0496] › SS-PLAT-542 another tenant’s bank account is not read: its zone is not used (the stored date is) | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-542 one function gives the failure’s date at the bank [T-0496] › SS-PLAT-542 the bank account’s zone: Sydney by default, a known zone only, and lf_app cannot change it | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-542 one function gives the failure’s date at the bank [T-0496] › SS-PLAT-542 a stored failure date that disagrees with the failure’s instant is refused",
+      "commit": "47ebb94df778-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:39:21.818Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-543",
+      "file": ".agent/evidence/T-0496/20261224-203921-tests-db.json",
+      "test": "5 test(s): packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-543 the guard and the late-match handler compare on the bank date, both commit orders [T-0496] › SS-PLAT-543 Sydney, match then failure: A matched to the 07/11 line, failure at 20:00 UTC on 06/11 (07/11 local) → not flagged | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-543 the guard and the late-match handler compare on the bank date, both commit orders [T-0496] › SS-PLAT-543 Sydney, failure then match: the 06/11 line (before the local failure date) can be matched; the 07/11 line cannot | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-543 the guard and the late-match handler compare on the bank date, both commit orders [T-0496] › SS-PLAT-543 Sydney, either side of local midnight: 12:59 UTC on 08/11 (23:59 local) with the 09/11 line is flagged; 13:00 UTC (00:00 on 09/11) is not | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-543 the guard and the late-match handler compare on the bank date, both commit orders [T-0496] › SS-PLAT-543 New York, failure then match: 02:00 UTC on 07/11 is 06/11 at the bank, so the 06/11 line is refused | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-543 the guard and the late-match handler compare on the bank date, both commit orders [T-0496] › SS-PLAT-543 New York, match then failure: R matched to the 07/11 line, failure at 02:00 UTC on 07/11 (06/11 local) → flagged",
+      "commit": "47ebb94df778-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:39:21.818Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-544",
+      "file": ".agent/evidence/T-0496/20261224-203921-tests-db.json",
+      "test": "2 test(s): packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-544 the matcher uses the bank date [T-0496] › SS-PLAT-544 K and L fail at 20:00 UTC on 06/11 (07/11 at the bank): K’s 06/11 line is matched automatically, L’s 07/11 line is not | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-544 suggestions use the bank date [T-0496] › SS-PLAT-544 T’s suggestion for its 06/11 line (made while T was paid) stays open after T fails at 20:00 UTC on 06/11 (07/11 at the bank), and accepting it matches the line",
+      "commit": "47ebb94df778-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:39:21.818Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-545",
+      "file": ".agent/evidence/T-0496/20261224-203921-tests-db.json",
+      "test": "3 test(s): packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-545 the message and the release query [T-0496] › SS-PLAT-545 a flagged failure names its bank date and zone, without \"may differ by a day\", and keeps \"check the statement first\" | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-545 the message and the release query [T-0496] › SS-PLAT-545 a failure recorded before this change (no instant) keeps the UTC comparison and the old message | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-545 the message and the release query [T-0496] › SS-PLAT-545 the release query lists exactly what the handler flags, with the bank date: G and P (Sydney), R (New York); not A, B, H, K or T",
+      "commit": "47ebb94df778-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:39:21.818Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-514",
+      "file": ".agent/evidence/T-0496/20261224-203921-tests-db.json",
+      "test": "7 test(s): packages/modules/bank/src/payout-late-match.db.test.ts › SS-PLAT-514: a payout failure posted after its GP-027 was matched to a later line raises a Sync issue [T-0466] › SS-PLAT-514 match then failure: D matched to the 08/11 line, failure on 06/11 posted → the handler fails permanently naming payout, line and dates | packages/modules/bank/src/payout-late-match.db.test.ts › SS-PLAT-514: a payout failure posted after its GP-027 was matched to a later line raises a Sync issue [T-0466] › SS-PLAT-514 Stripe redelivering D’s failure posts nothing and records no second event (one issue per payout) | packages/modules/bank/src/payout-late-match.db.test.ts › SS-PLAT-514: a payout failure posted after its GP-027 was matched to a later line raises a Sync issue [T-0466] › SS-PLAT-514 a line dated on the failure date is not flagged: E matched to the 06/11 line, failure on 06/11 | packages/modules/bank/src/payout-late-match.db.test.ts › SS-PLAT-514: a payout failure posted after its GP-027 was matched to a later line raises a Sync issue [T-0466] › SS-PLAT-514 match then failure, concurrently: the failure waits for the match’s payout lock, then posts and is flagged | packages/modules/bank/src/payout-late-match.db.test.ts › SS-PLAT-514: a payout failure posted after its GP-027 was matched to a later line raises a Sync issue [T-0466] › SS-PLAT-514 failure then match, concurrently: the match waits for the failure’s payout lock and is refused; nothing is flagged | packages/modules/bank/src/payout-late-match.db.test.ts › SS-PLAT-514: a payout failure posted after its GP-027 was matched to a later line raises a Sync issue [T-0466] › SS-PLAT-514 once the person unmatches D, the handler succeeds (a retried Sync issue resolves) | packages/modules/bank/src/payout-late-match.db.test.ts › SS-PLAT-514: a payout failure posted after its GP-027 was matched to a later line raises a Sync issue [T-0466] › SS-PLAT-514 other postings are ignored: the GP-027 event of M, whose line is after M’s failure",
+      "commit": "47ebb94df778-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:39:21.818Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-521",
+      "file": ".agent/evidence/T-0496/20261224-203921-tests-db.json",
+      "test": "3 test(s): packages/modules/bank/src/payout-late-match.db.test.ts › SS-PLAT-521 the late-match message names what a person sees [T-0466 review L2, L3; T-0496] › SS-PLAT-521 a failure at 12:00 UTC on 10/11 (23:00 on 10/11 in Sydney) with X matched to the 11/11 line: flagged, and the message names the bank account, the line date, the journal entry number and the bank date with its zone, and says to check the statement before unmatching | packages/modules/bank/src/payout-late-match.db.test.ts › SS-PLAT-521 the release query lists late matches that were made before the handler was deployed [T-0466 review L1] › SS-PLAT-521 as lf_app in the tenant: the matches the handler would flag (M on 09/11 after 07/11, X on 11/11 after 10/11), not D (unmatched), E (same day) or N (refused) | packages/modules/bank/src/payout-late-match.db.test.ts › SS-PLAT-521 the release query lists late matches that were made before the handler was deployed [T-0466 review L1] › SS-PLAT-521 the query reads nothing outside the tenant it is run in",
+      "commit": "47ebb94df778-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:39:21.818Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-97",
+      "file": ".agent/evidence/T-0496/20261224-203933-tests-web.json",
+      "test": "9 test(s): apps/web/src/sync/sync-logic.test.ts › SS-PLAT-97: the filter and cursor live in the address › keeps a known status and a UUID cursor | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-97: the filter and cursor live in the address › drops anything the API would refuse (unknown status, a cursor that is not a UUID) | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-97: the filter and cursor live in the address › offers every API status plus \"all\", in a fixed order | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-97: the list query › defaults to open issues, 20 a page | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-97: the list query › \"all\" sends no status; the cursor goes as after | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-97: the list query › the client calls the T-0071 routes with the session cookie and JSON bodies | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-97: the list query › a refusal keeps its status and error code | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-97: status is a word (P2) › names every status | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-97: status is a word (P2) › labels the record type in plain words",
+      "commit": "47ebb94df778-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:39:33.649Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-99",
+      "file": ".agent/evidence/T-0496/20261224-203933-tests-web.json",
+      "test": "6 test(s): apps/web/src/sync/sync-logic.test.ts › SS-PLAT-99: which action each status allows › retry for open and ignored; ignore for open only; otherwise a reason | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-99: refusals in plain words › sync_issue_not_retryable | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-99: refusals in plain words › sync_issue_not_ignorable | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-99: refusals in plain words › queue_not_configured | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-99: refusals in plain words › invalid_note | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-99: refusals in plain words › falls back to the shared messages (permission refusals name the permission)",
+      "commit": "47ebb94df778-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:39:33.649Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-98",
+      "file": ".agent/evidence/T-0496/20261224-203933-tests-web.json",
+      "test": "11 test(s): apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › kind session_expired has its own heading and a next step | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › kind unavailable has its own heading and a next step | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › kind rate_limited has its own heading and a next step | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › kind request_limit has its own heading and a next step | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › kind throttled has its own heading and a next step | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › kind rejected has its own heading and a next step | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › kind malformed_response has its own heading and a next step | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › kind abandoned has its own heading and a next step | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › covers every kind the Salesforce connector and the outbox produce | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › a refused record (WriteBackRecordError) is named, and an unknown failure still guides | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › a known Salesforce code gives a specific step, from the code or from the message",
+      "commit": "47ebb94df778-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:39:33.649Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-521",
+      "file": ".agent/evidence/T-0496/20261224-203933-tests-web.json",
+      "test": "6 test(s): apps/web/src/sync/sync-logic.test.ts › SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) › names the bank reconciliation, not Salesforce, and says to check the statement first | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) › SS-PLAT-545 a failure dated on the bank's date (T-0496): the same advice without \"a day later than Stripe\" | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) › the inbox heading is the same from the code alone, whatever the error name | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) › the connector is named Stripe | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) › the issue page says what needs checking, not that a record was not sent or that books are unaffected | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) › every other issue keeps its page title and gloss",
+      "commit": "47ebb94df778-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:39:33.649Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-545",
+      "file": ".agent/evidence/T-0496/20261224-203933-tests-web.json",
+      "test": "1 test(s): apps/web/src/sync/sync-logic.test.ts › SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) › SS-PLAT-545 a failure dated on the bank's date (T-0496): the same advice without \"a day later than Stripe\"",
+      "commit": "47ebb94df778-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:39:33.649Z",
+      "result": "passed"
+    }
+  ]
+}

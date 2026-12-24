@@ -8445,3 +8445,44 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the card asked for a real 17.12 reproduction without Docker. The namespace gives exactly CI's 64 MB `/dev/shm` without affecting the other builders.
 - Alternatives: an LD_PRELOAD shim that fails posix_fallocate (not needed: the real tmpfs limit reproduces it).
 - ADR: none (no dependency added) · Status: accepted
+
+### DL-1752 — T-0496: a Stripe payout failure is compared with bank lines on the bank's date, from the failure instant in the bank account's statement time zone
+- Date: 2026-12-24 · By: claude · Task: T-0496 · Category: accounting
+- Decision:
+  - New column `app.bank_account.statement_timezone`: an IANA zone, checked against `pg_timezone_names`, NOT NULL DEFAULT 'Australia/Sydney'. lf_app may set it on insert but cannot update it.
+  - New nullable column `app.stripe_payout_failure.failed_at`: the failure balance transaction's `created`, written by the connector. A guard checks it agrees with `failed_on` (the greater of its UTC date and arrival).
+  - The bank's date is `app.payout_failure_bank_date(failed_on, failed_at, arrival, bank account)`: the later of arrival and the date of `failed_at` in that account's zone. It returns `failed_on` when the instant is unknown or the account cannot be read.
+  - `failed_on` stays the GP-061 entry date, so postings do not change.
+  - The migration is forward-only and additive, with search_path pinned, EXECUTE for lf_app only, and an upgrade test. Its number is not written here: it is renumbered at merge.
+- Why: T-0466 security review L2, RQ-0263. Statement lines carry the bank's local date and Australian banks date in Sydney time. A failure at 20:00 UTC is the next day in Sydney, so a deposit on the local failure date was refused and flagged.
+- Alternatives:
+  - The tenant's report time zone (rejected: tenant-wide and used for BAS, not the bank's zone);
+  - a company setting (rejected: the zone belongs to the bank);
+  - re-dating `failed_on` (rejected: it would change posted entry dates).
+- Evidence: payout-bank-date.db.test.ts (SS-PLAT-542), payout-bank-date-upgrade.db.test.ts. RED in `.agent/evidence/T-0496/red-1..4`.
+- Status: accepted
+
+### DL-1753 — T-0496: one shared date for the guard, the late-match handler, the release query and the matcher
+- Date: 2026-12-24 · By: claude · Task: T-0496 · Category: accounting
+- Decision: every place that compares a payout failure with a statement line calls `app.payout_failure_bank_date` with the line's own bank account. These are:
+  - the bank-match guard, redefined;
+  - the late-match handler's condition and its reported date;
+  - the release query in release-conditions.md, which uses the bank date as `failed_on` and orders by it;
+  - the matcher: the payout candidate's failure date, the failure candidate's date and window, `dismissStaleEntrySuggestions` and `acceptSuggestion`.
+
+  The rule is unchanged: the failure date counts as after (DL-1591), and the handler flags only lines dated after it (DL-1640). The bank reconciliation's pair list still shows the GP-061 date, because it is not compared with a line.
+- Why: the T-0496 brief, item 2. The handler and the guard must agree in both commit orders.
+- Evidence: SS-PLAT-543 (both commit orders, Sydney and New York, either side of local midnight), SS-PLAT-544 (matcher and suggestions), SS-PLAT-545 (release query equals the handler).
+- Status: accepted
+
+### DL-1754 — T-0496: existing failures keep their dates; the "may differ by a day" hedge stays only for them
+- Date: 2026-12-24 · By: claude · Task: T-0496 · Category: accounting
+- Decision:
+  - Failures recorded before the instant was stored have `failed_at` NULL. They keep `failed_on`, so no match is newly refused or allowed for them, and their message still says "(UTC)" and "the dates may differ by a day".
+  - New failures name "(the bank's date, <zone>)" without the hedge and keep "Check the bank statement before you unmatch".
+  - The Sync issue advice drops "the bank may date the line a day later than Stripe" when the message has no "(UTC)".
+  - SS-PLAT-521's test failure moved from 20:00 to 12:00 UTC, because on the bank date a failure at 20:00 UTC is no longer late. This is a requirement change.
+  - A setting for a bank outside Sydney time is carded as T-0500.
+- Why: the T-0496 brief, items 3 and 5, and RQ-0263 Q5. Stripe's past instants are not re-fetched: Stripe docs are unreachable from here, and refetching would need a backfill job.
+- Evidence: SS-PLAT-545 (legacy message), sync-logic.test.ts, Playwright sync-issues-payout-late-match.spec.ts at 1440 and 390 with axe.
+- Status: accepted
