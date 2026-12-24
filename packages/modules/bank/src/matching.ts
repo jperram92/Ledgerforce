@@ -182,10 +182,11 @@ async function unmatchedCandidates(
     -- T-0130 (RQ-0241, DL-1487): a posted Stripe payout whose GP-027 entry debits this bank's GL
     -- account by the payout amount; references: payout id, bank trace id, statement descriptor.
     -- T-0436 (RQ-0251 Q4): a failed payout carries its failure date (no candidate on or after it);
-    -- a payout whose entries were reconciled as a pair is no candidate at all.
+    -- a payout whose entries were reconciled as a pair is no candidate at all. T-0496: the failure
+    -- date is the bank's date in this account's statement zone (the 0112 guard's own function).
     SELECT 'stripe_payout', p.id::text, p.entry_id::text, p.amount::text,
            to_char(p.arrival_date, 'YYYY-MM-DD'), ARRAY[p.stripe_payout_id, p.trace_id, p.statement_descriptor],
-           to_char(x.failed_on, 'YYYY-MM-DD')
+           to_char(app.payout_failure_bank_date(x.failed_on, x.failed_at, p.arrival_date, ${bank.id}::uuid), 'YYYY-MM-DD')
       FROM app.stripe_payout p
       LEFT JOIN app.stripe_payout_failure x
         ON x.tenant_id = p.tenant_id AND x.stripe_payout_id = p.stripe_payout_id
@@ -201,13 +202,15 @@ async function unmatchedCandidates(
     UNION ALL
     -- T-0436 (RQ-0251 Q2): a failed payout's GP-061 entry credits this bank's GL account by the
     -- payout amount (money out, dated the failure); the return line carries the payout's references.
+    -- T-0496: dated the failure at the bank (the bank dates the return line in its own zone).
     SELECT 'stripe_payout_failure', x.id::text, x.entry_id::text, (-x.amount)::text,
-           to_char(x.failed_on, 'YYYY-MM-DD'), ARRAY[p.stripe_payout_id, p.trace_id, p.statement_descriptor],
+           to_char(app.payout_failure_bank_date(x.failed_on, x.failed_at, p.arrival_date, ${bank.id}::uuid), 'YYYY-MM-DD'),
+           ARRAY[p.stripe_payout_id, p.trace_id, p.statement_descriptor],
            NULL
       FROM app.stripe_payout_failure x
       JOIN app.stripe_payout p ON p.tenant_id = x.tenant_id AND p.stripe_payout_id = x.stripe_payout_id
      WHERE x.company_id = ${bank.company_id}
-       AND x.failed_on BETWEEN ${from}::date - ${MATCH_WINDOW_DAYS}::int AND ${to}::date + ${MATCH_WINDOW_DAYS}::int
+       AND app.payout_failure_bank_date(x.failed_on, x.failed_at, p.arrival_date, ${bank.id}::uuid) BETWEEN ${from}::date - ${MATCH_WINDOW_DAYS}::int AND ${to}::date + ${MATCH_WINDOW_DAYS}::int
        AND EXISTS (SELECT 1 FROM app.journal_line l
                     WHERE l.tenant_id = x.tenant_id AND l.entry_id = x.entry_id
                       AND l.account_id = ${bank.gl_account_id} AND l.credit = x.amount)
@@ -250,7 +253,8 @@ async function dismissStaleEntrySuggestions(
               SELECT 1 FROM app.stripe_payout p
                 JOIN app.stripe_payout_failure x
                   ON x.tenant_id = p.tenant_id AND x.stripe_payout_id = p.stripe_payout_id
-               WHERE p.tenant_id = s.tenant_id AND p.id = s.source_id AND x.failed_on <= l.posted_on))
+               WHERE p.tenant_id = s.tenant_id AND p.id = s.source_id
+                 AND app.payout_failure_bank_date(x.failed_on, x.failed_at, p.arrival_date, l.bank_account_id) <= l.posted_on))
          OR EXISTS (SELECT 1 FROM app.bank_book_offset o
                      WHERE o.tenant_id = s.tenant_id AND o.status = 'matched'
                        AND s.journal_entry_id IN (o.debit_entry_id, o.credit_entry_id)))`.execute(
@@ -809,11 +813,12 @@ export async function acceptSuggestion(
   // when it is paired, and the 0110 guard refuses its match whatever the caller.
   if (s.source_kind === 'stripe_payout') {
     const failed = await sql<{ failed_on: string }>`
-      SELECT to_char(x.failed_on, 'YYYY-MM-DD') AS failed_on
+      SELECT to_char(app.payout_failure_bank_date(x.failed_on, x.failed_at, p.arrival_date, ${line.bank_account_id}::uuid), 'YYYY-MM-DD') AS failed_on
         FROM app.stripe_payout p
         JOIN app.stripe_payout_failure x
           ON x.tenant_id = p.tenant_id AND x.stripe_payout_id = p.stripe_payout_id
-       WHERE p.id = ${s.source_id} AND x.failed_on <= ${line.posted_on}::date`.execute(trx);
+       WHERE p.id = ${s.source_id}
+         AND app.payout_failure_bank_date(x.failed_on, x.failed_at, p.arrival_date, ${line.bank_account_id}::uuid) <= ${line.posted_on}::date`.execute(trx);
     const f = failed.rows[0];
     if (f) {
       throw new BankMatchError(
