@@ -95,11 +95,11 @@ const outbox: InvoiceEventOutbox = {
   },
 };
 
-async function fixture(): Promise<PostedInvoiceFixture> {
+async function fixture(baseCurrency?: string): Promise<PostedInvoiceFixture> {
   seq++;
   const x = await createPostedInvoiceFixture(
     `01900000-0000-7000-8000-0000005231${seq.toString(16).padStart(2, '0')}`,
-    { tdb: base.f.tdb },
+    { tdb: base.f.tdb, ...(baseCurrency ? { baseCurrency } : {}) },
   );
   fixtures.push(x);
   return x;
@@ -425,4 +425,27 @@ describe('SS-PLAT-524 the invoice email states what is owed and offers a link on
     expect(m?.text).toContain('Pay online');
     for (const body of [m?.text ?? '', m?.html ?? '']) expect(body).not.toContain(CONTACT_LINE);
   }, 60_000);
+});
+
+describe('SS-PLAT-524 an invoice in a currency other than AUD names it in the email and the reminder [T-0489 review I2]', () => {
+  it('SS-PLAT-524 a company whose base currency is NZD issues an NZD invoice: "1,375.00 NZD", never "$", in the invoice email (text and HTML) and the reminder', async () => {
+    const x = await fixture('NZD');
+    const cur = await base.f.admin.query<{ currency: string }>(
+      `SELECT currency FROM app.sales_invoice WHERE id = $1`,
+      [x.invoiceId],
+    );
+    expect(cur.rows[0]?.currency).toBe('NZD');
+    await storePdf(x);
+    await pay(x, '375.00');
+    const m = await emailWith(x, links());
+    for (const body of [m?.text ?? '', m?.html ?? '']) {
+      expect(body).toContain('Amount due: 1,000.00 NZD');
+      expect(body).toContain('Invoice total 1,375.00 NZD');
+      expect(body).toContain('payments and credits received 375.00 NZD');
+    }
+    expect(m?.text).not.toContain('$');
+    const [r] = await remindAll(x);
+    expect(r?.text).toContain('1,000.00 NZD is still outstanding');
+    expect(r?.text).not.toContain('$');
+  }, 90_000);
 });
