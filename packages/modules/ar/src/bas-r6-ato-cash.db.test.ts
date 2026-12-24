@@ -16,6 +16,7 @@
  *   cash share falls only in its own period (AC-3, RQ-0262 Finding 1).
  */
 import { randomUUID } from 'node:crypto';
+import Decimal from 'decimal.js';
 import { reverseAllocation } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { BAS_LABELS, basLabels, PRESENTED_BAS_LABELS, setTaxSettings } from '@ledgerforce/tax';
@@ -50,7 +51,11 @@ const full = <L extends string>(labels: readonly L[], want: Partial<Record<L, st
 
 let today = '';
 
-async function setup(tenant: string, gstBasis: 'accrual' | 'cash'): Promise<Ctx> {
+async function setup(
+  tenant: string,
+  gstBasis: 'accrual' | 'cash',
+  atoAdjustment = gstBasis === 'accrual',
+): Promise<Ctx> {
   const f = await createLedgerFixture(tenant);
   const profiles = await seedBillingCompany(f);
   const [acme = ''] = await seedBillableCustomers(f, profiles, {
@@ -66,7 +71,7 @@ async function setup(tenant: string, gstBasis: 'accrual' | 'cash'): Promise<Ctx>
       effectiveFrom: '2026-07-01',
       gstBasis,
       basFrequency: 'monthly',
-      ...(gstBasis === 'accrual' ? { creditNoteBas: 'ato_adjustment' as const } : {}),
+      ...(atoAdjustment ? { creditNoteBas: 'ato_adjustment' as const } : {}),
     });
     await sql`UPDATE app.company SET legal_name = 'Northwind Consulting Pty Ltd', abn = '51824753556'
                WHERE id = ${f.companyId}::uuid`.execute(trx);
@@ -480,5 +485,71 @@ describe('SS-PLAT-541 the GST reconciliation explains every moved decrease with 
       adjustment1B: '0.0000',
       unexplained: '0.0000',
     });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// T-0427 accounting review m3 (card T-0456): a later period lodged before an earlier one, and
+// decreases from two earlier periods carried into one BAS (accruals, `net`).
+// ---------------------------------------------------------------------------------------------
+describe('SS-PLAT-538 m3: two earlier periods, lodged out of order, carry into one BAS [T-0456]', () => {
+  let multi: Ctx;
+  let augC = ''; // GP-057b 2026-08-20, GST 75.01, no note at August's lodgement
+  let sepC = ''; // GP-057b 2026-09-20, GST 80.00, no note at September's lodgement
+  const AUG: [string, string] = ['2026-08-01', '2026-08-31'];
+
+  beforeAll(async () => {
+    multi = await setup('01900000-0000-7000-8000-000000045603', 'accrual', false);
+    augC = await contract(multi, [['2026-07-01', '3300.00']]);
+    await vary(multi, augC, '2026-08-20', '9249.90');
+    sepC = await contract(multi, [['2026-07-01', '3300.00']]);
+    await vary(multi, sepC, '2026-09-20', '9200.00');
+  }, 600_000);
+
+  afterAll(async () => {
+    await (multi as Ctx | undefined)?.f.close();
+  });
+
+  it('September lodged before August; notes recorded after both; October carries both, each with its own period', async () => {
+    const sepBefore = await prepare(multi, SEP);
+    const augBefore = await prepare(multi, AUG);
+    expect(sepBefore.missingAdjustmentNotes.map((m) => m.decreaseTax)).toEqual(['80.0000']);
+    expect(augBefore.missingAdjustmentNotes.map((m) => m.decreaseTax)).toEqual(['75.0100']);
+    await lodge(multi, SEP, today);
+    await lodge(multi, AUG, today);
+    await issue(multi, 'single_supply_variation', await variationId(multi, augC), '2026-08-25');
+    await issue(multi, 'single_supply_variation', await variationId(multi, sepC), '2026-09-25');
+    // Lodged BASs keep what they stored: each still leaves its decrease out.
+    expect((await prepare(multi, SEP)).excludedLabels).toEqual(sepBefore.excludedLabels);
+    expect((await prepare(multi, AUG)).excludedLabels).toEqual(augBefore.excludedLabels);
+
+    const oct = await prepare(multi, OCT);
+    expect(oct.raw).toEqual(full(BAS_LABELS, {}));
+    expect(oct.carriedIn.map((m) => [m.sourceId, m.decreaseTax, m.sourceFrom, m.sourceTo])).toEqual(
+      [
+        [await variationId(multi, augC), '75.0100', '2026-08-01', '2026-08-31'],
+        [await variationId(multi, sepC), '80.0000', '2026-09-01', '2026-09-30'],
+      ],
+    );
+    expect(oct.carriedInTotal.decreaseTax).toBe('155.0100');
+    // The carry is exactly the two amounts left out, label by label.
+    for (const l of BAS_LABELS)
+      expect([l, oct.carriedInLabels[l]]).toEqual([
+        l,
+        new Decimal(augBefore.excludedLabels[l]).plus(sepBefore.excludedLabels[l]).toFixed(4),
+      ]);
+    expect(oct.reportedRaw['1A']).toBe('-155.0100');
+    expect(oct.gstReconciliation).toMatchObject({
+      gstControl: '0.0000',
+      carriedInTax: '155.0100',
+      controlAfterMoves: '-155.0100',
+      reported1A: '-155.0100',
+      adjustment1B: '0.0000',
+      unexplained: '0.0000',
+    });
+    // Once October is lodged it keeps both; November has none.
+    await lodge(multi, OCT, today);
+    expect((await prepare(multi, OCT)).carriedInTotal.decreaseTax).toBe('155.0100');
+    expect((await prepare(multi, NOV)).carriedIn).toEqual([]);
   });
 });

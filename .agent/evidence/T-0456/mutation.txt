@@ -28,3 +28,14 @@ SS-PLAT-541 the GST reconciliation explains every moved decrease with no unexpla
 SS-PLAT-541 the GST reconciliation explains every moved decrease with no unexplained difference [T-0456] > ato_adjustment November (lodged, from its snapshot): the carried 75.01 at 1B reconciles 34ms
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
       Tests  2 failed | 8 passed (10)
+
+# M6: carry only from the latest lodged earlier period (m3: two periods into one BAS)
+SS-PLAT-538 m3: two earlier periods, lodged out of order, carry into one BAS [T-0456] > September lodged before August; notes recorded after both; October carries both, each with its own period 642ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+-     "e684ac2e-9cff-4bca-8749-e37ddbb66d49",
+-     "75.0100",
+-     "2026-08-01",
+-     "2026-08-31",
+-   ],
+-   [
+      Tests  1 failed | 10 passed (11)
