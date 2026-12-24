@@ -154,6 +154,60 @@
       "provider": "unknown",
       "timestamp": "2026-12-24T02:20:41.510Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-525",
+      "file": ".agent/evidence/T-0469/20261224-084805-SS-PLAT-525-pdf-expired-a-plain-click-sign-in-1440.png",
+      "test": "web/invoice-pdf-signed-out.spec.ts › SS-PLAT-525: expired session, a plain click on Download PDF goes to sign-in and saves no file @ 1440 [T-0469]",
+      "commit": "1d0c98bf46c3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T08:48:05.789Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-525",
+      "file": ".agent/evidence/T-0469/20261224-084806-SS-PLAT-525-pdf-expired-a-plain-click-sign-in-390.png",
+      "test": "web/invoice-pdf-signed-out.spec.ts › SS-PLAT-525: expired session, a plain click on Download PDF goes to sign-in and saves no file @ 390 [T-0469]",
+      "commit": "1d0c98bf46c3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T08:48:06.862Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-525",
+      "file": ".agent/evidence/T-0469/20261224-084813-SS-PLAT-525-pdf-expired-a-middle-click-sign-in-1440.png",
+      "test": "web/invoice-pdf-signed-out.spec.ts › SS-PLAT-525: expired session, a middle click on Download PDF goes to sign-in and saves no file @ 1440 [T-0469]",
+      "commit": "1d0c98bf46c3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T08:48:13.715Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-525",
+      "file": ".agent/evidence/T-0469/20261224-084815-SS-PLAT-525-pdf-expired-a-middle-click-sign-in-390.png",
+      "test": "web/invoice-pdf-signed-out.spec.ts › SS-PLAT-525: expired session, a middle click on Download PDF goes to sign-in and saves no file @ 390 [T-0469]",
+      "commit": "1d0c98bf46c3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T08:48:15.173Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-525",
+      "file": ".agent/evidence/T-0469/20261224-084832-SS-PLAT-525-pdf-after-sign-in-1440.png",
+      "test": "web/invoice-pdf-signed-out.spec.ts › SS-PLAT-525: after signing in, the invoice page downloads the PDF; signed in, a middle click downloads it too @ 1440 [T-0469]",
+      "commit": "1d0c98bf46c3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T08:48:32.249Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-525",
+      "file": ".agent/evidence/T-0469/20261224-084834-SS-PLAT-525-pdf-after-sign-in-390.png",
+      "test": "web/invoice-pdf-signed-out.spec.ts › SS-PLAT-525: after signing in, the invoice page downloads the PDF; signed in, a middle click downloads it too @ 390 [T-0469]",
+      "commit": "1d0c98bf46c3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T08:48:34.611Z",
+      "result": "passed"
     }
   ]
 }
