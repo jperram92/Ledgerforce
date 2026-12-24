@@ -8463,7 +8463,7 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Evidence: worker db tests (SS-PLAT-526, 527, 528), API db test (400 without `email_sends`, 409 `review_email_changed`, `reviews`), Playwright `invoice-pdf-versions.spec.ts` at 1440 and 390 with axe. Two mutations, each caught by 1 test: no promise check, and an outdated request still counted as pending.
 - ADR: ADR-0143 amendment 4 (re-review 1 additions; Proposed) · Status: accepted
 
-### DL-1758 — T-0489 security review 1 L1, L2, L3, I2, I6: the reminder reads what is owed under the locks; seller named unless unknown; contact line; currency code; payment links carded
+### DL-1770 — T-0489 security review 1 L1, L2, L3, I2, I6: the reminder reads what is owed under the locks; seller named unless unknown; contact line; currency code; payment links carded
 - Date: 2026-12-24 · By: claude · Task: T-0489 · Category: security
 - Decision:
   1. L1: the overdue reminder no longer uses the queued `amountDue`. When it is sent, it takes the invoice email's lock and then the open-item lock (the same order as the invoice email), reads what is owed, and sends nothing when nothing is owed.
@@ -8476,5 +8476,5 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - RED: `.agent/evidence/T-0489/red-review1-L1-L3.txt` (7 failed) and `red-review1-I2-currency.txt`.
   - GREEN: worker and email db, 9 files, 78/78.
   - Mutations, each caught: reminder without the open-item lock, reminder sent when nothing is owed, nameless reminder without a PDF, no contact line.
-- Note: the T-0489 review was given DL-1756 and DL-1757, and both were used for items 1 and 2. This entry uses the next free id; renumber it if 1758 was reserved elsewhere.
+- Note: first written as DL-1758, which was reserved for T-0502. The coordinator renumbered it to DL-1770 before this branch merged, and nothing else changed.
 - Status: accepted

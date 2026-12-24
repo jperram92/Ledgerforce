@@ -258,7 +258,7 @@ function amountLines(
 
 /**
  * Said when something is owed but the email can show no way to pay (T-0489 security review L3,
- * DL-1757): no payment link and no bank-transfer or card block.
+ * DL-1770): no payment link and no bank-transfer or card block.
  */
 export const CONTACT_TO_PAY_LINE = 'Contact us on a number you already know to arrange payment.';
 

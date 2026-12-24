@@ -1,5 +1,5 @@
 /**
- * T-0489 security review I2 (DL-1757..): amounts in customer emails carry the currency code when it
+ * T-0489 security review I2 (DL-1770): amounts in customer emails carry the currency code when it
  * is not AUD, so "$" never stands for another currency. AUD keeps "$" (as the invoice PDF prints).
  */
 import { describe, expect, it } from 'vitest';

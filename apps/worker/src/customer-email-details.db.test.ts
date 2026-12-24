@@ -6,11 +6,11 @@
  * SS-PLAT-523 — the overdue reminder names the seller as on the invoice the customer holds (the
  *   snapshot of the PDF version in force), also after the company is renamed. When LedgerForce never
  *   stored or sent a PDF of the invoice there is nothing to contradict: it names the seller from the
- *   company's current settings and does not say "the invoice we sent" (T-0489 review L2, DL-1756..).
+ *   company's current settings and does not say "the invoice we sent" (T-0489 review L2, DL-1770).
  *   Only a PDF whose seller is unknown (stored before snapshots, or an invoice email sent without a
  *   stored PDF) gets the nameless reminder, in the reviewer's wording. The reminder states what is
  *   owed when it is sent, under the open-item lock, and is not sent when nothing is (review L1).
- * T-0489 review L3, I2 (DL-1757..): when something is owed and the invoice email can show no way to
+ * T-0489 review L3, I2 (DL-1770): when something is owed and the invoice email can show no way to
  *   pay, it says to contact the business; it never mentions a card link that is switched off.
  * SS-PLAT-524 — the invoice email states the balance owing when it is sent (part paid: also the
  *   total and what was received; nothing owed: "Nothing is owed on this invoice", no payment link, in
