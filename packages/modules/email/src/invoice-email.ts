@@ -80,6 +80,7 @@ import {
   type InvoiceDocument,
   type InvoiceDocumentOptions,
   type InvoicePaymentLinkView,
+  type InvoicePaymentMethod,
   type InvoicePaymentLinkProvider,
   type PdfRenderPort,
   type RenderLimits,
@@ -268,9 +269,9 @@ export const CONTACT_TO_PAY_LINE = 'Contact us on a number you already know to a
  * now (the printed ones stand).
  */
 function methodsShown(
-  printed: readonly string[] | null | undefined,
+  printed: readonly InvoicePaymentMethod[] | null | undefined,
   live: readonly string[] | null,
-): readonly string[] | null {
+): readonly InvoicePaymentMethod[] | null {
   if (!printed) return null;
   return live ? printed.filter((m) => live.includes(m)) : printed;
 }
@@ -308,7 +309,11 @@ function fullBody(
   const shown: InvoiceDocument = due.owed
     ? { ...withLink, acceptedPaymentMethods: methods }
     : { ...doc, acceptedPaymentMethods: [], bankTransfer: null };
-  const noWayToPay = due.owed && (methods === null ? !offered : methods.length === 0);
+  // A way to pay is a link or bank details shown; a card block without a link ("ask us for a
+  // link") is not one, so the contact line is added then too (I6: no link is offered yet).
+  const canPay =
+    offered !== null || (methods?.includes('bank_transfer') === true && shown.bankTransfer != null);
+  const noWayToPay = due.owed && !canPay;
   return {
     invoiceNo: doc.invoiceNo,
     subject: `Tax invoice ${doc.invoiceNo} from ${doc.supplier.legalName}`,
