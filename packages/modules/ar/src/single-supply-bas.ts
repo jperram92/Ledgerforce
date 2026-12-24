@@ -289,7 +289,14 @@ export interface GstReconciliation {
   readonly controlAfterMoves: string;
   /** 1A as reported, before presentation (`reportedRaw`). */
   readonly reported1A: string;
-  /** reported1A − controlAfterMoves: differences R6 does not explain (GST-ADJ coding, cash basis). */
+  /**
+   * Decreasing adjustments of GST collected reported at 1B (GST-ADJ debits on the GST collected
+   * account: `credit_note_bas = ato_adjustment`, GP-058; bad debts), in the reported set: the
+   * period's own − the excluded entries' + the carried-in entries' (T-0456, RQ-0262, DL-1750).
+   * They are in the control movement but not in 1A. Zero on the cash basis (accruals-only lines).
+   */
+  readonly adjustment1B: string;
+  /** reported1A − adjustment1B − controlAfterMoves: differences R6 does not explain. */
   readonly unexplained: string;
   readonly moved: readonly MovedDecrease[];
 }
@@ -577,6 +584,40 @@ async function entryLabels(
   return Object.fromEntries(
     BAS_LABELS.map((l) => [l, numeric((sum.get(l) ?? new Decimal(0)).toString())]),
   ) as Record<BasLabel, string>;
+}
+
+/**
+ * GST-ADJ debits on the GST collected account reported at 1B (the tax query's accruals rule for an
+ * `adjustment` code: a debit on a tax account goes to its purchase labels), summed over groups of
+ * entries each in its own period; `entryIds: null` = every entry of the period. Zero on the cash
+ * basis, where adjustment-coded tax lines are not reported (T-0456, RQ-0262, DL-1750).
+ */
+async function gstAdjustment1B(
+  trx: Trx,
+  companyId: string,
+  basis: GstBasis,
+  groups: readonly { from: string; to: string; entryIds: readonly string[] | null }[],
+): Promise<Decimal> {
+  let sum = new Decimal(0);
+  if (basis !== 'accrual') return sum;
+  for (const g of groups) {
+    if (g.entryIds !== null && g.entryIds.length === 0) continue;
+    const r = await sql<{ amount: string | null }>`
+      SELECT sum(l.debit)::text AS amount
+        FROM app.journal_line l
+        JOIN app.journal_entry e ON e.tenant_id = l.tenant_id AND e.id = l.entry_id
+        JOIN app.tax_code t ON t.tenant_id = l.tenant_id AND t.id = l.tax_code_id
+       WHERE l.company_id = ${companyId}::uuid AND e.status <> 'draft'
+         AND e.entry_date BETWEEN ${g.from}::date AND ${g.to}::date
+         AND t.kind = 'adjustment' AND '1B' = ANY(t.purchase_labels) AND l.debit > 0
+         AND l.account_id IN (SELECT account_id FROM app.account_system_role
+                               WHERE company_id = ${companyId}::uuid AND role = 'GST_COLLECTED')
+         ${g.entryIds === null ? sql`` : sql`AND e.id = ANY(${sql.val([...g.entryIds])}::uuid[])`}`.execute(
+      trx,
+    );
+    sum = sum.plus(r.rows[0]?.amount ?? '0');
+  }
+  return sum;
 }
 
 /**
@@ -1192,13 +1233,26 @@ export async function prepareSingleSupplyBas(
   const controlAfterMoves = gstControl
     .plus(excludedTotal.decreaseTax)
     .minus(carriedInTotal.decreaseTax);
+  // T-0456 (DL-1750): GST-ADJ decreases of GST collected are at 1B, not in 1A, but in the control.
+  const adjustment1B = (
+    await gstAdjustment1B(trx, companyId, bas.basis, [{ from, to, entryIds: null }])
+  )
+    .minus(
+      await gstAdjustment1B(trx, companyId, bas.basis, [
+        { from, to, entryIds: excluded.map((m) => m.entryId) },
+      ]),
+    )
+    .plus(await gstAdjustment1B(trx, companyId, bas.basis, [...byPeriod.values()]));
   const gstReconciliation: GstReconciliation = {
     gstControl: numeric(gstControl.toString()),
     excludedTax: excludedTotal.decreaseTax,
     carriedInTax: carriedInTotal.decreaseTax,
     controlAfterMoves: numeric(controlAfterMoves.toString()),
     reported1A: reportedRaw['1A'],
-    unexplained: numeric(new Decimal(reportedRaw['1A']).minus(controlAfterMoves).toString()),
+    adjustment1B: numeric(adjustment1B.toString()),
+    unexplained: numeric(
+      new Decimal(reportedRaw['1A']).minus(adjustment1B).minus(controlAfterMoves).toString(),
+    ),
     moved: [
       ...excluded.map((m): MovedDecrease => ({
         ...m,

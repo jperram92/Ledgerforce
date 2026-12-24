@@ -17,9 +17,9 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 4 |
 | in_progress | 1 |
 | review | 166 |
-| todo | 53 |
-| verifying | 104 |
-| **total** | **335** |
+| todo | 54 |
+| verifying | 105 |
+| **total** | **337** |
 
 | Phase | Cards |
 |---|---:|
@@ -457,7 +457,7 @@ Existing T-0095 work saved as WIP at user request:
 - Not run: real Docker scanner tests, digest verification, full verifier, independent review. Original RED-before-implementation sequence is not established.
 - Next: reclaim T-0095, implement authorized workflow and prove seeded failures before full verification/review. Released to todo; no green checkpoint or completed acceptance criteria.
 - ADR-0043 was accepted in DL-0241; historical approval blockers below are superseded.
-| [T-0456](T-0456.md) | R6 BAS labels under credit_note_bas = ato_adjustment and on the cash basis: prove the moved labels and the GST reconciliation | MVP | todo | T-0427 | UC-04, UC-11 | 0 |
+| [T-0456](T-0456.md) | R6 BAS labels under credit_note_bas = ato_adjustment and on the cash basis: prove the moved labels and the GST reconciliation | MVP | verifying | T-0427 | UC-04, UC-11 | 0 |
 | [T-0457](T-0457.md) | BAS lodgement recorded late for an earlier period: warn when it changes which lodged BAS took a carried decrease | MVP | verifying | T-0427 | UC-04, UC-11 | 0 |
 | [T-0460](T-0460.md) | BAS preparation lists decreases still waiting for an adjustment note from earlier periods; time-limit research | MVP | todo | T-0427 | UC-01 | 0 |
 | [T-0461](T-0461.md) | Outbox prepare and rendition hardening from the T-0438 security review (read-only prepare, guarded insertInvoiceRendition, pool acquire timeout) | MVP | todo | T-0438 | UC-01, UC-02 | 0 |
@@ -483,3 +483,5 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0482](T-0482.md) | BAS recording fence: fence changes to account_system_role (GST account roles) | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0492](T-0492.md) | Bank reconciliation screen marks a match that a later Stripe payout failure made impossible | MVP | todo | T-0466 | UC-08 | 0 |
 | [T-0496](T-0496.md) | Stripe payout failure date in the bank's time zone for the late-match check and the 0112 guard | MVP | todo | T-0466 | UC-03, UC-08 | 0 |
+| [T-0499](T-0499.md) | BAS after a change of GST basis: documents crossing the change are reported twice or never; warn, then report each once | MVP | todo | T-0456 | UC-04, UC-11 | 0 |
+| [T-0505](T-0505.md) | R6 on the cash basis by settled share, for the day a split settlement can be recorded | MVP | todo | T-0456 | UC-04, UC-11 | 0 |

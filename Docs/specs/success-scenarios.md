@@ -2497,3 +2497,24 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 ### SS-PLAT-508 — Model with gap orders
 - Phase: MVP · Layer: **db-integration (property)** · Screenshot evidence: no · Task(s): T-0488
 - **Given** generated catch-up histories with gap orders · **When** a BAS between is prepared · **Then** (B) holds as stated; removing the later-period replay fails the fixed history and the property (`.agent/evidence/T-0488/mutation-check-u1.txt`).
+
+| SS-PLAT-538 | Under `credit_note_bas = ato_adjustment`, an unheld GP-057b decrease (GST 75.01) is left out of 1B with G1 unchanged and carried into the first BAS lodged while its note is held, at 1B; held decreases stay; a lodged BAS keeps the carry from its snapshot; an allocation reversal moves no label; two earlier periods, lodged out of order, carry into one BAS (review m3); a final-invoice reduction (GP-045c) under `ato_adjustment` leaves 120.00 out and carries it (accounting review 1 m4) (T-0456, RQ-0262, DL-1750) | UC-04, UC-11 | MVP | db-integration | no | packages/modules/ar/src/bas-r6-ato-cash.db.test.ts | T-0456 | green (local; verify.sh and cross-review pending) | [.agent/evidence/T-0456/manifest.json](../../.agent/evidence/T-0456/manifest.json) | pending (feat/T-0456-bas-cash-ato-adjustment) |
+| SS-PLAT-539 | On the cash basis, an unheld GP-044d refund leaves its whole share in its own period and the same amount is carried in; partial receipts and a reversed receipt (error correction) move nothing (T-0456, DL-1749) | UC-04, UC-11 | MVP | db-integration | no | packages/modules/ar/src/bas-r6-ato-cash.db.test.ts | T-0456 | green (local; verify.sh and cross-review pending) | [.agent/evidence/T-0456/manifest.json](../../.agent/evidence/T-0456/manifest.json) | pending (feat/T-0456-bas-cash-ato-adjustment) |
+| SS-PLAT-540 | On the cash basis (no change of basis) no R6 decrease entry of the fixture has an open item, so its cash share falls only in its own period; checks only its own fixture, not a guard (AC-3, RQ-0262 Finding 1, DL-1749) | UC-04, UC-11 | MVP | db-integration | no | packages/modules/ar/src/bas-r6-ato-cash.db.test.ts | T-0456 | green (local; verify.sh and cross-review pending) | [.agent/evidence/T-0456/manifest.json](../../.agent/evidence/T-0456/manifest.json) | pending (feat/T-0456-bas-cash-ato-adjustment) |
+| SS-PLAT-541 | The GST reconciliation explains every moved decrease with no unexplained difference on both settings: under `ato_adjustment` it deducts the decreasing adjustments of GST collected reported at 1B, shown on the BAS page; on the cash basis the page explains that unpaid invoices show in the difference (T-0456, DL-1750, DL-1766) | UC-04, UC-11 | MVP | db-integration + e2e | yes | packages/modules/ar/src/bas-r6-ato-cash.db.test.ts; tests/e2e/web/bas-r6-labels.spec.ts | T-0456 | green (local; verify.sh and cross-review pending) | [.agent/evidence/T-0456/manifest.json](../../.agent/evidence/T-0456/manifest.json) | pending (feat/T-0456-bas-cash-ato-adjustment) |
+
+### SS-PLAT-538 — ato_adjustment: an unheld decrease moves at 1B
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0456
+- **Given** an accruals company with `ato_adjustment` and GP-057b decreases of GST 75.01 (no note) and 100.00 (note held), and a GP-044a cancellation with its note · **Then** October's 1B leaves out 75.01 and G1 stays 0. **When** October is lodged and the note is recorded later · **Then** November carries 75.01 at 1B, equal to the amount left out, and keeps it once lodged.
+
+### SS-PLAT-539 — Cash basis: an unheld refund moves whole
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0456
+- **Given** a cash company with two partial receipts, one reversed, and two GP-044d refunds (one without its note) · **Then** October leaves out G1 −1,100.00 and 1A −100.00, and November carries exactly that amount.
+
+### SS-PLAT-540 — Cash basis: one settlement period per R6 decrease
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0456
+- **Then** no R6 decrease entry of a cash company has an open item, and the refund's labels in September, November and December are zero.
+
+### SS-PLAT-541 — Reconciliation with no unexplained difference
+- Phase: MVP · Layer: **db-integration, e2e** · Screenshot evidence: yes · Task(s): T-0456
+- **Then** under `ato_adjustment`: October control −1,175.01 + excluded 75.01 = −1,100.00 = 1A 0.00 − 1B part 1,100.00; November control 0.00 − carried 75.01 = 1A 0.00 − 75.01. On the cash basis the 1B part is 0.00. The page shows the 1B row when it is not zero.

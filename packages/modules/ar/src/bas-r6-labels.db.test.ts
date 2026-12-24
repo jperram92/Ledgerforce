@@ -235,6 +235,7 @@ describe('SS-PLAT-439: the GST control account is reconciled to 1A with the move
       carriedInTax: '0.0000',
       controlAfterMoves: '-75.0000',
       reported1A: '-75.0000',
+      adjustment1B: '0.0000',
       unexplained: '0.0000',
       moved: [
         expect.objectContaining({

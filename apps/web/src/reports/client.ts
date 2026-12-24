@@ -267,6 +267,8 @@ export interface GstReconciliation {
   carried_in_tax: string;
   control_after_moves: string;
   reported_1a: string;
+  /** GST-ADJ decreases of GST collected reported at 1B (T-0456); absent from older responses. */
+  adjustment_1b?: string;
   unexplained: string;
   moved: MovedDecrease[];
 }

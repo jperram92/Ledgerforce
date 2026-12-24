@@ -8572,3 +8572,58 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: re-review 3 Y1 (critical, rare): reference, date and GST can all be equal, on one contract or on two contracts sharing a reference (references are not unique), and the reader then finds the claimed decrease and adds nothing. The note number is unique per company and printed on the note. DL-1747 rejected it because a decrease may have no note yet; in this warning a decrease over $75.00 was claimed or would have been, which needs a note held, so the number is normally there, and the GST remains as the fallback.
 - Alternatives: the GST alone (fails Y1); the entry or variation id (means nothing to an owner); listing every same-day decrease together (harmless but loses the one-decrease action).
 - ADR: ADR-0140 A9 (corrected before merge) · Status: accepted
+
+### DL-1749 — R6 on the cash basis: a decrease is left out of, and carried from, the period its cash is paid in; today that is always its own entry period
+- Date: 2026-12-24 · By: claude · Task: T-0456 · Category: accounting
+- Decision:
+  - On the cash basis, each cash-settled share of a decrease is attributed to the period in which the cash is paid, and R6 applies to each share in that period. The $75 threshold stays on the whole decrease.
+  - Every R6 decrease LedgerForce can post on the cash basis is one GP-044d refund. It is a single bank payment with no open item, attributed in full on its date: cancellation, variation and final-invoice reduction post nothing that needs a note on cash.
+  - So, for a company that has always been on the cash basis, the period it is left out of is its own period, whole. SS-PLAT-540 checks this only for the entries its own fixture posts; it does not detect a new command that posts an open item (wording corrected 2026-12-24 after accounting review 1, m3).
+  - This does not hold after a change from accruals to cash: a GP-044a credit refunded after the change is counted again in the refund period (accounting review 1, M1; card T-0499).
+  - Card T-0505 holds the selection by settled share for the day a split settlement can be recorded; card T-0499 (release condition, DL-1765) holds the change-of-basis finding (split 2026-12-24 after accounting review 1).
+- Why: RQ-0262 Findings 1–2 (s 29-5(2) and the ATO cash-basis extracts recorded in RQ-0097, RQ-0171 and RQ-0184; the note rule recorded in RQ-0253). The ATO and vendor sites were not reachable from this session.
+- Alternatives:
+  - select cash-basis decreases by settled share now (rejected: no product path produces one, and the change would rewrite decreaseTreatment, which another builder is editing);
+  - apply the threshold per share (rejected: less conservative, unsourced).
+- ADR: none (within ADR-0140 R6/R8) · Status: accepted
+
+### DL-1750 — The GST reconciliation deducts the decreasing adjustments of GST collected reported at 1B
+- Date: 2026-12-24 · By: claude · Task: T-0456 · Category: accounting
+- Decision:
+  - `GstReconciliation` gains `adjustment1B`: GST-ADJ debits on the GST collected account, reported at 1B, in the reported set (the period's own, less the excluded entries', plus the carried-in entries' from their own periods). It is zero on the cash basis.
+  - `unexplained = reported1A − adjustment1B − controlAfterMoves`.
+  - The API returns `adjustment_1b`. The BAS page shows the row "Less: decreasing adjustments of GST collected reported at 1B" when it is not zero.
+  - Labels are unchanged: the T-0427 moves were already right under `ato_adjustment` and on the cash basis (SS-PLAT-538/539, five mutations killed).
+- Why: under `credit_note_bas = ato_adjustment` the decrease is in the control movement but at 1B, not 1A. The reconciliation showed false differences: October 1,100.00 (held decreases at 1B) and November 75.01 (the carried one). RED captured in `.agent/evidence/T-0456/red.txt`.
+- Alternatives:
+  - compare the control with 1A − 1B (rejected: 1B also holds input tax credits);
+  - report GST-ADJ decreases in 1A (rejected: contradicts GP-058).
+- ADR: none (an additive response field; ADR-0140 R6 presentation unchanged) · Status: accepted
+
+### DL-1751 — The T-0475 notice is no longer needed for cash-basis and ato_adjustment R6 figures
+- Date: 2026-12-24 · By: claude · Task: T-0456 · Category: process
+- Decision: T-0456 proves the R6 labels and the reconciliation on both settings for every decrease LedgerForce can post (SS-PLAT-538..541), so T-0475 AC-3 (m4 notice) is no longer a release need for these cases. T-0475's M2 (lodged-form labels) and m2 (G labels on error corrections) are unaffected.
+- Why: m4 asked for the notice "until T-0456 proves them" (DL-1673, DL-1676).
+- Alternatives: keep the notice (rejected as unnecessary; the product owner's release gate still reviews).
+- ADR: none · Status: accepted
+
+### DL-1765 — The T-0475 notice stays for a company whose GST basis has changed, until T-0499 is done (narrows DL-1751)
+- Date: 2026-12-24 · By: claude · Task: T-0456 · Category: process
+- Decision:
+  - DL-1751 holds only for a company whose GST basis has not changed.
+  - For a company whose basis has changed, the T-0475 m4 notice stays a release need until T-0499 is done.
+  - T-0499 is added to `Docs/process/release-conditions.md`. Its settled-share part moves to card T-0505, which is not a release condition.
+- Why: accounting review 1 (M1, M2) reproduced the problem. After a change from accruals to cash, a GP-044a credit refunded after the change is claimed twice, and an ordinary invoice paid after it is reported twice. After a change from cash to accruals, an invoice unpaid at the change is never reported. Nothing warns.
+- Alternatives: keep DL-1751 as written (rejected: four of the review's six cases are decreases LedgerForce can post).
+- ADR: none · Status: accepted
+
+### DL-1766 — Cash basis: the GST reconciliation says that unpaid invoices show in the difference
+- Date: 2026-12-24 · By: claude · Task: T-0456 · Category: accounting
+- Decision:
+  - On the cash basis, the BAS page adds one sentence to the GST reconciliation. The GST collected account follows invoices and credit notes as they are issued; 1A follows payments. GST on invoices not yet paid, or paid in another period, therefore also shows in the difference.
+  - No new figure is added.
+- Why: accounting review 1, m1. A cash final invoice of GST 580.00 shows −580.00 unexplained in its month and +580.00 when paid, although the labels are right.
+- Alternatives:
+  - a row "GST on invoices not yet paid" (deferred: it needs its own query by document, and it would hide a real error of the same size unless computed exactly);
+  - deduct GST-ADJ credits on GST paid (review m2; no product path posts them today). Left open, recorded on card T-0499.
+- ADR: none · Status: accepted
