@@ -1,0 +1,75 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:39365
+(node:29947) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts (4 tests | 4 failed) 85048ms
+     × SS-PLAT-522 install stores the check schedule before the payout schedule, on its own queue 6ms
+     × SS-PLAT-522 a job no worker claimed: one warn line with the day and a count; again once retention removed it 11246ms
+     × SS-PLAT-522 a job a configured worker ran: no line 42723ms
+     × SS-PLAT-522 the check queue is consumed by the owner and runs the check 30219ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] > SS-PLAT-522 install stores the check schedule before the payout schedule, on its own queue
+AssertionError: expected undefined to be '0 16 * * *' // Object.is equality
+
+- Expected:
+"0 16 * * *"
+
++ Received:
+undefined
+
+ ❯ apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts:56:44
+     54| describe("SS-PLAT-522 the nightly check logs when the previous night's…
+     55|   it('SS-PLAT-522 install stores the check schedule before the payout …
+     56|     expect(STRIPE_PAYOUT_SWEEP_CHECK_CRON).toBe('0 16 * * *');
+       |                                            ^
+     57|     expect(STRIPE_PAYOUT_SWEEP_CRON).toBe('5 16 * * *');
+     58|     expect(await h.owner.getQueue(STRIPE_PAYOUT_SWEEP_CHECK_QUEUE)).no…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] > SS-PLAT-522 a job no worker claimed: one warn line with the day and a count; again once retention removed it
+TypeError: checkStripePayoutSweepClaimed is not a function
+ ❯ apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts:76:18
+     74|     await h.clock.tick(24 * HOUR - 5 * 60 * 1000);
+     75|     const lines: Record<string, unknown>[] = [];
+     76|     expect(await checkStripePayoutSweepClaimed(h.owner, now(), (l) => …
+       |                  ^
+     77|     expect(lines).toEqual([
+     78|       { level: 'warn', event: 'stripe.payout_sweep_unclaimed', day: da…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] > SS-PLAT-522 a job a configured worker ran: no line
+TypeError: checkStripePayoutSweepClaimed is not a function
+ ❯ apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts:122:18
+    120|     await h.clock.tick(23 * HOUR);
+    121|     const lines: Record<string, unknown>[] = [];
+    122|     expect(await checkStripePayoutSweepClaimed(h.owner, now(), (l) => …
+       |                  ^
+    123|     expect(lines).toEqual([]);
+    124|   }, 120_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] > SS-PLAT-522 the check queue is consumed by the owner and runs the check
+TypeError: startStripePayoutSweepCheckWorker is not a function
+ ❯ apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts:130:11
+    128|     const lines: Record<string, unknown>[] = [];
+    129|     const { startStripePayoutSweepCheckWorker } = await import('./stri…
+    130|     await startStripePayoutSweepCheckWorker(h.owner, (l) => lines.push…
+       |           ^
+    131|     const id = (await h.owner.send(STRIPE_PAYOUT_SWEEP_CHECK_QUEUE, {}…
+    132|     for (
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  02:33:33
+   Duration  87.29s (transform 777ms, setup 0ms, import 1.16s, tests 85.05s, environment 0ms)
+

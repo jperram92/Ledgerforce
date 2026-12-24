@@ -7,7 +7,7 @@
   "main": "dist/main.js",
   "scripts": {
     "build": "swc src -d dist --strip-leading-paths --ignore '**/*.test.ts'",
-    "start": "node dist/main.js",
+    "start": "node --enable-source-maps dist/main.js",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

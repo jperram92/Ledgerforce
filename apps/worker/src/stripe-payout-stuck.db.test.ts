@@ -41,7 +41,6 @@ import {
   installStripePayoutSweepSchedule,
   isFinalSweepAttempt,
   runStripePayoutSweep,
-  startStripePayoutSweepNoopWorker,
   startStripePayoutSweepWorker,
   STRIPE_PAYOUT_SWEEP_QUEUE,
   type StripePayoutSweepDeps,
@@ -280,31 +279,7 @@ describe('SS-PLAT-442 a payout the sweep keeps failing to post raises one Sync i
   });
 });
 
-describe('SS-PLAT-442 an unconfigured worker consumes the nightly sweep job as a logged no-op [T-0448]', () => {
-  it('SS-PLAT-442 the job completes and the gap is logged; nothing is swept', async () => {
-    await installStripePayoutSweepSchedule(h.owner);
-    const jobId = await h.owner.send(STRIPE_PAYOUT_SWEEP_QUEUE, {});
-    expect(jobId).toBeTruthy();
-    const w = await runtime();
-    const lines: Record<string, unknown>[] = [];
-    let seen: () => void = () => {};
-    const logged = new Promise<void>((r) => {
-      seen = r;
-    });
-    await startStripePayoutSweepNoopWorker({
-      boss: w,
-      log: (l) => {
-        lines.push(l);
-        seen();
-      },
-    });
-    await logged;
-    await stop(w);
-    expect(lines).toEqual([
-      { level: 'warn', event: 'stripe.payout_sweep_not_configured', jobs: 1 },
-    ]);
-    expect((await h.owner.getJobById(STRIPE_PAYOUT_SWEEP_QUEUE, jobId ?? ''))?.state).toBe(
-      'completed',
-    );
-  });
-});
+// The "unconfigured worker consumes the job as a logged no-op" case of SS-PLAT-442 was amended by
+// T-0486 (DL-1719): beside a configured worker the no-op completed sweeps unswept. Its test is now
+// in stripe-payout-sweep-mixed.db.test.ts: a single unconfigured worker takes nothing and the job is
+// removed unfailed by the queue's retention.

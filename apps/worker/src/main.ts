@@ -10,7 +10,6 @@
  * At start it reports pgboss functions whose search_path pin was lost (pgboss-pins.ts, T-0331).
  */
 import { writeFileSync } from 'node:fs';
-import { allowPrivateMailHostsFromEnv, mailboxOAuthConfigFromEnv } from '@ledgerforce/ap';
 import { databaseUrlFromEnv } from '@ledgerforce/db';
 import { reminderEmailHandler, SmtpSender, smtpConfigFromEnv } from '@ledgerforce/email';
 import {
@@ -19,32 +18,17 @@ import {
   stripePayoutNotPostedHandler,
   stripePayoutOwnerFromEnv,
 } from '@ledgerforce/connector-stripe';
-import {
-  enqueue,
-  HandlerRegistry,
-  ledgerOutbox,
-  OUTBOX_RENDER_QUEUE,
-  OUTBOX_RENDER_WORK,
-  runtimeBossOptions,
-} from '@ledgerforce/outbox';
+import { enqueue, HandlerRegistry, ledgerOutbox, runtimeBossOptions } from '@ledgerforce/outbox';
 import { kmsFromEnv } from '@ledgerforce/shared/crypto';
 import { sql } from 'kysely';
 import { PgBoss } from 'pg-boss';
-import { batchApprovedHandler, startBatchWorker } from './batch-jobs.ts';
-import { startReminderWorker } from './daily-jobs.ts';
-import { startInboxPollWorker } from './inbox-poll-jobs.ts';
+import { batchApprovedHandler } from './batch-jobs.ts';
+import { inboxDepsFromEnv, startWorkerConsumers } from './consumers.ts';
 import { invoiceHandlersFromEnv } from './invoice-pdf-job.ts';
-import { startOutboxWorker } from './outbox-worker.ts';
 import { createWorkerDb } from './pool-size.ts';
 import { checkPgBossPins } from './pgboss-pins.ts';
 import { salesforceWriteBackFromEnv } from './salesforce-writeback.ts';
-import { startSecurityNoticeWorker } from './security-notices.ts';
-import {
-  startStripePayoutSweepNoopWorker,
-  startStripePayoutSweepWorker,
-} from './stripe-payout-sweep.ts';
-import { startStripeRefundSweepConsumer, stripeRefundHandlers } from './stripe-refund-sweep.ts';
-import { startSyncIssueWorker } from './sync-issue-worker.ts';
+import { stripeRefundHandlers } from './stripe-refund-sweep.ts';
 
 let url: string;
 try {
@@ -169,77 +153,27 @@ try {
 }
 if (salesforce.handler) registry.register(salesforce.handler);
 for (const warning of salesforce.warnings) console.warn(warning);
-await startOutboxWorker({ boss, db, registry });
-// Renders (T-0390, DL-1572): their own consumer, so a slow render never holds outbox.deliver.
-if (renderer) {
-  await startOutboxWorker({
-    boss,
-    db,
-    registry,
-    queue: OUTBOX_RENDER_QUEUE,
-    ...OUTBOX_RENDER_WORK,
-  });
-}
-// Approved billing batches, one job per batch (T-0120).
-await startBatchWorker({ boss, db, outbox: documentOutbox });
-// The daily overdue-reminder run, one job per tenant fanned out by the scheduler (ADR-0062).
-await startReminderWorker({ boss, db, outbox: documentOutbox });
-// Security notices of bank-detail and remittance account changes, one job per tenant a minute.
-await startSecurityNoticeWorker({ boss, db, sender });
-// Bills inbox IMAP polling, one job per tenant every 5 minutes (T-0127, ADR-0095). Mailbox
-// passwords are sealed, so polling needs the KMS; without it no mailbox is read.
-// OAuth mailboxes (Microsoft 365, Google; ADR-0105) refresh with the install's client
-// configuration (LF_MAILBOX_OAUTH_*); without it they are recorded as connect_failed.
-// Every connection goes through the destination guard (port 993, public addresses only; ADR-0111,
-// security review r13 F2); LF_MAILBOX_ALLOW_PRIVATE_HOSTS=true (single-tenant installs) lifts it.
-const mailboxOAuth = mailboxOAuthConfigFromEnv(process.env);
-const allowPrivateHosts = allowPrivateMailHostsFromEnv(process.env);
-if (kms)
-  await startInboxPollWorker({
-    boss,
-    db,
-    deps: { kms, oauth: mailboxOAuth, allowPrivateHosts },
-  });
-else console.warn('LF_KMS_PROVIDER not set: bills mailboxes are not polled');
-// The nightly sweep for Stripe refunds no document records, one job per tenant (T-0208): it only
-// looks and reports; it records nothing and creates nothing at Stripe.
-await startStripeRefundSweepConsumer({
+// Which consumers start, from the configuration above (T-0486, consumers.ts): the outbox,
+// renders (with a renderer), batches, reminders, security notices, the bills inbox (with the KMS;
+// OAuth mailboxes refresh with LF_MAILBOX_OAUTH_*, every connection through the destination
+// guard, ADR-0105, ADR-0111), the Stripe refund sweep (with the key) and payout sweep (with the
+// key and payout owner), and dead letters.
+// Read on every worker, KMS or not, so an invalid mailbox setting stops the start (DL-1732).
+const inboxDeps = inboxDepsFromEnv(process.env, kms ?? null);
+const consumed = await startWorkerConsumers({
   boss,
   db,
-  client: stripeClient,
-  outbox: documentOutbox,
+  registry,
+  documentOutbox,
+  posting: { outbox: ledgerOutbox(boss) },
+  renders: Boolean(renderer),
+  sender,
+  inbox: inboxDeps,
+  stripeClient,
+  payoutOwner: stripePayoutOwnerFromEnv(process.env) ?? null,
   log: (line) => console.log(JSON.stringify(line)),
+  warn: (message) => console.warn(message),
 });
-// The nightly Stripe payout catch-up sweep (T-0402, ADR-0142): lists the payout owner's paid and
-// failed payouts of the last 30 days (GET only) and posts what the webhook missed (GP-027, GP-061)
-// through the webhook's own lock and dedupe. Needs the Stripe key and the payout owner (DL-1486).
-const payoutOwner = stripePayoutOwnerFromEnv(process.env);
-if (stripeClient && payoutOwner) {
-  await startStripePayoutSweepWorker({
-    boss,
-    db,
-    deps: {
-      client: stripeClient,
-      mode: stripeClient.mode,
-      owner: payoutOwner,
-      posting: { outbox: ledgerOutbox(boss) },
-      log: (line) => console.log(JSON.stringify(line)),
-      outbox: documentOutbox,
-    },
-  });
-} else {
-  console.warn(
-    'LF_STRIPE_SECRET_KEY or LF_STRIPE_PAYOUT_TENANT_ID / LF_STRIPE_PAYOUT_COMPANY_ID not set: Stripe payouts are not swept nightly',
-  );
-  // The scheduler installs the nightly job on every deployment; consume it as a logged no-op
-  // so it never piles up (T-0448, review I2).
-  await startStripePayoutSweepNoopWorker({
-    boss,
-    log: (line) => console.log(JSON.stringify(line)),
-  });
-}
-// Dead-lettered deliveries become Sync issues (design §5.6 rule 2, T-0071).
-await startSyncIssueWorker({ boss, db });
 
 async function beat(): Promise<void> {
   try {
@@ -251,7 +185,7 @@ async function beat(): Promise<void> {
 }
 await beat();
 const timer = setInterval(() => void beat(), 10_000);
-console.log('LedgerForce worker started (outbox consumer, lf_app)');
+console.log(`LedgerForce worker started (lf_app; consuming ${consumed.join(', ')})`);
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {

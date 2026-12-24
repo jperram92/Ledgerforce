@@ -135,6 +135,10 @@ describe('SS-PLAT-460 unexpected API errors are logged without raw text or stack
     for (const raw of ['RAW-STRIPE-TEXT', 'beef', '123.45', 'stripe request failed', '    at ']) {
       expect(r.log).not.toContain(raw);
     }
+    // T-0478: where it was raised, as application path:line only (here the test's payout client).
+    expect(r.log).toMatch(
+      /\(request req-t0463-sentinel\) at (?:apps|packages)\/[A-Za-z0-9_./-]+\.(?:ts|js):\d+(?:, (?:apps|packages)\/[A-Za-z0-9_./-]+\.(?:ts|js):\d+)?/,
+    );
   });
 
   it('SS-PLAT-460 a 400 keeps its body and is not logged', async () => {

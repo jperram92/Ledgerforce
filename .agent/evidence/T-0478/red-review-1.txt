@@ -1,0 +1,55 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |api-unit| apps/api/src/security/error-location.test.ts (8 tests | 2 failed) 24ms
+     × T-0486 review L1: never throws — a malformed % in a file:// frame or a throwing stack getter gives no location 3ms
+     × T-0486 review L2: a frame forged in a message that was cut back after the stack was built names nothing 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-unit| apps/api/src/security/error-location.test.ts > SS-PLAT-460 T-0478 errorLocation > T-0486 review L1: never throws — a malformed % in a file:// frame or a throwing stack getter gives no location
+AssertionError: expected [Function] to not throw an error but 'URIError: URI malformed' was thrown
+
+- Expected:
+undefined
+
++ Received:
+"URIError: URI malformed"
+
+ ❯ apps/api/src/security/error-location.test.ts:101:46
+     99|       'g (/app/apps/api/src/x.ts:2:1)',
+    100|     ]);
+    101|     expect(() => errorLocation(e, ROOT)).not.toThrow();
+       |                                              ^
+    102|     expect(errorLocation(e, ROOT)).toEqual([]);
+    103|     const getter = new Error('x');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |api-unit| apps/api/src/security/error-location.test.ts > SS-PLAT-460 T-0478 errorLocation > T-0486 review L2: a frame forged in a message that was cut back after the stack was built names nothing
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "apps/api/src/SECRET_company_0190aaaa_beef_amount_123_45.ts:1",
++ ]
+
+ ❯ apps/api/src/security/error-location.test.ts:122:36
+    120|     void e.stack;
+    121|     e.message = 'x';
+    122|     expect(errorLocation(e, ROOT)).toEqual([]);
+       |                                    ^
+    123|     // A forged frame naming a real file but a line past its end, and …
+    124|     const past = withStack(new Error('x'), [
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 6 passed (8)
+   Start at  02:28:03
+   Duration  1.58s (transform 90ms, setup 0ms, import 1.35s, tests 24ms, environment 0ms)
+
