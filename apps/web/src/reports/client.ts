@@ -174,6 +174,12 @@ export interface BasDefaultPeriod {
   from: string;
   to: string;
   frequency: 'monthly' | 'quarterly' | 'annual' | null;
+  /** T-0481 review 1 (DL-1759): false for the period in progress. */
+  ended: boolean;
+  /** Not a whole month, quarter or year: cut at a settings change or start. */
+  part_of_period: boolean;
+  settings_change_on: string | null;
+  settings_start_on: string | null;
   today: string;
   time_zone: string;
 }

@@ -3,15 +3,17 @@
  * DL-1744, DL-1745), against a real PostgreSQL as lf_app.
  *
  * `GET /tax/bas/default-period?company_id` (tax.read, the preparation's permission) returns
- * `{from, to, frequency, today, time_zone}`: the last full BAS period of the frequency in force,
- * with "today" taken in the tenant's report time zone (default Australia/Sydney). With no setting
- * in force it returns the last calendar month and frequency null. Bad company id 400, without
+ * `{from, to, frequency, ended, part_of_period, settings_change_on, settings_start_on, today,
+ * time_zone}`: the last full BAS period of the frequency in force (or the period in progress when
+ * none has ended, `ended: false`; accounting review 1, DL-1759), with "today" taken in the
+ * tenant's report time zone (default Australia/Sydney). With no setting in force today it returns
+ * the last calendar month and frequency null. Bad company id 400, without
  * permission 403, another tenant's company 404.
  */
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
-import { lastFullBasPeriod, setTaxSettings } from '@ledgerforce/tax';
+import { defaultBasPeriod, setTaxSettings } from '@ledgerforce/tax';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApi, type Api } from '../app.ts';
 
@@ -79,6 +81,10 @@ describe('SS-PLAT-535 GET /tax/bas/default-period [T-0481]', () => {
       from: `${lastMonthEnd.slice(0, 7)}-01`,
       to: lastMonthEnd,
       frequency: null,
+      ended: true,
+      part_of_period: false,
+      settings_change_on: null,
+      settings_start_on: null,
       today,
       time_zone: 'Australia/Sydney',
     });
@@ -96,10 +102,21 @@ describe('SS-PLAT-535 GET /tax/bas/default-period [T-0481]', () => {
     const r = await get(f.companyId);
     expect(r.status).toBe(200);
     const today = sydneyToday();
-    const expected = lastFullBasPeriod(today, [
-      { effectiveFrom: '2024-07-01', basFrequency: 'quarterly' },
+    const e = defaultBasPeriod(today, [
+      { effectiveFrom: '2024-07-01', basFrequency: 'quarterly', gstBasis: 'accrual' },
     ]);
-    expect(await r.json()).toEqual({ ...expected, today, time_zone: 'Australia/Sydney' });
+    expect(e?.ended).toBe(true);
+    expect(await r.json()).toEqual({
+      from: e?.from,
+      to: e?.to,
+      frequency: 'quarterly',
+      ended: true,
+      part_of_period: false,
+      settings_change_on: null,
+      settings_start_on: null,
+      today,
+      time_zone: 'Australia/Sydney',
+    });
   });
 
   it('SS-PLAT-535 bad company id 400, without tax.read 403, another tenant’s company 404', async () => {

@@ -96,3 +96,20 @@ DL-1744 (rule and today) and DL-1745 (route and permission). Tests:
 - RQ-0206 item 7.
 - A New Tax System (Goods and Services Tax) Act 1999, Division 27 (tax periods), cited from prior
   project research. It was not re-fetched in this session; the host is unreachable.
+
+## Addendum 1 (2026-12-24, accounting review 1, DL-1759)
+
+The review found three gaps in Finding 3:
+
+- a first period that has not ended (P1);
+- a settings row with the same values cutting a period (P2);
+- a silent fallback when the route fails (P3).
+
+All three are corrected. See DL-1759 and the review copy in `.agent/evidence/T-0481/accounting-review-1.md`.
+
+The reviewer's search extract from the ATO page "Voluntarily changing your GST reporting" says
+two things. A voluntary change to monthly reporting takes effect from the start of the next
+quarter. A change made early in a quarter can generally start straight away. It was retrieved by
+search on 2026-12-24 and the page itself was not opened. So a period cut inside a quarter is
+probably not one the ATO issues, and the screen now asks the user to check the ATO's dates.
+

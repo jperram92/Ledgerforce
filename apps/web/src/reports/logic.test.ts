@@ -123,6 +123,10 @@ describe('SS-PLAT-536 BAS default period from the API [T-0481]', () => {
     from: '2026-07-01',
     to: '2026-09-30',
     frequency: 'quarterly' as const,
+    ended: true,
+    part_of_period: false,
+    settings_change_on: null,
+    settings_start_on: null,
     today: '2026-10-01',
     time_zone: 'Australia/Sydney',
   };
@@ -149,6 +153,67 @@ describe('SS-PLAT-536 BAS default period from the API [T-0481]', () => {
     );
     expect(basDefaultNote({ ...quarter, frequency: null })).toBe(
       'No BAS frequency is in force, so this opened on the last full month, as at 1 Oct 2026 (Australia/Sydney).',
+    );
+  });
+});
+
+describe('SS-PLAT-536 BAS default note after accounting review 1 (DL-1759) [T-0481]', () => {
+  const base = {
+    from: '2026-10-01',
+    to: '2026-12-31',
+    frequency: 'quarterly' as const,
+    ended: false,
+    part_of_period: false,
+    settings_change_on: null,
+    settings_start_on: null,
+    today: '2026-11-15',
+    time_zone: 'Australia/Sydney',
+  };
+
+  it('P1: the period in progress says it has not ended, with its dates, and never that no frequency is in force', () => {
+    const note = basDefaultNote(base);
+    expect(note).toBe(
+      'Your first BAS period in LedgerForce, 1 Oct 2026 to 31 Dec 2026, has not ended yet. A lodgement can be recorded once it has ended.',
+    );
+    expect(note).not.toContain('No BAS frequency');
+  });
+
+  it('a period cut at a settings change says part of a quarter or year, its dates, and asks to check with the ATO', () => {
+    expect(
+      basDefaultNote({
+        ...base,
+        from: '2026-11-01',
+        ended: true,
+        part_of_period: true,
+        settings_change_on: '2026-11-01',
+        today: '2027-01-03',
+      }),
+    ).toBe(
+      'Opened on 1 Nov 2026 to 31 Dec 2026, part of a quarter, because the BAS settings change on 1 Nov 2026. Check that the ATO gave you a BAS for these dates.',
+    );
+    expect(
+      basDefaultNote({
+        ...base,
+        frequency: 'annual',
+        from: '2026-07-01',
+        to: '2026-12-31',
+        ended: true,
+        part_of_period: true,
+        settings_change_on: '2027-01-01',
+        today: '2027-01-03',
+      }),
+    ).toBe(
+      'Opened on 1 July 2026 to 31 Dec 2026, part of a financial year, because the BAS settings change on 1 Jan 2027. Check that the ATO gave you a BAS for these dates.',
+    );
+    expect(
+      basDefaultNote({
+        ...base,
+        from: '2026-11-01',
+        part_of_period: true,
+        settings_start_on: '2026-11-01',
+      }),
+    ).toBe(
+      'Your first BAS period in LedgerForce, 1 Nov 2026 to 31 Dec 2026, has not ended yet. A lodgement can be recorded once it has ended. It is part of a quarter, because the BAS settings start on 1 Nov 2026. Check that the ATO gave you a BAS for these dates.',
     );
   });
 });

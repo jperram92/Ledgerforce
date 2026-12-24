@@ -12,6 +12,7 @@ import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/tes
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { basDefaultPeriod } from './bas-default-period.ts';
+import { recordBasLodgement } from './bas-lodgement.ts';
 import { setTaxSettings } from './tax-settings.ts';
 
 let f: LedgerFixture;
@@ -51,6 +52,10 @@ describe('SS-PLAT-535 the default BAS period uses today in the report time zone 
       from: '2026-07-01',
       to: '2026-09-30',
       frequency: 'quarterly',
+      ended: true,
+      partOfPeriod: false,
+      settingsChangeOn: null,
+      settingsStartOn: null,
       today: '2026-10-01',
       timeZone: 'Australia/Sydney',
     });
@@ -68,6 +73,10 @@ describe('SS-PLAT-535 the default BAS period uses today in the report time zone 
       from: '2026-04-01',
       to: '2026-06-30',
       frequency: 'quarterly',
+      ended: true,
+      partOfPeriod: false,
+      settingsChangeOn: null,
+      settingsStartOn: null,
       today: '2026-09-30',
       timeZone: 'Australia/Perth',
     });
@@ -106,5 +115,71 @@ describe('SS-PLAT-535 the default BAS period uses today in the report time zone 
     const none = { from: '2026-10-01', to: '2026-10-31', frequency: null, today: '2026-11-15' };
     expect(await period(other, other.companyId, '2026-11-15T01:00:00Z')).toMatchObject(none);
     expect(await period(other, f.companyId, '2026-11-15T01:00:00Z')).toMatchObject(none);
+  });
+});
+
+describe('SS-PLAT-535 accounting review 1 (DL-1759) from the database [T-0481]', () => {
+  it('SS-PLAT-535 P1: quarterly from 1 October, as at 15 November: October to December, not ended, and it cannot be recorded', async () => {
+    await other.inTenant((trx) =>
+      setTaxSettings(trx, {
+        companyId: other.companyId,
+        effectiveFrom: '2026-10-01',
+        gstBasis: 'accrual',
+        basFrequency: 'quarterly',
+      }),
+    );
+    expect(await period(other, other.companyId, '2026-11-15T01:00:00Z')).toEqual({
+      from: '2026-10-01',
+      to: '2026-12-31',
+      frequency: 'quarterly',
+      ended: false,
+      partOfPeriod: false,
+      settingsChangeOn: null,
+      settingsStartOn: null,
+      today: '2026-11-15',
+      timeZone: 'Australia/Sydney',
+    });
+    // Recording refuses a period that has not ended (the lodgement day must follow it).
+    await expect(
+      other.inTenant((trx) =>
+        recordBasLodgement(trx, {
+          companyId: other.companyId,
+          from: '2026-10-01',
+          to: '2026-12-31',
+          lodgedOn: '2026-11-15',
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'INVALID_LODGEMENT' });
+  });
+
+  it('SS-PLAT-535 P2: the same settings saved again from 1 November cut nothing; a basis change does', async () => {
+    await other.inTenant((trx) =>
+      setTaxSettings(trx, {
+        companyId: other.companyId,
+        effectiveFrom: '2026-11-01',
+        gstBasis: 'accrual',
+        basFrequency: 'quarterly',
+      }),
+    );
+    expect(await period(other, other.companyId, '2027-01-05T01:00:00Z')).toMatchObject({
+      from: '2026-10-01',
+      to: '2026-12-31',
+      ended: true,
+      partOfPeriod: false,
+    });
+    await other.inTenant((trx) =>
+      setTaxSettings(trx, {
+        companyId: other.companyId,
+        effectiveFrom: '2026-11-01',
+        gstBasis: 'cash',
+        basFrequency: 'quarterly',
+      }),
+    );
+    expect(await period(other, other.companyId, '2027-01-05T01:00:00Z')).toMatchObject({
+      from: '2026-11-01',
+      to: '2026-12-31',
+      partOfPeriod: true,
+      settingsChangeOn: '2026-11-01',
+    });
   });
 });

@@ -478,9 +478,9 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
   const qc = useQueryClient();
   const gate = useReportGate('tax.read', 'BAS preparation');
   const co = gate.company;
-  // T-0481 (DL-1744): with no from or to, open on the last full BAS period of the frequency in
-  // force, as the API works it out (today in the report time zone). If that cannot be read, the
-  // last calendar month by the browser's day, as before.
+  // T-0481 (DL-1744, DL-1759): with no from or to, open on the period the API works out (today in
+  // the report time zone). Until it answers the dates stay empty; if it fails, the error is shown
+  // with a retry and nothing is prepared until dates are chosen (accounting review 1 P3).
   const wantsDefault = !search.from && !search.to;
   const dq = useQuery({
     queryKey: ['reports', 'bas-default-period', co?.id ?? ''],
@@ -489,11 +489,12 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
   });
   const dflt = wantsDefault ? dq.data : undefined;
   const period = basPeriod(search, localToday(), dflt);
+  const awaiting = wantsDefault && !dq.isSuccess;
   const queryKey = ['reports', 'bas', co?.id ?? '', period.from, period.to];
   const q = useQuery({
     queryKey,
     queryFn: () => reports.basPreparation(co?.id ?? '', period),
-    enabled: !!co && (!wantsDefault || dq.isSuccess || dq.isError),
+    enabled: !!co && (!wantsDefault || dq.isSuccess),
   });
   const bas = q.data;
   const labelsId = useId();
@@ -502,14 +503,25 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
 
   let body = gate.blocked;
   if (!body) {
-    const state = queryState(q, 'the BAS preparation');
+    const state = awaiting ? (
+      <>
+        {queryState(dq, 'the BAS period to open')}
+        {dq.isError ? (
+          <p className="admin-note">
+            Nothing is prepared until the dates are known: try again, or choose the dates above.
+          </p>
+        ) : null}
+      </>
+    ) : (
+      queryState(q, 'the BAS preparation')
+    );
     body = (
       <>
         <ReportFilters
-          key={`${period.from}|${period.to}`}
+          key={awaiting ? 'awaiting' : `${period.from}|${period.to}`}
           fields={[
-            { name: 'from', label: 'From', value: period.from },
-            { name: 'to', label: 'To', value: period.to },
+            { name: 'from', label: 'From', value: awaiting ? '' : period.from },
+            { name: 'to', label: 'To', value: awaiting ? '' : period.to },
           ]}
           onShow={(v) =>
             void navigate({

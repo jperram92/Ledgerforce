@@ -12,7 +12,11 @@
  *   the later of its natural start and the setting's start, to the earlier of its natural end and
  *   the day before the next setting (a transitional period, accepted by `basisForPeriod`, which
  *   refuses only a change of basis inside a period).
- * - No setting in force: null (the caller opens the last calendar month, and the preparation then
+ * - Consecutive rows with the same frequency and GST basis are joined first, so only a real change
+ *   cuts a period (accounting review 1 P2, DL-1759).
+ * - A setting in force today with no period ended yet: the period in progress, flagged not ended
+ *   (P1, DL-1759); it cannot be recorded before it ends.
+ * - No setting in force today: the last calendar month, frequency null (the preparation then
  *   answers NO_TAX_SETTINGS as before).
  *
  * Reads only.
@@ -26,6 +30,8 @@ export interface FrequencySetting {
   /** YYYY-MM-01. */
   readonly effectiveFrom: string;
   readonly basFrequency: BasFrequency;
+  /** When given, a row with another basis cuts the period even with the same frequency. */
+  readonly gstBasis?: 'cash' | 'accrual';
 }
 
 export interface BasPeriod {
@@ -53,32 +59,105 @@ export function basPeriodContaining(frequency: BasFrequency, d: string): BasPeri
   return { from: ymd(start, 7, 1), to: ymd(start + 1, 6, 30) };
 }
 
-/** The last full BAS period before `today` under `settings`, or null when none is in force. */
+/**
+ * Sorted, with consecutive rows of the same frequency and GST basis joined into the first (a row
+ * saved again with the same values, or a change corrected back, cuts nothing; T-0481 accounting
+ * review 1 P2, DL-1759).
+ */
+export function joinedSettings(settings: readonly FrequencySetting[]): FrequencySetting[] {
+  const sorted = [...settings].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+  return sorted.filter((s, i) => {
+    const prev = sorted[i - 1];
+    return !(prev && prev.basFrequency === s.basFrequency && prev.gstBasis === s.gstBasis);
+  });
+}
+
+/** The period of the (joined) setting `k` that holds day `x`, cut at the setting's bounds. */
+function periodAt(joined: readonly FrequencySetting[], k: number, x: string) {
+  const s = joined[k];
+  if (!s) return null;
+  const next = joined[k + 1];
+  const natural = basPeriodContaining(s.basFrequency, x);
+  const from = natural.from < s.effectiveFrom ? s.effectiveFrom : natural.from;
+  const cut = next ? addDays(next.effectiveFrom, -1) : null;
+  const to = cut !== null && cut < natural.to ? cut : natural.to;
+  return { from, to, frequency: s.basFrequency, natural, k };
+}
+
+/** The last full BAS period before `today` under `settings`, or null when none has ended. */
 export function lastFullBasPeriod(
   today: string,
   settings: readonly FrequencySetting[],
 ): (BasPeriod & { frequency: BasFrequency }) | null {
-  const sorted = [...settings].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+  const found = lastFull(today, joinedSettings(settings));
+  return found ? { from: found.from, to: found.to, frequency: found.frequency } : null;
+}
+
+function lastFull(today: string, joined: readonly FrequencySetting[]) {
   let x = addDays(today, -1);
   // Each step moves back at least one day to an earlier period; 120 periods is ten years monthly.
   for (let i = 0; i < 120; i++) {
-    const k = sorted.findLastIndex((s) => s.effectiveFrom <= x);
-    const s = sorted[k];
-    if (!s) return null;
-    const next = sorted[k + 1];
-    const natural = basPeriodContaining(s.basFrequency, x);
-    const from = natural.from < s.effectiveFrom ? s.effectiveFrom : natural.from;
-    const cut = next ? addDays(next.effectiveFrom, -1) : null;
-    const to = cut !== null && cut < natural.to ? cut : natural.to;
-    if (to === x) return { from, to, frequency: s.basFrequency };
-    x = addDays(from, -1);
+    const p = periodAt(
+      joined,
+      joined.findLastIndex((s) => s.effectiveFrom <= x),
+      x,
+    );
+    if (!p) return null;
+    if (p.to === x) return p;
+    x = addDays(p.from, -1);
   }
   return null;
 }
 
+export interface DefaultBasPeriod extends BasPeriod {
+  readonly frequency: BasFrequency;
+  /** False for the period in progress (no period has ended yet under the settings). */
+  readonly ended: boolean;
+  /** True when the period is not a whole month, quarter or financial year (cut at settings). */
+  readonly partOfPeriod: boolean;
+  /** The day a settings change cuts the period (its first day, or the day after its last). */
+  readonly settingsChangeOn: string | null;
+  /** The day the first settings start, when the period is cut there. */
+  readonly settingsStartOn: string | null;
+}
+
+/**
+ * The screen's default (T-0481, DL-1744 corrected by DL-1759): the last full BAS period; when a
+ * setting is in force today but none of its periods has ended, the period in progress (it cannot
+ * be recorded until it ends: the lodgement day must be after it and not after today). Null only
+ * when no setting is in force today.
+ */
+export function defaultBasPeriod(
+  today: string,
+  settings: readonly FrequencySetting[],
+): DefaultBasPeriod | null {
+  const joined = joinedSettings(settings);
+  const k = joined.findLastIndex((s) => s.effectiveFrom <= today);
+  if (k < 0) return null;
+  const ended = lastFull(today, joined);
+  const p = ended ?? periodAt(joined, k, today);
+  if (!p) return null;
+  const startCut = p.from !== p.natural.from;
+  const endCut = p.to !== p.natural.to;
+  const change = startCut && p.k > 0 ? p.from : endCut ? addDays(p.to, 1) : null;
+  return {
+    from: p.from,
+    to: p.to,
+    frequency: p.frequency,
+    ended: ended !== null,
+    partOfPeriod: startCut || endCut,
+    settingsChangeOn: change,
+    settingsStartOn: startCut && p.k === 0 ? p.from : null,
+  };
+}
+
 export interface BasDefaultPeriod extends BasPeriod {
-  /** The frequency of that period, or null when no setting is in force (calendar month). */
+  /** The frequency of that period, or null when no setting is in force today (calendar month). */
   readonly frequency: BasFrequency | null;
+  readonly ended: boolean;
+  readonly partOfPeriod: boolean;
+  readonly settingsChangeOn: string | null;
+  readonly settingsStartOn: string | null;
   /** Today in the report time zone. */
   readonly today: string;
   readonly timeZone: string;
@@ -103,20 +182,33 @@ export async function basDefaultPeriod(
              app.sod_report_timezone() AS time_zone`.execute(trx)
   ).rows[0];
   if (!local) throw new Error('report time zone not readable');
+  // Every row, later ones included: a change already saved for a later month ends the period in
+  // progress early.
   const settings = (
-    await sql<{ effective_from: string; bas_frequency: BasFrequency }>`
-      SELECT to_char(effective_from, 'YYYY-MM-DD') AS effective_from, bas_frequency
+    await sql<{
+      effective_from: string;
+      bas_frequency: BasFrequency;
+      gst_basis: 'cash' | 'accrual';
+    }>`
+      SELECT to_char(effective_from, 'YYYY-MM-DD') AS effective_from, bas_frequency, gst_basis
         FROM app.tax_settings
-       WHERE company_id = ${q.companyId}::uuid AND effective_from <= ${local.today}::date
+       WHERE company_id = ${q.companyId}::uuid
        ORDER BY effective_from`.execute(trx)
-  ).rows.map((r) => ({ effectiveFrom: r.effective_from, basFrequency: r.bas_frequency }));
-  const found = lastFullBasPeriod(local.today, settings);
-  const period =
-    found ?? basPeriodContaining('monthly', addDays(`${local.today.slice(0, 7)}-01`, -1));
+  ).rows.map((r) => ({
+    effectiveFrom: r.effective_from,
+    basFrequency: r.bas_frequency,
+    gstBasis: r.gst_basis,
+  }));
+  const found = defaultBasPeriod(local.today, settings);
+  if (found) return { ...found, today: local.today, timeZone: local.time_zone };
+  const month = basPeriodContaining('monthly', addDays(`${local.today.slice(0, 7)}-01`, -1));
   return {
-    from: period.from,
-    to: period.to,
-    frequency: found?.frequency ?? null,
+    ...month,
+    frequency: null,
+    ended: true,
+    partOfPeriod: false,
+    settingsChangeOn: null,
+    settingsStartOn: null,
     today: local.today,
     timeZone: local.time_zone,
   };

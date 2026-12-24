@@ -238,6 +238,11 @@ export class BasController {
       from: p.from,
       to: p.to,
       frequency: p.frequency,
+      // T-0481 accounting review 1 (DL-1759): the period in progress, and a period cut at settings.
+      ended: p.ended,
+      part_of_period: p.partOfPeriod,
+      settings_change_on: p.settingsChangeOn,
+      settings_start_on: p.settingsStartOn,
       today: p.today,
       time_zone: p.timeZone,
     };

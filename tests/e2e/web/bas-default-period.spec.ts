@@ -4,7 +4,11 @@
  * `GET /tax/bas/default-period` (today in the tenant's report time zone) and prepares that period:
  * a quarterly company on 1 October in Sydney opens on July to September, with a note saying so.
  * Explicit from/to in the address still win, and the default is then not asked for. With no
- * frequency in force the screen opens on the last month and says why. The API is faked with
+ * frequency in force the screen opens on the last month and says why.
+ *
+ * Accounting review 1 (DL-1759): a first quarter not yet ended opens on that quarter and says it
+ * has not ended (P1); when the route fails, the screen shows the error with "Try again", prepares
+ * nothing and leaves the dates empty, and dates chosen by hand still prepare (P3). The API is faked with
  * `page.route` using the response shapes of apps/api BasController (asserted by
  * apps/api/src/tax/bas-default-period.db.test.ts and bas.db.test.ts).
  */
@@ -58,8 +62,19 @@ const QUARTER = {
   from: '2026-07-01',
   to: '2026-09-30',
   frequency: 'quarterly',
+  ended: true,
+  part_of_period: false,
+  settings_change_on: null,
+  settings_start_on: null,
   today: '2026-10-01',
   time_zone: 'Australia/Sydney',
+};
+const FIRST_QUARTER = {
+  ...QUARTER,
+  from: '2026-10-01',
+  to: '2026-12-31',
+  ended: false,
+  today: '2026-11-15',
 };
 const LAST_MONTH = { ...QUARTER, from: '2026-09-01', to: '2026-09-30', frequency: null };
 
@@ -92,10 +107,11 @@ const prepared = (from: string, to: string, freq: string) => ({
   lodged_bas_warnings: [],
 });
 
-async function fakeApi(page: Page, dflt: Record<string, unknown>) {
+async function fakeApi(page: Page, dflt: Record<string, unknown> | number) {
   const f = { errors: [] as string[], calls: [] as string[] };
   page.on('console', (m) => {
-    if (m.type() === 'error') f.errors.push(m.text());
+    if (m.type() === 'error' && !(typeof dflt === 'number' && /status of 503/.test(m.text())))
+      f.errors.push(m.text());
   });
   page.on('pageerror', (e) => f.errors.push(String(e)));
   const send = (route: Route, status: number, body: unknown) =>
@@ -117,14 +133,21 @@ async function fakeApi(page: Page, dflt: Record<string, unknown>) {
       if (path === '/companies')
         return send(route, 200, [{ id: CO, name: 'Harbour & Co Pty Ltd', base_currency: 'AUD' }]);
       if (path.startsWith('/tax/bas/')) f.calls.push(`${path}${url.search}`);
-      if (path === '/tax/bas/default-period') return send(route, 200, dflt);
+      if (path === '/tax/bas/default-period')
+        return typeof dflt === 'number'
+          ? send(route, dflt, { error: 'unavailable', message: 'The service is unavailable.' })
+          : send(route, 200, dflt);
       if (path === '/tax/bas/single-supply') {
         const from = url.searchParams.get('from') ?? '';
         const to = url.searchParams.get('to') ?? '';
         return send(
           route,
           200,
-          prepared(from, to, dflt['frequency'] === null ? 'monthly' : 'quarterly'),
+          prepared(
+            from,
+            to,
+            typeof dflt !== 'number' && dflt['frequency'] === null ? 'monthly' : 'quarterly',
+          ),
         );
       }
       return send(route, 404, { error: 'not_found' });
@@ -216,5 +239,57 @@ for (const width of [1440, 390]) {
     await assertPage(page, width);
     expect([...f.errors, ...g.errors]).toEqual([]);
     await evidence('SS-PLAT-536', `bas-default-no-frequency-${String(width)}`);
+  });
+
+  test(`SS-PLAT-536 a first quarter not yet ended opens on that quarter and says so @ ${String(width)} [T-0481 review 1]`, async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, FIRST_QUARTER);
+    await open(page, '/reports/bas', width);
+    await expect(page.getByLabel('From')).toHaveValue('2026-10-01');
+    await expect(page.getByLabel('To')).toHaveValue('2026-12-31');
+    await expect(
+      page.getByText(
+        'Your first BAS period in LedgerForce, 1 Oct 2026 to 31 Dec 2026, has not ended yet. A lodgement can be recorded once it has ended.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByText(/No BAS frequency/)).toHaveCount(0);
+    await assertPage(page, width);
+    expect(f.errors).toEqual([]);
+    await evidence('SS-PLAT-536', `bas-default-first-quarter-${String(width)}`);
+  });
+
+  test(`SS-PLAT-536 the default route fails: an error with Try again, nothing prepared, dates by hand still work @ ${String(width)} [T-0481 review 1]`, async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, 503);
+    await open(page, '/reports/bas', width);
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('We could not show the BAS period to open');
+    await expect(alert.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(
+      page.getByText(
+        'Nothing is prepared until the dates are known: try again, or choose the dates above.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByLabel('From')).toHaveValue('');
+    await expect(page.getByLabel('To')).toHaveValue('');
+    await expect(page.getByRole('table', { name: 'BAS labels' })).toHaveCount(0);
+    expect(f.calls).toEqual([DEFAULT_CALL]);
+    await assertPage(page, width);
+    await evidence('SS-PLAT-536', `bas-default-route-failed-${String(width)}`);
+    await alert.getByRole('button', { name: 'Try again' }).click();
+    await expect.poll(() => f.calls.length).toBe(2);
+    expect(f.calls).toEqual([DEFAULT_CALL, DEFAULT_CALL]);
+    await page.getByLabel('From').fill('2026-07-01');
+    await page.getByLabel('To').fill('2026-09-30');
+    await page.getByRole('button', { name: 'Show report' }).click();
+    await expect(page.getByRole('table', { name: 'BAS labels' })).toBeVisible();
+    expect(f.calls.at(-1)).toBe(
+      `/tax/bas/single-supply?company_id=${CO}&from=2026-07-01&to=2026-09-30`,
+    );
+    expect(f.errors).toEqual([]);
   });
 }

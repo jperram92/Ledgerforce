@@ -7,7 +7,11 @@
  * SS-PLAT-535 (unit part).
  */
 import { describe, expect, it } from 'vitest';
-import { lastFullBasPeriod, type FrequencySetting } from './bas-default-period.ts';
+import {
+  defaultBasPeriod,
+  lastFullBasPeriod,
+  type FrequencySetting,
+} from './bas-default-period.ts';
 
 const s = (effectiveFrom: string, basFrequency: FrequencySetting['basFrequency']) => ({
   effectiveFrom,
@@ -115,5 +119,115 @@ describe('SS-PLAT-535 lastFullBasPeriod [T-0481]', () => {
   it('no frequency set, or none in force yet: null', () => {
     expect(lastFullBasPeriod('2026-11-15', [])).toBeNull();
     expect(lastFullBasPeriod('2026-12-15', [s('2026-12-01', 'quarterly')])).toBeNull();
+  });
+});
+
+/** T-0481 accounting review 1 (DL-1759): P1 and P2, and the part-period flag. */
+const g = (
+  effectiveFrom: string,
+  basFrequency: FrequencySetting['basFrequency'],
+  gstBasis: 'cash' | 'accrual' = 'accrual',
+) => ({ effectiveFrom, basFrequency, gstBasis });
+
+describe('SS-PLAT-535 defaultBasPeriod after accounting review 1 [T-0481]', () => {
+  it('P1: a setting in force but no period ended yet: the period in progress, marked not ended', () => {
+    expect(defaultBasPeriod('2026-11-15', [g('2026-10-01', 'quarterly')])).toEqual({
+      from: '2026-10-01',
+      to: '2026-12-31',
+      frequency: 'quarterly',
+      ended: false,
+      partOfPeriod: false,
+      settingsChangeOn: null,
+      settingsStartOn: null,
+    });
+    expect(defaultBasPeriod('2026-11-15', [g('2026-07-01', 'annual')])).toMatchObject({
+      from: '2026-07-01',
+      to: '2027-06-30',
+      frequency: 'annual',
+      ended: false,
+    });
+    // First setting from 1 November, inside a quarter: the first period starts with it.
+    expect(defaultBasPeriod('2026-11-15', [g('2026-11-01', 'quarterly')])).toEqual({
+      from: '2026-11-01',
+      to: '2026-12-31',
+      frequency: 'quarterly',
+      ended: false,
+      partOfPeriod: true,
+      settingsChangeOn: null,
+      settingsStartOn: '2026-11-01',
+    });
+    // Once a period has ended, it is the default, as before.
+    expect(defaultBasPeriod('2027-01-01', [g('2026-10-01', 'quarterly')])).toMatchObject({
+      from: '2026-10-01',
+      to: '2026-12-31',
+      ended: true,
+      partOfPeriod: false,
+    });
+  });
+
+  it('P1: no setting in force today: null (the caller opens the last month)', () => {
+    expect(defaultBasPeriod('2026-11-15', [])).toBeNull();
+    expect(defaultBasPeriod('2026-11-15', [g('2026-12-01', 'quarterly')])).toBeNull();
+  });
+
+  it('P2: a row with the same frequency and basis does not cut the period', () => {
+    const again = [g('2024-07-01', 'quarterly'), g('2026-11-01', 'quarterly')];
+    expect(defaultBasPeriod('2026-11-15', again)).toMatchObject({
+      from: '2026-07-01',
+      to: '2026-09-30',
+      partOfPeriod: false,
+    });
+    expect(defaultBasPeriod('2027-01-05', again)).toMatchObject({
+      from: '2026-10-01',
+      to: '2026-12-31',
+      partOfPeriod: false,
+      settingsChangeOn: null,
+    });
+    const annual = [g('2025-07-01', 'annual'), g('2027-01-01', 'annual')];
+    expect(defaultBasPeriod('2027-07-02', annual)).toMatchObject({
+      from: '2026-07-01',
+      to: '2027-06-30',
+      partOfPeriod: false,
+    });
+    expect(lastFullBasPeriod('2027-01-05', again)).toMatchObject({ from: '2026-10-01' });
+  });
+
+  it('P2: a change of GST basis (same frequency) still cuts, and says it is part of a quarter', () => {
+    const basis = [g('2024-07-01', 'quarterly', 'accrual'), g('2026-11-01', 'quarterly', 'cash')];
+    expect(defaultBasPeriod('2026-11-15', basis)).toEqual({
+      from: '2026-10-01',
+      to: '2026-10-31',
+      frequency: 'quarterly',
+      ended: true,
+      partOfPeriod: true,
+      settingsChangeOn: '2026-11-01',
+      settingsStartOn: null,
+    });
+    expect(defaultBasPeriod('2027-01-05', basis)).toMatchObject({
+      from: '2026-11-01',
+      to: '2026-12-31',
+      partOfPeriod: true,
+      settingsChangeOn: '2026-11-01',
+    });
+  });
+
+  it('a real transitional period (monthly to quarterly from 1 November) is flagged with its change day', () => {
+    const t = [g('2024-07-01', 'monthly'), g('2026-11-01', 'quarterly')];
+    expect(defaultBasPeriod('2027-01-03', t)).toEqual({
+      from: '2026-11-01',
+      to: '2026-12-31',
+      frequency: 'quarterly',
+      ended: true,
+      partOfPeriod: true,
+      settingsChangeOn: '2026-11-01',
+      settingsStartOn: null,
+    });
+    // October under monthly is a whole month: not part of a period.
+    expect(defaultBasPeriod('2026-12-15', t)).toMatchObject({
+      from: '2026-10-01',
+      to: '2026-10-31',
+      frequency: 'monthly',
+      partOfPeriod: false,
+    });
   });
 });

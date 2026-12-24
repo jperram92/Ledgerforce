@@ -8431,3 +8431,20 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - Read the tax settings in the page: rejected, because that needs another permission.
 - ADR: none (additive read route) · Status: accepted
 
+### DL-1759 — T-0481 accounting review 1: corrections to DL-1744 (first period in progress, joined settings rows, part-period note, no silent fallback)
+- Date: 2026-12-24 · By: claude · Task: T-0481 · Category: accounting
+- Decision: DL-1744 is corrected as follows. DL-1744 stays as written.
+  - P1. A setting in force today with none of its periods ended: the screen opens on the period in progress (a first quarter opens on 1 Oct to 31 Dec). The API returns `ended: false` and the note says "Your first BAS period in LedgerForce, <dates>, has not ended yet. A lodgement can be recorded once it has ended." Recording stays refused, because a lodgement day must be after the period and not after today (`recordBasLodgement`, tested). The last month with frequency null is kept only when no setting is in force today, and only then does the note say no frequency is in force. Later rows are read too, so a change already saved for a later month ends the period in progress early.
+  - P2. Consecutive settings rows with the same frequency and GST basis are joined before periods are cut, so a row saved again, or a change corrected back, cuts nothing. A row with another frequency or another basis still cuts. A basis change must cut, because the preparation refuses a period across it.
+  - Part periods. A period that is not a whole month, quarter or financial year is flagged (`part_of_period`, `settings_change_on` or `settings_start_on`). The note says, for example: "Opened on 1 Nov 2026 to 31 Dec 2026, part of a quarter, because the BAS settings change on 1 Nov 2026. Check that the ATO gave you a BAS for these dates."
+  - P3. When the default route fails, the screen shows the error with "Try again" and prepares nothing. The dates stay empty and can be chosen by hand. While the default loads, the dates are empty (optional point 2).
+- Not done: optional point 1. An address with only from or only to still completes to its month, as before this card; doing better needs the frequency before the first request.
+- Elsewhere: nothing else cuts at a settings row this way.
+  - `basisForPeriod` compares the basis only.
+  - `recordBasLodgement` does not read the settings.
+  - `credit-note-bas.ts midPeriod` checks only a change of the credit-note setting.
+  - The overlap and carry checks (`bas-coverage.ts nominalPeriodOf`, `uncoveredPeriods`, `laterGapPeriods`) use the natural period of the frequency in force in the day's month and never cut at a row. So a duplicate row changes nothing there either. After a real change inside a quarter, however, those checks describe the quarter in natural form (Oct to Dec), while the default opens on Nov to Dec. This was reported to the coordinator and not changed.
+- Why: T-0481 accounting review 1, FAIL on P1 to P3. The review is copied to `.agent/evidence/T-0481/accounting-review-1.md`.
+- Alternatives: for P3, a note that last month was opened (rejected; the coordinator asked for an error with a retry). For P1, refusing a default (rejected; the screen must open on something true).
+- ADR: none · Status: accepted (gate 1 accounting, delegated, DL-0263). Card T-0503 records the reviewer's oldest-unrecorded-period link.
+
