@@ -8401,3 +8401,9 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: replay every GP-061 event at start-up (rejected: new mechanism, re-raises issues people already ignored); a migration that scans (rejected: migrations run as `lf_migrator` across tenants and must not raise Sync issues).
 - ADR: none · Status: accepted
 
+### DL-1743 — Owner approved two protected changes: one Gitleaks entry, and 1 GB of shared memory for PostgreSQL (T-0494, T-0495)
+- Date: 2026-12-24 · By: claude (lead) · Task: T-0494, T-0495 · Category: security
+- Decision: (1) `.gitleaksignore` gains one entry, for `generic-api-key` at line 411 of `packages/connectors/stripe/src/stripe-payout-failure.contract.db.test.ts` in commit 7fdf7507: a made-up idempotency label in a test. (2) `--shm-size=1g` on the three `postgres:17` services in `.github/workflows/ci.yml`, and `shm_size: 1gb` on the `postgres` service in `infra/compose/compose.yaml`. The product owner approved both on 2026-12-24.
+- Why: (1) the scan reads the whole history, and history is never rewritten; the working tree passes since T-0494. (2) PostgreSQL 15 to 19 can crash with a segmentation fault when its statistics area must grow while `/dev/shm` is full (RQ-0259 on the T-0495 branch); the fixed minor is due 2027-02-11.
+- Alternatives: ignore the file or the rule (rejected: would hide a real key); pin an older minor (rejected: 17.11 and 16.15 crash the same way); `min_dynamic_shared_memory` (works, but a GitHub service container takes no server command).
+- ADR: none · Status: accepted
