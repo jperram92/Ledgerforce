@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0482",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-537",
+      "file": ".agent/evidence/T-0482/20261224-093425-tests-db.json",
+      "test": "1 test(s): packages/modules/gl/src/rebind.db.test.ts › SS-PLAT-537: a re-bind waits for a BAS being recorded and takes the fence first [T-0482] › SS-PLAT-537 the re-bind waits for the recorder, holding no other lock while it waits",
+      "commit": "7199295ba5e1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:34:25.564Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-537",
+      "file": ".agent/evidence/T-0482/20261224-093429-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/sod/sod-settings-fence.db.test.ts › SS-PLAT-537 a report time zone change waits for a BAS being recorded [T-0482] › SS-PLAT-537 POST /sod/settings waits for the recorder of either company, holding no row or advisory lock",
+      "commit": "7199295ba5e1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:34:29.572Z",
+      "result": "passed"
+    }
+  ]
+}

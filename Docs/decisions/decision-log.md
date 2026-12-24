@@ -8407,3 +8407,22 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: (1) the scan reads the whole history, and history is never rewritten; the working tree passes since T-0494. (2) PostgreSQL 15 to 19 can crash with a segmentation fault when its statistics area must grow while `/dev/shm` is full (RQ-0259 on the T-0495 branch); the fixed minor is due 2027-02-11.
 - Alternatives: ignore the file or the rule (rejected: would hide a real key); pin an older minor (rejected: 17.11 and 16.15 crash the same way); `min_dynamic_shared_memory` (works, but a GitHub service container takes no server command).
 - ADR: none · Status: accepted
+
+### DL-1746 — T-0482: system-role re-binds and report time zone changes hold the BAS recording fence first
+- Date: 2026-12-24 · By: claude · Task: T-0482 · Category: security
+- Decision:
+  - **Re-bind.** `rebindSystemRole` (packages/modules/gl, `POST` on the accounts controller) changes `account_system_role` and `account_system_role_ext`, the roles by which the BAS labels recognise the GST accounts. It holds the BAS recording fence in SHARE mode as its first statement, before it reads the account or the binding.
+  - **Chart load.** `loadChartTemplate` inserts the first bindings, so it holds the fence before it inserts anything. Only test fixtures call it today. Its company has no postings, so it never waits.
+  - **Report time zone.** `POST /sod/settings` writes the report time zone, a BAS input: it decides the day a note counts as held and the day a lodgement is recorded (DL-1677), and the recorder reads it in many statements. The route holds the fence in SHARE mode for every company of the tenant, in id order (`holdBasRecordingFenceForTenant`), before it reads or writes its own rows.
+  - **Package move.** To avoid a dependency cycle (`@ledgerforce/ledger` depends on `@ledgerforce/gl`), the fence primitives move to `@ledgerforce/db`. `packages/ledger/src/bas-recording-fence.ts` re-exports them unchanged and keeps the rules.
+- Lock order, as in SS-PLAT-479:
+  - A waiting re-bind holds no lock at all (relation, row or advisory), only its own transaction id. Tested.
+  - A waiting settings change holds only AccessShareLock read locks, which a request takes for its earlier reads and which no recorder waits for, plus the SHARE fences of companies earlier in id order. Tested.
+  - Recorders take only their own company's fence, and shared fences never conflict with each other, so no cycle can form.
+- Why: T-0482, from T-0457 security re-review 2 L-B (DL-1674) and re-review 3 (DL-1677).
+- Alternatives:
+  - Prove instead that a role change cannot commit while a company has postings. Rejected: re-binds are allowed at any time by design (§3.2).
+  - Fence only GST roles. Rejected: the fence costs nothing, and roles map to labels in other ways (rounding, suspense).
+  - For the time zone, a tenant-wide lock key taken by every recorder. Rejected: it would change every recorder and serialise recordings across companies.
+- ADR: none (within ADR-0140 A5, DL-1667) · Status: accepted (security, delegated, DL-0691; independent security review pending)
+
