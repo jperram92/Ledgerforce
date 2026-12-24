@@ -1,0 +1,27 @@
+# RED (T-0505): basis-change tests before basisChangeItems exists
+# The figure tests PASS: they pin what the BAS counts today (twice on accruals->cash, never on cash->accruals).
+
+## packages/modules/tax/src/bas-basis-change.db.test.ts
+� SS-PLAT-546 accruals → cash: a document reported on accruals is counted again when settled in cash after the change [T-0505] > September (accruals) reports every document in full on its date 10ms
+� SS-PLAT-546 accruals → cash: a document reported on accruals is counted again when settled in cash after the change [T-0505] > October (cash): the credit allocated to an invoice moves no cash, nothing is reported or listed 12ms
+� SS-PLAT-546 accruals → cash: a document reported on accruals is counted again when settled in cash after the change [T-0505] > November (cash): the cash query counts again 825 + 1,155 − 220 of sales and the 2,750 bill; the recovery is counted once 19ms
+� SS-PLAT-546 accruals → cash: a document reported on accruals is counted again when settled in cash after the change [T-0505] > November lists each document counted again with its share (SS-PLAT-548) 7ms
+� SS-PLAT-547 cash → accruals: the share of a cash-basis document settled after the change is never reported [T-0505] > September (cash) reports only the 550 received 11ms
+� SS-PLAT-547 cash → accruals: the share of a cash-basis document settled after the change is never reported [T-0505] > November (accruals) reports only the recovery (GP-026 increasing adjustment) 3ms
+� SS-PLAT-547 cash → accruals: the share of a cash-basis document settled after the change is never reported [T-0505] > November lists each document whose settled share no BAS reports (SS-PLAT-548) 3ms
+� SS-PLAT-549 flows reported once across the change [T-0505] > a debt written off before the change and recovered after it: GST once on both paths, and never listed 18ms
+� SS-PLAT-549 flows reported once across the change [T-0505] > a period with no change behind it lists nothing 11ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  5 failed | 4 passed (9)
+AssertionError: expected undefined to deeply equal []
+TypeError: Cannot read properties of undefined (reading 'map')
+TypeError: Cannot read properties of undefined (reading 'map')
+TypeError: Cannot read properties of undefined (reading 'map')
+AssertionError: expected undefined to deeply equal []
+
+## packages/modules/ar/src/bas-basis-change-credit.db.test.ts
+� SS-PLAT-546 GP-044a on accruals, change to cash, GP-044b refund [T-0505] > July and September (accruals): the whole supply attributed at the receipt, the whole decrease at the cancellation 129ms
+� SS-PLAT-546 GP-044a on accruals, change to cash, GP-044b refund [T-0505] > November (cash): the refund makes the cash query count the 44a decrease again, and it is listed 56ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 1 passed (2)
+TypeError: Cannot read properties of undefined (reading 'map')
