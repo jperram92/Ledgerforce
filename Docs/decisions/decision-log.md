@@ -8407,3 +8407,18 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: security review 1 L-2, L-3, L-4, I-4, I-5; coordinator decisions 4, 5, 6, 7, 8.
 - Alternatives: rewrite the open issue's note (rejected: the 0030 trigger forbids it, and changing that rule is out of scope); a release query for old failures (rejected: matching them in code is tested and needs no manual step).
 - ADR: ADR-0136 amendment 7, ADR-0143 amendment 4 (Proposed) · Status: accepted
+
+### DL-1756 — T-0489 security review M1 and I3 (on the T-0487 code): when nothing is owed the invoice email asks for nothing, in the HTML too, and says "nothing is owed", never "paid"
+- Date: 2026-12-24 · By: claude · Task: T-0487 (review of T-0489) · Category: security
+- Decision: when the invoice's open item shows nothing owed at send time (paid, or cleared by a credit note), the stored and rendered invoice email's HTML is the invoice with no payment section: no "How to pay", no bank details, no card block, no payment link. It opens with "Nothing is owed on this invoice, so there is nothing to pay." The plain text says the same and carries no link; so does the plain (no-snapshot) body. The sentence is the same for paid and credited invoices (I3: "paid in full" was untrue after a credit note). The attached PDF is unchanged: it is the document of record. The render path now prints the PDF from the invoice HTML, not from the email body, so an email note never reaches a PDF. Notes go in with a replacement function, so a `$` in the text is never read as a pattern (review answer 4). Part paid and unpaid emails are unchanged.
+- Why: T-0489 security review M1. Most mail programs show the HTML, which still asked for the full amount and printed the bank account. A customer whose email was held and who paid meanwhile could pay twice.
+- Alternatives: a note above an unchanged HTML (rejected: the "How to pay" block and bank account would still invite payment); no email when nothing is owed (rejected for ordinary invoices: the customer still needs the tax invoice; kept only after a T-0487 review, DL-1736).
+- Evidence: apps/worker/src/invoice-email-nothing-owed.db.test.ts (SS-PLAT-526): paid, credited, part paid and unpaid, text and HTML. RED `.agent/evidence/T-0487/red-review-T0489-m1.txt`; the mutation that keeps the payment section fails 2 tests.
+- ADR: none (fix within DL-1736) · Status: accepted
+
+### DL-1757 — T-0489 security review I4: the open-item lock under the invoice email is tested on its own
+- Date: 2026-12-24 · By: claude · Task: T-0487 (review of T-0489) · Category: security
+- Decision: a db test holds the stored invoice email mid-send and allocates a receipt to the invoice. With the open-item lock the receipt waits until the email transaction ends. Removing only that lock (`invoiceAmountOwed` without `lock`) lets the receipt commit mid-send, and the test fails. The per-invoice email lock serialises emails, not allocations, so it does not cover this.
+- Why: T-0489 security review I4. The earlier six test files stayed green when the lock was removed.
+- Evidence: `.agent/evidence/T-0487/mutation-review-T0489-no-open-item-lock.txt`.
+- ADR: none · Status: accepted

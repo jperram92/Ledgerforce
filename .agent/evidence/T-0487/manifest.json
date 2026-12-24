@@ -505,6 +505,15 @@
       "provider": "claude",
       "timestamp": "2026-12-24T03:03:28.578Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-526",
+      "file": ".agent/evidence/T-0487/20261224-091108-tests-db.json",
+      "test": "5 test(s): apps/worker/src/invoice-email-nothing-owed.db.test.ts › SS-PLAT-526 the invoice email asks for money only when money is owed, in the HTML and the text [T-0487, T-0489 review M1] › SS-PLAT-526 paid in full before the email: both parts say nothing is owed, with no payment instructions, bank details or link | apps/worker/src/invoice-email-nothing-owed.db.test.ts › SS-PLAT-526 the invoice email asks for money only when money is owed, in the HTML and the text [T-0487, T-0489 review M1] › SS-PLAT-526 cleared by a credit note: nothing is owed, never \"paid\", and no payment details | apps/worker/src/invoice-email-nothing-owed.db.test.ts › SS-PLAT-526 the invoice email asks for money only when money is owed, in the HTML and the text [T-0487, T-0489 review M1] › SS-PLAT-526 part paid: both parts give the balance, total and received, with the payment details | apps/worker/src/invoice-email-nothing-owed.db.test.ts › SS-PLAT-526 the invoice email asks for money only when money is owed, in the HTML and the text [T-0487, T-0489 review M1] › SS-PLAT-526 unpaid: the amount due with the payment details | apps/worker/src/invoice-email-nothing-owed.db.test.ts › SS-PLAT-526 the amount the email states cannot change while it is sent: the open-item lock [T-0487 review I4] › SS-PLAT-526 a receipt allocated to the invoice mid-send waits for the email to finish, then commits",
+      "commit": "da037f9a4ffc-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:11:08.018Z",
+      "result": "passed"
     }
   ]
 }
