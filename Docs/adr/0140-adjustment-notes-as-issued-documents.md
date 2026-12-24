@@ -552,7 +552,7 @@ accepted under the DL-0263 delegation, A7 as superseded in part by A8, with thes
 
 ## Amendment A9 (2026-12-23, T-0488): a BAS between the decrease and the claiming BAS; warning and form text; replay cost
 
-Status: **Accepted** (category accounting, DL-0263 delegation; DL-1704..DL-1710, DL-1742, DL-1747). Source:
+Status: **Accepted** (category accounting, DL-0263 delegation; DL-1704..DL-1710, DL-1742, DL-1747, DL-1755). Source:
 accounting re-review 5 of T-0457 (`.agent/evidence/T-0457/accounting-review-5.md`, U1 to U4 and
 "not verified: speed"), and accounting review 1 of T-0488
 (`.agent/evidence/T-0488/accounting-review-1.md`, V1 to V4) and its re-review 1
@@ -577,9 +577,13 @@ after "Why:", the one record that matters. Calendar months are written "August 2
 
 *The decrease* is identified by its contract reference and date, "the RH-1 decrease of 20 Jul
 2026", and then called "this decrease" (X1): a contract reference names the contract, and one
-contract can have two decreases, one claimed and one not. When the contract has another decrease
-on the same day, its GST is added: "the RH-1 decrease of 20 Jul 2026 with GST of $85.01". Several
-decreases are listed "RH-1 decrease of 20 Jul 2026, $75.01; RH-2 decrease of 22 Jul 2026, $75.01".
+contract can have two decreases, one claimed and one not. A reference is not unique either (two
+contracts may share it), and two decreases can share reference, date and GST (re-review 3 Y1,
+DL-1755). So when the company has more than one decrease with that reference on that day, each is
+named by its adjustment note number, which is unique per company and printed on the note: "the
+RH-1 decrease of 20 Jul 2026 (adjustment note CN-000002)". Only a decrease with no note is named by
+its GST instead ("with GST of $85.01"). Several decreases are listed "RH-1 decrease of 20 Jul 2026,
+$75.01; RH-2 decrease of 22 Jul 2026, $75.01" (the GST is not repeated when the name carries it).
 
 *Never claimed* (one decrease; the reviewer's text, re-review 2):
 "GST of $75.01 may never have been claimed (GST overpaid, a credit error). It is for the RH-1
@@ -589,8 +593,8 @@ the BAS for August 2026 was lodged on 21 Sep 2026 and recorded on 2 Nov 2026. It
 claiming this decrease, but LedgerForce would not have claimed it on the lodgement day, because the
 BAS for July 2026 was not recorded until 2 Nov 2026."
 - own page: "this BAS" for the BAS and "on your next BAS";
-- a BAS in between: "It is not claimed in this BAS either way." before "Check", and "on a BAS for a
-  later period than September 2026" (X4);
+- a BAS in between: "It is not claimed in this BAS either way." ("They are" for several) before
+  "Check", and "on a BAS for a later period than September 2026" (X4);
 - several decreases: "For each decrease that neither that BAS nor any other has claimed, add its
   GST to 1B on this BAS and keep a note. Claim each once only.";
 - the reason is the BAS of the decrease's own period ("was not recorded until" or "was not confirmed
@@ -609,11 +613,17 @@ it." The BAS to correct is named: the one lodged later (under R10 the decrease b
 BAS lodged while the note was held), whichever was lodged first; on a same-day tie, the BAS for the
 later period ("both were lodged that day, and it is for the later period") (W1, X3). On its own page
 it is named by its period with "(this BAS)". Where no other BAS stores the claim: "If it claimed
-this decrease, leave it out of this BAS" (this BAS carries it) or "do not claim it again".
+this decrease, leave it out of this BAS" (this BAS carries it) or "do not claim it again". With
+several decreases: "If either BAS claimed a decrease, do not claim it again."; with two claiming
+BASs, "the BAS for August 2026 and the BAS for September 2026 were already recorded as claiming
+them" (re-review 3).
 
-The forms run to 125 words (the longest: claimed twice, both BASs lodged on one day; a BAS in
-between, 122); every form is tested against that ceiling, including a history with several late
-records (116, was 128 before X5). This supersedes the texts quoted under DL-1709 and DL-1742.
+A form for one decrease runs to 130 words at most (the longest: claimed twice, both BASs lodged on
+one day, seen from the next BAS, 129; a BAS in between, 122; several late records, 116, was 128
+before X5); every one-decrease form is tested against that ceiling. A list of decreases has no
+ceiling (134 to 166 words in the reviewer's probes): the action comes early and each decrease is
+named with its GST (re-review 3, DL-1755). This supersedes the texts quoted under DL-1709 and
+DL-1742.
 
 ADJUSTMENT_NOTES_NOT_HELD now ends "LedgerForce carries them into that BAS's preparation, so do not
 add them by hand." (re-review 1, check 1).

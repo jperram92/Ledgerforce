@@ -128,7 +128,7 @@ describe('SS-PLAT-504: the stored-claim warning says the consequence, the amount
     );
     expect(own[0]?.message).not.toMatch(/that BAS|\d{4}-\d{2}-\d{2}|later\)/);
     // Review V1-V3 (DL-1709), re-review 1 W2 (DL-1742), re-review 2 X6 (DL-1747): the action comes
-    // first; the ceiling for every form (125) is in bas-stored-claim-rereview2-t0488.db.test.ts.
-    expect(own[0]?.message.split(/\s+/).length).toBeLessThanOrEqual(125);
+    // first; the ceiling for one decrease (130, DL-1755) is in bas-stored-claim-rereview2-t0488.db.test.ts.
+    expect(own[0]?.message.split(/\s+/).length).toBeLessThanOrEqual(130);
   });
 });
