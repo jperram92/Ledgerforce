@@ -126,6 +126,12 @@ function Reconciliation({ r }: { r: GstReconciliation }) {
     ['Less: GST of decreases carried in', r.carried_in_tax],
     ['GST collected after the moved decreases', r.control_after_moves],
     ['1A as reported, before presentation', r.reported_1a],
+    // T-0456 (DL-1750): GST-ADJ decreases of GST collected are at 1B, so not in 1A; shown when any.
+    ...(r.adjustment_1b !== undefined && !/^-?0*(\.0*)?$/.test(r.adjustment_1b)
+      ? ([
+          ['Less: decreasing adjustments of GST collected reported at 1B', r.adjustment_1b],
+        ] as const)
+      : []),
     ['Difference not explained by the moved decreases', r.unexplained],
   ];
   return (
@@ -133,7 +139,9 @@ function Reconciliation({ r }: { r: GstReconciliation }) {
       <h2 id={id}>GST reconciliation</h2>
       <p className="admin-note">
         Decreases with GST over $75 are reported in the first BAS lodged while their adjustment note
-        is held, so the GST collected account and 1A can differ by those decreases.
+        is held, so the GST collected account and 1A can differ by those decreases. Decreasing
+        adjustments reported at 1B (for example under the ATO adjustment setting) are in the GST
+        collected account but not in 1A, so they are deducted from 1A before the difference.
       </p>
       <table className="admin-table report-aged bas-recon" aria-label="GST reconciliation">
         <thead>

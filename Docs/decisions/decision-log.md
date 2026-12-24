@@ -8407,3 +8407,36 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: (1) the scan reads the whole history, and history is never rewritten; the working tree passes since T-0494. (2) PostgreSQL 15 to 19 can crash with a segmentation fault when its statistics area must grow while `/dev/shm` is full (RQ-0259 on the T-0495 branch); the fixed minor is due 2027-02-11.
 - Alternatives: ignore the file or the rule (rejected: would hide a real key); pin an older minor (rejected: 17.11 and 16.15 crash the same way); `min_dynamic_shared_memory` (works, but a GitHub service container takes no server command).
 - ADR: none · Status: accepted
+
+### DL-1749 — R6 on the cash basis: a decrease is left out of, and carried from, the period its cash is paid in; today that is always its own entry period
+- Date: 2026-12-24 · By: claude · Task: T-0456 · Category: accounting
+- Decision:
+  - On the cash basis, each cash-settled share of a decrease is attributed to the period in which the cash is paid, and R6 applies to each share in that period. The $75 threshold stays on the whole decrease.
+  - Every R6 decrease LedgerForce can post on the cash basis is one GP-044d refund. It is a single bank payment with no open item, attributed in full on its date: cancellation, variation and final-invoice reduction post nothing that needs a note on cash.
+  - So the period it is left out of is its own period, whole. SS-PLAT-540 fails if a cash-basis R6 decrease entry ever carries an open item.
+  - Card T-0499 holds the selection by settled share for the day a split settlement can be recorded, and the accruals-to-cash basis change finding.
+- Why: RQ-0262 Findings 1–2 (s 29-5(2) and the ATO cash-basis extracts recorded in RQ-0097, RQ-0171 and RQ-0184; the note rule recorded in RQ-0253). The ATO and vendor sites were not reachable from this session.
+- Alternatives:
+  - select cash-basis decreases by settled share now (rejected: no product path produces one, and the change would rewrite decreaseTreatment, which another builder is editing);
+  - apply the threshold per share (rejected: less conservative, unsourced).
+- ADR: none (within ADR-0140 R6/R8) · Status: accepted
+
+### DL-1750 — The GST reconciliation deducts the decreasing adjustments of GST collected reported at 1B
+- Date: 2026-12-24 · By: claude · Task: T-0456 · Category: accounting
+- Decision:
+  - `GstReconciliation` gains `adjustment1B`: GST-ADJ debits on the GST collected account, reported at 1B, in the reported set (the period's own, less the excluded entries', plus the carried-in entries' from their own periods). It is zero on the cash basis.
+  - `unexplained = reported1A − adjustment1B − controlAfterMoves`.
+  - The API returns `adjustment_1b`. The BAS page shows the row "Less: decreasing adjustments of GST collected reported at 1B" when it is not zero.
+  - Labels are unchanged: the T-0427 moves were already right under `ato_adjustment` and on the cash basis (SS-PLAT-538/539, five mutations killed).
+- Why: under `credit_note_bas = ato_adjustment` the decrease is in the control movement but at 1B, not 1A. The reconciliation showed false differences: October 1,100.00 (held decreases at 1B) and November 75.01 (the carried one). RED captured in `.agent/evidence/T-0456/red.txt`.
+- Alternatives:
+  - compare the control with 1A − 1B (rejected: 1B also holds input tax credits);
+  - report GST-ADJ decreases in 1A (rejected: contradicts GP-058).
+- ADR: none (an additive response field; ADR-0140 R6 presentation unchanged) · Status: accepted
+
+### DL-1751 — The T-0475 notice is no longer needed for cash-basis and ato_adjustment R6 figures
+- Date: 2026-12-24 · By: claude · Task: T-0456 · Category: process
+- Decision: T-0456 proves the R6 labels and the reconciliation on both settings for every decrease LedgerForce can post (SS-PLAT-538..541), so T-0475 AC-3 (m4 notice) is no longer a release need for these cases. T-0475's M2 (lodged-form labels) and m2 (G labels on error corrections) are unaffected.
+- Why: m4 asked for the notice "until T-0456 proves them" (DL-1673, DL-1676).
+- Alternatives: keep the notice (rejected as unnecessary; the product owner's release gate still reviews).
+- ADR: none · Status: accepted
