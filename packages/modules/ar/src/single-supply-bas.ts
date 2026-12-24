@@ -1244,7 +1244,9 @@ export async function prepareSingleSupplyBas(
               `the note is held: the supplier must hold the note when it lodges the BAS (GST Act ` +
               `s 29-20(3), GSTR 2013/2). Issue the notes before you lodge, or ` +
               `claim them in the first BAS you lodge while you hold the note: once this BAS is ` +
-              `recorded as lodged, the preparation of that BAS carries them in.`,
+              `recorded as lodged, LedgerForce carries them into that BAS's preparation, so do not ` +
+              // T-0488 re-review 1 (check 1, DL-1742): the claim is made by LedgerForce.
+              `add them by hand.`,
           },
         ];
 
@@ -1318,7 +1320,29 @@ const MONTH_WORDS = [
 /** 2026-10-21 → "21 Oct 2026" (T-0488 U4: messages people read use written dates). */
 const day = (d: string) =>
   `${String(Number.parseInt(d.slice(8, 10), 10))} ${MONTH_WORDS[Number.parseInt(d.slice(5, 7), 10) - 1] ?? ''} ${d.slice(0, 4)}`;
-const span = (f: string, t: string) => `${day(f)} to ${day(t)}`;
+const FULL_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+/** A whole calendar month as "August 2026" (T-0488 re-review 1 W2, shorter); else "1 Jul ... to ...". */
+const span = (f: string, t: string) => {
+  const last = new Date(
+    Date.UTC(Number.parseInt(f.slice(0, 4), 10), Number.parseInt(f.slice(5, 7), 10), 0),
+  ).getUTCDate();
+  return f.endsWith('-01') && t.slice(0, 7) === f.slice(0, 7) && t.slice(8, 10) === String(last)
+    ? `${FULL_MONTHS[Number.parseInt(f.slice(5, 7), 10) - 1] ?? ''} ${f.slice(0, 4)}`
+    : `${day(f)} to ${day(t)}`;
+};
 
 /** At most `max` references named in a message; the warning's `decreases` lists them all. */
 const LISTED_MAX = 10;
@@ -1554,60 +1578,88 @@ async function staleClaimWarnings(
     const gst = (ms: readonly MissingAdjustmentNote[]) =>
       `GST of ${dollars(ms.reduce((t, m) => t.plus(m.decreaseTax), new Decimal(0)))}` +
       (ms.length > 1 ? ` in total (${String(ms.length)} decreases)` : '');
-    const subject =
-      `${self ? 'This BAS' : `The BAS for ${span(l.from, l.to)}`} (lodged ${day(l.lodged_on)}, ` +
-      `recorded ${day(l.recorded_on)})`;
-    // Review V3 (T-0488): the decrease and the BAS are named, not "it".
+    // T-0488 re-review 1 (W2, DL-1742): the action follows the first sentence; the reasons last.
+    const dates = `lodged ${day(l.lodged_on)}, recorded ${day(l.recorded_on)}`;
+    const that = self ? 'this BAS' : `the BAS for ${span(l.from, l.to)}`;
+    // Review V3, W3: the decrease is named; for several, the text works per decrease.
     const named = (ms: readonly MissingAdjustmentNote[]) =>
       ms.length === 1 ? (ms[0]?.reference ?? 'the decrease') : 'these decreases';
-    const that = `the BAS for ${span(l.from, l.to)}`;
     if (claimedLate.length > 0) {
+      const one = claimedLate.length === 1;
       const d = named(claimedLate);
-      // Review V1 (T-0488, ADR-0140 A9): every instruction to claim carries the condition that no
-      // BAS lodged since has claimed it, and says to claim it once only. LedgerForce cannot see a
-      // claim added by hand to a later BAS (until T-0464), so the warning can repeat after one.
-      const once = `and no BAS lodged since has claimed ${d}`;
+      const where = self ? 'your next BAS' : between ? 'a BAS lodged after it' : 'this BAS';
+      // Review V1, W4 (ADR-0140 A9): every instruction to claim carries the condition that no
+      // other BAS has claimed it, and says to claim it once only. LedgerForce cannot see a claim
+      // added by hand to a later BAS (until T-0464), so the warning can repeat after one.
+      const action = one
+        ? `If neither it nor any other BAS has claimed ${d}, add ${d} to 1B on ${where} and ` +
+          `keep a note. Claim ${d} once only.`
+        : `Add to 1B on ${where} each of them that neither it nor any other BAS has claimed, ` +
+          `and keep a note. Claim each once only.`;
       out.push({
         code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
         other: { from: l.from, to: l.to },
         decreases: claimedLate,
         message:
           `${gst(claimedLate)} may never have been claimed (GST overpaid, a credit error). ` +
-          `${subject} is stored as claiming ${listed(claimedLate)}, which LedgerForce would not ` +
-          `have claimed on its lodgement day, because ${causes(claimedLate)}. ` +
-          (self
-            ? `Check this BAS as lodged. If this BAS did not claim ${d}, ${once}, add ${d} to ` +
-              `1B on your next BAS and keep a note.`
-            : between
-              ? `${d} ${claimedLate.length === 1 ? 'is' : 'are'} not claimed in this BAS ` +
-                `either way. Check ${that} as lodged: if it did not claim ${d}, ${once}, add ` +
-                `${d} to 1B on a BAS lodged after it and keep a note.`
-              : `Check ${that} as lodged. If it did not claim ${d}, ${once}, add ${d} to 1B on ` +
-                `this BAS and keep a note.`) +
-          ` Claim ${d} once only.`,
+          (between ? `${one ? `${d} is` : 'They are'} not claimed in this BAS either way. ` : '') +
+          `Check ${that} as lodged. ${action} ` +
+          `Why: ${self ? 'this BAS' : 'that BAS'} (${dates}) is stored as claiming ` +
+          `${listed(claimedLate)}; on its lodgement day it would not have been, because ` +
+          `${causes(claimedLate)}.`,
       });
     }
     if (leftLate.length > 0) {
+      const one = leftLate.length === 1;
       const d = named(leftLate);
       const here = !self && leftLate.some((m) => carriedHere.has(`${m.sourceType}:${m.sourceId}`));
-      // Review V2 (T-0488): if it claimed the decrease and another BAS claimed it too, the GST was
-      // claimed twice and one of them is corrected with the ATO.
-      const both =
-        `If a BAS lodged since also claimed ${d}, the GST was claimed twice: correct one of ` +
-        `them with the ATO.`;
+      // Re-review 1 W1 (DL-1742): the BAS stored as claiming each decrease is named, and the one
+      // lodged later is corrected (R10: the decrease belongs to the first BAS lodged while the note
+      // was held), whichever was lodged first.
+      const claimers = (
+        await sql<{ k: string; p_from: string; p_to: string }>`
+          SELECT x.source_type || ':' || x.source_id::text AS k,
+                 to_char(o.period_from, 'YYYY-MM-DD') AS p_from,
+                 to_char(o.period_to, 'YYYY-MM-DD') AS p_to
+            FROM app.bas_lodgement_snapshot_decrease x
+            JOIN app.bas_lodgement_snapshot os ON os.tenant_id = x.tenant_id AND os.id = x.snapshot_id
+            JOIN app.bas_lodgement o ON o.tenant_id = os.tenant_id AND o.id = os.lodgement_id
+           WHERE o.company_id = ${companyId}::uuid AND o.id <> ${l.id}::uuid
+             AND x.treatment <> 'excluded'
+             AND (x.source_type || ':' || x.source_id::text)
+                 IN (${sql.join(leftLate.map((m) => sql`${`${m.sourceType}:${m.sourceId}`}`))})
+           ORDER BY o.period_from`.execute(trx)
+      ).rows;
+      const refOf = new Map(leftLate.map((m) => [`${m.sourceType}:${m.sourceId}`, m.reference]));
+      const byClaimer = new Map<string, string[]>();
+      for (const c of claimers) {
+        const name = `the BAS for ${span(c.p_from, c.p_to)}`;
+        byClaimer.set(name, [...(byClaimer.get(name) ?? []), refOf.get(c.k) ?? 'a decrease']);
+      }
+      const stored = [...byClaimer.entries()].map(
+        ([name, refs]) => `${name} is stored as claiming ${refs.join(' and ')}`,
+      );
+      const action =
+        stored.length > 0
+          ? `${stored.join('; ').replace(/^t/, 'T')}. ` +
+            (one
+              ? `If both BASs claimed ${d}, the GST was claimed twice: correct the BAS lodged ` +
+                `later with the ATO, and do not claim ${d} again.`
+              : `For each decrease both BASs claimed, the GST was claimed twice: correct the BAS ` +
+                `lodged later with the ATO, and do not claim it again.`)
+          : here
+            ? `If it claimed ${one ? d : 'any of them'}, leave ${one ? d : 'those'} out of this BAS.`
+            : `If it claimed ${one ? d : 'any of them'}, do not claim ${one ? d : 'those'} again.`;
       out.push({
         code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
         other: { from: l.from, to: l.to },
         decreases: leftLate,
         message:
-          `${gst(leftLate)} may be claimed twice (GST underpaid, a debit error). ${subject} is ` +
-          `stored as leaving out ${listed(leftLate)}, which LedgerForce would have claimed on its ` +
-          `lodgement day; since then ${causes(leftLate)}. ` +
-          (self
-            ? `Check this BAS as lodged. If this BAS claimed ${d}, do not claim ${d} again. ${both}`
-            : here
-              ? `Check ${that} as lodged. If it claimed ${d}, leave ${d} out of this BAS. ${both}`
-              : `Check ${that} as lodged. If it claimed ${d}, do not claim ${d} again. ${both}`),
+          `${gst(leftLate)} may be claimed twice (GST underpaid, a debit error). ` +
+          `Check ${that} as lodged. ${action} ` +
+          `Why: ${self ? 'this BAS' : 'that BAS'} (${dates}) is stored as leaving out ` +
+          `${listed(leftLate)}; on its lodgement day it would have claimed ` +
+          `${one ? 'it' : 'them'}, but since then ${causes(leftLate)}.`,
       });
     }
   }

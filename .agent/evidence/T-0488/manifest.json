@@ -181,6 +181,78 @@
       "provider": "claude",
       "timestamp": "2026-12-24T02:38:40.623Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-505",
+      "file": ".agent/evidence/T-0488/20261224-025209-SS-PLAT-505-bas-recording-form-1440.png",
+      "test": "web/bas-lodged-review.spec.ts › T-0488 BAS warnings › SS-PLAT-505 the recording form separates a lodged BAS that was wrong from one that was right, and says nothing about when to record @ 1440 [T-0488]",
+      "commit": "91ea292a8dee-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T02:52:09.528Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-506",
+      "file": ".agent/evidence/T-0488/20261224-025217-SS-PLAT-506-bas-stored-claim-between-1440.png",
+      "test": "web/bas-lodged-review.spec.ts › T-0488 BAS warnings › SS-PLAT-506 a BAS between the decrease and the BAS stored as claiming it says the GST at stake first and that it is not claimed here @ 1440 [T-0488]",
+      "commit": "91ea292a8dee-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T02:52:17.909Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-505",
+      "file": ".agent/evidence/T-0488/20261224-025224-SS-PLAT-505-bas-recording-form-390.png",
+      "test": "web/bas-lodged-review.spec.ts › T-0488 BAS warnings › SS-PLAT-505 the recording form separates a lodged BAS that was wrong from one that was right, and says nothing about when to record @ 390 [T-0488]",
+      "commit": "91ea292a8dee-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T02:52:24.376Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-506",
+      "file": ".agent/evidence/T-0488/20261224-025230-SS-PLAT-506-bas-stored-claim-between-390.png",
+      "test": "web/bas-lodged-review.spec.ts › T-0488 BAS warnings › SS-PLAT-506 a BAS between the decrease and the BAS stored as claiming it says the GST at stake first and that it is not claimed here @ 390 [T-0488]",
+      "commit": "91ea292a8dee-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T02:52:30.436Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-483",
+      "file": ".agent/evidence/T-0488/20261224-025906-tests-db.json",
+      "test": "4 test(s): packages/modules/ar/src/bas-lodged-rereview4.db.test.ts › SS-PLAT-483: a stored claim resting on records made after the lodgement day warns (T1) [T-0457] › July and August recorded in one batch: August stored as claiming it; August, September and October warn | packages/modules/ar/src/bas-lodged-rereview4.db.test.ts › SS-PLAT-483: a stored claim resting on records made after the lodgement day warns (T1) [T-0457] › control: July recorded on its lodgement day, before August was lodged: no warning | packages/modules/ar/src/bas-lodged-rereview4.db.test.ts › SS-PLAT-483: a stored claim resting on records made after the lodgement day warns (T1) [T-0457] › control: August recorded late, but July was recorded before August was lodged: no warning | packages/modules/ar/src/bas-lodged-rereview4.db.test.ts › SS-PLAT-483: a stored claim resting on records made after the lodgement day warns (T1) [T-0457] › reverse: September claimed it on its lodgement day (August had no record) but is stored as leaving it out; October carries nothing and warns",
+      "commit": "91ea292a8dee-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T02:59:06.709Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-485",
+      "file": ".agent/evidence/T-0488/20261224-025906-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/bas-lodged-rereview4.db.test.ts › SS-PLAT-485: S1 text on lodged BASs and for periods not yet due (t1, t2) [T-0457] › a lodged August that carried the decrease gets no before-lodging advice | packages/modules/ar/src/bas-lodged-rereview4.db.test.ts › SS-PLAT-485: S1 text on lodged BASs and for periods not yet due (t1, t2) [T-0457] › quarterly: the days of a quarter not yet ended are said to matter only for a BAS lodged on its own",
+      "commit": "91ea292a8dee-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T02:59:06.709Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-503",
+      "file": ".agent/evidence/T-0488/20261224-025906-tests-db.json",
+      "test": "7 test(s): packages/modules/ar/src/bas-stored-claim-rereview1-t0488.db.test.ts › SS-PLAT-503: the claim instruction comes first and holds whoever claimed it (re-review 1 W2, W4) [T-0488] › July to September recorded in one batch: October, August itself and a BAS in between | packages/modules/ar/src/bas-stored-claim-rereview1-t0488.db.test.ts › SS-PLAT-503: the claim instruction comes first and holds whoever claimed it (re-review 1 W2, W4) [T-0488] › a BAS in between: July and September recorded in one batch, August prepared | packages/modules/ar/src/bas-stored-claim-rereview1-t0488.db.test.ts › SS-PLAT-503: the claim instruction comes first and holds whoever claimed it (re-review 1 W2, W4) [T-0488] › two decreases: the text works for each one (W3) | packages/modules/ar/src/bas-stored-claim-review1-t0488.db.test.ts › SS-PLAT-503: every claim instruction says to claim once only, if no BAS lodged since has claimed it (review V1, V3) [T-0488] › October, then November after October is lodged and recorded, and August itself | packages/modules/ar/src/bas-stored-claim-review1-t0488.db.test.ts › SS-PLAT-503: every claim instruction says to claim once only, if no BAS lodged since has claimed it (review V1, V3) [T-0488] › November while October is lodged but not yet recorded | packages/modules/ar/src/bas-stored-claim-t0488.db.test.ts › SS-PLAT-503: a BAS between the decrease and the BAS stored as claiming it warns (U1) [T-0457, T-0488] › August prepared late, after July and September were recorded in one batch, names September and says it is not claimed here either way | packages/modules/ar/src/bas-stored-claim-t0488.db.test.ts › SS-PLAT-503: a BAS between the decrease and the BAS stored as claiming it warns (U1) [T-0457, T-0488] › control: July's own page, and August when July and September were recorded on time, do not warn",
+      "commit": "91ea292a8dee-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T02:59:06.709Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-504",
+      "file": ".agent/evidence/T-0488/20261224-025906-tests-db.json",
+      "test": "4 test(s): packages/modules/ar/src/bas-stored-claim-rereview1-t0488.db.test.ts › SS-PLAT-504: a claim stored on another BAS is named, and the BAS lodged later is corrected, in either order (re-review 1 W1) [T-0488] › August lodged first and stored as claiming; September stored as leaving it out | packages/modules/ar/src/bas-stored-claim-rereview1-t0488.db.test.ts › SS-PLAT-504: a claim stored on another BAS is named, and the BAS lodged later is corrected, in either order (re-review 1 W1) [T-0488] › September lodged later and stored as claiming; August, lodged first, stored as leaving it out | packages/modules/ar/src/bas-stored-claim-review1-t0488.db.test.ts › SS-PLAT-504: a BAS stored as leaving a decrease out says to correct one BAS with the ATO if both claimed it (review V2) [T-0488] › August claims the decrease, September claims it again; both recorded late | packages/modules/ar/src/bas-stored-claim-t0488.db.test.ts › SS-PLAT-504: the stored-claim warning says the consequence, the amount and what to do (U3, U4) [T-0457, T-0488] › on the claiming BAS's own page it says this BAS and to claim it in the next BAS",
+      "commit": "91ea292a8dee-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T02:59:06.709Z",
+      "result": "passed"
     }
   ]
 }
