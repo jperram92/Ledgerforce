@@ -41,8 +41,9 @@ const ymd = (y: number, m: number, d: number) => iso(Date.UTC(y, m - 1, d));
 
 /** The natural period of `frequency` that contains day `d`. */
 export function basPeriodContaining(frequency: BasFrequency, d: string): BasPeriod {
-  const y = Number(d.slice(0, 4));
-  const m = Number(d.slice(5, 7));
+  const day = new Date(time(d));
+  const y = day.getUTCFullYear();
+  const m = day.getUTCMonth() + 1;
   if (frequency === 'monthly') return { from: ymd(y, m, 1), to: ymd(y, m + 1, 0) };
   if (frequency === 'quarterly') {
     const q = Math.floor((m - 1) / 3) * 3 + 1;

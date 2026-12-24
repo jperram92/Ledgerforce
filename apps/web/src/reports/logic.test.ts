@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { AdminApiError } from '../admin/client.ts';
 import {
+  basDefaultNote,
   basPeriod,
   csvAmount,
   csvText,
@@ -114,5 +115,40 @@ describe('BAS preparation period [T-0420]', () => {
       from: '2026-07-01',
       to: '2026-09-30',
     });
+  });
+});
+
+describe('SS-PLAT-536 BAS default period from the API [T-0481]', () => {
+  const quarter = {
+    from: '2026-07-01',
+    to: '2026-09-30',
+    frequency: 'quarterly' as const,
+    today: '2026-10-01',
+    time_zone: 'Australia/Sydney',
+  };
+
+  it('opens on the API default when no from or to is given; explicit from/to still win', () => {
+    expect(basPeriod({}, '2026-09-30', quarter)).toEqual({ from: '2026-07-01', to: '2026-09-30' });
+    expect(basPeriod({ from: '2026-08-01', to: '2026-08-31' }, '2026-09-30', quarter)).toEqual({
+      from: '2026-08-01',
+      to: '2026-08-31',
+    });
+    expect(basPeriod({ from: '2026-08-01' }, '2026-09-30', quarter)).toEqual({
+      from: '2026-08-01',
+      to: '2026-08-31',
+    });
+  });
+
+  it('says which period was opened and by which day and time zone', () => {
+    expect(basDefaultNote(quarter)).toBe(
+      'Opened on the last full quarter for the BAS frequency in force, as at 1 Oct 2026 (Australia/Sydney).',
+    );
+    expect(basDefaultNote({ ...quarter, frequency: 'monthly' })).toContain('last full month');
+    expect(basDefaultNote({ ...quarter, frequency: 'annual' })).toContain(
+      'last full financial year',
+    );
+    expect(basDefaultNote({ ...quarter, frequency: null })).toBe(
+      'No BAS frequency is in force, so this opened on the last full month, as at 1 Oct 2026 (Australia/Sydney).',
+    );
   });
 });

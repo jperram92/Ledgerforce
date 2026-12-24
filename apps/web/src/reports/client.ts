@@ -169,6 +169,15 @@ export interface BasLodgementWarning extends DecreaseTotals {
   lodged_on: string | null;
 }
 
+/** GET /tax/bas/default-period (apps/api BasController, T-0481): the BAS screen's default period. */
+export interface BasDefaultPeriod {
+  from: string;
+  to: string;
+  frequency: 'monthly' | 'quarterly' | 'annual' | null;
+  today: string;
+  time_zone: string;
+}
+
 /** GET /tax/bas/single-supply (apps/api BasController, T-0420). */
 export interface BasPreparation {
   company_id: string;
@@ -297,6 +306,7 @@ export interface ReportsClient {
   glDetail(companyId: string, q: GlDetailQuery): Promise<GlDetail>;
   agedReceivables(companyId: string, asOf: string): Promise<Aged>;
   agedPayables(companyId: string, asOf: string): Promise<Aged>;
+  basDefaultPeriod(companyId: string): Promise<BasDefaultPeriod>;
   basPreparation(companyId: string, q: { from: string; to: string }): Promise<BasPreparation>;
   recordLodgement(body: RecordLodgement, idempotencyKey: string): Promise<BasLodgement>;
   confirmLodgement(
@@ -388,6 +398,7 @@ export function createReportsClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Rep
           ['as_of', asOf],
         ])}`,
       ),
+    basDefaultPeriod: (co) => get(`/tax/bas/default-period${query([['company_id', co]])}`),
     basPreparation: (co, q) =>
       get(
         `/tax/bas/single-supply${query([

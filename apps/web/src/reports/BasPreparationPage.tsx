@@ -32,7 +32,14 @@ import type {
   MissingAdjustmentNote,
 } from './client.ts';
 import { queryState, ReportFilters, ReportScope, useReportGate } from './common.tsx';
-import { basPeriod, dayWords, localToday, reportMessage, type RangeSearch } from './logic.ts';
+import {
+  basDefaultNote,
+  basPeriod,
+  dayWords,
+  localToday,
+  reportMessage,
+  type RangeSearch,
+} from './logic.ts';
 
 /** The ATO's names for the BAS labels, in form order. */
 const LABEL_NAMES: readonly (readonly [string, string])[] = [
@@ -469,14 +476,24 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
   const access = useAccess();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const period = basPeriod(search, localToday());
   const gate = useReportGate('tax.read', 'BAS preparation');
   const co = gate.company;
+  // T-0481 (DL-1744): with no from or to, open on the last full BAS period of the frequency in
+  // force, as the API works it out (today in the report time zone). If that cannot be read, the
+  // last calendar month by the browser's day, as before.
+  const wantsDefault = !search.from && !search.to;
+  const dq = useQuery({
+    queryKey: ['reports', 'bas-default-period', co?.id ?? ''],
+    queryFn: () => reports.basDefaultPeriod(co?.id ?? ''),
+    enabled: !!co && wantsDefault,
+  });
+  const dflt = wantsDefault ? dq.data : undefined;
+  const period = basPeriod(search, localToday(), dflt);
   const queryKey = ['reports', 'bas', co?.id ?? '', period.from, period.to];
   const q = useQuery({
     queryKey,
     queryFn: () => reports.basPreparation(co?.id ?? '', period),
-    enabled: !!co,
+    enabled: !!co && (!wantsDefault || dq.isSuccess || dq.isError),
   });
   const bas = q.data;
   const labelsId = useId();
@@ -509,6 +526,9 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   {co?.name}, {dayWords(bas.from)} to {dayWords(bas.to)}, {BASIS_WORDS[bas.basis]}.
                   Amounts in {co?.base_currency}.
                 </ReportScope>
+                {dflt && dflt.from === bas.from && dflt.to === bas.to ? (
+                  <p className="admin-note">{basDefaultNote(dflt)}</p>
+                ) : null}
                 <h2>Lodgement</h2>
                 <p className="admin-note">
                   LedgerForce knows only the lodgements recorded in it: a BAS lodged with the ATO

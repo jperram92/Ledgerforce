@@ -8407,3 +8407,27 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: (1) the scan reads the whole history, and history is never rewritten; the working tree passes since T-0494. (2) PostgreSQL 15 to 19 can crash with a segmentation fault when its statistics area must grow while `/dev/shm` is full (RQ-0259 on the T-0495 branch); the fixed minor is due 2027-02-11.
 - Alternatives: ignore the file or the rule (rejected: would hide a real key); pin an older minor (rejected: 17.11 and 16.15 crash the same way); `min_dynamic_shared_memory` (works, but a GitHub service container takes no server command).
 - ADR: none · Status: accepted
+
+### DL-1744 — T-0481: the BAS screen's default is the last full BAS period of the frequency in force, as at today in the report time zone
+- Date: 2026-12-24 · By: claude · Task: T-0481 · Category: accounting
+- Decision: With no from or to, the BAS screen opens on the last full BAS period. That is the first period ending before today, under the `tax_settings` row in force on its last day: a calendar month, a calendar quarter, or 1 July to 30 June. "Today" is the date in the tenant's report time zone (`app.sod_report_timezone()`, default Australia/Sydney), the same day rule as lodgement recording. It is never the browser's date or the server's UTC date. A setting change cuts a period at the change, giving a transitional period. Example: monthly to quarterly from 1 November gives October (monthly) until 31 December, then November to December (quarterly). From the first day of a new period, the period that just ended is the default. With no setting in force, the screen opens on the last calendar month, says that no BAS frequency is in force, and the preparation answers NO_TAX_SETTINGS as before. Explicit from/to always win. The screen states which period it opened on and as at which day and time zone.
+- Why: release condition T-0481 (DL-1676). A month default leads quarterly and annual companies to prepare and record a month. RQ-0261 sets out the reasoning. The ATO page and the legislation host could not be fetched in this session; the rule follows the stored settings and is only a default.
+- Alternatives:
+  - Browser date: rejected, because it depends on where the preparer sits.
+  - The frequency in force today for every period: rejected, because right after a change it would open on a period that has not ended or never existed under that frequency.
+  - Refusing a default when there are no settings: rejected, because the screen must still open.
+- ADR: none (within ADR-0071 and ADR-0140) · Status: accepted (gate 1 accounting, delegated, DL-0263)
+
+### DL-1745 — T-0481: `GET /tax/bas/default-period` (tax.read) gives the screen its default; the page falls back to last month if it fails
+- Date: 2026-12-24 · By: claude · Task: T-0481 · Category: technical
+- Decision: A read-only route, `GET /tax/bas/default-period?company_id`, returns `{from, to, frequency, today, time_zone}`.
+  - It needs `tax.read`, the same permission as the preparation, so a preparer without the tax-settings read permission still gets the default. Another tenant's company returns 404 (`companyOf`).
+  - The logic is in `packages/modules/tax/src/bas-default-period.ts`. `packages/modules/ar/src/single-supply-bas.ts` is not touched.
+  - The page asks the route only when the address has no from and no to, and prepares once it has answered. If the route fails, the page uses the browser's last calendar month, as before.
+  - No migration.
+- Why: the card says the default needs the API. A separate route keeps the preparation's contract (from and to required) unchanged.
+- Alternatives:
+  - Make from/to optional on `/tax/bas/single-supply`: rejected, because it changes a route another builder is changing (T-0488, T-0464).
+  - Read the tax settings in the page: rejected, because that needs another permission.
+- ADR: none (additive read route) · Status: accepted
+

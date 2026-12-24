@@ -1,0 +1,43 @@
+Mutation: today taken in UTC instead of app.sod_report_timezone() (bas-default-period.ts); expected RED.
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:43943
+ ❯ |db| packages/modules/tax/src/bas-default-period.db.test.ts (4 tests | 1 failed) 2723ms
+     × SS-PLAT-535 default Sydney: 15:00 UTC on 30 September is 1 October, so July to September 33ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/tax/src/bas-default-period.db.test.ts > SS-PLAT-535 the default BAS period uses today in the report time zone [T-0481] > SS-PLAT-535 default Sydney: 15:00 UTC on 30 September is 1 October, so July to September
+AssertionError: expected { from: '2026-04-01', …(4) } to deeply equal { from: '2026-07-01', …(4) }
+
+- Expected
++ Received
+
+  {
+    "frequency": "quarterly",
+-   "from": "2026-07-01",
++   "from": "2026-04-01",
+    "timeZone": "Australia/Sydney",
+-   "to": "2026-09-30",
+-   "today": "2026-10-01",
++   "to": "2026-06-30",
++   "today": "2026-09-30",
+  }
+
+ ❯ packages/modules/tax/src/bas-default-period.db.test.ts:50:66
+     48| describe('SS-PLAT-535 the default BAS period uses today in the report …
+     49|   it('SS-PLAT-535 default Sydney: 15:00 UTC on 30 September is 1 Octob…
+     50|     expect(await period(f, f.companyId, '2026-09-30T15:00:00Z')).toEqu…
+       |                                                                  ^
+     51|       from: '2026-07-01',
+     52|       to: '2026-09-30',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Start at  08:55:10
+   Duration  5.40s (transform 476ms, setup 0ms, import 864ms, tests 2.72s, environment 0ms)
+
