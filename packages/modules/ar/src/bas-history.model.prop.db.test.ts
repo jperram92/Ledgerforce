@@ -622,7 +622,46 @@ const catchUpHistory = fc
     return [ss, steps] as const;
   });
 
+/**
+ * Gap histories (accounting review 1 of T-0488, V4): shaped like U1 so the model reaches the BAS
+ * between a decrease's own period and a later BAS stored as claiming it often. A decrease without a
+ * note, its period lodged, the note, a later period lodged past one or two periods, a batch record,
+ * then the periods in between and after prepared (sometimes one of them lodged and recorded).
+ */
+const gapHistory = fc
+  .tuple(
+    fc.constantFrom<Settings>(
+      SETTINGS[0] ?? [['2026-07-01', 'monthly']],
+      SETTINGS[2] ?? [['2026-07-01', 'monthly']],
+    ),
+    fc.constantFrom<[number, number, number[]]>(
+      [0, 2, [1, 3]],
+      [0, 3, [1, 2, 4]],
+      [1, 3, [2, 4]],
+      [0, 2, [1]],
+      [1, 4, [2, 3]],
+    ),
+    fc.integer({ min: 1, max: 20 }),
+    fc.integer({ min: 1, max: 30 }),
+    fc.boolean(),
+    fc.boolean(),
+  )
+  .map(([ss, [own, later, prep], noteAfter, gap, recordOwn, lodgeAfter]) => {
+    const steps: Step[] = [
+      { k: 'decrease', m: own },
+      { k: 'lodge', p: own },
+    ];
+    if (recordOwn) steps.push({ k: 'record', p: own });
+    steps.push({ k: 'wait', days: noteAfter }, { k: 'note', i: 0 }, { k: 'lodge', p: later });
+    steps.push({ k: 'wait', days: gap }, { k: 'batch' });
+    for (const p of prep) steps.push({ k: 'prepare', p });
+    const next = prep[prep.length - 1] ?? later;
+    if (lodgeAfter && next > later) steps.push({ k: 'lodge', p: next }, { k: 'record', p: next });
+    return [ss, steps] as const;
+  });
+
 const history = fc.oneof(
+  { weight: 2, arbitrary: gapHistory },
   { weight: 3, arbitrary: catchUpHistory },
   { weight: 2, arbitrary: onTrueDays(carryHistory) },
   { weight: 3, arbitrary: onTrueDays(shapedHistory) },
@@ -803,6 +842,8 @@ describe('SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS l
       `SS-PLAT-482 (A)(B) seed ${String(SEED)} runs ${String(RUNS)} ${JSON.stringify(totals)}`,
     );
     expect(totals.checked).toBeGreaterThan(RUNS);
+    // Review V4: the in-between case is reached often enough that it cannot drop to zero unseen.
+    expect(totals.betweenClaims).toBeGreaterThanOrEqual(Math.max(1, Math.floor(RUNS / 20)));
   }, 3_600_000);
 
   it('(C): a history recorded on time and in order gives no lodged-BAS warning', async () => {
