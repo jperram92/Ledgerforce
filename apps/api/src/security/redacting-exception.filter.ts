@@ -27,6 +27,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { type AbstractHttpAdapter, BaseExceptionFilter } from '@nestjs/core';
+import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Request } from 'express';
 import { requestIdOf } from '../audit/request-id.ts';
@@ -49,29 +50,70 @@ const APP_FILE = /^(?:apps|packages)\/(?:[A-Za-z0-9_.-]+\/){1,12}[A-Za-z0-9_.-]+
 const OWN_SCHEMAS = new Set(['app', 'audit']);
 const CONSTRAINT = /^[a-z][a-z0-9_]{0,62}$/;
 
+/** Line counts of application files already read (only files that exist under a root). */
+const LINES = new Map<string, number>();
+const LINES_MAX = 5000;
+
+/** The file's line count when it is an existing regular file, else null; cached when found. */
+function lineCount(path: string): number | null {
+  const known = LINES.get(path);
+  if (known !== undefined) return known;
+  let n: number;
+  try {
+    if (!statSync(path).isFile()) return null;
+    n = readFileSync(path, 'utf8').split('\n').length;
+  } catch {
+    return null;
+  }
+  if (LINES.size < LINES_MAX) LINES.set(path, n);
+  return n;
+}
+
 /**
- * Where an error was raised (T-0478, DL-1723): up to two application stack frames as
- * `path:line`, relative to the install root. Frames are read only after the error's own header
- * (`<name>: <message>`, which may hold request text and forged frames); when the stack does not
- * start with that header, nothing is read. A frame counts only under the root, outside
- * node_modules, without `..`, and through the strict APP_FILE pattern, so a path holds source file
- * names only and a line only digits. In the built image the frames name `apps/api/dist/...js`, or
+ * Where an error was raised (T-0478, DL-1723; T-0486 review L1 and L2, DL-1731): up to two
+ * application stack frames as `path:line`, relative to the install root. Frames are read only
+ * after the error's own header (`<name>: <message>`, which may hold request text and forged
+ * frames); when the stack does not start with that header, nothing is read. A frame counts only
+ * under the root, outside node_modules, without `.` or `..` segments, through the strict APP_FILE
+ * pattern, and for a file that exists there with at least that many lines: a frame forged in a
+ * message that was cut back after the stack was built (V8 fixes the header at construction, so the
+ * cut message is a prefix of it and cannot be told apart by text) names nothing. A path holds
+ * source file names only and a line only digits. Never throws: any failure gives no location, so
+ * the redacted line is always logged. In the built image the frames name `apps/api/dist/...js`, or
  * the source file and line where Node maps them (`--enable-source-maps`, Dockerfile).
  */
 export function errorLocation(error: unknown, root: string = APP_ROOT): string[] {
-  if (!(error instanceof Error) || typeof error.stack !== 'string') return [];
+  try {
+    return locate(error, root);
+  } catch {
+    return [];
+  }
+}
+
+function locate(error: unknown, root: string): string[] {
+  if (!(error instanceof Error)) return [];
+  const stack: unknown = error.stack;
+  if (typeof stack !== 'string') return [];
   const header = Error.prototype.toString.call(error);
-  if (!error.stack.startsWith(`${header}\n`)) return [];
+  if (!stack.startsWith(`${header}\n`)) return [];
   const found: string[] = [];
-  for (const line of error.stack.slice(header.length + 1).split('\n')) {
+  for (const line of stack.slice(header.length + 1).split('\n')) {
     const m = FRAME.exec(line);
     if (!m?.[1] || !m[2]) continue;
     const file = m[1].startsWith('file://') ? decodeURIComponent(m[1].slice(7)) : m[1];
     if (!file.startsWith(`${root}/`)) continue;
     const rel = file.slice(root.length + 1);
-    if (rel.includes('node_modules/') || rel.split('/').includes('..') || !APP_FILE.test(rel)) {
+    const segments = rel.split('/');
+    if (
+      rel.includes('node_modules/') ||
+      segments.includes('..') ||
+      segments.includes('.') ||
+      !APP_FILE.test(rel)
+    ) {
       continue;
     }
+    const lines = lineCount(file);
+    if (lines === null || Number(m[2]) < 1 || Number(m[2]) > lines) continue;
     found.push(`${rel}:${m[2]}`);
     if (found.length === 2) break;
   }

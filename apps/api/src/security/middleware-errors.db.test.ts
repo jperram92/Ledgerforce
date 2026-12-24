@@ -9,8 +9,14 @@
  * parameter, a body over the 100 kB limit and an unsupported charset, each carrying a sentinel,
  * keep their status and body, and the captured stdout and stderr hold no sentinel and no stack.
  * Real PostgreSQL as lf_app.
+ *
+ * T-0486 security review L3 and I4 (DL-1731): malformed JSON whose parser message quotes a piece
+ * of the body (to the requester only), an undecodable parameter on a real route (400 from the
+ * router's decoding, not 404), a corrupt gzip body and an upload aborted mid-body: nothing raw is
+ * logged, at most the one redacted line.
  */
 import 'reflect-metadata';
+import { connect } from 'node:net';
 import { NO_OUTBOX } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -22,8 +28,8 @@ const SENTINEL = ['zz', 'raw', 't0472', '0190aaaa', 'beef', '123', '45'].join('_
 let f: LedgerFixture;
 let api: Api;
 
-/** One request with stdout and stderr captured until the answer is read and the server settled. */
-async function send(path: string, init: RequestInit) {
+/** Runs `act` with stdout and stderr captured; returns what was written. */
+async function capturing(act: (logged: string[]) => Promise<void>): Promise<string> {
   const logged: string[] = [];
   const out = process.stdout.write.bind(process.stdout);
   const err = process.stderr.write.bind(process.stderr);
@@ -35,15 +41,48 @@ async function send(path: string, init: RequestInit) {
     };
   process.stdout.write = capture(out) as typeof process.stdout.write;
   process.stderr.write = capture(err) as typeof process.stderr.write;
+  // Vitest intercepts console.* before the stream writes: capture those calls too.
+  const methods = ['log', 'info', 'warn', 'error', 'debug'] as const;
+  const saved = methods.map((m) => console[m]);
+  for (const m of methods) {
+    console[m] = (...args: unknown[]) => {
+      logged.push(`${args.map(String).join(' ')}\n`);
+    };
+  }
   try {
-    const res = await fetch(`${api.url}${path}`, init);
-    const text = await res.text();
+    await act(logged);
     await new Promise<void>((r) => setImmediate(r));
-    return { status: res.status, body: text, log: logged.join('') };
+    return logged.join('');
   } finally {
     process.stdout.write = out;
     process.stderr.write = err;
+    methods.forEach((m, i) => (console[m] = saved[i] ?? console[m]));
   }
+}
+
+/** One request with stdout and stderr captured until the answer is read and the server settled. */
+async function send(path: string, init: RequestInit) {
+  let status = 0;
+  let body = '';
+  const log = await capturing(async () => {
+    const res = await fetch(`${api.url}${path}`, init);
+    status = res.status;
+    body = await res.text();
+  });
+  return { status, body, log };
+}
+
+/** Waits until a full line was captured (the server logs after the client is gone), at most 5 s. */
+function lineLogged(logged: string[]): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const check = () => {
+      if (logged.join('').includes('\n')) resolve();
+      else if (Date.now() - started > 5000) reject(new Error('no line logged within 5 s'));
+      else setImmediate(check);
+    };
+    check();
+  });
 }
 
 function expectNoLeak(log: string): void {
@@ -140,5 +179,78 @@ describe('SS-PLAT-460 errors raised before routing are logged without raw text o
     );
     expectNoLeak(r.log);
     expect(r.log.toUpperCase()).not.toContain(SENTINEL.toUpperCase());
+  });
+
+  it('SS-PLAT-460 T-0486 review L3: malformed JSON whose parser message quotes the body: the piece goes to the requester only, nothing logged', async () => {
+    const r = await send('/webhooks/stripe', {
+      method: 'POST',
+      headers: json,
+      body: `${SENTINEL}{`,
+    });
+    expect({ status: r.status, body: JSON.parse(r.body) as unknown }).toEqual({
+      status: 400,
+      body: {
+        // V8 quotes the first ten characters of the body: a piece of request text, sent back to
+        // the requester only (RQ-0255 addendum 3 corrects addendum 2's "a position, not the text").
+        message: `Unexpected token 'z', "${SENTINEL.slice(0, 10)}"... is not valid JSON`,
+        error: 'Bad Request',
+        statusCode: 400,
+      },
+    });
+    expect(r.log).toBe('');
+  });
+
+  it('SS-PLAT-460 T-0486 review L3: an undecodable parameter on a real route: 400 from the router, nothing logged', async () => {
+    const raw = `%E0%A4%A${SENTINEL}`;
+    const r = await send(`/users/${raw}`, { headers: json });
+    expect({ status: r.status, body: JSON.parse(r.body) as unknown }).toEqual({
+      status: 400,
+      body: { message: `Failed to decode param '${raw}'`, error: 'Bad Request', statusCode: 400 },
+    });
+    expect(r.log).toBe('');
+  });
+
+  it('SS-PLAT-460 T-0486 review I4: a corrupt gzip body carrying a sentinel: 400, one redacted line', async () => {
+    const r = await send('/webhooks/stripe', {
+      method: 'POST',
+      headers: { ...json, 'content-encoding': 'gzip' },
+      body: `{"id":"${SENTINEL}"}`,
+    });
+    expect({ status: r.status, body: JSON.parse(r.body) as unknown }).toEqual({
+      status: 400,
+      body: { statusCode: 400, message: 'incorrect header check' },
+    });
+    expect(plain(r.log)).toMatch(
+      /\[ExceptionsHandler\] unexpected error (?:Error|BadRequestError) Z_DATA_ERROR on POST - \(request req-t0472\)(?: at (?:apps|packages)\/[A-Za-z0-9_./-]+\.(?:ts|js):\d+(?:, (?:apps|packages)\/[A-Za-z0-9_./-]+\.(?:ts|js):\d+)?)?\n$/,
+    );
+    expect(plain(r.log).split('\n').filter(Boolean)).toHaveLength(1);
+    expectNoLeak(r.log);
+  });
+
+  it('SS-PLAT-460 T-0486 review I4: an upload aborted mid-body carrying a sentinel: one redacted line', async () => {
+    const { port } = new URL(api.url);
+    const log = await capturing(async (logged) => {
+      const socket = connect(Number(port), '127.0.0.1');
+      await new Promise<void>((r) => socket.once('connect', () => r()));
+      socket.write(
+        [
+          'POST /webhooks/stripe HTTP/1.1',
+          'Host: 127.0.0.1',
+          'Content-Type: application/json',
+          'X-Request-Id: req-t0472',
+          'Content-Length: 5000',
+          '',
+          `{"id":"${SENTINEL}",`,
+        ].join('\r\n'),
+      );
+      await new Promise<void>((r) => socket.end(() => r()));
+      socket.destroy();
+      await lineLogged(logged);
+    });
+    expect(plain(log)).toMatch(
+      /\[ExceptionsHandler\] unexpected error BadRequestError ECONNABORTED on POST - \(request req-t0472\)(?: at (?:apps|packages)\/[A-Za-z0-9_./-]+\.(?:ts|js):\d+(?:, (?:apps|packages)\/[A-Za-z0-9_./-]+\.(?:ts|js):\d+)?)?\n$/,
+    );
+    expect(plain(log).split('\n').filter(Boolean)).toHaveLength(1);
+    expectNoLeak(log);
   });
 });

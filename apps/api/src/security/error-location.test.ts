@@ -5,17 +5,51 @@
  * only after the error's own header (`<name>: <message>`, which may hold request text and fake
  * frames), only under the application root, and only through a strict path pattern.
  *
- * SS-PLAT-460 (extended by T-0478, unit part).
+ * T-0486 security review L1 and L2 (DL-1731): `errorLocation` never throws (a malformed `%` in a
+ * `file://` frame, a throwing `stack` getter), and a frame counts only for a file that exists under
+ * the root with at least that many lines, without `.` or `..` segments, so a frame forged in a
+ * message that was cut back after the stack was built names nothing.
+ *
+ * SS-PLAT-460 (extended by T-0478 and T-0486 review, unit part). The application root is a
+ * temporary folder holding the files the frames name; it is removed afterwards.
  */
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { errorConstraint, errorLocation } from './redacting-exception.filter.ts';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  errorConstraint,
+  errorLocation,
+  unexpectedErrorLine,
+} from './redacting-exception.filter.ts';
 
-const ROOT = '/app';
+let ROOT = '/app';
+/** Files the frames name, with their line counts. */
+const FILES: Record<string, number> = {
+  'packages/modules/ar/src/invoices.ts': 200,
+  'apps/api/src/ar/invoices.controller.ts': 60,
+  'apps/api/src/app.ts': 20,
+  'apps/api/dist/ar/invoices.controller.js': 40,
+  'apps/api/src/x.ts': 5,
+  'apps/secret/x.ts': 5,
+  'scripts/k.ts': 10,
+};
+beforeAll(() => {
+  ROOT = mkdtempSync(join(tmpdir(), 'lf-t0486-root-'));
+  for (const [rel, n] of Object.entries(FILES)) {
+    mkdirSync(dirname(join(ROOT, rel)), { recursive: true });
+    writeFileSync(join(ROOT, rel), 'x\n'.repeat(n - 1) + 'x');
+  }
+});
+afterAll(() => {
+  rmSync(ROOT, { recursive: true, force: true });
+});
 const RAW = ['company', '0190aaaa', 'beef', 'amount', '123.45'].join(' ');
 
 const withStack = (e: Error, frames: string[]) => {
-  e.stack = [String(e), ...frames.map((f) => `    at ${f}`)].join('\n');
+  e.stack = [String(e), ...frames.map((f) => `    at ${f.replaceAll('/app/', `${ROOT}/`)}`)].join(
+    '\n',
+  );
   return e;
 };
 
@@ -40,7 +74,7 @@ describe('SS-PLAT-460 T-0478 errorLocation', () => {
   });
 
   it('never reads frames out of the message, and drops frames outside the root or off-pattern', () => {
-    const forged = new Error(`${RAW}\n    at /app/apps/api/src/${RAW.replace(/ /g, '_')}.ts:1:1`);
+    const forged = new Error(`${RAW}\n    at ${ROOT}/apps/api/src/x.ts:1:1`);
     // Its real frames are outside /app; the forged one sits in the message and is never read.
     expect(errorLocation(forged, ROOT)).toEqual([]);
     const e = withStack(new Error(RAW), [
@@ -57,6 +91,46 @@ describe('SS-PLAT-460 T-0478 errorLocation', () => {
     expect(errorLocation(changed, ROOT)).toEqual([]);
     expect(errorLocation(RAW, ROOT)).toEqual([]);
     expect(errorLocation({ stack: RAW }, ROOT)).toEqual([]);
+  });
+
+  it('T-0486 review L1: never throws — a malformed % in a file:// frame or a throwing stack getter gives no location', () => {
+    const e = withStack(new Error('x'), [
+      `f (file://${'/app/'}apps/api/src/a%E0%A4%A.ts:1:1)`,
+      'g (/app/apps/api/src/x.ts:2:1)',
+    ]);
+    expect(() => errorLocation(e, ROOT)).not.toThrow();
+    expect(errorLocation(e, ROOT)).toEqual([]);
+    const getter = new Error('x');
+    Object.defineProperty(getter, 'stack', {
+      get() {
+        throw new Error(RAW);
+      },
+    });
+    expect(errorLocation(getter, ROOT)).toEqual([]);
+    // The redacted line is still logged, with no location.
+    expect(unexpectedErrorLine(e, undefined)).toBe('unexpected error Error on - - (request -)');
+    expect(unexpectedErrorLine(getter, undefined)).toBe(
+      'unexpected error Error on - - (request -)',
+    );
+  });
+
+  it('T-0486 review L2: a frame forged in a message that was cut back after the stack was built names nothing', () => {
+    const secret = `apps/api/src/SECRET_${RAW.replace(/[ .]/g, '_')}.ts`;
+    const e = new Error(`x\n    at f (${ROOT}/${secret}:1:1)`);
+    void e.stack;
+    e.message = 'x';
+    expect(errorLocation(e, ROOT)).toEqual([]);
+    // A forged frame naming a real file but a line past its end, and `.` segments, count neither.
+    const past = withStack(new Error('x'), [
+      'f (/app/apps/api/src/x.ts:1234567:1)',
+      'g (/app/apps/./secret/x.ts:1:1)',
+      'h (/app/apps/secret/./x.ts:1:1)',
+    ]);
+    expect(errorLocation(past, ROOT)).toEqual([]);
+    // The same file within its length still counts.
+    expect(
+      errorLocation(withStack(new Error('x'), ['f (/app/apps/api/src/x.ts:5:1)']), ROOT),
+    ).toEqual(['apps/api/src/x.ts:5']);
   });
 
   it('a real error raised here is located in this file', () => {
