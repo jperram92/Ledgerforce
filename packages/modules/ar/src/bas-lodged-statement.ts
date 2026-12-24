@@ -71,6 +71,8 @@ interface Candidate {
   entry_date: string;
   net: string;
   tax: string;
+  note_no: string | null;
+  twins: string;
 }
 
 /** The decreases with GST over $75 a BAS ending on `periodTo` can deal with: posted, dated up to then. */
@@ -94,16 +96,26 @@ async function candidatesOf(trx: Trx, companyId: string, periodTo: string): Prom
         SELECT 'single_supply_variation', w.id, w.contract_id, w.entry_id, -w.change_net,
                -w.change_tax
           FROM app.single_supply_variation w
-         WHERE w.company_id = ${companyId}::uuid AND w.entry_id IS NOT NULL AND w.change_net < 0)
+         WHERE w.company_id = ${companyId}::uuid AND w.entry_id IS NOT NULL AND w.change_net < 0),
+      -- T-0488 DL-1755: decreases per contract reference and entry date across the company (a
+      -- reference is not unique); more than one means each is named by its adjustment note.
+      dated AS (
+        SELECT d.*, e.entry_date, c.reference,
+               count(*) OVER (PARTITION BY c.reference, e.entry_date) AS twins
+          FROM decreases d
+          JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
+          JOIN app.single_supply_contract c ON c.company_id = ${companyId}::uuid AND c.id = d.contract_id)
       SELECT d.source_type, d.source_id::text AS source_id, d.contract_id::text AS contract_id,
-             c.reference, d.entry_id::text AS entry_id,
-             to_char(e.entry_date, 'YYYY-MM-DD') AS entry_date, d.net::text AS net, d.tax::text AS tax
-        FROM decreases d
-        JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
-        JOIN app.single_supply_contract c ON c.company_id = ${companyId}::uuid AND c.id = d.contract_id
-       WHERE e.entry_date <= ${periodTo}::date
+             d.reference, d.entry_id::text AS entry_id,
+             to_char(d.entry_date, 'YYYY-MM-DD') AS entry_date, d.net::text AS net, d.tax::text AS tax,
+             n.adjustment_note_no AS note_no, d.twins::text AS twins
+        FROM dated d
+        LEFT JOIN app.adjustment_note n
+          ON n.company_id = ${companyId}::uuid AND n.source_type = d.source_type
+         AND n.source_id = d.source_id
+       WHERE d.entry_date <= ${periodTo}::date
          AND d.tax > ${ADJUSTMENT_NOTE_REQUIRED_OVER}::numeric
-       ORDER BY e.entry_date, c.reference, d.source_type, d.source_id`.execute(trx)
+       ORDER BY d.entry_date, d.reference, d.source_type, d.source_id`.execute(trx)
   ).rows;
 }
 
@@ -118,6 +130,10 @@ export interface StatementCandidate {
   readonly decreaseTax: string;
   /** Dated in the BAS's own period (claimed there or left out) or earlier (carried in). */
   readonly ownPeriod: boolean;
+  /** The number of its adjustment note, if one is issued. */
+  readonly adjustmentNoteNo: string | null;
+  /** Another decrease of the company has the same reference and date: name it by its note. */
+  readonly sharesReferenceAndDate: boolean;
 }
 
 /** What a statement for this lodgement can list (T-0464): for the statement form. */
@@ -147,6 +163,8 @@ export async function lodgedBasStatementCandidates(
     decreaseNet: Money.of(m.net, 'AUD').toNumericString(),
     decreaseTax: Money.of(m.tax, 'AUD').toNumericString(),
     ownPeriod: m.entry_date >= l.period_from,
+    adjustmentNoteNo: m.note_no,
+    sharesReferenceAndDate: Number.parseInt(m.twins, 10) > 1,
   }));
 }
 

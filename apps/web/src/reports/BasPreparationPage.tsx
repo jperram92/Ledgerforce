@@ -489,6 +489,11 @@ function StatementForm({
                 />{' '}
                 <label htmlFor={`${base}-dec-${String(i)}`}>
                   The {c.reference} decrease of {dayWords(c.entry_date)}
+                  {c.shares_reference_and_date
+                    ? c.adjustment_note_no
+                      ? ` (adjustment note ${c.adjustment_note_no})`
+                      : ''
+                    : ''}
                   {c.own_period ? '' : ' (from an earlier period)'}, GST of{' '}
                   <Money value={c.decrease_tax} />: claimed in this BAS
                 </label>

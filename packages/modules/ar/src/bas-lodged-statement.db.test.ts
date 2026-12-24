@@ -21,10 +21,12 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LodgedBasError } from './bas-lodged-snapshot.ts';
+import { lodgedBasStatementCandidates } from './bas-lodged-statement.ts';
 import {
   at,
   closeHistories,
   confirm,
+  contractDecreasesAt,
   decreaseAt,
   find,
   ids,
@@ -33,6 +35,7 @@ import {
   lodgeAt,
   lodgeWithoutSnapshot,
   newHistoryBase,
+  noteNumber,
   prepare,
   restate,
   startHistory,
@@ -347,5 +350,42 @@ describe('SS-PLAT-533: statement refusals, replay and immutability [T-0464]', ()
         ]),
       ).rejects.toThrow();
     }
+  });
+});
+
+describe('SS-PLAT-534: the statement form names a decrease the way the warnings do (T-0488 DL-1755) [T-0464]', () => {
+  it('two decreases with one reference on one day carry their adjustment note numbers; a lone decrease is named by reference and date', async () => {
+    const x = await fresh();
+    const {
+      reference,
+      ids: [first = '', second = ''],
+    } = await contractDecreasesAt(x, [
+      ['2026-07-20', '9249.90', at('2026-07-20')],
+      ['2026-07-20', '8499.80', at('2026-07-20', 1)],
+    ]);
+    const lone = await decreaseAt(x, '2026-07-22', at('2026-07-22'));
+    for (const d of [first, second, lone]) await issueAt(x, d, '2026-07-25', at('2026-07-25'));
+    const jul = await lodgeAt(x, JUL, '2026-08-21', at('2026-08-21'));
+    const c = await x.f.inTenant((trx) =>
+      lodgedBasStatementCandidates(trx, {
+        companyId: x.f.companyId,
+        lodgementId: jul.lodgement.lodgementId,
+      }),
+    );
+    const of = (id: string) => c.find((m) => m.sourceId === id);
+    expect(of(first)).toMatchObject({
+      reference,
+      adjustmentNoteNo: await noteNumber(x, first),
+      sharesReferenceAndDate: true,
+    });
+    expect(of(second)).toMatchObject({
+      reference,
+      adjustmentNoteNo: await noteNumber(x, second),
+      sharesReferenceAndDate: true,
+    });
+    expect(of(lone)).toMatchObject({
+      adjustmentNoteNo: await noteNumber(x, lone),
+      sharesReferenceAndDate: false,
+    });
   });
 });

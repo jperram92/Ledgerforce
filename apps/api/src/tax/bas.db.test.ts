@@ -557,6 +557,8 @@ describe('SS-PLAT-534: a lodgement statement is recorded over HTTP [T-0464]', ()
         source_id: variation,
         reference: 'BAS-1',
         decrease_tax: '100.0000',
+        // T-0488 DL-1755: named by note only when another decrease shares reference and date.
+        shares_reference_and_date: false,
       }),
     ]);
     const path = `/tax/bas/lodgements/${lodgementId}/statements`;

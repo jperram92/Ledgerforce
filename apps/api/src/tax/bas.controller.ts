@@ -279,6 +279,8 @@ export class BasController {
         decrease_net: m.decreaseNet,
         decrease_tax: m.decreaseTax,
         own_period: m.ownPeriod,
+        adjustment_note_no: m.adjustmentNoteNo,
+        shares_reference_and_date: m.sharesReferenceAndDate,
       })),
     };
   }

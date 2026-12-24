@@ -253,6 +253,9 @@ export interface StatementCandidate {
   decrease_tax: string;
   /** Dated in the BAS's own period, or earlier (carried in). */
   own_period: boolean;
+  /** T-0488 DL-1755: its adjustment note number, and whether another decrease shares reference and date. */
+  adjustment_note_no?: string | null;
+  shares_reference_and_date?: boolean;
 }
 
 /** T-0464: `POST /tax/bas/lodgements/:id/statements`. */
