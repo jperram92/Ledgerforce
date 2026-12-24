@@ -1,0 +1,117 @@
+
+Running 3 tests using 2 workers
+
+  ✘  1 [chromium] › tests/e2e/web/bas-lodged-statement.spec.ts:266:3 › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464] (7.6s)
+  ✘  2 [chromium] › tests/e2e/web/bas-lodged-statement.spec.ts:312:1 › SS-PLAT-534 a reader without tax.bas.prepare sees the versions but no form [T-0464] (7.6s)
+  ✘  3 [chromium] › tests/e2e/web/bas-lodged-statement.spec.ts:266:3 › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464] (6.9s)
+
+
+  1) [chromium] › tests/e2e/web/bas-lodged-statement.spec.ts:266:3 › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('form', { name: 'Record what was lodged' })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('form', { name: 'Record what was lodged' }) with timeout 5000ms
+      - waiting for getByRole('form', { name: 'Record what was lodged' })
+
+
+      271 |     await open(page, width);
+      272 |     const form = page.getByRole('form', { name: 'Record what was lodged' });
+    > 273 |     await expect(form).toBeVisible();
+          |                        ^
+      274 |     await expect(form).toContainText('Records are never changed');
+      275 |     await expect(form.getByRole('radio', { name: /Entered/ })).toBeChecked();
+      276 |     // A revision needs its day; the refusal is shown.
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-lodged-statement.spec.ts:273:24
+
+    Error Context: test-results/web-bas-lodged-statement-S-cb11a--every-version-1440-T-0464--chromium/error-context.md
+
+    Error Context: test-results/web-bas-lodged-statement-S-cb11a--every-version-1440-T-0464--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-lodged-statement-S-cb11a--every-version-1440-T-0464--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-lodged-statement-S-cb11a--every-version-1440-T-0464--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/web/bas-lodged-statement.spec.ts:266:3 › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('form', { name: 'Record what was lodged' })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('form', { name: 'Record what was lodged' }) with timeout 5000ms
+      - waiting for getByRole('form', { name: 'Record what was lodged' })
+
+
+      271 |     await open(page, width);
+      272 |     const form = page.getByRole('form', { name: 'Record what was lodged' });
+    > 273 |     await expect(form).toBeVisible();
+          |                        ^
+      274 |     await expect(form).toContainText('Records are never changed');
+      275 |     await expect(form.getByRole('radio', { name: /Entered/ })).toBeChecked();
+      276 |     // A revision needs its day; the refusal is shown.
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-lodged-statement.spec.ts:273:24
+
+    Error Context: test-results/web-bas-lodged-statement-S-6164a-d-every-version-390-T-0464--chromium/error-context.md
+
+    Error Context: test-results/web-bas-lodged-statement-S-6164a-d-every-version-390-T-0464--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-lodged-statement-S-6164a-d-every-version-390-T-0464--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-lodged-statement-S-6164a-d-every-version-390-T-0464--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › tests/e2e/web/bas-lodged-statement.spec.ts:312:1 › SS-PLAT-534 a reader without tax.bas.prepare sees the versions but no form [T-0464] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('table', { name: 'Versions of the lodgement record' })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('table', { name: 'Versions of the lodgement record' }) with timeout 5000ms
+      - waiting for getByRole('table', { name: 'Versions of the lodgement record' })
+
+
+      316 |   f.state = entered;
+      317 |   await open(page, 1440);
+    > 318 |   await expect(page.getByRole('table', { name: 'Versions of the lodgement record' })).toBeVisible();
+          |                                                                                       ^
+      319 |   await expect(page.getByRole('form', { name: 'Record what was lodged' })).toHaveCount(0);
+      320 |   expect(f.errors).toEqual([]);
+      321 | });
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-lodged-statement.spec.ts:318:87
+
+    Error Context: test-results/web-bas-lodged-statement-S-56778-ersions-but-no-form-T-0464--chromium/error-context.md
+
+    Error Context: test-results/web-bas-lodged-statement-S-56778-ersions-but-no-form-T-0464--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-lodged-statement-S-56778-ersions-but-no-form-T-0464--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-lodged-statement-S-56778-ersions-but-no-form-T-0464--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3 failed
+    [chromium] › tests/e2e/web/bas-lodged-statement.spec.ts:266:3 › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464] 
+    [chromium] › tests/e2e/web/bas-lodged-statement.spec.ts:266:3 › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464] 
+    [chromium] › tests/e2e/web/bas-lodged-statement.spec.ts:312:1 › SS-PLAT-534 a reader without tax.bas.prepare sees the versions but no form [T-0464] 
