@@ -487,5 +487,6 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0505](T-0505.md) | R6 on the cash basis by settled share, for the day a split settlement can be recorded | MVP | todo | T-0456 | UC-04, UC-11 | 0 |
 | [T-0503](T-0503.md) | BAS screen: a link to the oldest period not recorded as lodged | MVP | todo | T-0481 | UC-04, UC-11 | 0 |
 | [T-0506](T-0506.md) | BAS coverage warnings: name the periods with the same rule as the default period after a settings change | MVP | todo | T-0481, T-0464 | UC-04, UC-11 | 0 |
+| [T-0508](T-0508.md) | Invoice PDF review: an ignored PDF issue must not leave the review stuck; bind the decision to the recipient shown | MVP | todo | T-0487 | UC-03, UC-11 | 0 |
 | [T-0502](T-0502.md) | Worker clock tests: pass 20 to 44 h without ticking a polling worker; a timed-out test cannot break the next | MVP | verifying | T-0486 | UC-03, UC-08 | 0 |
 | [T-0491](T-0491.md) | Earlier invoice PDF versions: a visible 'replaced' stamp inside the file, and a guided credit-and-reissue after a review finds a mismatch (T-0487 follow-up) | MVP | todo | T-0487 | UC-01, UC-02 | 0 |

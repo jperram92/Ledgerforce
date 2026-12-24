@@ -22,7 +22,7 @@ keep the row and add the date and commit to its Source column.
 | [T-0474](../../.agent/backlog/T-0474.md) | Reconciliation report reads balance, lines and items from one snapshot | DL-1662; built and reviewed, merged to the working branch 2026-12-23 (4af1b73a); full verify passed 2026-12-23 (40231ebe), on `main` since PR 17 |
 | [T-0495](../../.agent/backlog/T-0495.md) | PostgreSQL 17.12 crashes with a segmentation fault in every GitHub coverage run | DL-1725; cause found (RQ-0259), CI and compose fixed (dbf56a3d), tests drop their databases; GitHub full verify passed 2026-12-24. Still open: move to the fixed PostgreSQL minor due 2027-02-11 |
 | [T-0488](../../.agent/backlog/T-0488.md) | BAS warnings: an earlier BAS prepared late gives no warning (U1); clearer warning and recording-form text (U2 to U4); claim instructions say once only (review 1 V1, V2, DL-1709) | T-0457 accounting review 5, DL-1699; T-0488 accounting review 1; built and reviewed (four rounds), merged to the working branch 2026-12-24; full verify pending |
-| [T-0487](../../.agent/backlog/T-0487.md) | Invoice PDFs stored before migration 0118 that need review: an audited way to issue them again and send the held invoice email; earlier versions listed | T-0470 security re-review 2, DL-1702 |
+| [T-0487](../../.agent/backlog/T-0487.md) | Invoice PDFs stored before migration 0118 that need review: an audited way to issue them again and send the held invoice email; earlier versions listed | T-0470 security re-review 2, DL-1702; built and reviewed (re-review 2 PASS), merged to the working branch 2026-12-24; full verify pending |
 
 ## Checks and actions that are not cards
 

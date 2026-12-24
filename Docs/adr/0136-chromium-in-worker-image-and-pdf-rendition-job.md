@@ -479,8 +479,8 @@ had a remittance account are not handed out until a person handles them (item 7,
 
 ## Amendment 7 — 2026-12-23: a legacy PDF that needs review is issued again only after a person's review (T-0487, RQ-0258, DL-1712..DL-1714)
 
-**Status of this amendment: Proposed** (security; accepted under the DL-0691 delegation only after
-an independent security review of T-0487).
+**Status of this amendment: Accepted 2026-12-24** (security; under the DL-0691 delegation, after three
+independent security reviews of T-0487, the last a PASS; DL-1776).
 
 1. **Review record.** Migration 0119 (the round reserved 0120; corrected by DL-1738; renumbered at merge) adds `app.document_rendition_review` (tenant-owned, RLS ENABLE
    + FORCE, SELECT/INSERT only, immutable): the version reviewed, outcome `reissue` or `mismatch`,
@@ -501,8 +501,8 @@ an independent security review of T-0487).
 5. **Mismatch.** Nothing is rendered or sent; the legacy PDF stays blocked; the safe way forward is
    a credit note and a new invoice (RQ-0258 F4).
 6. **Reminders** (DL-1715): `runOverdueReminders` skips an invoice whose invoice email is held.
-7. **After security review 1** (2026-12-24, DL-1736..DL-1738; still Proposed, needs a second
-   independent security review):
+7. **After security review 1** (2026-12-24, DL-1736..DL-1738; Proposed then, accepted
+   by DL-1776):
    - *Mismatch rule.* A person who recorded `mismatch` for a version can never record `reissue` for
      that version; another person with `ar.invoice.pdf_review` can. "Same details" is the stored
      version (the old PDF never changes), so a change and change back of today's details cannot
@@ -538,7 +538,7 @@ an independent security review of T-0487).
 | Invoice page: versions and review at 1440 and 390 with axe (SS-PLAT-509, SS-PLAT-511) | `tests/e2e/web/invoice-pdf-versions.spec.ts` | Playwright |
 | Email preview, nothing owed, owed at send time, part paid (SS-PLAT-526); mismatch needs another person (SS-PLAT-527); pending, parallel reviews, parallel deliveries (SS-PLAT-528); Sync-issue scope, legacy failures, mismatch keeps issues open (SS-PLAT-529) | `apps/worker/src/invoice-pdf-review.db.test.ts`, `packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts`, `apps/api/src/ar/invoice-pdf-versions.db.test.ts`, `tests/e2e/web/invoice-pdf-versions.spec.ts` | db, api-db, Playwright |
 
-### Amendment 7, re-review 1 additions — 2026-12-24 (T-0487 re-review 1, DL-1760, DL-1761; still Proposed)
+### Amendment 7, re-review 1 additions — 2026-12-24 (T-0487 re-review 1, DL-1760, DL-1761; accepted, DL-1776)
 
 - A held invoice email is sent once after a `reissue` decision whatever is owed. When nothing is
   owed at send time, the email says so and has no payment section, bank details or link (DL-1756).

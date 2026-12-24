@@ -8773,3 +8773,11 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: re-review 1 L-6, L-8, L-9 and L-10. None of them needed a separate card.
 - Evidence: worker db tests (SS-PLAT-526, 527, 528), API db test (400 without `email_sends`, 409 `review_email_changed`, `reviews`), Playwright `invoice-pdf-versions.spec.ts` at 1440 and 390 with axe. Two mutations, each caught by 1 test: no promise check, and an outdated request still counted as pending.
 - ADR: ADR-0143 amendment 4 (re-review 1 additions; Proposed) · Status: accepted
+
+### DL-1776 — ADR-0143 amendment 4 and ADR-0136 amendment 7 accepted; what T-0487 leaves is card T-0508
+- Date: 2026-12-24 · By: claude (coordinator) · Task: T-0487 · Category: security
+- Decision: both amendments, with their re-review 1 additions, are Accepted under the DL-0691 delegation. The three Lows of re-review 2 do not block the merge and become T-0508: an ignored PDF issue that leaves a review pending with no way out on the page (R-1), two rules without a test (R-2), and the decision not being bound to the recipient shown (R-3).
+- Why: the independent security review passed at 32b629c6 with no objection to either amendment. It found no path that sends a replaced account, a changed tax invoice or a second email.
+- Alternatives: fix the Lows first (rejected: T-0489 and two other branches wait for migration 0119, and R-1 has a way out by retrying the issue).
+- Evidence: `.agent/evidence/T-0487/security-review-3.md`.
+- ADR: ADR-0143 amendment 4, ADR-0136 amendment 7 (Accepted) · Status: accepted

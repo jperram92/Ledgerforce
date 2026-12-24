@@ -263,8 +263,8 @@ after security review 1 (M-2, L-1, L-4; DL-1695, DL-1696); items 5–6 are added
 
 ## Amendment 4 — 2026-12-23: earlier PDF versions and the review of a legacy PDF (T-0487, RQ-0258, DL-1711..DL-1715)
 
-**Status of this amendment: Proposed** (security; accepted under the DL-0691 delegation only after
-an independent security review of T-0487).
+**Status of this amendment: Accepted 2026-12-24** (security; under the DL-0691 delegation, after three
+independent security reviews of T-0487, the last a PASS; DL-1776).
 
 1. **Two new permissions** (ADR-0023 catalogue, mirrored by `app.permission_known` in migration
    0119; the round reserved 0120, corrected by DL-1738): `ar.invoice.pdf_history.read` (read: Owner, Finance Admin, Approver, Auditor) and
@@ -298,8 +298,7 @@ an independent security review of T-0487).
    email is held, else `reissue_only`). The same Idempotency-Key replays the stored review.
 6. **The download of the current version** keeps answering 409 `pdf_needs_review` until the reissue
    is stored; the message points to the review on the invoice page.
-7. **Corrections and additions after security review 1** (2026-12-24, DL-1736..DL-1738; still
-   Proposed, needs a second independent security review):
+7. **Corrections and additions after security review 1** (2026-12-24, DL-1736..DL-1738; Proposed then, accepted by DL-1776):
    - *Item 4 corrected.* The view shows the seller's name and ABN only. "address" was wrong: no
      LedgerForce invoice PDF has ever printed a seller address and `app.company` has no address
      column, so there is no address to show or compare. (The coordinator preferred showing the
@@ -317,7 +316,7 @@ an independent security review of T-0487).
      person recorded a mismatch for this version) and 409 `review_pending` (a reissue is being
      carried out).
 
-### Amendment 4, re-review 1 additions — 2026-12-24 (T-0487 re-review 1, DL-1760, DL-1761; still Proposed)
+### Amendment 4, re-review 1 additions — 2026-12-24 (T-0487 re-review 1, DL-1760, DL-1761; accepted, DL-1776)
 
 - `GET .../pdf/review`: `email.reason` is `held`, `no_recipient` (no Billing To contact; `sends:
   false`) or `not_held`; `nothing_owed` is removed, because a held email now goes out whatever is
