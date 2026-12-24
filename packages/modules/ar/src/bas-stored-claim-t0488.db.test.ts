@@ -85,20 +85,18 @@ describe('SS-PLAT-503: a BAS between the decrease and the BAS stored as claiming
     expect(w[0]?.message).toMatch(
       /^GST of \$75\.01 may never have been claimed \(GST overpaid, a credit error\)\. /,
     );
+    expect(w[0]?.message).toContain('Check the BAS for September 2026 as lodged.');
     expect(w[0]?.message).toContain(
-      'The BAS for 1 Sep 2026 to 30 Sep 2026 (lodged 21 Oct 2026, recorded ' +
-        `${written(today)}) is stored as claiming`,
+      `Why: that BAS (lodged 21 Oct 2026, recorded ${written(today)}) is stored as claiming`,
     );
-    expect(w[0]?.message).toContain(
-      `the BAS for 1 Jul 2026 to 31 Jul 2026 was recorded only on ${written(today)}`,
-    );
+    expect(w[0]?.message).toContain(`the BAS for July 2026 was recorded only on ${written(today)}`);
     expect(w[0]?.message).toMatch(/not claimed in this BAS either way/);
     expect(w[0]?.message).not.toMatch(/to 1B on this BAS/);
     // October, the next BAS after September, says what to do.
     const oct = find((await prepare(x, OCT)).lodgedBasWarnings, STALE);
     expect(oct[0]).toMatchObject(p(SEP));
     expect(oct[0]?.message).toMatch(
-      /If it did not claim RH-1, and no BAS lodged since has claimed RH-1, add RH-1 to 1B on this BAS and keep a note\. Claim RH-1 once only\./,
+      /If neither it nor any other BAS has claimed RH-1, add RH-1 to 1B on this BAS and keep a note\. Claim RH-1 once only\./,
     );
   });
 
@@ -122,14 +120,11 @@ describe('SS-PLAT-504: the stored-claim warning says the consequence, the amount
     const own = find((await prepare(x, SEP)).lodgedBasWarnings, STALE);
     expect(ids(own[0])).toEqual([d]);
     expect(own[0]?.message).toMatch(
-      /^GST of \$75\.01 may never have been claimed \(GST overpaid, a credit error\)\. This BAS \(lodged 21 Oct 2026, recorded /,
-    );
-    expect(own[0]?.message).toMatch(
-      /Check this BAS as lodged\. If this BAS did not claim RH-1, and no BAS lodged since has claimed RH-1, add RH-1 to 1B on your next BAS and keep a note\. Claim RH-1 once only\./,
+      /^GST of \$75\.01 may never have been claimed \(GST overpaid, a credit error\)\. Check this BAS as lodged\. If neither it nor any other BAS has claimed RH-1, add RH-1 to 1B on your next BAS and keep a note\. Claim RH-1 once only\. Why: this BAS \(lodged 21 Oct 2026, recorded /,
     );
     expect(own[0]?.message).not.toMatch(/that BAS|\d{4}-\d{2}-\d{2}|later\)/);
-    // Review V1-V3 (DL-1709): the condition, "once only" and the names come first; the text stays
-    // complete, so the ceiling is 100 words (97 here).
+    // Review V1-V3 (DL-1709), re-review 1 W2 (DL-1742): the action comes first; the ceiling for
+    // every form is in bas-stored-claim-rereview1-t0488.db.test.ts.
     expect(own[0]?.message.split(/\s+/).length).toBeLessThanOrEqual(100);
   });
 });

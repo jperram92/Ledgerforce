@@ -1,0 +1,21 @@
+
+Running 16 tests using 2 workers
+
+  ✓   2 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:465:3 › SS-PLAT-468 SS-PLAT-469 September names and links August, the period without a lodgement record @ 1440 [T-0457] (9.3s)
+  ✓   1 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:515:3 › SS-PLAT-476 a BAS range that does not line up with the quarterly setting names and links the exact uncovered days @ 390 [T-0457] (9.4s)
+  ✓   4 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:535:3 › SS-PLAT-477 SS-PLAT-478 a confirmed October asks to check it as lodged and never says every note was held @ 390 [T-0457] (6.1s)
+  ✓   3 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:493:3 › SS-PLAT-471 a lodged August says its figures are a preparation, flags the late record and shows both warnings @ 1440 [T-0457] (6.8s)
+  ✓   5 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:560:3 › SS-PLAT-480 SS-PLAT-481 a quarter prepared after July was recorded names the overlap and the unrecorded later days @ 390 [T-0457] (6.1s)
+  ✓   6 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:515:3 › SS-PLAT-476 a BAS range that does not line up with the quarterly setting names and links the exact uncovered days @ 1440 [T-0457] (6.1s)
+  ✓   7 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:583:3 › SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ 390 [T-0457] (5.9s)
+  ✓   8 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:535:3 › SS-PLAT-477 SS-PLAT-478 a confirmed October asks to check it as lodged and never says every note was held @ 1440 [T-0457] (6.0s)
+  ✓  10 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:560:3 › SS-PLAT-480 SS-PLAT-481 a quarter prepared after July was recorded names the overlap and the unrecorded later days @ 1440 [T-0457] (6.6s)
+  ✓   9 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:615:5 › T-0488 BAS warnings › SS-PLAT-505 the recording form separates a lodged BAS that was wrong from one that was right, and says nothing about when to record @ 1440 [T-0488] (7.7s)
+  ✓  11 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:583:3 › SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ 1440 [T-0457] (8.3s)
+  ✓  12 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:639:5 › T-0488 BAS warnings › SS-PLAT-506 a BAS between the decrease and the BAS stored as claiming it says the GST at stake first and that it is not claimed here @ 1440 [T-0488] (8.5s)
+  ✓  14 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:615:5 › T-0488 BAS warnings › SS-PLAT-505 the recording form separates a lodged BAS that was wrong from one that was right, and says nothing about when to record @ 390 [T-0488] (6.1s)
+  ✓  13 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:465:3 › SS-PLAT-468 SS-PLAT-469 September names and links August, the period without a lodgement record @ 390 [T-0457] (6.7s)
+  ✓  15 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:639:5 › T-0488 BAS warnings › SS-PLAT-506 a BAS between the decrease and the BAS stored as claiming it says the GST at stake first and that it is not claimed here @ 390 [T-0488] (6.1s)
+  ✓  16 [chromium] › tests/e2e/web/bas-lodged-review.spec.ts:493:3 › SS-PLAT-471 a lodged August says its figures are a preparation, flags the late record and shows both warnings @ 390 [T-0457] (6.3s)
+
+  16 passed (59.8s)

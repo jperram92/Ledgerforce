@@ -37,7 +37,8 @@ const OCT: Period = ['2026-10-01', '2026-10-31'];
 const NOV: Period = ['2026-11-01', '2026-11-30'];
 const tenant = (n: number) => `01900000-0000-7000-8000-0000004889${String(n)}`;
 const STALE = 'STORED_CLAIM_AFTER_LODGEMENT_DAY';
-const CONDITION = 'and no BAS lodged since has claimed RH-';
+// Re-review 1 W4 (DL-1742) shortened the condition; its meaning is unchanged.
+const CONDITION = 'If neither it nor any other BAS has claimed RH-';
 const ONCE = /Claim RH-\d+ once only\./;
 
 const b = newHistoryBase();
@@ -88,10 +89,10 @@ describe('SS-PLAT-503: every claim instruction says to claim once only, if no BA
     const oct = claimTexts((await prepare(x, OCT)).lodgedBasWarnings);
     expect(oct).toHaveLength(1);
     expect(oct[0]).toContain(
-      'Check the BAS for 1 Aug 2026 to 31 Aug 2026 as lodged. If it did not claim RH-',
+      'Check the BAS for August 2026 as lodged. If neither it nor any other BAS has claimed RH-',
     );
     expect(oct[0]).toMatch(
-      /add RH-\d+ to 1B on this BAS and keep a note\. Claim RH-\d+ once only\.$/,
+      /add RH-\d+ to 1B on this BAS and keep a note\. Claim RH-\d+ once only\. Why: /,
     );
     await lodge(x, OCT, '2026-11-21');
     // November repeats the warning: LedgerForce cannot see what October claimed by hand.
@@ -100,7 +101,9 @@ describe('SS-PLAT-503: every claim instruction says to claim once only, if no BA
     for (const t of nov) expect(t).toContain(CONDITION);
     const own = claimTexts((await prepare(x, AUG)).lodgedBasWarnings);
     expect(own).toHaveLength(1);
-    expect(own[0]).toContain('Check this BAS as lodged. If this BAS did not claim RH-');
+    expect(own[0]).toContain(
+      'Check this BAS as lodged. If neither it nor any other BAS has claimed RH-',
+    );
     expect(own[0]).toMatch(ONCE);
   });
 
@@ -133,7 +136,8 @@ describe('SS-PLAT-504: a BAS stored as leaving a decrease out says to correct on
     const twice = all.filter((t) => /may be claimed twice/.test(t));
     expect(twice.length).toBeGreaterThan(0);
     for (const t of twice) {
-      expect(t).toMatch(/correct one of them with the ATO/);
+      // Re-review 1 W1 (DL-1742): the other BAS is named and the one lodged later is corrected.
+      expect(t).toMatch(/correct the BAS lodged later with the ATO/);
       expect(t).toMatch(/do not claim RH-\d+ again/);
     }
   });
