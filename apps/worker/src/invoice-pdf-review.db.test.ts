@@ -27,7 +27,7 @@
  *   carried an error code (T-0470 alone) counts as held and its issue is resolved by the review.
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { RECEIPT_NUMBER_SERIES, recordReceipt } from '@ledgerforce/ar';
+import { invoiceEmailHeld, RECEIPT_NUMBER_SERIES, recordReceipt } from '@ledgerforce/ar';
 import { withTenant, type Database } from '@ledgerforce/db';
 import {
   CUSTOMER_INVOICE,
@@ -47,7 +47,12 @@ import {
   designateRemittanceAccount,
   type PostedInvoiceFixture,
 } from '@ledgerforce/documents/testing';
-import { storedInvoiceEmailHandler, type EmailMessage, type EmailSender } from '@ledgerforce/email';
+import {
+  NOTHING_OWED_NOTE,
+  storedInvoiceEmailHandler,
+  type EmailMessage,
+  type EmailSender,
+} from '@ledgerforce/email';
 import {
   deliver,
   describeFailure,
@@ -550,10 +555,10 @@ describe('SS-PLAT-512 the held invoice email is sent once after the review [T-04
 });
 
 describe('SS-PLAT-526 before the decision the person sees whether an email goes out, to whom and what is owed [T-0487]', () => {
-  it('SS-PLAT-526 the view names the masked recipient and the amount owed; paid in full, the PDF is issued again and no email is sent', async () => {
+  it('SS-PLAT-526 the view names the masked recipient and the amount owed; paid in full, the PDF is issued again and the held email still goes out once, saying nothing is owed and giving no way to pay; the email is then no longer held [re-review 1 K-1, L-5]', async () => {
     const { x, reviewer } = await legacyScenario();
     const sender = new CapturingSender();
-    await holdEmail(x, sender);
+    const { storedEvent } = await holdEmail(x, sender);
     const before = await view(x);
     expect(before.email).toEqual({
       sends: true,
@@ -566,21 +571,39 @@ describe('SS-PLAT-526 before the decision the person sees whether an email goes 
 
     await pay(x, '1375.00');
     const paid = await view(x);
-    expect(paid.email).toMatchObject({ sends: false, reason: 'nothing_owed' });
+    // Nothing owed does not change what happens to the email (DL-1760): it is the customer's
+    // first copy of the invoice, sent as a record.
+    expect(paid.email).toEqual(before.email);
     expect(paid.amounts).toEqual({ total: '1375.0000', owed: '0.0000' });
     const outbox = recordingOutbox();
-    const r = await decide(x, outbox, reissueDecision(reviewer, paid.digest));
-    expect(r.requested).toBe('reissue_only');
+    const r = await decide(x, outbox, {
+      ...reissueDecision(reviewer, paid.digest),
+      emailPromised: true,
+    });
+    expect(r.requested).toBe('invoice_email');
     const request = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
     outbox.events.length = 0;
     await run(x, invoicePdfHandler({ renderer, outbox, kms }), request?.id ?? '');
     expect((await current(x))?.version).toBe(2);
     const stored = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
-    await run(x, storedInvoiceEmailHandler({ sender, kms, outbox }), stored?.id ?? '');
-    expect(sender.sent).toEqual([]);
+    const email = storedInvoiceEmailHandler({ sender, kms, outbox });
+    await run(x, email, stored?.id ?? '');
+    await run(x, email, storedEvent);
+    expect(sender.sent).toHaveLength(1);
+    const m = sender.sent[0];
+    for (const [where, body] of [
+      ['text', m?.text ?? ''],
+      ['html', m?.html ?? ''],
+    ] as const) {
+      expect(body, where).toContain(NOTHING_OWED_NOTE);
+      for (const p of ['How to pay', 'Pay by bank transfer', '063-000', '062-000', 'Amount due:'])
+        expect(body, `${where} has ${p}`).not.toContain(p);
+    }
+    // L-5: not held any more, so a later balance (a reversed payment) is reminded as usual.
+    expect(await inApp(x, (trx) => invoiceEmailHeld(trx, x.f.companyId, x.invoiceId))).toBe(false);
   }, 60_000);
 
-  it('SS-PLAT-526 a payment after the review is caught at send time: no email, also when the old held event is retried', async () => {
+  it('SS-PLAT-526 a payment after the review: the email still goes out once, saying nothing is owed; retrying the old held event sends nothing more', async () => {
     const { x, reviewer } = await legacyScenario();
     const sender = new CapturingSender();
     const { storedEvent } = await holdEmail(x, sender);
@@ -596,7 +619,51 @@ describe('SS-PLAT-526 before the decision the person sees whether an email goes 
     const email = storedInvoiceEmailHandler({ sender, kms, outbox });
     await run(x, email, stored?.id ?? '');
     await run(x, email, storedEvent);
-    expect(sender.sent).toEqual([]);
+    expect(sender.sent).toHaveLength(1);
+    expect(sender.sent[0]?.text).toContain(NOTHING_OWED_NOTE);
+    expect(sender.sent[0]?.html).not.toContain('How to pay');
+  }, 60_000);
+
+  it('SS-PLAT-526 the decision carries what the page promised about the email; when that changed it is refused and nothing is recorded [re-review 1 L-6]', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const sender = new CapturingSender();
+    await holdEmail(x, sender);
+    const v = await view(x);
+    expect(v.email.sends).toBe(true);
+    // The page promised no email (an older view), but the email is held with a recipient now.
+    const outbox = recordingOutbox();
+    await expect(
+      decide(x, outbox, { ...reissueDecision(reviewer, v.digest), emailPromised: false }),
+    ).rejects.toMatchObject({ reason: 'EMAIL_CHANGED' });
+    // The Billing To contact is removed after the page promised an email.
+    await base.f.admin.query(
+      `UPDATE app.party_contact_role SET active = false WHERE party_id = $1 AND role = 'billing_to'`,
+      [x.partyId],
+    );
+    await expect(
+      decide(x, outbox, { ...reissueDecision(reviewer, v.digest), emailPromised: true }),
+    ).rejects.toMatchObject({ reason: 'EMAIL_CHANGED' });
+    expect(outbox.events).toEqual([]);
+    expect((await view(x)).latestReview).toBeNull();
+  }, 60_000);
+
+  it('SS-PLAT-526 no Billing To contact: the view says so and promises no email [re-review 1 L-10]', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const sender = new CapturingSender();
+    await holdEmail(x, sender);
+    await base.f.admin.query(
+      `UPDATE app.party_contact_role SET active = false WHERE party_id = $1 AND role = 'billing_to'`,
+      [x.partyId],
+    );
+    const v = await view(x);
+    expect(v.email).toEqual({ sends: false, reason: 'no_recipient', to: [], cc: [] });
+    // Deciding on that promise is accepted; the email stays held until a contact is added.
+    const outbox = recordingOutbox();
+    const r = await decide(x, outbox, {
+      ...reissueDecision(reviewer, v.digest),
+      emailPromised: false,
+    });
+    expect(r.requested).toBe('invoice_email');
   }, 60_000);
 
   it('SS-PLAT-526 part paid: the email states the balance owing, the total and what was received, never the total as due', async () => {
@@ -665,6 +732,38 @@ describe('SS-PLAT-527 after a mismatch, only another person may record a reissue
   }, 60_000);
 });
 
+describe('SS-PLAT-527 every earlier review is shown with who decided and why [re-review 1 L-9]', () => {
+  it('SS-PLAT-527 after A’s mismatch and B’s reissue that became outdated, C sees both, newest first, with names and reasons', async () => {
+    const { x, reviewer: a } = await legacyScenario();
+    const b = await x.f.addUser('owner');
+    const outbox = recordingOutbox();
+    const v = await view(x);
+    await decide(x, outbox, {
+      ...reissueDecision(a, v.digest),
+      outcome: 'mismatch',
+      buyerMatches: false,
+      reason: 'The buyer on the old PDF is a different company.',
+    });
+    await decide(x, outbox, {
+      ...reissueDecision(b, v.digest),
+      reason: 'Checked again with the customer: the PDF is right.',
+    });
+    await base.f.admin.query(
+      `UPDATE app.party SET legal_name = 'Other Buyer Pty Ltd' WHERE id = $1`,
+      [x.partyId],
+    );
+    const c = await x.f.addUser('owner');
+    const seen = await view(x, c);
+    expect(
+      seen.reviews.map((r) => ({ outcome: r.outcome, reason: r.reason, by: r.reviewedBy })),
+    ).toEqual([
+      { outcome: 'reissue', reason: 'Checked again with the customer: the PDF is right.', by: b },
+      { outcome: 'mismatch', reason: 'The buyer on the old PDF is a different company.', by: a },
+    ]);
+    for (const r of seen.reviews) expect(r.reviewerName).not.toBe('');
+  }, 60_000);
+});
+
 describe('SS-PLAT-528 one review at a time, one email per invoice [T-0487]', () => {
   it('SS-PLAT-528 a second review is refused while a reissue is pending', async () => {
     const { x, reviewer } = await legacyScenario();
@@ -684,6 +783,64 @@ describe('SS-PLAT-528 one review at a time, one email per invoice [T-0487]', () 
       }),
     ).rejects.toMatchObject({ reason: 'PENDING' });
     expect(outbox.events.filter((e) => e.topic === INVOICE_PDF_REQUESTED)).toHaveLength(1);
+  }, 60_000);
+
+  it('SS-PLAT-528 a download reissues the PDF before the review’s own request is handled: the promised email still goes out, once [re-review 1 L-7]', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const sender = new CapturingSender();
+    const { storedEvent } = await holdEmail(x, sender);
+    const outbox = recordingOutbox();
+    const r = await decide(x, outbox, reissueDecision(reviewer, (await view(x)).digest));
+    expect(r.requested).toBe('invoice_email');
+    const reviewRequest = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
+    // A download asks for a reissue first and is handled first.
+    outbox.events.length = 0;
+    const download = await event(x, INVOICE_PDF_REQUESTED, { purpose: 'reissue_only' });
+    await run(x, invoicePdfHandler({ renderer, outbox, kms }), download);
+    expect((await current(x))?.version).toBe(2);
+    const email = storedInvoiceEmailHandler({ sender, kms, outbox });
+    for (const e of outbox.events.filter((y) => y.topic === INVOICE_PDF_STORED))
+      await run(x, email, e.id);
+    expect(sender.sent).toEqual([]);
+    // Then the review's request: version 2 is in force, nothing is rendered, the email goes out.
+    outbox.events.length = 0;
+    await run(x, invoicePdfHandler({ renderer, outbox, kms }), reviewRequest?.id ?? '');
+    expect((await current(x))?.version).toBe(2);
+    for (const e of outbox.events.filter((y) => y.topic === INVOICE_PDF_STORED))
+      await run(x, email, e.id);
+    await run(x, email, storedEvent);
+    expect(sender.sent).toHaveLength(1);
+    expect(await inApp(x, (trx) => invoiceEmailHeld(trx, x.f.companyId, x.invoiceId))).toBe(false);
+  }, 60_000);
+
+  it('SS-PLAT-528 a detail changed after the decision and changed back: the failed request does not leave the invoice stuck; a new decision issues it and closes the failure [re-review 1 L-8]', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const outbox = recordingOutbox();
+    const v = await view(x);
+    await decide(x, outbox, reissueDecision(reviewer, v.digest));
+    const request = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
+    await base.f.admin.query(
+      `UPDATE app.party SET legal_name = 'Other Buyer Pty Ltd' WHERE id = $1`,
+      [x.partyId],
+    );
+    const { issueId } = await failAsWorker(
+      x,
+      invoicePdfHandler({ renderer, outbox, kms }),
+      request?.id ?? '',
+    );
+    await base.f.admin.query(`UPDATE app.party SET legal_name = 'Acme Pty Ltd' WHERE id = $1`, [
+      x.partyId,
+    ]);
+    const back = await view(x);
+    expect(back.digest).toBe(v.digest);
+    expect(back).toMatchObject({ pending: false, reissueAllowed: true });
+    outbox.events.length = 0;
+    const r = await decide(x, outbox, reissueDecision(reviewer, back.digest));
+    expect(r.review.syncIssueIds).toContain(issueId);
+    expect((await issueOf(issueId))?.status).toBe('ignored');
+    const next = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
+    await run(x, invoicePdfHandler({ renderer, outbox, kms }), next?.id ?? '');
+    expect((await current(x))?.version).toBe(2);
   }, 60_000);
 
   it('SS-PLAT-528 two reviews at the same time: the second waits on the per-invoice lock and is then refused; one review, one request', async () => {

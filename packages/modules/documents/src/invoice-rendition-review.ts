@@ -17,8 +17,12 @@
  *
  * Security review 1 (DL-1736..DL-1738):
  * - The view says, before the decision, whether an email will go out, to whom (masked) and what is
- *   still owed. Nothing owed (paid or credited in full): the PDF is issued again, no email is sent.
- *   The stored invoice email decides again at send time (packages/modules/email).
+ *   still owed. Re-review 1 (DL-1760, DL-1761): a held email goes out once whatever is owed (nothing
+ *   owed: it says so and gives no way to pay, K-1, L-5); with no Billing To contact the page says
+ *   so and promises nothing (L-10); the decision carries the promise and is refused when it changed
+ *   (L-6); every earlier review is listed with its reviewer and reason (L-9); a request that failed
+ *   because a detail changed (REVIEW_OUTDATED) does not keep the invoice pending once the detail is
+ *   changed back (L-8).
  * - After a person records `mismatch`, the same person cannot record `reissue` for that version,
  *   whatever today's details are ("same details" = the same stored PDF, which never changes; so a
  *   change and change back cannot bypass it). Another person with the permission can. The 0119
@@ -47,7 +51,6 @@ import {
   type ReissueOutbox,
 } from './invoice-reissue.ts';
 import {
-  amountIsOwed,
   invoiceAmountOwed,
   invoiceEmailRecipients,
   type InvoiceAmounts,
@@ -215,7 +218,9 @@ export type RenditionReviewRefusal =
   /** This person recorded a mismatch for this PDF; another person must decide to issue it again. */
   | 'NEEDS_ANOTHER_PERSON'
   /** A decision to issue it again is being carried out. */
-  | 'PENDING';
+  | 'PENDING'
+  /** What happens to the email differs from what the page promised (re-review 1 L-6). */
+  | 'EMAIL_CHANGED';
 
 export class RenditionReviewRefused extends Error {
   readonly reason: RenditionReviewRefusal;
@@ -237,6 +242,8 @@ export interface RenditionReview {
   readonly snapshotSha256: string;
   readonly syncIssueIds: readonly string[];
   readonly reviewedBy: string;
+  /** The reviewer's display name (re-review 1 L-9). */
+  readonly reviewerName: string;
   readonly reviewedAt: Date;
 }
 
@@ -258,12 +265,13 @@ export interface InvoiceReviewView {
   readonly emailHeld: boolean;
   /**
    * What a `reissue` decision does about the email: `held` sends it once (to the masked
-   * recipients), `nothing_owed` sends none (paid or credited), `not_held` sends none (already sent,
-   * or the invoice was never emailed by LedgerForce).
+   * recipients), whatever is owed: when nothing is, it says so and gives no way to pay (re-review 1
+   * K-1, DL-1760); `no_recipient` sends none until the customer has a Billing To contact (L-10);
+   * `not_held` sends none (already sent, or the invoice was never emailed by LedgerForce).
    */
   readonly email: {
     readonly sends: boolean;
-    readonly reason: 'held' | 'not_held' | 'nothing_owed';
+    readonly reason: 'held' | 'not_held' | 'no_recipient';
     readonly to: readonly string[];
     readonly cc: readonly string[];
   };
@@ -275,6 +283,8 @@ export interface InvoiceReviewView {
   /** The viewer may record `reissue` now (not pending, no mismatch of theirs). */
   readonly reissueAllowed: boolean;
   readonly latestReview: RenditionReview | null;
+  /** Every review of this PDF, newest first, with who decided and why (re-review 1 L-9). */
+  readonly reviews: readonly RenditionReview[];
 }
 
 const reviewOf = (r: {
@@ -288,6 +298,7 @@ const reviewOf = (r: {
   snapshot_sha256: string;
   sync_issue_ids: string[];
   reviewed_by: string;
+  reviewer_name: string;
   reviewed_at: Date;
 }): RenditionReview => ({
   id: r.id,
@@ -300,6 +311,7 @@ const reviewOf = (r: {
   snapshotSha256: r.snapshot_sha256,
   syncIssueIds: r.sync_issue_ids,
   reviewedBy: r.reviewed_by,
+  reviewerName: r.reviewer_name,
   reviewedAt: r.reviewed_at,
 });
 
@@ -317,20 +329,25 @@ const REVIEW_COLUMNS = [
   'reviewed_at',
 ] as const;
 
-async function latestReviewOf(
+/** Every review of a stored version, newest first, with the reviewer's name. */
+async function reviewsOf(
   trx: Trx,
   companyId: string,
   renditionId: string,
-): Promise<RenditionReview | null> {
-  const r = await trx
-    .selectFrom('app.document_rendition_review')
-    .select(REVIEW_COLUMNS)
-    .where('company_id', '=', companyId)
-    .where('rendition_id', '=', renditionId)
-    .orderBy('reviewed_at', 'desc')
-    .orderBy('id', 'desc')
-    .executeTakeFirst();
-  return r ? reviewOf(r) : null;
+): Promise<RenditionReview[]> {
+  const rows = await trx
+    .selectFrom('app.document_rendition_review as r')
+    .innerJoin('app.app_user as u', (j) =>
+      j.onRef('u.tenant_id', '=', 'r.tenant_id').onRef('u.id', '=', 'r.reviewed_by'),
+    )
+    .select(REVIEW_COLUMNS.map((c) => `r.${c}` as const))
+    .select('u.display_name as reviewer_name')
+    .where('r.company_id', '=', companyId)
+    .where('r.rendition_id', '=', renditionId)
+    .orderBy('r.reviewed_at', 'desc')
+    .orderBy('r.id', 'desc')
+    .execute();
+  return rows.map(reviewOf);
 }
 
 /** The current version when it needs a review, else a refusal. */
@@ -398,20 +415,13 @@ export async function invoiceReviewView(
   void _br;
   const emailHeld = await invoiceEmailHeld(trx, input.companyId, input.invoiceId);
   const amounts = await invoiceAmountOwed(trx, input.companyId, input.invoiceId);
-  const latestReview = await latestReviewOf(trx, input.companyId, rendition.id);
-  const pending = isPending(latestReview, digest);
+  const reviews = await reviewsOf(trx, input.companyId, rendition.id);
+  const latestReview = reviews[0] ?? null;
+  const pending = await isPending(trx, input.companyId, latestReview, digest);
   const mismatchByViewer = input.viewerId
     ? await mismatchRecordedBy(trx, input.companyId, rendition.id, input.viewerId)
     : false;
-  const reason = !emailHeld ? 'not_held' : amountIsOwed(amounts.owed) ? 'held' : 'nothing_owed';
-  const recipients =
-    reason === 'held'
-      ? await invoiceEmailRecipients(
-          trx,
-          input.companyId,
-          await partyOf(trx, input.companyId, input.invoiceId),
-        )
-      : { to: [], cc: [] };
+  const promise = await emailPromise(trx, input.companyId, input.invoiceId, emailHeld);
   return {
     renditionId: rendition.id,
     version: rendition.version,
@@ -421,18 +431,53 @@ export async function invoiceReviewView(
     document,
     remittance: await remittanceShown(trx, input.companyId, doc),
     emailHeld,
-    email: { sends: reason === 'held', reason, to: recipients.to, cc: recipients.cc },
+    email: promise,
     amounts,
     pending,
     mismatchByViewer,
     reissueAllowed: !pending && !mismatchByViewer,
     latestReview,
+    reviews,
   };
 }
 
-/** A `reissue` review whose request will render: its digest is still today's. */
-const isPending = (latest: RenditionReview | null, digest: string): boolean =>
-  latest?.outcome === 'reissue' && latest.snapshotSha256 === digest;
+/**
+ * What a `reissue` decision does about the email (see InvoiceReviewView.email). The decision must
+ * carry the same `sends` the page showed (re-review 1 L-6).
+ */
+async function emailPromise(
+  trx: Trx,
+  companyId: string,
+  invoiceId: string,
+  held: boolean,
+): Promise<InvoiceReviewView['email']> {
+  if (!held) return { sends: false, reason: 'not_held', to: [], cc: [] };
+  const r = await invoiceEmailRecipients(trx, companyId, await partyOf(trx, companyId, invoiceId));
+  if (r.to.length === 0) return { sends: false, reason: 'no_recipient', to: [], cc: [] };
+  return { sends: true, reason: 'held', to: r.to, cc: r.cc };
+}
+
+/**
+ * A `reissue` review whose request will render: its digest is still today's and its request has
+ * not failed for a change of details (an open REVIEW_OUTDATED Sync issue: a detail changed and was
+ * changed back after the failure; re-review 1 L-8). A new decision then replaces it.
+ */
+async function isPending(
+  trx: Trx,
+  companyId: string,
+  latest: RenditionReview | null,
+  digest: string,
+): Promise<boolean> {
+  if (latest?.outcome !== 'reissue' || latest.snapshotSha256 !== digest) return false;
+  const { rows } = await sql<{ n: number }>`
+    SELECT count(*)::int AS n FROM app.sync_issue si
+      JOIN app.outbox_event e ON e.tenant_id = si.tenant_id AND e.id = si.event_id
+     WHERE e.company_id = ${companyId} AND e.topic = ${INVOICE_PDF_REQUESTED}
+       AND e.payload ->> 'reviewId' = ${latest.id}
+       AND si.handler = ${INVOICE_PDF_JOB_HANDLER} AND si.status = 'open'
+       AND si.error_code = 'REVIEW_OUTDATED'`.execute(trx);
+  return (rows[0]?.n ?? 0) === 0;
+}
 
 async function mismatchRecordedBy(
   trx: Trx,
@@ -473,9 +518,18 @@ export interface RecordRenditionReviewInput {
   linesMatch: boolean;
   reviewedBy: string;
   idempotencyKey: string;
+  /**
+   * Whether the page said the held email would be sent (`email.sends` of the view; re-review 1
+   * L-6). When given and no longer true, the decision is refused (EMAIL_CHANGED).
+   */
+  emailPromised?: boolean;
 }
 
-/** The invoice's open Sync issues caused by the review being needed (PDF job and invoice email). */
+/**
+ * The invoice's open Sync issues caused by the review being needed (PDF job and invoice email), and
+ * PDF requests of an earlier review that failed because a detail changed (REVIEW_OUTDATED, L-8):
+ * a new `reissue` decision replaces them.
+ */
 async function openReviewIssues(trx: Trx, companyId: string, invoiceId: string): Promise<string[]> {
   const { rows } = await sql<{ id: string }>`
     SELECT si.id FROM app.sync_issue si
@@ -484,7 +538,7 @@ async function openReviewIssues(trx: Trx, companyId: string, invoiceId: string):
        AND si.status = 'open'
        AND ((si.handler = ${INVOICE_PDF_JOB_HANDLER} AND e.topic = ${INVOICE_PDF_REQUESTED})
             OR (si.handler = ${INVOICE_EMAIL_HANDLER} AND e.topic = ${INVOICE_PDF_STORED}))
-       AND (si.error_code = 'REISSUE_NEEDS_REVIEW'
+       AND (si.error_code IN ('REISSUE_NEEDS_REVIEW', 'REVIEW_OUTDATED')
             OR (si.error_code IS NULL
                 AND strpos(si.error_message, ${NEEDS_REVIEW_MESSAGE_PHRASE}) > 0))
      ORDER BY si.id
@@ -516,13 +570,17 @@ export async function recordRenditionReview(
         'this Idempotency-Key was used for the review of another invoice',
       );
     }
-    return { review: reviewOf(prior), created: false, requested: null };
+    const replayed = (await reviewsOf(trx, input.companyId, prior.rendition_id)).find(
+      (r) => r.id === prior.id,
+    );
+    if (!replayed) throw new Error(`review ${prior.id} not readable`);
+    return { review: replayed, created: false, requested: null };
   }
   await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`lf.invoice_pdf_reissue:${input.invoiceId}`}, 0))`.execute(
     trx,
   );
   const rendition = await versionNeedingReview(trx, input.companyId, input.invoiceId, true);
-  const latest = await latestReviewOf(trx, input.companyId, rendition.id);
+  const latest = (await reviewsOf(trx, input.companyId, rendition.id))[0] ?? null;
   const reason = input.reason.trim();
   if (reason.length < 10 || reason.length > 500) {
     throw new RenditionReviewRefused(
@@ -540,7 +598,7 @@ export async function recordRenditionReview(
     );
   }
   const { digest } = await todaysDocument(trx, input.companyId, input.invoiceId);
-  if (isPending(latest, digest)) {
+  if (await isPending(trx, input.companyId, latest, digest)) {
     throw new RenditionReviewRefused(
       'PENDING',
       'a decision to issue this invoice again is being carried out; wait for the new PDF',
@@ -563,7 +621,21 @@ export async function recordRenditionReview(
     );
   }
   const held = await invoiceEmailHeld(trx, input.companyId, input.invoiceId);
-  const amounts = await invoiceAmountOwed(trx, input.companyId, input.invoiceId);
+  if (input.emailPromised !== undefined && input.outcome === 'reissue') {
+    const now = await emailPromise(trx, input.companyId, input.invoiceId, held);
+    if (now.sends !== input.emailPromised) {
+      throw new RenditionReviewRefused(
+        'EMAIL_CHANGED',
+        now.sends
+          ? 'the page said no email would be sent, but the held invoice email would be sent now; reload the page and check again'
+          : 'the page said the held invoice email would be sent, but it would not be sent now (' +
+              (now.reason === 'no_recipient'
+                ? 'the customer has no Billing To contact'
+                : 'it is no longer waiting for this check') +
+              '); reload the page and check again',
+      );
+    }
+  }
   const issues = await openReviewIssues(trx, input.companyId, input.invoiceId);
   const inserted = await trx
     .insertInto('app.document_rendition_review')
@@ -584,7 +656,10 @@ export async function recordRenditionReview(
     })
     .returning(REVIEW_COLUMNS)
     .executeTakeFirstOrThrow();
-  const review = reviewOf(inserted);
+  const review = (await reviewsOf(trx, input.companyId, rendition.id)).find(
+    (r) => r.id === inserted.id,
+  );
+  if (!review) throw new Error(`review ${inserted.id} not readable after insert`);
   if (issues.length > 0 && review.outcome === 'reissue') {
     await sql`
       UPDATE app.sync_issue
@@ -598,9 +673,9 @@ export async function recordRenditionReview(
   // the invoice page shows the mismatch and what to do next.
   if (input.outcome !== 'reissue') return { review, created: true, requested: null };
   const partyId = await partyOf(trx, input.companyId, input.invoiceId);
-  // Nothing owed (paid or credited): the PDF is issued again, the email is not sent (DL-1736).
-  const purpose =
-    held && amountIsOwed(amounts.owed) ? PDF_PURPOSE_INVOICE_EMAIL : PDF_PURPOSE_REISSUE_ONLY;
+  // The held email goes out once whatever is owed: when nothing is, it says so and gives no way to
+  // pay (re-review 1 K-1, L-5, DL-1760; supersedes DL-1736's "nothing owed, no email").
+  const purpose = held ? PDF_PURPOSE_INVOICE_EMAIL : PDF_PURPOSE_REISSUE_ONLY;
   await outbox.publish(trx, {
     companyId: input.companyId,
     topic: INVOICE_PDF_REQUESTED,

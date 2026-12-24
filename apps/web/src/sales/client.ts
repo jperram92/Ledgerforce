@@ -282,6 +282,7 @@ export interface PdfReviewRecord {
   lines_match: boolean;
   reason: string;
   reviewed_by: string;
+  reviewer_name: string;
   reviewed_at: string;
   sync_issues_closed: number;
 }
@@ -318,7 +319,7 @@ export interface PdfReview {
   /** Security review 1 (DL-1736): what a reissue does about the email; addresses are masked. */
   email: {
     sends: boolean;
-    reason: 'held' | 'not_held' | 'nothing_owed';
+    reason: 'held' | 'not_held' | 'no_recipient';
     to: string[];
     cc: string[];
   };
@@ -327,6 +328,8 @@ export interface PdfReview {
   mismatch_by_you: boolean;
   reissue_allowed: boolean;
   latest_review: PdfReviewRecord | null;
+  /** Re-review 1 L-9: every check of this PDF, newest first. */
+  reviews: PdfReviewRecord[];
 }
 
 export interface PdfReviewDecision {
@@ -336,6 +339,8 @@ export interface PdfReviewDecision {
   seller_matches: boolean;
   buyer_matches: boolean;
   lines_match: boolean;
+  /** What the page said about the held email (re-review 1 L-6). */
+  email_sends: boolean;
 }
 
 export interface SalesClient {

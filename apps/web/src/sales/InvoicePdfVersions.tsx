@@ -12,6 +12,10 @@
  *   prints nothing under the old number: the page offers a credit note and a new invoice instead.
  * Nothing is decided in the browser: the API checks the comparison is still current (digest).
  *
+ * Re-review 1 (DL-1760, DL-1761): the held email is sent whatever is owed (nothing owed: it says
+ * so); no Billing To contact is said; the decision carries the email promise (refused and reloaded
+ * when it changed); every earlier check is listed with who decided and why.
+ *
  * Security review 1 (DL-1736..DL-1738): the details load only when the person asks (the view needs
  * a fresh sign-in, asked here, never by leaving the page on its own); before deciding, the page says
  * whether the held email goes out, to whom (masked) and what is still owed (nothing owed: no
@@ -72,12 +76,12 @@ function EmailOutcome({ review }: { review: PdfReview }) {
         <p>
           If you issue it again, LedgerForce sends the held invoice email once to {e.to.join(', ')}
           {e.cc.length > 0 ? `, with a copy to ${e.cc.join(', ')}` : ''}. The email states the
-          amount still owed.
+          amount still owed; if nothing is owed, it says so and gives no way to pay.
         </p>
-      ) : e.reason === 'nothing_owed' ? (
+      ) : e.reason === 'no_recipient' ? (
         <p>
-          Nothing is owed on this invoice (it is paid or credited), so no email is sent. The PDF is
-          issued again for the records only.
+          The customer has no Billing To contact, so no email can be sent. Add one on the customer’s
+          page; the held invoice email is then sent when its Sync issue is retried.
         </p>
       ) : (
         <p>No email is sent: this invoice’s email is not waiting for this check.</p>
@@ -90,6 +94,8 @@ const reviewRefusalText = (e: unknown): string | null => {
   if (!(e instanceof AdminApiError)) return null;
   if (e.status === 409 && e.code === 'review_details_changed')
     return 'The invoice details changed since this page was loaded. Compare them again below.';
+  if (e.status === 409 && e.code === 'review_email_changed')
+    return 'What happens to the email changed since this page was loaded. Check it again below.';
   if (
     (e.status === 409 || e.status === 422 || e.status === 404) &&
     typeof e.body['message'] === 'string'
@@ -180,6 +186,7 @@ function ReviewForm({
           seller_matches: seller,
           buyer_matches: buyer,
           lines_match: lines,
+          email_sends: review.email.sends,
         },
         key,
       ),
@@ -187,7 +194,10 @@ function ReviewForm({
       await queryClient.invalidateQueries({ queryKey: ['ar', 'invoice', invoiceId, 'pdf'] });
     },
     onError: async (e) => {
-      if (e instanceof AdminApiError && e.code === 'review_details_changed') {
+      if (
+        e instanceof AdminApiError &&
+        (e.code === 'review_details_changed' || e.code === 'review_email_changed')
+      ) {
         setKey(`pdf-review-${crypto.randomUUID()}`);
         await queryClient.invalidateQueries({ queryKey: ['ar', 'invoice', invoiceId, 'pdf'] });
       }
@@ -205,10 +215,10 @@ function ReviewForm({
         Recorded. LedgerForce is preparing the PDF again with today’s details and the bank account
         in use now
         {decide.data.requested === 'invoice_email'
-          ? ', and will then send the held invoice email to the customer once.'
-          : review.email.reason === 'nothing_owed'
-            ? '. No email is sent: nothing is owed on this invoice.'
-            : '. No email is sent: this invoice’s email was not waiting for it.'}
+          ? review.email.sends
+            ? ', and will then send the held invoice email to the customer once.'
+            : '. The held invoice email is sent once the customer has a Billing To contact and its Sync issue is retried.'
+          : '. No email is sent: this invoice’s email was not waiting for it.'}
       </p>
     ) : (
       <div role="status">
@@ -347,14 +357,21 @@ function ReviewForm({
           ) : null}
         </p>
       ) : null}
-      {review.latest_review ? (
-        <p className="admin-note">
-          Last checked {timeLabel(review.latest_review.reviewed_at)}:{' '}
-          {review.latest_review.outcome === 'reissue'
-            ? 'issued again, but the details changed before the PDF was made. Check again.'
-            : 'did not match.'}{' '}
-          “{review.latest_review.reason}”
-        </p>
+      {review.reviews.length > 0 ? (
+        <section aria-label="Earlier checks of this PDF">
+          <h4>Earlier checks</h4>
+          <ul>
+            {review.reviews.map((r) => (
+              <li key={r.id}>
+                {timeLabel(r.reviewed_at)}, {r.reviewer_name}:{' '}
+                {r.outcome === 'reissue'
+                  ? 'issue it again (the details changed before the PDF was made)'
+                  : 'did not match'}
+                . “{r.reason}”
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
       <div className="admin-form">
         <fieldset>

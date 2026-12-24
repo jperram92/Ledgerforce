@@ -225,53 +225,74 @@ interface InvoiceEmailBody {
 }
 
 /**
+ * Said in place of any request for money when nothing is owed (T-0489 security review M1 and I3,
+ * DL-1756): true whether the invoice was paid or cleared by a credit note, so it never says "paid".
+ */
+export const NOTHING_OWED_NOTE = 'Nothing is owed on this invoice, so there is nothing to pay.';
+
+/**
  * What the email says is due (DL-1736): the balance owing, with the total and what was received
- * when they differ; "paid in full" when nothing is owed. Amounts are NUMERIC text (no floats).
+ * when they differ; NOTHING_OWED_NOTE when nothing is owed (DL-1756). Amounts are NUMERIC text (no
+ * floats). `owed: false` tells the body to leave out every payment instruction.
  */
 function amountLines(
   amounts: InvoiceAmounts,
   currency: string,
   due: string,
-): { text: string; note: string | null } {
+): { text: string; note: string | null; owed: boolean } {
   if (!amountIsOwed(amounts.owed)) {
-    return { text: 'This invoice has been paid in full; nothing is due.', note: null };
+    return { text: NOTHING_OWED_NOTE, note: NOTHING_OWED_NOTE, owed: false };
   }
   const line = `Amount due: ${formatMoney(amounts.owed)}, due ${formatDate(due)}.`;
-  if (amounts.owed === amounts.total) return { text: line, note: null };
+  if (amounts.owed === amounts.total) return { text: line, note: null, owed: true };
   const received = Money.fromNumeric(amounts.total, currency)
     .sub(Money.fromNumeric(amounts.owed, currency))
     .toNumericString();
   const note =
     `Invoice total ${formatMoney(amounts.total)}; payments and credits received ` +
     `${formatMoney(received)}.`;
-  return { text: `${line}\n${note}`, note: `${line} ${note}` };
+  return { text: `${line}\n${note}`, note: `${line} ${note}`, owed: true };
 }
 
-/** Puts a note under the invoice in the HTML body (the tax invoice itself is not changed). */
-const withNote = (html: string, note: string | null): string =>
-  note === null
-    ? html
-    : html.replace(
-        /<\/body><\/html>\s*$/,
-        `<p class="due-note">${escapeHtml(note)}</p>\n</body></html>`,
-      );
+/**
+ * Puts a note in the HTML body (the tax invoice itself is not changed): below the invoice, or above
+ * it when nothing is owed, so it is read first (DL-1756). A replacement function, so no `$` in the
+ * note is read as a pattern.
+ */
+const withNote = (html: string, note: string | null, above = false): string => {
+  if (note === null) return html;
+  const p = `<p class="due-note">${escapeHtml(note)}</p>`;
+  return above
+    ? html.replace(/<body[^>]*>/, (open) => `${open}\n${p}`)
+    : html.replace(/<\/body><\/html>\s*$/, () => `${p}\n</body></html>`);
+};
 
-/** The full body: the tax invoice as HTML, with subject and text naming the seller. */
+/**
+ * The full body: the tax invoice as HTML, with subject and text naming the seller. When nothing is
+ * owed the HTML has no payment section at all (no "How to pay", bank details or link; DL-1756);
+ * `documentHtml` is the invoice as the PDF prints it, which the email never changes.
+ */
 function fullBody(
   doc: InvoiceDocument,
   link: InvoicePaymentLinkView | null,
   amounts: InvoiceAmounts,
-): InvoiceEmailBody {
-  const withLink = link ? { ...doc, paymentLink: link } : doc;
+): InvoiceEmailBody & { documentHtml: string } {
   const due = amountLines(amounts, doc.currency, doc.dueDate);
+  const offered = due.owed ? link : null;
+  const withLink = offered ? { ...doc, paymentLink: offered } : doc;
+  // `doc` carries no link (it is added only when owed); no methods and no account → no section.
+  const shown: InvoiceDocument = due.owed
+    ? withLink
+    : { ...doc, acceptedPaymentMethods: [], bankTransfer: null };
   return {
     invoiceNo: doc.invoiceNo,
     subject: `Tax invoice ${doc.invoiceNo} from ${doc.supplier.legalName}`,
     text:
       `Please find attached tax invoice ${doc.invoiceNo} from ${doc.supplier.legalName}.\n` +
       `${due.text}\n` +
-      (link ? `Pay online: ${link.url}\n` : ''),
-    html: withNote(renderInvoiceHtml(withLink), due.note),
+      (offered ? `Pay online: ${offered.url}\n` : ''),
+    html: withNote(renderInvoiceHtml(shown), due.note, !due.owed),
+    documentHtml: renderInvoiceHtml(withLink),
   };
 }
 
@@ -295,6 +316,7 @@ function plainBody(
 ): InvoiceEmailBody {
   const e = escapeHtml;
   const due = amountLines(amounts, facts.currency, facts.dueDate);
+  const offered = due.owed ? link : null;
   return {
     invoiceNo: facts.invoiceNo,
     subject: `Invoice ${facts.invoiceNo}`,
@@ -302,32 +324,16 @@ function plainBody(
       `Please find attached invoice ${facts.invoiceNo}.\n` +
       `${PLAIN_INVOICE_EMAIL_SENDER_CHECK}\n` +
       `${due.text}\n` +
-      (link ? `Pay online: ${link.url}\n` : ''),
+      (offered ? `Pay online: ${offered.url}\n` : ''),
     html:
       '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
       `<title>Invoice ${e(facts.invoiceNo)}</title></head><body>` +
       `<p>Please find attached invoice ${e(facts.invoiceNo)}.</p>` +
       `<p>${e(PLAIN_INVOICE_EMAIL_SENDER_CHECK)}</p>` +
       `<p>${e(due.note ?? due.text)}</p>` +
-      (link ? `<p><a href="${e(link.url)}">Pay online</a></p>` : '') +
+      (offered ? `<p><a href="${e(offered.url)}">Pay online</a></p>` : '') +
       '</body></html>',
   };
-}
-
-/** Whether a person decided to issue the invoice's PDF again (T-0487 review, outcome reissue). */
-async function reviewedForReissue(
-  trx: Trx,
-  companyId: string,
-  invoiceId: string,
-): Promise<boolean> {
-  const r = await trx
-    .selectFrom('app.document_rendition_review')
-    .select('id')
-    .where('company_id', '=', companyId)
-    .where('document_id', '=', invoiceId)
-    .where('outcome', '=', 'reissue')
-    .executeTakeFirst();
-  return r !== undefined;
 }
 
 /**
@@ -409,13 +415,14 @@ function invoiceEmail(
           loaded.acceptedPaymentMethods,
           amounts,
         );
-        body = fullBody(loaded, link, amounts);
+        const full = fullBody(loaded, link, amounts);
+        body = full;
         const pdf = await source.pdfOf(trx, {
           companyId,
           invoiceId,
           partyId,
           aggregateType: event.aggregateType,
-          html: body.html,
+          html: full.documentHtml,
           lines: loaded.lines.length,
         });
         if (!pdf) return;
@@ -432,10 +439,8 @@ function invoiceEmail(
         attachment = stored;
         // Held open by the open-item lock until this transaction (and so the send) ends.
         const amounts = await invoiceAmountOwed(trx, companyId, invoiceId, { lock: true });
-        // Issued again after a person's review and nothing owed any more: no email (DL-1736).
-        if (!amountIsOwed(amounts.owed) && (await reviewedForReissue(trx, companyId, invoiceId))) {
-          return;
-        }
+        // Nothing owed (paid or credited since): the email still goes out, as the customer's copy
+        // of the invoice, saying so and giving no way to pay (DL-1756, DL-1760).
         if (stored.snapshot !== null && stored.snapshot !== undefined) {
           // The body is the attached PDF's document: its snapshot plus the account in force
           // (the check above found the PDF's account still in force) (T-0470 re-review M-3).

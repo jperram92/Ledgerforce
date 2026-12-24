@@ -1,0 +1,41 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40043
+(node:14242) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-pdf-review.db.test.ts (21 tests | 1 failed | 20 skipped) 2044ms
+     × SS-PLAT-528 a detail changed after the decision and changed back: the failed request does not leave the invoice stuck; a new decision issues it and closes the failure [re-review 1 L-8] 447ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-528 one review at a time, one email per invoice [T-0487] > SS-PLAT-528 a detail changed after the decision and changed back: the failed request does not leave the invoice stuck; a new decision issues it and closes the failure [re-review 1 L-8]
+AssertionError: expected { …(15) } to match object { Object (pending, reissueAllowed) }
+(46 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "pending": false,
+-   "reissueAllowed": true,
++   "pending": true,
++   "reissueAllowed": false,
+  }
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:836:18
+    834|     const back = await view(x);
+    835|     expect(back.digest).toBe(v.digest);
+    836|     expect(back).toMatchObject({ pending: false, reissueAllowed: true …
+       |                  ^
+    837|     outbox.events.length = 0;
+    838|     const r = await decide(x, outbox, reissueDecision(reviewer, back.d…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 20 skipped (21)
+   Start at  09:25:50
+   Duration  6.03s (transform 1.25s, setup 0ms, import 2.56s, tests 2.04s, environment 0ms)
+

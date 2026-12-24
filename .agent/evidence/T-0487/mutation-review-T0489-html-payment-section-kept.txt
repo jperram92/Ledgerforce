@@ -1,0 +1,154 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:39035
+(node:28256) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-email-nothing-owed.db.test.ts (5 tests | 2 failed) 2917ms
+     × SS-PLAT-526 paid in full before the email: both parts say nothing is owed, with no payment instructions, bank details or link 250ms
+     × SS-PLAT-526 cleared by a credit note: nothing is owed, never "paid", and no payment details 224ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-nothing-owed.db.test.ts > SS-PLAT-526 the invoice email asks for money only when money is owed, in the HTML and the text [T-0487, T-0489 review M1] > SS-PLAT-526 paid in full before the email: both parts say nothing is owed, with no payment instructions, bank details or link
+AssertionError: html has How to pay: expected '<!doctype html>\n<html lang="en"><hea…' not to contain 'How to pay'
+
+- Expected
++ Received
+
+- How to pay
++ <!doctype html>
++ <html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><title>INV-000001</title><style>
++   @page { size: A4; margin: 18mm 16mm; }
++   body { font-family: Helvetica, Arial, sans-serif; font-size: 10.5pt; color: #111; }
++   h1 { font-size: 20pt; margin: 0 0 4mm; }
++   .parties { display: flex; justify-content: space-between; margin-bottom: 8mm; }
++   table { width: 100%; border-collapse: collapse; }
++   th, td { padding: 2mm 1.5mm; text-align: left; vertical-align: top; }
++   thead th { border-bottom: 1px solid #333; }
++   td.amount, th.amount { text-align: right; white-space: nowrap; }
++   .totals { width: 45%; margin-left: auto; margin-top: 6mm; }
++   .totals th { text-align: left; font-weight: normal; }
++   .totals tr.total th, .totals tr.total td { font-weight: bold; border-top: 1px solid #333; }
++   .meta td { padding: 0.5mm 0; }
++   .meta td:first-child { padding-right: 4mm; }
++   .pay { margin-top: 8mm; padding: 3mm 4mm; border: 1px solid #333; }
++   .pay a { color: #0b3d91; word-break: break-all; }
++   .pay + .pay { margin-top: 3mm; }
++   h2.how { font-size: 12pt; margin: 8mm 0 0; }
++   h2.how + .pay { margin-top: 3mm; }
++   .remit { margin-top: 1.5mm; }
++   .logo { display: block; max-height: 22mm; max-width: 70mm; margin-bottom: 4mm; }
++ </style></head>
++ <body>
++ <p class="due-note">Nothing is owed on this invoice, so there is nothing to pay.</p>
++ <h1>Tax invoice</h1>
++ <div class="parties">
++   <div><strong>Harbour Co Pty Ltd</strong><br>ABN 51 824 753 556</div>
++   <table class="meta" style="width:auto"><tbody>
++     <tr><td>Invoice number</td><td><strong>INV-000001</strong></td></tr>
++     <tr><td>Issue date</td><td>5 Nov 2026</td></tr>
++     <tr><td>Due date</td><td>19 Nov 2026</td></tr>
++   </tbody></table>
++ </div>
++ <p>Bill to: <strong>Acme Pty Ltd</strong></p>
++ <table class="lines"><thead><tr><th>Description</th><th class="amount">Qty</th><th class="amount">Unit price</th><th>Tax code</th><th class="amount">GST</th><th class="amount">Amount</th></tr></thead>
++ <tbody>
++ <tr><td>Professional services</td><td class="amount">1</td><td class="amount">$1,000.00</td><td>GST</td><td class="amount">$100.00</td><td class="amount">$1,000.00</td></tr>
++ <tr><td>Subscription</td><td class="amount">1</td><td class="amount">$250.00</td><td>GST</td><td class="amount">$25.00</td><td class="amount">$250.00</td></tr>
++ </tbody></table>
++ <table class="totals"><tbody>
++   <tr><th>Subtotal (excl. GST)</th><td class="amount">$1,250.00</td></tr>
++   <tr><th>GST</th><td class="amount">$125.00</td></tr>
++   <tr class="total"><th>Total</th><td class="amount">$1,375.00</td></tr>
++ </tbody></table>
++ <h2 class="how">How to pay</h2>
++ <div class="pay pay-bank"><strong>Pay by bank transfer</strong><table class="meta remit"><tbody><tr><td>Account name</td><td>Harbour Co Pty Ltd</td></tr><tr><td>BSB</td><td>062-000</td></tr><tr><td>Account number</td><td>10203040</td></tr></tbody></table><br>Reference: <strong>INV-000001</strong><br><em class="remit-check">Our bank details do not change by email. If you are told they have changed, phone us on a number you already know and confirm before you pay.</em></div>
++ <div class="pay pay-stripe"><strong>Pay online by card (Stripe)</strong><br>Ask us for a secure payment link.</div>
++ <p>Amounts in AUD.</p>
++ </body></html>
+
+ ❯ apps/worker/src/invoice-email-nothing-owed.db.test.ts:227:70
+    225|     for (const [where, body] of parts(m)) {
+    226|       expect(body, where).toContain(NOTHING_OWED);
+    227|       for (const p of PAYMENT) expect(body, `${where} has ${p}`).not.t…
+       |                                                                      ^
+    228|     }
+    229|     // The stored PDF is attached unchanged: it is the document of rec…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-nothing-owed.db.test.ts > SS-PLAT-526 the invoice email asks for money only when money is owed, in the HTML and the text [T-0487, T-0489 review M1] > SS-PLAT-526 cleared by a credit note: nothing is owed, never "paid", and no payment details
+AssertionError: html has How to pay: expected '<!doctype html>\n<html lang="en"><hea…' not to contain 'How to pay'
+
+- Expected
++ Received
+
+- How to pay
++ <!doctype html>
++ <html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><title>INV-000001</title><style>
++   @page { size: A4; margin: 18mm 16mm; }
++   body { font-family: Helvetica, Arial, sans-serif; font-size: 10.5pt; color: #111; }
++   h1 { font-size: 20pt; margin: 0 0 4mm; }
++   .parties { display: flex; justify-content: space-between; margin-bottom: 8mm; }
++   table { width: 100%; border-collapse: collapse; }
++   th, td { padding: 2mm 1.5mm; text-align: left; vertical-align: top; }
++   thead th { border-bottom: 1px solid #333; }
++   td.amount, th.amount { text-align: right; white-space: nowrap; }
++   .totals { width: 45%; margin-left: auto; margin-top: 6mm; }
++   .totals th { text-align: left; font-weight: normal; }
++   .totals tr.total th, .totals tr.total td { font-weight: bold; border-top: 1px solid #333; }
++   .meta td { padding: 0.5mm 0; }
++   .meta td:first-child { padding-right: 4mm; }
++   .pay { margin-top: 8mm; padding: 3mm 4mm; border: 1px solid #333; }
++   .pay a { color: #0b3d91; word-break: break-all; }
++   .pay + .pay { margin-top: 3mm; }
++   h2.how { font-size: 12pt; margin: 8mm 0 0; }
++   h2.how + .pay { margin-top: 3mm; }
++   .remit { margin-top: 1.5mm; }
++   .logo { display: block; max-height: 22mm; max-width: 70mm; margin-bottom: 4mm; }
++ </style></head>
++ <body>
++ <p class="due-note">Nothing is owed on this invoice, so there is nothing to pay.</p>
++ <h1>Tax invoice</h1>
++ <div class="parties">
++   <div><strong>Harbour Co Pty Ltd</strong><br>ABN 51 824 753 556</div>
++   <table class="meta" style="width:auto"><tbody>
++     <tr><td>Invoice number</td><td><strong>INV-000001</strong></td></tr>
++     <tr><td>Issue date</td><td>5 Nov 2026</td></tr>
++     <tr><td>Due date</td><td>19 Nov 2026</td></tr>
++   </tbody></table>
++ </div>
++ <p>Bill to: <strong>Acme Pty Ltd</strong></p>
++ <table class="lines"><thead><tr><th>Description</th><th class="amount">Qty</th><th class="amount">Unit price</th><th>Tax code</th><th class="amount">GST</th><th class="amount">Amount</th></tr></thead>
++ <tbody>
++ <tr><td>Professional services</td><td class="amount">1</td><td class="amount">$1,000.00</td><td>GST</td><td class="amount">$100.00</td><td class="amount">$1,000.00</td></tr>
++ <tr><td>Subscription</td><td class="amount">1</td><td class="amount">$250.00</td><td>GST</td><td class="amount">$25.00</td><td class="amount">$250.00</td></tr>
++ </tbody></table>
++ <table class="totals"><tbody>
++   <tr><th>Subtotal (excl. GST)</th><td class="amount">$1,250.00</td></tr>
++   <tr><th>GST</th><td class="amount">$125.00</td></tr>
++   <tr class="total"><th>Total</th><td class="amount">$1,375.00</td></tr>
++ </tbody></table>
++ <h2 class="how">How to pay</h2>
++ <div class="pay pay-bank"><strong>Pay by bank transfer</strong><table class="meta remit"><tbody><tr><td>Account name</td><td>Harbour Co Pty Ltd</td></tr><tr><td>BSB</td><td>062-000</td></tr><tr><td>Account number</td><td>10203040</td></tr></tbody></table><br>Reference: <strong>INV-000001</strong><br><em class="remit-check">Our bank details do not change by email. If you are told they have changed, phone us on a number you already know and confirm before you pay.</em></div>
++ <div class="pay pay-stripe"><strong>Pay online by card (Stripe)</strong><br>Ask us for a secure payment link.</div>
++ <p>Amounts in AUD.</p>
++ </body></html>
+
+ ❯ apps/worker/src/invoice-email-nothing-owed.db.test.ts:241:70
+    239|       expect(body, where).toContain(NOTHING_OWED);
+    240|       expect(body.toLowerCase(), where).not.toContain('paid in full');
+    241|       for (const p of PAYMENT) expect(body, `${where} has ${p}`).not.t…
+       |                                                                      ^
+    242|     }
+    243|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 passed (5)
+   Start at  09:14:57
+   Duration  5.52s (transform 1.04s, setup 0ms, import 1.81s, tests 2.92s, environment 0ms)
+

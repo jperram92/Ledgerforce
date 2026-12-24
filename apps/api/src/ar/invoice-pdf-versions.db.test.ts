@@ -143,6 +143,7 @@ const reissueBody = (digest: string) => ({
   seller_matches: true,
   buyer_matches: true,
   lines_match: true,
+  email_sends: false,
 });
 
 beforeAll(async () => {
@@ -290,6 +291,7 @@ describe('SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-04
       mismatch_by_you: false,
       reissue_allowed: true,
       latest_review: null,
+      reviews: [],
       remittance: { account_name: 'Harbour Co Pty Ltd', bsb: '062-000', last3: '040' },
       document: {
         seller: { legal_name: 'Harbour Co Pty Ltd', abn: '51824753556' },
@@ -335,6 +337,19 @@ describe('SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-04
     expect(await short.json()).toMatchObject({ error: 'review_invalid_reason' });
     const bad = await decide('legApprover', { ...reissueBody(view.digest), outcome: 'maybe' });
     expect(bad.status).toBe(400);
+    // Re-review 1 L-6: the decision says what the page promised about the email.
+    const { email_sends: _e, ...noPromise } = reissueBody(view.digest);
+    void _e;
+    expect((await decide('legApprover', noPromise)).status).toBe(400);
+    const promised = await decide('legApprover', {
+      ...reissueBody(view.digest),
+      email_sends: true,
+    });
+    expect(promised.status).toBe(409);
+    expect(await promised.json()).toMatchObject({
+      error: 'review_email_changed',
+      message: expect.stringContaining('reload the page'),
+    });
     expect(await countRequests()).toBe(before);
   });
 
@@ -371,6 +386,14 @@ describe('SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-04
       await call('GET', `${base(leg)}/review${q(leg)}`, 'legOwner')
     ).json()) as Record<string, unknown>;
     expect(theirs).toMatchObject({ mismatch_by_you: false, reissue_allowed: true });
+    // Re-review 1 L-9: the other person sees the mismatch, who recorded it and why.
+    expect(theirs['reviews']).toEqual([
+      expect.objectContaining({
+        outcome: 'mismatch',
+        reason: 'The buyer on the stored PDF is not the buyer of the invoice today.',
+        reviewer_name: expect.stringMatching(/\S/),
+      }),
+    ]);
     expect(await countRequests()).toBe(before);
   });
 

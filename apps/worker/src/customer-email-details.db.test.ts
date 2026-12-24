@@ -8,7 +8,8 @@
  *   stored PDF, or a PDF stored before snapshots) it names no seller and tells the customer to check
  *   by phone on a number they already know.
  * SS-PLAT-524 — the invoice email states the balance owing when it is sent (part paid: also the
- *   total and what was received; paid: "paid in full", no payment link), and a payment link is
+ *   total and what was received; nothing owed: "Nothing is owed on this invoice", no payment link, in
+ *   the text and the HTML — T-0489 security review M1, I3, DL-1756), and a payment link is
  *   offered only when Stripe is allowed by both the PDF's printed methods and the company's live
  *   accepted methods (none saved on either side = the billing format decides, as before).
  */
@@ -28,6 +29,7 @@ import {
   type PostedInvoiceFixture,
 } from '@ledgerforce/documents/testing';
 import {
+  NOTHING_OWED_NOTE,
   REMINDER_QUEUED_TOPIC,
   reminderEmailHandler,
   storedInvoiceEmailHandler,
@@ -275,7 +277,7 @@ describe('SS-PLAT-524 the invoice email states what is owed and offers a link on
     }
   }, 90_000);
 
-  it('SS-PLAT-524 part paid: the balance owing, the total and what was received; paid: "paid in full" and no link', async () => {
+  it('SS-PLAT-524 part paid: the balance owing, the total and what was received; paid: "nothing is owed" and no link, text and HTML', async () => {
     const part = await fixture();
     await storePdf(part);
     await pay(part, '375.00');
@@ -290,9 +292,12 @@ describe('SS-PLAT-524 the invoice email states what is owed and offers a link on
     await pay(paid, '1375.00');
     const p = links();
     const n = await emailWith(paid, p);
-    expect(n?.text).toContain('This invoice has been paid in full; nothing is due.');
-    expect(n?.text).not.toContain('Amount due');
-    expect(n?.text).not.toContain('Pay online');
+    for (const body of [n?.text ?? '', n?.html ?? '']) {
+      expect(body).toContain(NOTHING_OWED_NOTE);
+      expect(body).not.toContain('Amount due');
+      expect(body).not.toContain('Pay online');
+      expect(body).not.toContain('How to pay');
+    }
     expect(p.asked).toBe(0);
   }, 90_000);
 });

@@ -1,0 +1,33 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:46321
+(node:28131) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-email-nothing-owed.db.test.ts (5 tests | 1 failed | 4 skipped) 1235ms
+     × SS-PLAT-526 a receipt allocated to the invoice mid-send waits for the email to finish, then commits 265ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-nothing-owed.db.test.ts > SS-PLAT-526 the amount the email states cannot change while it is sent: the open-item lock [T-0487 review I4] > SS-PLAT-526 a receipt allocated to the invoice mid-send waits for the email to finish, then commits
+AssertionError: expected 'settled' to be 'pending' // Object.is equality
+
+Expected: "pending"
+Received: "settled"
+
+ ❯ apps/worker/src/invoice-email-nothing-owed.db.test.ts:297:42
+    295|       await sending;
+    296|       paying = pay(x, '1375.00');
+    297|       expect(await stillPending(paying)).toBe('pending');
+       |                                          ^
+    298|     } finally {
+    299|       release();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 skipped (5)
+   Start at  09:14:52
+   Duration  4.07s (transform 1.05s, setup 0ms, import 1.90s, tests 1.24s, environment 0ms)
+

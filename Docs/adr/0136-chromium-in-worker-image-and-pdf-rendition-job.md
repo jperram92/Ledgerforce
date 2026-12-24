@@ -537,3 +537,13 @@ an independent security review of T-0487).
 | Version list, marked downloads, review routes, permissions, step-up (SS-PLAT-509, SS-PLAT-510) | `apps/api/src/ar/invoice-pdf-versions.db.test.ts` | api-db tests |
 | Invoice page: versions and review at 1440 and 390 with axe (SS-PLAT-509, SS-PLAT-511) | `tests/e2e/web/invoice-pdf-versions.spec.ts` | Playwright |
 | Email preview, nothing owed, owed at send time, part paid (SS-PLAT-526); mismatch needs another person (SS-PLAT-527); pending, parallel reviews, parallel deliveries (SS-PLAT-528); Sync-issue scope, legacy failures, mismatch keeps issues open (SS-PLAT-529) | `apps/worker/src/invoice-pdf-review.db.test.ts`, `packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts`, `apps/api/src/ar/invoice-pdf-versions.db.test.ts`, `tests/e2e/web/invoice-pdf-versions.spec.ts` | db, api-db, Playwright |
+
+### Amendment 7, re-review 1 additions — 2026-12-24 (T-0487 re-review 1, DL-1760, DL-1761; still Proposed)
+
+- A held invoice email is sent once after a `reissue` decision whatever is owed. When nothing is
+  owed at send time, the email says so and has no payment section, bank details or link (DL-1756).
+  This replaces the rule "nothing owed, no email" of DL-1736, so an invoice no longer stays held
+  without an email: if a payment is later reversed, the invoice is reminded as usual (L-5).
+- A `reissue` whose PDF request failed with REVIEW_OUTDATED no longer keeps the invoice pending
+  once the details are back as reviewed. A new decision replaces it and closes that failure's Sync
+  issue (L-8).
