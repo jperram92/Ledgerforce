@@ -16,7 +16,7 @@
  *   cash share falls only in its own period (AC-3, RQ-0262 Finding 1).
  */
 import { randomUUID } from 'node:crypto';
-import Decimal from 'decimal.js';
+import { Decimal } from 'decimal.js';
 import { reverseAllocation } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { BAS_LABELS, basLabels, PRESENTED_BAS_LABELS, setTaxSettings } from '@ledgerforce/tax';
@@ -534,10 +534,12 @@ describe('SS-PLAT-538 m3: two earlier periods, lodged out of order, carry into o
     expect(oct.carriedInTotal.decreaseTax).toBe('155.0100');
     // The carry is exactly the two amounts left out, label by label.
     for (const l of BAS_LABELS)
-      expect([l, oct.carriedInLabels[l]]).toEqual([
+      expect([
         l,
-        new Decimal(augBefore.excludedLabels[l]).plus(sepBefore.excludedLabels[l]).toFixed(4),
-      ]);
+        new Decimal(oct.carriedInLabels[l]).equals(
+          new Decimal(augBefore.excludedLabels[l]).plus(sepBefore.excludedLabels[l]),
+        ),
+      ]).toEqual([l, true]);
     expect(oct.reportedRaw['1A']).toBe('-155.0100');
     expect(oct.gstReconciliation).toMatchObject({
       gstControl: '0.0000',
