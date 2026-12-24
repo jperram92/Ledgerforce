@@ -4,8 +4,13 @@
  * (app.account_system_role_ext) each move to another account, and app.account_role_binding shows the
  * new account. A disallowed type, an archived account or a non-postable account is refused with
  * the database's own message, and the binding is unchanged.
+ *
+ * SS-PLAT-537 (T-0482, T-0457 security re-review 2 L-B, DL-1746): a re-bind changes the accounts
+ * the BAS reads (GST_COLLECTED, GST_PAID …), so it holds the BAS recording fence in SHARE mode. It
+ * waits while a lodged BAS is being recorded, and it takes the fence as its first statement, so it
+ * holds no other lock (no relation, row or advisory lock) while it waits.
  */
-import { createDb, withTenant, type Database } from '@ledgerforce/db';
+import { closeBasRecordingFence, createDb, withTenant, type Database } from '@ledgerforce/db';
 import { createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
 import { sql, type Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -40,7 +45,7 @@ const rebind = (role: string, accountId: string) =>
 
 beforeAll(async () => {
   tdb = await createTestDatabase({ migrate: true });
-  db = createDb(tdb.url('lf_app'), 2);
+  db = createDb(tdb.url('lf_app'), 3);
   await inTenant(async (trx) => {
     await trx.insertInto('app.tenant').values({ id: T, name: 'Rebind Pty Ltd' }).execute();
     for (const name of ['Rebind Pty Ltd', 'Sister Pty Ltd']) {
@@ -133,4 +138,62 @@ describe('T-0146: re-bind a system role', () => {
       code: 'UNKNOWN_ACCOUNT',
     });
   });
+});
+
+describe('SS-PLAT-537: a re-bind waits for a BAS being recorded and takes the fence first [T-0482]', () => {
+  it('SS-PLAT-537 the re-bind waits for the recorder, holding no other lock while it waits', async () => {
+    const target =
+      (
+        await tdb.admin.query<{ id: string }>(
+          `INSERT INTO app.account (tenant_id, company_id, code, name, type, subtype, normal_balance)
+           VALUES ($1, $2, '6993', 'Spare 6993', 'expense', 'operating_expense', 'debit') RETURNING id`,
+          [T, companyId],
+        )
+      ).rows[0]?.id ?? '';
+    let release = () => {};
+    let closed = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const fenced = new Promise<void>((r) => (closed = r));
+    const recorder = inTenant(async (trx) => {
+      await closeBasRecordingFence(trx, companyId);
+      closed();
+      await gate;
+    });
+    await fenced;
+    let done = false;
+    const change = rebind('ROUNDING', target).then((r) => {
+      done = true;
+      return r;
+    });
+    // Wait until the re-bind is blocked on an advisory lock (polling the catalogue, no fixed sleep
+    // decides the result; the bound only stops a broken test).
+    let waiter: number | undefined;
+    for (let i = 0; i < 200 && waiter === undefined && !done; i++) {
+      waiter = (
+        await tdb.admin.query<{ pid: number }>(
+          `SELECT pid FROM pg_locks
+            WHERE locktype = 'advisory' AND NOT granted
+              AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`,
+        )
+      ).rows[0]?.pid;
+      if (waiter === undefined) await new Promise((r) => setTimeout(r, 25));
+    }
+    expect(done).toBe(false);
+    expect(waiter).toBeDefined();
+    // While it waits, the re-bind's session holds nothing but its own transaction id.
+    const held = (
+      await tdb.admin.query<{ locktype: string; relation: string | null; mode: string }>(
+        `SELECT locktype, relation::regclass::text AS relation, mode FROM pg_locks
+          WHERE pid = $1 AND granted AND locktype NOT IN ('virtualxid', 'transactionid')
+          ORDER BY 1, 2, 3`,
+        [waiter],
+      )
+    ).rows;
+    expect(held).toEqual([]);
+    expect(await boundTo('ROUNDING')).not.toBe(target);
+    release();
+    await recorder;
+    expect(await change).toMatchObject({ role: 'ROUNDING', accountId: target, changed: true });
+    expect(await boundTo('ROUNDING')).toBe(target);
+  }, 60_000);
 });

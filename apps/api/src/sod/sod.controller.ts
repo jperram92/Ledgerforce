@@ -8,6 +8,7 @@ import {
   Query,
   Res,
 } from '@nestjs/common';
+import { holdBasRecordingFenceForTenant } from '@ledgerforce/db';
 import { SOD_THRESHOLDS, type SodSettings, type SodThreshold } from '@ledgerforce/shared/sod';
 import type { Response } from 'express';
 import { sql } from 'kysely';
@@ -129,6 +130,9 @@ export class SodController {
     // ADR-0085, DL-0711: required before the body is read; not stored (replay-safe by state).
     requireKey(key);
     const trx = this.tx.get();
+    // T-0482 (DL-1746): the report time zone is a BAS input (the day a note is held, a lodgement
+    // recorded): wait for any lodged BAS being recorded in this tenant, before anything else.
+    await holdBasRecordingFenceForTenant(trx);
     const current = await loadSodSettings(trx);
     const { next, reason } = changed(body, current.settings);
     if (current.setAt !== null && same(next, current.settings)) {

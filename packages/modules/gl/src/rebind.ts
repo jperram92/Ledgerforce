@@ -6,8 +6,13 @@
  * must fit the role, it must be active, postable and carry is_control exactly for control roles, and
  * a binding's role and company never change. A refusal comes back as REBIND_REFUSED with the
  * database's message. Readers use app.account_role_binding.
+ *
+ * BAS recording fence (T-0482, T-0457 security re-review 2 L-B, DL-1746): the BAS labels recognise
+ * the GST accounts by these roles, so a re-bind holds the fence in SHARE mode until commit, as its
+ * first statement (before any read, row or other lock): it waits while a lodged BAS is being
+ * recorded, and a recording never sees two states of the roles.
  */
-import type { Database } from '@ledgerforce/db';
+import { holdBasRecordingFence, type Database } from '@ledgerforce/db';
 import { sql, type Transaction } from 'kysely';
 import { bindingTableFor, isSystemRole } from './system-roles.ts';
 
@@ -46,6 +51,7 @@ export async function rebindSystemRole(
     throw new RebindError('UNKNOWN_ACCOUNT', 'account not found in this company');
   }
   const accountId = c.accountId.toLowerCase();
+  await holdBasRecordingFence(trx, companyId);
   const account = await trx
     .selectFrom('app.account')
     .select('id')

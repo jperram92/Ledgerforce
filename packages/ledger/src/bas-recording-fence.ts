@@ -10,8 +10,9 @@
  * allocation and allocation reversal here (allocations feed cash-basis labels; T-0457 security
  * re-review L-B, DL-1674), and each adjustment note in packages/modules/ar.
  *
- * Not every input is fenced: a change to `account_system_role` (which recognises the GST
- * accounts) or a write by direct SQL as lf_app is not; those are module rules, carded in T-0482.
+ * A re-bind of a system role (`rebindSystemRole` in packages/modules/gl, which changes
+ * `account_system_role`, the GST accounts the BAS reads) holds the fence in SHARE mode as its first
+ * statement (T-0482, DL-1746). A write by direct SQL as lf_app is not fenced: that is a module rule.
  * A replayed recording or confirmation writes nothing and answers before taking the lock (L-A).
  *
  * The fence never makes writers wait for each other (posts of one company already serialise on
@@ -23,30 +24,12 @@
  * (one is aborted with 40P01); no product code does both. REPEATABLE READ was not used: the
  * posting engine and its guards are written for READ COMMITTED, and the request transaction is
  * already open when the recorder runs.
+ *
+ * The functions live in `@ledgerforce/db` since T-0482 (DL-1746), so that `@ledgerforce/gl` can use
+ * them without a dependency cycle; they are re-exported here unchanged.
  */
-import type { Database } from '@ledgerforce/db';
-import { sql, type Transaction } from 'kysely';
-
-/** The lock key: the same string the tax module's recordBasLodgement locks exclusively. */
-export const basRecordingLockKey = (companyId: string): string =>
-  `lf.bas-lodgement:${companyId.toLowerCase()}`;
-
-/** A writer: hold the fence in SHARE mode until commit (waits only while a BAS is being recorded). */
-export async function holdBasRecordingFence(
-  trx: Transaction<Database>,
-  companyId: string,
-): Promise<void> {
-  await sql`SELECT pg_advisory_xact_lock_shared(hashtextextended(${basRecordingLockKey(companyId)}, 0))`.execute(
-    trx,
-  );
-}
-
-/** A recorder: hold the fence in EXCLUSIVE mode until commit (waits for writers in flight). */
-export async function closeBasRecordingFence(
-  trx: Transaction<Database>,
-  companyId: string,
-): Promise<void> {
-  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${basRecordingLockKey(companyId)}, 0))`.execute(
-    trx,
-  );
-}
+export {
+  basRecordingLockKey,
+  closeBasRecordingFence,
+  holdBasRecordingFence,
+} from '@ledgerforce/db';
