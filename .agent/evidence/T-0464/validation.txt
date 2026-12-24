@@ -1,0 +1,8 @@
+# T-0464 validation, 2026-12-24 (after merging claude/loving-lovelace-nozqpk 2abf1a56)
+vitest db packages/modules/ar/src + packages/modules/tax/src + packages/db/src: 82 files, 1665 tests, exit 0
+model (A)(B) LF_BAS_MODEL_RUNS=300 seeds 45710, 4640, 99: passed (model-runs.txt); default run 8 passed
+vitest api-db apps/api/src/tax: 13 passed; vitest web apps/web/src/reports: 11 passed
+Playwright bas-lodged-statement + bas-lodged-review + bas-preparation: 26 passed (axe in fixture)
+pnpm typecheck 0; eslint 0 (19 changed ts/tsx files); prettier --check 0; Semgrep 0 findings on 19 files
+evidence:tests db SS-PLAT-530..534 passed; api-db SS-PLAT-534 passed
+gate evidence T-0464 PASS; gate memory T-0464 PASS; verify.sh not run (coordinator instruction)

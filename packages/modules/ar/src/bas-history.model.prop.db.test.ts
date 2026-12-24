@@ -26,6 +26,9 @@
  *   decrease does not belong here under R10 (it belongs to the first BAS lodged while its note
  *   was held, and a missed claim there is corrected after it): the warning must list it and name
  *   that later BAS (`betweenClaims`);
+ * - T-0464 (ADR-0140 A10, DL-1741): records may be confirmations; the preparer may enter what a
+ *   recorded BAS claimed or record a revision with the ATO that claims nothing; a decrease already
+ *   warned is asserted again on every later BAS (the warning stays until settled);
  * - (R) a BAS recorded with claims that differ from what was lodged, when the records show it
  *   (re-review 4 T1, A8), warns on its own page about each such decrease;
  * - (C) a history where every period is prepared on time, lodged and recorded at once, in order,

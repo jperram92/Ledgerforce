@@ -8627,3 +8627,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - a row "GST on invoices not yet paid" (deferred: it needs its own query by document, and it would hide a real error of the same size unless computed exactly);
   - deduct GST-ADJ credits on GST paid (review m2; no product path posts them today). Left open, recorded on card T-0499.
 - ADR: none · Status: accepted
+
+### DL-1739 — T-0464 (RQ-0257): what was lodged is recorded as append-only lodgement statements that supersede the stored snapshot
+- Date: 2026-12-24 · By: claude · Task: T-0464 · Category: accounting
+- Decision: a lodged BAS gets versioned records: the 0116 snapshot is version 0; `entered`, `revision` and `correction` statements are new versions with a reason, the labels as lodged and the decreases claimed (migration `ar_bas_lodgement_statement`, insert-only, RLS ENABLE and FORCE, immutable even for the table owner). The latest version is the effective record, read through security_invoker views. A correction may give the true lodgement day; a revision needs its day. ADR-0140 A10 R18 and R19.
+- Why: the T-0464 release conditions (M4 revision, M3 mistyped day and wrong tick, S3 entered claim, re-review 2 late record): the snapshot was immutable and a second lodgement of the period is refused, so nothing could correct the stored claims and GST was overpaid or claimed twice. The ATO keeps the first lodged BAS and treats a revision as a new version of the period (RQ-0257 F1); Xero cannot record an outside revision and QuickBooks overwrites the first figures (F2), which loses what was first lodged, so LedgerForce keeps both.
+- Alternatives: UPDATE the snapshot (refused: posted records are immutable, directive 6); a second lodgement row (refused: ALREADY_LODGED and the one-claim rule would see two records); a free-text note only (does not change carry-forward).
+- ADR: ADR-0140 A10 · Status: accepted
+
+### DL-1740 — T-0464 (RQ-0257): carry-forward, notes held and the stored-claim warning read the effective record; same permission as recording
+- Date: 2026-12-24 · By: claude · Task: T-0464 · Category: accounting
+- Decision: carry-forward (R10), notes held on the lodgement day, the one-claim rule (checked at commit) and the late-record checks read the effective record. STORED_CLAIM_AFTER_LODGEMENT_DAY replays only effective records stored at lodgement, so an entered, revised or corrected record settles it; until then it shows on every later BAS not yet lodged. Recording a statement needs `tax.bas.prepare`, as recording the lodgement does; no new permission and no security ADR. ADR-0140 A10 R19 to R21.
+- Why: re-review 5 check 2 of T-0457 (the warning stopped after the next BAS was recorded) and T-0488 review 1 item 5; RQ-0257 F4 (who may record a lodgement does not change).
+- Alternatives: a new permission `tax.bas.restate` (rejected: the same person records the lodgement and knows what was lodged; a new permission would need a security ADR for no gain); keeping the warning on the next BAS only (rejected by re-review 5).
+- ADR: ADR-0140 A10 · Status: accepted
+
+### DL-1741 — T-0464: the model test covers confirmations, entered records and revisions, and asserts warned decreases on every later BAS
+- Date: 2026-12-24 · By: claude · Task: T-0464 · Category: testing
+- Decision: `bas-history.model.prop.db.test.ts` gains steps `confirmed` (recorded without a snapshot and confirmed at once), `enter` (the preparer enters the lodged claims where the record differs) and `revise` (revised with the ATO to claim nothing, recorded as a revision); records and statements are moved to their simulated moments (test database only, helpers `lodgeConfirmedAt`, `restateAt`). The `acknowledged` skip is removed: since the warning stays on every later BAS (A10 R20), a decrease already warned is asserted again. The run asserts that entered records, revisions and confirmations are reached. The statement form names decreases as the warnings do (candidates carry `adjustmentNoteNo` and `sharesReferenceAndDate`, DL-1755).
+- Why: the coordinator's T-0464 assignment (extend the model with entered records, revisions and confirmations); the skip was only right while the warning showed on the next BAS alone.
+- Alternatives: fixed histories only (rejected: the model finds orders nobody imagined).
+- ADR: ADR-0140 A10 · Status: accepted

@@ -670,3 +670,56 @@ generated with weight 2 of 11, and the property asserts at least one BAS in betw
 | Form text; a BAS between, at 1440 and 390, axe clean | `tests/e2e/web/bas-lodged-review.spec.ts` (SS-PLAT-505, 506) | Playwright |
 | 60 late lodgements, timing ceiling | `packages/modules/ar/src/bas-stored-claim-timing-t0488.db.test.ts` (SS-PLAT-507) | `pnpm test:db` |
 | Model with gap orders; U1 as a fixed history | `packages/modules/ar/src/bas-history.model.prop.db.test.ts` (SS-PLAT-508) | `pnpm test:db` |
+
+## Amendment A10 (2026-12-24, T-0464): what was actually lodged, revisions and corrections
+
+Status: **Accepted** (category accounting, DL-0263 delegation; DL-1739, DL-1740, DL-1741).
+Source: RQ-0257; the release conditions of T-0464 (T-0457 accounting review 1 M4 and M3,
+re-review 2, re-review 3 S3, re-review 5 check 2; T-0488 review 1 item 5).
+
+**Context.** The snapshot stored with a lodgement (A4 R11) is LedgerForce's preparation when the
+lodgement is recorded. A late record, a BAS edited before lodging, a revision with the ATO, a
+mistyped lodgement day or a wrong tick on the confirmation form leave the stored claims different
+from what the ATO holds, and nothing could correct them: the snapshot is immutable and a second
+lodgement of the period is ALREADY_LODGED.
+
+**Decision.**
+- R18. A lodged BAS has a record in versions. Version 0 is the 0116 snapshot (stored at lodgement
+  or by the preparer's confirmation). Each later version is an append-only *lodgement statement*
+  (migration `ar_bas_lodgement_statement`): `entered` (the BAS as lodged differs from the stored
+  figures), `revision` (revised with the ATO; needs the revision day, on or after the lodgement day) or `correction` (the record
+  was mistyped; may give the true lodgement day, after the period end and not in the future). Each
+  carries a reason (1 to 500 characters), the labels as lodged and the decreases with GST over $75
+  it claimed. Nothing stored is updated or deleted; the latest version is the *effective record*.
+- R19. Everything that reads a lodgement reads the effective record: carry-forward (R10), notes held
+  on the lodgement day (the effective lodgement day), the one-claim rule (a decrease is claimed by
+  at most one effective record, checked at commit), the late-record checks and the replay of A8.
+  A revision or entered record that leaves a decrease out releases it to the next BAS not yet
+  lodged (the M4 example); an entered record saying September claimed nothing makes October carry
+  the decrease (the S3 example).
+- R20. STORED_CLAIM_AFTER_LODGEMENT_DAY replays only effective records stored at lodgement
+  (`at_lodgement`). An entered, revised or corrected record is the preparer's statement of what was
+  lodged and settles the warning. Until it is settled, the warning shows on every later BAS not yet
+  lodged, not only the next one (re-review 5 check 2; A9 "the warning may repeat" ends here).
+- R21. The same permission as recording a lodgement, `tax.bas.prepare`, records a statement
+  (`POST /tax/bas/lodgements/:id/statements`, idempotent, audited); an auditor sees every version
+  but no form. No security ADR is needed: who may record a lodgement does not change (RQ-0257 F4).
+- R22. The page names a decrease in the statement form as the warnings do (A9, DL-1755): "the RH-1
+  decrease of 20 Jul 2026", with its adjustment note when another decrease shares reference and
+  date.
+
+**Consequences.** Journals and goldens are unchanged: a statement changes what LedgerForce
+believes the ATO holds, not the ledger. A statement cannot claim a decrease another effective
+record claims (ALREADY_CLAIMED); the preparer first corrects the other record. Another module can
+require a statement of the lodged figures by calling `recordLodgedBasStatement` after
+`recordLodgedBas` in the same transaction, and can test for one with `lodgedBasSnapshot(...)
+.origin` (`entered`, `revision` or `correction`) and `.history`.
+
+| Covered by | Test | Command |
+|---|---|---|
+| Revision releases a claim; corrected lodgement day; wrong confirmation corrected | `packages/modules/ar/src/bas-lodged-statement.db.test.ts` (SS-PLAT-530) | `pnpm test:db` |
+| Entered labels and claims; carry-forward follows them | same file (SS-PLAT-531) | `pnpm test:db` |
+| Warning stays on every later BAS until settled; entered records settle it | same file (SS-PLAT-532) | `pnpm test:db` |
+| Refusals, replay, immutability (even for the table owner) | same file (SS-PLAT-533) | `pnpm test:db` |
+| Route, form, versions table; naming as the warnings | `apps/api/src/tax/bas.db.test.ts`, `tests/e2e/web/bas-lodged-statement.spec.ts` (SS-PLAT-534) | `pnpm test:api-db`, Playwright |
+| Model with confirmations, entered records and revisions; warned decreases asserted on every later BAS | `packages/modules/ar/src/bas-history.model.prop.db.test.ts` (SS-PLAT-482) | `pnpm test:db` |
