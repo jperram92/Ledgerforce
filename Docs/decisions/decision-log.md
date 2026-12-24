@@ -8386,3 +8386,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: RQ-0258 F9: a customer must not be chased for an invoice it never received; Xero reminds only for sent invoices; LedgerForce cannot require "sent" for all invoices because email is optional.
 - Alternatives: reminders as today (rejected: chases unseen invoices); require a sent invoice email for every reminder (rejected: breaks companies that invoice from Salesforce or by hand).
 - ADR: none · Status: accepted
+
+### DL-1733 — T-0489: the overdue reminder names the seller as on the invoice the customer holds, or no seller
+- Date: 2026-12-23 · By: claude · Task: T-0489 · Category: security
+- Decision: The reminder email reads the seller's name from the snapshot of the invoice's PDF version in force (`findCurrentDocumentRendition`), never live from `app.company`. Without a snapshot (no stored PDF, or one stored before migration 0118) it names no seller and says "The invoice we sent shows who it is from. If you are not expecting this reminder, phone us on a number you already know." Future statement and adjustment-note emails follow the same rule (their document's snapshot or as-at data), written in the email module's file comment and tracked by T-0497.
+- Why: RQ-0260 F2, F3: a familiar invoice number with an unfamiliar sender name is the payment-redirection pattern; the reminder refers to the invoice the customer holds and must not contradict it (the T-0470 M-3 rule, DL-1700).
+- Alternatives: live name (Xero's behaviour, RQ-0260 F1; rejected for the reason above); "now trading as X (formerly Y)" (rejected: normalises the mismatch); blocking reminders after a rename (rejected: stops collections for a cosmetic change).
+- ADR: none · Status: accepted
+
+### DL-1734 — T-0489: the invoice email states the balance owing when sent; a payment link needs Stripe in both the printed and the live accepted methods
+- Date: 2026-12-23 · By: claude · Task: T-0489 · Category: product
+- Decision: The invoice email (stored and rendered) states "Amount due" as the balance owing when it is sent, from the invoice's AR open item (receipts and credit notes allocated). When that differs from the total, the text and an HTML note below the invoice also say "Invoice total X; payments and credits received Y"; when nothing is owed, "This invoice has been paid in full; nothing is due." and no payment link. The PDF is unchanged. A payment link is asked for only when Stripe is allowed by both the printed document's accepted methods and the company's live accepted methods; `null` (none saved) leaves the decision to the billing format, as before.
+- Why: RQ-0260 F4, F5; T-0470 security review 3 I-2 and I-3: a held email must not ask for money already paid, and must not offer a card payment after Stripe was turned off.
+- Alternatives: always the total (rejected: asks for money already received); reprint the PDF with the balance (rejected: the tax invoice as issued does not change); live methods only (rejected: the email would offer a method the attached invoice does not print).
+- ADR: none · Status: accepted
+
+### DL-1735 — T-0469: every click on "Download PDF" fetches the file, so an expired session goes to sign-in instead of saving the 401 JSON
+- Date: 2026-12-23 · By: claude · Task: T-0469 · Category: product
+- Decision: The invoice page's "Download PDF" link (still a same-origin `<a href download>`) runs its fetch for every click: plain, Enter, middle (`auxclick`), Ctrl/Cmd, Shift and Alt. A 401 follows the link in the same tab, which the API answers with the sign-in redirect back to the invoice page (DL-1607). Opening the link in a new tab from the context menu stays a navigation with the same redirect. The API, the Fetch Metadata policy (DL-1587) and the pdfUrl rule (T-0449) are unchanged.
+- Why: RQ-0260 F6: after T-0470 a plain click and Enter were fixed, but Chromium handles a middle, Ctrl/Cmd, Shift or Alt click on an `<a download>` as a download with `Sec-Fetch-Dest: empty`, so the 401 JSON was still saved as the PDF (Playwright RED, `.agent/evidence/T-0469/red-1-e2e.txt`).
+- Alternatives: drop `download` so every click is a navigation (rejected: the 409 refusals of T-0470 would show as a JSON page, and "Save link as" would still save the JSON); check the session before the download (rejected: one more request and still racy).
+- ADR: none · Status: accepted
