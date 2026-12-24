@@ -8422,3 +8422,22 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: T-0489 security review I4. The earlier six test files stayed green when the lock was removed.
 - Evidence: `.agent/evidence/T-0487/mutation-review-T0489-no-open-item-lock.txt`.
 - ADR: none · Status: accepted
+
+### DL-1760 — T-0487 re-review 1 K-1, L-5: a held invoice email goes out after a review whatever is owed, saying when nothing is; supersedes DL-1736's "nothing owed, no email"
+- Date: 2026-12-24 · By: claude · Task: T-0487 · Category: security
+- Decision: an ordinary first invoice email goes out even when nothing is owed by send time. It is the customer's copy of the tax invoice, clearly marked "Nothing is owed on this invoice, so there is nothing to pay.", with no payment section, bank details or link in the text or the HTML (DL-1756). The same now applies after a person's `reissue` review: a held email is requested and sent once whatever is owed. The review view no longer has `nothing_owed`, and the stored email no longer skips reviewed invoices with nothing owed. This supersedes the "no email" part of DL-1736; the rest of DL-1736 stands. Result for L-5: after the email the invoice is not held, so if a payment is later reversed the invoice is reminded as usual; it can no longer stay held, with reminders off and nothing open, without anyone being told. L-7 (a download reissues the PDF before the review's own request is handled) already sent the promised email once. A committed test now proves it: the review's request finds version 2 in force, renders nothing and announces it with purpose `invoice_email`.
+- Why: re-review 1 K-1 and L-5, and the coordinator's preference. A customer who never received the invoice should get it, and stating nothing is owed removes the double-payment risk the old rule guarded against.
+- Alternatives: keep "no email" and add a release path for reversed payments (rejected: more states and still silent until someone looks); send no email for any invoice with nothing owed (rejected: the customer has no tax invoice).
+- Evidence: apps/worker/src/invoice-pdf-review.db.test.ts (SS-PLAT-526 paid and paid-after-review, SS-PLAT-528 L-7); RED `.agent/evidence/T-0487/red-rereview1-L5-L10.txt`.
+- ADR: ADR-0136 amendment 7 (re-review 1 additions; Proposed) · Status: accepted
+
+### DL-1761 — T-0487 re-review 1 L-6, L-8, L-9, L-10: the decision carries the email promise; a failed outdated request does not block; every review shown; no Billing To contact said
+- Date: 2026-12-24 · By: claude · Task: T-0487 · Category: security
+- Decision:
+  1. L-6: `POST .../pdf/review` needs `email_sends`, the `email.sends` the page showed. `recordRenditionReview` recomputes it (held, and a Billing To contact exists) and refuses a `reissue` that differs: `EMAIL_CHANGED`, 409 `review_email_changed`, nothing recorded. The page shows the refusal, takes a new key and reloads the details.
+  2. L-8: a `reissue` counts as pending only while its PDF request has no open REVIEW_OUTDATED Sync issue. When a detail is changed back, a new decision is allowed, and it closes that issue with the review note.
+  3. L-9: the view returns every review of the PDF, newest first, with the reviewer's display name, and the page lists them under "Earlier checks".
+  4. L-10: with no Billing To contact the view says `no_recipient` with `sends: false`, and the page says to add one. A `reissue` still requests the email, which is sent once a contact exists and its Sync issue is retried.
+- Why: re-review 1 L-6, L-8, L-9 and L-10. None of them needed a separate card.
+- Evidence: worker db tests (SS-PLAT-526, 527, 528), API db test (400 without `email_sends`, 409 `review_email_changed`, `reviews`), Playwright `invoice-pdf-versions.spec.ts` at 1440 and 390 with axe. Two mutations, each caught by 1 test: no promise check, and an outdated request still counted as pending.
+- ADR: ADR-0143 amendment 4 (re-review 1 additions; Proposed) · Status: accepted

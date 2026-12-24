@@ -183,6 +183,7 @@ const review = {
   mismatch_by_you: false,
   reissue_allowed: true,
   latest_review: null,
+  reviews: [],
 };
 
 interface Fake {
@@ -280,6 +281,7 @@ const recorded = (outcome: 'reissue' | 'mismatch', requested: string | null) => 
       lines_match: outcome === 'reissue',
       reason: 'x',
       reviewed_by: id(0x48711),
+      reviewer_name: 'Pat Approver',
       reviewed_at: '2026-12-23T05:00:00.000Z',
       sync_issues_closed: 2,
     },
@@ -392,6 +394,7 @@ for (const width of [1440, 390]) {
       seller_matches: true,
       buyer_matches: true,
       lines_match: true,
+      email_sends: true,
     });
     expect(fake.posted[1]?.key).toBe(fake.posted[0]?.key);
     await axe(page, width);
@@ -458,27 +461,70 @@ for (const width of [1440, 390]) {
     expect(fake.errors).toEqual([]);
   });
 
-  test(`SS-PLAT-526: nothing owed — the page says no email goes out @ ${String(width)} [T-0487]`, async ({
+  test(`SS-PLAT-526: nothing owed — the held email still goes out once, saying so @ ${String(width)} [T-0487 re-review 1]`, async ({
     page,
     evidence,
   }) => {
     const fake = await fakeApi(page, 'approver');
     fake.views.push({
       status: 200,
-      body: {
-        ...review,
-        email: { sends: false, reason: 'nothing_owed', to: [], cc: [] },
-        amounts: { total: '440.0000', owed: '0.0000' },
-      },
+      body: { ...review, amounts: { total: '440.0000', owed: '0.0000' } },
     });
     await open(page, `/sales/invoices/${LEG}`, width);
     const check = await startCheck(page);
     const email = check.getByRole('group', { name: 'What happens to the email' });
-    await expect(email).toContainText('Nothing is owed on this invoice');
-    await expect(email).toContainText('no email is sent');
-    await expect(email).not.toContainText('@acme.example');
+    await expect(email).toContainText('sends the held invoice email once to a•••@acme.example');
+    await expect(email).toContainText('if nothing is owed, it says so and gives no way to pay');
     await axe(page, width);
     await evidence('SS-PLAT-526', `invoice-pdf-review-paid-${String(width)}`);
+    expect(fake.errors).toEqual([]);
+  });
+
+  test(`SS-PLAT-526: no Billing To contact — the page says so and promises no email @ ${String(width)} [T-0487 re-review 1 L-10]`, async ({
+    page,
+    evidence,
+  }) => {
+    const fake = await fakeApi(page, 'approver');
+    fake.views.push({
+      status: 200,
+      body: { ...review, email: { sends: false, reason: 'no_recipient', to: [], cc: [] } },
+    });
+    await open(page, `/sales/invoices/${LEG}`, width);
+    const check = await startCheck(page);
+    const email = check.getByRole('group', { name: 'What happens to the email' });
+    await expect(email).toContainText('The customer has no Billing To contact');
+    await expect(email).not.toContainText('sends the held invoice email once to');
+    await axe(page, width);
+    await evidence('SS-PLAT-526', `invoice-pdf-review-no-recipient-${String(width)}`);
+    expect(fake.errors).toEqual([]);
+  });
+
+  test(`SS-PLAT-526: what happens to the email changed — the decision is refused and the page reloads the details @ ${String(width)} [T-0487 re-review 1 L-6]`, async ({
+    page,
+    evidence,
+  }) => {
+    const fake = await fakeApi(page, 'approver');
+    await open(page, `/sales/invoices/${LEG}`, width);
+    const check = await startCheck(page);
+    await check.getByLabel('The seller’s name and ABN are the same').check();
+    await check.getByLabel('The customer is the same').check();
+    await check.getByLabel('The dates, lines and amounts are the same').check();
+    await check
+      .getByLabel('What you checked and found')
+      .fill('Compared the June PDF: all the same.');
+    const viewedBefore = fake.viewed;
+    fake.answers.push({
+      status: 409,
+      body: { error: 'review_email_changed', message: 'reload the page and check again' },
+    });
+    await check.getByRole('button', { name: 'They match — issue it again' }).click();
+    await expect(check.getByRole('alert')).toContainText(
+      'What happens to the email changed since this page was loaded',
+    );
+    expect(fake.posted[0]?.body).toMatchObject({ email_sends: true });
+    await expect.poll(() => fake.viewed).toBeGreaterThan(viewedBefore);
+    await axe(page, width);
+    await evidence('SS-PLAT-526', `invoice-pdf-review-email-changed-${String(width)}`);
     expect(fake.errors).toEqual([]);
   });
 
@@ -501,9 +547,24 @@ for (const width of [1440, 390]) {
           lines_match: true,
           reason: 'The June PDF names Acme Holdings.',
           reviewed_by: id(0x48711),
+          reviewer_name: 'Pat Approver',
           reviewed_at: '2026-12-22T05:00:00.000Z',
           sync_issues_closed: 0,
         },
+        reviews: [
+          {
+            id: id(0x487f2),
+            outcome: 'mismatch',
+            seller_matches: true,
+            buyer_matches: false,
+            lines_match: true,
+            reason: 'The June PDF names Acme Holdings.',
+            reviewed_by: id(0x48711),
+            reviewer_name: 'Pat Approver',
+            reviewed_at: '2026-12-22T05:00:00.000Z',
+            sync_issues_closed: 0,
+          },
+        ],
       },
     });
     await open(page, `/sales/invoices/${LEG}`, width);
@@ -519,6 +580,11 @@ for (const width of [1440, 390]) {
     const why = check.getByRole('note');
     await expect(why).toContainText('credit it in full and raise a new invoice');
     await expect(why).toContainText('Someone who issues credit notes can do this');
+    // Re-review 1 L-9: every earlier check, with who decided and why.
+    const earlier = check.getByRole('region', { name: 'Earlier checks of this PDF' });
+    await expect(earlier).toContainText('Pat Approver');
+    await expect(earlier).toContainText('did not match');
+    await expect(earlier).toContainText('The June PDF names Acme Holdings.');
     await axe(page, width);
     await evidence('SS-PLAT-527', `invoice-pdf-review-mismatch-by-you-${String(width)}`);
     expect(fake.posted).toEqual([]);

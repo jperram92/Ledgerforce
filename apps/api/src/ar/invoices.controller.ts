@@ -170,6 +170,7 @@ const reviewView = (r: RenditionReview) => ({
   lines_match: r.linesMatch,
   reason: r.reason,
   reviewed_by: r.reviewedBy,
+  reviewer_name: r.reviewerName,
   reviewed_at: r.reviewedAt,
   sync_issues_closed: r.syncIssueIds.length,
 });
@@ -212,6 +213,8 @@ const reviewPageView = (v: InvoiceReviewView) => ({
   mismatch_by_you: v.mismatchByViewer,
   reissue_allowed: v.reissueAllowed,
   latest_review: v.latestReview ? reviewView(v.latestReview) : null,
+  // Re-review 1 L-9 (DL-1761): every review of this PDF, newest first.
+  reviews: v.reviews.map(reviewView),
 });
 
 const REVIEW_REFUSALS: Record<string, { status: 404 | 409 | 422; error: string }> = {
@@ -223,6 +226,7 @@ const REVIEW_REFUSALS: Record<string, { status: 404 | 409 | 422; error: string }
   KEY_REUSED: { status: 422, error: 'idempotency_key_reused' },
   NEEDS_ANOTHER_PERSON: { status: 409, error: 'review_needs_another_person' },
   PENDING: { status: 409, error: 'review_pending' },
+  EMAIL_CHANGED: { status: 409, error: 'review_email_changed' },
 };
 const reviewRefusal = (e: unknown): never => {
   if (e instanceof RenditionReviewRefused) {
@@ -242,6 +246,7 @@ interface ReviewBody {
   sellerMatches: boolean;
   buyerMatches: boolean;
   linesMatch: boolean;
+  emailPromised: boolean;
 }
 const reviewBody = (b: unknown): ReviewBody => {
   const o = (typeof b === 'object' && b !== null ? b : {}) as Record<string, unknown>;
@@ -253,7 +258,8 @@ const reviewBody = (b: unknown): ReviewBody => {
   if (o.outcome !== 'reissue' && o.outcome !== 'mismatch') throw bad('outcome');
   if (typeof o.digest !== 'string' || !/^[0-9a-f]{64}$/.test(o.digest)) throw bad('digest');
   if (typeof o.reason !== 'string' || o.reason.length > 2000) throw bad('reason');
-  for (const f of ['seller_matches', 'buyer_matches', 'lines_match']) {
+  // email_sends (re-review 1 L-6, DL-1761): what the page said about the held email.
+  for (const f of ['seller_matches', 'buyer_matches', 'lines_match', 'email_sends']) {
     if (typeof o[f] !== 'boolean') throw bad(f);
   }
   return {
@@ -263,6 +269,7 @@ const reviewBody = (b: unknown): ReviewBody => {
     sellerMatches: o.seller_matches === true,
     buyerMatches: o.buyer_matches === true,
     linesMatch: o.lines_match === true,
+    emailPromised: o.email_sends === true,
   };
 };
 

@@ -327,22 +327,6 @@ function plainBody(
   };
 }
 
-/** Whether a person decided to issue the invoice's PDF again (T-0487 review, outcome reissue). */
-async function reviewedForReissue(
-  trx: Trx,
-  companyId: string,
-  invoiceId: string,
-): Promise<boolean> {
-  const r = await trx
-    .selectFrom('app.document_rendition_review')
-    .select('id')
-    .where('company_id', '=', companyId)
-    .where('document_id', '=', invoiceId)
-    .where('outcome', '=', 'reissue')
-    .executeTakeFirst();
-  return r !== undefined;
-}
-
 /** The payment link when the printed methods allow Stripe (T-0165), else null. */
 async function linkFor(
   trx: Trx,
@@ -425,10 +409,8 @@ function invoiceEmail(
         attachment = stored;
         // Held open by the open-item lock until this transaction (and so the send) ends.
         const amounts = await invoiceAmountOwed(trx, companyId, invoiceId, { lock: true });
-        // Issued again after a person's review and nothing owed any more: no email (DL-1736).
-        if (!amountIsOwed(amounts.owed) && (await reviewedForReissue(trx, companyId, invoiceId))) {
-          return;
-        }
+        // Nothing owed (paid or credited since): the email still goes out, as the customer's copy
+        // of the invoice, saying so and giving no way to pay (DL-1756, DL-1760).
         if (stored.snapshot !== null && stored.snapshot !== undefined) {
           // The body is the attached PDF's document: its snapshot plus the account in force
           // (the check above found the PDF's account still in force) (T-0470 re-review M-3).

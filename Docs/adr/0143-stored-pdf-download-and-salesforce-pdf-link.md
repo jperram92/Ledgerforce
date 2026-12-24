@@ -317,6 +317,16 @@ an independent security review of T-0487).
      person recorded a mismatch for this version) and 409 `review_pending` (a reissue is being
      carried out).
 
+### Amendment 4, re-review 1 additions — 2026-12-24 (T-0487 re-review 1, DL-1760, DL-1761; still Proposed)
+
+- `GET .../pdf/review`: `email.reason` is `held`, `no_recipient` (no Billing To contact; `sends:
+  false`) or `not_held`; `nothing_owed` is removed, because a held email now goes out whatever is
+  owed, saying when nothing is. New `reviews`: every review of the PDF, newest first, each with
+  `reviewer_name`. `latest_review` stays.
+- `POST .../pdf/review`: the body needs `email_sends` (boolean, what the page showed). For a
+  `reissue` that no longer matches what the email would do, the answer is 409
+  `review_email_changed` and nothing is recorded.
+
 ## Links
 
 RQ-0250, RQ-0256, RQ-0148, RQ-0135, ADR-0136, ADR-0054, ADR-0076, ADR-0079, T-0391, T-0440, T-0441, T-0442, T-0449, T-0487, RQ-0258.
