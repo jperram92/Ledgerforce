@@ -1,0 +1,48 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:41867
+(node:12254) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/customer-email-details.db.test.ts (13 tests | 1 failed) 11655ms
+     × SS-PLAT-523 the reminder states what is owed when it is sent; paid in full after it was queued, nothing is sent [review L1] 902ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] > SS-PLAT-523 the reminder states what is owed when it is sent; paid in full after it was queued, nothing is sent [review L1]
+AssertionError: expected [ { to: [ 'ap@acme.example' ], …(3) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "cc": [],
++     "subject": "Payment reminder: invoice INV-000001 is overdue",
++     "text": "Our records show that invoice INV-000001 from Harbour Co Pty Ltd was due on 15 Nov 2026.
++ $0.00 is still outstanding.
++ If you have already paid, please disregard this reminder. Otherwise please arrange payment or contact us.
++ ",
++     "to": [
++       "ap@acme.example",
++     ],
++   },
++ ]
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:315:35
+    313|     const paid = await fixture();
+    314|     await pay(paid, '1375.00');
+    315|     expect(await remindAll(paid)).toEqual([]);
+       |                                   ^
+    316|     const logged = await base.f.admin.query(
+    317|       `SELECT 1 FROM app.email_delivery WHERE company_id = $1 AND purp…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 12 passed (13)
+   Start at  20:11:48
+   Duration  21.99s (transform 3.88s, setup 0ms, import 7.97s, tests 11.65s, environment 0ms)
+

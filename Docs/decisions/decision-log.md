@@ -8719,6 +8719,27 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: reminders as today (rejected: chases unseen invoices); require a sent invoice email for every reminder (rejected: breaks companies that invoice from Salesforce or by hand).
 - ADR: none · Status: accepted
 
+### DL-1733 — T-0489: the overdue reminder names the seller as on the invoice the customer holds, or no seller
+- Date: 2026-12-23 · By: claude · Task: T-0489 · Category: security
+- Decision: The reminder email reads the seller's name from the snapshot of the invoice's PDF version in force (`findCurrentDocumentRendition`), never live from `app.company`. Without a snapshot (no stored PDF, or one stored before migration 0118) it names no seller and says "The invoice we sent shows who it is from. If you are not expecting this reminder, phone us on a number you already know." Future statement and adjustment-note emails follow the same rule (their document's snapshot or as-at data), written in the email module's file comment and tracked by T-0497.
+- Why: RQ-0260 F2, F3: a familiar invoice number with an unfamiliar sender name is the payment-redirection pattern; the reminder refers to the invoice the customer holds and must not contradict it (the T-0470 M-3 rule, DL-1700).
+- Alternatives: live name (Xero's behaviour, RQ-0260 F1; rejected for the reason above); "now trading as X (formerly Y)" (rejected: normalises the mismatch); blocking reminders after a rename (rejected: stops collections for a cosmetic change).
+- ADR: none · Status: accepted
+
+### DL-1734 — T-0489: the invoice email states the balance owing when sent; a payment link needs Stripe in both the printed and the live accepted methods
+- Date: 2026-12-23 · By: claude · Task: T-0489 · Category: product
+- Decision: The invoice email (stored and rendered) states "Amount due" as the balance owing when it is sent, from the invoice's AR open item (receipts and credit notes allocated). When that differs from the total, the text and an HTML note below the invoice also say "Invoice total X; payments and credits received Y"; when nothing is owed, "This invoice has been paid in full; nothing is due." and no payment link. The PDF is unchanged. A payment link is asked for only when Stripe is allowed by both the printed document's accepted methods and the company's live accepted methods; `null` (none saved) leaves the decision to the billing format, as before.
+- Why: RQ-0260 F4, F5; T-0470 security review 3 I-2 and I-3: a held email must not ask for money already paid, and must not offer a card payment after Stripe was turned off.
+- Alternatives: always the total (rejected: asks for money already received); reprint the PDF with the balance (rejected: the tax invoice as issued does not change); live methods only (rejected: the email would offer a method the attached invoice does not print).
+- ADR: none · Status: accepted
+
+### DL-1735 — T-0469: every click on "Download PDF" fetches the file, so an expired session goes to sign-in instead of saving the 401 JSON
+- Date: 2026-12-23 · By: claude · Task: T-0469 · Category: product
+- Decision: The invoice page's "Download PDF" link (still a same-origin `<a href download>`) runs its fetch for every click: plain, Enter, middle (`auxclick`), Ctrl/Cmd, Shift and Alt. A 401 follows the link in the same tab, which the API answers with the sign-in redirect back to the invoice page (DL-1607). Opening the link in a new tab from the context menu stays a navigation with the same redirect. The API, the Fetch Metadata policy (DL-1587) and the pdfUrl rule (T-0449) are unchanged.
+- Why: RQ-0260 F6: after T-0470 a plain click and Enter were fixed, but Chromium handles a middle, Ctrl/Cmd, Shift or Alt click on an `<a download>` as a download with `Sec-Fetch-Dest: empty`, so the 401 JSON was still saved as the PDF (Playwright RED, `.agent/evidence/T-0469/red-1-e2e.txt`).
+- Alternatives: drop `download` so every click is a navigation (rejected: the 409 refusals of T-0470 would show as a JSON page, and "Save link as" would still save the JSON); check the session before the download (rejected: one more request and still racy).
+- ADR: none · Status: accepted
+
 ### DL-1736 — T-0487 security review 1, M-1 and L-1: the review shows the email, recipients and amount owed; nothing owed means no email, decided again at send time; one review and one email at a time
 - Date: 2026-12-24 · By: claude · Task: T-0487 · Category: security
 - Decision: (1) `GET /ar/invoices/:id/pdf/review` adds `email {sends, reason: held|not_held|nothing_owed, to[], cc[]}` (addresses masked as `maskEmailAddress` does: first character, `•••`, domain), `amounts {total, owed}` (owed = the invoice's AR open item, `app.subledger_entry.open_amount`, control role AR_CONTROL; a read, not a ledger write), `pending`, `mismatch_by_you`, `reissue_allowed`. The view needs a fresh step-up like the decision (already so through STEP_UP_PERMISSIONS; now tested and stated), and the page loads it only when the person presses "Compare with today’s details", showing the step-up prompt on the page instead of leaving it. (2) A `reissue` decision asks for purpose `invoice_email` only when the email is held **and** something is owed; otherwise `reissue_only`, and the page says "Nothing is owed … so no email is sent". (3) At send time the stored invoice email takes a per-invoice advisory lock `lf.invoice_email:<id>` before its dedupe check, reads what is owed under the ledger's own open-item lock (`lf.open_item:<id>`, the lock `allocate` takes, since lf_app cannot `SELECT … FOR UPDATE`), and sends nothing for an invoice that had a `reissue` review when nothing is owed any more (a payment or credit after the review). (4) Every invoice email states the balance owing ("Amount due: <owed>"); when it differs from the total, the text and an HTML note below the invoice add "Invoice total X; payments and credits received Y"; when nothing is owed, "This invoice has been paid in full; nothing is due." This is DL-1734's behaviour, implemented here and merged into T-0489. (5) L-1: while the latest review is `reissue` with today's digest (its request will render), any new review is refused `PENDING` (409 `review_pending`); decisions stay serialised by `lf.invoice_pdf_reissue:<id>`. Tested with real parallel transactions (the second waits on the advisory lock, seen in `pg_stat_activity`) and real parallel deliveries (one email).
@@ -8781,3 +8802,34 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: fix the Lows first (rejected: T-0489 and two other branches wait for migration 0119, and R-1 has a way out by retrying the issue).
 - Evidence: `.agent/evidence/T-0487/security-review-3.md`.
 - ADR: ADR-0143 amendment 4, ADR-0136 amendment 7 (Accepted) · Status: accepted
+
+### DL-1770 — T-0489 security review 1 L1, L2, L3, I2, I6: the reminder reads what is owed under the locks; seller named unless unknown; contact line; currency code; payment links carded
+- Date: 2026-12-24 · By: claude · Task: T-0489 · Category: security
+- Decision:
+  1. L1: the overdue reminder no longer uses the queued `amountDue`. When it is sent, it takes the invoice email's lock and then the open-item lock (the same order as the invoice email), reads what is owed, and sends nothing when nothing is owed.
+  2. L2: when LedgerForce never stored a PDF of the invoice or emailed it, there is nothing to contradict, so the reminder names the seller from the company's current settings and does not say "the invoice we sent". When the printed seller is unknown (a PDF stored before snapshots, or an invoice email recorded with no stored PDF), it leaves the name out and uses the reviewer's wording. This supersedes the DL-1733 line for that case.
+  3. L3: the invoice email shows only the payment methods that are printed and still accepted, so a card link that has been switched off is never mentioned. When something is owed and neither a link nor bank details are shown, the text and the HTML say "Contact us on a number you already know to arrange payment." A card block with no link counts as no way to pay.
+  4. I2: customer emails write "$1,375.00" for AUD and "1,375.00 USD" for other currencies (`amountText`, no floating point).
+  5. I6: the worker passes no payment-link provider, so no customer gets a link. Carded as T-0501 with the evidence and what the wiring needs; not built now.
+- Why: T-0489 security review 1 and the coordinator's instructions.
+- Evidence:
+  - RED: `.agent/evidence/T-0489/red-review1-L1-L3.txt` (7 failed) and `red-review1-I2-currency.txt`.
+  - GREEN: worker and email db, 9 files, 78/78.
+  - Mutations, each caught: reminder without the open-item lock, reminder sent when nothing is owed, nameless reminder without a PDF, no contact line.
+- Note: first written as DL-1758, which was reserved for T-0502. The coordinator renumbered it to DL-1770 before this branch merged, and nothing else changed.
+- Status: accepted
+
+### DL-1771 — T-0489 re-review 1 N1 to N6: bank details only when the PDF printed them; old rule texts corrected; three rules tested; payment-link follow-ups carded; DL-1733 (as changed by DL-1770), DL-1734 and DL-1770 confirmed by the security review
+- Date: 2026-12-24 · By: claude · Task: T-0489 · Category: security
+- Decision:
+  1. N1: the stored invoice email shows bank details only when the attached PDF printed an account (`printed.kind === 'account'`). An account designated after a PDF that printed none is never shown: the email gives no account the PDF does not. With nothing else shown, the contact line appears (DL-1770). The alternative, issuing the PDF again, was not chosen: the PDF was correct when issued, and the email can simply not add to it.
+  2. N2: three texts said "without a snapshot, no seller". They now follow DL-1770: RQ-0260 (addendum; the original text kept), the rule in the `invoice-email.ts` file comment, and T-0497 AC-1. The outdated file-comment line about reviewed invoices not being emailed when nothing is owed now follows DL-1760. The `linkFor` comment is back above `linkFor` (N8).
+  3. N3: committed tests for three rules the reviewer's mutations left green: bank details shown count as a way to pay, the contact line in the plain body, and the reminder's invoice-email lock. Each fails when its rule is removed.
+  4. N5 (links already emailed after Stripe is turned off) and N6 ("$" in the payment-link block for other currencies) are T-0501 AC-4 and AC-5.
+  5. The security re-review passed. DL-1733 as changed by DL-1770, DL-1734 and DL-1770 are accepted, as recorded on the coordinator's instruction. Their ADR status is unchanged ("none").
+- Why: T-0489 security re-review 1 (`.agent/evidence/T-0489/security-review-2.md`).
+- Not done: N7 (the plain text gives neither the bank details nor the contact line when the HTML shows bank details; Info, the PDF has them). The N8 case of a company without a legal name was not changed.
+- Evidence:
+  - RED: `red-rereview1-N1.txt`.
+  - Mutations, each caught by 1 test: `mutation-rereview1-*.txt` (four files).
+- Status: accepted

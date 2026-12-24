@@ -1,0 +1,33 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34503
+(node:11797) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/customer-email-details.db.test.ts (13 tests | 1 failed) 12035ms
+     × SS-PLAT-523 a receipt allocated while the reminder is being sent waits for it (the open-item lock) [review L1] 650ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] > SS-PLAT-523 a receipt allocated while the reminder is being sent waits for it (the open-item lock) [review L1]
+AssertionError: expected 'settled' to be 'pending' // Object.is equality
+
+Expected: "pending"
+Received: "settled"
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:331:42
+    329|       await sender.handedOver;
+    330|       paying = pay(x, '1375.00');
+    331|       expect(await stillPending(paying)).toBe('pending');
+       |                                          ^
+    332|     } finally {
+    333|       sender.release();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 12 passed (13)
+   Start at  20:11:22
+   Duration  23.64s (transform 4.75s, setup 0ms, import 8.42s, tests 12.03s, environment 0ms)
+

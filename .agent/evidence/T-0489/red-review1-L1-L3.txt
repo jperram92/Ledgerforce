@@ -1,0 +1,173 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:38513
+(node:24357) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/customer-email-details.db.test.ts (13 tests | 7 failed) 4298ms
+     × SS-PLAT-523 LedgerForce never stored or sent a PDF: the reminder names the seller from the current settings and does not say "the invoice we sent" [review L2] 233ms
+     × SS-PLAT-523 a PDF stored before snapshots: no seller, in the reviewer’s wording [review L2] 175ms
+     × SS-PLAT-523 an invoice email was sent but no PDF is stored (the seller it printed is unknown): no seller [review L2] 170ms
+     × SS-PLAT-523 the reminder states what is owed when it is sent; paid in full after it was queued, nothing is sent [review L1] 186ms
+     × SS-PLAT-523 a receipt allocated while the reminder is being sent waits for it (the open-item lock) [review L1] 200ms
+     × SS-PLAT-524 Stripe printed, live bank transfer only, no link: no mention of the card link and a contact line in text and HTML [review L3] 150ms
+     × SS-PLAT-524 nothing saved when printed, live bank transfer only: a contact line [review L3] 142ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] > SS-PLAT-523 LedgerForce never stored or sent a PDF: the reminder names the seller from the current settings and does not say "the invoice we sent" [review L2]
+AssertionError: expected 'Our records show that invoice INV-000…' to contain 'from Renamed Holdings Pty Ltd'
+
+- Expected
++ Received
+
+- from Renamed Holdings Pty Ltd
++ Our records show that invoice INV-000001 was due on 15 Nov 2026.
++ $1,375.00 is still outstanding.
++ The invoice we sent shows who it is from. If you are not expecting this reminder, phone us on a number you already know.
++ If you have already paid, please disregard this reminder. Otherwise please arrange payment or contact us.
++
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:258:21
+    256|     await rename(x);
+    257|     const m = await remind(x);
+    258|     expect(m?.text).toContain('from Renamed Holdings Pty Ltd');
+       |                     ^
+    259|     expect(m?.text).not.toContain('invoice we sent');
+    260|     for (const l of NAMELESS) expect(m?.text).not.toContain(l);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] > SS-PLAT-523 a PDF stored before snapshots: no seller, in the reviewer’s wording [review L2]
+AssertionError: expected 'Our records show that invoice INV-000…' not to contain 'invoice we sent'
+
+- Expected
++ Received
+
+- invoice we sent
++ Our records show that invoice INV-000001 was due on 15 Nov 2026.
++ $1,375.00 is still outstanding.
++ The invoice we sent shows who it is from. If you are not expecting this reminder, phone us on a number you already know.
++ If you have already paid, please disregard this reminder. Otherwise please arrange payment or contact us.
++
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:286:25
+    284|     const m = await remind(x);
+    285|     expect(m?.text).not.toContain(live);
+    286|     expect(m?.text).not.toContain('invoice we sent');
+       |                         ^
+    287|     for (const l of NAMELESS) expect(m?.text).toContain(l);
+    288|     expect(m?.text).toContain(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] > SS-PLAT-523 an invoice email was sent but no PDF is stored (the seller it printed is unknown): no seller [review L2]
+AssertionError: expected 'Our records show that invoice INV-000…' to contain 'We have left our name out because we …'
+
+- Expected
++ Received
+
+- We have left our name out because we cannot confirm how it appears on your copy. Check that you have an invoice with this number and who it is from.
++ Our records show that invoice INV-000001 was due on 15 Nov 2026.
++ $1,375.00 is still outstanding.
++ The invoice we sent shows who it is from. If you are not expecting this reminder, phone us on a number you already know.
++ If you have already paid, please disregard this reminder. Otherwise please arrange payment or contact us.
++
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:303:47
+    301|     const m = await remind(x);
+    302|     expect(m?.text).not.toContain(live);
+    303|     for (const l of NAMELESS) expect(m?.text).toContain(l);
+       |                                               ^
+    304|   }, 60_000);
+    305|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] > SS-PLAT-523 the reminder states what is owed when it is sent; paid in full after it was queued, nothing is sent [review L1]
+AssertionError: expected 'Our records show that invoice INV-000…' to contain '$1,000.00 is still outstanding'
+
+- Expected
++ Received
+
+- $1,000.00 is still outstanding
++ Our records show that invoice INV-000001 was due on 15 Nov 2026.
++ $1,375.00 is still outstanding.
++ The invoice we sent shows who it is from. If you are not expecting this reminder, phone us on a number you already know.
++ If you have already paid, please disregard this reminder. Otherwise please arrange payment or contact us.
++
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:310:21
+    308|     await pay(part, '375.00');
+    309|     const [m] = await remindAll(part);
+    310|     expect(m?.text).toContain(`${formatMoney('1000.0000')} is still ou…
+       |                     ^
+    311|     expect(m?.text).not.toContain(formatMoney('1375.0000'));
+    312|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] > SS-PLAT-523 a receipt allocated while the reminder is being sent waits for it (the open-item lock) [review L1]
+AssertionError: expected 'settled' to be 'pending' // Object.is equality
+
+Expected: "pending"
+Received: "settled"
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:331:42
+    329|       await sender.handedOver;
+    330|       paying = pay(x, '1375.00');
+    331|       expect(await stillPending(paying)).toBe('pending');
+       |                                          ^
+    332|     } finally {
+    333|       sender.release();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] > SS-PLAT-524 Stripe printed, live bank transfer only, no link: no mention of the card link and a contact line in text and HTML [review L3]
+AssertionError: expected 'Please find attached tax invoice INV-…' to contain 'Contact us on a number you already kn…'
+
+- Expected
++ Received
+
+- Contact us on a number you already know to arrange payment.
++ Please find attached tax invoice INV-000001 from Harbour Co Pty Ltd.
++ Amount due: $1,375.00, due 19 Nov 2026.
++
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:409:20
+    407|       expect(body).not.toContain('secure payment link');
+    408|       expect(body).not.toContain('Pay online by card');
+    409|       expect(body).toContain(CONTACT_LINE);
+       |                    ^
+    410|     }
+    411|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] > SS-PLAT-524 nothing saved when printed, live bank transfer only: a contact line [review L3]
+AssertionError: expected 'Please find attached tax invoice INV-…' to contain 'Contact us on a number you already kn…'
+
+- Expected
++ Received
+
+- Contact us on a number you already know to arrange payment.
++ Please find attached tax invoice INV-000001 from Harbour Co Pty Ltd.
++ Amount due: $1,375.00, due 19 Nov 2026.
++
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:418:69
+    416|     await acceptMethods(x, ['bank_transfer']);
+    417|     const m = await emailWith(x, links());
+    418|     for (const body of [m?.text ?? '', m?.html ?? '']) expect(body).to…
+       |                                                                     ^
+    419|   }, 60_000);
+    420|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 6 passed (13)
+   Start at  09:35:16
+   Duration  6.96s (transform 877ms, setup 0ms, import 1.68s, tests 4.30s, environment 0ms)
+
