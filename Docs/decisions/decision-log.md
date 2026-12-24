@@ -8668,3 +8668,19 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: for P3, a note that last month was opened (rejected; the coordinator asked for an error with a retry). For P1, refusing a default (rejected; the screen must open on something true).
 - ADR: none · Status: accepted (gate 1 accounting, delegated, DL-0263). Card T-0503 records the reviewer's oldest-unrecorded-period link.
 
+### DL-1758 — T-0502: worker clock tests jump through hours and wait for left-over clock moves
+- Date: 2026-12-24 · By: claude · Task: T-0502 · Category: technical
+- Decision:
+  - The outbox test harness gains tracked clock moves: `tick(ms)`, and `jump(ms)` (pg-boss `TestClock.setTime`, which fires nothing on the way; each timer passed fires once on the next tick).
+  - It also gains `idle()`, which waits for every tracked move. `close()` waits too.
+  - The retention and unclaimed tests (SS-PLAT-442, 461, 494, 522) pass 20 to 44 h with `jump` instead of ticking a polling worker through every 2 s. After each jump in a retention test, the worker polls three more times at the new time, so "it takes nothing" is still checked at that time.
+  - Each of these test files calls `h.idle()` first in `afterEach`, so a test that timed out mid-move finishes its move before the next test runs.
+  - Every assertion stays and no timeout is raised. Each test still fails under its mutation.
+  - Measured: SS-PLAT-461 went from 47.8 s to 0.21 s, SS-PLAT-442 from 63.4 s to 0.21 s, SS-PLAT-494 from 35.7 s to 0.11 s.
+- Why: under load 24 two retention tests hit the 120 s timeout, and the next test then failed with "tick() called while a tick is in progress" on the shared clock.
+- Alternatives:
+  - Raise the timeout. Rejected by the brief, and it hides the cost.
+  - A new harness, with a new clock, per test. Rejected: slower, and stopping an owner while a left-over tick still uses it raises unhandled errors.
+  - Pass time as an argument, as T-0493 did. Not possible here: pg-boss's retention reads the database clock.
+- ADR: none (test-only) · Status: accepted
+

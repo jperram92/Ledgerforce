@@ -2,7 +2,7 @@
  * T-0480 (T-0458 security review L1, DL-1689): a worker without the Stripe key must not take the
  * nightly refund sweep jobs from a worker that has it, and a deployment whose only worker has no
  * key must still leave no failed or stuck jobs. Real PostgreSQL; pg-boss through the outbox
- * harness (TestClock: time moves only through `clock.tick`, nothing sleeps). Both "processes" start
+ * harness (TestClock: time moves only through the harness's `tick` and `jump`, nothing sleeps). Both "processes" start
  * the consumer exactly as main.ts does (`startStripeRefundSweepConsumer`).
  *
  * SS-PLAT-493: one keyless and one keyed worker on the queue; every tenant job is swept by the
@@ -88,6 +88,8 @@ beforeAll(async () => {
 }, 240_000);
 
 afterEach(async () => {
+  // T-0502 (DL-1758): a test that timed out mid-move finishes it before anything else runs.
+  await h.idle();
   for (const b of running.splice(0)) await b.stop({ graceful: false });
   for (const j of await h.owner.findJobs(STRIPE_REFUND_SWEEP_QUEUE, { queued: true }))
     await h.owner.cancel(STRIPE_REFUND_SWEEP_QUEUE, j.id);
@@ -122,7 +124,7 @@ describe('SS-PLAT-493 a keyless worker takes no refund sweep job from a keyed on
       log: () => {},
     });
     for (let i = 0; i < 300 && (await states(ids)).some((s) => s !== 'completed'); i++) {
-      await h.clock.tick(2_000);
+      await h.tick(2_000);
     }
     expect(await states(ids)).toEqual(ids.map(() => 'completed'));
     // Every job was swept by the keyed worker; none was completed unswept by the keyless one.
@@ -148,7 +150,7 @@ describe('SS-PLAT-461 a single keyless worker leaves no failed or stuck sweep jo
       log: (l) => lines.push(l),
     });
     // Polls go by: the keyless worker takes nothing and nothing fails.
-    for (let i = 0; i < 10; i++) await h.clock.tick(2_000);
+    for (let i = 0; i < 10; i++) await h.tick(2_000);
     expect((await h.owner.getJobById(STRIPE_REFUND_SWEEP_QUEUE, id))?.state).toBe('created');
     expect(lines).toEqual([
       {
@@ -160,11 +162,16 @@ describe('SS-PLAT-461 a single keyless worker leaves no failed or stuck sweep jo
     // pg-boss maintains a queue at most once a day (security review L1): maintenance now, then
     // past the 20 h retention the job is still there, waiting and not failed ...
     await h.owner.supervise(STRIPE_REFUND_SWEEP_QUEUE);
-    await h.clock.tick(STRIPE_REFUND_SWEEP_RETENTION_SECONDS * 1000 + 1_000);
+    // T-0502 (DL-1758): hours pass at once (jump), not one 2 s poll at a time.
+    await h.jump(STRIPE_REFUND_SWEEP_RETENTION_SECONDS * 1000 + 1_000);
+    // The worker polls again at the new time and still takes nothing.
+    for (let i = 0; i < 3; i++) await h.tick(2_000);
     await h.owner.supervise(STRIPE_REFUND_SWEEP_QUEUE);
     expect((await h.owner.getJobById(STRIPE_REFUND_SWEEP_QUEUE, id))?.state).toBe('created');
     // ... and the next day's maintenance removes it.
-    await h.clock.tick(4 * 3600 * 1000);
+    await h.jump(4 * 3600 * 1000);
+    // The worker polls again at the new time and still takes nothing.
+    for (let i = 0; i < 3; i++) await h.tick(2_000);
     await h.owner.supervise(STRIPE_REFUND_SWEEP_QUEUE);
     expect(await h.owner.getJobById(STRIPE_REFUND_SWEEP_QUEUE, id)).toBeNull();
     // Nothing waits, nothing failed (the queue's stored counts are refreshed later; read the jobs).
@@ -200,7 +207,7 @@ describe("SS-PLAT-494 the nightly fan-out counts the previous night's unclaimed 
     await fanOutStripeRefundSweep(h.owner, url, a, (l) => nightA.push(l));
     expect(unclaimedLines(nightA)).toEqual([]);
     // Nobody claims night A's jobs; the next night counts them, still waiting.
-    await h.clock.tick(86_400_000);
+    await h.jump(86_400_000);
     const b = new Date(h.clock.now());
     expect(
       (
@@ -221,12 +228,12 @@ describe("SS-PLAT-494 the nightly fan-out counts the previous night's unclaimed 
       },
     ]);
     // Night B's jobs are removed by retention before night C: still counted.
-    await h.clock.tick(STRIPE_REFUND_SWEEP_RETENTION_SECONDS * 1000 + 1_000);
+    await h.jump(STRIPE_REFUND_SWEEP_RETENTION_SECONDS * 1000 + 1_000);
     await h.owner.supervise(STRIPE_REFUND_SWEEP_QUEUE);
     for (const id of ids(dayOf(b))) {
       expect(await h.owner.getJobById(STRIPE_REFUND_SWEEP_QUEUE, id)).toBeNull();
     }
-    await h.clock.tick(86_400_000 - STRIPE_REFUND_SWEEP_RETENTION_SECONDS * 1000 - 1_000);
+    await h.jump(86_400_000 - STRIPE_REFUND_SWEEP_RETENTION_SECONDS * 1000 - 1_000);
     const nightC: Record<string, unknown>[] = [];
     await fanOutStripeRefundSweep(h.owner, url, new Date(h.clock.now()), (l) => nightC.push(l));
     expect(unclaimedLines(nightC)).toEqual([

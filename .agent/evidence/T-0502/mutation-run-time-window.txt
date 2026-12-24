@@ -1,0 +1,62 @@
+Mutation run-time-window:  1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/apps/worker/src/stripe-payout-sweep.ts b/apps/worker/src/stripe-payout-sweep.ts
+index 0d6b9dd2..1788ef12 100644
+--- a/apps/worker/src/stripe-payout-sweep.ts
++++ b/apps/worker/src/stripe-payout-sweep.ts
+@@ -139,7 +139,7 @@ export async function startStripePayoutSweepCheckWorker(
+     { batchSize: 1, includeMetadata: true },
+     safeJobHandler(STRIPE_PAYOUT_SWEEP_CHECK_QUEUE, async (jobs) => {
+       for (const job of jobs) {
+-        await checkStripePayoutSweepClaimed(owner, new Date(job.createdOn), opts.log);
++        await checkStripePayoutSweepClaimed(owner, new Date(), opts.log);
+       }
+     }),
+   );
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:33429
+(node:17565) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] > SS-PLAT-522 install stores the check schedule before the payout schedule, on its own queue 7ms
+ ✓ |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] > SS-PLAT-522 a job no worker claimed: one warn line with the day and a count; again once retention removed it 52ms
+ ✓ |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] > SS-PLAT-522 a job a configured worker ran: no line 50ms
+ ✓ |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 a late or retried check gives the on-time answer [T-0493, re-review 1 R1] > SS-PLAT-522 run at 16:07, last night unclaimed and tonight’s job already run: one line for last night 80ms
+ ✓ |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 a late or retried check gives the on-time answer [T-0493, re-review 1 R1] > SS-PLAT-522 run at 16:07, last night run and tonight’s job still waiting: no line 49ms
+ × |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 a late or retried check gives the on-time answer [T-0493, re-review 1 R1] > SS-PLAT-522 the check job retried the next morning: the window is the one before its 16:00 89ms
+   → expected [ { level: 'warn', …(3) } ] to deeply equal [ { level: 'warn', …(3) } ]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 a late or retried check gives the on-time answer [T-0493, re-review 1 R1] > SS-PLAT-522 the check job retried the next morning: the window is the one before its 16:00
+AssertionError: expected [ { level: 'warn', …(3) } ] to deeply equal [ { level: 'warn', …(3) } ]
+
+- Expected
++ Received
+
+  [
+    {
+-     "day": "2026-11-01",
++     "day": "2026-12-23",
+      "event": "stripe.payout_sweep_unclaimed",
+      "jobs": 1,
+      "level": "warn",
+    },
+  ]
+
+ ❯ apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts:210:19
+    208|       'completed',
+    209|     );
+    210|     expect(lines).toEqual([
+       |                   ^
+    211|       { level: 'warn', event: 'stripe.payout_sweep_unclaimed', day: da…
+    212|     ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  20:15:38
+   Duration  6.30s (transform 1.83s, setup 0ms, import 2.55s, tests 2.04s, environment 0ms)
+

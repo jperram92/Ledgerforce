@@ -1,0 +1,59 @@
+Mutation removed-not-counted:  1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/apps/worker/src/stripe-refund-sweep.ts b/apps/worker/src/stripe-refund-sweep.ts
+index b500e921..74449d80 100644
+--- a/apps/worker/src/stripe-refund-sweep.ts
++++ b/apps/worker/src/stripe-refund-sweep.ts
+@@ -114,7 +114,7 @@ export async function fanOutStripeRefundSweep(
+       STRIPE_REFUND_SWEEP_QUEUE,
+       jobId(STRIPE_REFUND_SWEEP_QUEUE, tenantId, previous),
+     );
+-    if (!job || job.state === 'created') unclaimed += 1;
++    if (job?.state === 'created') unclaimed += 1;
+   }
+   if (unclaimed > 0) {
+     log({ level: 'warn', event: 'stripe.refund_sweep_unclaimed', day: previous, jobs: unclaimed });
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34311
+(node:17012) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-493 a keyless worker takes no refund sweep job from a keyed one [T-0480] > SS-PLAT-493 twelve tenant jobs, one keyless and one keyed worker: the keyed worker sweeps all twelve 239ms
+ ✓ |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-461 a single keyless worker leaves no failed or stuck sweep job [T-0459, T-0480] > SS-PLAT-461 the fan-out job waits, unfailed, and retention removes it 20 to 44 h after it was sent 213ms
+ × |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-494 the nightly fan-out counts the previous night's unclaimed sweep jobs [T-0480] > SS-PLAT-494 no line after a night whose jobs ran; one warn line with the count after a night whose jobs waited, and after one whose jobs retention removed 96ms
+   → expected [] to deeply equal [ { level: 'warn', …(3) } ]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-494 the nightly fan-out counts the previous night's unclaimed sweep jobs [T-0480] > SS-PLAT-494 no line after a night whose jobs ran; one warn line with the count after a night whose jobs waited, and after one whose jobs retention removed
+AssertionError: expected [] to deeply equal [ { level: 'warn', …(3) } ]
+
+- Expected
++ Received
+
+- [
+-   {
+-     "day": "2026-10-27",
+-     "event": "stripe.refund_sweep_unclaimed",
+-     "jobs": 1,
+-     "level": "warn",
+-   },
+- ]
++ []
+
+ ❯ apps/worker/src/stripe-refund-sweep-mixed.db.test.ts:239:36
+    237|     const nightC: Record<string, unknown>[] = [];
+    238|     await fanOutStripeRefundSweep(h.owner, url, new Date(h.clock.now()…
+    239|     expect(unclaimedLines(nightC)).toEqual([
+       |                                    ^
+    240|       {
+    241|         level: 'warn',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  20:15:22
+   Duration  5.07s (transform 1.18s, setup 0ms, import 1.72s, tests 1.74s, environment 0ms)
+

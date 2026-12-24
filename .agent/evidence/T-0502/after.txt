@@ -1,0 +1,28 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:45481
+(node:15581) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] > SS-PLAT-522 install stores the check schedule before the payout schedule, on its own queue 13ms
+ ✓ |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] > SS-PLAT-522 a job no worker claimed: one warn line with the day and a count; again once retention removed it 116ms
+ ✓ |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] > SS-PLAT-522 a job a configured worker ran: no line 77ms
+(node:15584) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 a late or retried check gives the on-time answer [T-0493, re-review 1 R1] > SS-PLAT-522 run at 16:07, last night unclaimed and tonight’s job already run: one line for last night 181ms
+(node:15582) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 a late or retried check gives the on-time answer [T-0493, re-review 1 R1] > SS-PLAT-522 run at 16:07, last night run and tonight’s job still waiting: no line 109ms
+ ✓ |db| apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts > SS-PLAT-522 a late or retried check gives the on-time answer [T-0493, re-review 1 R1] > SS-PLAT-522 the check job retried the next morning: the window is the one before its 16:00 131ms
+ ✓ |db| apps/worker/src/stripe-payout-sweep-mixed.db.test.ts > SS-PLAT-516 an unconfigured worker takes no payout sweep job from a configured one [T-0486] > SS-PLAT-516 twelve sweep jobs, one unconfigured and one configured worker: the configured worker runs all twelve 304ms
+ ✓ |db| apps/worker/src/stripe-payout-sweep-mixed.db.test.ts > SS-PLAT-442 a single unconfigured worker leaves no failed or stuck payout sweep job [T-0448, T-0486] > SS-PLAT-442 the job waits, unfailed, and the queue retention removes it 20 to 44 h after it was sent 211ms
+ ✓ |db| apps/worker/src/stripe-payout-sweep-mixed.db.test.ts > SS-PLAT-442 a single unconfigured worker leaves no failed or stuck payout sweep job [T-0448, T-0486] > SS-PLAT-442 the owner sets the queue retention on an existing queue too (install is idempotent) 30ms
+ ✓ |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-493 a keyless worker takes no refund sweep job from a keyed one [T-0480] > SS-PLAT-493 twelve tenant jobs, one keyless and one keyed worker: the keyed worker sweeps all twelve 358ms
+ ✓ |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-461 a single keyless worker leaves no failed or stuck sweep job [T-0459, T-0480] > SS-PLAT-461 the fan-out job waits, unfailed, and retention removes it 20 to 44 h after it was sent 213ms
+ ✓ |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-494 the nightly fan-out counts the previous night's unclaimed sweep jobs [T-0480] > SS-PLAT-494 no line after a night whose jobs ran; one warn line with the count after a night whose jobs waited, and after one whose jobs retention removed 107ms
+
+ Test Files  3 passed (3)
+      Tests  12 passed (12)
+   Start at  20:14:37
+   Duration  9.82s (transform 8.06s, setup 0ms, import 12.57s, tests 9.18s, environment 0ms)
+
