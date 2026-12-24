@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0499",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-546",
+      "file": ".agent/evidence/T-0499/20261224-204847-tests-db.json",
+      "test": "7 test(s): packages/modules/ar/src/bas-basis-change-credit.db.test.ts › SS-PLAT-546 GP-044a on accruals, change to cash, GP-044b refund [T-0499] › July and September (accruals): the whole supply attributed at the receipt, the whole decrease at the cancellation | packages/modules/ar/src/bas-basis-change-credit.db.test.ts › SS-PLAT-546 GP-044a on accruals, change to cash, GP-044b refund [T-0499] › October (cash): the open credit is listed, nothing is counted yet | packages/modules/ar/src/bas-basis-change-credit.db.test.ts › SS-PLAT-546 GP-044a on accruals, change to cash, GP-044b refund [T-0499] › November (cash): the refund makes the cash query count the 44a decrease again, and it is listed | packages/modules/tax/src/bas-basis-change.db.test.ts › SS-PLAT-546 accruals → cash: a document reported on accruals is counted again when settled in cash after the change [T-0499] › September (accruals) reports every document in full on its date | packages/modules/tax/src/bas-basis-change.db.test.ts › SS-PLAT-546 accruals → cash: a document reported on accruals is counted again when settled in cash after the change [T-0499] › October (cash): the credit allocated to an invoice moves no cash and nothing is reported; every document open at the change is listed | packages/modules/tax/src/bas-basis-change.db.test.ts › SS-PLAT-546 accruals → cash: a document reported on accruals is counted again when settled in cash after the change [T-0499] › November (cash): the cash query counts again 825 + 1,155 − 220 of sales and the 2,750 bill; the recovery is counted once | packages/modules/tax/src/bas-basis-change.db.test.ts › SS-PLAT-546 accruals → cash: a document reported on accruals is counted again when settled in cash after the change [T-0499] › November lists each document open at the change with the share settled in it, counted again (SS-PLAT-548)",
+      "commit": "33f57c0c3d08",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:48:47.461Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-548",
+      "file": ".agent/evidence/T-0499/20261224-204847-tests-db.json",
+      "test": "7 test(s): packages/modules/tax/src/bas-basis-change.db.test.ts › SS-PLAT-546 accruals → cash: a document reported on accruals is counted again when settled in cash after the change [T-0499] › November lists each document open at the change with the share settled in it, counted again (SS-PLAT-548) | packages/modules/tax/src/bas-basis-change.db.test.ts › SS-PLAT-547 cash → accruals: the share of a cash-basis document settled after the change is never reported [T-0499] › October and November list each document open at the change; its GST is reported by no BAS (SS-PLAT-548) | packages/modules/tax/src/bas-basis-change.db.test.ts › SS-PLAT-548 recording a lodgement after a change of basis needs the preparer to state the figures were adjusted [T-0499] › September (before the change) records as before | packages/modules/tax/src/bas-basis-change.db.test.ts › SS-PLAT-548 recording a lodgement after a change of basis needs the preparer to state the figures were adjusted [T-0499] › October and November are refused BASIS_CHANGE_NOT_ADJUSTED without the statement, on both paths | packages/modules/tax/src/bas-basis-change.db.test.ts › SS-PLAT-548 recording a lodgement after a change of basis needs the preparer to state the figures were adjusted [T-0499] › with the statement October records, and a replay without it returns the record | packages/modules/tax/src/bas-basis-change.db.test.ts › SS-PLAT-548 before the change is saved, the settings screen can list what it will affect [T-0499] › a change to the other basis lists every document open at that day with the GST at risk | packages/modules/tax/src/bas-basis-change.db.test.ts › SS-PLAT-548 before the change is saved, the settings screen can list what it will affect [T-0499] › the same basis again lists nothing",
+      "commit": "33f57c0c3d08",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:48:47.461Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-547",
+      "file": ".agent/evidence/T-0499/20261224-204847-tests-db.json",
+      "test": "3 test(s): packages/modules/tax/src/bas-basis-change.db.test.ts › SS-PLAT-547 cash → accruals: the share of a cash-basis document settled after the change is never reported [T-0499] › September (cash) reports only the 550 received | packages/modules/tax/src/bas-basis-change.db.test.ts › SS-PLAT-547 cash → accruals: the share of a cash-basis document settled after the change is never reported [T-0499] › November (accruals) reports only the recovery (GP-026 increasing adjustment) | packages/modules/tax/src/bas-basis-change.db.test.ts › SS-PLAT-547 cash → accruals: the share of a cash-basis document settled after the change is never reported [T-0499] › October and November list each document open at the change; its GST is reported by no BAS (SS-PLAT-548)",
+      "commit": "33f57c0c3d08",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:48:47.461Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-549",
+      "file": ".agent/evidence/T-0499/20261224-204847-tests-db.json",
+      "test": "2 test(s): packages/modules/tax/src/bas-basis-change.db.test.ts › SS-PLAT-549 flows reported once across the change [T-0499] › a debt written off before the change and recovered after it: GST once on both paths, and never listed | packages/modules/tax/src/bas-basis-change.db.test.ts › SS-PLAT-549 flows reported once across the change [T-0499] › a period with no change behind it lists nothing",
+      "commit": "33f57c0c3d08",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:48:47.461Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-548",
+      "file": ".agent/evidence/T-0499/20261224-204918-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-548: the settings screen can see what a change of GST basis will affect [T-0499] › a change to cash from 1 October lists the open invoice and the GST total | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-548: the settings screen can see what a change of GST basis will affect [T-0499] › the same basis lists nothing; bad parameters are 400; an Accountant is 403 | apps/api/src/tax/bas.db.test.ts › SS-PLAT-548: after a change of GST basis the route lists the documents open at it and refuses a lodgement without the statement [T-0499] › October lists the invoice with the GST open at the change | apps/api/src/tax/bas.db.test.ts › SS-PLAT-548: after a change of GST basis the route lists the documents open at it and refuses a lodgement without the statement [T-0499] › recording October is refused 409 without the statement, 400 for a non-boolean, and recorded and audited with it",
+      "commit": "33f57c0c3d08",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:49:18.537Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-404",
+      "file": ".agent/evidence/T-0499/20261224-204918-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › GET returns the labels, the notes not held, their totals and the lodgement warning | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › refuses bad dates 400, a period without tax settings 422, without permission 403 and another tenant 404 | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › records the lodgement (201, audited), replays it (200) and refuses another day 409 and a day in the period 400 | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › after the lodgement, a note issued later and dated back leaves the warning, naming the lodgement",
+      "commit": "33f57c0c3d08",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:49:18.537Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-437",
+      "file": ".agent/evidence/T-0499/20261224-204918-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/tax/bas.db.test.ts › T-0427: the route returns the R6 carry-in and the GST reconciliation › SS-PLAT-437 November (not lodged) carries in the October decrease, with its source period and the reconciliation",
+      "commit": "33f57c0c3d08",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:49:18.537Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-439",
+      "file": ".agent/evidence/T-0499/20261224-204918-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/tax/bas.db.test.ts › T-0427: the route returns the R6 carry-in and the GST reconciliation › SS-PLAT-439 October (lodged) lists the decrease as excluded in its reconciliation",
+      "commit": "33f57c0c3d08",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:49:18.537Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0499/20261224-204918-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457] › a late, backdated lodgement returns its snapshot and LODGEMENT_RECORDED_LATE naming October | apps/api/src/tax/bas.db.test.ts › SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457] › GET October returns what it lodged: the decrease left out, no confirmation needed | apps/api/src/tax/bas.db.test.ts › SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457] › confirms a lodgement recorded without a snapshot: 422, 201 (audited), 200 replay, 409, 404, 403, 400",
+      "commit": "33f57c0c3d08",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:49:18.537Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-474",
+      "file": ".agent/evidence/T-0499/20261224-204918-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-474: the review warnings reach the API; a confirmation is idempotent [T-0457] › December names November: the carried October decrease and a November decrease with no lodgement record | apps/api/src/tax/bas.db.test.ts › SS-PLAT-474: the review warnings reach the API; a confirmation is idempotent [T-0457] › two identical concurrent confirmations give 201 and 200; a list with a repeated item replays; an unknown source type is 400 and not echoed | apps/api/src/tax/bas.db.test.ts › SS-PLAT-474: the review warnings reach the API; a confirmation is idempotent [T-0457] › a retried list with a repeated item replays instead of 409",
+      "commit": "33f57c0c3d08",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:49:18.537Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-548",
+      "file": ".agent/evidence/T-0499/20261224-205029-SS-PLAT-548-bas-basis-change-warning-1440.png",
+      "test": "web/bas-r6-labels.spec.ts › T-0499 › SS-PLAT-548 after a change of GST basis the page names the documents open at it and the lodgement needs the preparer's statement @ 1440 [T-0499]",
+      "commit": "33f57c0c3d08",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T20:50:29.809Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-548",
+      "file": ".agent/evidence/T-0499/20261224-205031-SS-PLAT-548-bas-basis-change-warning-390.png",
+      "test": "web/bas-r6-labels.spec.ts › T-0499 › SS-PLAT-548 after a change of GST basis the page names the documents open at it and the lodgement needs the preparer's statement @ 390 [T-0499]",
+      "commit": "33f57c0c3d08",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T20:50:31.979Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-548",
+      "file": ".agent/evidence/T-0499/20261224-205045-SS-PLAT-548-settings-basis-change-notice-390.png",
+      "test": "web/settings-tax-credit-note-bas.spec.ts › T-0499 › SS-PLAT-548 before a change of GST basis the settings screen names the documents open at the change @ 390 [T-0499]",
+      "commit": "33f57c0c3d08",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T20:50:45.697Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-548",
+      "file": ".agent/evidence/T-0499/20261224-205045-SS-PLAT-548-settings-basis-change-notice-1440.png",
+      "test": "web/settings-tax-credit-note-bas.spec.ts › T-0499 › SS-PLAT-548 before a change of GST basis the settings screen names the documents open at the change @ 1440 [T-0499]",
+      "commit": "33f57c0c3d08",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T20:50:45.439Z",
+      "result": "passed"
+    }
+  ]
+}
