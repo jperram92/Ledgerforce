@@ -269,7 +269,7 @@ that are named are `LWLockAcquire ← pgstat_fetch_entry ← … StartAutoVacWor
   - The 2 not dropped are this test's own sessions, on purpose (55006).
   - The 6 never closed all came from `packages/db/src/migrate.db.test.ts`. It creates a database
     and client in `beforeEach` but closed only the last in `afterAll`. Its cleanup now runs in
-    `afterEach`, and the sweep had dropped those 6.
+    `afterEach`, and the sweep had dropped those 6. In the final full run the sweep found nothing left and no `close()` warned.
   - Every file that passes `tdb` to `createLedgerFixture` (the restore drill) closes the fixture
     before the database. No file reads a database after `close()`: the full run passes.
 - **Run time of the db projects** (`pnpm test:db`: db and api-db, local 16.15 servers). The
@@ -281,6 +281,7 @@ that are named are `LWLockAcquire ← pgstat_fetch_entry ← … StartAutoVacWor
 | before (d25b1ce3 harness) | 295 / 3,158 passed | 501 s | 377 s |
 | after | 296 / 3,166 passed | 464 s | 458 s |
 | after, with the trace and heavier load | 296 / 3,166 passed | 756 s | 752 s |
+| final, with the migrate.db.test.ts fix (93132cff) | 296 / 3,166 passed, the sweep found nothing left | 458 s | 456 s |
 
   - The difference is within the load noise; the trace run shows how far that noise goes.
   - Per database, dropping an unmigrated database took under 50 ms (test 1: create plus close in
