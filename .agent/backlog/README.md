@@ -17,8 +17,8 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 4 |
 | in_progress | 1 |
 | review | 166 |
-| todo | 54 |
-| verifying | 103 |
+| todo | 53 |
+| verifying | 104 |
 | **total** | **335** |
 
 | Phase | Cards |
@@ -445,6 +445,8 @@ graph LR
 | [T-0486](T-0486.md) | Payout sweep: a worker without the Stripe key must not take the job; inbox poll log text | MVP | verifying | T-0480 | UC-03, UC-08 | 0 |
 | [T-0493](T-0493.md) | Payout sweep: log when the nightly job was never claimed | MVP | verifying | T-0486 | UC-03, UC-08 | 0 |
 | [T-0488](T-0488.md) | BAS warnings: an earlier BAS prepared late beside a claim made after lodgement; clearer warning and recording-form text | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
+| [T-0486](T-0486.md) | Payout sweep: a worker without the Stripe key must not take the job; inbox poll log text | MVP | todo | T-0480 | UC-03, UC-08 | 0 |
+| [T-0488](T-0488.md) | BAS warnings: an earlier BAS prepared late beside a claim made after lodgement; clearer warning and recording-form text | MVP | verifying | T-0457 | UC-04, UC-11 | 0 |
 
 ## Latest update — 2026-11-01
 Existing T-0095 work saved as WIP at user request:

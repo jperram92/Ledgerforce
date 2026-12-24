@@ -1,0 +1,8 @@
+# T-0488 mutation check (AC-2): the later-period candidates removed from staleClaimWarnings (OR l.period_from > to -> OR FALSE)
+# command: LF_BAS_MODEL_SEED=5501 LF_BAS_MODEL_RUNS=250 pnpm exec vitest run --project db packages/modules/ar/src/bas-history.model.prop.db.test.ts ; exit 1 (expected); code restored with git checkout
+     × known history — U1 (re-review 5): July and September lodged, recorded later in one batch; August prepared 647ms
+     × (A) and (B): a double claim or a missed claim always warns on the BAS being prepared 31353ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
++   "(B) 2026-08-01..2026-08-31 leaves out the 2026-07-20 decrease that the later 2026-09-01..2026-09-30 is stored as claiming, with no warning naming it [settings monthly from 2026-07-01; decrease 2026-07-20 posted 2026-07-20; lodge 2026-07-01..2026-07-31 on 2026-08-01; note for 2026-07-20 on 2026-08-06; lodge 2026-09-01..2026-09-30 on 2026-10-01; batch on 2026-10-11; record 2026-07-01..2026-07-31 (lodged 2026-08-01) on 2026-10-11; record 2026-09-01..2026-09-30 (lodged 2026-10-01) on 2026-10-11 (differs); prepare 2026-08-01..2026-08-31 on 2026-10-11]",
++   "(B) 2026-09-01..2026-09-30 leaves out the 2026-07-20 decrease that the later 2026-10-01..2026-10-31 is stored as claiming, with no warning naming it [settings quarterly from 2026-07-01, monthly from 2026-11-01; decrease 2026-07-20 posted 2026-07-20; lodge 2026-07-01..2026-07-31 on 2026-08-01; note for 2026-07-20 on 2026-08-04; lodge 2026-10-01..2026-10-31 on 2026-11-01; batch on 2026-11-02; record 2026-07-01..2026-07-31 (lodged 2026-08-01) on 2026-11-02; record 2026-10-01..2026-10-31 (lodged 2026-11-01) on 2026-11-02 (differs); prepare 2026-09-01..2026-09-30 on 2026-11-02]",
+      Tests  2 failed | 6 passed (8)

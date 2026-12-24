@@ -1,0 +1,60 @@
+# T-0488 validation 2026-12-23T20:59:44Z
+tsc (ar, web): exit 0
+eslint (changed files): exit 0 after fixing lf/no-float-money in the timing test
+prettier --check (changed files and docs): exit 0
+vitest db ar+tax (before docs): 57 files, 317 tests, exit 0
+vitest api-db apps/api/src/tax: 12 passed
+vitest web: 347/348 with admin.test.tsx timing out at 5 s under load from the model run; that file alone 13/13 passed
+playwright bas-lodged-review.spec.ts: 16 passed
+evidence:tests db (4 files): 18 tests passed, exit 0
+gate evidence: PASS: 6 scenario(s) with passed evidence
+gate memory: PASS: T-0488: required steps ticked for status verifying, 1 linked RQ(s) resolved, HANDOVER present
+verify.sh: not run (coordinator instruction)
+
+# T-0488 accounting review 1 fixes (V1 to V4) 2026-12-24
+RED: red-3-review1.txt (3 failed for the right reasons: no condition, no ATO correction)
+vitest db bas-stored* bas-lodged* + tax: 17 files, 99 tests, exit 0
+mutation V1 (weaker condition): 2 of 3 review tests fail (mutation-check-v1.txt)
+model (A)(B) seeds 45710, 5501, 9311, 4242 x 250 in parallel: all exit 0; betweenClaims 28, 30, 32, 22 (was 2 to 4) (model-runs-review1.txt)
+model default (45710 x 40, 8 tests): passed, betweenClaims 5
+playwright bas-lodged-review.spec.ts: 16 passed (green-3-e2e-review1.txt); screenshots refreshed 20261224-0232*
+pnpm typecheck: exit 0; eslint changed files: exit 0; prettier --check changed files: exit 0
+evidence:tests db (3 files): SS-PLAT-483, 485, 503, 504 passed
+gate evidence T-0488: PASS (6 scenarios), exit 0; gate memory T-0488: PASS, exit 0
+verify.sh: not run (coordinator instruction)
+
+# T-0488 accounting re-review 1 fixes (W1 to W5) 2026-12-24
+RED: red-4-rereview1.txt (new tests against 91ea292a: 5 failed, action not first, wrong BAS)
+vitest db bas-stored* bas-lodged* adjustment-notes-review + tax: 19 files, 112 tests, exit 0
+vitest api-db apps/api/src/tax: 12 passed
+mutation W1 (claimer not named): 2 of 5 fail (mutation-check-w1.txt)
+model default (45710 x 40, 8 tests): passed, betweenClaims 5 (texts only changed; the model checks lists, not words)
+playwright bas-lodged-review.spec.ts: 16 passed (green-4-e2e-rereview1.txt); screenshots 20261224-0252*
+final texts: texts-rereview1.txt (7 forms, 87 to 101 words)
+pnpm typecheck 0; eslint changed files 0; prettier --check changed files 0
+evidence:tests db (4 files): SS-PLAT-483, 485, 503, 504 passed
+gate evidence T-0488: PASS (6), exit 0; gate memory T-0488: PASS, exit 0
+verify.sh: not run (coordinator instruction)
+
+# T-0488 accounting re-review 2 fixes (X1 to X9) 2026-12-24
+RED: red-5-rereview2.txt (7 failed: contract reference alone, no amount, wrong later-period wording, 128 words, BAS to correct not named)
+vitest db bas-stored* bas-lodged* adjustment-notes-review + tax: 20 files, 119 tests, exit 0
+vitest api-db apps/api/src/tax: 12 passed; vitest web apps/web/src/reports: 11 passed
+mutation X1 (reference without date): 3 of 7 fail (mutation-check-x1.txt)
+model default (45710 x 40, 8 tests): passed
+playwright bas-lodged-review.spec.ts: 16 passed (green-5-e2e-rereview2.txt); screenshots 20261224-0313*
+final texts: texts-rereview2.txt (15 forms, 101 to 125 words)
+pnpm typecheck 0; eslint changed files 0; prettier --check changed files 0
+gate evidence T-0488 PASS; gate memory T-0488 PASS (see below)
+verify.sh: not run (coordinator instruction)
+# re-run after the container restart (d79e7434, 2026-12-24)
+vitest db bas-stored* bas-lodged* adjustment-notes-review + tax: 20 files, 119 tests, exit 0
+vitest api-db apps/api/src/tax: exit 0; pnpm typecheck 0; eslint 0; prettier --check 0
+semgrep (infra/security/semgrep.yml, --error --strict, 9 changed .ts files): 0 findings, exit 0
+gate evidence T-0488 PASS exit 0; gate memory T-0488 PASS exit 0
+# re-review 3 fix (Y1, DL-1755), 2026-12-24
+RED: red-6-rereview3.txt (2 Y1 tests fail: GST naming / no naming); mutation-check-rereview3.txt (5 tests red)
+vitest db bas-stored* bas-lodged* adjustment-notes-review + tax: 20 files, 123 tests, exit 0
+vitest api-db apps/api/src/tax: 12 passed; model default: 8 passed; Playwright bas-lodged-review: 16 passed
+evidence:tests db SS-PLAT-503/504 passed; pnpm typecheck 0; eslint 0; prettier 0; Semgrep 0 findings
+gate evidence T-0488 PASS; gate memory T-0488 PASS; verify.sh not run (coordinator instruction)

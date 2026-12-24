@@ -8502,3 +8502,73 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: (R1) anchor on the check's run time minus five minutes (rejected: wrong for a retry the next morning); look up the schedule's next run in pg-boss (rejected: the creation time is enough and is what the job carries). (R4) cache misses too (rejected: an unbounded cache keyed by forged names).
 - ADR: none · Status: accepted
 
+### DL-1704 — T-0488 (re-review 5 U1): a BAS between the decrease and a later BAS stored as claiming it warns; ADR-0140 A9
+- Date: 2026-12-23 · By: claude · Task: T-0488 · Category: accounting
+- Decision: STORED_CLAIM_AFTER_LODGEMENT_DAY also replays late-recorded lodgements for a later period. A BAS not yet lodged whose period lies after a decrease's date and before the BAS stored as claiming it shows the warning, naming the claiming BAS and saying the decrease is not claimed in this BAS either way. ADR-0140 amendment A9 accepted under the DL-0263 delegation.
+- Why: the reviewer's history (July and September lodged, recorded in one batch; August prepared late at 0.00 with no warning). Under R10 the decrease belongs to the first BAS lodged while its note was held, so August's 0.00 is right but the preparer must be told where the claim rests. Research basis: RQ-0254 and the ATO correcting-GST-errors extracts of reviews 1 to 3 (no new sources; ato.gov.au not reachable from this environment).
+- Alternatives: changing only the model's definition of "belongs here" (rejected: the reviewer preferred the warning, and silence on August hides the stored claim); carrying the decrease into August (rejected: contradicts R10).
+- ADR: ADR-0140 A9 (Accepted) · Status: accepted
+
+### DL-1705 — T-0488 (U3, U4): stored-claim warning leads with the GST at stake and says what to do
+- Date: 2026-12-23 · By: claude · Task: T-0488 · Category: ui
+- Decision: the warning starts "GST of $X may never have been claimed (GST overpaid, a credit error)." or "... may be claimed twice (GST underpaid, a debit error).", uses written dates, says "this BAS" on its own page and ends with an action (claim it in your next BAS; add it to 1B on this BAS when you lodge it, and keep a note; leave it out of this BAS; or, for a BAS in between, it is not claimed here either way). The 100-word ISO-date text is replaced; T-0457's tests follow the new text.
+- Why: re-review 5 U3 and U4.
+- Alternatives: keeping the ISO dates for machine reading (rejected: the warning carries `other` and `decreases` for that).
+- ADR: ADR-0140 A9 · Status: accepted
+
+### DL-1706 — T-0488 (U2): the recording form separates a wrong lodged BAS from a right one
+- Date: 2026-12-23 · By: claude · Task: T-0488 · Category: ui
+- Decision: the recording notice says to check the figures against the BAS lodged; if they differ, still record it with the day it was lodged and keep a copy; then a two-item list: wrong (correct it with the ATO in a later BAS or a revision) or right (nothing needs correcting; check each later BAS because LedgerForce assumes these figures). The "Record it on the day you lodge" and "correct the difference" wording is gone.
+- Why: re-review 5 U2: the old text could send a preparer to correct a correct BAS, and read as an instruction about when to record.
+- Alternatives: the reviewer's single paragraph (adopted in substance; a list makes the two cases separate).
+- ADR: ADR-0140 A9 · Status: accepted
+
+### DL-1707 — T-0488 (AC-5): the late-record replay is measured and skipped when it cannot list anything
+- Date: 2026-12-23 · By: claude · Task: T-0488 · Category: architecture
+- Decision: the candidate query computes `may_differ` (stored snapshot claims a decrease, or a decrease over the limit posted by the end of the lodgement day had a note held then and is dated in that period or in a period lodged and recorded by then). Without it the replay is skipped. Measured with 60 late lodgements: median 1627 ms before, 122 to 304 ms after (on time 104 to 264 ms); worst case with a noted decrease in every period 506 ms. A test keeps a 5 s ceiling.
+- Why: the reviewer did not measure the speed; each preparation replays every late lodgement (about 6 statements each).
+- Alternatives: storing the replay result at recording time (rejected here: needs a migration and duplicates the rule; can follow if companies with many late records and many decreases appear); caching across requests (rejected: no request cache in the module).
+- ADR: ADR-0140 A9 · Status: accepted
+
+### DL-1708 — T-0488 (AC-2): model test generates gap orders; check (B) stated for a BAS in between
+- Date: 2026-12-23 · By: claude · Task: T-0488 · Category: process
+- Decision: catch-up histories add the orders July–September, July–October, July–September–October and July–August–October. When a later BAS is stored as claiming the decrease, (B) requires the BAS in between to list it and name that BAS (`betweenClaims`). U1 is a fixed history. The reviewer's seed 5501 passes (250 runs); seeds 45710, 1 and 2 pass at 400 runs. Removing the later-period replay fails the fixed history and the property.
+- Why: re-review 5 U1: (B) was not true for gap orders, which the model rarely generated.
+- Alternatives: none considered.
+- ADR: ADR-0140 A9 · Status: accepted
+
+
+### DL-1709 — T-0488 (accounting review 1, V1 to V3): every claim instruction carries "no BAS lodged since has claimed it" and "once only"
+- Date: 2026-12-24 · By: claude · Task: T-0488 · Category: accounting
+- Decision: STORED_CLAIM_AFTER_LODGEMENT_DAY texts for a decrease that may never have been claimed say "If <BAS> did not claim <ref>, and no BAS lodged since has claimed <ref>, add <ref> to 1B on <this BAS / your next BAS / a BAS lodged after it> and keep a note. Claim <ref> once only." Texts for a decrease stored as left out add "If a BAS lodged since also claimed <ref>, the GST was claimed twice: correct one of them with the ATO." The decrease is named by its reference and the BAS by its period. The texts reach about 100 words; the own-page test ceiling moves from 80 to 100 because completeness comes first. Supersedes the action wording in DL-1705 (that entry stays as written). No API or export carries a separate claim instruction; the recording form (U2) tells no one to claim and is unchanged.
+- Why: review 1 V1 (critical): following the old advice on October and again on November claimed the GST twice, because LedgerForce cannot see a claim added by hand. V2 (major): the "claimed twice" text left out the correction. V3: "it" stood for both the BAS and the decrease.
+- Alternatives: ending the warning after a BAS lodged on the same day as the late record (reviewer's option; not taken here, because an unrecorded later BAS cannot be seen, and T-0464 stores entered claims that settle it).
+- ADR: ADR-0140 A9 (corrected before merge) · Status: accepted
+
+### DL-1710 — T-0488 (review 1 V4, A9): the model reaches the BAS in between often; the warning may repeat until T-0464
+- Date: 2026-12-24 · By: claude · Task: T-0488 · Category: process
+- Decision: the model test adds gap histories shaped like U1 (weight 2 of 11: decrease, own period lodged, note, a later period lodged past one or two, batch record, the periods between and after prepared, sometimes the next lodged and recorded) and asserts at least max(1, runs/20) BASs in between per run (`betweenClaims`); seed 45710 at 40 runs reaches 5. ADR-0140 A9 states that the stored-claim warning can repeat after a BAS that already made the claim until T-0464, whose entered records settle it; T-0464's criteria include ending that repetition.
+- Why: review 1 V4 (2 to 4 in-between cases per 250 histories) and item 5 of the coordinator's review summary.
+- Alternatives: raising the weight of catch-up gap orders only (rejected: the in-between case also needs the between period prepared after the batch, which catch-up histories rarely do).
+- ADR: ADR-0140 A9 · Status: accepted
+
+### DL-1742 — T-0488 (accounting re-review 1, W1 to W5): the BAS lodged later is corrected; the action comes first
+- Date: 2026-12-24 · By: claude · Task: T-0488 · Category: accounting
+- Decision: for a decrease stored as left out, the stored-claim warning names the BAS stored as claiming it ("The BAS for August 2026 is stored as claiming RH-1.") and says "If both BASs claimed RH-1, the GST was claimed twice: correct the BAS lodged later with the ATO, and do not claim RH-1 again." This supersedes the V2 sentence of DL-1709. Every form puts the action straight after the first sentence and the reasons after "Why:"; a calendar month is written "August 2026"; the condition becomes "If neither it nor any other BAS has claimed RH-1" (W4); two or more decreases say "each of them that neither it nor any other BAS has claimed" (W3); all forms stay within 105 words (longest 101), tested on the own page, the next BAS, a BAS in between and two decreases. ADJUSTMENT_NOTES_NOT_HELD adds that LedgerForce carries the decreases in, so they are not added by hand. ADR-0140 A9 states when the repetition stops (a BAS lodged on a later day than the late record is recorded with a snapshot).
+- Why: re-review 1 W1 (critical): "If a BAS lodged since also claimed" was false when the stored claim was lodged first, so a careful reader concluded nothing needed correcting. Under R10 the decrease belongs to the first BAS lodged while the note was held, so the BAS lodged later is in error in both orders. W2 to W5 minor.
+- Alternatives: "correct one of them" (rejected: could lead to correcting the right BAS); leaving the 100-word ceiling (rejected: the BAS in between needs 101 words to stay complete).
+- ADR: ADR-0140 A9 (corrected before merge) · Status: accepted
+
+### DL-1747 — T-0488 (accounting re-review 2, X1 to X9): the decrease named by reference and date; the reviewer's texts adopted
+- Date: 2026-12-24 · By: claude · Task: T-0488 · Category: accounting
+- Decision: STORED_CLAIM_AFTER_LODGEMENT_DAY says which decrease it is for ("It is for the RH-1 decrease of 20 Jul 2026", with "with GST of $X" when the contract has another decrease that day) and then says "this decrease"; it gives the amount to add ("add $75.01 to 1B"); a BAS in between adds it "on a BAS for a later period than <claiming BAS>"; the "claimed twice" form names the BAS to correct (the one lodged later; on a same-day tie the BAS for the later period, named by its period, "(this BAS)" on its own page) and says "If only one claimed it, nothing needs correcting."; the reason names only the record that matters (the BAS of the decrease's own period, or the BAS stored as claiming it); the heading becomes "Check a BAS that was recorded late". The reviewer's replacement texts are used as written, with one change: on its own page the BAS to correct is named by its period with "(this BAS)" rather than "this BAS" alone, so it cannot be mistaken. The word ceiling is set from the real longest form, 125 words (both lodged on one day; a BAS in between 122; several late records 116, was 128). Supersedes the texts quoted in DL-1709 and DL-1742 (those entries stay as written).
+- Why: re-review 2 X1 (critical): "RH-1" is the contract's reference; with two decreases on one contract, a reader who found July's claim of the 10 Jul decrease added nothing, and the 20 Jul GST was never claimed. X2 to X9 minor, in the same sentences.
+- Alternatives: naming by adjustment-note number (rejected: a decrease warned about may have no note held yet); naming by entry id (rejected: means nothing to an owner).
+- ADR: ADR-0140 A9 (corrected before merge) · Status: accepted
+
+### DL-1755 — T-0488 (accounting re-review 3, Y1): a decrease that shares reference and date is named by its adjustment note; 130-word ceiling for one decrease
+- Date: 2026-12-24 · By: claude · Task: T-0488 · Category: accounting
+- Decision: corrects DL-1747 on naming. STORED_CLAIM_AFTER_LODGEMENT_DAY counts decreases per contract reference and date across the company (not per contract id); when there is more than one, each is named "the RH-1 decrease of 20 Jul 2026 (adjustment note <number>)". The GST ("with GST of $X") is only the fallback for a decrease with no note, and a list does not repeat a GST the name already carries. The optional wording of re-review 3 is taken: "If either BAS claimed a decrease, do not claim it again." (several, claimed twice), "They are not claimed in this BAS either way." (several, BAS in between), "were already recorded" (two claiming BASs). The word ceiling becomes 130 for one decrease (longest 129) and none for lists. DL-1747 stays as written; this entry supersedes its naming rule, its rejection of the note number and its 125-word ceiling.
+- Why: re-review 3 Y1 (critical, rare): reference, date and GST can all be equal, on one contract or on two contracts sharing a reference (references are not unique), and the reader then finds the claimed decrease and adds nothing. The note number is unique per company and printed on the note. DL-1747 rejected it because a decrease may have no note yet; in this warning a decrease over $75.00 was claimed or would have been, which needs a note held, so the number is normally there, and the GST remains as the fallback.
+- Alternatives: the GST alone (fails Y1); the entry or variation id (means nothing to an owner); listing every same-day decrease together (harmless but loses the one-decrease action).
+- ADR: ADR-0140 A9 (corrected before merge) · Status: accepted

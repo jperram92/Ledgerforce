@@ -1,0 +1,54 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42717
+ ❯ |db| packages/modules/ar/src/bas-stored-claim-t0488.db.test.ts (3 tests | 2 failed) 3137ms
+     × August prepared late, after July and September were recorded in one batch, names September and says it is not claimed here either way 568ms
+     × on the claiming BAS's own page it says this BAS and to claim it in the next BAS 520ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-stored-claim-t0488.db.test.ts > SS-PLAT-503: a BAS between the decrease and the BAS stored as claiming it warns (U1) [T-0457, T-0488] > August prepared late, after July and September were recorded in one batch, names September and says it is not claimed here either way
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ packages/modules/ar/src/bas-stored-claim-t0488.db.test.ts:81:15
+     79|     expect(aug.carriedIn).toEqual([]);
+     80|     const w = find(aug.lodgedBasWarnings, STALE);
+     81|     expect(w).toHaveLength(1);
+       |               ^
+     82|     expect(w[0]).toMatchObject(p(SEP));
+     83|     expect(ids(w[0])).toEqual([d]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-stored-claim-t0488.db.test.ts > SS-PLAT-504: the stored-claim warning says the consequence, the amount and what to do (U3, U4) [T-0457, T-0488] > on the claiming BAS's own page it says this BAS and to claim it in the next BAS
+AssertionError: expected 'This BAS was recorded as lodged on 20…' to match /^GST of \$75\.01 may never have been …/
+
+- Expected:
+/^GST of \$75\.01 may never have been claimed\. This BAS \(lodged 21 Oct 2026, recorded /
+
++ Received:
+"This BAS was recorded as lodged on 2026-12-24, after its lodgement day 2026-10-21, and stores what LedgerForce prepared when it was recorded: it is stored as claiming 1 decrease with GST over $75.00 (RH-1 (2026-07-20, GST $75.01)) that LedgerForce would not have claimed from the records it had on 2026-10-21, because the BAS for 2026-07-01..2026-07-31 was recorded as lodged on 2026-12-24. If this BAS as lodged did not claim it, it has never been claimed (GST overpaid, a credit error): later BASs treat it as claimed here. Check that BAS as lodged. LedgerForce cannot yet store lodged figures that differ from its preparation."
+
+ ❯ packages/modules/ar/src/bas-stored-claim-t0488.db.test.ts:121:29
+    119|     const own = find((await prepare(x, SEP)).lodgedBasWarnings, STALE);
+    120|     expect(ids(own[0])).toEqual([d]);
+    121|     expect(own[0]?.message).toMatch(
+       |                             ^
+    122|       /^GST of \$75\.01 may never have been claimed\. This BAS \(lodge…
+    123|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  20:16:05
+   Duration  5.36s (transform 536ms, setup 0ms, import 750ms, tests 3.14s, environment 0ms)
+

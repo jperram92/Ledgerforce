@@ -1,0 +1,4 @@
+# seed 5501 x 250 with the fix: exit 0
+      Tests  8 passed (8)
+SS-PLAT-482 (A)(B) seed 5501 runs 250 {"histories":250,"checked":954,"doubleClaims":39,"missedClaims":46,"betweenClaims":2,"visibleDiffs":13,"acknowledged":0,"hiddenOverlap":41,"overlapRecorded":30,"sameDayHistories":13}
+SS-PLAT-482 (C) seed 5501 preparations checked: 190
