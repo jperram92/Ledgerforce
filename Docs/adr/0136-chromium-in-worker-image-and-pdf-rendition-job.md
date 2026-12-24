@@ -476,3 +476,74 @@ had a remittance account are not handed out until a person handles them (item 7,
 | Upgrade: rows stored at 0117 survive 0118, read as unknown, constraints validated, a reissue must name them (SS-PLAT-495) | `packages/db/src/document-rendition-upgrade.db.test.ts` | db tests |
 | A reissue-only request never emails: never emailed, already emailed, paid; held email still sends once (SS-PLAT-496) | `apps/worker/src/invoice-pdf-reissue-only.db.test.ts` | db tests |
 | Lock before the body, archive blocked by `ar_settings` alone, no deadlock, inactive designation, worker wiring, SMTP timeouts (SS-PLAT-497) | `apps/worker/src/invoice-email-remittance.db.test.ts`, `packages/modules/email/src/sender-timeouts.test.ts` | db + unit tests |
+
+## Amendment 7 — 2026-12-23: a legacy PDF that needs review is issued again only after a person's review (T-0487, RQ-0258, DL-1712..DL-1714)
+
+**Status of this amendment: Proposed** (security; accepted under the DL-0691 delegation only after
+an independent security review of T-0487).
+
+1. **Review record.** Migration 0119 (the round reserved 0120; corrected by DL-1738; renumbered at merge) adds `app.document_rendition_review` (tenant-owned, RLS ENABLE
+   + FORCE, SELECT/INSERT only, immutable): the version reviewed, outcome `reissue` or `mismatch`,
+   the three confirmations, reason, digest of today's snapshot, reviewer, time and the Sync issues
+   it closed. Reviews are append-only; the latest for a version decides.
+2. **Database rule.** A `remittance_unknown` row in `app.document_rendition_reissue` is refused
+   unless the latest review of the version it supersedes is `reissue`. The PDF job (and any other
+   path) therefore cannot issue a legacy invoice again without a person's decision.
+3. **Render.** `loadInvoiceRenditionSource` keeps failing with `REISSUE_NEEDS_REVIEW` for a legacy
+   version without such a review. With one, it renders a fresh first render from today's data
+   (the snapshot is stored with it as for every PDF since 0118) after recomputing the digest; a
+   digest that differs from the review's fails permanently with `REVIEW_OUTDATED` (the details
+   changed after the person confirmed them; a new review is needed). The new version supersedes the
+   legacy one with reason `remittance_unknown`.
+4. **Held email.** The stored email handler is unchanged: the review queues the request with purpose
+   `invoice_email` only when the email is held; the stored event then sends it once (`invoice:<id>`)
+   with the new PDF and a body from its snapshot (amendment 6 item 4).
+5. **Mismatch.** Nothing is rendered or sent; the legacy PDF stays blocked; the safe way forward is
+   a credit note and a new invoice (RQ-0258 F4).
+6. **Reminders** (DL-1715): `runOverdueReminders` skips an invoice whose invoice email is held.
+7. **After security review 1** (2026-12-24, DL-1736..DL-1738; still Proposed, needs a second
+   independent security review):
+   - *Mismatch rule.* A person who recorded `mismatch` for a version can never record `reissue` for
+     that version; another person with `ar.invoice.pdf_review` can. "Same details" is the stored
+     version (the old PDF never changes), so a change and change back of today's details cannot
+     bypass it. Enforced by `recordRenditionReview` (409 `review_needs_another_person`) and the
+     0119 guard trigger, which also sets `reviewed_at` itself. `reviewed_by` is trusted from the API
+     (the database has no session user).
+   - *One decision at a time.* While the latest review is `reissue` with today's digest, a new
+     review is refused (409 `review_pending`); a stale digest means the job failed `REVIEW_OUTDATED`
+     and a new review is allowed. Decisions are serialised by `lf.invoice_pdf_reissue:<id>`.
+   - *Paid case.* The review shows whether the email goes out, to whom (masked) and what is owed
+     (the AR open item). Nothing owed: purpose `reissue_only`, no email. At send time the stored
+     email reads what is owed under the ledger's open-item advisory lock and sends nothing for a
+     reviewed invoice that is paid or credited by then. Every invoice email states the balance
+     owing, and the total and what was received when they differ; never the total as due.
+   - *Reminders after a mismatch.* A mismatch leaves the Sync issues open and the email held, so
+     reminders stay off and the invoice stays listed as needing action, until it is credited or
+     another person issues it again.
+   - *What "once" relies on.* One email per invoice relies on (a) `sendOnce`'s unique key
+     `invoice:<id>` in `email_delivery`, written in the same transaction as the send, and (b) the
+     per-invoice advisory lock `lf.invoice_email:<id>` taken before the dedupe check, so a parallel
+     delivery waits and then finds the delivery row; the ledger's open-item lock, held while the
+     amount owed is read and the email sent, serialises them as well (mutation run 2). A crash after the SMTP hand-off and before
+     commit can still send twice (at-least-once SMTP, amendment 6); this is unchanged.
+   - *Legacy failures.* A `REISSUE_NEEDS_REVIEW` failure recorded before failures carried an error
+     code (T-0470 alone) is recognised by its message, in the held check and the Sync-issue match.
+
+| Check | Where | How |
+|---|---|---|
+| Review table: RLS, immutability, trigger, permission mirrors (SS-PLAT-511) | `packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts`, `packages/db/src/rls.db.test.ts` | db tests |
+| Reviewed reissue, digest checks, refusal paths, held email once (SS-PLAT-511, SS-PLAT-512) | `apps/worker/src/invoice-pdf-review.db.test.ts` | db tests |
+| Reminders skip a held invoice email (SS-PLAT-513) | `packages/modules/ar/src/reminders-held-email.db.test.ts` | db tests |
+| Version list, marked downloads, review routes, permissions, step-up (SS-PLAT-509, SS-PLAT-510) | `apps/api/src/ar/invoice-pdf-versions.db.test.ts` | api-db tests |
+| Invoice page: versions and review at 1440 and 390 with axe (SS-PLAT-509, SS-PLAT-511) | `tests/e2e/web/invoice-pdf-versions.spec.ts` | Playwright |
+| Email preview, nothing owed, owed at send time, part paid (SS-PLAT-526); mismatch needs another person (SS-PLAT-527); pending, parallel reviews, parallel deliveries (SS-PLAT-528); Sync-issue scope, legacy failures, mismatch keeps issues open (SS-PLAT-529) | `apps/worker/src/invoice-pdf-review.db.test.ts`, `packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts`, `apps/api/src/ar/invoice-pdf-versions.db.test.ts`, `tests/e2e/web/invoice-pdf-versions.spec.ts` | db, api-db, Playwright |
+
+### Amendment 7, re-review 1 additions — 2026-12-24 (T-0487 re-review 1, DL-1760, DL-1761; still Proposed)
+
+- A held invoice email is sent once after a `reissue` decision whatever is owed. When nothing is
+  owed at send time, the email says so and has no payment section, bank details or link (DL-1756).
+  This replaces the rule "nothing owed, no email" of DL-1736, so an invoice no longer stays held
+  without an email: if a payment is later reversed, the invoice is reminded as usual (L-5).
+- A `reissue` whose PDF request failed with REVIEW_OUTDATED no longer keeps the invoice pending
+  once the details are back as reviewed. A new decision replaces it and closes that failure's Sync
+  issue (L-8).

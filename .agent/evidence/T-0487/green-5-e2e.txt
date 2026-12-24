@@ -1,0 +1,12 @@
+
+Running 8 tests using 2 workers
+
+[1/8] [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:262:3 › SS-PLAT-509: the invoice page lists PDF versions; an Approver downloads version 1 marked as replaced @ 390 [T-0487]
+[2/8] [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:262:3 › SS-PLAT-509: the invoice page lists PDF versions; an Approver downloads version 1 marked as replaced @ 1440 [T-0487]
+[3/8] [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:295:3 › SS-PLAT-509: an AR clerk sees the versions but no download of an earlier one @ 390 [T-0487]
+[4/8] [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:295:3 › SS-PLAT-509: an AR clerk sees the versions but no download of an earlier one @ 1440 [T-0487]
+[5/8] [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:314:3 › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 390 [T-0487]
+[6/8] [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:314:3 › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 1440 [T-0487]
+[7/8] [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:369:3 › SS-PLAT-511: "They do not match" prints nothing and offers a credit note @ 390 [T-0487]
+[8/8] [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:369:3 › SS-PLAT-511: "They do not match" prints nothing and offers a credit note @ 1440 [T-0487]
+  8 passed (29.1s)
