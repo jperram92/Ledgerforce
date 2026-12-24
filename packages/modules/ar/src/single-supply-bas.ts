@@ -439,19 +439,24 @@ const decreasesCte = (companyId: string) => sql`
  */
 const lodgedCtes = (companyId: string, before: RawBuilder<unknown> | null = null) => sql`
       lodged AS (
-        SELECT l.id, l.period_from, l.period_to, l.lodged_on, l.created_at, s.id AS snapshot_id,
-               s.created_at AS snapshot_at, s.origin AS snapshot_origin
-          FROM app.bas_lodgement l
-          LEFT JOIN app.bas_lodgement_snapshot s ON s.tenant_id = l.tenant_id AND s.lodgement_id = l.id
-               ${before ? sql`AND s.created_at < ${before}` : sql``}
+        SELECT l.id, l.tenant_id, l.period_from, l.period_to,
+               coalesce(s.lodged_on, l.lodged_on) AS lodged_on, l.created_at,
+               s.id AS snapshot_id, s.created_at AS snapshot_at, s.origin AS snapshot_origin
+          FROM app.bas_lodgement_effective l
+          -- T-0464 (ADR-0140 A10): the latest version of the record (snapshot or statement), as
+          -- known at the replay cutoff.
+          LEFT JOIN LATERAL (
+            SELECT r.id, r.created_at, r.origin, r.lodged_on FROM app.bas_lodgement_record r
+             WHERE r.tenant_id = l.tenant_id AND r.lodgement_id = l.id
+                   ${before ? sql`AND r.created_at < ${before}` : sql``}
+             ORDER BY r.version DESC LIMIT 1) s ON TRUE
          WHERE l.company_id = ${companyId}::uuid
                ${before ? sql`AND l.created_at < ${before}` : sql``}),
       claims AS (
-        SELECT s.lodgement_id, x.source_type, x.source_id, x.treatment
-          FROM app.bas_lodgement_snapshot_decrease x
-          JOIN app.bas_lodgement_snapshot s ON s.tenant_id = x.tenant_id AND s.id = x.snapshot_id
-         WHERE x.company_id = ${companyId}::uuid
-               ${before ? sql`AND s.created_at < ${before}` : sql``})`;
+        SELECT lg.id AS lodgement_id, x.source_type, x.source_id, x.treatment
+          FROM lodged lg
+          JOIN app.bas_lodgement_record_decrease x
+            ON x.tenant_id = lg.tenant_id AND x.snapshot_id = lg.snapshot_id)`;
 
 /**
  * The end of `day` in the company's report time zone: what LedgerForce knew "on" that day is what
@@ -487,7 +492,7 @@ const held = (
 
 /** When lodgement `id` was recorded (a held() bound). */
 const recordedAtOf = (id: string) =>
-  sql`(SELECT bl.created_at FROM app.bas_lodgement bl WHERE bl.id = ${id}::uuid)`;
+  sql`(SELECT bl.created_at FROM app.bas_lodgement_effective bl WHERE bl.id = ${id}::uuid)`;
 
 interface DecreaseRow {
   source_type: DecreaseSource;
@@ -1384,7 +1389,6 @@ async function staleClaimWarnings(
       lodged_on: string;
       recorded_on: string;
       recorded_at: Date;
-      next_free: boolean;
       may_differ: boolean;
     }>`
       ${decreasesCte(companyId)}
@@ -1392,19 +1396,12 @@ async function staleClaimWarnings(
              to_char(l.period_to, 'YYYY-MM-DD') AS to, to_char(l.lodged_on, 'YYYY-MM-DD') AS lodged_on,
              to_char((l.created_at AT TIME ZONE app.sod_report_timezone())::date, 'YYYY-MM-DD') AS recorded_on,
              l.created_at AS recorded_at,
-             NOT EXISTS (SELECT 1 FROM app.bas_lodgement b
-                           JOIN app.bas_lodgement_snapshot bs
-                             ON bs.tenant_id = b.tenant_id AND bs.lodgement_id = b.id
-                          WHERE b.company_id = l.company_id
-                            AND b.period_from > l.period_to AND b.period_from < ${from}::date
-                            -- lodged after this record, so its preparation showed the warning
-                            AND b.lodged_on > (l.created_at AT TIME ZONE app.sod_report_timezone())::date) AS next_free,
              -- T-0488 AC-5 (DL-1707): the replay is skipped when neither side can list a decrease.
              -- The stored snapshot claims one, or a decrease over the limit, posted before the
              -- end of the lodgement day, has a note held then (issued and recorded by that day)
              -- and is dated in this period or in a period lodged and recorded by then: a
              -- superset of what the replay can claim (its own held rows and its carries).
-             (EXISTS (SELECT 1 FROM app.bas_lodgement_snapshot_decrease x
+             (EXISTS (SELECT 1 FROM app.bas_lodgement_record_decrease_effective x
                        WHERE x.tenant_id = s.tenant_id AND x.snapshot_id = s.id
                          AND x.treatment <> 'excluded')
               OR EXISTS (
@@ -1419,13 +1416,13 @@ async function staleClaimWarnings(
                                   AND n.issue_date <= l.lodged_on
                                   AND n.created_at < ${endOfDayOf(sql`l.lodged_on`)})
                    AND (e.entry_date >= l.period_from
-                        OR EXISTS (SELECT 1 FROM app.bas_lodgement own
+                        OR EXISTS (SELECT 1 FROM app.bas_lodgement_effective own
                                     WHERE own.company_id = l.company_id
                                       AND e.entry_date BETWEEN own.period_from AND own.period_to
                                       AND own.period_to < l.period_from
                                       AND own.created_at < ${endOfDayOf(sql`l.lodged_on`)})))) AS may_differ
-        FROM app.bas_lodgement l
-        JOIN app.bas_lodgement_snapshot s ON s.tenant_id = l.tenant_id AND s.lodgement_id = l.id
+        FROM app.bas_lodgement_effective l
+        JOIN app.bas_lodgement_record_effective s ON s.tenant_id = l.tenant_id AND s.lodgement_id = l.id
        WHERE l.company_id = ${companyId}::uuid
          AND s.origin = 'at_lodgement'
          AND (l.created_at AT TIME ZONE app.sod_report_timezone())::date > l.lodged_on
@@ -1438,9 +1435,9 @@ async function staleClaimWarnings(
   const out: Awaited<ReturnType<typeof staleClaimWarnings>> = [];
   for (const l of candidates) {
     const self = l.id === lodgementId;
-    // Only BASs not yet lodged get the warnings about earlier BASs: the next one (no BAS lodged
-    // after this record, which would have shown the warning, lies in between), or one that
-    // carries the decrease. A lodged BAS shows its own.
+    // Only BASs not yet lodged get the warnings about other BASs; a lodged BAS shows its own.
+    // T-0464 (ADR-0140 A10, re-review 5 check 2): every later BAS not yet lodged shows it until a
+    // lodgement statement settles it (the A8 limit to the next BAS is withdrawn).
     if (!self && lodgementId !== null) continue;
     // ADR-0140 A9 (re-review 5 U1, DL-1704): a later BAS stored as claiming a decrease of an
     // earlier period. A BAS between the two is not where the decrease belongs either way (R10:
@@ -1493,13 +1490,13 @@ async function staleClaimWarnings(
       ).rows;
       return rows.map(noteOf);
     };
-    const show = (k: string) => self || (!between && (l.next_free || carriedHere.has(k)));
+    const show = () => self || !between;
     const claimedLate = (
       await notesOf(
-        storedOnly.map((x) => `${x.sourceType}:${x.sourceId}`).filter((k) => between || show(k)),
+        storedOnly.map((x) => `${x.sourceType}:${x.sourceId}`).filter(() => between || show()),
       )
     ).filter((m) => !between || m.entryDate < from);
-    const leftLate = knownOnly.filter(({ k }) => show(k)).map(({ m }) => m);
+    const leftLate = knownOnly.filter(() => show()).map(({ m }) => m);
     if (claimedLate.length === 0 && leftLate.length === 0) continue;
 
     // What was recorded after the lodgement day and before this record: other lodgements (or
@@ -1508,13 +1505,13 @@ async function staleClaimWarnings(
       await sql<{ p_from: string; p_to: string; on: string; what: string }>`
         SELECT to_char(o.period_from, 'YYYY-MM-DD') AS p_from, to_char(o.period_to, 'YYYY-MM-DD') AS p_to,
                to_char((t.at AT TIME ZONE app.sod_report_timezone())::date, 'YYYY-MM-DD') AS on, t.what
-          FROM app.bas_lodgement o
+          FROM app.bas_lodgement_effective o
           CROSS JOIN LATERAL (
             SELECT o.created_at AS at, 'recorded' AS what
             UNION ALL
-            SELECT os.created_at, 'confirmed' FROM app.bas_lodgement_snapshot os
+            SELECT os.created_at, 'confirmed' FROM app.bas_lodgement_record os
              WHERE os.tenant_id = o.tenant_id AND os.lodgement_id = o.id
-               AND os.origin = 'preparer_confirmed') t
+               AND os.origin <> 'at_lodgement') t
          WHERE o.company_id = ${companyId}::uuid AND o.id <> ${l.id}::uuid
            AND (t.at AT TIME ZONE app.sod_report_timezone())::date > ${l.lodged_on}::date
            AND t.at < ${l.recorded_at}
@@ -1652,7 +1649,7 @@ export async function lodgedBasWarningsOf(
     await sql<{ from: string; to: string; lodged_on: string }>`
       SELECT to_char(period_from, 'YYYY-MM-DD') AS from, to_char(period_to, 'YYYY-MM-DD') AS to,
              to_char(lodged_on, 'YYYY-MM-DD') AS lodged_on
-        FROM app.bas_lodgement WHERE company_id = ${companyId}::uuid
+        FROM app.bas_lodgement_effective WHERE company_id = ${companyId}::uuid
        ORDER BY period_from`.execute(trx)
   ).rows;
   const named = (ps: readonly BasPeriod[]) => ps.map((x) => period(x.from, x.to)).join(', ');
@@ -1664,8 +1661,8 @@ export async function lodgedBasWarningsOf(
         SELECT to_char(o.period_from, 'YYYY-MM-DD') AS period_from,
                to_char(o.period_to, 'YYYY-MM-DD') AS period_to,
                to_char(o.lodged_on, 'YYYY-MM-DD') AS lodged_on
-          FROM app.bas_lodgement o
-          JOIN app.bas_lodgement p ON p.tenant_id = o.tenant_id AND p.id = ${lodgement.lodgementId}::uuid
+          FROM app.bas_lodgement_effective o
+          JOIN app.bas_lodgement_effective p ON p.tenant_id = o.tenant_id AND p.id = ${lodgement.lodgementId}::uuid
          WHERE o.company_id = ${companyId}::uuid AND o.period_from > p.period_to
            AND o.created_at < p.created_at
          ORDER BY o.period_from LIMIT 1`.execute(trx)
@@ -2078,9 +2075,9 @@ export async function lodgedBasWarningsOf(
       (
         await sql<{ p: string }>`
           SELECT to_char(l.period_from, 'YYYY-MM-DD') || '..' || to_char(l.period_to, 'YYYY-MM-DD') AS p
-            FROM app.bas_lodgement l
+            FROM app.bas_lodgement_effective l
            WHERE l.company_id = ${companyId}::uuid
-             AND NOT EXISTS (SELECT 1 FROM app.bas_lodgement_snapshot s
+             AND NOT EXISTS (SELECT 1 FROM app.bas_lodgement_record_effective s
                               WHERE s.tenant_id = l.tenant_id AND s.lodgement_id = l.id)`.execute(
           trx,
         )

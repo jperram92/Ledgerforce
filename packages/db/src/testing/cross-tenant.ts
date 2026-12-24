@@ -399,6 +399,21 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     decrease_net: () => '1',
     decrease_tax: () => '1',
   },
+  // T-0464: lodgement statement (kind and revision CHECKs; day after the generated period; a
+  // reason for an entered statement; version 1).
+  'app.bas_lodgement_statement': {
+    kind: () => 'entered',
+    version: () => '1',
+    lodged_on: () => '2026-11-21',
+    reason: () => 'As lodged',
+  },
+  'app.bas_lodgement_statement_label': { label: () => 'G1', amount: () => '1' },
+  'app.bas_lodgement_statement_decrease': {
+    treatment: () => 'excluded',
+    source_type: () => 'single_supply_variation',
+    decrease_net: () => '1',
+    decrease_tax: () => '1',
+  },
   // T-0046: customer receipts (method CHECK, amount > 0).
   'app.customer_receipt': { method: () => 'eft', amount: () => '1' },
   // T-0045: credit notes (reason CHECK; gross > 0; draft so lines may be inserted).
@@ -1215,6 +1230,33 @@ export const PREREQUISITES: Readonly<
       row.set('source_id', String(v['id']));
     });
   },
+  // T-0464 (migration 0119): as for snapshot rows, open the generated statement and, for a
+  // decrease, seed a variation posted by the row's entry.
+  'app.bas_lodgement_statement_label': async (admin, row) => {
+    await openStatement(admin, row);
+  },
+  'app.bas_lodgement_statement_decrease': async (admin, row) => {
+    await openStatement(admin, row);
+    await asReplica(admin, async (q) => {
+      const v = await seedRow(
+        q,
+        {
+          schema: 'app',
+          table: 'single_supply_variation',
+          qualified: 'app.single_supply_variation',
+        },
+        row.get('tenant_id') ?? '',
+        DEFAULT_ROW_OVERRIDES,
+        1,
+        new Map([
+          ['company_id', row.get('company_id') ?? ''],
+          ['entry_id', row.get('entry_id') ?? ''],
+        ]),
+      );
+      row.set('source_type', 'single_supply_variation');
+      row.set('source_id', String(v['id']));
+    });
+  },
   'app.bank_account': async (admin, row) => {
     await admin.query(`UPDATE app.account SET subtype = 'bank' WHERE tenant_id = $1 AND id = $2`, [
       row.get('tenant_id'),
@@ -1230,6 +1272,17 @@ async function openSnapshot(admin: Queryable, row: Map<string, string>): Promise
       `UPDATE app.bas_lodgement_snapshot SET label_count = 1000, decrease_count = 1000
         WHERE tenant_id = $1 AND id = $2`,
       [row.get('tenant_id'), row.get('snapshot_id')],
+    ),
+  );
+}
+
+/** Let rows be added to a generated statement (superuser seed step only; migration 0119). */
+async function openStatement(admin: Queryable, row: Map<string, string>): Promise<void> {
+  await asReplica(admin, (q) =>
+    q.query(
+      `UPDATE app.bas_lodgement_statement SET label_count = 1000, decrease_count = 1000
+        WHERE tenant_id = $1 AND id = $2`,
+      [row.get('tenant_id'), row.get('statement_id')],
     ),
   );
 }

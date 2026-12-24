@@ -19,3 +19,4 @@ export * from './invoice-settings.ts';
 export * from './logo-clean.ts';
 export * from './remittance-account.ts';
 export * from './adjustment-notes.ts';
+export * from './bas-lodged-statement.ts';

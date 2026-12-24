@@ -26,6 +26,7 @@ import {
 } from '@ledgerforce/tax';
 import { closeBasRecordingFence } from '@ledgerforce/ledger';
 import { sql, type Transaction } from 'kysely';
+import { insertLodgementStatement } from './bas-lodged-statement.ts';
 import { lodgedBasSnapshot, type LodgedBasSnapshot } from './bas-snapshot-read.ts';
 import {
   lodgedBasWarningsOf,
@@ -39,7 +40,11 @@ export { lodgedBasSnapshot, type LodgedBasSnapshot } from './bas-snapshot-read.t
 type Trx = Transaction<Database>;
 
 export type LodgedBasErrorCode =
-  'UNKNOWN_LODGEMENT' | 'ALREADY_CONFIRMED' | 'NOT_A_CANDIDATE' | 'ALREADY_CLAIMED';
+  | 'UNKNOWN_LODGEMENT'
+  | 'ALREADY_CONFIRMED'
+  | 'NOT_A_CANDIDATE'
+  | 'ALREADY_CLAIMED'
+  | 'INVALID_STATEMENT';
 
 export class LodgedBasError extends DomainError {
   declare readonly code: LodgedBasErrorCode;
@@ -79,6 +84,42 @@ async function insertSnapshot(
     rows: readonly Row[];
   },
 ): Promise<void> {
+  // T-0464 (migration 0119, ADR-0140 A10): a decrease released by a statement of another
+  // lodgement may still be listed as claimed by that lodgement's superseded 0116 snapshot, which
+  // the 0116 one-claim index counts. Such a record is stored as a statement of its own origin.
+  const claimedRows = s.rows.filter((r) => r.treatment !== 'excluded');
+  const listed =
+    claimedRows.length > 0 &&
+    (
+      await sql<{ n: number }>`
+        SELECT count(*)::int AS n FROM app.bas_lodgement_snapshot_decrease x
+         WHERE x.company_id = ${s.companyId}::uuid AND x.treatment <> 'excluded'
+           AND (x.source_type || ':' || x.source_id::text)
+               IN (${sql.join(claimedRows.map((r) => sql`${`${r.sourceType}:${r.sourceId}`}`))})`.execute(
+        trx,
+      )
+    ).rows[0]?.n !== 0;
+  if (listed) {
+    const day =
+      (
+        await sql<{ d: string }>`
+          SELECT to_char(lodged_on, 'YYYY-MM-DD') AS d FROM app.bas_lodgement_effective
+           WHERE company_id = ${s.companyId}::uuid AND id = ${s.lodgementId}::uuid`.execute(trx)
+      ).rows[0]?.d ?? '';
+    await insertLodgementStatement(trx, {
+      companyId: s.companyId,
+      lodgementId: s.lodgementId,
+      version: 1,
+      kind: s.origin,
+      lodgedOn: day,
+      revisedOn: null,
+      reason: null,
+      labels: s.labels,
+      rows: s.rows.map((r) => ({ ...r, net: r.decreaseNet, tax: r.decreaseTax })),
+      recordedBy: s.recordedBy,
+    });
+    return;
+  }
   const id =
     (
       await sql<{ id: string }>`
@@ -268,9 +309,8 @@ export async function confirmLodgedBasDecreases(
   for (const r of rows.filter((x) => x.treatment !== 'excluded')) {
     const other = await sql<{ period_from: string; period_to: string }>`
       SELECT to_char(l.period_from, 'YYYY-MM-DD') AS period_from, to_char(l.period_to, 'YYYY-MM-DD') AS period_to
-        FROM app.bas_lodgement_snapshot_decrease x
-        JOIN app.bas_lodgement_snapshot s ON s.tenant_id = x.tenant_id AND s.id = x.snapshot_id
-        JOIN app.bas_lodgement l ON l.tenant_id = s.tenant_id AND l.id = s.lodgement_id
+        FROM app.bas_lodgement_record_decrease_effective x
+        JOIN app.bas_lodgement l ON l.tenant_id = x.tenant_id AND l.id = x.lodgement_id
        WHERE x.company_id = ${companyId}::uuid AND x.source_type = ${r.sourceType}
          AND x.source_id = ${r.sourceId}::uuid AND x.treatment <> 'excluded'`.execute(trx);
     const o = other.rows[0];
