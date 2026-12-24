@@ -257,6 +257,7 @@ describe('SS-PLAT-467 only a loaded source is rendered; changed bytes fail the h
       fileName: 'x.pdf',
       html: `PAY BSB 999-999 ${'x'.repeat(5_000_000)}`,
       remittanceBankAccountId: null,
+      snapshot: '{}', // the source shape since T-0470 (migration 0118 snapshot)
     };
     const err = await renderInvoiceRendition(r, handBuilt).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(RenditionError);

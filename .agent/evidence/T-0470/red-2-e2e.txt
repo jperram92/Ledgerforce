@@ -1,0 +1,6 @@
+# RED run, 2026-12-23T15:08:50Z
+Error: Cannot find module '/home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/apps/api/src/ar/pdf-unavailable.ts' imported from /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-outdated.spec.ts
+Error: No tests found.
+Make sure that arguments are regular expressions matching test files.
+You may need to escape symbols like "$" or "*" and quote the arguments.
+

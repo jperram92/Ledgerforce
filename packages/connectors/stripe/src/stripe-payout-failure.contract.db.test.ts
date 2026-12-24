@@ -414,7 +414,7 @@ describe('SS-PLAT-409: app.stripe_payout_failure is guarded, insert-only and ten
     const loose = await f.inTenant(async (trx) =>
       post(trx, {
         companyId: f.companyId,
-        idempotencyKey: 'test-T-0402-loose-failure',
+        idempotencyKey: 'loose payout failure',
         entryDate: '2026-11-20',
         sourceType: 'payments_stripe_payout_failure',
         memo: 'guard probe',

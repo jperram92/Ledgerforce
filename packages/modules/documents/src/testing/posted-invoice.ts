@@ -3,7 +3,16 @@
  * subscription, GST 125.00, total 1,375.00) to render, as the T-0041 PDF test sets it up. Used by
  * the rendition tests in this package and the worker's PDF job tests; never by product code.
  */
-import { approveInvoice, createDraftInvoice, type DocumentOutbox } from '@ledgerforce/ar';
+import { randomUUID } from 'node:crypto';
+import {
+  approveInvoice,
+  approveRemittanceAccountChange,
+  createDraftInvoice,
+  requestRemittanceAccountChange,
+  setInvoiceSettings,
+  type DocumentOutbox,
+} from '@ledgerforce/ar';
+import { archiveCompanyBankAccount, createCompanyBankAccount } from '@ledgerforce/bank';
 import { auServicesSmb } from '@ledgerforce/gl';
 import { entrySeriesFor, SOURCE_TYPES } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
@@ -127,4 +136,75 @@ export async function createPostedInvoiceFixture(
       draftId: second.invoiceId,
     };
   });
+}
+
+/**
+ * T-0470: two AUD company bank accounts (A: BSB 062-000, B: BSB 063-000), bank transfer accepted
+ * and A designated as the remittance account through maker-checker. Test-only.
+ */
+export interface RemittanceAccounts {
+  /** Account A (062-000), designated. */
+  aud: string;
+  /** Account B (063-000), not designated. */
+  aud2: string;
+}
+
+export async function designateRemittanceAccount(
+  x: PostedInvoiceFixture,
+  bankAccountId: string,
+): Promise<void> {
+  const maker = await x.f.addUser('finance_admin');
+  const checker = await x.f.addUser('owner');
+  const changeId = randomUUID();
+  await x.f.inTenant((trx) =>
+    requestRemittanceAccountChange(trx, {
+      companyId: x.f.companyId,
+      changeId,
+      bankAccountId,
+      requestedBy: maker,
+    }),
+  );
+  await x.f.inTenant((trx) =>
+    approveRemittanceAccountChange(trx, {
+      companyId: x.f.companyId,
+      changeId,
+      approvedBy: checker,
+    }),
+  );
+}
+
+export async function addRemittanceAccounts(
+  x: PostedInvoiceFixture,
+  kms: Parameters<typeof createCompanyBankAccount>[1],
+): Promise<RemittanceAccounts> {
+  const ids = await x.f.inTenant(async (trx) => {
+    const aud = await createCompanyBankAccount(trx, kms, x.f.companyId, {
+      glAccountId: x.f.acct['1010'] ?? '',
+      name: 'Operating',
+      bsb: '062000',
+      accountNumber: '10203040',
+      accountName: 'Harbour Co Pty Ltd',
+      currency: 'AUD',
+    });
+    const aud2 = await createCompanyBankAccount(trx, kms, x.f.companyId, {
+      glAccountId: x.f.acct['1020'] ?? '',
+      name: 'New operating',
+      bsb: '063000',
+      accountNumber: '50607080',
+      accountName: 'Harbour Co Pty Ltd',
+      currency: 'AUD',
+    });
+    await setInvoiceSettings(trx, x.f.companyId, { acceptedPaymentMethods: ['bank_transfer'] });
+    return { aud, aud2 };
+  });
+  await designateRemittanceAccount(x, ids.aud);
+  return ids;
+}
+
+/** Archive a company bank account (releases its remittance designation, ADR-0079). Test-only. */
+export async function archiveRemittanceAccount(
+  x: PostedInvoiceFixture,
+  bankAccountId: string,
+): Promise<void> {
+  await x.f.inTenant((trx) => archiveCompanyBankAccount(trx, x.f.companyId, bankAccountId));
 }

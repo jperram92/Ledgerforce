@@ -20,6 +20,8 @@ keep the row and add the date and commit to its Source column.
 | [T-0460](../../.agent/backlog/T-0460.md) | BAS preparation lists decreases still waiting for an adjustment note from earlier periods; time-limit research | DL-1625 |
 | [T-0474](../../.agent/backlog/T-0474.md) | Reconciliation report reads balance, lines and items from one snapshot | DL-1662; built and reviewed, merged to the working branch 2026-12-23 (4af1b73a); full verify pending |
 | [T-0488](../../.agent/backlog/T-0488.md) | BAS warnings: an earlier BAS prepared late gives no warning (U1); clearer warning and recording-form text (U2 to U4) | T-0457 accounting review 5, DL-1699 |
+| [T-0495](../../.agent/backlog/T-0495.md) | PostgreSQL 17.12 crashes with a segmentation fault in every GitHub coverage run | DL-1725 |
+| [T-0487](../../.agent/backlog/T-0487.md) | Invoice PDFs stored before migration 0118 that need review: an audited way to issue them again and send the held invoice email; earlier versions listed | T-0470 security re-review 2, DL-1702 |
 
 ## Checks and actions that are not cards
 
