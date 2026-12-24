@@ -15,8 +15,12 @@
  * - Stripe redelivering the failure posts nothing and records no second event (one issue per
  *   payout); after the person unmatches, the handler succeeds (a retried issue resolves);
  * - other postings are ignored.
+ * SS-PLAT-521 (T-0466 review L1 to L3, DL-1729, DL-1730): X fails at 20:00 UTC on 10/11 with its
+ * line on 11/11 (Sydney's failure date): still flagged, like the 0112 guard, with the message that
+ * names bank account, line date and entry number and says the dates may differ by a day; the
+ * release query in Docs/process/release-conditions.md lists exactly what the handler flags.
  *
- * November statement: D (08/11), E (06/11), M (09/11), N (09/11). Payouts D, E, M, N all arrived
+ * November statement: D (08/11), E (06/11), M (09/11), N (09/11), X (11/11). Payouts D, E, M, N, X all arrived
  * 05/11 and are posted paid first. Nothing here writes a ledger table except the connector.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -54,6 +58,8 @@ const D = 'po_1T0466LateD0001';
 const E = 'po_1T0466LateE0001';
 const M = 'po_1T0466LateM0001';
 const N = 'po_1T0466LateN0001';
+/** T-0466 review L2: a failure at 20:00 UTC on 10/11, already 11/11 in Sydney. */
+const X = 'po_1T0466LateX0001';
 
 const NOV = Buffer.from(
   [
@@ -62,12 +68,15 @@ const NOV = Buffer.from(
     '08/11/2026,STRIPE D,,,200.00,"410.00",202611080702',
     '09/11/2026,STRIPE M,,,300.00,"710.00",202611090703',
     '09/11/2026,STRIPE N,,,400.00,"1,110.00",202611090704',
+    '11/11/2026,STRIPE X,,,500.00,"1,610.00",202611110705',
     '',
   ].join('\n'),
 );
 
 const epoch = (d: string) => Date.parse(`${d}T09:00:00Z`) / 1000;
 const failedOnOf: Record<string, string> = {};
+/** A failure's exact time when it is not 09:00 UTC on its date. */
+const failedAtOf: Record<string, number> = {};
 const entryOf: Record<string, string> = {};
 const failureEntryOf: Record<string, string> = {};
 const centsOf: Record<string, number> = {};
@@ -123,7 +132,7 @@ const client = {
       net: cents,
       currency: 'aud',
       fee_details: [],
-      created: epoch(failedOnOf[id] ?? '2026-11-30'),
+      created: failedAtOf[id] ?? epoch(failedOnOf[id] ?? '2026-11-30'),
       source: id,
     });
   },
@@ -290,6 +299,7 @@ beforeAll(async () => {
   await payout(E, 21000, '2026-11-05', null);
   await payout(M, 30000, '2026-11-05', null);
   await payout(N, 40000, '2026-11-05', null);
+  await payout(X, 50000, '2026-11-05', null);
   await f.inTenant((trx) =>
     importStatement(trx, { bankAccountId, content: NOV, fileName: 'harbour-nov.csv' }),
   );
@@ -315,7 +325,6 @@ describe('SS-PLAT-514: a payout failure posted after its GP-027 was matched to a
       stripePayoutId: D,
     });
     expect(failure?.message).toContain(D);
-    expect(failure?.message).toContain(line);
     expect(failure?.message).toContain('2026-11-08');
     expect(failure?.message).toContain('2026-11-06');
     // The match stays: nothing is unmatched automatically.
@@ -412,5 +421,94 @@ describe('SS-PLAT-514: a payout failure posted after its GP-027 was matched to a
 
   it('SS-PLAT-514 other postings are ignored: the GP-027 event of M, whose line is after M’s failure', async () => {
     await expect(handle(entryOf[M] ?? '')).resolves.toBeUndefined();
+  });
+});
+
+/** The GP-027 entry's number, as the journal screens show it. */
+const entryNo = async (entryId: string) =>
+  (
+    await f.admin.query<{ entry_no: string }>(
+      `SELECT entry_no FROM app.journal_entry WHERE tenant_id = $1 AND id = $2`,
+      [f.tenantId, entryId],
+    )
+  ).rows[0]?.entry_no ?? '';
+
+describe('SS-PLAT-521 the late-match message names what a person sees and warns that the bank date may differ by a day [T-0466 review L2, L3]', () => {
+  it('SS-PLAT-521 a failure at 20:00 UTC on 10/11 (11/11 in Sydney) with X matched to the 11/11 line: flagged, and the message names the bank account, the line date and the journal entry number, says the dates may differ by a day and to check the statement before unmatching', async () => {
+    const line = await lineBy('STRIPE X');
+    await match(line, entryOf[X] ?? '');
+    failedAtOf[X] = Date.parse('2026-11-10T20:00:00Z') / 1000;
+    await payout(X, 50000, '2026-11-05', '2026-11-10');
+    const failure = await handle(failureEntryOf[X] ?? '').then(
+      () => null,
+      (e: unknown) => e as Error & Record<string, unknown>,
+    );
+    expect(failure).toMatchObject({ errorCode: 'PAYOUT_LATE_MATCH', stripePayoutId: X });
+    const no = await entryNo(entryOf[X] ?? '');
+    expect(no).not.toBe('');
+    expect(failure?.message).toBe(
+      `Stripe payout ${X} failed on 2026-11-10 (UTC), but its payout entry ${no} is matched to the statement line dated 2026-11-11 on bank account Operating. A deposit after the failure is unlikely to come from this payout, but the bank dates its lines in its own time zone, so the dates may differ by a day. Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry this issue to close it.`,
+    );
+    // No internal ids or labels: not the line's UUID, not the entry's UUID, not "GP-027".
+    expect(failure?.message).not.toContain(line);
+    expect(failure?.message).not.toContain(entryOf[X] ?? '-');
+    expect(failure?.message).not.toContain('GP-027');
+    // The 0112 guard uses the same UTC failure date: X's line cannot be matched again once unmatched.
+    expect(await activeMatch(line)).not.toBeNull();
+  });
+});
+
+/** The release query of Docs/process/release-conditions.md, exactly as written there. */
+function releaseQuery(): string {
+  const doc = readFileSync(
+    new URL('../../../../Docs/process/release-conditions.md', import.meta.url),
+    'utf8',
+  );
+  const m = /<!-- release-query: payout-late-match -->\s*```sql\n([\s\S]*?)```/.exec(doc);
+  if (!m?.[1]) throw new Error('release query not found in release-conditions.md');
+  return m[1].trim().replace(/;$/, '');
+}
+
+describe('SS-PLAT-521 the release query lists late matches that were made before the handler was deployed [T-0466 review L1]', () => {
+  it('SS-PLAT-521 as lf_app in the tenant: the matches the handler would flag (M on 09/11 after 07/11, X on 11/11 after 10/11), not D (unmatched), E (same day) or N (refused)', async () => {
+    const q = releaseQuery();
+    const rows = await f.inTenant(
+      async (trx) => (await sql<Record<string, unknown>>`${sql.raw(q)}`.execute(trx)).rows,
+    );
+    const no = async (p: string) => entryNo(entryOf[p] ?? '');
+    expect(rows).toEqual([
+      {
+        company_id: f.companyId,
+        stripe_payout_id: M,
+        failed_on: '2026-11-07',
+        payout_entry_no: await no(M),
+        bank_account: 'Operating',
+        line_posted_on: '2026-11-09',
+      },
+      {
+        company_id: f.companyId,
+        stripe_payout_id: X,
+        failed_on: '2026-11-10',
+        payout_entry_no: await no(X),
+        bank_account: 'Operating',
+        line_posted_on: '2026-11-11',
+      },
+    ]);
+    // The handler flags the same payouts.
+    for (const p of [M, X]) {
+      await expect(handle(failureEntryOf[p] ?? '')).rejects.toMatchObject({ stripePayoutId: p });
+    }
+    for (const p of [D, E, N])
+      await expect(handle(failureEntryOf[p] ?? '')).resolves.toBeUndefined();
+  });
+
+  it('SS-PLAT-521 the query reads nothing outside the tenant it is run in', async () => {
+    const q = releaseQuery();
+    const other = randomUUID();
+    const rows = await f.db.transaction().execute(async (trx) => {
+      await sql`SELECT set_config('app.tenant_id', ${other}, true)`.execute(trx);
+      return (await sql`${sql.raw(q)}`.execute(trx)).rows;
+    });
+    expect(rows).toEqual([]);
   });
 });

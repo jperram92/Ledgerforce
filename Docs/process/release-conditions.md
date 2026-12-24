@@ -32,3 +32,43 @@ keep the row and add the date and commit to its Source column.
 | Recording form: say what to do when the figures differ from the lodged BAS, until T-0464 is done | Reopened: text added in T-0457 (DL-1680), corrected by T-0488 | T-0457 accounting reviews 4 and 5 |
 | A registered tax or BAS agent checks the BAS rules (ADR-0140); every review so far is an AI review working from extracts of ATO material | Product owner | T-0457 accounting reviews |
 | Cross-provider review (gate 8) of the cards still at `verifying` | Agents, when the other provider is available | AGENTS.md §2 |
+| Stripe payouts matched to a deposit after their failure, from before the late-match check was deployed: run the query under *Queries to run at release* once in every tenant that has Stripe payouts, after the release is fully rolled out; each row needs a person to check the line against the bank statement | Whoever operates the database, with the tenant's accountant | T-0466 security review L1, DL-1730 |
+
+## Queries to run at release
+
+### Stripe payouts matched to a later deposit (T-0466, DL-1730)
+
+The Sync issue for this case (DL-1716) is raised only when a payout failure's posting event is
+delivered to a worker that has the check. Failures handled before that (an older version, or an
+older worker during a rolling deploy) are never checked. This query lists every such match in one
+tenant; it applies the same rule as the check: the payout's entry is matched to a statement line
+dated after Stripe's failure date (UTC), and a line on the failure date is not listed. It only
+reads.
+
+Run it as `lf_app` (row-level security applies) in a transaction that names the tenant:
+`BEGIN; SET LOCAL app.tenant_id = '<tenant uuid>';`, the query, then `COMMIT;`. No rows means
+nothing to do. For each row, open the bank reconciliation screen for the bank account and compare
+the line with the statement before unmatching: unmatching cannot be undone, and the bank dates its
+lines in its own time zone, so the dates may differ by a day. The test that runs this exact text is
+`packages/modules/bank/src/payout-late-match.db.test.ts` (SS-PLAT-521).
+
+<!-- release-query: payout-late-match -->
+```sql
+SELECT x.company_id::text AS company_id, x.stripe_payout_id,
+       to_char(x.failed_on, 'YYYY-MM-DD') AS failed_on, e.entry_no AS payout_entry_no,
+       a.name AS bank_account, to_char(l.posted_on, 'YYYY-MM-DD') AS line_posted_on
+  FROM app.stripe_payout_failure x
+  JOIN app.stripe_payout p
+    ON p.tenant_id = x.tenant_id AND p.company_id = x.company_id
+   AND p.stripe_payout_id = x.stripe_payout_id
+  JOIN app.journal_entry e
+    ON e.tenant_id = p.tenant_id AND e.company_id = p.company_id AND e.id = p.entry_id
+  JOIN app.bank_match m
+    ON m.tenant_id = p.tenant_id AND m.journal_entry_id = p.entry_id AND m.status = 'matched'
+  JOIN app.bank_statement_line l
+    ON l.tenant_id = m.tenant_id AND l.id = m.statement_line_id
+  JOIN app.bank_account a
+    ON a.tenant_id = l.tenant_id AND a.id = l.bank_account_id
+ WHERE l.posted_on > x.failed_on
+ ORDER BY x.company_id, x.failed_on, x.stripe_payout_id;
+```

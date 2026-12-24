@@ -19,6 +19,78 @@
       "provider": "claude",
       "timestamp": "2026-12-23T20:32:14.743Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-521",
+      "file": ".agent/evidence/T-0466/20261223-210017-SS-PLAT-521-inbox-payout-late-match-390.png",
+      "test": "web/sync-issues-payout-late-match.spec.ts › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521: the inbox and the issue name the bank deposit and the next step @ 390 [T-0466]",
+      "commit": "bfc91bc08179-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T21:00:17.129Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-521",
+      "file": ".agent/evidence/T-0466/20261223-210018-SS-PLAT-521-issue-payout-late-match-390.png",
+      "test": "web/sync-issues-payout-late-match.spec.ts › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521: the inbox and the issue name the bank deposit and the next step @ 390 [T-0466]",
+      "commit": "bfc91bc08179-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T21:00:18.596Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-521",
+      "file": ".agent/evidence/T-0466/20261223-210016-SS-PLAT-521-inbox-payout-late-match-1440.png",
+      "test": "web/sync-issues-payout-late-match.spec.ts › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521: the inbox and the issue name the bank deposit and the next step @ 1440 [T-0466]",
+      "commit": "bfc91bc08179-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T21:00:16.861Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-521",
+      "file": ".agent/evidence/T-0466/20261223-210018-SS-PLAT-521-issue-payout-late-match-1440.png",
+      "test": "web/sync-issues-payout-late-match.spec.ts › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521: the inbox and the issue name the bank deposit and the next step @ 1440 [T-0466]",
+      "commit": "bfc91bc08179-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T21:00:18.653Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-521",
+      "file": ".agent/evidence/T-0466/20261223-210152-SS-PLAT-521-inbox-payout-late-match-390.png",
+      "test": "web/sync-issues-payout-late-match.spec.ts › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521: the inbox and the issue name the bank deposit and the next step @ 390 [T-0466]",
+      "commit": "bfc91bc08179-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T21:01:52.419Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-521",
+      "file": ".agent/evidence/T-0466/20261223-210153-SS-PLAT-521-issue-payout-late-match-390.png",
+      "test": "web/sync-issues-payout-late-match.spec.ts › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521: the inbox and the issue name the bank deposit and the next step @ 390 [T-0466]",
+      "commit": "bfc91bc08179-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T21:01:53.321Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-521",
+      "file": ".agent/evidence/T-0466/20261223-210152-SS-PLAT-521-inbox-payout-late-match-1440.png",
+      "test": "web/sync-issues-payout-late-match.spec.ts › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521: the inbox and the issue name the bank deposit and the next step @ 1440 [T-0466]",
+      "commit": "bfc91bc08179-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T21:01:52.790Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-521",
+      "file": ".agent/evidence/T-0466/20261223-210153-SS-PLAT-521-issue-payout-late-match-1440.png",
+      "test": "web/sync-issues-payout-late-match.spec.ts › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521: the inbox and the issue name the bank deposit and the next step @ 1440 [T-0466]",
+      "commit": "bfc91bc08179-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-23T21:01:53.852Z",
+      "result": "passed"
     }
   ]
 }

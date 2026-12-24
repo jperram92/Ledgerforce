@@ -1,0 +1,42 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35417
+ ❯ |db| packages/modules/bank/src/payout-late-match.db.test.ts (10 tests | 2 failed) 2971ms
+     × SS-PLAT-521 as lf_app in the tenant: the matches the handler would flag (M on 09/11 after 07/11, X on 11/11 after 10/11), not D (unmatched), E (same day) or N (refused) 2ms
+     × SS-PLAT-521 the query reads nothing outside the tenant it is run in 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/payout-late-match.db.test.ts > SS-PLAT-521 the release query lists late matches that were made before the handler was deployed [T-0466 review L1] > SS-PLAT-521 as lf_app in the tenant: the matches the handler would flag (M on 09/11 after 07/11, X on 11/11 after 10/11), not D (unmatched), E (same day) or N (refused)
+Error: release query not found in release-conditions.md
+ ❯ releaseQuery packages/modules/bank/src/payout-late-match.db.test.ts:464:22
+    462|   );
+    463|   const m = /<!-- release-query: payout-late-match -->\s*```sql\n([\s\…
+    464|   if (!m?.[1]) throw new Error('release query not found in release-con…
+       |                      ^
+    465|   return m[1].trim().replace(/;$/, '');
+    466| }
+ ❯ packages/modules/bank/src/payout-late-match.db.test.ts:470:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/modules/bank/src/payout-late-match.db.test.ts > SS-PLAT-521 the release query lists late matches that were made before the handler was deployed [T-0466 review L1] > SS-PLAT-521 the query reads nothing outside the tenant it is run in
+Error: release query not found in release-conditions.md
+ ❯ releaseQuery packages/modules/bank/src/payout-late-match.db.test.ts:464:22
+    462|   );
+    463|   const m = /<!-- release-query: payout-late-match -->\s*```sql\n([\s\…
+    464|   if (!m?.[1]) throw new Error('release query not found in release-con…
+       |                      ^
+    465|   return m[1].trim().replace(/;$/, '');
+    466| }
+ ❯ packages/modules/bank/src/payout-late-match.db.test.ts:502:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 8 passed (10)
+   Start at  21:03:32
+   Duration  5.38s (transform 1.05s, setup 0ms, import 1.40s, tests 2.97s, environment 0ms)
+

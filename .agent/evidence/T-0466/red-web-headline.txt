@@ -1,0 +1,39 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |web| apps/web/src/sync/sync-logic.test.ts (31 tests | 2 failed) 22ms
+     × the issue page says what needs checking, not that a record was not sent or that books are unaffected 6ms
+     × every other issue keeps its page title and gloss 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/sync/sync-logic.test.ts > SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) > the issue page says what needs checking, not that a record was not sent or that books are unaffected
+TypeError: issueHeadline is not a function
+ ❯ apps/web/src/sync/sync-logic.test.ts:226:12
+    224|
+    225|   it('the issue page says what needs checking, not that a record was n…
+    226|     expect(issueHeadline(late, 'Journal entry X', 'Stripe', 'open')).t…
+       |            ^
+    227|       title: 'Journal entry X: a failed Stripe payout is still matched…
+    228|       gloss:
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |web| apps/web/src/sync/sync-logic.test.ts > SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) > every other issue keeps its page title and gloss
+TypeError: issueHeadline is not a function
+ ❯ apps/web/src/sync/sync-logic.test.ts:238:12
+    236|   it('every other issue keeps its page title and gloss', () => {
+    237|     const other = { ...late, name: 'SalesforceApiError', code: null };
+    238|     expect(issueHeadline(other, 'Invoice INV-1', 'Salesforce', 'open')…
+       |            ^
+    239|       title: 'Invoice INV-1 was not sent to Salesforce',
+    240|       gloss:
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 29 passed (31)
+   Start at  21:00:37
+   Duration  1.64s (transform 196ms, setup 229ms, import 212ms, tests 22ms, environment 922ms)
+

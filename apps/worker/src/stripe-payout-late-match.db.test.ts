@@ -320,7 +320,10 @@ describe('SS-PLAT-515 a late failure on a payout matched to a later line becomes
       aggregateId: failureEntryOf[D],
     });
     expect(issue.errorMessage).toContain(D);
-    expect(issue.errorMessage).toContain(lineOf[D]);
+    // T-0466 review L3: the line by bank account and date, never its internal id.
+    expect(issue.errorMessage).not.toContain(lineOf[D]);
+    expect(issue.errorMessage).toContain('on bank account ');
+    expect(issue.errorMessage).not.toContain('GP-027');
     expect(issue.errorMessage).toContain('2026-11-08');
     expect(issue.errorMessage).toContain('2026-11-06');
     expect(issue.errorMessage).not.toContain(E);

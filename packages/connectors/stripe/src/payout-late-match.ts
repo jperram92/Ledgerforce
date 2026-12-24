@@ -18,7 +18,10 @@
  * - failure then match: the 0112 guard refuses the match, so there is nothing to flag.
  * While the payout's GP-027 has an active match on a line dated after the failure date the handler
  * fails permanently (`retryable: false`): the outbox dead-letters the event at once and it becomes
- * one Sync issue naming the payout, the line(s) and the dates. Once the person unmatches, a retry
+ * one Sync issue naming the payout, its entry number, the line's bank account and date, and the
+ * failure date. The failure date is Stripe's UTC date and the line's the bank's local date; the 0112
+ * guard compares the same two dates, so handler and guard agree, and the message says the dates may
+ * differ by a day (T-0466 review L2; local-date comparison carded as T-0496). Once the person unmatches, a retry
  * succeeds and the issue resolves (T-0071). One GP-061 per payout (idempotency key) means one event
  * and so one issue per payout, however often Stripe redelivers the failure.
  *
@@ -37,7 +40,8 @@ const FAILURE_SOURCE_TYPE = 'payments_stripe_payout_failure';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface LateMatchedLine {
-  readonly lineId: string;
+  /** The bank account's name, as the bank screens show it. */
+  readonly bankAccount: string;
   readonly postedOn: string;
 }
 
@@ -53,14 +57,22 @@ export class StripePayoutLateMatchError extends Error {
   }
 }
 
-/** The Sync issue's message: which payout, which line(s), the dates, and what a person does next. */
+/**
+ * The Sync issue's message (T-0466 review L2, L3; DL-1729): which payout, its payout entry by the
+ * number the journal screens show, the matched line by bank account and date (the bank screens show
+ * no line ids), and what a person does next. The failure date is Stripe's UTC date while the bank
+ * dates its lines in its own time zone, so the message says the dates may differ by a day and to
+ * check the statement before unmatching, which cannot be undone (the 0112 guard then refuses the
+ * line for this payout). No amounts, descriptions or internal ids. One entry has at most one active
+ * match (`bank_match_entry_active_uq`), so there is one line.
+ */
 export function payoutLateMatchMessage(c: {
   stripePayoutId: string;
   failedOn: string;
-  lines: readonly LateMatchedLine[];
+  entryNo: string;
+  line: LateMatchedLine;
 }): string {
-  const lines = c.lines.map((l) => `${l.lineId} dated ${l.postedOn}`).join(', ');
-  return `Stripe payout ${c.stripePayoutId} failed on ${c.failedOn}, but its GP-027 payout entry is matched to statement line ${lines}, dated after the failure: that deposit cannot come from this payout. Unmatch the line on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry this issue to close it.`;
+  return `Stripe payout ${c.stripePayoutId} failed on ${c.failedOn} (UTC), but its payout entry ${c.entryNo} is matched to the statement line dated ${c.line.postedOn} on bank account ${c.line.bankAccount}. A deposit after the failure is unlikely to come from this payout, but the bank dates its lines in its own time zone, so the dates may differ by a day. Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry this issue to close it.`;
 }
 
 export function stripePayoutLateMatchHandler(): {
@@ -80,19 +92,25 @@ export function stripePayoutLateMatchHandler(): {
       const { rows } = await sql<{
         stripe_payout_id: string;
         failed_on: string;
-        line_id: string;
         posted_on: string;
+        bank_account: string;
+        entry_no: string | null;
       }>`
         SELECT x.stripe_payout_id, to_char(x.failed_on, 'YYYY-MM-DD') AS failed_on,
-               l.id::text AS line_id, to_char(l.posted_on, 'YYYY-MM-DD') AS posted_on
+               to_char(l.posted_on, 'YYYY-MM-DD') AS posted_on, a.name AS bank_account,
+               e.entry_no
           FROM app.stripe_payout_failure x
           JOIN app.stripe_payout p
             ON p.tenant_id = x.tenant_id AND p.company_id = x.company_id
            AND p.stripe_payout_id = x.stripe_payout_id
+          JOIN app.journal_entry e
+            ON e.tenant_id = p.tenant_id AND e.company_id = p.company_id AND e.id = p.entry_id
           JOIN app.bank_match m
             ON m.tenant_id = p.tenant_id AND m.journal_entry_id = p.entry_id AND m.status = 'matched'
           JOIN app.bank_statement_line l
             ON l.tenant_id = m.tenant_id AND l.id = m.statement_line_id
+          JOIN app.bank_account a
+            ON a.tenant_id = l.tenant_id AND a.id = l.bank_account_id
          WHERE x.company_id = ${event.companyId}::uuid AND x.entry_id = ${event.aggregateId}::uuid
            AND l.posted_on > x.failed_on
          ORDER BY l.posted_on, l.id`.execute(trx);
@@ -102,7 +120,8 @@ export function stripePayoutLateMatchHandler(): {
         payoutLateMatchMessage({
           stripePayoutId: first.stripe_payout_id,
           failedOn: first.failed_on,
-          lines: rows.map((r) => ({ lineId: r.line_id, postedOn: r.posted_on })),
+          entryNo: first.entry_no ?? '(no number)',
+          line: { bankAccount: first.bank_account, postedOn: first.posted_on },
         }),
         first.stripe_payout_id,
       );

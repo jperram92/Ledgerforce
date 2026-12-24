@@ -23,7 +23,6 @@ import { timeLabel } from '../admin/dates.ts';
 import type { SyncIssue, SyncIssueDetail } from './client.ts';
 import {
   issueKey,
-  NOT_AFFECTED,
   SYNC_KEY,
   SYNC_MANAGERS,
   SYNC_READERS,
@@ -34,6 +33,7 @@ import {
   actionsFor,
   connectorLabel,
   explainError,
+  issueHeadline,
   isStale,
   recordLabel,
   STATUS_WORD,
@@ -109,14 +109,7 @@ export function SyncIssuePage({ issueId }: { issueId: string }) {
   const to = connectorLabel(i.connector);
   return (
     <>
-      <PageHead
-        title={
-          i.status === 'resolved'
-            ? `${record} was sent to ${to} after a retry`
-            : `${record} was not sent to ${to}`
-        }
-        gloss={`Status: ${STATUS_WORD[i.status]}. ${NOT_AFFECTED}`}
-      />
+      <PageHead {...issueHeadline(i.error, record, to, i.status)} />
       {back}
       <WhatWentWrong issue={i} />
       <Actions issue={i} record={record} canManage={access.can('sync.issues.manage')} />
