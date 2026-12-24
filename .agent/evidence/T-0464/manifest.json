@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0464",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-090357-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "279e953db359-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:03:57.644Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-090359-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "279e953db359-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:03:59.836Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-090403-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "279e953db359-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:04:03.405Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-090405-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "279e953db359-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:04:05.114Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-090928-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "279e953db359-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:09:28.955Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-090930-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "279e953db359-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:09:30.845Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-090934-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "279e953db359-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:09:34.777Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-090936-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "279e953db359-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:09:36.419Z",
+      "result": "passed"
+    }
+  ]
+}

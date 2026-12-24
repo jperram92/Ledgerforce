@@ -205,10 +205,16 @@ const REFUSALS: Readonly<Record<string, string>> = {
   invalid_report_query: 'Check the dates: they must be real days, with From on or before To.',
 };
 
+/** T-0464: statement refusals whose server message names the field to fix. */
+const SAY_WHY = new Set(['INVALID_STATEMENT', 'NOT_A_CANDIDATE']);
+
 export function reportMessage(error: unknown): string {
   if (error instanceof AdminApiError) {
     const known = REFUSALS[error.code];
     if (known) return known;
+    const why = error.body['message'];
+    if (SAY_WHY.has(error.code) && typeof why === 'string' && why.trim() !== '')
+      return `LedgerForce did not record this: ${why}. Fix it and try again.`;
   }
   return messageFor(error);
 }

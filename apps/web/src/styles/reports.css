@@ -163,3 +163,37 @@
 .bas-lodge {
   margin-top: var(--s2);
 }
+/* T-0464: the statement form of a lodged BAS and its versions. */
+.bas-statement {
+  margin-top: var(--s4);
+}
+.bas-statement fieldset {
+  border: 0;
+  margin: 0 0 var(--s3);
+  padding: 0;
+}
+.bas-statement .field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  margin-bottom: var(--s3);
+}
+.bas-statement .field input {
+  max-width: 12rem;
+}
+.bas-statement legend {
+  font-weight: 700;
+  margin-bottom: var(--s2);
+}
+.bas-statement-labels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--s2) var(--s4);
+}
+.bas-statement textarea {
+  width: 100%;
+  max-width: 40rem;
+}
+.bas-history {
+  margin-top: var(--s3);
+}

@@ -195,6 +195,8 @@ export interface BasPreparation {
   confirmation_candidates?: ConfirmationCandidate[];
   /** T-0457: late, backdated, missing and unconfirmed lodgements; attribution differences. */
   lodged_bas_warnings?: LodgedBasWarning[];
+  /** T-0464: what a statement for this lodged BAS can list. */
+  statement_candidates?: StatementCandidate[];
 }
 
 export interface SnapshotDecrease {
@@ -206,17 +208,62 @@ export interface SnapshotDecrease {
   decrease_tax: string;
 }
 
-/** What a lodged BAS reported (T-0457, migration 0116). */
+/** One version of a lodged BAS record (T-0464, ADR-0140 A10). */
+export interface LodgedBasRecordVersion {
+  version: number;
+  origin: LodgedBasSnapshot['origin'];
+  lodged_on: string;
+  revised_on: string | null;
+  reason: string | null;
+  recorded_by: string | null;
+  recorded_at: string;
+  recorded_on: string;
+  superseded: boolean;
+}
+
+/** What a lodged BAS reported (T-0457; T-0464 adds entered records, revisions and corrections). */
 export interface LodgedBasSnapshot {
   snapshot_id: string;
   lodgement_id: string;
-  origin: 'at_lodgement' | 'preparer_confirmed';
+  origin: 'at_lodgement' | 'preparer_confirmed' | 'entered' | 'revision' | 'correction';
   labels: Record<string, string> | null;
   decreases: SnapshotDecrease[];
   recorded_by: string | null;
   recorded_at: string;
   /** The day it was recorded (company time zone); absent from older responses. */
   recorded_on?: string;
+  /** T-0464: the version of the record (0 = stored with the lodgement or confirmation). */
+  version?: number;
+  lodged_on?: string;
+  revised_on?: string | null;
+  reason?: string | null;
+  /** Every version, oldest first; all but the last are superseded. */
+  history?: LodgedBasRecordVersion[];
+}
+
+/** T-0464: a decrease a statement for a lodged BAS can list. */
+export interface StatementCandidate {
+  source_type: MissingAdjustmentNote['source_type'];
+  source_id: string;
+  contract_id: string;
+  reference: string;
+  entry_id: string;
+  entry_date: string;
+  decrease_net: string;
+  decrease_tax: string;
+  /** Dated in the BAS's own period, or earlier (carried in). */
+  own_period: boolean;
+}
+
+/** T-0464: `POST /tax/bas/lodgements/:id/statements`. */
+export interface RecordStatement {
+  company_id: string;
+  kind: 'entered' | 'revision' | 'correction';
+  reason: string;
+  lodged_on?: string;
+  revised_on?: string;
+  labels?: Record<string, string>;
+  claimed: { source_type: string; source_id: string }[];
 }
 
 export interface ConfirmationCandidate extends MissingAdjustmentNote {
@@ -302,6 +349,12 @@ export interface ReportsClient {
   confirmLodgement(
     lodgementId: string,
     body: ConfirmLodgement,
+    idempotencyKey: string,
+  ): Promise<LodgedBasSnapshot>;
+  /** T-0464: a new version of a lodged BAS record. */
+  recordStatement(
+    lodgementId: string,
+    body: RecordStatement,
     idempotencyKey: string,
   ): Promise<LodgedBasSnapshot>;
 }
@@ -399,5 +452,7 @@ export function createReportsClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Rep
     recordLodgement: (body, key) => post('/tax/bas/lodgements', body, key),
     confirmLodgement: (lodgementId, body, key) =>
       post(`/tax/bas/lodgements/${encodeURIComponent(lodgementId)}/confirmation`, body, key),
+    recordStatement: (lodgementId, body, key) =>
+      post(`/tax/bas/lodgements/${encodeURIComponent(lodgementId)}/statements`, body, key),
   };
 }
