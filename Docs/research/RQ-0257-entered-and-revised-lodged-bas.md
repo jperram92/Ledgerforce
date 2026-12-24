@@ -115,4 +115,4 @@ checks use it.
 Answered. Build append-only lodgement statements (`entered`, `revision`, `correction`) superseding
 the snapshot, effective-record reads for carry-forward and warnings, the one-claim rule over
 effective records, `tax.bas.prepare` as for recording, and keep the stored-claim warning on every
-later BAS until an entered record settles it. Decisions DL-1709, DL-1710; ADR-0140 amendment A10.
+later BAS until an entered record settles it. Decisions DL-1739, DL-1740; ADR-0140 amendment A10.

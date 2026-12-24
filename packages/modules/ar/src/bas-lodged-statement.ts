@@ -1,5 +1,5 @@
 /**
- * Lodgement statements (T-0464, RQ-0257, DL-1709, DL-1710, ADR-0140 amendment A10; migration 0119).
+ * Lodgement statements (T-0464, RQ-0257, DL-1739, DL-1740, ADR-0140 amendment A10).
  *
  * `recordLodgedBasStatement` stores a new version of a lodged BAS record, which supersedes the
  * previous one (the snapshot stored with the lodgement or confirmation is version 0):

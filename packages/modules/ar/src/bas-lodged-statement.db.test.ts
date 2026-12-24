@@ -1,5 +1,5 @@
 /**
- * SS-PLAT-509..SS-PLAT-512 — T-0464 (ADR-0140 A10, RQ-0257, DL-1709, DL-1710). Against a real
+ * SS-PLAT-530..SS-PLAT-533 — T-0464 (ADR-0140 A10, RQ-0257, DL-1739, DL-1740). Against a real
  * PostgreSQL as lf_app; histories play on their true days.
  *
  * A lodgement statement records what a lodged BAS actually reported when it differs from the
@@ -7,14 +7,14 @@
  * `correction` (a mistyped record). Statements are append-only; the latest is the lodgement's
  * effective record, and carry-forward and the lodged-BAS warnings follow it.
  *
- * - SS-PLAT-509 (AC-0, M4): a revision of July that leaves the decrease out releases it; August
+ * - SS-PLAT-530 (AC-0, M4): a revision of July that leaves the decrease out releases it; August
  *   carries it; the original snapshot stays readable as superseded; a mistyped lodgement day and a
  *   wrong confirmation are corrected the same way.
- * - SS-PLAT-510 (AC-2, S3): entered labels and claims are stored; September entered as claiming
+ * - SS-PLAT-531 (AC-2, S3): entered labels and claims are stored; September entered as claiming
  *   nothing makes October carry the decrease.
- * - SS-PLAT-511 (AC-4): STORED_CLAIM_AFTER_LODGEMENT_DAY stays on every later BAS until an entered
+ * - SS-PLAT-532 (AC-4): STORED_CLAIM_AFTER_LODGEMENT_DAY stays on every later BAS until an entered
  *   record settles it; settling in the right order lets a later BAS store the claim made by hand.
- * - SS-PLAT-512: refusals (reason, revision day, correction day, a decrease already claimed, not a
+ * - SS-PLAT-533: refusals (reason, revision day, correction day, a decrease already claimed, not a
  *   candidate), replay, and immutability of the statement rows.
  *
  * Nothing posts beyond the Approved goldens the fixtures use (GP-040a, GP-057b, GP-060 measure).
@@ -76,7 +76,7 @@ async function julyClaims(x: History) {
   return { d, julyId: jul.lodgement.lodgementId };
 }
 
-describe('SS-PLAT-509: a revision or a correction supersedes the stored record and releases a claim (AC-0, M4) [T-0464]', () => {
+describe('SS-PLAT-530: a revision or a correction supersedes the stored record and releases a claim (AC-0, M4) [T-0464]', () => {
   it('a revision of July that leaves the decrease out releases it to August; the original stays as superseded', async () => {
     const x = await fresh();
     const { d, julyId } = await julyClaims(x);
@@ -155,7 +155,7 @@ describe('SS-PLAT-509: a revision or a correction supersedes the stored record a
   });
 });
 
-describe('SS-PLAT-510: entered labels and claims are stored and carry-forward follows them (AC-2, S3) [T-0464]', () => {
+describe('SS-PLAT-531: entered labels and claims are stored and carry-forward follows them (AC-2, S3) [T-0464]', () => {
   it('September entered as claiming nothing (it was lodged at 0.00) makes October carry the decrease', async () => {
     const x = await fresh();
     const d = await decreaseAt(x, '2026-07-20', at('2026-07-20'));
@@ -186,7 +186,7 @@ describe('SS-PLAT-510: entered labels and claims are stored and carry-forward fo
   });
 });
 
-describe('SS-PLAT-511: the stored-claim warning stays on every later BAS until an entered record settles it (AC-4) [T-0464]', () => {
+describe('SS-PLAT-532: the stored-claim warning stays on every later BAS until an entered record settles it (AC-4) [T-0464]', () => {
   it('after a batch, the warning shows on October and November too; entering August settles it, then September stores the claim made by hand', async () => {
     const x = await fresh();
     const d = await decreaseAt(x, '2026-07-20', at('2026-07-20'));
@@ -242,7 +242,7 @@ describe('SS-PLAT-511: the stored-claim warning stays on every later BAS until a
   });
 });
 
-describe('SS-PLAT-512: statement refusals, replay and immutability [T-0464]', () => {
+describe('SS-PLAT-533: statement refusals, replay and immutability [T-0464]', () => {
   it('refuses a missing reason, a revision without a day, a correction day before the period end, an unknown decrease; replays the same statement', async () => {
     const x = await fresh();
     const { d, julyId } = await julyClaims(x);

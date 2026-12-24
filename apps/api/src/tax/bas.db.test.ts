@@ -546,7 +546,7 @@ describe('SS-PLAT-474: the review warnings reach the API; a confirmation is idem
   });
 });
 
-describe('SS-PLAT-513: a lodgement statement is recorded over HTTP [T-0464]', () => {
+describe('SS-PLAT-534: a lodgement statement is recorded over HTTP [T-0464]', () => {
   it('records an entered statement for October (201, audited), replays it (200) and refuses 422, 403, 400, 404', async () => {
     const oct = await json(await prepare('from=2026-10-01&to=2026-10-31'));
     const snap = oct['snapshot'] as Record<string, unknown>;

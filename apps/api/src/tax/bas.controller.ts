@@ -26,7 +26,7 @@
  *   NOT_A_CANDIDATE 422; unknown lodgement 404; a source_type outside the four sources 400.
  * - `POST /tax/bas/lodgements/:id/statements {company_id, kind, reason, lodged_on?, revised_on?,
  *   labels?, claimed: [{source_type, source_id}]}` (tax.bas.prepare, Idempotency-Key, audited;
- *   T-0464, ADR-0140 A10, DL-1709): `recordLodgedBasStatement` stores a new version of the record
+ *   T-0464, ADR-0140 A10, DL-1739): `recordLodgedBasStatement` stores a new version of the record
  *   (entered, revision or correction) that supersedes the previous one. 201 when stored; 200 with
  *   `replayed` when the same statement is the effective record already; INVALID_STATEMENT and
  *   NOT_A_CANDIDATE 422; ALREADY_CLAIMED 409; unknown lodgement 404; a malformed body 400. The

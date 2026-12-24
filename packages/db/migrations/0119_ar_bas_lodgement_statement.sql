@@ -1,5 +1,5 @@
 -- 0119 — Lodgement statements: what a lodged BAS actually reported, a revision with the ATO, or a
--- correction of a mistyped record (T-0464, RQ-0257, DL-1709, DL-1710, ADR-0140 amendment A10).
+-- correction of a mistyped record (T-0464, RQ-0257, DL-1739, DL-1740, ADR-0140 amendment A10).
 -- Owner: packages/modules/ar (single-supply BAS preparation). Forward-only and additive: the
 -- tables of migrations 0109, 0116 and 0117 are not changed or dropped.
 --
