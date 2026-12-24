@@ -232,13 +232,14 @@ const CASH_JANUARY = {
   carried_in: [],
   carried_in_total: TOTALS_ZERO,
   gst_reconciliation: {
-    gst_control: '-580.0000',
+    // A cash final invoice with GST 580.00 issued this month and not yet paid.
+    gst_control: '580.0000',
     excluded_tax: '0.0000',
     carried_in_tax: '0.0000',
-    control_after_moves: '-580.0000',
+    control_after_moves: '580.0000',
     reported_1a: '0.0000',
     adjustment_1b: '0.0000',
-    unexplained: '580.0000',
+    unexplained: '-580.0000',
     moved: [],
   },
 };
