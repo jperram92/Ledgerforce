@@ -18,8 +18,8 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | in_progress | 1 |
 | review | 166 |
 | todo | 54 |
-| verifying | 105 |
-| **total** | **337** |
+| verifying | 106 |
+| **total** | **338** |
 
 | Phase | Cards |
 |---|---:|
@@ -485,3 +485,4 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0496](T-0496.md) | Stripe payout failure date in the bank's time zone for the late-match check and the 0112 guard | MVP | todo | T-0466 | UC-03, UC-08 | 0 |
 | [T-0499](T-0499.md) | BAS after a change of GST basis: documents crossing the change are reported twice or never; warn, then report each once | MVP | todo | T-0456 | UC-04, UC-11 | 0 |
 | [T-0505](T-0505.md) | R6 on the cash basis by settled share, for the day a split settlement can be recorded | MVP | todo | T-0456 | UC-04, UC-11 | 0 |
+| [T-0503](T-0503.md) | BAS screen: a link to the oldest period not recorded as lodged | MVP | todo | T-0481 | UC-04, UC-11 | 0 |

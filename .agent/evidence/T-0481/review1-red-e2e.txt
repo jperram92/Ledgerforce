@@ -1,0 +1,87 @@
+
+Running 8 tests using 2 workers
+
+[1/8] [chromium] › tests/e2e/web/bas-default-period.spec.ts:190:3 › SS-PLAT-536 a quarterly company opens on the last full quarter, as at today in Sydney @ 390 [T-0481]
+[2/8] [chromium] › tests/e2e/web/bas-default-period.spec.ts:190:3 › SS-PLAT-536 a quarterly company opens on the last full quarter, as at today in Sydney @ 1440 [T-0481]
+[3/8] [chromium] › tests/e2e/web/bas-default-period.spec.ts:213:3 › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 390 [T-0481]
+[4/8] [chromium] › tests/e2e/web/bas-default-period.spec.ts:213:3 › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 1440 [T-0481]
+[5/8] [chromium] › tests/e2e/web/bas-default-period.spec.ts:244:3 › SS-PLAT-536 a first quarter not yet ended opens on that quarter and says so @ 1440 [T-0481 review 1]
+[6/8] [chromium] › tests/e2e/web/bas-default-period.spec.ts:244:3 › SS-PLAT-536 a first quarter not yet ended opens on that quarter and says so @ 390 [T-0481 review 1]
+[7/8] [chromium] › tests/e2e/web/bas-default-period.spec.ts:263:3 › SS-PLAT-536 the default route fails: an error with Try again, nothing prepared, dates by hand still work @ 1440 [T-0481 review 1]
+[8/8] [chromium] › tests/e2e/web/bas-default-period.spec.ts:263:3 › SS-PLAT-536 the default route fails: an error with Try again, nothing prepared, dates by hand still work @ 390 [T-0481 review 1]
+  1) [chromium] › tests/e2e/web/bas-default-period.spec.ts:263:3 › SS-PLAT-536 the default route fails: an error with Try again, nothing prepared, dates by hand still work @ 1440 [T-0481 review 1] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('alert')
+    Expected substring: "We could not show the BAS period to open"
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('alert') with timeout 5000ms
+      - waiting for getByRole('alert')
+
+
+      268 |     await open(page, '/reports/bas', width);
+      269 |     const alert = page.getByRole('alert');
+    > 270 |     await expect(alert).toContainText('We could not show the BAS period to open');
+          |                         ^
+      271 |     await expect(alert.getByRole('button', { name: 'Try again' })).toBeVisible();
+      272 |     await expect(page.getByLabel('From')).toHaveValue('');
+      273 |     await expect(page.getByLabel('To')).toHaveValue('');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/bas-default-period.spec.ts:270:25
+
+    Error Context: test-results/web-bas-default-period-SS--3764c--work-1440-T-0481-review-1--chromium/error-context.md
+
+    Error Context: test-results/web-bas-default-period-SS--3764c--work-1440-T-0481-review-1--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-default-period-SS--3764c--work-1440-T-0481-review-1--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-default-period-SS--3764c--work-1440-T-0481-review-1--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  2) [chromium] › tests/e2e/web/bas-default-period.spec.ts:263:3 › SS-PLAT-536 the default route fails: an error with Try again, nothing prepared, dates by hand still work @ 390 [T-0481 review 1] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('alert')
+    Expected substring: "We could not show the BAS period to open"
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('alert') with timeout 5000ms
+      - waiting for getByRole('alert')
+
+
+      268 |     await open(page, '/reports/bas', width);
+      269 |     const alert = page.getByRole('alert');
+    > 270 |     await expect(alert).toContainText('We could not show the BAS period to open');
+          |                         ^
+      271 |     await expect(alert.getByRole('button', { name: 'Try again' })).toBeVisible();
+      272 |     await expect(page.getByLabel('From')).toHaveValue('');
+      273 |     await expect(page.getByLabel('To')).toHaveValue('');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/bas-default-period.spec.ts:270:25
+
+    Error Context: test-results/web-bas-default-period-SS--42576-l-work-390-T-0481-review-1--chromium/error-context.md
+
+    Error Context: test-results/web-bas-default-period-SS--42576-l-work-390-T-0481-review-1--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-default-period-SS--42576-l-work-390-T-0481-review-1--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-default-period-SS--42576-l-work-390-T-0481-review-1--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  2 failed
+    [chromium] › tests/e2e/web/bas-default-period.spec.ts:263:3 › SS-PLAT-536 the default route fails: an error with Try again, nothing prepared, dates by hand still work @ 1440 [T-0481 review 1] 
+    [chromium] › tests/e2e/web/bas-default-period.spec.ts:263:3 › SS-PLAT-536 the default route fails: an error with Try again, nothing prepared, dates by hand still work @ 390 [T-0481 review 1] 
+  6 passed (28.1s)

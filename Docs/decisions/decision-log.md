@@ -8627,3 +8627,44 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - a row "GST on invoices not yet paid" (deferred: it needs its own query by document, and it would hide a real error of the same size unless computed exactly);
   - deduct GST-ADJ credits on GST paid (review m2; no product path posts them today). Left open, recorded on card T-0499.
 - ADR: none · Status: accepted
+
+### DL-1744 — T-0481: the BAS screen's default is the last full BAS period of the frequency in force, as at today in the report time zone
+- Date: 2026-12-24 · By: claude · Task: T-0481 · Category: accounting
+- Decision: With no from or to, the BAS screen opens on the last full BAS period. That is the first period ending before today, under the `tax_settings` row in force on its last day: a calendar month, a calendar quarter, or 1 July to 30 June. "Today" is the date in the tenant's report time zone (`app.sod_report_timezone()`, default Australia/Sydney), the same day rule as lodgement recording. It is never the browser's date or the server's UTC date. A setting change cuts a period at the change, giving a transitional period. Example: monthly to quarterly from 1 November gives October (monthly) until 31 December, then November to December (quarterly). From the first day of a new period, the period that just ended is the default. With no setting in force, the screen opens on the last calendar month, says that no BAS frequency is in force, and the preparation answers NO_TAX_SETTINGS as before. Explicit from/to always win. The screen states which period it opened on and as at which day and time zone.
+- Why: release condition T-0481 (DL-1676). A month default leads quarterly and annual companies to prepare and record a month. RQ-0261 sets out the reasoning. The ATO page and the legislation host could not be fetched in this session; the rule follows the stored settings and is only a default.
+- Alternatives:
+  - Browser date: rejected, because it depends on where the preparer sits.
+  - The frequency in force today for every period: rejected, because right after a change it would open on a period that has not ended or never existed under that frequency.
+  - Refusing a default when there are no settings: rejected, because the screen must still open.
+- ADR: none (within ADR-0071 and ADR-0140) · Status: accepted (gate 1 accounting, delegated, DL-0263)
+
+### DL-1745 — T-0481: `GET /tax/bas/default-period` (tax.read) gives the screen its default; the page falls back to last month if it fails
+- Date: 2026-12-24 · By: claude · Task: T-0481 · Category: technical
+- Decision: A read-only route, `GET /tax/bas/default-period?company_id`, returns `{from, to, frequency, today, time_zone}`.
+  - It needs `tax.read`, the same permission as the preparation, so a preparer without the tax-settings read permission still gets the default. Another tenant's company returns 404 (`companyOf`).
+  - The logic is in `packages/modules/tax/src/bas-default-period.ts`. `packages/modules/ar/src/single-supply-bas.ts` is not touched.
+  - The page asks the route only when the address has no from and no to, and prepares once it has answered. If the route fails, the page uses the browser's last calendar month, as before.
+  - No migration.
+- Why: the card says the default needs the API. A separate route keeps the preparation's contract (from and to required) unchanged.
+- Alternatives:
+  - Make from/to optional on `/tax/bas/single-supply`: rejected, because it changes a route another builder is changing (T-0488, T-0464).
+  - Read the tax settings in the page: rejected, because that needs another permission.
+- ADR: none (additive read route) · Status: accepted
+
+### DL-1759 — T-0481 accounting review 1: corrections to DL-1744 (first period in progress, joined settings rows, part-period note, no silent fallback)
+- Date: 2026-12-24 · By: claude · Task: T-0481 · Category: accounting
+- Decision: DL-1744 is corrected as follows. DL-1744 stays as written.
+  - P1. A setting in force today with none of its periods ended: the screen opens on the period in progress (a first quarter opens on 1 Oct to 31 Dec). The API returns `ended: false` and the note says "Your first BAS period in LedgerForce, <dates>, has not ended yet. A lodgement can be recorded once it has ended." Recording stays refused, because a lodgement day must be after the period and not after today (`recordBasLodgement`, tested). The last month with frequency null is kept only when no setting is in force today, and only then does the note say no frequency is in force. Later rows are read too, so a change already saved for a later month ends the period in progress early.
+  - P2. Consecutive settings rows with the same frequency and GST basis are joined before periods are cut, so a row saved again, or a change corrected back, cuts nothing. A row with another frequency or another basis still cuts. A basis change must cut, because the preparation refuses a period across it.
+  - Part periods. A period that is not a whole month, quarter or financial year is flagged (`part_of_period`, `settings_change_on` or `settings_start_on`). The note says, for example: "Opened on 1 Nov 2026 to 31 Dec 2026, part of a quarter, because the BAS settings change on 1 Nov 2026. Check that the ATO gave you a BAS for these dates."
+  - P3. When the default route fails, the screen shows the error with "Try again" and prepares nothing. The dates stay empty and can be chosen by hand. While the default loads, the dates are empty (optional point 2).
+- Not done: optional point 1. An address with only from or only to still completes to its month, as before this card; doing better needs the frequency before the first request.
+- Elsewhere: nothing else cuts at a settings row this way.
+  - `basisForPeriod` compares the basis only.
+  - `recordBasLodgement` does not read the settings.
+  - `credit-note-bas.ts midPeriod` checks only a change of the credit-note setting.
+  - The overlap and carry checks (`bas-coverage.ts nominalPeriodOf`, `uncoveredPeriods`, `laterGapPeriods`) use the natural period of the frequency in force in the day's month and never cut at a row. So a duplicate row changes nothing there either. After a real change inside a quarter, however, those checks describe the quarter in natural form (Oct to Dec), while the default opens on Nov to Dec. This was reported to the coordinator and not changed.
+- Why: T-0481 accounting review 1, FAIL on P1 to P3. The review is copied to `.agent/evidence/T-0481/accounting-review-1.md`.
+- Alternatives: for P3, a note that last month was opened (rejected; the coordinator asked for an error with a retry). For P1, refusing a default (rejected; the screen must open on something true).
+- ADR: none · Status: accepted (gate 1 accounting, delegated, DL-0263). Card T-0503 records the reviewer's oldest-unrecorded-period link.
+

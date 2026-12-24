@@ -51,7 +51,12 @@ import {
   type LodgedBasWarning,
   type SingleSupplyBasPreparation,
 } from '@ledgerforce/ar';
-import { BasLodgementError, BasPreparationError, type BasLodgement } from '@ledgerforce/tax';
+import {
+  basDefaultPeriod,
+  BasLodgementError,
+  BasPreparationError,
+  type BasLodgement,
+} from '@ledgerforce/tax';
 import type { Response } from 'express';
 import { Authz } from '../authz/authz.ts';
 import { RequirePermission } from '../authz/permission.decorator.ts';
@@ -217,6 +222,32 @@ export class BasController {
     private readonly audit: AuditTrail,
     private readonly authz: Authz,
   ) {}
+
+  /**
+   * T-0481 (DL-1744, DL-1745): the BAS screen's default period, the last full BAS period of the
+   * frequency in force, with today in the tenant's report time zone. Same permission as the
+   * preparation. With no setting in force: the last calendar month, frequency null.
+   */
+  @Get('default-period')
+  @RequirePermission('tax.read')
+  async defaultPeriod(@Query('company_id') companyIdIn: unknown) {
+    const companyId = uuid(companyIdIn, 'company_id');
+    const trx = this.tx.get();
+    await companyOf(trx, companyId);
+    const p = await basDefaultPeriod(trx, { companyId }).catch(refusal);
+    return {
+      from: p.from,
+      to: p.to,
+      frequency: p.frequency,
+      // T-0481 accounting review 1 (DL-1759): the period in progress, and a period cut at settings.
+      ended: p.ended,
+      part_of_period: p.partOfPeriod,
+      settings_change_on: p.settingsChangeOn,
+      settings_start_on: p.settingsStartOn,
+      today: p.today,
+      time_zone: p.timeZone,
+    };
+  }
 
   @Get('single-supply')
   @RequirePermission('tax.read')

@@ -1,0 +1,50 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |web| apps/web/src/reports/logic.test.ts (13 tests | 2 failed) 35ms
+     × opens on the API default when no from or to is given; explicit from/to still win 11ms
+     × says which period was opened and by which day and time zone 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/reports/logic.test.ts > SS-PLAT-536 BAS default period from the API [T-0481] > opens on the API default when no from or to is given; explicit from/to still win
+AssertionError: expected { Object (from, to) } to deeply equal { Object (from, to) }
+
+- Expected
++ Received
+
+  {
+-   "from": "2026-07-01",
+-   "to": "2026-09-30",
++   "from": "2026-08-01",
++   "to": "2026-08-31",
+  }
+
+ ❯ apps/web/src/reports/logic.test.ts:131:50
+    129|
+    130|   it('opens on the API default when no from or to is given; explicit f…
+    131|     expect(basPeriod({}, '2026-09-30', quarter)).toEqual({ from: '2026…
+       |                                                  ^
+    132|     expect(basPeriod({ from: '2026-08-01', to: '2026-08-31' }, '2026-0…
+    133|       from: '2026-08-01',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |web| apps/web/src/reports/logic.test.ts > SS-PLAT-536 BAS default period from the API [T-0481] > says which period was opened and by which day and time zone
+TypeError: basDefaultNote is not a function
+ ❯ apps/web/src/reports/logic.test.ts:143:12
+    141|
+    142|   it('says which period was opened and by which day and time zone', ()…
+    143|     expect(basDefaultNote(quarter)).toBe(
+       |            ^
+    144|       'Opened on the last full quarter for the BAS frequency in force,…
+    145|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 11 passed (13)
+   Start at  08:56:47
+   Duration  4.81s (transform 879ms, setup 413ms, import 1.04s, tests 35ms, environment 2.82s)
+

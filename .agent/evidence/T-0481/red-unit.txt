@@ -1,0 +1,25 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |unit| packages/modules/tax/src/bas-default-period.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-default-period.test.ts [ packages/modules/tax/src/bas-default-period.test.ts ]
+Error: Cannot find module './bas-default-period.ts' imported from /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/packages/modules/tax/src/bas-default-period.test.ts
+ ❯ packages/modules/tax/src/bas-default-period.test.ts:10:1
+      8|  */
+      9| import { describe, expect, it } from 'vitest';
+     10| import { lastFullBasPeriod, type FrequencySetting } from './bas-defaul…
+       | ^
+     11|
+     12| const s = (effectiveFrom: string, basFrequency: FrequencySetting['basF…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  03:05:26
+   Duration  310ms (transform 29ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

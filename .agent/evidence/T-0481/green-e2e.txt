@@ -1,0 +1,8 @@
+
+Running 4 tests using 2 workers
+
+[1/4] [chromium] › tests/e2e/web/bas-default-period.spec.ts:167:3 › SS-PLAT-536 a quarterly company opens on the last full quarter, as at today in Sydney @ 1440 [T-0481]
+[2/4] [chromium] › tests/e2e/web/bas-default-period.spec.ts:167:3 › SS-PLAT-536 a quarterly company opens on the last full quarter, as at today in Sydney @ 390 [T-0481]
+[3/4] [chromium] › tests/e2e/web/bas-default-period.spec.ts:190:3 › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 390 [T-0481]
+[4/4] [chromium] › tests/e2e/web/bas-default-period.spec.ts:190:3 › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 1440 [T-0481]
+  4 passed (27.4s)

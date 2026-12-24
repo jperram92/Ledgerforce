@@ -1,0 +1,222 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0481",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0481/20261224-090158-SS-PLAT-536-bas-default-quarter-390.png",
+      "test": "web/bas-default-period.spec.ts › SS-PLAT-536 a quarterly company opens on the last full quarter, as at today in Sydney @ 390 [T-0481]",
+      "commit": "4ed3c30f93c0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:01:58.318Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0481/20261224-090158-SS-PLAT-536-bas-default-quarter-1440.png",
+      "test": "web/bas-default-period.spec.ts › SS-PLAT-536 a quarterly company opens on the last full quarter, as at today in Sydney @ 1440 [T-0481]",
+      "commit": "4ed3c30f93c0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:01:58.494Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0481/20261224-090203-SS-PLAT-536-bas-default-explicit-390.png",
+      "test": "web/bas-default-period.spec.ts › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 390 [T-0481]",
+      "commit": "4ed3c30f93c0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:02:03.355Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0481/20261224-090207-SS-PLAT-536-bas-default-no-frequency-390.png",
+      "test": "web/bas-default-period.spec.ts › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 390 [T-0481]",
+      "commit": "4ed3c30f93c0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:02:07.341Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0481/20261224-090204-SS-PLAT-536-bas-default-explicit-1440.png",
+      "test": "web/bas-default-period.spec.ts › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 1440 [T-0481]",
+      "commit": "4ed3c30f93c0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:02:04.099Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0481/20261224-090208-SS-PLAT-536-bas-default-no-frequency-1440.png",
+      "test": "web/bas-default-period.spec.ts › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 1440 [T-0481]",
+      "commit": "4ed3c30f93c0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:02:08.237Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-535",
+      "file": ".agent/evidence/T-0481/20261224-090537-tests-unit.json",
+      "test": "4 test(s): packages/modules/tax/src/bas-default-period.test.ts › SS-PLAT-535 lastFullBasPeriod [T-0481] › monthly, quarterly and annual: the last period that has ended before today | packages/modules/tax/src/bas-default-period.test.ts › SS-PLAT-535 lastFullBasPeriod [T-0481] › the first days of a new period: the period that just ended, from its first day after | packages/modules/tax/src/bas-default-period.test.ts › SS-PLAT-535 lastFullBasPeriod [T-0481] › a frequency that changed recently: the last full period under the setting in force then | packages/modules/tax/src/bas-default-period.test.ts › SS-PLAT-535 lastFullBasPeriod [T-0481] › no frequency set, or none in force yet: null",
+      "commit": "4ed3c30f93c0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:05:37.186Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-535",
+      "file": ".agent/evidence/T-0481/20261224-090539-tests-db.json",
+      "test": "4 test(s): packages/modules/tax/src/bas-default-period.db.test.ts › SS-PLAT-535 the default BAS period uses today in the report time zone [T-0481] › SS-PLAT-535 default Sydney: 15:00 UTC on 30 September is 1 October, so July to September | packages/modules/tax/src/bas-default-period.db.test.ts › SS-PLAT-535 the default BAS period uses today in the report time zone [T-0481] › SS-PLAT-535 the stored report time zone decides: Perth (23:00) and UTC still have 30 September | packages/modules/tax/src/bas-default-period.db.test.ts › SS-PLAT-535 the default BAS period uses today in the report time zone [T-0481] › SS-PLAT-535 a frequency changed to monthly from 1 October: the quarter before, then October | packages/modules/tax/src/bas-default-period.db.test.ts › SS-PLAT-535 the default BAS period uses today in the report time zone [T-0481] › SS-PLAT-535 no frequency set, or another tenant’s company: the last calendar month, frequency null",
+      "commit": "4ed3c30f93c0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:05:39.834Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-535",
+      "file": ".agent/evidence/T-0481/20261224-090546-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas-default-period.db.test.ts › SS-PLAT-535 GET /tax/bas/default-period [T-0481] › SS-PLAT-535 no setting in force: the last calendar month, frequency null | apps/api/src/tax/bas-default-period.db.test.ts › SS-PLAT-535 GET /tax/bas/default-period [T-0481] › SS-PLAT-535 quarterly: the last full quarter before today in Sydney | apps/api/src/tax/bas-default-period.db.test.ts › SS-PLAT-535 GET /tax/bas/default-period [T-0481] › SS-PLAT-535 bad company id 400, without tax.read 403, another tenant’s company 404",
+      "commit": "4ed3c30f93c0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:05:46.355Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0481/20261224-090601-tests-web.json",
+      "test": "2 test(s): apps/web/src/reports/logic.test.ts › SS-PLAT-536 BAS default period from the API [T-0481] › opens on the API default when no from or to is given; explicit from/to still win | apps/web/src/reports/logic.test.ts › SS-PLAT-536 BAS default period from the API [T-0481] › says which period was opened and by which day and time zone",
+      "commit": "4ed3c30f93c0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:06:01.148Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0481/20261224-092027-SS-PLAT-536-bas-default-quarter-390.png",
+      "test": "web/bas-default-period.spec.ts › SS-PLAT-536 a quarterly company opens on the last full quarter, as at today in Sydney @ 390 [T-0481]",
+      "commit": "234ab4a61fa3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:20:27.761Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0481/20261224-092028-SS-PLAT-536-bas-default-quarter-1440.png",
+      "test": "web/bas-default-period.spec.ts › SS-PLAT-536 a quarterly company opens on the last full quarter, as at today in Sydney @ 1440 [T-0481]",
+      "commit": "234ab4a61fa3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:20:28.010Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0481/20261224-092030-SS-PLAT-536-bas-default-explicit-390.png",
+      "test": "web/bas-default-period.spec.ts › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 390 [T-0481]",
+      "commit": "234ab4a61fa3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:20:30.960Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0481/20261224-092034-SS-PLAT-536-bas-default-no-frequency-390.png",
+      "test": "web/bas-default-period.spec.ts › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 390 [T-0481]",
+      "commit": "234ab4a61fa3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:20:34.093Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0481/20261224-092031-SS-PLAT-536-bas-default-explicit-1440.png",
+      "test": "web/bas-default-period.spec.ts › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 1440 [T-0481]",
+      "commit": "234ab4a61fa3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:20:31.572Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0481/20261224-092034-SS-PLAT-536-bas-default-no-frequency-1440.png",
+      "test": "web/bas-default-period.spec.ts › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 1440 [T-0481]",
+      "commit": "234ab4a61fa3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:20:34.866Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0481/20261224-092038-SS-PLAT-536-bas-default-first-quarter-390.png",
+      "test": "web/bas-default-period.spec.ts › SS-PLAT-536 a first quarter not yet ended opens on that quarter and says so @ 390 [T-0481 review 1]",
+      "commit": "234ab4a61fa3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:20:38.501Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0481/20261224-092039-SS-PLAT-536-bas-default-first-quarter-1440.png",
+      "test": "web/bas-default-period.spec.ts › SS-PLAT-536 a first quarter not yet ended opens on that quarter and says so @ 1440 [T-0481 review 1]",
+      "commit": "234ab4a61fa3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:20:39.519Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0481/20261224-092043-SS-PLAT-536-bas-default-route-failed-390.png",
+      "test": "web/bas-default-period.spec.ts › SS-PLAT-536 the default route fails: an error with Try again, nothing prepared, dates by hand still work @ 390 [T-0481 review 1]",
+      "commit": "234ab4a61fa3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:20:43.585Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0481/20261224-092045-SS-PLAT-536-bas-default-route-failed-1440.png",
+      "test": "web/bas-default-period.spec.ts › SS-PLAT-536 the default route fails: an error with Try again, nothing prepared, dates by hand still work @ 1440 [T-0481 review 1]",
+      "commit": "234ab4a61fa3-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:20:45.121Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-535",
+      "file": ".agent/evidence/T-0481/20261224-092147-tests-unit.json",
+      "test": "9 test(s): packages/modules/tax/src/bas-default-period.test.ts › SS-PLAT-535 lastFullBasPeriod [T-0481] › monthly, quarterly and annual: the last period that has ended before today | packages/modules/tax/src/bas-default-period.test.ts › SS-PLAT-535 lastFullBasPeriod [T-0481] › the first days of a new period: the period that just ended, from its first day after | packages/modules/tax/src/bas-default-period.test.ts › SS-PLAT-535 lastFullBasPeriod [T-0481] › a frequency that changed recently: the last full period under the setting in force then | packages/modules/tax/src/bas-default-period.test.ts › SS-PLAT-535 lastFullBasPeriod [T-0481] › no frequency set, or none in force yet: null | packages/modules/tax/src/bas-default-period.test.ts › SS-PLAT-535 defaultBasPeriod after accounting review 1 [T-0481] › P1: a setting in force but no period ended yet: the period in progress, marked not ended | packages/modules/tax/src/bas-default-period.test.ts › SS-PLAT-535 defaultBasPeriod after accounting review 1 [T-0481] › P1: no setting in force today: null (the caller opens the last month) | packages/modules/tax/src/bas-default-period.test.ts › SS-PLAT-535 defaultBasPeriod after accounting review 1 [T-0481] › P2: a row with the same frequency and basis does not cut the period | packages/modules/tax/src/bas-default-period.test.ts › SS-PLAT-535 defaultBasPeriod after accounting review 1 [T-0481] › P2: a change of GST basis (same frequency) still cuts, and says it is part of a quarter | packages/modules/tax/src/bas-default-period.test.ts › SS-PLAT-535 defaultBasPeriod after accounting review 1 [T-0481] › a real transitional period (monthly to quarterly from 1 November) is flagged with its change day",
+      "commit": "234ab4a61fa3-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:21:47.662Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-535",
+      "file": ".agent/evidence/T-0481/20261224-092150-tests-db.json",
+      "test": "6 test(s): packages/modules/tax/src/bas-default-period.db.test.ts › SS-PLAT-535 the default BAS period uses today in the report time zone [T-0481] › SS-PLAT-535 default Sydney: 15:00 UTC on 30 September is 1 October, so July to September | packages/modules/tax/src/bas-default-period.db.test.ts › SS-PLAT-535 the default BAS period uses today in the report time zone [T-0481] › SS-PLAT-535 the stored report time zone decides: Perth (23:00) and UTC still have 30 September | packages/modules/tax/src/bas-default-period.db.test.ts › SS-PLAT-535 the default BAS period uses today in the report time zone [T-0481] › SS-PLAT-535 a frequency changed to monthly from 1 October: the quarter before, then October | packages/modules/tax/src/bas-default-period.db.test.ts › SS-PLAT-535 the default BAS period uses today in the report time zone [T-0481] › SS-PLAT-535 no frequency set, or another tenant’s company: the last calendar month, frequency null | packages/modules/tax/src/bas-default-period.db.test.ts › SS-PLAT-535 accounting review 1 (DL-1759) from the database [T-0481] › SS-PLAT-535 P1: quarterly from 1 October, as at 15 November: October to December, not ended, and it cannot be recorded | packages/modules/tax/src/bas-default-period.db.test.ts › SS-PLAT-535 accounting review 1 (DL-1759) from the database [T-0481] › SS-PLAT-535 P2: the same settings saved again from 1 November cut nothing; a basis change does",
+      "commit": "234ab4a61fa3-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:21:50.123Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-535",
+      "file": ".agent/evidence/T-0481/20261224-092156-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas-default-period.db.test.ts › SS-PLAT-535 GET /tax/bas/default-period [T-0481] › SS-PLAT-535 no setting in force: the last calendar month, frequency null | apps/api/src/tax/bas-default-period.db.test.ts › SS-PLAT-535 GET /tax/bas/default-period [T-0481] › SS-PLAT-535 quarterly: the last full quarter before today in Sydney | apps/api/src/tax/bas-default-period.db.test.ts › SS-PLAT-535 GET /tax/bas/default-period [T-0481] › SS-PLAT-535 bad company id 400, without tax.read 403, another tenant’s company 404",
+      "commit": "234ab4a61fa3-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:21:56.992Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0481/20261224-092211-tests-web.json",
+      "test": "4 test(s): apps/web/src/reports/logic.test.ts › SS-PLAT-536 BAS default period from the API [T-0481] › opens on the API default when no from or to is given; explicit from/to still win | apps/web/src/reports/logic.test.ts › SS-PLAT-536 BAS default period from the API [T-0481] › says which period was opened and by which day and time zone | apps/web/src/reports/logic.test.ts › SS-PLAT-536 BAS default note after accounting review 1 (DL-1759) [T-0481] › P1: the period in progress says it has not ended, with its dates, and never that no frequency is in force | apps/web/src/reports/logic.test.ts › SS-PLAT-536 BAS default note after accounting review 1 (DL-1759) [T-0481] › a period cut at a settings change says part of a quarter or year, its dates, and asks to check with the ATO",
+      "commit": "234ab4a61fa3-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:22:11.206Z",
+      "result": "passed"
+    }
+  ]
+}
