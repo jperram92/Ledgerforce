@@ -155,8 +155,15 @@ const lodge = (x: Ctx, [from, to]: [string, string], lodgedOn: string) =>
     recordLodgedBas(trx, { companyId: x.f.companyId, from, to, lodgedOn, recordedBy: x.owner }),
   );
 
-const entryLabelsOf = (x: Ctx, basis: 'accrual' | 'cash', [from, to]: [string, string], ids: string[]) =>
-  x.f.inTenant((trx) => basLabels(trx, { companyId: x.f.companyId, basis, from, to, entryIds: ids }));
+const entryLabelsOf = (
+  x: Ctx,
+  basis: 'accrual' | 'cash',
+  [from, to]: [string, string],
+  ids: string[],
+) =>
+  x.f.inTenant((trx) =>
+    basLabels(trx, { companyId: x.f.companyId, basis, from, to, entryIds: ids }),
+  );
 
 // ---------------------------------------------------------------------------------------------
 // ato_adjustment (accruals)
@@ -292,8 +299,9 @@ describe('SS-PLAT-538 ato_adjustment: an unheld decrease leaves 1B (G1 unchanged
     expect(oct.carriedIn).toEqual([]);
   });
 
-  it('AC-1 October lodged with a snapshot; a note recorded later carries the 75.01 into November at 1B, G1 unchanged', async () => {
-    await lodge(ato, OCT, '2026-11-21');
+  it('AC-1 October lodged with a snapshot (held notes recorded before it); a note recorded after carries the 75.01 into November at 1B, G1 unchanged', async () => {
+    // Lodged today, after the held notes were recorded and before the unheld one (ADR-0140 R8, A5).
+    await lodge(ato, OCT, today);
     await issue(ato, 'single_supply_variation', await variationId(ato, unheld), '2026-10-25');
     const nov = await prepare(ato, NOV);
     expect(nov.raw).toEqual(full(BAS_LABELS, {}));
@@ -351,20 +359,19 @@ describe('SS-PLAT-539 cash basis: an unheld refund leaves its own period whole a
   it('AC-2 October before lodgement: the refund without its note leaves its whole share; the held refund stays', async () => {
     const oct = await prepare(cash, OCT);
     expect(oct.raw).toEqual(full(BAS_LABELS, { G1: '-3300.0000', '1A': '-300.0000' }));
-    expect(oct.missingAdjustmentNotes.map((m) => [m.sourceType, m.sourceId, m.decreaseTax])).toEqual(
-      [['single_supply_refund', cashUnheld, '100.0000']],
-    );
+    expect(
+      oct.missingAdjustmentNotes.map((m) => [m.sourceType, m.sourceId, m.decreaseTax]),
+    ).toEqual([['single_supply_refund', cashUnheld, '100.0000']]);
     expect(oct.excludedLabels).toEqual(full(BAS_LABELS, { G1: '-1100.0000', '1A': '-100.0000' }));
     // The share reported in the refund's own period is the whole refund.
-    expect(oct.excludedLabels).toEqual(
-      await entryLabelsOf(cash, 'cash', OCT, [cashUnheldEntry]),
-    );
+    expect(oct.excludedLabels).toEqual(await entryLabelsOf(cash, 'cash', OCT, [cashUnheldEntry]));
     expect(oct.reportedRaw).toEqual(full(BAS_LABELS, { G1: '-2200.0000', '1A': '-200.0000' }));
     expect(oct.labels).toEqual(full(PRESENTED_BAS_LABELS, { G18: '2200.0000', '1B': '200.0000' }));
   });
 
   it('AC-2 October lodged with a snapshot; November carries exactly the amount left out; once lodged it keeps it', async () => {
-    await lodge(cash, OCT, '2026-11-21');
+    // Lodged today, after the held note was recorded and before the unheld one (ADR-0140 R8, A5).
+    await lodge(cash, OCT, today);
     await issue(cash, 'single_supply_refund', cashUnheld, '2026-10-25');
     const nov = await prepare(cash, NOV);
     expect(nov.carriedIn.map((m) => [m.sourceType, m.entryId, m.decreaseTax])).toEqual([
