@@ -47,3 +47,8 @@ final texts: texts-rereview2.txt (15 forms, 101 to 125 words)
 pnpm typecheck 0; eslint changed files 0; prettier --check changed files 0
 gate evidence T-0488 PASS; gate memory T-0488 PASS (see below)
 verify.sh: not run (coordinator instruction)
+# re-run after the container restart (d79e7434, 2026-12-24)
+vitest db bas-stored* bas-lodged* adjustment-notes-review + tax: 20 files, 119 tests, exit 0
+vitest api-db apps/api/src/tax: exit 0; pnpm typecheck 0; eslint 0; prettier --check 0
+semgrep (infra/security/semgrep.yml, --error --strict, 9 changed .ts files): 0 findings, exit 0
+gate evidence T-0488 PASS exit 0; gate memory T-0488 PASS exit 0
