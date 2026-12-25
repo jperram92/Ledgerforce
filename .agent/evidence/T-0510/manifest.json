@@ -19,6 +19,24 @@
       "provider": "claude",
       "timestamp": "2026-12-25T01:27:47.658Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-556",
+      "file": ".agent/evidence/T-0510/20261225-014320-tests-db.json",
+      "test": "13 test(s): packages/connectors/stripe/src/stripe-refund-failed-cash-bas.contract.db.test.ts › SS-PLAT-556 cash basis: a Stripe refund that fails (GP-053) takes the credit note back out [T-0510] › a failure in the refund’s own month: the credit note counts nothing that month | packages/connectors/stripe/src/stripe-refund-failed-cash-bas.contract.db.test.ts › SS-PLAT-556 cash basis: a Stripe refund that fails (GP-053) takes the credit note back out [T-0510] › a failure in the next month: November keeps the claim and December adds it back | packages/modules/tax/src/bas-cash-reversed-allocation.db.test.ts › SS-PLAT-556 cash basis: a reversed allocation of cash takes its share back out [T-0510] › customer receipt allocated and reversed in the same period: the invoice counts nothing | packages/modules/tax/src/bas-cash-reversed-allocation.db.test.ts › SS-PLAT-556 cash basis: a reversed allocation of cash takes its share back out [T-0510] › customer receipt reversed in a later period: that period goes down by the share reversed | packages/modules/tax/src/bas-cash-reversed-allocation.db.test.ts › SS-PLAT-556 cash basis: a reversed allocation of cash takes its share back out [T-0510] › supplier payment reversed in the same period and in a later one | packages/modules/tax/src/bas-cash-reversed-allocation.db.test.ts › SS-PLAT-556 cash basis: a reversed allocation of cash takes its share back out [T-0510] › refund of a credit note reversed in the same period and in a later one | packages/modules/tax/src/bas-cash-reversed-allocation.db.test.ts › SS-PLAT-556 cash basis: a reversed allocation of cash takes its share back out [T-0510] › a credit note allocated to an invoice (no cash) and reversed moves nothing | packages/modules/tax/src/bas-cash-reversed-allocation.db.test.ts › SS-PLAT-556 release query: periods prepared with the error before the fix [T-0510] › lists every reversed cash allocation of a cash-basis company with the lodgement of its period, and no credit allocation | packages/modules/tax/src/release-check-t0510.db.test.ts › SS-PLAT-556 release check for BASs prepared before the T-0510 fix [T-0510] › the cash document types are those of the BAS query | packages/modules/tax/src/release-check-t0510.db.test.ts › SS-PLAT-556 release check for BASs prepared before the T-0510 fix [T-0510] › per period: status, GST lodged and right, the payable error and its direction | packages/modules/tax/src/release-check-t0510.db.test.ts › SS-PLAT-556 release check for BASs prepared before the T-0510 fix [T-0510] › a BAS recorded after the fix gives nothing; one recorded before it is listed | packages/modules/tax/src/release-check-t0510.db.test.ts › SS-PLAT-556 release check for BASs prepared before the T-0510 fix [T-0510] › without a tenant set it fails loudly, never \"nothing found\" | packages/modules/tax/src/release-check-t0510.db.test.ts › SS-PLAT-556 release check for BASs prepared before the T-0510 fix [T-0510] › the operator runner checks each tenant named and refuses to run with none",
+      "commit": "16307806bc18",
+      "provider": "claude",
+      "timestamp": "2026-12-25T01:43:20.845Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-557",
+      "file": ".agent/evidence/T-0510/20261225-014320-tests-db.json",
+      "test": "4 test(s): packages/modules/tax/src/bas-cash-reversed-allocation.db.test.ts › SS-PLAT-557 sign safety: original allocations release positive base amounts, reversals the same negated [T-0510] › the schema guarantees it (migration 0028 CHECK constraints) | packages/modules/tax/src/bas-cash-reversed-allocation.db.test.ts › SS-PLAT-557 sign safety: original allocations release positive base amounts, reversals the same negated [T-0510] › a foreign-currency receipt at another rate releases positive amounts on both sides | packages/modules/tax/src/bas-cash-reversed-allocation.db.test.ts › SS-PLAT-557 sign safety: original allocations release positive base amounts, reversals the same negated [T-0510] › every allocation written by these tests: originals positive on both sides, reversals negative | packages/modules/tax/src/bas-cash-reversed-allocation.db.test.ts › SS-PLAT-557 sign safety: original allocations release positive base amounts, reversals the same negated [T-0510] › property: labels over all periods equal the share still settled; a same-period reversal leaves nothing",
+      "commit": "16307806bc18",
+      "provider": "claude",
+      "timestamp": "2026-12-25T01:43:20.845Z",
+      "result": "passed"
     }
   ]
 }
