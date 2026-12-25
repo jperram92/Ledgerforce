@@ -1,0 +1,23 @@
+# T-0465 RED (2026-12-25, before implementation; module scaffold only)
+pnpm exec vitest run --project db packages/modules/ar/src/bas-lodged-changes.db.test.ts
+     × August (accruals): the record keeps 0.00; the 75.00 decrease posted later is listed; GST over-paid 1183ms
+     × October (cash): the reversed refund allocation of 27 Oct is listed; GST under-paid 20.00, as visible 353ms
+     × two sessions: an entry and an allocation reversal that began before the recording and committed after it are listed 588ms
+     × a change and its own reversal are listed together and need no answer; a change without effect is not listed 337ms
+     × a decrease over $75 posted later is carried by the adjustment-note rules and not listed again 377ms
+     × a lodgement recorded before LedgerForce stored what it included falls back to the time, listing too much, and says so 341ms
+     × included in September: added there, listed, explained, stored once; changeable until September is recorded 474ms
+     × September entered as lodged without the change: still not dealt with; warns and can be answered again 342ms
+     × revised: only with a revision recorded after the change; one step offered when it equals today, never by itself 261ms
+     × cash: an included change is explained in the later period and the difference in the earlier one 210ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected undefined to be 'snapshot' // Object.is equality
+AssertionError: Target cannot be null or undefined.
+AssertionError: expected undefined to deeply equal [ Array(1) ]
+AssertionError: Target cannot be null or undefined.
+AssertionError: Target cannot be null or undefined.
+AssertionError: expected '' to be 'entry:01a2abed-4d91-77e5-ab37-04c947f…' // Object.is equality
+Error: T-0465: answers are not built yet
+Error: T-0465: answers are not built yet
+Error: T-0465: answers are not built yet
+      Tests  10 failed (10)
