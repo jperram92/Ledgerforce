@@ -18,8 +18,8 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | in_progress | 1 |
 | review | 166 |
 | todo | 56 |
-| verifying | 111 |
-| **total** | **345** |
+| verifying | 112 |
+| **total** | **346** |
 
 | Phase | Cards |
 |---|---:|
@@ -481,7 +481,7 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0475](T-0475.md) | Lodged BAS snapshot: store the labels in lodged form (whole dollars, no negatives); G labels on error corrections; cash-basis notice | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0476](T-0476.md) | BAS preparation: batch the per-contract GST drift query loop | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0481](T-0481.md) | BAS screen: open on the last full BAS period of the frequency in force, not always last month | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
-| [T-0482](T-0482.md) | BAS recording fence: fence changes to account_system_role (GST account roles) | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
+| [T-0482](T-0482.md) | BAS recording fence: fence changes to account_system_role (GST account roles) | MVP | verifying | T-0457 | UC-04, UC-11 | 0 |
 | [T-0492](T-0492.md) | Bank reconciliation screen marks a match that a later Stripe payout failure made impossible | MVP | todo | T-0466 | UC-08 | 0 |
 | [T-0496](T-0496.md) | Stripe payout failure date in the bank's time zone for the late-match check and the 0112 guard | MVP | verifying | T-0466 | UC-03, UC-08 | 0 |
 | [T-0499](T-0499.md) | BAS after a change of GST basis: documents crossing the change are reported twice or never; warn, then report each once | MVP | todo | T-0456 | UC-04, UC-11 | 0 |
@@ -495,3 +495,5 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0501](T-0501.md) | Wire the Stripe payment-link provider into the worker's invoice email (T-0489 security review I6) | MVP | todo | T-0489 | UC-01, UC-04 | 0 |
 | [T-0496](T-0496.md) | Stripe payout failure date in the bank's time zone for the late-match check and the 0112 guard | MVP | in_progress | T-0466 | UC-03, UC-08 | 0 |
 | [T-0500](T-0500.md) | Bank account statement time zone: a setting on the bank account screen once a bank outside Sydney time can be added (T-0496 follow-up) | MVP | todo | T-0496 | UC-03, UC-08 | 0 |
+| [T-0496](T-0496.md) | Stripe payout failure date in the bank's time zone for the late-match check and the 0112 guard | MVP | todo | T-0466 | UC-03, UC-08 | 0 |
+| [T-0507](T-0507.md) | Settings change waiting for a BAS recording holds the session row when last_seen_at is due | MVP | todo | T-0482 | UC-11 | 0 |

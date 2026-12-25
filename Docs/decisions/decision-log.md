@@ -8904,3 +8904,49 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the bank review passed and asked only for the ADR, which is now written. T-0464 failed its accounting review and may need more than one round; T-0496 and the cards built on it must not wait for it.
 - Alternatives: wait for T-0464 (rejected: it blocks T-0500); merge T-0464 with its known defects (rejected).
 - ADR: ADR-0145 (Accepted) · Status: accepted
+
+### DL-1746 — T-0482: system-role re-binds and report time zone changes hold the BAS recording fence first
+- Date: 2026-12-24 · By: claude · Task: T-0482 · Category: security
+- Decision:
+  - **Re-bind.** `rebindSystemRole` (packages/modules/gl, `POST` on the accounts controller) changes `account_system_role` and `account_system_role_ext`, the roles by which the BAS labels recognise the GST accounts. It holds the BAS recording fence in SHARE mode as its first statement, before it reads the account or the binding.
+  - **Chart load.** `loadChartTemplate` inserts the first bindings, so it holds the fence before it inserts anything. Only test fixtures call it today. Its company has no postings, so it never waits.
+  - **Report time zone.** `POST /sod/settings` writes the report time zone, a BAS input: it decides the day a note counts as held and the day a lodgement is recorded (DL-1677), and the recorder reads it in many statements. The route holds the fence in SHARE mode for every company of the tenant, in id order (`holdBasRecordingFenceForTenant`), before it reads or writes its own rows.
+  - **Package move.** To avoid a dependency cycle (`@ledgerforce/ledger` depends on `@ledgerforce/gl`), the fence primitives move to `@ledgerforce/db`. `packages/ledger/src/bas-recording-fence.ts` re-exports them unchanged and keeps the rules.
+- Lock order, as in SS-PLAT-479:
+  - A waiting re-bind holds no lock at all (relation, row or advisory), only its own transaction id. Tested.
+  - A waiting settings change holds only AccessShareLock read locks, which a request takes for its earlier reads and which no recorder waits for, plus the SHARE fences of companies earlier in id order. Tested.
+  - Recorders take only their own company's fence, and shared fences never conflict with each other, so no cycle can form.
+- Why: T-0482, from T-0457 security re-review 2 L-B (DL-1674) and re-review 3 (DL-1677).
+- Alternatives:
+  - Prove instead that a role change cannot commit while a company has postings. Rejected: re-binds are allowed at any time by design (§3.2).
+  - Fence only GST roles. Rejected: the fence costs nothing, and roles map to labels in other ways (rounding, suspense).
+  - For the time zone, a tenant-wide lock key taken by every recorder. Rejected: it would change every recorder and serialise recordings across companies.
+- ADR: none (within ADR-0140 A5, DL-1667) · Status: accepted (security, delegated, DL-0691; independent security review pending)
+
+### DL-1769 — T-0482 security review 1: tenant in the fence key, no lost settings change, fence only for a zone change, bounded wait; corrects DL-1746
+- Date: 2026-12-24 · By: claude · Task: T-0482 · Category: security
+- Decision:
+  - **L1.** The BAS recording fence key becomes `lf.bas-lodgement:<tenant>:<company>`, with the tenant taken in SQL from the transaction's `app.tenant_id`. The recorder uses the shared `closeBasRecordingFence`.
+    - Of the reviewer's two options, I chose the tenant in the key over a company check before the fence. The check would add a read and a relation lock on `app.company` before the fence, against the SS-PLAT-479 rule.
+    - With the key, a re-bind naming another tenant's company meets only a key of its own tenant. It is refused at once, as a random id is, and the waiting re-bind still holds no lock.
+  - **L2.** After the fence (never before), `POST /sod/settings` takes an exclusive per-tenant advisory lock `lf.sod-settings:<tenant>`, then re-reads the settings.
+    - It applies only what the request changes: the fields it sent that differ from the settings it read before any lock.
+    - "Fields sent" alone would not do, because the settings page always sends the whole form.
+    - Two changes of different fields both stay. Two changes of the same field both commit, one after the other.
+  - **L3.**
+    - The body and the zone name are validated before any lock.
+    - The tenant fence is taken only when the zone really changes.
+    - The wait is bounded by `BAS_FENCE_WAIT_MS` = 10 s: one deadline across all companies for the settings change, `lock_timeout` per statement. After that, 409 `bas_recording_in_progress` (re-bind: `BAS_RECORDING_IN_PROGRESS`), "A BAS is being recorded; try again in a moment.", shown on the settings page.
+    - Holding the session row while waiting (when `last_seen_at` is due) is not a small change, because the touch is part of every request's auth. It is now limited by the bound, and carded as T-0507.
+  - **DL-1746 is accepted with these corrections:**
+    - a waiting settings change can hold its session row (T-0507);
+    - a re-bind must not meet another tenant's recording (fixed here by the key);
+    - the fence is not free for the settings route, so it is taken only for a zone change, and bounded.
+- Why: security review 1 of T-0482 (`.agent/evidence/T-0482/security-review-1.md`), L1–L3. Coordinator instruction of 2026-12-24.
+- Alternatives:
+  - A company lookup under RLS before the fence. Rejected: a relation lock is held while waiting.
+  - `SELECT … FOR UPDATE` on the latest settings row. Rejected: there may be no row yet, and it is a row lock taken before a possible wait.
+  - Leaving the wait unbounded. Rejected: the user sees nothing for as long as a recording takes.
+- Tests: SS-PLAT-537. The gl db tests, the sod api-db tests (two real parallel requests: different fields, the same field, and two full forms), the web unit test and Playwright at 1440 and 390. Each fix has a mutation that turns its test red.
+- ADR: none (fence detail inside DL-1667/DL-1746) · Status: accepted
+

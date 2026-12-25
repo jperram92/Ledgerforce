@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Body,
   Controller,
   Get,
@@ -85,6 +86,10 @@ export class AccountsController {
       if (e instanceof RebindError) {
         if (e.code === 'REBIND_REFUSED') {
           throw new UnprocessableEntityException({ error: e.code, message: e.message });
+        }
+        // T-0482 security review 1 (DL-1769): a BAS recording outlasted the bounded wait.
+        if (e.code === 'BAS_RECORDING_IN_PROGRESS') {
+          throw new ConflictException({ error: e.code, message: e.message });
         }
         throw new NotFoundException({ error: e.code, message: e.message });
       }
