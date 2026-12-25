@@ -22,3 +22,16 @@
 
 ## Unmutated
       Tests  11 passed (11)
+
+## Release check (review 1 M1), packages/modules/tax/src/release-check-t0510.ts
+
+## M3: the share counted once where the recorded figures hold it twice
+× per period: status, GST lodged and right, the payable error and its direction 44ms
+× a BAS recorded after the fix gives nothing; one recorded before it is listed 33ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 2 passed (4)
+
+## M4: no tenant check (RLS then shows nothing and the check answers 'nothing found')
+× without a tenant set it fails loudly, never "nothing found" 22ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 3 passed (4)

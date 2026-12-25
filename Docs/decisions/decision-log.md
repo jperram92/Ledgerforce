@@ -8801,3 +8801,15 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the coordinator's checks 1, 2 and the BAS already recorded with the wrong figure.
 - Alternatives: a migration that marks affected lodgements (rejected: lodgements are immutable and T-0464/T-0465 own corrections of lodged figures).
 - ADR: none · Status: accepted
+
+### DL-1789 — Corrects DL-1778: the T-0510 release query is replaced by a tested release check with GST, direction and status
+- Date: 2026-12-25 · By: claude · Task: T-0510 · Category: accounting
+- Decision:
+  - DL-1778's third point (the SQL release query) is corrected; its first two points (sign safety, other undo paths) stand. DL-1777 stands.
+  - `reversedCashAllocationCheck` (tax module) replaces the SQL file, which is marked superseded and kept. Per BAS period it gives the document, 1A and 1B lodged and right, the net GST error and the direction. Statuses: recorded with the error (twice the GST reversed), reversal recorded after the lodgement (once), not recorded in LedgerForce (may have been lodged: check). A BAS recorded after the fix gives nothing.
+  - Without a tenant set it throws. The operator runner takes every tenant by name, refuses none, and exits 2 when anything is listed.
+  - The card's claims that the error is "the GST reversed" and that the reconciliation shows it are corrected: twice, and the cash-basis reconciliation differs for any unpaid invoice.
+  - M2 goes to T-0465 (allocations change lodged periods; RED example in the card). The G3 case is card T-0511. The failed-refund-after-lodging question goes to T-0428 and RQ-0266.
+- Why: T-0510 accounting review 1, M1 (the query could reassure falsely and gave no amount or direction), M2 and the minors.
+- Alternatives: extend the SQL (rejected: it would copy the label rules of `basLabels`; the check uses `basLabels` itself).
+- ADR: none · Status: accepted

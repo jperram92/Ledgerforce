@@ -1,3 +1,9 @@
+-- SUPERSEDED by packages/modules/tax/src/release-check-t0510.ts and its operator runner
+-- release-check-t0510-cli.ts (DL-1789, T-0510 accounting review 1 M1). DO NOT USE: run without a
+-- tenant it returns no rows as if nothing were affected; it gives no GST amount or direction; and
+-- a row without a lodgement is not "fine" (the BAS may have been lodged with the ATO). Kept, not
+-- deleted (AGENTS.md directive 6).
+--
 -- T-0510 (DL-1778): BAS periods that LedgerForce may have prepared with a wrong cash-basis figure
 -- before the fix of 2026-12-25, because a reversed allocation of cash was counted as more cash
 -- moved (packages/modules/tax/src/bas.ts took abs() of the base releases).

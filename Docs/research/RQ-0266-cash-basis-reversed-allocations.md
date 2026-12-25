@@ -30,9 +30,10 @@ On the cash basis, when a payment, refund or allocation of cash is reversed afte
 | S5 | `.agent/evidence/T-0510/red.txt` | test | The figures before the fix. |
 
 ## Findings
-1. **Sourced as far as reachable (S1, S2, S3).** The cash basis attributes to the extent paid; a
-   reversed payment was not a payment, and the ledger records that (S3). So a reversal takes back
-   exactly the share its original counted.
+1. **Inference (S1, S3; corrected after T-0510 accounting review 1, minor 6).** The cash basis
+   attributes to the extent paid; a reversed payment was not a payment, and the ledger records that
+   (S3). So a reversal takes back exactly the share its original counted. S2 supports the period of
+   the refund, not of its failure.
 2. **Period (inference from S1, S2).** The take-back is attributed in the period of the reversal:
    the same period nets to nothing; a later period carries a negative share. LedgerForce never
    changes a lodged period; a lodged BAS that over-claimed is corrected with the ATO (a later BAS or
@@ -42,3 +43,10 @@ On the cash basis, when a payment, refund or allocation of cash is reversed afte
 
 ## Conclusion
 Signed releases (DL-1777). No golden changes.
+
+## Questions for a registered tax or BAS agent (added 2026-12-25, DL-1789)
+- A customer refund that fails after the BAS claiming it was lodged: an adjustment in the period of
+  the failure, or an error in the earlier BAS (the refund never received)? If an error: within the
+  debit-error limits (ATO extract: 18 months, $12,500 net GST below $20 million turnover) on a later
+  BAS, otherwise a revision. Also listed on T-0428.
+
