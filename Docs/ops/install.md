@@ -281,6 +281,28 @@ After the Owner's first sign-in, setup refuses to reissue.
   (`STRIPE_NOT_CONFIGURED`) that a person must retry once a worker has the key, within 23 hours
   of the approval, or cancel. This fails safe (nothing is sent twice or without approval) but
   turns an automatic retry into manual work. A worker without the key logs a warning at start.
+- **Stripe payment links** (T-0501, ADR-0147 amendment 1): with `LF_STRIPE_SECRET_KEY` set on the
+  workers, the invoice email offers a Stripe payment link for the exact amount owed. The key needs:
+  - Payment Links: write;
+  - Checkout Sessions: read and write (the worker lists, reads and expires sessions);
+  - Refunds: write, if you use Stripe refunds.
+
+  A restricted key with exactly these permissions is enough. How the workers behave:
+  - Every worker of this release consumes the queue `outbox.payment_link`, with or without the key.
+  - A worker without the key sends invoice emails without a link, with the other ways to pay.
+  - A worker without the key cannot switch off a link that is no longer valid (after a payment or
+    a credit). It raises a Sync issue (`STRIPE_NOT_CONFIGURED`) that a person must act on.
+  - So give the key to every worker or to none. This is not silent: each link that is still payable
+    shows as a Sync issue.
+  - Before removing the key, remove Stripe from every company's accepted payment methods and wait
+    until the emailed links are switched off.
+
+  **Upgrading to this release:**
+  - Run `install-queue` (setup does this) so the new queue exists.
+  - Stop the workers of the earlier release before starting the new ones. A worker of an earlier
+    release does not take payment-link jobs, so they wait and no email is lost. But a posting event
+    it delivers does not ask for a payment-link check, so a link it should have switched off stays
+    payable until the next payment or credit on that company.
 - **Reachability**: the api container must reach `LF_PUBLIC_URL` (it fetches the OIDC discovery
   document from it). With public DNS this works through your reverse proxy; check with
   `docker compose … exec api node -e "fetch(process.env.LF_PUBLIC_URL+'/realms/ledgerforce').then(r=>console.log(r.status))"`.

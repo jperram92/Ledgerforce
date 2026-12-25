@@ -16,7 +16,7 @@
           "line_items[0][price_data][unit_amount]": "137500",
           "line_items[0][quantity]": "1",
           "restrictions[completed_sessions][limit]": "1",
-          "inactive_message": "This payment link is no longer valid. Please use the link on the latest invoice or contact the sender.",
+          "inactive_message": "This payment link is no longer valid: the amount owed has changed or the invoice is settled. Please contact the sender for the amount still owed.",
           "metadata[lf_tenant_id]": "{{tenantId}}",
           "metadata[lf_company_id]": "{{companyId}}",
           "metadata[lf_invoice_id]": "{{invoiceId}}",
@@ -34,7 +34,7 @@
           "object": "payment_link",
           "active": true,
           "currency": "aud",
-          "inactive_message": "This payment link is no longer valid. Please use the link on the latest invoice or contact the sender.",
+          "inactive_message": "This payment link is no longer valid: the amount owed has changed or the invoice is settled. Please contact the sender for the amount still owed.",
           "livemode": false,
           "metadata": {
             "lf_tenant_id": "{{tenantId}}",
@@ -60,7 +60,7 @@
       "request": {
         "method": "POST",
         "path": "/v1/payment_links/plink_1SQbTestFullAmount0001",
-        "idempotencyKey": "lf-plink-off-v1-plink_1SQbTestFullAmount0001",
+        "idempotencyKey": "lf-plink-off-v2-plink_1SQbTestFullAmount0001-{{anyUuid}}",
         "form": { "active": "false" }
       },
       "response": {
@@ -76,6 +76,19 @@
       }
     },
     {
+      "name": "list-open-sessions-of-replaced-link",
+      "note": "T-0501 security review I2 (DL-1796): a replaced link's open Checkout Sessions are listed and expired, as in the switch-off. List shape as the client reads it (object, data, has_more); none open here.",
+      "request": {
+        "method": "GET",
+        "path": "/v1/checkout/sessions",
+        "form": { "payment_link": "plink_1SQbTestFullAmount0001", "status": "open", "limit": "100" }
+      },
+      "response": {
+        "status": 200,
+        "body": { "object": "list", "url": "/v1/checkout/sessions", "has_more": false, "data": [] }
+      }
+    },
+    {
       "name": "create-link-amount-due-375.00-after-part-payment",
       "request": {
         "method": "POST",
@@ -87,7 +100,7 @@
           "line_items[0][price_data][unit_amount]": "37500",
           "line_items[0][quantity]": "1",
           "restrictions[completed_sessions][limit]": "1",
-          "inactive_message": "This payment link is no longer valid. Please use the link on the latest invoice or contact the sender.",
+          "inactive_message": "This payment link is no longer valid: the amount owed has changed or the invoice is settled. Please contact the sender for the amount still owed.",
           "metadata[lf_tenant_id]": "{{tenantId}}",
           "metadata[lf_company_id]": "{{companyId}}",
           "metadata[lf_invoice_id]": "{{invoiceId}}",

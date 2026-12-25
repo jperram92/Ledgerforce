@@ -67,9 +67,22 @@ export const OUTBOX_RENDER_QUEUE = 'outbox.render';
 export const OUTBOX_RENDER_QUEUE_OPTIONS = OUTBOX_QUEUE_OPTIONS;
 export const OUTBOX_RENDER_WORK = Object.freeze({ localConcurrency: 2, localGroupConcurrency: 1 });
 
+/**
+ * Stripe payment-link work (T-0501 security review M3, DL-1795): the link request, the check and
+ * the switch-off of one link. Its own queue, so a worker of a release without the link handlers
+ * (which does not consume this queue) never takes such an event. `deliver` counts an event with no
+ * handler as delivered, so that worker would otherwise lose the invoice email. The jobs wait here
+ * until a worker that has the handlers runs. Same policy and dead letter as `outbox.deliver`.
+ */
+export const OUTBOX_PAYMENT_LINK_QUEUE = 'outbox.payment_link';
+export const OUTBOX_PAYMENT_LINK_QUEUE_OPTIONS = OUTBOX_QUEUE_OPTIONS;
+
 /** Topics delivered through a queue other than `outbox.deliver`; grouped by tenant. */
 const TOPIC_QUEUES: Readonly<Record<string, string>> = Object.freeze({
   'documents.invoice_pdf.requested': OUTBOX_RENDER_QUEUE,
+  'stripe.payment_link.requested': OUTBOX_PAYMENT_LINK_QUEUE,
+  'stripe.payment_link.check': OUTBOX_PAYMENT_LINK_QUEUE,
+  'stripe.payment_link.switch_off': OUTBOX_PAYMENT_LINK_QUEUE,
 });
 
 export interface DeliveryRoute {

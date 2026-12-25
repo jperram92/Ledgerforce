@@ -8964,3 +8964,99 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: a currency symbol table (rejected: symbols such as "$" are shared by several currencies; the ISO code is unambiguous).
 - Evidence: SS-PLAT-555 (`invoice-html-link-currency.test.ts`).
 - Status: accepted
+
+### DL-1790 — T-0501 covers the invoice email only; payment reminders keep having no payment link
+- Date: 2026-12-25 · By: claude · Task: T-0501 · Category: scope
+- Decision:
+  - Payment reminders keep having no payment link, as today. They already tell the customer so.
+  - The T-0501 card title and its release-conditions row now say "invoice email", not "invoice email and the reminder".
+- Why: the coordinator's decision, and security review 1, answer 8. A reminder is sent later and more than once, so it would need its own exact-amount handling, and it already tells customers that it has no link.
+- Alternatives: a link in reminders (rejected for now: a separate design, not needed for the release condition).
+- Status: accepted
+
+### DL-1794 — T-0501 review M1: receipts and credit notes recorded over HTTP raise ledger.entry.posted; audit of every route and job that posts (corrects DL-1773, RQ-0265 F9)
+- Date: 2026-12-25 · By: claude · Task: T-0501 · Category: security
+- Decision:
+  - `POST /ar/receipts` passes `{ outbox: POSTING_OUTBOX }` to `recordReceipt`, and `POST /ar/credit-notes/:id/approve` passes `{ posting: { outbox } }` to `approveCreditNote`. Their entries raise `ledger.entry.posted`, which leads to the link check (DL-1795).
+  - DL-1773's claim that every posting raises the check is corrected; DL-1773 otherwise stands as amended by DL-1795.
+  - Audit (routes and worker jobs that post):
+    - Publish `ledger.entry.posted`:
+      - invoice approval;
+      - receipts (now);
+      - credit-note approval (now);
+      - customer refunds (Stripe and bank, refunds controller);
+      - manual journals;
+      - bank reconciliation entries;
+      - AP payment-batch confirmation (including customer refunds paid in a batch);
+      - the Stripe webhook (card receipts, refund outcomes, payouts);
+      - the worker's payout sweep and refund send.
+    - Raises the check directly, because it posts no entry: `POST /ar/receipts/:id/allocations`.
+    - Do not publish, and change no amount owed on an existing invoice, so no link is affected (card T-0512):
+      - bill approval (AP);
+      - opening balances (their AR items have no sales invoice, hence no link);
+      - the worker's batch run (new invoices).
+    - No caller today: write-off, prepayment and application, the single-supply documents. Any future route must pass the posting outbox (T-0512).
+  - Handlers that `ledger.entry.posted` wakes for a receipt or credit note:
+    - `email.remittance_advice` returns unless the source is an AP payment batch;
+    - `stripe.payout.late_match` returns unless it is a GP-061 payout failure;
+    - `stripe.payment_link_posted` publishes at most one check.
+
+    All three are idempotent by the inbox row. SS-PLAT-567 delivers them through HTTP with real outboxes: no email, no Sync issue, and a second delivery skips.
+- Why: security review 1, M1. A customer paying by transfer kept a payable link for the full amount.
+- Alternatives: publish the check in the two routes instead (rejected: other handlers of `ledger.entry.posted` should see these entries too, and the posting engine already offers the hook).
+- Evidence: `apps/api/src/ar/payment-link-posting.db.test.ts` (RED with no event at all; GREEN).
+- ADR: ADR-0147 amendment 1 (A1) · Status: accepted
+
+### DL-1795 — T-0501 review M2 and M3: stale links are switched off one by one; link work has its own queue and its handlers are always registered (amends DL-1772, DL-1773)
+- Date: 2026-12-25 · By: claude · Task: T-0501 · Category: security
+- Decision:
+  - The link work is split into three handlers:
+    - `stripe.payment_link_posted` (on `ledger.entry.posted`) only publishes `stripe.payment_link.check`, and only for a company with an active link;
+    - `stripe.payment_link_check` publishes one `stripe.payment_link.switch_off` per stale link (`linkStaleReason`), unless one is still undelivered for that link;
+    - `stripe.payment_link_switch_off` switches off one link: it reads the link again under its lock, deactivates it, expires its sessions and marks the row.
+  - A failure fails only that link's event: it is retried, then becomes a Sync issue.
+    - A 404 for the link is `LINK_NOT_FOUND_FOR_KEY`, a permanent error.
+    - No Stripe client is `STRIPE_NOT_CONFIGURED`, also permanent.
+  - The four link handlers are registered with or without a key. Without a key, prepare answers `unavailable` and the email goes out with the other ways to pay. The email always reads stored links.
+  - The topics `stripe.payment_link.requested`, `.check` and `.switch_off` go to the pg-boss queue `outbox.payment_link`. It is installed by `installOutboxQueues` and consumed by every worker of this release. A worker of an earlier release does not consume it, so a request waits instead of being lost. `deliver()` is unchanged.
+  - The handler name `stripe.payment_link_check` keeps its name with a narrower topic list. It was never released.
+  - Two T-0501 tests changed with the decision, not weakened:
+    - "none without a key" became "always registered";
+    - "Stripe fails during the check" became "during the switch-off".
+- Why:
+  - M2: one link that could not be switched off blocked every later link and every later handler of the company's postings.
+  - M3: a worker without the handler marked the request delivered, and the invoice email was lost.
+  - The coordinator asked for the simplest thing that cannot lose an email, without changing `deliver()` for all events.
+- Alternatives:
+  - The email request stays pending in our own data and is picked up again (rejected: a new table and a sweeper; the queue gives the same guarantee with no schema change).
+  - Change `deliver()` to fail an event with no handler (rejected: it would affect every topic; the coordinator asked to be told first).
+  - Release step "stop old workers first" alone (kept as advice in install.md, not relied on).
+- Limitation: a `ledger.entry.posted` delivered by an old worker during an upgrade misses its check until the next posting.
+- Evidence: SS-PLAT-567 worker tests (M2, M3) and consumers SS-PLAT-518/519 (ten queues).
+- ADR: ADR-0147 amendment 1 (A2, A3) · Status: accepted
+
+### DL-1796 — T-0501 review L1 to L5 and I1 to I4: session re-read, a key per attempt, cut answers, rule tests, key permissions; the Info points answered
+- Date: 2026-12-25 · By: claude · Task: T-0501 · Category: security
+- Decision:
+  - L1: after a 400 from expire, `checkoutSessionStatus` reads the session. Only `expired` or `complete` (paid; left to the webhook) is `not_open`; otherwise the 400 is thrown.
+  - L2: deactivate and expire carry a new Idempotency-Key per attempt.
+  - L3: a failure while reading the answer is `StripeApiError(null, 'unreachable')`.
+  - L4: tests now pin the four rules no test caught:
+    - prepare after the email is sent;
+    - lookup by currency;
+    - a void invoice;
+    - the format's `payment_link`.
+
+    The last two are tested through the pure `linkStaleReason`. Four mutations each failed one test.
+  - L5: install.md states the key's permissions (Payment Links write; Checkout Sessions read and write; Refunds if used), and the RQ-0265 addendum states that a future billing-format route must call `requestPaymentLinkCheck`.
+  - I1 (a link created at Stripe but not stored): answered, not fixed. Its URL reaches nobody, so it is not payable in practice. Its metadata names the invoice, so a clean-up can find it; the check is listed for release testing.
+  - I2: `ensureInvoicePaymentLink` reuses a link only in the invoice's currency, and replaces one through `switchOffStripeLink` (deactivate and expire sessions).
+  - I3: a ready link publishes a check.
+  - I4: the inactive message says the amount changed or the invoice is settled, and asks the customer to contact the sender. No new link is sent after a part payment until the next email (reminders have none, DL-1790).
+  - The eight Stripe test-mode points of the review are a check before release in `Docs/process/release-conditions.md`.
+- Why: security review 1, Low and Info findings, and the coordinator's decisions.
+- Alternatives:
+  - L2: omit the key (rejected: every write keeps a key, by the client's rule).
+  - I1: store before calling Stripe (rejected: a row for a link that may never exist).
+- Evidence: `payment-link-review.test.ts` (client RED 4/4, GREEN 8/8); the worker SS-PLAT-567 tests; `.agent/evidence/T-0501/mutation-review-*.txt`.
+- ADR: ADR-0147 amendment 1 (A4 to A6) · Status: accepted

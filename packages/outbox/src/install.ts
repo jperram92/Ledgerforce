@@ -8,6 +8,8 @@ import {
   OUTBOX_DEAD_LETTER_QUEUE_OPTIONS,
   OUTBOX_QUEUE,
   OUTBOX_QUEUE_OPTIONS,
+  OUTBOX_PAYMENT_LINK_QUEUE,
+  OUTBOX_PAYMENT_LINK_QUEUE_OPTIONS,
   OUTBOX_RENDER_QUEUE,
   OUTBOX_RENDER_QUEUE_OPTIONS,
 } from './queue.ts';
@@ -26,6 +28,11 @@ export async function installOutboxQueues(owner: PgBoss): Promise<void> {
     {
       name: OUTBOX_QUEUE,
       options: { ...OUTBOX_QUEUE_OPTIONS, retentionSeconds: KEEP_QUEUED_SECONDS },
+    },
+    // Payment-link work (T-0501 review M3, DL-1795): same policy and dead letter.
+    {
+      name: OUTBOX_PAYMENT_LINK_QUEUE,
+      options: { ...OUTBOX_PAYMENT_LINK_QUEUE_OPTIONS, retentionSeconds: KEEP_QUEUED_SECONDS },
     },
     // Renders (T-0390, DL-1572): same policy and dead letter as outbox.deliver.
     {

@@ -41,6 +41,7 @@ import {
 import type { EmailMessage, EmailSender } from '@ledgerforce/email';
 import { deliver, enqueue, HandlerRegistry, ledgerOutbox } from '@ledgerforce/outbox';
 import { createOutboxHarness, type OutboxHarness } from '@ledgerforce/outbox/testing';
+import { sql } from 'kysely';
 import type { PgBoss } from 'pg-boss';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApi, type Api } from '../app.ts';
@@ -147,14 +148,15 @@ function call(s: Setup, method: string, path: string, body?: unknown) {
 }
 
 /** Every event of the tenant, oldest first. */
-const events = (s: Setup) =>
-  withTenant(h.app, s.x.f.tenantId, (trx) =>
-    trx
-      .selectFrom('app.outbox_event')
-      .select(['id', 'topic'])
-      .orderBy('created_at')
-      .orderBy('id')
-      .execute(),
+const events = (s: Setup): Promise<{ id: string; topic: string }[]> =>
+  s.x.f.inTenant(
+    async (trx) =>
+      (
+        await sql<{
+          id: string;
+          topic: string;
+        }>`SELECT id, topic FROM app.outbox_event ORDER BY created_at, id`.execute(trx)
+      ).rows,
   );
 
 /** Delivers every event not yet delivered here, until no new event appears. */
@@ -173,7 +175,7 @@ async function drain(s: Setup, done: Set<string>): Promise<{ topic: string; hand
 }
 
 const linkRow = (s: Setup) =>
-  withTenant(h.app, s.x.f.tenantId, (trx) =>
+  s.x.f.inTenant((trx) =>
     trx
       .selectFrom('app.stripe_payment_link')
       .select(['status'])
@@ -199,8 +201,8 @@ async function expectSwitchedOffOnce(s: Setup, done: Set<string>) {
   expect((await linkRow(s)).status).toBe('deactivated');
   // The other handlers of the posting did nothing for this entry.
   expect(s.sender.sent).toEqual([]);
-  const issues = await withTenant(h.app, s.x.f.tenantId, (trx) =>
-    trx.selectFrom('app.sync_issue').select('id').execute(),
+  const issues = await s.x.f.inTenant(
+    async (trx) => (await sql<{ id: string }>`SELECT id FROM app.sync_issue`.execute(trx)).rows,
   );
   expect(issues).toEqual([]);
   // Delivering everything again: each handler skips, Stripe is not called.
@@ -234,7 +236,7 @@ afterAll(async () => {
 describe('SS-PLAT-567 a receipt or credit note recorded over HTTP switches off the stale payment link [T-0501 review M1]', () => {
   it('M1 POST /ar/receipts (part payment, allocated): the $1,375.00 link and its session are switched off', async () => {
     const s = await setup(x);
-    const done = new Set((await events(s)).map((e) => e.id));
+    const done = new Set<string>((await events(s)).map((e) => e.id));
     const r = await call(s, 'POST', '/ar/receipts', {
       company_id: x.f.companyId,
       party_id: x.partyId,
@@ -250,7 +252,7 @@ describe('SS-PLAT-567 a receipt or credit note recorded over HTTP switches off t
 
   it('M1 POST /ar/credit-notes/:id/approve: the link is switched off', async () => {
     const s = await setup(y);
-    const done = new Set((await events(s)).map((e) => e.id));
+    const done = new Set<string>((await events(s)).map((e) => e.id));
     const id = randomUUID();
     const created = await call(s, 'PUT', `/ar/credit-notes/${id}`, {
       company_id: y.f.companyId,

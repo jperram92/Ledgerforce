@@ -7,13 +7,21 @@
  * - `stripePaymentLinkPrepareHandler`: on `stripe.payment_link.requested`, holding only the link
  *   lock (taken by ensureInvoicePaymentLink), it ensures the link with the client's short deadline,
  *   then publishes `documents.invoice_pdf.stored` again, with `paymentLink: 'ready'` or
- *   `'unavailable'`. A Stripe error, a timeout or a refusal means `'unavailable'`: the email then goes
- *   out without a link. Nothing happens once the invoice email has been sent.
- * - `stripePaymentLinkCheckHandler`: on `ledger.entry.posted` and `stripe.payment_link.check`, it
- *   switches off every active link of the company that is no longer exact (amount or currency) or no
- *   longer allowed (live accepted methods, the billing format's payment link, a void invoice). It
- *   deactivates the link in Stripe, expires its open Checkout Sessions and marks the row. A Stripe
- *   failure fails the delivery, so the outbox retries it and then raises a Sync issue.
+ *   `'unavailable'`. A Stripe error, a timeout, a refusal or no Stripe client means `'unavailable'`:
+ *   the email then goes out without a link. Nothing happens once the invoice email has been sent.
+ *   A ready link also asks for a check (security review I3).
+ * - Switching stale links off (security review M2, ADR-0147 amendment 1):
+ *   - `stripePaymentLinkPostedHandler`: on `ledger.entry.posted`, it publishes
+ *     `stripe.payment_link.check` for a company with an active link. No Stripe call.
+ *   - `stripePaymentLinkCheckHandler`: on the check, one `stripe.payment_link.switch_off` per stale
+ *     link (`linkStaleReason`: void invoice, format, accepted methods, currency, amount). No Stripe
+ *     call.
+ *   - `stripePaymentLinkSwitchOffHandler`: one link. It deactivates the link, expires its open
+ *     sessions and marks the row. A failure fails that event only; it is retried, then becomes a
+ *     Sync issue. No client, or a link this key does not know, is permanent.
+ * - All four handlers are always registered (review M3). Their topics go to their own queue,
+ *   `outbox.payment_link`, which a worker of an earlier release does not consume. A request
+ *   therefore waits there and is never delivered to a worker without these handlers.
  *
  * Log lines carry the invoice id, the outcome and Stripe's error code only: never the key, a link
  * URL or a response body. Reads the subledger only; writes no ledger table. Money via decimal.js.
@@ -27,7 +35,7 @@ import {
 import { Decimal } from 'decimal.js';
 import { sql, type Transaction } from 'kysely';
 import { StripeApiError, StripeConfigError, type StripeClient } from './client.ts';
-import { ensureInvoicePaymentLink, PaymentLinkError } from './payment-link.ts';
+import { ensureInvoicePaymentLink, PaymentLinkError, switchOffStripeLink } from './payment-link.ts';
 
 type Trx = Transaction<Database>;
 
@@ -38,6 +46,10 @@ export const PAYMENT_LINK_CHECK = 'stripe.payment_link.check';
 export const PAYMENT_LINK_TIMEOUT_MS = 5_000;
 export const STRIPE_PAYMENT_LINK_PREPARE_HANDLER = 'stripe.payment_link_prepare';
 export const STRIPE_PAYMENT_LINK_CHECK_HANDLER = 'stripe.payment_link_check';
+/** One link to switch off (review M2): its own event, retried and raised on its own. */
+export const PAYMENT_LINK_SWITCH_OFF = 'stripe.payment_link.switch_off';
+export const STRIPE_PAYMENT_LINK_SWITCH_OFF_HANDLER = 'stripe.payment_link_switch_off';
+export const STRIPE_PAYMENT_LINK_POSTED_HANDLER = 'stripe.payment_link_posted';
 /** Must equal LEDGER_ENTRY_POSTED of @ledgerforce/outbox (structural, no dependency). */
 const LEDGER_ENTRY_POSTED = 'ledger.entry.posted';
 
@@ -118,7 +130,8 @@ export function storedInvoicePaymentLinks(): InvoicePaymentLinkStore {
 }
 
 export function stripePaymentLinkPrepareHandler(deps: {
-  client: StripeClient;
+  /** Null without LF_STRIPE_SECRET_KEY: the answer is then `unavailable` (review M3). */
+  client: StripeClient | null;
   outbox: PublishPort;
   log?: PaymentLinkLog;
 }): {
@@ -144,7 +157,7 @@ export function stripePaymentLinkPrepareHandler(deps: {
       if (sent) return;
       let outcome: 'ready' | 'unavailable' = 'ready';
       const accepted = await acceptedMethods(trx, companyId);
-      if (accepted && !accepted.includes('stripe')) {
+      if ((accepted && !accepted.includes('stripe')) || !deps.client) {
         outcome = 'unavailable';
       } else {
         try {
@@ -170,11 +183,14 @@ export function stripePaymentLinkPrepareHandler(deps: {
           paymentLink: outcome,
         },
       });
+      // Review I3: a receipt committed while the link was being made is seen by this check, which
+      // runs after this transaction commits.
+      if (outcome === 'ready') await requestPaymentLinkCheck(trx, deps.outbox, companyId);
     },
   };
 }
 
-interface ActiveLink {
+interface StoredLink {
   id: string;
   invoice_id: string;
   stripe_id: string;
@@ -186,8 +202,104 @@ interface ActiveLink {
   owed: string;
 }
 
+/** What decides whether a stored active link may stay payable (ADR-0147 item 3). */
+export interface LinkFacts {
+  /** The invoice's AR open amount (NUMERIC text). */
+  readonly owed: string;
+  readonly invoiceStatus: string;
+  readonly amountDue: string;
+  readonly currency: string;
+  readonly invoiceCurrency: string;
+  /** The billing format's payment link (`stripe`, `none`, or null without a format). */
+  readonly paymentLink: string | null;
+  /** The live accepted payment methods include Stripe (or none are set). */
+  readonly stripeAccepted: boolean;
+}
+
+/**
+ * Why a stored active link must be switched off, or null to keep it (review L4: each rule is
+ * tested): a void invoice, a format that no longer offers Stripe links, Stripe no longer accepted,
+ * another currency, or another amount than is owed.
+ */
+export function linkStaleReason(
+  l: LinkFacts,
+): 'void' | 'format' | 'methods' | 'currency' | 'amount' | null {
+  if (l.invoiceStatus === 'void') return 'void';
+  if (l.paymentLink !== 'stripe') return 'format';
+  if (!l.stripeAccepted) return 'methods';
+  if (l.currency !== l.invoiceCurrency) return 'currency';
+  if (!new Decimal(l.owed).equals(new Decimal(l.amountDue))) return 'amount';
+  return null;
+}
+
+/** The company's active links with what decides them (one link with `linkId`). */
+async function storedLinks(trx: Trx, companyId: string, linkId: string | null) {
+  const { rows } = await sql<StoredLink>`
+    SELECT l.id, l.invoice_id, l.stripe_id, l.amount_due::text, l.currency,
+           i.status AS invoice_status, i.currency AS invoice_currency, f.payment_link,
+           (SELECT coalesce(sum(s.open_amount), 0)::text FROM app.subledger_entry s
+             WHERE s.company_id = i.company_id AND s.entry_id = i.entry_id
+               AND s.control_role = 'AR_CONTROL') AS owed
+      FROM app.stripe_payment_link l
+      JOIN app.sales_invoice i
+        ON i.tenant_id = l.tenant_id AND i.company_id = l.company_id AND i.id = l.invoice_id
+      LEFT JOIN app.billing_format f
+        ON f.tenant_id = i.tenant_id AND f.company_id = i.company_id AND f.id = i.billing_format_id
+     WHERE l.company_id = ${companyId}::uuid AND l.status = 'active'
+           ${linkId ? sql`AND l.id = ${linkId}::uuid` : sql``}
+     ORDER BY l.invoice_id`.execute(trx);
+  const accepted = await acceptedMethods(trx, companyId);
+  const stripeAccepted = accepted === null || accepted.includes('stripe');
+  return rows.map((link) => ({
+    link,
+    reason: linkStaleReason({
+      owed: link.owed,
+      invoiceStatus: link.invoice_status,
+      amountDue: link.amount_due,
+      currency: link.currency,
+      invoiceCurrency: link.invoice_currency,
+      paymentLink: link.payment_link,
+      stripeAccepted,
+    }),
+  }));
+}
+
+/**
+ * On `ledger.entry.posted` (review M2): asks for a check of the company's links, and nothing else.
+ * No Stripe call, so this handler cannot fail because of Stripe and never holds back the other
+ * handlers of the posting. A company with no active link is not asked.
+ */
+export function stripePaymentLinkPostedHandler(deps: { outbox: PublishPort }): {
+  readonly name: string;
+  readonly topics: readonly string[];
+  handle(trx: Trx, event: LinkEvent): Promise<void>;
+} {
+  return {
+    name: STRIPE_PAYMENT_LINK_POSTED_HANDLER,
+    topics: [LEDGER_ENTRY_POSTED],
+    async handle(trx, event) {
+      const companyId = event.companyId;
+      if (!companyId) return;
+      const any = await trx
+        .selectFrom('app.stripe_payment_link')
+        .select('id')
+        .where('company_id', '=', companyId)
+        .where('status', '=', 'active')
+        .limit(1)
+        .executeTakeFirst();
+      if (any) await requestPaymentLinkCheck(trx, deps.outbox, companyId);
+    },
+  };
+}
+
+/**
+ * On `stripe.payment_link.check` (review M2): finds the company's active links that are stale and
+ * publishes one `stripe.payment_link.switch_off` per link, so each is switched off, retried and, if
+ * it keeps failing, raised as a Sync issue on its own. No Stripe call here. A link that already has
+ * an undelivered switch-off event is not asked again (one Sync issue per link).
+ */
 export function stripePaymentLinkCheckHandler(deps: {
-  client: StripeClient;
+  outbox: PublishPort;
   log?: PaymentLinkLog;
 }): {
   readonly name: string;
@@ -197,71 +309,84 @@ export function stripePaymentLinkCheckHandler(deps: {
   const log = deps.log ?? (() => undefined);
   return {
     name: STRIPE_PAYMENT_LINK_CHECK_HANDLER,
-    topics: [LEDGER_ENTRY_POSTED, PAYMENT_LINK_CHECK],
+    topics: [PAYMENT_LINK_CHECK],
     async handle(trx, event) {
       const companyId = event.companyId;
       if (!companyId) return;
-      const { rows } = await sql<ActiveLink>`
-        SELECT l.id, l.invoice_id, l.stripe_id, l.amount_due::text, l.currency,
-               i.status AS invoice_status, i.currency AS invoice_currency, f.payment_link,
-               (SELECT coalesce(sum(s.open_amount), 0)::text FROM app.subledger_entry s
-                 WHERE s.company_id = i.company_id AND s.entry_id = i.entry_id
-                   AND s.control_role = 'AR_CONTROL') AS owed
-          FROM app.stripe_payment_link l
-          JOIN app.sales_invoice i
-            ON i.tenant_id = l.tenant_id AND i.company_id = l.company_id AND i.id = l.invoice_id
-          LEFT JOIN app.billing_format f
-            ON f.tenant_id = i.tenant_id AND f.company_id = i.company_id AND f.id = i.billing_format_id
-         WHERE l.company_id = ${companyId}::uuid AND l.status = 'active'
-         ORDER BY l.invoice_id`.execute(trx);
-      if (rows.length === 0) return;
-      const accepted = await acceptedMethods(trx, companyId);
-      const allowed = accepted === null || accepted.includes('stripe');
-      for (const link of rows) {
-        const owed = link.invoice_status === 'void' ? new Decimal(0) : new Decimal(link.owed);
-        const exact =
-          owed.equals(new Decimal(link.amount_due)) && link.currency === link.invoice_currency;
-        if (allowed && link.payment_link === 'stripe' && exact) continue;
-        await switchOff(trx, deps.client, companyId, link, log);
+      for (const { link, reason } of await storedLinks(trx, companyId, null)) {
+        if (reason === null) continue;
+        const pending = await sql<{ id: string }>`
+          SELECT e.id FROM app.outbox_event e
+           WHERE e.company_id = ${companyId}::uuid AND e.topic = ${PAYMENT_LINK_SWITCH_OFF}
+             AND e.aggregate_type = 'stripe_payment_link' AND e.aggregate_id = ${link.id}::uuid
+             AND NOT EXISTS (SELECT 1 FROM app.outbox_inbox i
+                              WHERE i.event_id = e.id
+                                AND i.handler = ${STRIPE_PAYMENT_LINK_SWITCH_OFF_HANDLER})
+           LIMIT 1`.execute(trx);
+        if (pending.rows.length > 0) continue;
+        await deps.outbox.publish(trx, {
+          companyId,
+          topic: PAYMENT_LINK_SWITCH_OFF,
+          aggregateType: 'stripe_payment_link',
+          aggregateId: link.id,
+          payload: { invoiceId: link.invoice_id },
+        });
+        log({ event: 'stripe.payment_link.stale', invoiceId: link.invoice_id, reason });
       }
     },
   };
 }
 
-async function switchOff(
-  trx: Trx,
-  client: StripeClient,
-  companyId: string,
-  link: ActiveLink,
-  log: PaymentLinkLog,
-): Promise<void> {
-  // The same lock as ensureInvoicePaymentLink: a link being prepared is not switched off midway.
-  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`stripe_payment_link:${link.invoice_id}`}, 0))`.execute(
-    trx,
-  );
-  const still = await trx
-    .selectFrom('app.stripe_payment_link')
-    .select('id')
-    .where('id', '=', link.id)
-    .where('status', '=', 'active')
-    .executeTakeFirst();
-  if (!still) return;
-  await client.deactivatePaymentLink(link.stripe_id);
-  let expired = 0;
-  for (const session of await client.listOpenCheckoutSessions(link.stripe_id)) {
-    if ((await client.expireCheckoutSession(session)) === 'expired') expired++;
-  }
-  await trx
-    .updateTable('app.stripe_payment_link')
-    .set({ status: 'deactivated', deactivated_at: sql<Date>`clock_timestamp()` })
-    .where('id', '=', link.id)
-    .where('company_id', '=', companyId)
-    .execute();
-  log({
-    event: 'stripe.payment_link.switched_off',
-    invoiceId: link.invoice_id,
-    sessionsExpired: expired,
-  });
+/**
+ * On `stripe.payment_link.switch_off`: switches one link off. Under the link lock it reads the row
+ * again; a link no longer active, or no longer stale, is left alone. Then it deactivates the link
+ * in Stripe, expires its open Checkout Sessions and marks the row. A Stripe failure fails this event
+ * only: it is retried, then raised as a Sync issue. Without a Stripe client, or for a link the key
+ * does not know, it fails permanently (Sync issue at once, review M2 and M3).
+ */
+export function stripePaymentLinkSwitchOffHandler(deps: {
+  client: StripeClient | null;
+  log?: PaymentLinkLog;
+}): {
+  readonly name: string;
+  readonly topics: readonly string[];
+  handle(trx: Trx, event: LinkEvent): Promise<void>;
+} {
+  const log = deps.log ?? (() => undefined);
+  return {
+    name: STRIPE_PAYMENT_LINK_SWITCH_OFF_HANDLER,
+    topics: [PAYMENT_LINK_SWITCH_OFF],
+    async handle(trx, event) {
+      const companyId = event.companyId;
+      const invoiceId = event.payload['invoiceId'];
+      if (!companyId || !UUID.test(event.aggregateId) || typeof invoiceId !== 'string') return;
+      // The same lock as ensureInvoicePaymentLink: a link being prepared is not switched off midway.
+      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`stripe_payment_link:${invoiceId}`}, 0))`.execute(
+        trx,
+      );
+      const [found] = await storedLinks(trx, companyId, event.aggregateId);
+      if (!found || found.reason === null) return;
+      if (!deps.client) {
+        throw new PaymentLinkError(
+          'STRIPE_NOT_CONFIGURED',
+          `LF_STRIPE_SECRET_KEY is not set: the Stripe payment link of invoice ${invoiceId} is still payable for an amount no longer owed. Set the key and retry, or switch the link off in Stripe and retry.`,
+        );
+      }
+      const expired = await switchOffStripeLink(deps.client, found.link.stripe_id, invoiceId);
+      await trx
+        .updateTable('app.stripe_payment_link')
+        .set({ status: 'deactivated', deactivated_at: sql<Date>`clock_timestamp()` })
+        .where('id', '=', found.link.id)
+        .where('company_id', '=', companyId)
+        .execute();
+      log({
+        event: 'stripe.payment_link.switched_off',
+        invoiceId,
+        reason: found.reason,
+        sessionsExpired: expired,
+      });
+    },
+  };
 }
 
 /**

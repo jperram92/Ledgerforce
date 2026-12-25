@@ -342,8 +342,10 @@ describe('SS-UC03-01: Invoice carries a Stripe payment link', () => {
       });
     });
     expect(stub.mismatches).toEqual([]);
-    expect(stub.received.slice(-2).map((r) => r.matched)).toEqual([
+    // The replaced link's open sessions are listed (and expired) too: T-0501 review I2, DL-1796.
+    expect(stub.received.slice(-3).map((r) => r.matched)).toEqual([
       'deactivate-link-after-amount-due-changed',
+      'list-open-sessions-of-replaced-link',
       'create-link-amount-due-375.00-after-part-payment',
     ]);
     expect(

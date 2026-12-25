@@ -23,7 +23,9 @@ import { INVOICE_POSTED } from '@ledgerforce/ar';
 import {
   storedInvoicePaymentLinks,
   stripePaymentLinkCheckHandler,
+  stripePaymentLinkPostedHandler,
   stripePaymentLinkPrepareHandler,
+  stripePaymentLinkSwitchOffHandler,
   type PaymentLinkLog,
   type StripeClient,
 } from '@ledgerforce/connector-stripe';
@@ -206,9 +208,11 @@ export function invoiceHandlersFromEnv(
     kms?: InvoiceDocumentOptions['kms'];
     /**
      * T-0501 (ADR-0147): the Stripe client for payment links, with the short link deadline
-     * (PAYMENT_LINK_TIMEOUT_MS). With it the email reads stored links only and asks the prepare
-     * handler for a missing one, and the check handler switches off stale links. Without it no
-     * link is offered (the email shows the other ways to pay or the contact line).
+     * (PAYMENT_LINK_TIMEOUT_MS). The email reads stored links only and asks the prepare handler for
+     * a missing one; stale links are switched off one by one. The link handlers are registered
+     * with or without it (security review M3): without it the prepare handler answers
+     * `unavailable` (the email shows the other ways to pay or the contact line) and a switch-off
+     * fails permanently into a Sync issue.
      */
     stripe?: StripeClient | null;
     /** Log lines of the link handlers (ids, outcomes and codes only). */
@@ -232,15 +236,15 @@ export function invoiceHandlersFromEnv(
         sender: deps.sender,
         outbox: deps.outbox,
         ...kms,
-        ...(stripe ? { paymentLinkStore: storedInvoicePaymentLinks() } : {}),
+        paymentLinkStore: storedInvoicePaymentLinks(),
       }),
     );
   }
-  if (stripe) {
-    handlers.push(
-      stripePaymentLinkPrepareHandler({ client: stripe, outbox: deps.outbox, ...log }),
-      stripePaymentLinkCheckHandler({ client: stripe, ...log }),
-    );
-  }
+  handlers.push(
+    stripePaymentLinkPrepareHandler({ client: stripe, outbox: deps.outbox, ...log }),
+    stripePaymentLinkCheckHandler({ outbox: deps.outbox, ...log }),
+    stripePaymentLinkSwitchOffHandler({ client: stripe, ...log }),
+    stripePaymentLinkPostedHandler({ outbox: deps.outbox }),
+  );
   return { renderer, handlers };
 }

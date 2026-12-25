@@ -101,9 +101,11 @@ if (!kms) console.warn('LF_KMS_PROVIDER not set: invoices print no remittance ba
 // requested or rendered, so no PDF is stored and no invoice email is sent (DL-1575).
 // Payment links in the invoice email (T-0501, ADR-0147): a client of its own with the short link
 // deadline (PAYMENT_LINK_TIMEOUT_MS), so a slow Stripe delays an email by at most that. The email
-// reads stored links only; the link handlers call Stripe outside the invoice locks. Without
-// LF_STRIPE_SECRET_KEY no link is offered. Remove Stripe from the accepted methods before removing
-// the key, so the links already emailed are switched off first.
+// reads stored links only; the link handlers call Stripe outside the invoice locks. The link
+// handlers are registered with or without LF_STRIPE_SECRET_KEY (security review M3): without it the
+// email goes out without a link, and a link that must be switched off becomes a Sync issue. Remove
+// Stripe from the accepted methods before removing the key, so the links already emailed are
+// switched off first.
 const linkClient = process.env['LF_STRIPE_SECRET_KEY']
   ? StripeClient.fromEnv(process.env, { timeoutMs: PAYMENT_LINK_TIMEOUT_MS })
   : null;

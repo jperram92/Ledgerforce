@@ -495,3 +495,4 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0501](T-0501.md) | Wire the Stripe payment-link provider into the worker's invoice email (T-0489 security review I6) | MVP | verifying | T-0489 | UC-01, UC-04 | 0 |
 | [T-0496](T-0496.md) | Stripe payout failure date in the bank's time zone for the late-match check and the 0112 guard | MVP | in_progress | T-0466 | UC-03, UC-08 | 0 |
 | [T-0500](T-0500.md) | Bank account statement time zone: a setting on the bank account screen once a bank outside Sydney time can be added (T-0496 follow-up) | MVP | todo | T-0496 | UC-03, UC-08 | 0 |
+| [T-0512](T-0512.md) | Postings that raise no ledger.entry.posted: bill approval, opening balances, the batch run; future write-off, prepayment and single-supply callers (T-0501 review M1 audit) | MVP | todo | T-0501 | UC-01, UC-05 | 0 |

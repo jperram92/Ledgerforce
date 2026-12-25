@@ -7,6 +7,7 @@
  * and the date its GST was attributed when the credited invoice finalises an attributed contract.
  */
 import {
+  Inject,
   BadRequestException,
   Body,
   Controller,
@@ -29,7 +30,8 @@ import {
   previewCreditNoteJournal,
   type CreditNoteView,
 } from '@ledgerforce/ar';
-import { PostingError } from '@ledgerforce/ledger';
+import { PostingError, type PostingOutbox } from '@ledgerforce/ledger';
+import { POSTING_OUTBOX } from '../tokens.ts';
 import type { Request, Response } from 'express';
 import { principalOf, tokenPrincipalOf } from '../auth/session-tenant-resolver.ts';
 import { RequirePermission } from '../authz/permission.decorator.ts';
@@ -92,6 +94,8 @@ export class ArCreditNotesController {
   constructor(
     private readonly tx: TenantTx,
     private readonly audit: AuditTrail,
+    // T-0501 security review M1 (DL-1794): the credit note's entry raises ledger.entry.posted.
+    @Inject(POSTING_OUTBOX) private readonly posting: PostingOutbox | null,
   ) {}
 
   @Put(':id')
@@ -160,11 +164,11 @@ export class ArCreditNotesController {
     @Query('company_id') companyId: string,
   ) {
     const approvedBy = actorOf(req);
-    const cn = await approveCreditNote(this.tx.get(), {
-      companyId,
-      creditNoteId: id,
-      ...(approvedBy ? { approvedBy } : {}),
-    }).catch(refusal);
+    const cn = await approveCreditNote(
+      this.tx.get(),
+      { companyId, creditNoteId: id, ...(approvedBy ? { approvedBy } : {}) },
+      this.posting ? { posting: { outbox: this.posting } } : {},
+    ).catch(refusal);
     this.audit.describe({
       entityType: 'credit_note',
       entityId: cn.creditNoteId,

@@ -1,0 +1,42 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44429
+(node:6272) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-email-payment-link.db.test.ts (27 tests | 1 failed) 7943ms
+     × L4 the email never shows a stored link in another currency, even for the exact amount 209ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] > L4 the email never shows a stored link in another currency, even for the exact amount
+AssertionError: expected { kind: 'link', link: { …(2) } } to deeply equal { kind: 'missing' }
+
+- Expected
++ Received
+
+  {
+-   "kind": "missing",
++   "kind": "link",
++   "link": {
++     "amountDue": "1375.0000",
++     "url": "https://buy.stripe.com/test_otherccy1",
++   },
+  }
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:846:17
+    844|       storedInvoicePaymentLinks().lookup(trx, x.f.companyId, x.invoice…
+    845|     );
+    846|     expect(got).toEqual({ kind: 'missing' });
+       |                 ^
+    847|   }, 60_000);
+    848|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 34 passed (35)
+   Start at  06:32:56
+   Duration  12.79s (transform 4.07s, setup 0ms, import 6.94s, tests 7.95s, environment 0ms)
+

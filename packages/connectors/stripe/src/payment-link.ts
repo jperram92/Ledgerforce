@@ -15,20 +15,69 @@ import type { Database } from '@ledgerforce/db';
 import type { InvoicePaymentLinkProvider } from '@ledgerforce/documents';
 import { Decimal } from 'decimal.js';
 import { sql, type Transaction } from 'kysely';
-import type { StripeClient } from './client.ts';
+import { StripeApiError, type StripeClient } from './client.ts';
 
 type Trx = Transaction<Database>;
 
+/**
+ * Shown by Stripe on a link that was switched off. T-0501 review I4: a part-paid invoice gets no
+ * new invoice, so the message does not send the customer to "the latest invoice".
+ */
 export const PAYMENT_LINK_INACTIVE_MESSAGE =
-  'This payment link is no longer valid. Please use the link on the latest invoice or contact the sender.';
+  'This payment link is no longer valid: the amount owed has changed or the invoice is settled. Please contact the sender for the amount still owed.';
 
+/**
+ * `LINK_NOT_FOUND_FOR_KEY` (the configured key does not know the link: another Stripe account, or a
+ * test link after a move to live mode) and `STRIPE_NOT_CONFIGURED` (no key) are permanent
+ * (`retryable: false`): the outbox raises a Sync issue at once, which a person resolves and retries
+ * (T-0501 security review M2, M3).
+ */
 export class PaymentLinkError extends Error {
-  readonly code: 'NOT_FOUND' | 'NOT_POSTED' | 'AMOUNT_NOT_CENTS';
+  readonly code:
+    | 'NOT_FOUND'
+    | 'NOT_POSTED'
+    | 'AMOUNT_NOT_CENTS'
+    | 'LINK_NOT_FOUND_FOR_KEY'
+    | 'STRIPE_NOT_CONFIGURED';
+  readonly retryable: boolean;
+  /** The code as the Sync issue shows it (`describeFailure` reads `errorCode`). */
+  readonly errorCode: string;
   constructor(code: PaymentLinkError['code'], message: string) {
     super(message);
     this.name = 'PaymentLinkError';
     this.code = code;
+    this.errorCode = code;
+    this.retryable = code !== 'LINK_NOT_FOUND_FOR_KEY' && code !== 'STRIPE_NOT_CONFIGURED';
   }
+}
+
+/**
+ * Switch a link off in Stripe: deactivate it, then expire each of its open Checkout Sessions (a
+ * session opened before cannot be paid once expired, RQ-0265 S2). Used by the check's switch-off
+ * and by `ensureInvoicePaymentLink` when it replaces a link (review I2). A 404 on the link is
+ * LINK_NOT_FOUND_FOR_KEY. Returns the number of sessions expired. Safe to repeat.
+ */
+export async function switchOffStripeLink(
+  client: StripeClient,
+  stripeId: string,
+  invoiceId: string,
+): Promise<number> {
+  try {
+    await client.deactivatePaymentLink(stripeId);
+  } catch (error) {
+    if (error instanceof StripeApiError && error.status === 404) {
+      throw new PaymentLinkError(
+        'LINK_NOT_FOUND_FOR_KEY',
+        `the Stripe payment link of invoice ${invoiceId} is not found with the configured key; it may belong to another Stripe account or mode. Switch it off there, then retry.`,
+      );
+    }
+    throw error;
+  }
+  let expired = 0;
+  for (const session of await client.listOpenCheckoutSessions(stripeId)) {
+    if ((await client.expireCheckoutSession(session)) === 'expired') expired++;
+  }
+  return expired;
 }
 
 export interface StoredPaymentLink {
@@ -97,7 +146,8 @@ export async function ensureInvoicePaymentLink(
     .where('invoice_id', '=', invoiceId)
     .where('status', '=', 'active')
     .executeTakeFirst();
-  if (current && due.equals(current.amount_due)) {
+  // Reused only for the same amount in the invoice's currency (review I2).
+  if (current && due.equals(current.amount_due) && current.currency === inv.currency) {
     return {
       stripeId: current.stripe_id,
       url: current.url,
@@ -107,7 +157,7 @@ export async function ensureInvoicePaymentLink(
     };
   }
   if (current) {
-    await client.deactivatePaymentLink(current.stripe_id);
+    await switchOffStripeLink(client, current.stripe_id, invoiceId);
     await trx
       .updateTable('app.stripe_payment_link')
       .set({ status: 'deactivated', deactivated_at: sql<Date>`clock_timestamp()` })

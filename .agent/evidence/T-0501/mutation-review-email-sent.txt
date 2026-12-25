@@ -1,0 +1,36 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:45443
+(node:5690) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-email-payment-link.db.test.ts (27 tests | 1 failed) 8762ms
+     × L4 once the invoice email is sent, a late request calls no Stripe API and publishes nothing 150ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] > L4 once the invoice email is sent, a late request calls no Stripe API and publishes nothing
+AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(2) ] to have a length of 3 but got 5
+
+- Expected
++ Received
+
+- 3
++ 5
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:822:29
+    820|     await prepareOnly(x, w);
+    821|     expect(w.stripe.requests).toHaveLength(calls);
+    822|     expect(w.outbox.events).toHaveLength(events);
+       |                             ^
+    823|   }, 60_000);
+    824|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 34 passed (35)
+   Start at  06:32:40
+   Duration  15.08s (transform 4.80s, setup 0ms, import 8.28s, tests 8.79s, environment 0ms)
+

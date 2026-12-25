@@ -340,9 +340,11 @@ describe('SS-PLAT-552 the worker’s email offers a link for exactly what is owe
     const x = await storedInvoice(['bank_transfer', 'stripe']);
     const w = worker();
     const m = await emailed(x, w);
+    // The ready link also asks for a check (review I3, DL-1796).
     expect(w.outbox.events.map((e) => e.topic)).toEqual([
       PAYMENT_LINK_REQUESTED,
       INVOICE_PDF_STORED,
+      PAYMENT_LINK_CHECK,
     ]);
     expect(w.outbox.events[1]?.payload['paymentLink']).toBe('ready');
     const [link] = await rows(x);
@@ -693,11 +695,12 @@ describe('SS-PLAT-567 T-0501 security review: one link never blocks another, no 
       { sourceType: 'ar_receipt' },
       { type: 'journal_entry', id: randomUUID() },
     );
+    const seen = w.outbox.events.length;
     const r = await deliver(h.app, w.registry, { tenantId: x.f.tenantId, eventId: posted });
     expect(r.handled).toEqual(
       expect.arrayContaining(['stripe.payment_link_posted', 'stripe.payout.late_match']),
     );
-    const check = w.outbox.events.filter((e) => e.topic === PAYMENT_LINK_CHECK);
+    const check = w.outbox.events.slice(seen).filter((e) => e.topic === PAYMENT_LINK_CHECK);
     expect(check).toHaveLength(1);
     const failed = await drainAll(x, w, check[0]?.id ?? '');
     expect(failed).toHaveLength(1);

@@ -57,6 +57,19 @@ describe('SS-PLAT-377 documents.invoice_pdf only with a configured renderer [T-0
  * renderer is created; posted invoices are then delivered to no PDF or invoice-email handler instead
  * of failing at browser launch, retrying for 6 h and dead-lettering into Sync issues.
  */
+/**
+ * T-0501 security review M3 (DL-1795): the payment-link handlers are registered by every worker,
+ * with or without SMTP or a Stripe key, after the render chain. Without a key no Stripe call is
+ * made (prepare answers `unavailable`; a switch-off becomes a Sync issue).
+ */
+const LINK_HANDLERS: [string, string[]][] = [
+  ['stripe.payment_link_prepare', ['stripe.payment_link.requested']],
+  ['stripe.payment_link_check', ['stripe.payment_link.check']],
+  ['stripe.payment_link_switch_off', ['stripe.payment_link.switch_off']],
+  ['stripe.payment_link_posted', ['ledger.entry.posted']],
+];
+const LINK_HANDLER_NAMES = LINK_HANDLERS.map(([name]) => name);
+
 describe('SS-PLAT-379 the invoice email is gated like the PDF job [T-0408]', () => {
   const sender: EmailSender = { send: () => Promise.reject(new Error('not sent in this test')) };
 
@@ -70,10 +83,11 @@ describe('SS-PLAT-379 the invoice email is gated like the PDF job [T-0408]', () 
       expect(withSmtp.renderer).toBeNull();
       expect(withSmtp.handlers.map((h) => [h.name, h.topics])).toEqual([
         ['email.invoice_posted', [INVOICE_PDF_STORED]],
+        ...LINK_HANDLERS,
       ]);
       const noSmtp = invoiceHandlersFromEnv(env, { sender: null, outbox });
       expect(noSmtp.renderer).toBeNull();
-      expect(noSmtp.handlers).toEqual([]);
+      expect(noSmtp.handlers.map((h) => [h.name, h.topics])).toEqual(LINK_HANDLERS);
     }
   });
 
@@ -85,11 +99,13 @@ describe('SS-PLAT-379 the invoice email is gated like the PDF job [T-0408]', () 
       INVOICE_PDF_REQUEST_HANDLER,
       INVOICE_PDF_HANDLER,
       'email.invoice_posted',
+      ...LINK_HANDLER_NAMES,
     ]);
     const noSmtp = invoiceHandlersFromEnv(env, { sender: null, outbox });
     expect(noSmtp.handlers.map((h) => h.name)).toEqual([
       INVOICE_PDF_REQUEST_HANDLER,
       INVOICE_PDF_HANDLER,
+      ...LINK_HANDLER_NAMES,
     ]);
     await withSmtp.renderer?.close();
     await noSmtp.renderer?.close();
@@ -119,6 +135,7 @@ describe('SS-PLAT-411 handler topics of the render chain [T-0390]', () => {
       [INVOICE_PDF_REQUEST_HANDLER, [INVOICE_POSTED]],
       [INVOICE_PDF_HANDLER, [INVOICE_PDF_REQUESTED]],
       ['email.invoice_posted', [INVOICE_PDF_STORED]],
+      ...LINK_HANDLERS,
     ]);
     return r.renderer?.close();
   });

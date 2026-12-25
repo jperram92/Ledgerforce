@@ -14,7 +14,8 @@ superseded_by: none
 
 ## Status
 
-Proposed, 2026-12-25 (T-0501). Research RQ-0265. Decisions DL-1772 to DL-1775. Extends ADR-0048
+Proposed, 2026-12-25 (T-0501). Research RQ-0265. Decisions DL-1772 to DL-1775; amendment 1
+(security review 1) DL-1794 to DL-1796. Extends ADR-0048
 (Payment Links) and ADR-0049 (webhook). No new runtime dependency and no schema change.
 
 ## Context and problem statement
@@ -75,6 +76,54 @@ was never wired in (T-0489 review I6). There are four problems with wiring it in
 - Whether a session already open can still be paid after its link is deactivated is unverified
   (RQ-0265 F4). Expiring the open sessions covers that case either way.
 
+## Amendment 1 (2026-12-25): after security review 1 (DL-1794 to DL-1796)
+
+Security review 1 failed the first version: 3 Medium, 5 Low and 4 Info findings
+(`.agent/evidence/T-0501/security-review-1.md`). Decision items 2 and 3 are amended as follows;
+items 1, 4, 5 and 6 stand.
+
+- **A1 (M1): who raises the check.**
+  - `POST /ar/receipts` and credit-note approval now pass the posting outbox, so their entries raise
+    `ledger.entry.posted`.
+  - Every route and job that posts was audited (DL-1794). Those that do not publish are listed in
+    card T-0512.
+- **A2 (M2): one link at a time.**
+  - `stripe.payment_link_posted` (on `ledger.entry.posted`) only publishes `stripe.payment_link.check`,
+    and only for a company with an active link.
+  - `stripe.payment_link_check` only publishes one `stripe.payment_link.switch_off` per stale link.
+    It skips a link that already has an undelivered one.
+  - `stripe.payment_link_switch_off` switches one link off under the link lock. It first reads the
+    link again and leaves it alone if it is no longer active or no longer stale.
+  - A failure fails that event only. It is retried, then becomes a Sync issue. A link that the key
+    does not know (HTTP 404) fails at once with `LINK_NOT_FOUND_FOR_KEY`, a permanent error.
+  - No Stripe call happens on the posting event, so the other handlers of a posting always run.
+- **A3 (M3): nothing is lost to a worker without the handlers.**
+  - The four link handlers are registered with or without the Stripe key. Without it, prepare
+    answers `unavailable` and the email goes out with the other ways to pay. A needed switch-off
+    fails permanently with `STRIPE_NOT_CONFIGURED`.
+  - The topics requested, check and switch_off go to their own pg-boss queue,
+    `outbox.payment_link`, which every worker of this release consumes. A worker of an earlier
+    release does not consume that queue, so during a rolling upgrade the jobs wait instead of being
+    delivered to nobody.
+  - `deliver()` is unchanged.
+  - Limitation: a `ledger.entry.posted` event delivered by a worker of an earlier release does not
+    reach the posted handler. Such a check is missed until the next posting, a later allocation or
+    a methods change. During an upgrade, stop the old workers before starting the new ones
+    (install.md).
+- **A4 (L1): finished sessions.** After a 400 from the expire endpoint, the session is read again.
+  Only `expired`, or `complete` (paid; the webhook records it), counts as not open. Otherwise the
+  400 is an error.
+- **A5 (L2): keys.** Switch-off and expire carry a new key on every attempt
+  (`lf-plink-off-v2-<id>-<uuid>`, `lf-cs-expire-v2-<id>-<uuid>`). Both calls are safe to repeat. This
+  replaces the fixed `lf-cs-expire-v1-<id>` of item 3.
+- **A6 (L3, I2, I3, I4).**
+  - A connection lost while the answer is read is `unreachable`.
+  - `ensureInvoicePaymentLink` reuses a link only in the invoice's currency. When it replaces a
+    link, it expires that link's sessions too.
+  - A ready link asks for a check.
+  - The inactive message no longer points to "the latest invoice".
+
 ## Links
 
-RQ-0265, RQ-0115, ADR-0048, ADR-0049, DL-1734, DL-1770, DL-1772..DL-1775, T-0501, T-0489.
+RQ-0265, RQ-0115, ADR-0048, ADR-0049, DL-1734, DL-1770, DL-1772..DL-1775, DL-1794..DL-1796,
+T-0501, T-0489, T-0512.

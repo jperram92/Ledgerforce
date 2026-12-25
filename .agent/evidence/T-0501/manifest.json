@@ -46,6 +46,141 @@
       "provider": "claude",
       "timestamp": "2026-12-25T01:47:27.448Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-377",
+      "file": ".agent/evidence/T-0501/20261225-064251-tests-unit.json",
+      "test": "3 test(s): apps/worker/src/invoice-pdf-job.test.ts › SS-PLAT-377 documents.invoice_pdf only with a configured renderer [T-0392] › SS-PLAT-377 no LF_CHROMIUM_EXECUTABLE_PATH (unset or empty): no handler | apps/worker/src/invoice-pdf-job.test.ts › SS-PLAT-377 documents.invoice_pdf only with a configured renderer [T-0392] › SS-PLAT-377 a configured renderer: the handler on the render request (T-0390: was ar.invoice.posted) | apps/worker/src/invoice-pdf-job.test.ts › SS-PLAT-377 documents.invoice_pdf only with a configured renderer [T-0392] › SS-PLAT-377 a malformed path is refused at start, as the renderer does",
+      "commit": "8946a8e8ea3a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:42:51.842Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-379",
+      "file": ".agent/evidence/T-0501/20261225-064251-tests-unit.json",
+      "test": "3 test(s): apps/worker/src/invoice-pdf-job.test.ts › SS-PLAT-379 the invoice email is gated like the PDF job [T-0408] › SS-PLAT-379 no renderer configured: no renderer, no PDF request or PDF handler; the stored-PDF email only with SMTP | apps/worker/src/invoice-pdf-job.test.ts › SS-PLAT-379 the invoice email is gated like the PDF job [T-0408] › SS-PLAT-379 a configured renderer: the PDF request, the PDF job, then the invoice email when SMTP is set | apps/worker/src/invoice-pdf-job.test.ts › SS-PLAT-379 the invoice email is gated like the PDF job [T-0408] › SS-PLAT-379 a malformed or writable renderer path is refused at start",
+      "commit": "8946a8e8ea3a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:42:51.842Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-411",
+      "file": ".agent/evidence/T-0501/20261225-064251-tests-unit.json",
+      "test": "1 test(s): apps/worker/src/invoice-pdf-job.test.ts › SS-PLAT-411 handler topics of the render chain [T-0390] › SS-PLAT-411 each handler listens to the previous step of the chain",
+      "commit": "8946a8e8ea3a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:42:51.842Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-11",
+      "file": ".agent/evidence/T-0501/20261225-064251-tests-unit.json",
+      "test": "2 test(s): packages/connectors/stripe/src/client.contract.test.ts › Security review r10 M1(a): every Stripe request has a deadline shorter than the database idle timeout › SS-UC11-11 a request that never answers fails after the timeout as a retryable \"timeout\", and the transport is told to abort | packages/connectors/stripe/src/client.contract.test.ts › Security review r10 M1(a): every Stripe request has a deadline shorter than the database idle timeout › SS-UC11-11 the default deadline is 30 s, below the send transaction idle timeout (STRIPE_SEND_IDLE_TIMEOUT_MS), and out-of-range values are refused",
+      "commit": "8946a8e8ea3a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:42:51.842Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC11-29",
+      "file": ".agent/evidence/T-0501/20261225-064251-tests-unit.json",
+      "test": "2 test(s): packages/connectors/stripe/src/client.contract.test.ts › SS-UC11-29 security review r14 L4: List Events paging is bounded › SS-UC11-29 L4 an account with more refund events than 20 pages is too_many_events (retryable: the outbox retries, then a Sync issue); every page is a GET | packages/connectors/stripe/src/client.contract.test.ts › SS-UC11-29 security review r14 L4: List Events paging is bounded › SS-UC11-29 L4 a page item that is not an Event is a malformed response (never trusted)",
+      "commit": "8946a8e8ea3a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:42:51.842Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-567",
+      "file": ".agent/evidence/T-0501/20261225-064251-tests-unit.json",
+      "test": "8 test(s): packages/connectors/stripe/src/payment-link-review.test.ts › SS-PLAT-567 Stripe client: expire, idempotency keys and lost answers [T-0501 review] › L1 a 400 on a session that is still open is an error, not \"not open\" | packages/connectors/stripe/src/payment-link-review.test.ts › SS-PLAT-567 Stripe client: expire, idempotency keys and lost answers [T-0501 review] › L1 a 400 on a session already expired or complete is \"not open\"; the session is read again | packages/connectors/stripe/src/payment-link-review.test.ts › SS-PLAT-567 Stripe client: expire, idempotency keys and lost answers [T-0501 review] › L2 each switch-off and expire attempt has its own key, so a stored 500 is not replayed to the retry | packages/connectors/stripe/src/payment-link-review.test.ts › SS-PLAT-567 Stripe client: expire, idempotency keys and lost answers [T-0501 review] › L3 a connection lost while the answer is read is unreachable | packages/connectors/stripe/src/payment-link-review.test.ts › SS-PLAT-567 which stored links the check switches off [T-0501 review L4] › L4 an exact, allowed link is kept | packages/connectors/stripe/src/payment-link-review.test.ts › SS-PLAT-567 which stored links the check switches off [T-0501 review L4] › L4 a void invoice: the link goes, even with the amount still open in the subledger | packages/connectors/stripe/src/payment-link-review.test.ts › SS-PLAT-567 which stored links the check switches off [T-0501 review L4] › L4 a billing format that no longer offers Stripe links: the link goes | packages/connectors/stripe/src/payment-link-review.test.ts › SS-PLAT-567 which stored links the check switches off [T-0501 review L4] › L4 amount, currency and accepted methods",
+      "commit": "8946a8e8ea3a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:42:51.842Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-519",
+      "file": ".agent/evidence/T-0501/20261225-064254-tests-db.json",
+      "test": "3 test(s): apps/worker/src/consumers.db.test.ts › SS-PLAT-519 the worker starts the consumers its configuration can serve [T-0486] › SS-PLAT-519 a bare worker: core consumers only, warnings for the rest, Stripe sweep jobs left waiting | apps/worker/src/consumers.db.test.ts › SS-PLAT-519 the worker starts the consumers its configuration can serve [T-0486] › SS-PLAT-519 a fully configured worker also consumes renders, the bills inbox and both Stripe sweeps | apps/worker/src/consumers.db.test.ts › SS-PLAT-519 the worker starts the consumers its configuration can serve [T-0486] › SS-PLAT-519 the Stripe key without the payout owner consumes the refund sweep only",
+      "commit": "8946a8e8ea3a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:42:54.740Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-518",
+      "file": ".agent/evidence/T-0501/20261225-064254-tests-db.json",
+      "test": "1 test(s): apps/worker/src/consumers.db.test.ts › SS-PLAT-518 every consumer completes with no stored output (pg-boss's completion statement carries none) [T-0486 review I2] › SS-PLAT-518 one job on each of the ten queues of a fully configured worker (the payment-link queue since T-0501 review M3): all completed, output null",
+      "commit": "8946a8e8ea3a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:42:54.740Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-552",
+      "file": ".agent/evidence/T-0501/20261225-064254-tests-db.json",
+      "test": "7 test(s): apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] › SS-PLAT-552 the worker wires the link handlers with or without a Stripe client | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] › SS-PLAT-552 unpaid: the email waits for the link, then goes out once with it for $1,375.00 | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] › SS-PLAT-552 a link stored for the full amount is never shown after a part payment; a new one for $1,000.00 is | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] › SS-PLAT-552 an email whose link no longer matches after it was prepared goes out without a link, never for more | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] › SS-PLAT-552 a second request, and a retry after a rollback, create no second live link | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] › SS-PLAT-552 a link deactivated earlier for the same amount is not reused: a new live link with a new key | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] › SS-PLAT-552 nothing owed: no link is requested or created",
+      "commit": "8946a8e8ea3a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:42:54.740Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-553",
+      "file": ".agent/evidence/T-0501/20261225-064254-tests-db.json",
+      "test": "4 test(s): apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-553 a failure or slow answer at Stripe neither stops the email nor holds an invoice lock [T-0501] › SS-PLAT-553 Stripe fails: the email goes out without a link, with the bank details | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-553 a failure or slow answer at Stripe neither stops the email nor holds an invoice lock [T-0501] › SS-PLAT-553 Stripe is the only way to pay and does not answer: after the deadline the email goes out with the contact line | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-553 a failure or slow answer at Stripe neither stops the email nor holds an invoice lock [T-0501] › SS-PLAT-553 while Stripe is being called, the invoice-email lock is free and a receipt can be allocated | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-553 a failure or slow answer at Stripe neither stops the email nor holds an invoice lock [T-0501] › SS-PLAT-553 logs name the invoice and Stripe’s code, never the key or a link URL",
+      "commit": "8946a8e8ea3a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:42:54.740Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-554",
+      "file": ".agent/evidence/T-0501/20261225-064254-tests-db.json",
+      "test": "6 test(s): apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] › SS-PLAT-554 part paid: the $1,375.00 link is deactivated and its open session expired | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] › SS-PLAT-554 settled in full: the link is switched off | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] › SS-PLAT-554 credited in full: the link is switched off | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] › SS-PLAT-554 Stripe removed from the accepted methods: the link is switched off on the check topic | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] › SS-PLAT-554 an exact, allowed link stays active and Stripe is not called | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] › SS-PLAT-554 Stripe fails during the switch-off: that event fails (and is retried), the row stays active, no email is touched",
+      "commit": "8946a8e8ea3a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:42:54.740Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-567",
+      "file": ".agent/evidence/T-0501/20261225-064254-tests-db.json",
+      "test": "10 test(s): apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] › M2 a link Stripe does not know for this key fails on its own, permanently; the other stale link is still switched off and the posting event reaches every handler | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] › M2 a posting of a company with no active link publishes nothing | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] › M3 link requests, checks and switch-offs go to their own queue, which a worker of the previous release never takes | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] › M3 without a Stripe key: the email still goes out, with the other ways to pay; a stale link fails visibly and permanently | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] › L2 a retry of the switch-off after Stripe stored a 500 succeeds (a new key per attempt) | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] › L3 a connection lost while Stripe answers: the email goes out in the same chain, without a link | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] › L4 once the invoice email is sent, a late request calls no Stripe API and publishes nothing | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] › L4 the email never shows a stored link in another currency, even for the exact amount | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] › I2 a link replaced after a part payment has its open sessions expired too | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] › I3 preparing a link asks for a check, so a payment committed meanwhile switches it off",
+      "commit": "8946a8e8ea3a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:42:54.740Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-69",
+      "file": ".agent/evidence/T-0501/20261225-064254-tests-db.json",
+      "test": "2 test(s): apps/worker/src/queue-admin.db.test.ts › SS-PLAT-69 queue install › SS-PLAT-69 refuses to install as lf_app | apps/worker/src/queue-admin.db.test.ts › SS-PLAT-69 queue install › SS-PLAT-69 installs pg-boss, the outbox queues and the job queues (T-0120, T-0197) as lf_migrator, idempotently",
+      "commit": "8946a8e8ea3a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:42:54.740Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC03-01",
+      "file": ".agent/evidence/T-0501/20261225-064254-tests-db.json",
+      "test": "5 test(s): packages/connectors/stripe/src/stripe-link.contract.db.test.ts › SS-UC03-01: Invoice carries a Stripe payment link › SS-UC03-01 a create rolled back after the Stripe call is retried with the same idempotency key and stores one link | packages/connectors/stripe/src/stripe-link.contract.db.test.ts › SS-UC03-01: Invoice carries a Stripe payment link › SS-UC03-01 the emailed posted invoice (payment method Stripe) has a test-mode Payment Link for the amount due in its PDF and email | packages/connectors/stripe/src/stripe-link.contract.db.test.ts › SS-UC03-01: Invoice carries a Stripe payment link › SS-UC03-01 rendering again reuses the stored link without calling Stripe | packages/connectors/stripe/src/stripe-link.contract.db.test.ts › SS-UC03-01: Invoice carries a Stripe payment link › SS-UC03-01 an invoice whose billing format has no Stripe payment method gets no link and no Stripe call | packages/connectors/stripe/src/stripe-link.contract.db.test.ts › SS-UC03-01: Invoice carries a Stripe payment link › SS-UC03-01 after a part payment the old link is deactivated and a new one is created for the new amount due",
+      "commit": "8946a8e8ea3a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:42:54.740Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-567",
+      "file": ".agent/evidence/T-0501/20261225-064308-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ar/payment-link-posting.db.test.ts › SS-PLAT-567 a receipt or credit note recorded over HTTP switches off the stale payment link [T-0501 review M1] › M1 POST /ar/receipts (part payment, allocated): the $1,375.00 link and its session are switched off | apps/api/src/ar/payment-link-posting.db.test.ts › SS-PLAT-567 a receipt or credit note recorded over HTTP switches off the stale payment link [T-0501 review M1] › M1 POST /ar/credit-notes/:id/approve: the link is switched off",
+      "commit": "8946a8e8ea3a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:43:08.334Z",
+      "result": "passed"
     }
   ]
 }

@@ -2548,6 +2548,27 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 - Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0501 (DL-1775)
 - **Given** a USD link (no saved methods), or an NZD Stripe block · **Then** "Amount due 375.00 USD" or "375.00 NZD", with no "$". `formatMoneyIn` is shared with the email's `amountText`.
 
+| SS-PLAT-567 | T-0501 security review 1 fixes:<br>- a receipt or credit note recorded over HTTP switches off the stale link;<br>- one link that cannot be switched off never blocks another or other handlers (permanent Sync issue for a 404 or no key);<br>- link work has its own queue and handlers registered with or without a key, so no email is lost;<br>- session read again after a 400; a new key per attempt; a cut answer is unreachable;<br>- each stale-link rule is tested. (T-0501) | UC-01, UC-04 | MVP | db-integration, api-db, unit | no | apps/api/src/ar/payment-link-posting.db.test.ts, apps/worker/src/invoice-email-payment-link.db.test.ts, apps/worker/src/consumers.db.test.ts, packages/connectors/stripe/src/payment-link-review.test.ts | T-0501 | green (local; verify.sh, cross-review and security re-review pending) | [.agent/evidence/T-0501/manifest.json](../../.agent/evidence/T-0501/manifest.json) |
+
+### SS-PLAT-567 — Stale links are switched off one by one, and no request is lost
+- Phase: MVP · Layer: **db-integration, api-db, unit** · Screenshot evidence: no · Task(s): T-0501 (DL-1794 to DL-1796)
+- **Given** a $1,375.00 link with an open session · **When** `POST /ar/receipts` records $375.00 allocated to the invoice, or a credit note is approved, over HTTP with the real outboxes · **Then**:
+  - the link is inactive, the session expired and the row deactivated;
+  - the remittance advice and payout late-match handlers do nothing;
+  - there is no Sync issue;
+  - delivering everything again skips with no Stripe call.
+- **Given** two stale links, one unknown to the key · **Then**:
+  - the unknown link fails once, permanently (`LINK_NOT_FOUND_FOR_KEY`);
+  - the other link is switched off;
+  - the posting reaches every handler;
+  - a second check queues no duplicate.
+- **Given** the link topics · **Then** they route to `outbox.payment_link`, which every worker consumes. **Given** no key · **Then** the email goes out with 062-000, and a switch-off fails with `STRIPE_NOT_CONFIGURED`.
+- **Given** a 400 on expire · **Then** only an expired or complete session is finished. **Given** a stored 500 · **Then** the retry succeeds. **Given** a cut answer · **Then** it is unreachable and the email goes out without a link.
+- **Rules:**
+  - void, format, methods, currency and amount, each tested;
+  - an email already sent is never prepared again;
+  - a link in another currency is never offered.
+
 ### SS-PLAT-520 — Test databases are dropped, and only this run's
 - Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0495
 - **When** a test closes its database · **Then** the database is gone.

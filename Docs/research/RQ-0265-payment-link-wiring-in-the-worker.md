@@ -143,3 +143,41 @@ again. Stripe's behaviour is read from the official SDK's type definitions (`npm
 7. **Integration contract:** two new outbox topics, the `paymentLink` marker, the v2 key and
    session expiry, recorded in ADR-0147 (Proposed). No schema change is needed, so there is no
    migration.
+
+## Addendum 1 (2026-12-25, T-0501 security review 1; DL-1794 to DL-1796)
+
+The independent security review (`.agent/evidence/T-0501/security-review-1.md`) found F9 wrong,
+and found three more points about how the check and the request are delivered. The record is
+corrected here. The text above is kept as it was written.
+
+- **F9 corrected.** "Every change to what is owed that posts an entry raises `ledger.entry.posted`"
+  is false. The engine writes the event only when its caller passes `posting: { outbox }`.
+  - `POST /ar/receipts` and `POST /ar/credit-notes/:id/approve` did not pass it; both now do
+    (DL-1794).
+  - Write-offs, prepayment application, refunds paid by bank and the single-supply documents have
+    no API or worker caller today.
+  - The audit of every route and job that posts is in DL-1794 and card T-0512.
+  - No billing-format route changes `payment_link` today. Any route that later does must call
+    `requestPaymentLinkCheck`.
+- **Check delivery (review M2).**
+  - On `ledger.entry.posted`, the worker now only publishes the check.
+  - The check publishes one `stripe.payment_link.switch_off` per stale link. Each link is switched
+    off in its own delivery, so one link that cannot be switched off never holds back another link
+    or another handler.
+- **Lost requests (review M3).** `deliver` counts an event with no handler as delivered. The link
+  topics therefore go to their own queue, `outbox.payment_link`. A worker of an earlier release does
+  not consume it, so its jobs wait until a worker with the handlers runs. Those handlers are always
+  registered.
+- **Session expiry (review L1).** A 400 from the expire endpoint is checked by reading the session
+  again. Only `expired`, or `complete`, counts as finished. `complete` means paid, and the webhook
+  records it.
+- **Idempotency keys on switch-off and expire (review L2).** Both calls are safe to repeat, so each
+  attempt carries a new key. That Stripe stores and replays a 500 for a key is general knowledge,
+  not read in Stripe's documentation (docs.stripe.com is unreachable). It is one of the test-mode
+  checks before release.
+- **Key permissions (review L5).** The key must allow:
+  - Payment Links: write;
+  - Checkout Sessions: read and write (list, retrieve, expire);
+  - Refunds, if Stripe refunds are used.
+
+  A restricted key with exactly these permissions is a test-mode check before release.

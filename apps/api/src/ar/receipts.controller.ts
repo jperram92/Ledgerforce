@@ -32,12 +32,12 @@ import {
   type ReceiptView,
 } from '@ledgerforce/ar';
 import { requestPaymentLinkCheck } from '@ledgerforce/connector-stripe';
-import { AllocationError, PostingError } from '@ledgerforce/ledger';
+import { AllocationError, PostingError, type PostingOutbox } from '@ledgerforce/ledger';
 import type { Request, Response } from 'express';
 import { principalOf, tokenPrincipalOf } from '../auth/session-tenant-resolver.ts';
 import { RequirePermission } from '../authz/permission.decorator.ts';
 import { AuditTrail, TenantTx } from '../tenancy/tenant-tx.ts';
-import { DOCUMENT_OUTBOX } from '../tokens.ts';
+import { DOCUMENT_OUTBOX, POSTING_OUTBOX } from '../tokens.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -77,6 +77,9 @@ export class ArReceiptsController {
     private readonly tx: TenantTx,
     private readonly audit: AuditTrail,
     @Inject(DOCUMENT_OUTBOX) private readonly documents: DocumentOutbox | null,
+    // T-0501 security review M1 (DL-1794): the receipt's entry raises ledger.entry.posted, so a
+    // payment link emailed for the old amount is switched off.
+    @Inject(POSTING_OUTBOX) private readonly posting: PostingOutbox | null,
   ) {}
 
   @Post('receipts')
@@ -99,24 +102,28 @@ export class ArReceiptsController {
     const deposit = obj(b['deposit_to']);
     const allocations = Array.isArray(b['allocations']) ? (b['allocations'] as unknown[]) : [];
     const createdBy = principalOf(req)?.userId ?? tokenPrincipalOf(req)?.userId;
-    const r = await recordReceipt(this.tx.get(), {
-      companyId: uuid(b['company_id'], 'company_id'),
-      partyId: uuid(b['party_id'], 'party_id'),
-      receiptDate: date,
-      amount: str(b['amount'], 'amount'),
-      method: method as (typeof METHODS)[number],
-      depositTo:
-        deposit['undeposited'] === true
-          ? { undeposited: true }
-          : { accountId: uuid(deposit['account_id'], 'deposit_to.account_id') },
-      ...(typeof b['reference'] === 'string' ? { reference: b['reference'] } : {}),
-      idempotencyKey: key,
-      ...(createdBy ? { createdBy } : {}),
-      allocations: allocations.map((a) => ({
-        invoiceId: uuid(obj(a)['invoice_id'], 'allocations[].invoice_id'),
-        amount: str(obj(a)['amount'], 'allocations[].amount'),
-      })),
-    }).catch(refusal);
+    const r = await recordReceipt(
+      this.tx.get(),
+      {
+        companyId: uuid(b['company_id'], 'company_id'),
+        partyId: uuid(b['party_id'], 'party_id'),
+        receiptDate: date,
+        amount: str(b['amount'], 'amount'),
+        method: method as (typeof METHODS)[number],
+        depositTo:
+          deposit['undeposited'] === true
+            ? { undeposited: true }
+            : { accountId: uuid(deposit['account_id'], 'deposit_to.account_id') },
+        ...(typeof b['reference'] === 'string' ? { reference: b['reference'] } : {}),
+        idempotencyKey: key,
+        ...(createdBy ? { createdBy } : {}),
+        allocations: allocations.map((a) => ({
+          invoiceId: uuid(obj(a)['invoice_id'], 'allocations[].invoice_id'),
+          amount: str(obj(a)['amount'], 'allocations[].amount'),
+        })),
+      },
+      this.posting ? { outbox: this.posting } : {},
+    ).catch(refusal);
     if (r.replayed) res.status(200);
     else
       this.audit.describe({

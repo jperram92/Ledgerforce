@@ -20,6 +20,7 @@ import type { EmailSender } from '@ledgerforce/email';
 import type { PostOptions } from '@ledgerforce/ledger';
 import {
   OUTBOX_DEAD_LETTER_QUEUE,
+  OUTBOX_PAYMENT_LINK_QUEUE,
   OUTBOX_QUEUE,
   OUTBOX_RENDER_QUEUE,
   OUTBOX_RENDER_WORK,
@@ -82,6 +83,10 @@ export async function startWorkerConsumers(c: WorkerConsumerConfig): Promise<str
   const queues: string[] = [];
   await startOutboxWorker({ boss, db, registry: c.registry });
   queues.push(OUTBOX_QUEUE);
+  // Payment-link work (T-0501 review M3, DL-1795): every worker has the link handlers (with or
+  // without the Stripe key), so every worker consumes their queue.
+  await startOutboxWorker({ boss, db, registry: c.registry, queue: OUTBOX_PAYMENT_LINK_QUEUE });
+  queues.push(OUTBOX_PAYMENT_LINK_QUEUE);
   // Renders (T-0390, DL-1572): their own consumer, so a slow render never holds outbox.deliver.
   if (c.renders) {
     await startOutboxWorker({
