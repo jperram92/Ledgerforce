@@ -57,6 +57,10 @@ describe('approved security workflow contract [T-0095]', () => {
       const wipObjectIds =
         /^3a6bc914e363d3cfe84d4fdf25580218182da7fe:\.agent\/wip\/T-00(86|89)\/[^:\s]+\.patch:sourcegraph-access-token:\d+$/;
       if (wipObjectIds.test(entry)) continue;
+      // DL-1797 (owner OK 2026-12-25): one made-up Stripe test key in one line of one commit.
+      const madeUpStripeKey =
+        '87bb8fdb4c41b04a04467d1ef4975f73829c5d91:apps/worker/src/invoice-email-payment-link.db.test.ts:stripe-access-token:67';
+      if (entry === madeUpStripeKey) continue;
       expect(entry, 'only the generic rule has reviewed false positives').toContain(
         ':generic-api-key:',
       );

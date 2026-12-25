@@ -9000,3 +9000,12 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   rewritten (directive 6).
 - **Consequence:** any other finding still fails the scan. Test values shaped like keys are built at run
   time. A pull request starts a second set of checks; the lead waits for those too before merging.
+
+### DL-1811 — The security contract test accepts the one exception of DL-1797 (owner approved)
+- **Date:** 2026-12-25 · **By:** product owner (approval in the session), claude (lead) · **Task:** T-0501
+- **Decision:** `infra/test/security-workflow.contract.test.ts` accepts exactly the DL-1797 entry: the
+  full fingerprint of one line in one commit. Any other entry for the Stripe key rule still fails it.
+- **Why:** the test allows only the generic rule, apart from the narrow case of DL-0464, so it refused
+  the entry the owner had approved. The lead did not know of this limit when asking the first time and
+  asked again before changing a security test.
+- **Consequence:** tried with a second, invented Stripe entry: the test fails, as it should.
