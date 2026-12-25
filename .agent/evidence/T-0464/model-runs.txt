@@ -6,3 +6,11 @@ SS-PLAT-482 (A)(B) seed 99 runs 300 {"histories":300,"checked":1160,"doubleClaim
 SS-PLAT-482 (A)(B) seed 45710 runs 300 {"histories":300,"checked":1310,"doubleClaims":27,"missedClaims":353,"betweenClaims":27,"visibleDiffs":93,"acknowledged":133,"entered":13,"revised":27,"confirmed":30,"refused":0,"hiddenOverlap":43,"overlapRecorded":19,"sameDayHistories":7}
 SS-PLAT-482 (A)(B) seed 4640 runs 300 {"histories":300,"checked":1299,"doubleClaims":19,"missedClaims":365,"betweenClaims":23,"visibleDiffs":101,"acknowledged":149,"entered":14,"revised":28,"confirmed":42,"refused":0,"hiddenOverlap":32,"overlapRecorded":30,"sameDayHistories":10}
 SS-PLAT-482 (A)(B) seed 99 runs 300 {"histories":300,"checked":1289,"doubleClaims":18,"missedClaims":309,"betweenClaims":19,"visibleDiffs":82,"acknowledged":114,"entered":11,"revised":34,"confirmed":40,"refused":0,"hiddenOverlap":36,"overlapRecorded":23,"sameDayHistories":10}
+
+## 2026-12-25 review 1 fixes (statementTruthHistory, checked answers, twice invariant), 300 runs per seed
+SS-PLAT-482 (A)(B) seed 45710 runs 300 {"histories":300,"checked":1271,"doubleClaims":21,"missedClaims":296,"betweenClaims":24,"visibleDiffs":104,"acknowledged":112,"entered":9,"revised":86,"confirmed":26,"refused":0,"twice":64,"earlierUnrecorded":25,"hiddenOverlap":35,"overlapRecorded":13,"sameDayHistories":5}
+seed 45710 exit 0
+SS-PLAT-482 (A)(B) seed 4640 runs 300 {"histories":300,"checked":1306,"doubleClaims":11,"missedClaims":306,"betweenClaims":30,"visibleDiffs":110,"acknowledged":91,"entered":15,"revised":72,"confirmed":26,"refused":0,"twice":52,"earlierUnrecorded":23,"hiddenOverlap":20,"overlapRecorded":21,"sameDayHistories":9}
+seed 4640 exit 0
+SS-PLAT-482 (A)(B) seed 99 runs 300 {"histories":300,"checked":1257,"doubleClaims":22,"missedClaims":242,"betweenClaims":25,"visibleDiffs":83,"acknowledged":67,"entered":4,"revised":76,"confirmed":33,"refused":0,"twice":52,"earlierUnrecorded":18,"hiddenOverlap":39,"overlapRecorded":17,"sameDayHistories":9}
+seed 99 exit 0

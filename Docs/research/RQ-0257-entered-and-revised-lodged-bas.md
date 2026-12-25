@@ -116,3 +116,27 @@ Answered. Build append-only lodgement statements (`entered`, `revision`, `correc
 the snapshot, effective-record reads for carry-forward and warnings, the one-claim rule over
 effective records, `tax.bas.prepare` as for recording, and keep the stored-claim warning on every
 later BAS until an entered record settles it. Decisions DL-1739, DL-1740; ADR-0140 amendment A10.
+
+## Addendum (2026-12-25, T-0464 accounting review 1): correction limits — open questions for the registered agent
+
+The ATO's limits for correcting a GST error on a later BAS instead of revising the earlier one were
+not read from a primary source: www.ato.gov.au refused every request from the build environment
+(HTTP 403), and only search-result extracts were seen. LedgerForce therefore builds none of them
+(ADR-0140 A11 R25, DL-1785); its messages say "where the ATO allows" and point to revising the
+earlier BAS. The figures below are what the extracts and the reviewer recalled. **They are
+unverified** and are listed for the registered (tax or BAS) agent to confirm or correct:
+
+- U1. The time limit for correcting a debit error on a later BAS (extracts mention 18 months from
+  the due date of the BAS in which the error was made, shorter for larger businesses).
+- U2. The value limits for debit errors by GST turnover (extracts mention amounts such as $12,500
+  for turnover under $20 million, more for larger turnovers) and whether they apply per error or in
+  total per period.
+- U3. Whether a credit error (GST overpaid) may always be corrected on a later BAS within the
+  four-year period of review, as LedgerForce assumes when it carries an unclaimed decrease.
+- U4. Whether a decrease claimed twice (a debit error) may be fixed by leaving it out of a later
+  BAS, or must be corrected by revising one of the two BASs.
+- U5. Whether the "error came from recklessness or intentional disregard" exclusion should be asked
+  in the statement form before suggesting a correction on a later BAS.
+
+Until these are answered, A11 stands: the record says what was lodged, LedgerForce warns, and the
+preparer decides with the agent how the ATO is told.

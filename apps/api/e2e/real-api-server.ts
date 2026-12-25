@@ -3,7 +3,7 @@
  * PostgreSQL (packages/db startTestDatabase: local, docker or LF_TEST_DATABASE_URL), migrated and
  * seeded with a lodged October BAS that left out a variation decrease (GP-057b, no adjustment
  * note), and the API compiled by SWC (decorator metadata, DL-0061) into a temp folder and started
- * on a free port. Run as a child process by a Playwright spec: it prints one JSON line
+ * on a free port, with the page's origin (LF_E2E_PUBLIC_ORIGIN) as its public origin. Run as a child process by a Playwright spec: it prints one JSON line
  * `{api, cookie, companyId, lodgementId, variation}` and, when stdin closes or on SIGTERM, stops
  * the API, the database and removes every temp folder it made.
  *
@@ -181,7 +181,14 @@ try {
       sessions?: { create(t: string, s: Record<string, unknown>): Promise<string> };
     }>;
   };
-  const api = await mod.createApi({ databaseUrl: url('lf_app'), sessions: {} });
+  // The page's origin (the Vite server) is the API's public origin, as LF_PUBLIC_URL is in
+  // production: the CSRF guard (ADR-0076) checks a POST's Origin against it.
+  const publicOrigin = process.env['LF_E2E_PUBLIC_ORIGIN'];
+  const api = await mod.createApi({
+    databaseUrl: url('lf_app'),
+    sessions: {},
+    ...(publicOrigin ? { security: { publicOrigin } } : {}),
+  });
   cleanups.push(() => api.close());
   if (!api.sessions) throw new Error('sessions not configured');
   const cookie = await api.sessions.create(f.tenantId, {

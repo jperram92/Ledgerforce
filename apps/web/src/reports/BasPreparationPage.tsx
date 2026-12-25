@@ -1020,7 +1020,7 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                 bas.lodgement_warnings.map((w) => <Warning key={w.code} w={w} />)
               ) : (bas.claimed_before_note_held ?? []).length > 0 ? (
                 <p className="admin-note">
-                  The confirmed lodgement record says this BAS claimed{' '}
+                  The lodgement record says this BAS claimed{' '}
                   {countWords((bas.claimed_before_note_held ?? []).length)} with GST over $75 before
                   its adjustment note was held: see the warnings above.
                 </p>

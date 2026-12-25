@@ -549,7 +549,7 @@ for (const width of [1440, 390]) {
     ).toHaveCount(0);
     await expect(
       page.getByText(
-        'The confirmed lodgement record says this BAS claimed 1 decrease with GST over $75 before its adjustment note was held',
+        'The lodgement record says this BAS claimed 1 decrease with GST over $75 before its adjustment note was held',
       ),
     ).toBeVisible();
     await assertPage(page, width);

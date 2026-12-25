@@ -723,3 +723,69 @@ require a statement of the lodged figures by calling `recordLodgedBasStatement` 
 | Refusals, replay, immutability (even for the table owner) | same file (SS-PLAT-533) | `pnpm test:db` |
 | Route, form, versions table; naming as the warnings | `apps/api/src/tax/bas.db.test.ts`, `tests/e2e/web/bas-lodged-statement.spec.ts` (SS-PLAT-534) | `pnpm test:api-db`, Playwright |
 | Model with confirmations, entered records and revisions (to nothing or a partial set); warned decreases asserted on every later BAS, a common case | `packages/modules/ar/src/bas-history.model.prop.db.test.ts` (SS-PLAT-482) | `pnpm test:db` |
+
+## Amendment A11 (2026-12-25, T-0464 accounting review 1): record what was really lodged, and warn until it is dealt with
+
+Status: **Accepted** (category accounting, DL-0263 delegation; DL-1783, DL-1784, DL-1785).
+Supersedes A10 where they differ: R19 (the one-claim rule), R20 (what settles the warning) and the
+ALREADY_CLAIMED consequence. R18, R21 and R22 stand.
+Source: T-0464 accounting review 1 (`.agent/evidence/T-0464/accounting-review-1.md`: B1, B2, M1 to
+M6, minors 1 to 8); RQ-0257 (addendum: correction limits as open questions).
+
+**Context.** Review 1 found that the statement form could not submit (B1: raw signed labels against
+presented ones), that a later BAS's entered claim led to an unwarned second claim and an
+unrecordable period (B2), that a statement could not record a real double claim (M4), and that
+warnings were settled by unrelated statements or by prefilled ticks (M1 to M3).
+
+**Rule.** The record says what was really lodged, even when that was wrong, and LedgerForce warns
+until the error is dealt with. It never refuses the truth and never advises a false entry.
+
+**Decision.**
+- R19a (supersedes R19's one-claim rule). A record built from LedgerForce's own preparation
+  (`at_lodgement`, `preparer_confirmed`) still claims a decrease no other effective record claims
+  (checked at commit). A statement (`entered`, `revision`, `correction`) may claim a decrease
+  another BAS's record claims: that is a recorded double claim. It warns on both BASs
+  (DECREASE_CLAIMED_TWICE: claimed twice, GST under-paid by that amount; revise one with the ATO,
+  or correct it on a later BAS where the ATO allows) until one is revised or corrected.
+- R19b (B2). A decrease of a period that another BAS's effective record claims is believed: the
+  preparation of that period leaves it out (CLAIMED_IN_ANOTHER_BAS, naming the BAS), and recording
+  that period stores it as excluded. Where several records claim one decrease, every reader takes
+  the first lodged as "the" claimer and DECREASE_CLAIMED_TWICE names the others.
+- R20a (supersedes R20). A warning about a decrease is settled only by an explicit answer for that
+  decrease: a statement row the preparer checked (`checked`), or a preparer confirmation (which
+  answers every row), in the record of the BAS concerned, with the treatment the effective record
+  still has. A prefilled tick left unchanged answers nothing (M3); an entered record that checks a
+  decrease as not claimed settles it as a confirmation does (M2). STORED_CLAIM_AFTER_LODGEMENT_DAY
+  applies to every lodgement whose record was stored at lodgement, whatever statements followed,
+  and drops each decrease so answered. The order check of A6 uses when the claiming BAS first
+  stored the claim, not its latest version (M1).
+- R23 (B1, M5). Statements hold the labels as presented on the BAS (the page's 14 labels, G7 and G18
+  included; whole dollars or dollars and cents; never negative), and only the labels given
+  (`label_form = presented`). A statement without labels keeps an earlier statement's labels, never
+  LedgerForce's prepared figures; with none, the labels are "Not recorded". Every version's labels
+  are shown on the page (also to an auditor) and put in the audit entry. 1A or 1B a dollar or more
+  away from LedgerForce's figures for the record's claims warns (STATEMENT_LABELS_DIFFER) and is
+  not refused.
+- R24 (M6). LedgerForce sends nothing to the ATO. A revision is recorded only with the preparer's
+  confirmation that it was lodged with the ATO (`lodged_with_ato`), its revision day and an
+  optional ATO reference. A correction keeps the revision day and cannot move the lodgement day
+  past it (minor 1). A revision recorded after another but revised earlier warns
+  (REVISIONS_OUT_OF_ORDER, minor 2).
+- R25. The ATO's limits for correcting an error on a later BAS (the period, the value thresholds)
+  are not built into LedgerForce: the sources could not be read (www.ato.gov.au refused). They are
+  open questions for the registered agent in RQ-0257; the messages say "where the ATO allows".
+
+**Consequences.** Journals and goldens are unchanged. The API has no ALREADY_CLAIMED for statements;
+the preparer confirmation keeps it, with advice to enter a statement if both BASs claimed it. A
+correction on a later BAS that adds back a wrong claim (a debit error corrected on a later BAS)
+has no field of its own: the labels carry it and LedgerForce goes on treating the decrease as
+claimed by the earlier BAS (minor 5, documented; a field for it would be a new card).
+
+| Covered by | Test | Command |
+|---|---|---|
+| Presented labels, only those given, refusals of negatives and over cents, labels that differ warn | `packages/modules/ar/src/bas-lodged-statement-review.db.test.ts` (SS-PLAT-560) | `pnpm test:db` |
+| B2 claim in another BAS believed and recorded as excluded; M4 double claim recorded and warned on both until revised | same file (SS-PLAT-561) | `pnpm test:db` |
+| M1 first claim; M2/M3 explicit answers; M6 ATO confirmation; minors 1 and 2 | same file (SS-PLAT-562) | `pnpm test:db` |
+| The form's 14 labels, answers, ATO confirmation over HTTP; audit entry with labels | `apps/api/src/tax/bas.db.test.ts` (SS-PLAT-560) | `pnpm test:api-db` |
+| The page against the real API (no fake): form accepted, versions with labels, revision confirmation | `tests/e2e/web/bas-lodged-statement-real-api.spec.ts` (SS-PLAT-560, SS-PLAT-562) | Playwright |
+| Model: statements record double claims and claims of earlier unrecorded periods; answers; twice invariant | `packages/modules/ar/src/bas-history.model.prop.db.test.ts` (SS-PLAT-482) | `pnpm test:db` |

@@ -43,9 +43,21 @@ test.describe.configure({ mode: 'serial', timeout: 300_000 });
 
 test.beforeAll(async () => {
   test.setTimeout(300_000);
+  server = await createViteServer({
+    root: WEB,
+    configFile: false,
+    cacheDir: (cacheDir = mkdtempSync(join(tmpdir(), 'lf-web-'))),
+    logLevel: 'error',
+    server: { host: '127.0.0.1', port: 0, strictPort: false, hmr: false },
+  });
+  await server.listen();
+  const addr = server.httpServer?.address();
+  if (!addr || typeof addr === 'string') throw new Error('web server has no port');
+  origin = `http://127.0.0.1:${String(addr.port)}`;
   child = spawn(process.execPath, [join(ROOT, 'apps', 'api', 'e2e', 'real-api-server.ts')], {
     cwd: join(ROOT, 'apps', 'api'),
     stdio: ['pipe', 'pipe', 'pipe'],
+    env: { ...process.env, LF_E2E_PUBLIC_ORIGIN: origin },
   });
   let err = '';
   child.stderr.on('data', (d: Buffer) => {
@@ -59,17 +71,6 @@ test.beforeAll(async () => {
     });
   });
   real = JSON.parse(line) as typeof real;
-  server = await createViteServer({
-    root: WEB,
-    configFile: false,
-    cacheDir: (cacheDir = mkdtempSync(join(tmpdir(), 'lf-web-'))),
-    logLevel: 'error',
-    server: { host: '127.0.0.1', port: 0, strictPort: false, hmr: false },
-  });
-  await server.listen();
-  const addr = server.httpServer?.address();
-  if (!addr || typeof addr === 'string') throw new Error('web server has no port');
-  origin = `http://127.0.0.1:${String(addr.port)}`;
 });
 
 test.afterAll(async () => {
