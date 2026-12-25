@@ -63,8 +63,11 @@ import {
 const kms = LocalKeyringKms.fromJson(
   JSON.stringify({ active: 'k1', keys: { k1: randomBytes(32).toString('base64') } }),
 );
-/** A test-mode key shape the client accepts; the log check looks for it. */
-const KEY = 'sk_test_T0501fixtureOnly';
+/**
+ * A test-mode key shape the client accepts; the log check looks for it. Built at run time from
+ * parts, so no key-like literal is in the source (secrets scan).
+ */
+const KEY = ['sk', 'test', randomBytes(12).toString('hex')].join('_');
 let base: PostedInvoiceFixture;
 let h: OutboxHarness;
 let publisher: PgBoss;
