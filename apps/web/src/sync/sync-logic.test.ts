@@ -280,3 +280,35 @@ describe('SS-PLAT-99: refusals in plain words', () => {
     );
   });
 });
+
+describe('SS-PLAT-559: a statement time zone change that no longer calls a flagged match late has its own words (T-0500)', () => {
+  const note = {
+    name: 'StripePayoutZoneChanged',
+    kind: null,
+    code: 'PAYOUT_ZONE_CHANGED',
+    http_status: null,
+    retryable: false,
+    message:
+      'The statement time zone of bank account Bankwest Operating was changed from Australia/Perth to Australia/Sydney. … The earlier issue stays open …',
+  };
+
+  it('SS-PLAT-559 says the earlier issue stays open and how to close the note, without Salesforce', () => {
+    expect(explainError(note)).toEqual({
+      heading: 'A time zone change means a flagged bank match no longer looks late',
+      next: 'The earlier issue about this payout stays open. Check the bank statement line, then retry or ignore that issue; afterwards retry this note to close it.',
+      code: null,
+    });
+    expect(JSON.stringify(explainError(note))).not.toContain('Salesforce');
+  });
+
+  it('SS-PLAT-559 the issue page says the earlier issue still needs a person', () => {
+    expect(issueHeadline(note, 'Journal entry X', 'Stripe', 'open')).toEqual({
+      title: 'Journal entry X: a time zone change affects a flagged bank match',
+      gloss:
+        'Status: Needs a person. Nothing was changed in the books or the bank match; the earlier issue stays open until a person deals with it.',
+    });
+    expect(issueHeadline(note, 'Journal entry X', 'Stripe', 'resolved').title).toBe(
+      'Journal entry X: the note on the time zone change was closed',
+    );
+  });
+});

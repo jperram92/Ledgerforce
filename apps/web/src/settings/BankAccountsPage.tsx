@@ -10,6 +10,12 @@
  * bank mnemonic of an active account, or archive it after a confirmation that says what archiving
  * does (including releasing the remittance account printed on invoices, ADR-0086). Both ask for
  * a fresh sign-in first. The BSB and number never change: a different account is added anew.
+ * T-0500 (SS-PLAT-558/559, ADR-0148): each account shows its statement time zone and whether a
+ * person confirmed it; an active account nobody confirmed whose bank is suggested another zone
+ * gets a notice. The add form preselects the suggestion for the BSB with its reason; adding
+ * confirms what is chosen. The same people can set or confirm the zone of an active account:
+ * the screen first shows what the change would do (matches that become late, flagged matches that
+ * would no longer be), then saves after a fresh sign-in and says what was raised.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -32,7 +38,18 @@ import {
   type BankAccountAba,
   type BankAccountInput,
   type BankAccountsView,
+  type ZoneChangePreview,
 } from './client.ts';
+import {
+  STATEMENT_ZONES,
+  suggestZone,
+  ZONE_WHY,
+  zoneChangeDone,
+  zoneChangePreviewText,
+  zoneLabel,
+  zoneNotice,
+  zoneStatus,
+} from './bank-timezone-logic.ts';
 import { bankCurrencyFor, bankNumberText, bankRefusal } from './settings-logic.ts';
 
 const TITLE = 'Bank accounts';
@@ -75,6 +92,7 @@ function Accounts({ v }: { v: BankAccountsView }) {
           <th scope="col">Account name</th>
           <th scope="col">APCA user id</th>
           <th scope="col">ABA user name</th>
+          <th scope="col">Statement time zone</th>
           <th scope="col">Status</th>
         </tr>
       </thead>
@@ -90,6 +108,7 @@ function Accounts({ v }: { v: BankAccountsView }) {
             <td data-label="Account name">{a.account_name}</td>
             <td data-label="APCA user id">{a.apca_user_id ?? 'Not entered'}</td>
             <td data-label="ABA user name">{a.aba_user_name ?? 'Not entered'}</td>
+            <td data-label="Statement time zone">{zoneStatus(a)}</td>
             <td data-label="Status">{a.status === 'active' ? 'Active' : 'Archived'}</td>
           </tr>
         ))}
@@ -107,6 +126,8 @@ const EMPTY = {
   apca: '',
   abaName: '',
   mnemonic: '',
+  /** '' while the person has not chosen: the suggestion for the BSB applies. */
+  zone: '',
 };
 
 function AddForm({ v, companyId }: { v: BankAccountsView; companyId: string }) {
@@ -150,6 +171,8 @@ function AddForm({ v, companyId }: { v: BankAccountsView; companyId: string }) {
     );
 
   const free = v.gl_accounts.filter((g) => !g.in_use);
+  const suggestion = suggestZone(form.bsb);
+  const zone = form.zone || suggestion?.zone || '';
   return (
     <form
       className="admin-form"
@@ -170,6 +193,9 @@ function AddForm({ v, companyId }: { v: BankAccountsView; companyId: string }) {
           account_name: form.accountName,
           currency: currency.trim().toUpperCase(),
         };
+        // T-0500: the zone shown is what the person confirms by adding (a BSB too short for a
+        // bank code has none: the API refuses that BSB anyway).
+        if (zone) input.statement_timezone = zone;
         if (form.apca.trim()) input.apca_user_id = form.apca.trim();
         if (form.abaName.trim()) input.aba_user_name = form.abaName.trim();
         if (form.mnemonic.trim()) input.aba_fi_mnemonic = form.mnemonic.trim().toUpperCase();
@@ -256,6 +282,24 @@ function AddForm({ v, companyId }: { v: BankAccountsView; companyId: string }) {
         maxLength={3}
         onChange={(e) => setCurrency(e.target.value)}
       />
+      <label htmlFor={fid('zone')}>Statement time zone</label>
+      <select
+        id={fid('zone')}
+        value={zone}
+        aria-describedby={fid('zone-hint')}
+        onChange={set('zone')}
+      >
+        <option value="">Type the BSB first, or choose</option>
+        {STATEMENT_ZONES.map((z) => (
+          <option key={z} value={z}>
+            {z === suggestion?.zone ? `${zoneLabel(z)} (suggested)` : zoneLabel(z)}
+          </option>
+        ))}
+      </select>
+      <p className="admin-note" id={fid('zone-hint')}>
+        {ZONE_WHY} {suggestion ? suggestion.reason : ''} Adding the account confirms the zone chosen
+        here.
+      </p>
       <label htmlFor={fid('apca')}>APCA user id (optional)</label>
       <input
         id={fid('apca')}
@@ -559,6 +603,156 @@ function ChangeAccount({
   );
 }
 
+const ZONE_STEP_UP_WHY =
+  'Changing the statement time zone changes how failed Stripe payouts are checked against your bank statements, so LedgerForce asks you to confirm your sign-in first.';
+
+/** Set or confirm the statement time zone of an active account (T-0500, ADR-0148). */
+function ZoneForm({
+  v,
+  companyId,
+  onPrompting,
+}: {
+  v: BankAccountsView;
+  companyId: string;
+  onPrompting: (on: boolean) => void;
+}) {
+  const { env } = useServices();
+  const client = useMemo(() => createSettingsClient(env), [env]);
+  const queryClient = useQueryClient();
+  const active = v.accounts.filter((a) => a.status === 'active');
+  const [chosen, setChosen] = useState('');
+  const [zone, setZone] = useState('');
+  const [key, setKey] = useState(newKey);
+  const [prompting, setPrompting] = useState(false);
+  const base = useId();
+  const fid = (n: string) => `${base}-${n}`;
+  const account = active.find((a) => a.id === chosen);
+  useEffect(() => {
+    onPrompting(prompting);
+  }, [prompting, onPrompting]);
+
+  const preview = useMutation({
+    mutationFn: (x: { id: string; zone: string }) =>
+      client.bankAccountZonePreview(companyId, x.id, x.zone),
+  });
+  const save = useMutation({
+    mutationFn: (x: { id: string; zone: string }) =>
+      client.setBankAccountZone(companyId, x.id, x.zone, key),
+    onError: (e) => setPrompting(isStepUp(e)),
+    onSettled: async () => {
+      setKey(newKey());
+      preview.reset();
+      await queryClient.invalidateQueries({ queryKey: ['setup', 'bank-accounts', companyId] });
+    },
+  });
+  useMutationFailureRouting(preview.error ?? save.error);
+
+  if (prompting && isStepUp(save.error))
+    return (
+      <StepUpPrompt
+        error={save.error}
+        why={ZONE_STEP_UP_WHY}
+        onCancel={() => {
+          setPrompting(false);
+          save.reset();
+        }}
+      />
+    );
+
+  const shown: ZoneChangePreview | undefined =
+    preview.data && account && preview.data.zone === zone ? preview.data : undefined;
+  const choose = (id: string, z: string) => {
+    preview.reset();
+    save.reset();
+    setChosen(id);
+    setZone(z);
+  };
+  return (
+    <form
+      className="admin-form"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!account || !zone) return;
+        if (!shown) {
+          preview.mutate({ id: account.id, zone });
+          return;
+        }
+        save.mutate({ id: account.id, zone });
+      }}
+    >
+      <label htmlFor={fid('account')}>Bank account</label>
+      <select
+        id={fid('account')}
+        value={chosen}
+        onChange={(e) => {
+          const a = active.find((x) => x.id === e.target.value);
+          choose(e.target.value, a ? a.statement_timezone : '');
+        }}
+      >
+        <option value="">Choose a bank account</option>
+        {active.map((a) => (
+          <option key={a.id} value={a.id}>
+            {`${accountLabel(a)}: ${zoneStatus(a)}`}
+          </option>
+        ))}
+      </select>
+      <label htmlFor={fid('zone')}>Statement time zone</label>
+      <select
+        id={fid('zone')}
+        value={zone}
+        disabled={!account}
+        aria-describedby={fid('zone-hint')}
+        onChange={(e) => choose(chosen, e.target.value)}
+      >
+        <option value="">Choose a time zone</option>
+        {STATEMENT_ZONES.map((z) => (
+          <option key={z} value={z}>
+            {z === account?.statement_timezone_suggestion.zone
+              ? `${zoneLabel(z)} (suggested)`
+              : zoneLabel(z)}
+          </option>
+        ))}
+      </select>
+      <p className="admin-note" id={fid('zone-hint')}>
+        {ZONE_WHY} {account ? account.statement_timezone_suggestion.reason : ''} A change applies to
+        matches already made: LedgerForce shows what it would raise before you save, and closes no
+        Sync issue.
+      </p>
+      {shown ? (
+        <div className="admin-block" role="region" aria-labelledby={fid('preview-h')}>
+          <h3 id={fid('preview-h')}>
+            {shown.statement_timezone === zone
+              ? `Confirm ${zoneLabel(zone)} for ${account?.name ?? ''}`
+              : `Change ${account?.name ?? ''} from ${zoneLabel(shown.statement_timezone)} to ${zoneLabel(zone)}`}
+          </h3>
+          <ul>
+            {zoneChangePreviewText(shown).map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <div className="gl-actions">
+        <button
+          type="submit"
+          className="secondary"
+          disabled={!account || !zone || preview.isPending || save.isPending}
+        >
+          {shown ? 'Save time zone' : 'Check what changes'}
+        </button>
+      </div>
+      {save.isSuccess ? (
+        <p className="done" role="status">
+          {zoneChangeDone(save.data)}
+        </p>
+      ) : null}
+      {preview.isError ? <Said error={preview.error} /> : null}
+      {save.isError && !isStepUp(save.error) ? <Said error={save.error} /> : null}
+    </form>
+  );
+}
+
 export function BankAccountsPage() {
   const access = useAccess();
   const { env } = useServices();
@@ -568,6 +762,7 @@ export function BankAccountsPage() {
   const company = useCompany();
   const companyId = company.company?.id ?? '';
   const [changePrompting, setChangePrompting] = useState(false);
+  const [zonePrompting, setZonePrompting] = useState(false);
   const view = useQuery({
     queryKey: ['setup', 'bank-accounts', companyId],
     queryFn: () => client.bankAccounts(companyId),
@@ -606,6 +801,14 @@ export function BankAccountsPage() {
       <>
         <section className="admin-block" aria-labelledby="bank-accounts-list-h">
           <h2 id="bank-accounts-list-h">Accounts</h2>
+          {view.data.accounts.map((a) => {
+            const notice = zoneNotice(a);
+            return notice ? (
+              <p key={a.id} className="admin-warning" role="note">
+                {notice}
+              </p>
+            ) : null;
+          })}
           <Accounts v={view.data} />
           {canManage ? null : (
             <p className="admin-note">
@@ -625,7 +828,18 @@ export function BankAccountsPage() {
             />
           </section>
         ) : null}
-        {canManage && !changePrompting ? (
+        {canManage && !changePrompting && view.data.accounts.some((a) => a.status === 'active') ? (
+          <section className="admin-block" aria-labelledby="bank-accounts-zone-h">
+            <h2 id="bank-accounts-zone-h">Statement time zone</h2>
+            <ZoneForm
+              key={companyId}
+              v={view.data}
+              companyId={companyId}
+              onPrompting={setZonePrompting}
+            />
+          </section>
+        ) : null}
+        {canManage && !changePrompting && !zonePrompting ? (
           <section className="admin-block" aria-labelledby="bank-accounts-add-h">
             <h2 id="bank-accounts-add-h">Add a bank account</h2>
             {view.data.kms_configured ? (

@@ -15,7 +15,7 @@ superseded_by: none
 ## Status
 
 Proposed, 2026-12-25 (T-0500). Research: RQ-0263 addendum of 2026-12-25 (T-0500). Decisions:
-DL-1781, DL-1782. Migration 0121. It amends ADR-0145 on one point: lf_app may now update the zone.
+DL-1781, DL-1782. Migration `bank_account_statement_timezone_setting` (numbered 0121 on the branch; renumbered at merge). It amends ADR-0145 on one point: lf_app may now update the zone.
 Everything else in ADR-0145 stands.
 
 ## Context and problem statement

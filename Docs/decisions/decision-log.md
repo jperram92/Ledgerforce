@@ -8990,7 +8990,7 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - Existing accounts keep Sydney, not confirmed. Nothing changes by itself. An unconfirmed account whose suggestion differs shows a notice.
   - The choice is limited to the seven Australian region zones.
   - Who may change it: `settings.setup.manage` with a 300 s step-up and an Idempotency-Key, as for the ABA details (DL-0800). No second approver: it moves no money (coordinator, 2026-12-25).
-  - Migration 0121:
+  - Migration `bank_account_statement_timezone_setting`:
     - lf_app gets UPDATE on `statement_timezone` only;
     - the database takes the user from `app.actor_user_id` (a user of the tenant, else refused) and writes `set_by` and `confirmed_at` itself;
     - an AFTER trigger writes the audit row for every update, whatever path.

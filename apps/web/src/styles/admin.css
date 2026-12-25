@@ -26,6 +26,14 @@
 .admin-block .admin-note {
   margin: var(--s2) 0;
 }
+/* T-0500: a setting nobody confirmed that may affect checks (the bank statement time zone). */
+.admin-warning {
+  border-left: 4px solid var(--now);
+  background: var(--now-soft);
+  padding: var(--s3) var(--s4);
+  margin: var(--s2) 0;
+  max-width: 70ch;
+}
 .admin-block > p {
   max-width: 70ch;
 }

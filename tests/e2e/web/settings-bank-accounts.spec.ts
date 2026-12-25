@@ -16,6 +16,17 @@ import { test, expect } from '@ledgerforce/testing/evidence';
 import { ROLE_TEMPLATES } from '../../../packages/shared/src/rbac/index.ts';
 import { genericnessProbe } from '../fixtures/genericness.ts';
 
+/** T-0500 (ADR-0148): the statement time zone fields every bank account view now carries. */
+const ZONE = {
+  statement_timezone: 'Australia/Sydney',
+  statement_timezone_confirmed: true,
+  statement_timezone_suggestion: {
+    zone: 'Australia/Sydney',
+    reason:
+      'Australian banks other than Bankwest state their statement cut-offs in Sydney or Melbourne time, so Sydney is suggested. Check a late-evening transaction on a statement to be sure.',
+  },
+};
+
 const WEB = resolve(import.meta.dirname, '..', '..', '..', 'apps', 'web');
 const id = (n: number) => `01900000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const CO = id(0x185c1);
@@ -84,6 +95,9 @@ interface Account {
   aba_user_name: string | null;
   aba_fi_mnemonic: string | null;
   status: string;
+  statement_timezone: string;
+  statement_timezone_confirmed: boolean;
+  statement_timezone_suggestion: { zone: string; reason: string };
 }
 
 const GL = [
@@ -214,6 +228,8 @@ async function fakeApi(page: Page, who: keyof typeof ME): Promise<Fake> {
           aba_user_name: opt('aba_user_name'),
           aba_fi_mnemonic: opt('aba_fi_mnemonic'),
           status: 'active',
+          ...ZONE,
+          statement_timezone: String(body['statement_timezone'] ?? 'Australia/Sydney'),
         };
         f.accounts.push(account);
         return send(route, 201, { account, replayed: false });
@@ -290,6 +306,7 @@ const operating: Account = {
   aba_user_name: 'HARBOUR CO',
   aba_fi_mnemonic: 'CBA',
   status: 'active',
+  ...ZONE,
 };
 
 for (const width of [1440, 390]) {
@@ -345,6 +362,8 @@ for (const width of [1440, 390]) {
           apca_user_id: '123456',
           aba_user_name: 'HARBOUR CO',
           aba_fi_mnemonic: 'CBA',
+          // T-0500: the zone suggested for BSB 062, confirmed by adding the account.
+          statement_timezone: 'Australia/Sydney',
         },
       },
     ]);

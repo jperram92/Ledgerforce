@@ -20,6 +20,17 @@ import { test, expect } from '@ledgerforce/testing/evidence';
 import { ROLE_TEMPLATES } from '../../../packages/shared/src/rbac/index.ts';
 import { genericnessProbe } from '../fixtures/genericness.ts';
 
+/** T-0500 (ADR-0148): the statement time zone fields every bank account view now carries. */
+const ZONE = {
+  statement_timezone: 'Australia/Sydney',
+  statement_timezone_confirmed: true,
+  statement_timezone_suggestion: {
+    zone: 'Australia/Sydney',
+    reason:
+      'Australian banks other than Bankwest state their statement cut-offs in Sydney or Melbourne time, so Sydney is suggested. Check a late-evening transaction on a statement to be sure.',
+  },
+};
+
 const WEB = resolve(import.meta.dirname, '..', '..', '..', 'apps', 'web');
 const id = (n: number) => `01900000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const CO = id(0x183c1);
@@ -89,6 +100,9 @@ interface Account {
   aba_user_name: string | null;
   aba_fi_mnemonic: string | null;
   status: string;
+  statement_timezone: string;
+  statement_timezone_confirmed: boolean;
+  statement_timezone_suggestion: { zone: string; reason: string };
 }
 
 const account = (n: number, name: string, last3: string, status = 'active'): Account => ({
@@ -105,6 +119,7 @@ const account = (n: number, name: string, last3: string, status = 'active'): Acc
   aba_user_name: null,
   aba_fi_mnemonic: null,
   status,
+  ...ZONE,
 });
 const OPERATING = account(1, 'Operating', '678');
 const RESERVE = account(2, 'Reserve', '321');

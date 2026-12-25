@@ -79,6 +79,36 @@ export interface BankAccount {
   aba_user_name: string | null;
   aba_fi_mnemonic: string | null;
   status: string;
+  /** T-0500 (ADR-0148): the zone the bank dates its statement lines in. */
+  statement_timezone: string;
+  /** False while nobody has confirmed it (a suggestion, or an account from before T-0500). */
+  statement_timezone_confirmed: boolean;
+  /** The zone suggested for this account's BSB, and why. */
+  statement_timezone_suggestion: { zone: string; reason: string };
+}
+
+/** A match whose late-match outcome a zone change alters (T-0500). */
+export interface ZoneChangeMatch {
+  stripe_payout_id: string;
+  entry_no: string | null;
+  posted_on: string;
+  bank_date_before: string;
+  bank_date_after: string;
+}
+
+export interface ZoneChangePreview {
+  statement_timezone: string;
+  statement_timezone_confirmed: boolean;
+  zone: string;
+  become_late: ZoneChangeMatch[];
+  no_longer_late: ZoneChangeMatch[];
+}
+
+export interface ZoneChangeResult {
+  account: BankAccount;
+  changed: boolean;
+  became_late: ZoneChangeMatch[];
+  no_longer_late: ZoneChangeMatch[];
 }
 
 export interface BankGlAccount {
@@ -109,6 +139,8 @@ export interface BankAccountInput {
   apca_user_id?: string;
   aba_user_name?: string;
   aba_fi_mnemonic?: string;
+  /** T-0500: the statement time zone the person confirmed. */
+  statement_timezone?: string;
 }
 
 /** The ABA header of a bank account (ADR-0094): all three are set together. */
@@ -312,6 +344,17 @@ export interface SettingsClient {
     bankAccountId: string,
     key: string,
   ): Promise<{ account: BankAccount; changed: boolean; remittance_released: boolean }>;
+  bankAccountZonePreview(
+    companyId: string,
+    bankAccountId: string,
+    zone: string,
+  ): Promise<ZoneChangePreview>;
+  setBankAccountZone(
+    companyId: string,
+    bankAccountId: string,
+    zone: string,
+    idempotencyKey: string,
+  ): Promise<ZoneChangeResult>;
   billing(companyId: string): Promise<BillingSettings>;
   saveSeries(
     companyId: string,
@@ -441,6 +484,18 @@ export function createSettingsClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Se
         'POST',
         `/setup/bank-accounts/${encodeURIComponent(id)}/archive`,
         { company_id: c },
+        key,
+      ),
+    bankAccountZonePreview: (c, id, zone) =>
+      send(
+        'GET',
+        `/setup/bank-accounts/${encodeURIComponent(id)}/statement-timezone/preview${q(c)}&zone=${encodeURIComponent(zone)}`,
+      ),
+    setBankAccountZone: (c, id, zone, key) =>
+      send(
+        'PUT',
+        `/setup/bank-accounts/${encodeURIComponent(id)}/statement-timezone`,
+        { company_id: c, statement_timezone: zone },
         key,
       ),
     billing: (c) => send('GET', `/setup/billing${q(c)}`),

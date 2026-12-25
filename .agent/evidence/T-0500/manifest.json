@@ -1,0 +1,231 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0500",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-559",
+      "file": ".agent/evidence/T-0500/20261225-062859-SS-PLAT-559-bank-zone-preview-390.png",
+      "test": "web/settings-bank-timezone.spec.ts › SS-PLAT-559: changing the zone shows what it would raise before saving, then says what was raised @ 390 [T-0500]",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:28:59.206Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-559",
+      "file": ".agent/evidence/T-0500/20261225-062902-SS-PLAT-559-bank-zone-saved-390.png",
+      "test": "web/settings-bank-timezone.spec.ts › SS-PLAT-559: changing the zone shows what it would raise before saving, then says what was raised @ 390 [T-0500]",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:29:02.146Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-558",
+      "file": ".agent/evidence/T-0500/20261225-062858-SS-PLAT-558-bank-zone-notice-1440.png",
+      "test": "web/settings-bank-timezone.spec.ts › SS-PLAT-558: an unconfirmed Bankwest account gets a notice; adding an account preselects the suggested zone with its reason @ 1440 [T-0500]",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:28:58.699Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-558",
+      "file": ".agent/evidence/T-0500/20261225-062901-SS-PLAT-558-bank-zone-add-suggested-1440.png",
+      "test": "web/settings-bank-timezone.spec.ts › SS-PLAT-558: an unconfirmed Bankwest account gets a notice; adding an account preselects the suggested zone with its reason @ 1440 [T-0500]",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:29:01.921Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-558",
+      "file": ".agent/evidence/T-0500/20261225-062906-SS-PLAT-558-bank-zone-read-only-1440.png",
+      "test": "web/settings-bank-timezone.spec.ts › SS-PLAT-558: the Accountant sees each zone and the notice, but no form to change it [T-0500]",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:29:06.876Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-559",
+      "file": ".agent/evidence/T-0500/20261225-062908-SS-PLAT-559-bank-zone-preview-1440.png",
+      "test": "web/settings-bank-timezone.spec.ts › SS-PLAT-559: changing the zone shows what it would raise before saving, then says what was raised @ 1440 [T-0500]",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:29:08.459Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-559",
+      "file": ".agent/evidence/T-0500/20261225-062910-SS-PLAT-559-bank-zone-saved-1440.png",
+      "test": "web/settings-bank-timezone.spec.ts › SS-PLAT-559: changing the zone shows what it would raise before saving, then says what was raised @ 1440 [T-0500]",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:29:10.508Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-558",
+      "file": ".agent/evidence/T-0500/20261225-062914-SS-PLAT-558-bank-zone-notice-390.png",
+      "test": "web/settings-bank-timezone.spec.ts › SS-PLAT-558: an unconfirmed Bankwest account gets a notice; adding an account preselects the suggested zone with its reason @ 390 [T-0500]",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:29:14.516Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-558",
+      "file": ".agent/evidence/T-0500/20261225-062916-SS-PLAT-558-bank-zone-add-suggested-390.png",
+      "test": "web/settings-bank-timezone.spec.ts › SS-PLAT-558: an unconfirmed Bankwest account gets a notice; adding an account preselects the suggested zone with its reason @ 390 [T-0500]",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:29:16.065Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-558",
+      "file": ".agent/evidence/T-0500/20261225-062928-tests-unit.json",
+      "test": "3 test(s): packages/modules/bank/src/statement-timezone.test.ts › SS-PLAT-558 the suggested statement time zone [T-0500] › SS-PLAT-558 a Bankwest BSB (bank code 30) suggests Perth, with the reason to check it | packages/modules/bank/src/statement-timezone.test.ts › SS-PLAT-558 the suggested statement time zone [T-0500] › SS-PLAT-558 any other BSB suggests Sydney, whatever state the branch is in | packages/modules/bank/src/statement-timezone.test.ts › SS-PLAT-558 the suggested statement time zone [T-0500] › SS-PLAT-558 the list is the seven Australian region zones, Sydney first",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:29:28.674Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-542",
+      "file": ".agent/evidence/T-0500/20261225-062930-tests-db.json",
+      "test": "9 test(s): packages/db/src/payout-bank-date-upgrade.db.test.ts › SS-PLAT-542 the bank-date migration on a database with bank accounts [T-0496] › SS-PLAT-542 a bank account stored before is unchanged and dates in Australia/Sydney; failures get a nullable instant | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-542 one function gives the failure’s date at the bank [T-0496] › SS-PLAT-542 Sydney: 20:00 UTC is the next day; 12:59 and 13:00 UTC are either side of local midnight | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-542 one function gives the failure’s date at the bank [T-0496] › SS-PLAT-542 Sydney daylight saving: midnight is 14:00 UTC under AEST and 13:00 UTC under AEDT | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-542 one function gives the failure’s date at the bank [T-0496] › SS-PLAT-542 a zone behind UTC: 02:00 UTC on 07/11 is 06/11 in New York, but never before arrival | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-542 one function gives the failure’s date at the bank [T-0496] › SS-PLAT-542 a failure recorded without its instant keeps its stored date | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-542 one function gives the failure’s date at the bank [T-0496] › SS-PLAT-542 another tenant’s bank account is not read: its zone is not used (the stored date is) | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-542 one function gives the failure’s date at the bank [T-0496] › SS-PLAT-542 the zone must be a region name such as Australia/Perth: UTC, localtime, posixrules, Factory, Etc/… and posix/… are refused [bank review I2] | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-542 one function gives the failure’s date at the bank [T-0496] › SS-PLAT-542 the bank account’s zone: Sydney by default, a known zone only, and lf_app cannot change it without naming who chose it | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-542 one function gives the failure’s date at the bank [T-0496] › SS-PLAT-542 a stored failure date that disagrees with the failure’s instant is refused",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:29:30.767Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-543",
+      "file": ".agent/evidence/T-0500/20261225-062930-tests-db.json",
+      "test": "5 test(s): packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-543 the guard and the late-match handler compare on the bank date, both commit orders [T-0496] › SS-PLAT-543 Sydney, match then failure: A matched to the 07/11 line, failure at 20:00 UTC on 06/11 (07/11 local) → not flagged | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-543 the guard and the late-match handler compare on the bank date, both commit orders [T-0496] › SS-PLAT-543 Sydney, failure then match: the 06/11 line (before the local failure date) can be matched; the 07/11 line cannot | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-543 the guard and the late-match handler compare on the bank date, both commit orders [T-0496] › SS-PLAT-543 Sydney, either side of local midnight: 12:59 UTC on 08/11 (23:59 local) with the 09/11 line is flagged; 13:00 UTC (00:00 on 09/11) is not | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-543 the guard and the late-match handler compare on the bank date, both commit orders [T-0496] › SS-PLAT-543 New York, failure then match: 02:00 UTC on 07/11 is 06/11 at the bank, so the 06/11 line is refused | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-543 the guard and the late-match handler compare on the bank date, both commit orders [T-0496] › SS-PLAT-543 New York, match then failure: R matched to the 07/11 line, failure at 02:00 UTC on 07/11 (06/11 local) → flagged",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:29:30.767Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-544",
+      "file": ".agent/evidence/T-0500/20261225-062930-tests-db.json",
+      "test": "3 test(s): packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-544 the matcher uses the bank date [T-0496] › SS-PLAT-544 K and L fail at 20:00 UTC on 06/11 (07/11 at the bank): K’s 06/11 line is matched automatically, L’s 07/11 line is not | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-544 the return line is matched on the bank date [T-0496 bank review F5] › SS-PLAT-544 K’s return dated 21/11, 14 days after K failed at the bank (07/11) and 15 after its UTC date: matched to K’s failure entry | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-544 suggestions use the bank date [T-0496] › SS-PLAT-544 T’s suggestion for its 06/11 line (made while T was paid) stays open after T fails at 20:00 UTC on 06/11 (07/11 at the bank), and accepting it matches the line",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:29:30.767Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-545",
+      "file": ".agent/evidence/T-0500/20261225-062930-tests-db.json",
+      "test": "4 test(s): packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-545 the message and the release query [T-0496] › SS-PLAT-545 a flagged failure names its bank date and zone, without \"may differ by a day\", and keeps \"check the statement first\" | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-545 the message and the release query [T-0496] › SS-PLAT-545 a failure recorded before this change (no instant) keeps the UTC comparison and the old message | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-545 the message and the release query [T-0496] › SS-PLAT-545 the release query lists exactly what the handler flags, with the bank date: G and P (Sydney), R (New York); not A, B, H, K or T | packages/modules/bank/src/payout-bank-date.db.test.ts › SS-PLAT-545 the bank reconciliation shows the bank’s date of a failed payout [T-0496 bank review F4] › SS-PLAT-545 W failed at 20:00 UTC on 06/11 (07/11 at the bank): the failed-payout pair says it failed on 2026-11-07",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:29:30.767Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-558",
+      "file": ".agent/evidence/T-0500/20261225-062930-tests-db.json",
+      "test": "7 test(s): packages/modules/bank/src/statement-timezone.db.test.ts › SS-PLAT-558 the statement time zone is a setting a person confirms [T-0500] › SS-PLAT-558 a Bankwest account added without a zone stores Perth as a suggestion, not confirmed | packages/modules/bank/src/statement-timezone.db.test.ts › SS-PLAT-558 the statement time zone is a setting a person confirms [T-0500] › SS-PLAT-558 an account added with a zone by a person is confirmed by that person | packages/modules/bank/src/statement-timezone.db.test.ts › SS-PLAT-558 the statement time zone is a setting a person confirms [T-0500] › SS-PLAT-558 a zone given without the person who chose it is refused | packages/modules/bank/src/statement-timezone.db.test.ts › SS-PLAT-558 the statement time zone is a setting a person confirms [T-0500] › SS-PLAT-558 only the listed Australian zones are accepted | packages/modules/bank/src/statement-timezone.db.test.ts › SS-PLAT-558 the statement time zone is a setting a person confirms [T-0500] › SS-PLAT-558 lf_app may update only the zone, must name the user, cannot set who or when itself, and cannot touch the BSB | packages/modules/bank/src/statement-timezone.db.test.ts › SS-PLAT-558 the statement time zone is a setting a person confirms [T-0500] › SS-PLAT-558 another tenant cannot change it | packages/modules/bank/src/statement-timezone.db.test.ts › SS-PLAT-558 the statement time zone is a setting a person confirms [T-0500] › SS-PLAT-558 an update by direct SQL as lf_app, naming the user, is confirmed and audited like the app’s own",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:29:30.767Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-559",
+      "file": ".agent/evidence/T-0500/20261225-062930-tests-db.json",
+      "test": "8 test(s): packages/modules/bank/src/statement-timezone.db.test.ts › SS-PLAT-559 a change of zone hides nothing [T-0500] › SS-PLAT-559 AC-4 under Sydney the late match is silent; the preview counts it; the change to Perth confirms the zone, is audited and raises it with a note | packages/modules/bank/src/statement-timezone.db.test.ts › SS-PLAT-559 a change of zone hides nothing [T-0500] › SS-PLAT-559 AC-5 Perth: the failure first, then a match to the 06/11 line is refused | packages/modules/bank/src/statement-timezone.db.test.ts › SS-PLAT-559 a change of zone hides nothing [T-0500] › SS-PLAT-559 confirming the zone already set changes nothing and raises nothing | packages/modules/bank/src/statement-timezone.db.test.ts › SS-PLAT-559 a change of zone hides nothing [T-0500] › SS-PLAT-559 a flagged match the new zone no longer calls late keeps its issue open, and gets a note | packages/modules/bank/src/statement-timezone.db.test.ts › SS-PLAT-559 a zone change, a match, a failure and the late-match handler at the same time [T-0500] › SS-PLAT-559 change in flight (Perth to Sydney and back), then the failure: the handler waits for the change and reads the zone it committed | packages/modules/bank/src/statement-timezone.db.test.ts › SS-PLAT-559 a zone change, a match, a failure and the late-match handler at the same time [T-0500] › SS-PLAT-559 handler in flight under Sydney, then the change to Perth: the change waits, then sees the failure and raises it | packages/modules/bank/src/statement-timezone.db.test.ts › SS-PLAT-559 a zone change, a match, a failure and the late-match handler at the same time [T-0500] › SS-PLAT-559 change to Perth in flight, then a match of the 06/11 line: the guard waits and refuses it under Perth | packages/modules/bank/src/statement-timezone.db.test.ts › SS-PLAT-559 a zone change, a match, a failure and the late-match handler at the same time [T-0500] › SS-PLAT-559 a match of the 06/11 line in flight under Sydney, then the change to Perth: the change waits and then counts the committed match",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:29:30.767Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-558",
+      "file": ".agent/evidence/T-0500/20261225-062937-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/setup/bank-accounts-timezone.db.test.ts › SS-PLAT-558 the statement time zone over HTTP [T-0500] › SS-PLAT-558 added without a zone: the suggestion for the BSB, not confirmed; with a zone: confirmed by the person adding it | apps/api/src/setup/bank-accounts-timezone.db.test.ts › SS-PLAT-558 the statement time zone over HTTP [T-0500] › SS-PLAT-558 the list shows the zone, whether it is confirmed, and the suggestion | apps/api/src/setup/bank-accounts-timezone.db.test.ts › SS-PLAT-558 the statement time zone over HTTP [T-0500] › SS-PLAT-558 the change needs settings.setup.manage, a recent step-up and an Idempotency-Key; another tenant cannot change it | apps/api/src/setup/bank-accounts-timezone.db.test.ts › SS-PLAT-558 the statement time zone over HTTP [T-0500] › SS-PLAT-558 an unlisted zone is 400; another company’s account 404; without the outbox 503 and nothing changes",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:29:37.149Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-559",
+      "file": ".agent/evidence/T-0500/20261225-062937-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/setup/bank-accounts-timezone.db.test.ts › SS-PLAT-559 the preview and the change over HTTP [T-0500] › SS-PLAT-559 the preview answers before saving and changes nothing | apps/api/src/setup/bank-accounts-timezone.db.test.ts › SS-PLAT-559 the preview and the change over HTTP [T-0500] › SS-PLAT-559 confirming the suggestion records who and when, audits once; the same zone again is changed:false | apps/api/src/setup/bank-accounts-timezone.db.test.ts › SS-PLAT-559 the preview and the change over HTTP [T-0500] › SS-PLAT-559 a change of zone is audited with before and after, as the user who made it | apps/api/src/setup/bank-accounts-timezone.db.test.ts › SS-PLAT-559 the preview and the change over HTTP [T-0500] › SS-PLAT-559 an archived account’s zone cannot change: 409",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:29:37.149Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-558",
+      "file": ".agent/evidence/T-0500/20261225-062947-tests-web.json",
+      "test": "3 test(s): apps/web/src/settings/bank-timezone-logic.test.ts › SS-PLAT-558 the statement time zone in words [T-0500] › SS-PLAT-558 offers the seven Australian zones, named by city and state | apps/web/src/settings/bank-timezone-logic.test.ts › SS-PLAT-558 the statement time zone in words [T-0500] › SS-PLAT-558 suggests Perth for a Bankwest BSB, Sydney for any other, nothing until the BSB has its bank code | apps/web/src/settings/bank-timezone-logic.test.ts › SS-PLAT-558 the statement time zone in words [T-0500] › SS-PLAT-558 says whether the zone is confirmed, and gives a notice only when nobody confirmed it",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:29:47.811Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-559",
+      "file": ".agent/evidence/T-0500/20261225-062947-tests-web.json",
+      "test": "4 test(s): apps/web/src/settings/bank-timezone-logic.test.ts › SS-PLAT-559 what a change does, in words [T-0500] › SS-PLAT-559 the preview counts both kinds and says that nothing is closed | apps/web/src/settings/bank-timezone-logic.test.ts › SS-PLAT-559 what a change does, in words [T-0500] › SS-PLAT-559 after saving it says what was raised | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-559: a statement time zone change that no longer calls a flagged match late has its own words (T-0500) › SS-PLAT-559 says the earlier issue stays open and how to close the note, without Salesforce | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-559: a statement time zone change that no longer calls a flagged match late has its own words (T-0500) › SS-PLAT-559 the issue page says the earlier issue still needs a person",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:29:47.811Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-97",
+      "file": ".agent/evidence/T-0500/20261225-062947-tests-web.json",
+      "test": "9 test(s): apps/web/src/sync/sync-logic.test.ts › SS-PLAT-97: the filter and cursor live in the address › keeps a known status and a UUID cursor | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-97: the filter and cursor live in the address › drops anything the API would refuse (unknown status, a cursor that is not a UUID) | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-97: the filter and cursor live in the address › offers every API status plus \"all\", in a fixed order | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-97: the list query › defaults to open issues, 20 a page | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-97: the list query › \"all\" sends no status; the cursor goes as after | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-97: the list query › the client calls the T-0071 routes with the session cookie and JSON bodies | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-97: the list query › a refusal keeps its status and error code | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-97: status is a word (P2) › names every status | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-97: status is a word (P2) › labels the record type in plain words",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:29:47.811Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-99",
+      "file": ".agent/evidence/T-0500/20261225-062947-tests-web.json",
+      "test": "6 test(s): apps/web/src/sync/sync-logic.test.ts › SS-PLAT-99: which action each status allows › retry for open and ignored; ignore for open only; otherwise a reason | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-99: refusals in plain words › sync_issue_not_retryable | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-99: refusals in plain words › sync_issue_not_ignorable | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-99: refusals in plain words › queue_not_configured | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-99: refusals in plain words › invalid_note | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-99: refusals in plain words › falls back to the shared messages (permission refusals name the permission)",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:29:47.811Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-98",
+      "file": ".agent/evidence/T-0500/20261225-062947-tests-web.json",
+      "test": "11 test(s): apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › kind session_expired has its own heading and a next step | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › kind unavailable has its own heading and a next step | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › kind rate_limited has its own heading and a next step | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › kind request_limit has its own heading and a next step | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › kind throttled has its own heading and a next step | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › kind rejected has its own heading and a next step | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › kind malformed_response has its own heading and a next step | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › kind abandoned has its own heading and a next step | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › covers every kind the Salesforce connector and the outbox produce | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › a refused record (WriteBackRecordError) is named, and an unknown failure still guides | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-98: the error in plain words (P6, P9) › a known Salesforce code gives a specific step, from the code or from the message",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:29:47.811Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-521",
+      "file": ".agent/evidence/T-0500/20261225-062947-tests-web.json",
+      "test": "6 test(s): apps/web/src/sync/sync-logic.test.ts › SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) › names the bank reconciliation, not Salesforce, and says to check the statement first | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) › SS-PLAT-545 a failure dated on the bank's date (T-0496): the same advice without \"a day later than Stripe\" | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) › the inbox heading is the same from the code alone, whatever the error name | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) › the connector is named Stripe | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) › the issue page says what needs checking, not that a record was not sent or that books are unaffected | apps/web/src/sync/sync-logic.test.ts › SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) › every other issue keeps its page title and gloss",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:29:47.811Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-545",
+      "file": ".agent/evidence/T-0500/20261225-062947-tests-web.json",
+      "test": "1 test(s): apps/web/src/sync/sync-logic.test.ts › SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) › SS-PLAT-545 a failure dated on the bank's date (T-0496): the same advice without \"a day later than Stripe\"",
+      "commit": "3d69ceaf89ac-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:29:47.811Z",
+      "result": "passed"
+    }
+  ]
+}

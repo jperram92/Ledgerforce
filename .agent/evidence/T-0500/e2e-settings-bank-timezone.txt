@@ -1,0 +1,9 @@
+
+Running 5 tests using 2 workers
+
+[1/5] [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:299:3 › SS-PLAT-558: an unconfirmed Bankwest account gets a notice; adding an account preselects the suggested zone with its reason @ 1440 [T-0500]
+[2/5] [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:350:3 › SS-PLAT-559: changing the zone shows what it would raise before saving, then says what was raised @ 390 [T-0500]
+[3/5] [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:413:1 › SS-PLAT-558: the Accountant sees each zone and the notice, but no form to change it [T-0500]
+[4/5] [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:350:3 › SS-PLAT-559: changing the zone shows what it would raise before saving, then says what was raised @ 1440 [T-0500]
+[5/5] [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:299:3 › SS-PLAT-558: an unconfirmed Bankwest account gets a notice; adding an account preselects the suggested zone with its reason @ 390 [T-0500]
+  5 passed (28.9s)

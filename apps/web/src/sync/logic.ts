@@ -264,6 +264,11 @@ const OTHER_CODES: Record<string, { heading: string; next: string }> = {
     heading: 'A failed Stripe payout is matched to a later bank deposit',
     next: 'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry. Unmatching cannot be undone, and the bank may date the line a day later than Stripe, so check first.',
   },
+  // T-0500 (DL-1782): a statement time zone change no longer calls a flagged match late.
+  PAYOUT_ZONE_CHANGED: {
+    heading: 'A time zone change means a flagged bank match no longer looks late',
+    next: 'The earlier issue about this payout stays open. Check the bank statement line, then retry or ignore that issue; afterwards retry this note to close it.',
+  },
 };
 
 function knownCode(e: Pick<SyncIssueError, 'code' | 'message'>): keyof typeof CODES | null {
@@ -324,6 +329,15 @@ export function issueHeadline(
   status: SyncIssueStatus,
 ): { title: string; gloss: string } {
   const state = `Status: ${STATUS_WORD[status]}.`;
+  if (e.code === 'PAYOUT_ZONE_CHANGED') {
+    return {
+      title:
+        status === 'resolved'
+          ? `${record}: the note on the time zone change was closed`
+          : `${record}: a time zone change affects a flagged bank match`,
+      gloss: `${state} Nothing was changed in the books or the bank match; the earlier issue stays open until a person deals with it.`,
+    };
+  }
   if (e.code === 'PAYOUT_LATE_MATCH') {
     return {
       title:
