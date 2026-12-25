@@ -40,7 +40,8 @@ const MESSAGES: Record<PdfUnavailableKind, { title: string; message: string }> =
     title: 'This PDF needs to be checked',
     message:
       'This PDF was stored before LedgerForce recorded the bank details it shows, so it is not ' +
-      'handed out. Someone must check the invoice in Sync issues and issue it again.',
+      'handed out. An Owner, Finance Admin or Approver must compare it with the invoice details ' +
+      'on the invoice page and issue it again; until then it is listed in Sync issues.',
   },
 };
 

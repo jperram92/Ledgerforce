@@ -1,0 +1,85 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35981
+(node:12843) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:12842) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-email-remittance.db.test.ts (13 tests | 1 failed) 8611ms
+     × SS-PLAT-524 a PDF that prints no account: the email body shows no account designated since, and says to contact the business [T-0489 re-review N1] 454ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-remittance.db.test.ts > SS-PLAT-489 the invoice email holds a stored PDF whose remittance account was replaced [T-0470] > SS-PLAT-524 a PDF that prints no account: the email body shows no account designated since, and says to contact the business [T-0489 re-review N1]
+AssertionError: expected '<!doctype html>\n<html lang="en"><hea…' not to contain '063-000'
+
+- Expected
++ Received
+
+- 063-000
++ <!doctype html>
++ <html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><title>INV-000001</title><style>
++   @page { size: A4; margin: 18mm 16mm; }
++   body { font-family: Helvetica, Arial, sans-serif; font-size: 10.5pt; color: #111; }
++   h1 { font-size: 20pt; margin: 0 0 4mm; }
++   .parties { display: flex; justify-content: space-between; margin-bottom: 8mm; }
++   table { width: 100%; border-collapse: collapse; }
++   th, td { padding: 2mm 1.5mm; text-align: left; vertical-align: top; }
++   thead th { border-bottom: 1px solid #333; }
++   td.amount, th.amount { text-align: right; white-space: nowrap; }
++   .totals { width: 45%; margin-left: auto; margin-top: 6mm; }
++   .totals th { text-align: left; font-weight: normal; }
++   .totals tr.total th, .totals tr.total td { font-weight: bold; border-top: 1px solid #333; }
++   .meta td { padding: 0.5mm 0; }
++   .meta td:first-child { padding-right: 4mm; }
++   .pay { margin-top: 8mm; padding: 3mm 4mm; border: 1px solid #333; }
++   .pay a { color: #0b3d91; word-break: break-all; }
++   .pay + .pay { margin-top: 3mm; }
++   h2.how { font-size: 12pt; margin: 8mm 0 0; }
++   h2.how + .pay { margin-top: 3mm; }
++   .remit { margin-top: 1.5mm; }
++   .logo { display: block; max-height: 22mm; max-width: 70mm; margin-bottom: 4mm; }
++ </style></head>
++ <body>
++ <h1>Tax invoice</h1>
++ <div class="parties">
++   <div><strong>Harbour Co Pty Ltd</strong><br>ABN 51 824 753 556</div>
++   <table class="meta" style="width:auto"><tbody>
++     <tr><td>Invoice number</td><td><strong>INV-000001</strong></td></tr>
++     <tr><td>Issue date</td><td>5 Nov 2026</td></tr>
++     <tr><td>Due date</td><td>19 Nov 2026</td></tr>
++   </tbody></table>
++ </div>
++ <p>Bill to: <strong>Acme Pty Ltd</strong></p>
++ <table class="lines"><thead><tr><th>Description</th><th class="amount">Qty</th><th class="amount">Unit price</th><th>Tax code</th><th class="amount">GST</th><th class="amount">Amount</th></tr></thead>
++ <tbody>
++ <tr><td>Professional services</td><td class="amount">1</td><td class="amount">$1,000.00</td><td>GST</td><td class="amount">$100.00</td><td class="amount">$1,000.00</td></tr>
++ <tr><td>Subscription</td><td class="amount">1</td><td class="amount">$250.00</td><td>GST</td><td class="amount">$25.00</td><td class="amount">$250.00</td></tr>
++ </tbody></table>
++ <table class="totals"><tbody>
++   <tr><th>Subtotal (excl. GST)</th><td class="amount">$1,250.00</td></tr>
++   <tr><th>GST</th><td class="amount">$125.00</td></tr>
++   <tr class="total"><th>Total</th><td class="amount">$1,375.00</td></tr>
++ </tbody></table>
++ <h2 class="how">How to pay</h2>
++ <div class="pay pay-bank"><strong>Pay by bank transfer</strong><table class="meta remit"><tbody><tr><td>Account name</td><td>Harbour Co Pty Ltd</td></tr><tr><td>BSB</td><td>063-000</td></tr><tr><td>Account number</td><td>50607080</td></tr></tbody></table><br>Reference: <strong>INV-000001</strong><br><em class="remit-check">Our bank details do not change by email. If you are told they have changed, phone us on a number you already know and confirm before you pay.</em></div>
++ <p>Amounts in AUD.</p>
++ </body></html>
+
+ ❯ apps/worker/src/invoice-email-remittance.db.test.ts:213:24
+    211|     const m = sender.sent[0];
+    212|     for (const body of [m?.html ?? '', m?.text ?? '']) {
+    213|       expect(body).not.toContain('063-000');
+       |                        ^
+    214|       expect(body).not.toContain('50607080');
+    215|       expect(body).toContain(CONTACT_TO_PAY_LINE);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 28 passed (29)
+   Start at  20:51:02
+   Duration  20.22s (transform 7.80s, setup 0ms, import 15.88s, tests 18.79s, environment 0ms)
+

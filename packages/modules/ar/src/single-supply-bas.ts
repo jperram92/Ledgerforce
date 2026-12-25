@@ -289,7 +289,14 @@ export interface GstReconciliation {
   readonly controlAfterMoves: string;
   /** 1A as reported, before presentation (`reportedRaw`). */
   readonly reported1A: string;
-  /** reported1A − controlAfterMoves: differences R6 does not explain (GST-ADJ coding, cash basis). */
+  /**
+   * Decreasing adjustments of GST collected reported at 1B (GST-ADJ debits on the GST collected
+   * account: `credit_note_bas = ato_adjustment`, GP-058; bad debts), in the reported set: the
+   * period's own − the excluded entries' + the carried-in entries' (T-0456, RQ-0262, DL-1750).
+   * They are in the control movement but not in 1A. Zero on the cash basis (accruals-only lines).
+   */
+  readonly adjustment1B: string;
+  /** reported1A − adjustment1B − controlAfterMoves: differences R6 does not explain. */
   readonly unexplained: string;
   readonly moved: readonly MovedDecrease[];
 }
@@ -457,8 +464,10 @@ const lodgedCtes = (companyId: string, before: RawBuilder<unknown> | null = null
  * The end of `day` in the company's report time zone: what LedgerForce knew "on" that day is what
  * was recorded before this (ADR-0140 A8, re-review 4 T1).
  */
-const endOfDay = (day: string) =>
-  sql`((${day}::date + 1)::timestamp AT TIME ZONE app.sod_report_timezone())`;
+const endOfDay = (day: string) => endOfDayOf(sql`${day}::date`);
+/** endOfDay for a date expression (a column). */
+const endOfDayOf = (day: RawBuilder<unknown>) =>
+  sql`((${day} + 1)::timestamp AT TIME ZONE app.sod_report_timezone())`;
 
 /**
  * An adjustment note for decrease `d` is held on `day` (ADR-0140 R8, DL-1561): issued (printed date)
@@ -575,6 +584,40 @@ async function entryLabels(
   return Object.fromEntries(
     BAS_LABELS.map((l) => [l, numeric((sum.get(l) ?? new Decimal(0)).toString())]),
   ) as Record<BasLabel, string>;
+}
+
+/**
+ * GST-ADJ debits on the GST collected account reported at 1B (the tax query's accruals rule for an
+ * `adjustment` code: a debit on a tax account goes to its purchase labels), summed over groups of
+ * entries each in its own period; `entryIds: null` = every entry of the period. Zero on the cash
+ * basis, where adjustment-coded tax lines are not reported (T-0456, RQ-0262, DL-1750).
+ */
+async function gstAdjustment1B(
+  trx: Trx,
+  companyId: string,
+  basis: GstBasis,
+  groups: readonly { from: string; to: string; entryIds: readonly string[] | null }[],
+): Promise<Decimal> {
+  let sum = new Decimal(0);
+  if (basis !== 'accrual') return sum;
+  for (const g of groups) {
+    if (g.entryIds !== null && g.entryIds.length === 0) continue;
+    const r = await sql<{ amount: string | null }>`
+      SELECT sum(l.debit)::text AS amount
+        FROM app.journal_line l
+        JOIN app.journal_entry e ON e.tenant_id = l.tenant_id AND e.id = l.entry_id
+        JOIN app.tax_code t ON t.tenant_id = l.tenant_id AND t.id = l.tax_code_id
+       WHERE l.company_id = ${companyId}::uuid AND e.status <> 'draft'
+         AND e.entry_date BETWEEN ${g.from}::date AND ${g.to}::date
+         AND t.kind = 'adjustment' AND '1B' = ANY(t.purchase_labels) AND l.debit > 0
+         AND l.account_id IN (SELECT account_id FROM app.account_system_role
+                               WHERE company_id = ${companyId}::uuid AND role = 'GST_COLLECTED')
+         ${g.entryIds === null ? sql`` : sql`AND e.id = ANY(${sql.val([...g.entryIds])}::uuid[])`}`.execute(
+      trx,
+    );
+    sum = sum.plus(r.rows[0]?.amount ?? '0');
+  }
+  return sum;
 }
 
 /**
@@ -1190,13 +1233,26 @@ export async function prepareSingleSupplyBas(
   const controlAfterMoves = gstControl
     .plus(excludedTotal.decreaseTax)
     .minus(carriedInTotal.decreaseTax);
+  // T-0456 (DL-1750): GST-ADJ decreases of GST collected are at 1B, not in 1A, but in the control.
+  const adjustment1B = (
+    await gstAdjustment1B(trx, companyId, bas.basis, [{ from, to, entryIds: null }])
+  )
+    .minus(
+      await gstAdjustment1B(trx, companyId, bas.basis, [
+        { from, to, entryIds: excluded.map((m) => m.entryId) },
+      ]),
+    )
+    .plus(await gstAdjustment1B(trx, companyId, bas.basis, [...byPeriod.values()]));
   const gstReconciliation: GstReconciliation = {
     gstControl: numeric(gstControl.toString()),
     excludedTax: excludedTotal.decreaseTax,
     carriedInTax: carriedInTotal.decreaseTax,
     controlAfterMoves: numeric(controlAfterMoves.toString()),
     reported1A: reportedRaw['1A'],
-    unexplained: numeric(new Decimal(reportedRaw['1A']).minus(controlAfterMoves).toString()),
+    adjustment1B: numeric(adjustment1B.toString()),
+    unexplained: numeric(
+      new Decimal(reportedRaw['1A']).minus(adjustment1B).minus(controlAfterMoves).toString(),
+    ),
     moved: [
       ...excluded.map((m): MovedDecrease => ({
         ...m,
@@ -1237,7 +1293,9 @@ export async function prepareSingleSupplyBas(
               `the note is held: the supplier must hold the note when it lodges the BAS (GST Act ` +
               `s 29-20(3), GSTR 2013/2). Issue the notes before you lodge, or ` +
               `claim them in the first BAS you lodge while you hold the note: once this BAS is ` +
-              `recorded as lodged, the preparation of that BAS carries them in.`,
+              `recorded as lodged, LedgerForce carries them into that BAS's preparation, so do not ` +
+              // T-0488 re-review 1 (check 1, DL-1742): the claim is made by LedgerForce.
+              `add them by hand.`,
           },
         ];
 
@@ -1293,6 +1351,47 @@ const CREDIT_CORRECTED =
   'period of review, once only).';
 
 const period = (f: string, t: string) => `${f}..${t}`;
+
+const MONTH_WORDS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+/** 2026-10-21 → "21 Oct 2026" (T-0488 U4: messages people read use written dates). */
+const day = (d: string) =>
+  `${String(Number.parseInt(d.slice(8, 10), 10))} ${MONTH_WORDS[Number.parseInt(d.slice(5, 7), 10) - 1] ?? ''} ${d.slice(0, 4)}`;
+const FULL_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+/** A whole calendar month as "August 2026" (T-0488 re-review 1 W2, shorter); else "1 Jul ... to ...". */
+const span = (f: string, t: string) => {
+  const last = new Date(
+    Date.UTC(Number.parseInt(f.slice(0, 4), 10), Number.parseInt(f.slice(5, 7), 10), 0),
+  ).getUTCDate();
+  return f.endsWith('-01') && t.slice(0, 7) === f.slice(0, 7) && t.slice(8, 10) === String(last)
+    ? `${FULL_MONTHS[Number.parseInt(f.slice(5, 7), 10) - 1] ?? ''} ${f.slice(0, 4)}`
+    : `${day(f)} to ${day(t)}`;
+};
 
 /** At most `max` references named in a message; the warning's `decreases` lists them all. */
 const LISTED_MAX = 10;
@@ -1364,7 +1463,9 @@ async function staleClaimWarnings(
       recorded_on: string;
       recorded_at: Date;
       next_free: boolean;
+      may_differ: boolean;
     }>`
+      ${decreasesCte(companyId)}
       SELECT l.id::text, to_char(l.period_from, 'YYYY-MM-DD') AS from,
              to_char(l.period_to, 'YYYY-MM-DD') AS to, to_char(l.lodged_on, 'YYYY-MM-DD') AS lodged_on,
              to_char((l.created_at AT TIME ZONE app.sod_report_timezone())::date, 'YYYY-MM-DD') AS recorded_on,
@@ -1375,13 +1476,39 @@ async function staleClaimWarnings(
                           WHERE b.company_id = l.company_id
                             AND b.period_from > l.period_to AND b.period_from < ${from}::date
                             -- lodged after this record, so its preparation showed the warning
-                            AND b.lodged_on > (l.created_at AT TIME ZONE app.sod_report_timezone())::date) AS next_free
+                            AND b.lodged_on > (l.created_at AT TIME ZONE app.sod_report_timezone())::date) AS next_free,
+             -- T-0488 AC-5 (DL-1707): the replay is skipped when neither side can list a decrease.
+             -- The stored snapshot claims one, or a decrease over the limit, posted before the
+             -- end of the lodgement day, has a note held then (issued and recorded by that day)
+             -- and is dated in this period or in a period lodged and recorded by then: a
+             -- superset of what the replay can claim (its own held rows and its carries).
+             (EXISTS (SELECT 1 FROM app.bas_lodgement_snapshot_decrease x
+                       WHERE x.tenant_id = s.tenant_id AND x.snapshot_id = s.id
+                         AND x.treatment <> 'excluded')
+              OR EXISTS (
+                SELECT 1 FROM decreases d
+                  JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
+                 WHERE d.tax > ${ADJUSTMENT_NOTE_REQUIRED_OVER}::numeric
+                   AND d.recorded_at < ${endOfDayOf(sql`l.lodged_on`)}
+                   AND e.entry_date <= l.period_to
+                   AND EXISTS (SELECT 1 FROM app.adjustment_note n
+                                WHERE n.company_id = ${companyId}::uuid
+                                  AND n.source_type = d.source_type AND n.source_id = d.source_id
+                                  AND n.issue_date <= l.lodged_on
+                                  AND n.created_at < ${endOfDayOf(sql`l.lodged_on`)})
+                   AND (e.entry_date >= l.period_from
+                        OR EXISTS (SELECT 1 FROM app.bas_lodgement own
+                                    WHERE own.company_id = l.company_id
+                                      AND e.entry_date BETWEEN own.period_from AND own.period_to
+                                      AND own.period_to < l.period_from
+                                      AND own.created_at < ${endOfDayOf(sql`l.lodged_on`)})))) AS may_differ
         FROM app.bas_lodgement l
         JOIN app.bas_lodgement_snapshot s ON s.tenant_id = l.tenant_id AND s.lodgement_id = l.id
        WHERE l.company_id = ${companyId}::uuid
          AND s.origin = 'at_lodgement'
          AND (l.created_at AT TIME ZONE app.sod_report_timezone())::date > l.lodged_on
          AND (l.period_to < ${from}::date
+              OR l.period_from > ${to}::date
               OR (l.period_from = ${from}::date AND l.period_to = ${to}::date))
        ORDER BY l.period_from`.execute(trx)
   ).rows;
@@ -1393,6 +1520,11 @@ async function staleClaimWarnings(
     // after this record, which would have shown the warning, lies in between), or one that
     // carries the decrease. A lodged BAS shows its own.
     if (!self && lodgementId !== null) continue;
+    // ADR-0140 A9 (re-review 5 U1, DL-1704): a later BAS stored as claiming a decrease of an
+    // earlier period. A BAS between the two is not where the decrease belongs either way (R10:
+    // the first BAS lodged while the note was held), so it is told, and told not to claim it.
+    const between = l.from > to;
+    if (!l.may_differ) continue;
     const snap = await lodgedBasSnapshot(trx, { companyId, lodgementId: l.id });
     const storedClaims = new Map(
       (snap?.decreases ?? [])
@@ -1439,10 +1571,12 @@ async function staleClaimWarnings(
       ).rows;
       return rows.map(noteOf);
     };
-    const show = (k: string) => self || l.next_free || carriedHere.has(k);
-    const claimedLate = await notesOf(
-      storedOnly.map((x) => `${x.sourceType}:${x.sourceId}`).filter(show),
-    );
+    const show = (k: string) => self || (!between && (l.next_free || carriedHere.has(k)));
+    const claimedLate = (
+      await notesOf(
+        storedOnly.map((x) => `${x.sourceType}:${x.sourceId}`).filter((k) => between || show(k)),
+      )
+    ).filter((m) => !between || m.entryDate < from);
     const leftLate = knownOnly.filter(({ k }) => show(k)).map(({ m }) => m);
     if (claimedLate.length === 0 && leftLate.length === 0) continue;
 
@@ -1482,67 +1616,212 @@ async function staleClaimWarnings(
       const parts = [
         ...later.map(
           (o) =>
-            `the BAS for ${period(o.p_from, o.p_to)} was ${o.what === 'confirmed' ? 'confirmed' : 'recorded as lodged'} on ${o.on}`,
+            `the BAS for ${span(o.p_from, o.p_to)} was ${o.what === 'confirmed' ? 'confirmed' : 'recorded'} only on ${day(o.on)}`,
         ),
         ...ms.flatMap((m) => {
           const on = posted.get(`${m.sourceType}:${m.sourceId}`);
-          return on ? [`${m.reference} was recorded on ${on}`] : [];
+          return on ? [`${m.reference} was recorded only on ${day(on)}`] : [];
         }),
       ];
-      return parts.length > 0 ? parts.join('; ') : `a record was made after ${l.lodged_on}`;
+      return parts.length > 0 ? parts.join('; ') : `a record was made after ${day(l.lodged_on)}`;
     };
-    const listed = (ms: readonly MissingAdjustmentNote[]) =>
-      ms
-        .slice(0, LISTED_MAX)
-        .map((m) => `${m.reference} (${m.entryDate}, GST ${dollars(new Decimal(m.decreaseTax))})`)
-        .join(', ') + (ms.length > LISTED_MAX ? ` and ${String(ms.length - LISTED_MAX)} more` : '');
-    const subject = self ? 'This BAS' : `The BAS for ${period(l.from, l.to)}`;
-    const when =
-      `was recorded as lodged on ${l.recorded_on}, after its lodgement day ${l.lodged_on}, and ` +
-      `stores what LedgerForce prepared when it was recorded`;
+    const gst = (ms: readonly MissingAdjustmentNote[]) =>
+      `GST of ${dollars(ms.reduce((t, m) => t.plus(m.decreaseTax), new Decimal(0)))}` +
+      (ms.length > 1 ? ` in total (${String(ms.length)} decreases)` : '');
+    // T-0488 re-review 2 (X1 to X8, DL-1747): the decrease is identified by its contract
+    // reference and date, then called "this decrease"; the amount to add is given; the action
+    // follows the first sentence, then the single record that matters as the reason.
+    // Re-review 3 Y1 (DL-1755, supersedes DL-1747's GST naming): a reference is not unique and two
+    // decreases can share reference, date and GST, so when the company has more than one decrease
+    // with that reference on that day, each is named by its adjustment note number (unique per
+    // company, printed on the note); by its GST only if it has no note.
+    const sameDay = new Map<string, number>();
+    const noteNo = new Map<string, string>();
+    {
+      const named = [...claimedLate, ...leftLate];
+      if (named.length > 0) {
+        const refs = [...new Set(named.map((m) => m.reference))];
+        const rows = (
+          await sql<{ k: string; n: string }>`
+            ${decreasesCte(companyId)}
+            SELECT c.reference || '|' || to_char(e.entry_date, 'YYYY-MM-DD') AS k,
+                   count(*)::text AS n
+              FROM decreases d
+              JOIN app.single_supply_contract c ON c.company_id = ${companyId}::uuid AND c.id = d.contract_id
+              JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
+             WHERE c.reference IN (${sql.join(refs.map((r) => sql`${r}`))})
+             GROUP BY 1`.execute(trx)
+        ).rows;
+        for (const r of rows) sameDay.set(r.k, Number.parseInt(r.n, 10));
+        const notes = (
+          await sql<{ k: string; no: string }>`
+            SELECT n.source_type || ':' || n.source_id::text AS k, n.adjustment_note_no AS no
+              FROM app.adjustment_note n
+             WHERE n.company_id = ${companyId}::uuid
+               AND n.source_id::text IN (${sql.join(named.map((m) => sql`${m.sourceId}`))})`.execute(
+            trx,
+          )
+        ).rows;
+        for (const r of notes) noteNo.set(r.k, r.no);
+      }
+    }
+    const tax = (m: MissingAdjustmentNote) => dollars(new Decimal(m.decreaseTax));
+    const twin = (m: MissingAdjustmentNote) =>
+      (sameDay.get(`${m.reference}|${m.entryDate}`) ?? 1) > 1;
+    const nameOf = (m: MissingAdjustmentNote) => {
+      const base = `${m.reference} decrease of ${day(m.entryDate)}`;
+      if (!twin(m)) return base;
+      const no = noteNo.get(`${m.sourceType}:${m.sourceId}`);
+      return no ? `${base} (adjustment note ${no})` : `${base} with GST of ${tax(m)}`;
+    };
+    const itIsFor = (ms: readonly MissingAdjustmentNote[]) =>
+      ms.length === 1
+        ? `It is for the ${ms[0] ? nameOf(ms[0]) : 'decrease'}.`
+        : `It is for ${String(ms.length)} decreases: ` +
+          ms
+            .slice(0, LISTED_MAX)
+            .map((m) => {
+              // Re-review 3: a name that already carries the GST does not repeat it.
+              const name = nameOf(m);
+              return name.endsWith(tax(m)) ? name : `${name}, ${tax(m)}`;
+            })
+            .join('; ') +
+          (ms.length > LISTED_MAX ? ` and ${String(ms.length - LISTED_MAX)} more` : '') +
+          '.';
+    const thatName = self ? 'this BAS' : `the BAS for ${span(l.from, l.to)}`;
+    // X5: the record that matters: the BAS of the decrease's own period, or the decrease itself,
+    // recorded (or confirmed) after the lodgement day.
+    const ownCause = (ms: readonly MissingAdjustmentNote[]) => {
+      const parts = new Set<string>();
+      for (const m of ms) {
+        const o = later.find((r) => r.p_from <= m.entryDate && m.entryDate <= r.p_to);
+        const on = posted.get(`${m.sourceType}:${m.sourceId}`);
+        if (o)
+          parts.add(
+            `the BAS for ${span(o.p_from, o.p_to)} was not ${o.what === 'confirmed' ? 'confirmed' : 'recorded'} until ${day(o.on)}`,
+          );
+        else if (on) parts.add(`the ${nameOf(m)} was not recorded until ${day(on)}`);
+      }
+      return parts.size > 0 ? [...parts].join(', and ') : causes(ms);
+    };
     if (claimedLate.length > 0) {
-      const n = claimedLate.length;
-      const them = n === 1 ? 'it' : 'them';
-      const they = n === 1 ? 'it' : 'they';
+      const one = claimedLate.length === 1;
+      const where = self
+        ? 'your next BAS'
+        : between
+          ? `a BAS for a later period than ${span(l.from, l.to)}`
+          : 'this BAS';
+      const neither = `neither ${self ? 'this' : 'that'} BAS nor any other has claimed`;
+      // Review V1, W4 (ADR-0140 A9): every instruction to claim carries the condition that no
+      // other BAS has claimed it, and says to claim it once only. LedgerForce cannot see a claim
+      // added by hand to a later BAS (until T-0464), so the warning can repeat after one.
+      const action = one
+        ? `If ${neither} this decrease, add ${claimedLate[0] ? tax(claimedLate[0]) : ''} to 1B ` +
+          `on ${where} and keep a note. Claim it once only.`
+        : `For each decrease that ${neither}, add its GST to 1B on ${where} and keep a note. ` +
+          `Claim each once only.`;
       out.push({
         code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
         other: { from: l.from, to: l.to },
         decreases: claimedLate,
         message:
-          `${subject} ${when}: it is stored as claiming ${String(n)} decrease${n === 1 ? '' : 's'} ` +
-          `with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} (${listed(claimedLate)}) that ` +
-          `LedgerForce would not have claimed from the records it had on ${l.lodged_on}, because ` +
-          `${causes(claimedLate)}. If ${self ? 'this BAS' : 'that BAS'} as lodged did not claim ` +
-          `${them}, ${they} ${n === 1 ? 'has' : 'have'} never been claimed (GST overpaid, a credit ` +
-          `error)` +
-          (self
-            ? ': later BASs treat ' + them + ' as claimed here.'
-            : `: ${they} ${n === 1 ? 'is' : 'are'} not in this BAS, because LedgerForce treats ` +
-              `${them} as claimed there.`) +
-          ` Check that BAS as lodged. LedgerForce cannot yet store lodged figures that differ ` +
-          `from its preparation.`,
+          `${gst(claimedLate)} may never have been claimed (GST overpaid, a credit error). ` +
+          `${itIsFor(claimedLate)} ` +
+          (between
+            ? `${claimedLate.length === 1 ? 'It is' : 'They are'} not claimed in this BAS either way. `
+            : '') +
+          `Check ${thatName} as lodged. ${action} ` +
+          `Why: ${thatName} was lodged on ${day(l.lodged_on)} and recorded on ` +
+          `${day(l.recorded_on)}. It is stored as claiming ${one ? 'this decrease' : 'these decreases'}, ` +
+          `but LedgerForce would not have claimed ${one ? 'it' : 'them'} on the lodgement day, ` +
+          `because ${ownCause(claimedLate)}.`,
       });
     }
     if (leftLate.length > 0) {
-      const n = leftLate.length;
-      const them = n === 1 ? 'it' : 'them';
-      const they = n === 1 ? 'it' : 'they';
+      const one = leftLate.length === 1;
       const here = !self && leftLate.some((m) => carriedHere.has(`${m.sourceType}:${m.sourceId}`));
+      // Re-review 1 W1, re-review 2 X3 (DL-1742, DL-1747): the BAS stored as claiming each
+      // decrease is named, and the BAS to correct is named: the one lodged later (R10: the decrease
+      // belongs to the first BAS lodged while the note was held), on a same-day tie the BAS for the
+      // later period.
+      const claimers = (
+        await sql<{ k: string; p_from: string; p_to: string; lodged_on: string }>`
+          SELECT x.source_type || ':' || x.source_id::text AS k,
+                 to_char(o.period_from, 'YYYY-MM-DD') AS p_from,
+                 to_char(o.period_to, 'YYYY-MM-DD') AS p_to,
+                 to_char(o.lodged_on, 'YYYY-MM-DD') AS lodged_on
+            FROM app.bas_lodgement_snapshot_decrease x
+            JOIN app.bas_lodgement_snapshot os ON os.tenant_id = x.tenant_id AND os.id = x.snapshot_id
+            JOIN app.bas_lodgement o ON o.tenant_id = os.tenant_id AND o.id = os.lodgement_id
+           WHERE o.company_id = ${companyId}::uuid AND o.id <> ${l.id}::uuid
+             AND x.treatment <> 'excluded'
+             AND (x.source_type || ':' || x.source_id::text)
+                 IN (${sql.join(leftLate.map((m) => sql`${`${m.sourceType}:${m.sourceId}`}`))})
+           ORDER BY o.period_from`.execute(trx)
+      ).rows;
+      const byKey = new Map(leftLate.map((m) => [`${m.sourceType}:${m.sourceId}`, m]));
+      const groups = new Map<
+        string,
+        { c: (typeof claimers)[number]; ms: MissingAdjustmentNote[] }
+      >();
+      for (const c of claimers) {
+        const m = byKey.get(c.k);
+        if (!m) continue;
+        const k = `${c.p_from}|${c.p_to}`;
+        const g = groups.get(k) ?? { c, ms: [] };
+        g.ms.push(m);
+        groups.set(k, g);
+      }
+      const toCorrect = (c: (typeof claimers)[number]) => {
+        const mineLater =
+          l.lodged_on > c.lodged_on || (l.lodged_on === c.lodged_on && l.from > c.p_from);
+        // Named by its period even on its own page, so the reader cannot mistake which BAS.
+        const name = mineLater
+          ? `the BAS for ${span(l.from, l.to)}${self ? ' (this BAS)' : ''}`
+          : `the BAS for ${span(c.p_from, c.p_to)}`;
+        return (
+          `correct ${name} with the ATO: ` +
+          (l.lodged_on === c.lodged_on
+            ? 'both were lodged that day, and it is for the later period.'
+            : 'it was lodged later.')
+        );
+      };
+      const stored = [...groups.values()].map(
+        ({ c, ms }) =>
+          `The BAS for ${span(c.p_from, c.p_to)} is stored as claiming ` +
+          (one ? 'this decrease.' : `${ms.map(nameOf).join(' and ')}.`),
+      );
+      const only = [...groups.values()];
+      const action =
+        only.length > 0
+          ? `${stored.join(' ')} ` +
+            (one && only[0]
+              ? `If both BASs claimed it, ${toCorrect(only[0].c)} If only one claimed it, nothing ` +
+                `needs correcting. If either claimed it, do not claim it again.`
+              : `For each decrease that both BASs claimed, correct the BAS lodged later with the ` +
+                `ATO (on the same day, the BAS for the later period). If only one claimed it, ` +
+                `nothing needs correcting. If either BAS claimed a decrease, do not claim it again.`)
+          : here
+            ? `If it claimed ${one ? 'this decrease' : 'any of them'}, leave ${one ? 'it' : 'those'} out of this BAS.`
+            : `If it claimed ${one ? 'this decrease' : 'any of them'}, do not claim ${one ? 'it' : 'those'} again.`;
+      const why =
+        only.length > 0
+          ? `because ${only
+              .map(({ c }) => `the BAS for ${span(c.p_from, c.p_to)}`)
+              .join(
+                ' and ',
+              )} ${only.length > 1 ? 'were' : 'was'} already recorded as claiming ${one ? 'it' : 'them'}`
+          : `because ${causes(leftLate)}`;
       out.push({
         code: 'STORED_CLAIM_AFTER_LODGEMENT_DAY',
         other: { from: l.from, to: l.to },
         decreases: leftLate,
         message:
-          `${subject} ${when}: it is stored as leaving out ${String(n)} decrease${n === 1 ? '' : 's'} ` +
-          `with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} (${listed(leftLate)}) that ` +
-          `LedgerForce would have claimed from the records it had on ${l.lodged_on} (${causes(leftLate)} ` +
-          `later). If ${self ? 'this BAS' : 'that BAS'} as lodged claimed ${them}, ${they} ` +
-          `${n === 1 ? 'is' : 'are'} claimed there` +
-          (here
-            ? `, and claiming ${them} in this BAS as well underpays GST (a debit error): leave ` +
-              `${them} out of this BAS.`
-            : ', and claiming ' + them + ' again in a later BAS underpays GST (a debit error).') +
-          ` Check that BAS as lodged.`,
+          `${gst(leftLate)} may be claimed twice (GST underpaid, a debit error). ` +
+          `${itIsFor(leftLate)} Check ${thatName} as lodged. ${action} ` +
+          `Why: LedgerForce would have claimed ${one ? 'this decrease' : 'these decreases'} in ` +
+          `${thatName} on its lodgement day, ${day(l.lodged_on)}. ${one ? 'It was' : 'They were'} ` +
+          `left out when ${self ? 'this' : 'that'} BAS was recorded on ${day(l.recorded_on)}, ${why}.`,
       });
     }
   }

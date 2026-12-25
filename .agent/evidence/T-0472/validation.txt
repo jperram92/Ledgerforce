@@ -1,0 +1,17 @@
+T-0486/T-0472/T-0478 validation 2026-12-23 (d24e25d4)
+G-db:
+ Test Files  35 passed (35)
+      Tests  171 passed (171)
+G-unit:
+ Test Files  18 passed (18)
+      Tests  121 passed (121)
+G-apidb:
+ Test Files  74 passed (74)
+      Tests  608 passed (608)
+G-apiunit:
+ Test Files  19 passed (19)
+      Tests  347 passed (347)
+G-db = vitest --project db apps/worker packages/outbox; G-unit = --project unit apps/worker packages/outbox infra/test; G-apidb/G-apiunit = apps/api
+pnpm -r typecheck exit 0; pnpm lint exit 0; prettier --check . exit 0
+gate evidence/memory T-0486, T-0472, T-0478: PASS
+verify.sh not run (instructed)

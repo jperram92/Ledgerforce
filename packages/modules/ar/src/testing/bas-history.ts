@@ -234,3 +234,70 @@ export async function lodgeAt(x: History, p: Period, lodgedOn: string, when: str
   }
   return r;
 }
+
+/**
+ * Several decreases on ONE contract (T-0488 re-review 2, X1): each `[variationDate, variedNet,
+ * when]` varies the contract down to `variedNet`, recorded at `when`. Returns the variation ids.
+ * `reference` (re-review 3 Y1) gives the contract a reference another contract may already have:
+ * references are not unique.
+ */
+export async function contractDecreasesAt(
+  x: History,
+  changes: readonly (readonly [string, string, string])[],
+  reference = `RH-${String(x.seq + 1)}`,
+): Promise<{ reference: string; ids: string[] }> {
+  const n = ++x.seq;
+  const k = await x.f.inTenant((trx) =>
+    createSingleSupplyContract(trx, {
+      companyId: x.f.companyId,
+      partyId: x.acme,
+      reference,
+      contractDate: '2026-07-01',
+      knownNet: '10000.00',
+      confirmedBy: x.owner,
+      idempotencyKey: `rh-contract-${String(n)}`,
+    }),
+  );
+  await x.f.inTenant((trx) =>
+    recordSingleSupplyReceipt(trx, {
+      companyId: x.f.companyId,
+      contractId: k.contractId,
+      receiptDate: '2026-07-01',
+      gross: '3300.00',
+      depositTo: { accountId: x.f.acct['1010'] ?? '' },
+      idempotencyKey: `rh-${String(n)}-r`,
+    }),
+  );
+  const ids: string[] = [];
+  for (const [i, [variationDate, variedNet, when]] of changes.entries()) {
+    const v = await x.f.inTenant((trx) =>
+      recordSingleSupplyVariation(trx, {
+        companyId: x.f.companyId,
+        contractId: k.contractId,
+        variationDate,
+        variedNet,
+        reason: 'Scope reduced at the customer request',
+        idempotencyKey: `rh-vary-${String(n)}-${String(i)}`,
+        createdBy: x.owner,
+      }),
+    );
+    await moveRecordedAt(x, [
+      [
+        'UPDATE app.single_supply_variation SET created_at = $1::timestamptz WHERE company_id = $2::uuid AND id = $3::uuid',
+        [when, x.f.companyId, v.variationId],
+      ],
+    ]);
+    ids.push(v.variationId);
+  }
+  return { reference, ids };
+}
+
+/** The number of the adjustment note issued for a decrease (re-review 3 Y1). */
+export async function noteNumber(x: History, sourceId: string): Promise<string> {
+  const r = await x.f.inTenant((trx) =>
+    sql<{ no: string }>`
+      SELECT adjustment_note_no AS no FROM app.adjustment_note
+       WHERE company_id = ${x.f.companyId}::uuid AND source_id = ${sourceId}::uuid`.execute(trx),
+  );
+  return r.rows[0]?.no ?? '';
+}

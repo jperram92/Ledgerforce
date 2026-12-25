@@ -1,0 +1,59 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:41503
+ ❯ |db| packages/modules/ar/src/reminders-held-email.db.test.ts (2 tests | 2 failed) 1208ms
+     × SS-PLAT-513 held invoices get no reminder and no log row; a posting request alone does not hold 25ms
+     × SS-PLAT-513 once the invoice email is delivered, the next run queues the reminder 12ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/reminders-held-email.db.test.ts > SS-PLAT-513 no reminder while the invoice email is held [T-0487] > SS-PLAT-513 held invoices get no reminder and no log row; a posting request alone does not hold
+AssertionError: expected [ …(3) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+  [
++   "01a2a49c-9bda-73bd-8203-79eab7114c8f",
++   "01a2a49c-9c03-76cb-b1fe-3b076e40da61",
+    "01a2a49c-9c1e-7190-8f7d-73256d4fd663",
+  ]
+
+ ❯ packages/modules/ar/src/reminders-held-email.db.test.ts:104:46
+    102|     ).toEqual(new Set([ids.failed, ids.waiting]));
+    103|     const r = await run('2026-11-26');
+    104|     expect(r.queued.map((q) => q.invoiceId)).toEqual([ids.posting]);
+       |                                              ^
+    105|     expect(
+    106|       published.filter((e) => e.topic === REMINDER_QUEUED).map((e) => …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/modules/ar/src/reminders-held-email.db.test.ts > SS-PLAT-513 no reminder while the invoice email is held [T-0487] > SS-PLAT-513 once the invoice email is delivered, the next run queues the reminder
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "01a2a49c-9bda-73bd-8203-79eab7114c8f",
+- ]
++ []
+
+ ❯ packages/modules/ar/src/reminders-held-email.db.test.ts:123:46
+    121|     published.length = 0;
+    122|     const r = await run('2026-11-27');
+    123|     expect(r.queued.map((q) => q.invoiceId)).toEqual([ids.failed]);
+       |                                              ^
+    124|   });
+    125| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  20:34:13
+   Duration  2.93s (transform 530ms, setup 0ms, import 785ms, tests 1.21s, environment 0ms)
+

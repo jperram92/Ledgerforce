@@ -32,7 +32,12 @@ const outbox: DocumentOutbox = { publish: async () => {} };
 
 export async function createPostedInvoiceFixture(
   tenantId: string,
-  opts: { tdb?: LedgerFixture['tdb']; prefix?: string } = {},
+  opts: {
+    tdb?: LedgerFixture['tdb'];
+    prefix?: string;
+    /** The company's base currency, which its invoices are issued in (default AUD, as seeded). */
+    baseCurrency?: string;
+  } = {},
 ): Promise<PostedInvoiceFixture> {
   const f = await createLedgerFixture(tenantId, opts.tdb ? { tdb: opts.tdb } : {});
   const prefix = opts.prefix ?? 'INV-';
@@ -51,7 +56,11 @@ export async function createPostedInvoiceFixture(
       .execute();
     await trx
       .updateTable('app.company')
-      .set({ legal_name: 'Harbour Co Pty Ltd', abn: '51824753556' })
+      .set({
+        legal_name: 'Harbour Co Pty Ltd',
+        abn: '51824753556',
+        ...(opts.baseCurrency ? { base_currency: opts.baseCurrency } : {}),
+      })
       .where('id', '=', f.companyId)
       .execute();
     await seedTaxCodes(trx, f.companyId);

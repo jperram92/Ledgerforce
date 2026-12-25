@@ -1,0 +1,167 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42921
+ ❯ |api-db| apps/api/src/ar/invoice-pdf-versions.db.test.ts (9 tests | 8 failed) 4128ms
+     × SS-PLAT-509 the list shows date, size, reason, state and printed bank details as a status, never an account 35ms
+     × SS-PLAT-509 an earlier version needs ar.invoice.pdf_history.read: the AR clerk and the Accountant are refused 6ms
+     × SS-PLAT-509 the Approver and the Auditor get version 1 marked as replaced; the version in force is not served there 3ms
+     × SS-PLAT-509 the legacy PDF that needs review downloads marked as such 7ms
+     × SS-PLAT-510 the view shows today’s document and the masked account; the AR clerk is refused 2ms
+     × SS-PLAT-510 refusals: stale step-up, no key, changed digest, missing confirmations, short reason 22ms
+     × SS-PLAT-510 a reissue decision is recorded, audited and queues one request; the same key replays it 5ms
+     × SS-PLAT-510 a PDF in force needs no review; an invoice without a PDF is 404 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-versions.db.test.ts > SS-PLAT-509 earlier PDF versions are listed for ar.read and downloaded marked as replaced [T-0487] > SS-PLAT-509 the list shows date, size, reason, state and printed bank details as a status, never an account
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/ar/invoice-pdf-versions.db.test.ts:193:22
+    191|   it('SS-PLAT-509 the list shows date, size, reason, state and printed…
+    192|     const r = await call('GET', `${base(hist)}/versions${q(hist)}`, 'c…
+    193|     expect(r.status).toBe(200);
+       |                      ^
+    194|     const body = (await r.json()) as { versions: Record<string, unknow…
+    195|     expect(body.versions.map((v) => [v.version, v.state, v.printed, v.…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-versions.db.test.ts > SS-PLAT-509 earlier PDF versions are listed for ar.read and downloaded marked as replaced [T-0487] > SS-PLAT-509 an earlier version needs ar.invoice.pdf_history.read: the AR clerk and the Accountant are refused
+AssertionError: expected 404 to be 403 // Object.is equality
+
+- Expected
++ Received
+
+- 403
++ 404
+
+ ❯ apps/api/src/ar/invoice-pdf-versions.db.test.ts:214:24
+    212|     for (const who of ['clerk', 'accountant']) {
+    213|       const r = await call('GET', `${base(hist)}/versions/1${q(hist)}`…
+    214|       expect(r.status).toBe(403);
+       |                        ^
+    215|       expect(await r.json()).toMatchObject({ permission: 'ar.invoice.p…
+    216|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-versions.db.test.ts > SS-PLAT-509 earlier PDF versions are listed for ar.read and downloaded marked as replaced [T-0487] > SS-PLAT-509 the Approver and the Auditor get version 1 marked as replaced; the version in force is not served there
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/ar/invoice-pdf-versions.db.test.ts:222:24
+    220|     for (const who of ['approver', 'auditor']) {
+    221|       const r = await call('GET', `${base(hist)}/versions/1${q(hist)}`…
+    222|       expect(r.status).toBe(200);
+       |                        ^
+    223|       expect(r.headers.get('content-type')).toBe('application/pdf');
+    224|       expect(r.headers.get('content-disposition')).toContain(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-versions.db.test.ts > SS-PLAT-509 earlier PDF versions are listed for ar.read and downloaded marked as replaced [T-0487] > SS-PLAT-509 the legacy PDF that needs review downloads marked as such
+TypeError: Cannot read properties of undefined (reading 'map')
+ ❯ apps/api/src/ar/invoice-pdf-versions.db.test.ts:257:26
+    255|       await call('GET', `${base(leg)}/versions${q(leg)}`, 'legClerk')
+    256|     ).json()) as { versions: Record<string, unknown>[] };
+    257|     expect(list.versions.map((v) => [v.version, v.state, v.printed])).…
+       |                          ^
+    258|       [1, 'needs_review', 'not_recorded'],
+    259|     ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-versions.db.test.ts > SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-0487] > SS-PLAT-510 the view shows today’s document and the masked account; the AR clerk is refused
+AssertionError: expected 404 to be 403 // Object.is equality
+
+- Expected
++ Received
+
+- 403
++ 404
+
+ ❯ apps/api/src/ar/invoice-pdf-versions.db.test.ts:271:84
+    269| describe('SS-PLAT-510 the review of a legacy PDF: view, refusals, deci…
+    270|   it('SS-PLAT-510 the view shows today’s document and the masked accou…
+    271|     expect((await call('GET', `${base(leg)}/review${q(leg)}`, 'legCler…
+       |                                                                                    ^
+    272|     const r = await call('GET', `${base(leg)}/review${q(leg)}`, 'legAp…
+    273|     expect(r.status).toBe(200);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-versions.db.test.ts > SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-0487] > SS-PLAT-510 refusals: stale step-up, no key, changed digest, missing confirmations, short reason
+AssertionError: expected 404 to be 401 // Object.is equality
+
+- Expected
++ Received
+
+- 401
++ 404
+
+ ❯ apps/api/src/ar/invoice-pdf-versions.db.test.ts:306:26
+    304|     };
+    305|     const stale = await decide('legStale', reissueBody(view.digest));
+    306|     expect(stale.status).toBe(401);
+       |                          ^
+    307|     expect(await stale.json()).toMatchObject({ error: 'step_up_require…
+    308|     const noKey = await decide('legApprover', reissueBody(view.digest)…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-versions.db.test.ts > SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-0487] > SS-PLAT-510 a reissue decision is recorded, audited and queues one request; the same key replays it
+AssertionError: expected 404 to be 201 // Object.is equality
+
+- Expected
++ Received
+
+- 201
++ 404
+
+ ❯ apps/api/src/ar/invoice-pdf-versions.db.test.ts:335:22
+    333|     const key = randomUUID();
+    334|     const r = await decide('legApprover', reissueBody(view.digest), ke…
+    335|     expect(r.status).toBe(201);
+       |                      ^
+    336|     const body = (await r.json()) as {
+    337|       review: { id: string };
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-versions.db.test.ts > SS-PLAT-510 the review of a legacy PDF: view, refusals, decision [T-0487] > SS-PLAT-510 a PDF in force needs no review; an invoice without a PDF is 404
+AssertionError: expected 404 to be 409 // Object.is equality
+
+- Expected
++ Received
+
+- 409
++ 404
+
+ ❯ apps/api/src/ar/invoice-pdf-versions.db.test.ts:361:22
+    359|   it('SS-PLAT-510 a PDF in force needs no review; an invoice without a…
+    360|     const r = await call('GET', `${base(hist)}/review${q(hist)}`, 'app…
+    361|     expect(r.status).toBe(409);
+       |                      ^
+    362|     expect(await r.json()).toMatchObject({ error: 'review_not_needed' …
+    363|     const none = await call('GET', `${base(leg, leg.draftId)}/review${…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  8 failed | 1 passed (9)
+   Start at  20:46:13
+   Duration  21.03s (transform 9.48s, setup 0ms, import 14.00s, tests 4.13s, environment 0ms)
+

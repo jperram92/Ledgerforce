@@ -1,0 +1,493 @@
+
+Running 18 tests using 2 workers
+
+  ✘   2 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:291:3 › SS-PLAT-509: the invoice page lists PDF versions; an Approver downloads version 1 marked as replaced @ 390 [T-0487] (11.0s)
+  ✘   1 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:291:3 › SS-PLAT-509: the invoice page lists PDF versions; an Approver downloads version 1 marked as replaced @ 1440 [T-0487] (11.2s)
+  ✓   3 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:326:3 › SS-PLAT-509: an AR clerk sees the versions but no download of an earlier one @ 390 [T-0487] (6.3s)
+  ✓   4 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:326:3 › SS-PLAT-509: an AR clerk sees the versions but no download of an earlier one @ 1440 [T-0487] (6.6s)
+  ✘   5 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:345:3 › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 390 [T-0487] (30.1s)
+  ✘   6 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:345:3 › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 1440 [T-0487] (30.2s)
+  ✘   7 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:401:3 › SS-PLAT-511: "They do not match" prints nothing and offers a credit note @ 390 [T-0487] (30.2s)
+  ✘   8 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:401:3 › SS-PLAT-511: "They do not match" prints nothing and offers a credit note @ 1440 [T-0487] (30.8s)
+  ✘   9 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:427:3 › SS-PLAT-526: the details load on request, a fresh sign-in is asked on the page, and the email, recipients, amounts and line details are shown @ 390 [T-0487] (11.0s)
+  ✘  10 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:427:3 › SS-PLAT-526: the details load on request, a fresh sign-in is asked on the page, and the email, recipients, amounts and line details are shown @ 1440 [T-0487] (9.0s)
+  ✘  11 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:458:3 › SS-PLAT-526: nothing owed — the page says no email goes out @ 390 [T-0487] (30.1s)
+  ✘  12 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:458:3 › SS-PLAT-526: nothing owed — the page says no email goes out @ 1440 [T-0487] (30.1s)
+  ✘  13 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:482:3 › SS-PLAT-527: after your own mismatch "They match" stays disabled, with why and the credit note @ 390 [T-0487] (30.1s)
+  ✘  14 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:482:3 › SS-PLAT-527: after your own mismatch "They match" stays disabled, with why and the credit note @ 1440 [T-0487] (30.3s)
+  ✘  15 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:522:3 › SS-PLAT-528: while a decision is carried out no form is offered @ 390 [T-0487] (30.1s)
+  ✓  17 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:537:3 › SS-PLAT-529: an AR clerk gets no form and the details are not requested @ 390 [T-0487] (1.9s)
+  ✘  16 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:522:3 › SS-PLAT-528: while a decision is carried out no form is offered @ 1440 [T-0487] (30.1s)
+  ✓  18 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:537:3 › SS-PLAT-529: an AR clerk gets no form and the details are not requested @ 1440 [T-0487] (2.0s)
+
+
+  1) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:291:3 › SS-PLAT-509: the invoice page lists PDF versions; an Approver downloads version 1 marked as replaced @ 1440 [T-0487] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'PDF versions' }).getByRole('table', { name: 'PDF versions' })
+    Expected substring: "In use — the PDF given out now"
+    Received string:    "VersionStoredWhyBank details printedStatus220 Dec 2026, 2:15 pmIssued again: the bank account changedThe bank account in use nowIn use — sent to the customer11 Nov 2026, 12:02 pmFirst issuedA bank account no longer in useReplaced — do not send to the customer Download version 1 (replaced, do not send)"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'PDF versions' }).getByRole('table', { name: 'PDF versions' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'PDF versions' }).getByRole('table', { name: 'PDF versions' })
+        14 × locator resolved to <table class="admin-table" aria-label="PDF versions">…</table>
+           - unexpected value "VersionStoredWhyBank details printedStatus220 Dec 2026, 2:15 pmIssued again: the bank account changedThe bank account in use nowIn use — sent to the customer11 Nov 2026, 12:02 pmFirst issuedA bank account no longer in useReplaced — do not send to the customer Download version 1 (replaced, do not send)"
+
+
+      300 |     await expect(table).toContainText('Issued again: the bank account changed');
+      301 |     // Security review I-5: the page does not claim the PDF was sent.
+    > 302 |     await expect(table).toContainText('In use — the PDF given out now');
+          |                         ^
+      303 |     await expect(table).not.toContainText('sent to the customer');
+      304 |     await expect(table).toContainText('Replaced — do not send to the customer');
+      305 |     await expect(table).toContainText('A bank account no longer in use');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:302:25
+
+    Error Context: test-results/web-invoice-pdf-versions-S-ea31e-ed-as-replaced-1440-T-0487--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-S-ea31e-ed-as-replaced-1440-T-0487--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-S-ea31e-ed-as-replaced-1440-T-0487--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-S-ea31e-ed-as-replaced-1440-T-0487--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:345:3 › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 1440 [T-0487] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('region', { name: 'Check this PDF' }).getByRole('button', { name: 'Compare with today’s details' })
+
+
+      254 | async function startCheck(page: Page) {
+      255 |   const check = page.getByRole('region', { name: 'Check this PDF' });
+    > 256 |   await check.getByRole('button', { name: 'Compare with today’s details' }).click();
+          |                                                                             ^
+      257 |   return check;
+      258 | }
+      259 |
+        at startCheck (/home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:256:77)
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:351:25
+
+    Error Context: test-results/web-invoice-pdf-versions-S-f45c8-is-asked-first-1440-T-0487--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-S-f45c8-is-asked-first-1440-T-0487--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-S-f45c8-is-asked-first-1440-T-0487--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-S-f45c8-is-asked-first-1440-T-0487--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:401:3 › SS-PLAT-511: "They do not match" prints nothing and offers a credit note @ 1440 [T-0487] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('region', { name: 'Check this PDF' }).getByRole('button', { name: 'Compare with today’s details' })
+
+
+      254 | async function startCheck(page: Page) {
+      255 |   const check = page.getByRole('region', { name: 'Check this PDF' });
+    > 256 |   await check.getByRole('button', { name: 'Compare with today’s details' }).click();
+          |                                                                             ^
+      257 |   return check;
+      258 | }
+      259 |
+        at startCheck (/home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:256:77)
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:407:25
+
+    Error Context: test-results/web-invoice-pdf-versions-S-81eb2--a-credit-note-1440-T-0487--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-S-81eb2--a-credit-note-1440-T-0487--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-S-81eb2--a-credit-note-1440-T-0487--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-S-81eb2--a-credit-note-1440-T-0487--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:427:3 › SS-PLAT-526: the details load on request, a fresh sign-in is asked on the page, and the email, recipients, amounts and line details are shown @ 1440 [T-0487] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('region', { name: 'Check this PDF' }).getByRole('button', { name: 'Compare with today’s details' })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('region', { name: 'Check this PDF' }).getByRole('button', { name: 'Compare with today’s details' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Check this PDF' }).getByRole('button', { name: 'Compare with today’s details' })
+
+
+      432 |     await open(page, `/sales/invoices/${LEG}`, width);
+      433 |     const check = page.getByRole('region', { name: 'Check this PDF' });
+    > 434 |     await expect(check.getByRole('button', { name: 'Compare with today’s details' })).toBeVisible();
+          |                                                                                       ^
+      435 |     expect(fake.viewed, 'nothing is requested before the person asks').toBe(0);
+      436 |     fake.views.push({ status: 401, body: { error: 'step_up_required', max_age: 300 } });
+      437 |     await startCheck(page);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:434:87
+
+    Error Context: test-results/web-invoice-pdf-versions-S-3cc5a-ails-are-shown-1440-T-0487--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-S-3cc5a-ails-are-shown-1440-T-0487--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-S-3cc5a-ails-are-shown-1440-T-0487--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-S-3cc5a-ails-are-shown-1440-T-0487--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:458:3 › SS-PLAT-526: nothing owed — the page says no email goes out @ 1440 [T-0487] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('region', { name: 'Check this PDF' }).getByRole('button', { name: 'Compare with today’s details' })
+
+
+      254 | async function startCheck(page: Page) {
+      255 |   const check = page.getByRole('region', { name: 'Check this PDF' });
+    > 256 |   await check.getByRole('button', { name: 'Compare with today’s details' }).click();
+          |                                                                             ^
+      257 |   return check;
+      258 | }
+      259 |
+        at startCheck (/home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:256:77)
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:472:25
+
+    Error Context: test-results/web-invoice-pdf-versions-S-36c3e-email-goes-out-1440-T-0487--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-S-36c3e-email-goes-out-1440-T-0487--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-S-36c3e-email-goes-out-1440-T-0487--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-S-36c3e-email-goes-out-1440-T-0487--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:482:3 › SS-PLAT-527: after your own mismatch "They match" stays disabled, with why and the credit note @ 1440 [T-0487] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('region', { name: 'Check this PDF' }).getByRole('button', { name: 'Compare with today’s details' })
+
+
+      254 | async function startCheck(page: Page) {
+      255 |   const check = page.getByRole('region', { name: 'Check this PDF' });
+    > 256 |   await check.getByRole('button', { name: 'Compare with today’s details' }).click();
+          |                                                                             ^
+      257 |   return check;
+      258 | }
+      259 |
+        at startCheck (/home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:256:77)
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:507:25
+
+    Error Context: test-results/web-invoice-pdf-versions-S-f6899-he-credit-note-1440-T-0487--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-S-f6899-he-credit-note-1440-T-0487--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-S-f6899-he-credit-note-1440-T-0487--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-S-f6899-he-credit-note-1440-T-0487--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  7) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:522:3 › SS-PLAT-528: while a decision is carried out no form is offered @ 1440 [T-0487] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('region', { name: 'Check this PDF' }).getByRole('button', { name: 'Compare with today’s details' })
+
+
+      254 | async function startCheck(page: Page) {
+      255 |   const check = page.getByRole('region', { name: 'Check this PDF' });
+    > 256 |   await check.getByRole('button', { name: 'Compare with today’s details' }).click();
+          |                                                                             ^
+      257 |   return check;
+      258 | }
+      259 |
+        at startCheck (/home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:256:77)
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:529:25
+
+    Error Context: test-results/web-invoice-pdf-versions-S-ec037-orm-is-offered-1440-T-0487--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-S-ec037-orm-is-offered-1440-T-0487--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-S-ec037-orm-is-offered-1440-T-0487--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-S-ec037-orm-is-offered-1440-T-0487--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  8) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:291:3 › SS-PLAT-509: the invoice page lists PDF versions; an Approver downloads version 1 marked as replaced @ 390 [T-0487] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'PDF versions' }).getByRole('table', { name: 'PDF versions' })
+    Expected substring: "In use — the PDF given out now"
+    Received string:    "VersionStoredWhyBank details printedStatus220 Dec 2026, 2:15 pmIssued again: the bank account changedThe bank account in use nowIn use — sent to the customer11 Nov 2026, 12:02 pmFirst issuedA bank account no longer in useReplaced — do not send to the customer Download version 1 (replaced, do not send)"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'PDF versions' }).getByRole('table', { name: 'PDF versions' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'PDF versions' }).getByRole('table', { name: 'PDF versions' })
+        14 × locator resolved to <table class="admin-table" aria-label="PDF versions">…</table>
+           - unexpected value "VersionStoredWhyBank details printedStatus220 Dec 2026, 2:15 pmIssued again: the bank account changedThe bank account in use nowIn use — sent to the customer11 Nov 2026, 12:02 pmFirst issuedA bank account no longer in useReplaced — do not send to the customer Download version 1 (replaced, do not send)"
+
+
+      300 |     await expect(table).toContainText('Issued again: the bank account changed');
+      301 |     // Security review I-5: the page does not claim the PDF was sent.
+    > 302 |     await expect(table).toContainText('In use — the PDF given out now');
+          |                         ^
+      303 |     await expect(table).not.toContainText('sent to the customer');
+      304 |     await expect(table).toContainText('Replaced — do not send to the customer');
+      305 |     await expect(table).toContainText('A bank account no longer in use');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:302:25
+
+    Error Context: test-results/web-invoice-pdf-versions-S-804c2-ked-as-replaced-390-T-0487--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-S-804c2-ked-as-replaced-390-T-0487--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-S-804c2-ked-as-replaced-390-T-0487--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-S-804c2-ked-as-replaced-390-T-0487--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  9) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:345:3 › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 390 [T-0487] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('region', { name: 'Check this PDF' }).getByRole('button', { name: 'Compare with today’s details' })
+
+
+      254 | async function startCheck(page: Page) {
+      255 |   const check = page.getByRole('region', { name: 'Check this PDF' });
+    > 256 |   await check.getByRole('button', { name: 'Compare with today’s details' }).click();
+          |                                                                             ^
+      257 |   return check;
+      258 | }
+      259 |
+        at startCheck (/home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:256:77)
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:351:25
+
+    Error Context: test-results/web-invoice-pdf-versions-S-a7849--is-asked-first-390-T-0487--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-S-a7849--is-asked-first-390-T-0487--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-S-a7849--is-asked-first-390-T-0487--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-S-a7849--is-asked-first-390-T-0487--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  10) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:401:3 › SS-PLAT-511: "They do not match" prints nothing and offers a credit note @ 390 [T-0487] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('region', { name: 'Check this PDF' }).getByRole('button', { name: 'Compare with today’s details' })
+
+
+      254 | async function startCheck(page: Page) {
+      255 |   const check = page.getByRole('region', { name: 'Check this PDF' });
+    > 256 |   await check.getByRole('button', { name: 'Compare with today’s details' }).click();
+          |                                                                             ^
+      257 |   return check;
+      258 | }
+      259 |
+        at startCheck (/home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:256:77)
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:407:25
+
+    Error Context: test-results/web-invoice-pdf-versions-S-a6734-s-a-credit-note-390-T-0487--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-S-a6734-s-a-credit-note-390-T-0487--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-S-a6734-s-a-credit-note-390-T-0487--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-S-a6734-s-a-credit-note-390-T-0487--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  11) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:427:3 › SS-PLAT-526: the details load on request, a fresh sign-in is asked on the page, and the email, recipients, amounts and line details are shown @ 390 [T-0487] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('region', { name: 'Check this PDF' }).getByRole('button', { name: 'Compare with today’s details' })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('region', { name: 'Check this PDF' }).getByRole('button', { name: 'Compare with today’s details' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Check this PDF' }).getByRole('button', { name: 'Compare with today’s details' })
+
+
+      432 |     await open(page, `/sales/invoices/${LEG}`, width);
+      433 |     const check = page.getByRole('region', { name: 'Check this PDF' });
+    > 434 |     await expect(check.getByRole('button', { name: 'Compare with today’s details' })).toBeVisible();
+          |                                                                                       ^
+      435 |     expect(fake.viewed, 'nothing is requested before the person asks').toBe(0);
+      436 |     fake.views.push({ status: 401, body: { error: 'step_up_required', max_age: 300 } });
+      437 |     await startCheck(page);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:434:87
+
+    Error Context: test-results/web-invoice-pdf-versions-S-111b2-tails-are-shown-390-T-0487--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-S-111b2-tails-are-shown-390-T-0487--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-S-111b2-tails-are-shown-390-T-0487--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-S-111b2-tails-are-shown-390-T-0487--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  12) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:458:3 › SS-PLAT-526: nothing owed — the page says no email goes out @ 390 [T-0487] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('region', { name: 'Check this PDF' }).getByRole('button', { name: 'Compare with today’s details' })
+
+
+      254 | async function startCheck(page: Page) {
+      255 |   const check = page.getByRole('region', { name: 'Check this PDF' });
+    > 256 |   await check.getByRole('button', { name: 'Compare with today’s details' }).click();
+          |                                                                             ^
+      257 |   return check;
+      258 | }
+      259 |
+        at startCheck (/home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:256:77)
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:472:25
+
+    Error Context: test-results/web-invoice-pdf-versions-S-e79f4--email-goes-out-390-T-0487--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-S-e79f4--email-goes-out-390-T-0487--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-S-e79f4--email-goes-out-390-T-0487--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-S-e79f4--email-goes-out-390-T-0487--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  13) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:482:3 › SS-PLAT-527: after your own mismatch "They match" stays disabled, with why and the credit note @ 390 [T-0487] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('region', { name: 'Check this PDF' }).getByRole('button', { name: 'Compare with today’s details' })
+
+
+      254 | async function startCheck(page: Page) {
+      255 |   const check = page.getByRole('region', { name: 'Check this PDF' });
+    > 256 |   await check.getByRole('button', { name: 'Compare with today’s details' }).click();
+          |                                                                             ^
+      257 |   return check;
+      258 | }
+      259 |
+        at startCheck (/home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:256:77)
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:507:25
+
+    Error Context: test-results/web-invoice-pdf-versions-S-b9214-the-credit-note-390-T-0487--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-S-b9214-the-credit-note-390-T-0487--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-S-b9214-the-credit-note-390-T-0487--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-S-b9214-the-credit-note-390-T-0487--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  14) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:522:3 › SS-PLAT-528: while a decision is carried out no form is offered @ 390 [T-0487] 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('region', { name: 'Check this PDF' }).getByRole('button', { name: 'Compare with today’s details' })
+
+
+      254 | async function startCheck(page: Page) {
+      255 |   const check = page.getByRole('region', { name: 'Check this PDF' });
+    > 256 |   await check.getByRole('button', { name: 'Compare with today’s details' }).click();
+          |                                                                             ^
+      257 |   return check;
+      258 | }
+      259 |
+        at startCheck (/home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:256:77)
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:529:25
+
+    Error Context: test-results/web-invoice-pdf-versions-S-e2c74-form-is-offered-390-T-0487--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-S-e2c74-form-is-offered-390-T-0487--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-S-e2c74-form-is-offered-390-T-0487--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-S-e2c74-form-is-offered-390-T-0487--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  14 failed
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:291:3 › SS-PLAT-509: the invoice page lists PDF versions; an Approver downloads version 1 marked as replaced @ 1440 [T-0487] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:345:3 › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 1440 [T-0487] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:401:3 › SS-PLAT-511: "They do not match" prints nothing and offers a credit note @ 1440 [T-0487] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:427:3 › SS-PLAT-526: the details load on request, a fresh sign-in is asked on the page, and the email, recipients, amounts and line details are shown @ 1440 [T-0487] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:458:3 › SS-PLAT-526: nothing owed — the page says no email goes out @ 1440 [T-0487] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:482:3 › SS-PLAT-527: after your own mismatch "They match" stays disabled, with why and the credit note @ 1440 [T-0487] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:522:3 › SS-PLAT-528: while a decision is carried out no form is offered @ 1440 [T-0487] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:291:3 › SS-PLAT-509: the invoice page lists PDF versions; an Approver downloads version 1 marked as replaced @ 390 [T-0487] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:345:3 › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 390 [T-0487] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:401:3 › SS-PLAT-511: "They do not match" prints nothing and offers a credit note @ 390 [T-0487] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:427:3 › SS-PLAT-526: the details load on request, a fresh sign-in is asked on the page, and the email, recipients, amounts and line details are shown @ 390 [T-0487] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:458:3 › SS-PLAT-526: nothing owed — the page says no email goes out @ 390 [T-0487] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:482:3 › SS-PLAT-527: after your own mismatch "They match" stays disabled, with why and the credit note @ 390 [T-0487] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:522:3 › SS-PLAT-528: while a decision is carried out no form is offered @ 390 [T-0487] 
+  4 passed (3.4m)

@@ -1,0 +1,35 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:43295
+(node:12396) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:12397) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/customer-email-details.db.test.ts (16 tests | 1 failed) 11904ms
+     × SS-PLAT-523 the reminder waits for an invoice email of the same invoice being sent (the invoice-email lock) 274ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-523 SS-PLAT-524 the plain body and the reminder lock [T-0489 re-review N3] > SS-PLAT-523 the reminder waits for an invoice email of the same invoice being sent (the invoice-email lock)
+AssertionError: expected 'settled' to be 'pending' // Object.is equality
+
+Expected: "pending"
+Received: "settled"
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:501:43
+    499|       ]);
+    500|       sending = remindAll(x);
+    501|       expect(await stillPending(sending)).toBe('pending');
+       |                                           ^
+    502|     } finally {
+    503|       await c.query('COMMIT');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 28 passed (29)
+   Start at  20:50:38
+   Duration  23.08s (transform 7.73s, setup 0ms, import 15.96s, tests 23.32s, environment 0ms)
+

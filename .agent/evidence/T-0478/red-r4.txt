@@ -1,0 +1,35 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |api-unit| apps/api/src/security/error-location.test.ts (9 tests | 1 failed) 15ms
+     × T-0486 re-review 1 R4 (DL-1748): only the first 50 frames are looked at 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-unit| apps/api/src/security/error-location.test.ts > SS-PLAT-460 T-0478 errorLocation > T-0486 re-review 1 R4 (DL-1748): only the first 50 frames are looked at
+AssertionError: expected [ 'apps/api/src/x.ts:2' ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "apps/api/src/x.ts:2",
++ ]
+
+ ❯ apps/api/src/security/error-location.test.ts:147:7
+    145|         ROOT,
+    146|       ),
+    147|     ).toEqual([]);
+       |       ^
+    148|     expect(
+    149|       errorLocation(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed (9)
+   Start at  03:14:29
+   Duration  538ms (transform 51ms, setup 0ms, import 361ms, tests 15ms, environment 0ms)
+

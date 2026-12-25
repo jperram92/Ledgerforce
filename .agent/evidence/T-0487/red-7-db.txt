@@ -1,0 +1,368 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37201
+(node:23946) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-pdf-review.db.test.ts (16 tests | 10 failed) 14788ms
+     × SS-PLAT-511 SS-PLAT-529 a mismatch prints and sends nothing, keeps the PDF blocked and keeps the Sync issues open with a note saying what to do 243ms
+     × SS-PLAT-526 the view names the masked recipient and the amount owed; paid in full, the PDF is issued again and no email is sent 285ms
+     × SS-PLAT-526 a payment after the review is caught at send time: no email, also when the old held event is retried 207ms
+     × SS-PLAT-526 part paid: the email states the balance owing, the total and what was received, never the total as due 133ms
+     × SS-PLAT-527 the person who recorded the mismatch is refused and told why, also after a change and change back; another person may issue it 121ms
+     × SS-PLAT-528 a second review is refused while a reissue is pending 110ms
+     × SS-PLAT-528 two reviews at the same time: the second waits on the per-invoice lock and is then refused; one review, one request 184ms
+     × SS-PLAT-528 two deliveries of the held email at the same time send one email 10284ms
+     × SS-PLAT-529 an email held before failures carried an error code counts as held, and the review resolves its issue 115ms
+     × SS-PLAT-529 after a mismatch the email stays held, so the invoice is not reminded, and another person’s reissue resolves the issues 147ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-511 a person resolves a legacy PDF that needs review [T-0487] > SS-PLAT-511 SS-PLAT-529 a mismatch prints and sends nothing, keeps the PDF blocked and keeps the Sync issues open with a note saying what to do
+AssertionError: expected { status: 'ignored', …(2) } to match object { status: 'open', …(1) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "note": "PDF review 01a2a5e2-dc3d-7baa-a031-a9eca50b8cc5 found that the stored PDF does not match today's details. Credit this invoice and raise a new one, or ask another person to check it again.",
+-   "status": "open",
++   "note": "Resolved by PDF review 01a2a5e2-dc3d-7baa-a031-a9eca50b8cc5 (mismatch)",
++   "status": "ignored",
+  }
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:472:33
+    470|     // Security review L-2 (DL-1738): the invoice stays visible as nee…
+    471|     for (const id of [issueId, pdfIssue]) {
+    472|       expect(await issueOf(id)).toMatchObject({
+       |                                 ^
+    473|         status: 'open',
+    474|         note:
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-526 before the decision the person sees whether an email goes out, to whom and what is owed [T-0487] > SS-PLAT-526 the view names the masked recipient and the amount owed; paid in full, the PDF is issued again and no email is sent
+AssertionError: expected undefined to deeply equal { sends: true, reason: 'held', …(2) }
+
+- Expected:
+{
+  "cc": [],
+  "reason": "held",
+  "sends": true,
+  "to": [
+    "a•••@acme.example",
+  ],
+}
+
++ Received:
+undefined
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:557:26
+    555|     await holdEmail(x, sender);
+    556|     const before = await view(x);
+    557|     expect(before.email).toEqual({
+       |                          ^
+    558|       sends: true,
+    559|       reason: 'held',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-526 before the decision the person sees whether an email goes out, to whom and what is owed [T-0487] > SS-PLAT-526 a payment after the review is caught at send time: no email, also when the old held event is retried
+error: no active number series ar_receipt_document for company 01a2a5e2-df13-7392-afab-2e2cbd74a547
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ nextNumber packages/ledger/src/numbering.ts:20:13
+     18|   series: string,
+     19| ): Promise<string> {
+     20|   const r = await sql<{ no: string }>`
+       |             ^
+     21|     SELECT app.next_document_number(${companyId}, ${series}) AS no`.ex…
+     22|   const no = r.rows[0]?.no;
+ ❯ recordReceipt packages/modules/ar/src/receipts.ts:203:21
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ nextNumber packages/ledger/src/numbering.ts:20:13
+ ❯ recordReceipt packages/modules/ar/src/receipts.ts:203:21
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-526 before the decision the person sees whether an email goes out, to whom and what is owed [T-0487] > SS-PLAT-526 part paid: the email states the balance owing, the total and what was received, never the total as due
+error: no active number series ar_receipt_document for company 01a2a5e2-dfe5-72c1-a813-7984ac7669c5
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ nextNumber packages/ledger/src/numbering.ts:20:13
+     18|   series: string,
+     19| ): Promise<string> {
+     20|   const r = await sql<{ no: string }>`
+       |             ^
+     21|     SELECT app.next_document_number(${companyId}, ${series}) AS no`.ex…
+     22|   const no = r.rows[0]?.no;
+ ❯ recordReceipt packages/modules/ar/src/receipts.ts:203:21
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ nextNumber packages/ledger/src/numbering.ts:20:13
+ ❯ recordReceipt packages/modules/ar/src/receipts.ts:203:21
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-527 after a mismatch, only another person may record a reissue [T-0487] > SS-PLAT-527 the person who recorded the mismatch is refused and told why, also after a change and change back; another person may issue it
+AssertionError: expected { …(9) } to match object { reissueAllowed: true, …(1) }
+(24 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "mismatchByViewer": false,
+-   "reissueAllowed": true,
++   "digest": "c948f32a0a0a380cbdb1842d6a3a79310480894b960c9d11e0944e30145ecfdf",
++   "document": {
++     "acceptedPaymentMethods": [
++       "bank_transfer",
++     ],
++     "currency": "AUD",
++     "customer": {
++       "abn": null,
++       "name": "Acme Pty Ltd",
++     },
++     "dueDate": "2026-11-19",
++     "gross": "1375.0000",
++     "invoiceNo": "INV-000001",
++     "issueDate": "2026-11-05",
++     "lines": [
++       {
++         "description": "Professional services",
++         "gross": "1100.0000",
++         "net": "1000.0000",
++         "quantity": "1.0000",
++         "tax": "100.0000",
++         "taxCode": "GST",
++         "unitPrice": "1000.0000",
++       },
++       {
++         "description": "Subscription",
++         "gross": "275.0000",
++         "net": "250.0000",
++         "quantity": "1.0000",
++         "tax": "25.0000",
++         "taxCode": "GST",
++         "unitPrice": "250.0000",
++       },
++     ],
++     "net": "1250.0000",
++     "pricing": "exclusive",
++     "supplier": {
++       "abn": "51824753556",
++       "legalName": "Harbour Co Pty Ltd",
++     },
++     "tax": "125.0000",
++   },
++   "emailHeld": false,
++   "fileName": "INV-000001.pdf",
++   "latestReview": null,
++   "remittance": {
++     "bsb": "062-000",
++     "last3": "040",
++     "name": "Harbour Co Pty Ltd",
++   },
++   "renditionId": "01a2a5e2-e0d1-7e9d-bfb7-46e8a634692a",
++   "storedAt": 2026-12-24T02:30:39.057Z,
++   "version": 1,
+  }
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:635:15
+    633|     const outbox = recordingOutbox();
+    634|     const v = await view(x, reviewer);
+    635|     expect(v).toMatchObject({ reissueAllowed: true, mismatchByViewer: …
+       |               ^
+    636|     await decide(x, outbox, {
+    637|       ...reissueDecision(reviewer, v.digest),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-528 one review at a time, one email per invoice [T-0487] > SS-PLAT-528 a second review is refused while a reissue is pending
+AssertionError: expected { …(9) } to match object { Object (pending, reissueAllowed) }
+(35 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "pending": true,
+-   "reissueAllowed": false,
++   "digest": "c948f32a0a0a380cbdb1842d6a3a79310480894b960c9d11e0944e30145ecfdf",
++   "document": {
++     "acceptedPaymentMethods": [
++       "bank_transfer",
++     ],
++     "currency": "AUD",
++     "customer": {
++       "abn": null,
++       "name": "Acme Pty Ltd",
++     },
++     "dueDate": "2026-11-19",
++     "gross": "1375.0000",
++     "invoiceNo": "INV-000001",
++     "issueDate": "2026-11-05",
++     "lines": [
++       {
++         "description": "Professional services",
++         "gross": "1100.0000",
++         "net": "1000.0000",
++         "quantity": "1.0000",
++         "tax": "100.0000",
++         "taxCode": "GST",
++         "unitPrice": "1000.0000",
++       },
++       {
++         "description": "Subscription",
++         "gross": "275.0000",
++         "net": "250.0000",
++         "quantity": "1.0000",
++         "tax": "25.0000",
++         "taxCode": "GST",
++         "unitPrice": "250.0000",
++       },
++     ],
++     "net": "1250.0000",
++     "pricing": "exclusive",
++     "supplier": {
++       "abn": "51824753556",
++       "legalName": "Harbour Co Pty Ltd",
++     },
++     "tax": "125.0000",
++   },
++   "emailHeld": false,
++   "fileName": "INV-000001.pdf",
++   "latestReview": {
++     "buyerMatches": true,
++     "id": "01a2a5e2-e13a-7f5f-a97f-530585629b84",
++     "linesMatch": true,
++     "outcome": "reissue",
++     "reason": "Compared the old PDF with today: same seller, buyer, lines and amounts.",
++     "renditionId": "01a2a5e2-e131-7a09-98e8-31e2a0753a5e",
++     "reviewedAt": 2026-12-24T02:30:39.162Z,
++     "reviewedBy": "01a2a5e2-e132-7ce3-87f7-5b6d7466fe48",
++     "sellerMatches": true,
++     "snapshotSha256": "c948f32a0a0a380cbdb1842d6a3a79310480894b960c9d11e0944e30145ecfdf",
++     "syncIssueIds": [],
++   },
++   "remittance": {
++     "bsb": "062-000",
++     "last3": "040",
++     "name": "Harbour Co Pty Ltd",
++   },
++   "renditionId": "01a2a5e2-e131-7a09-98e8-31e2a0753a5e",
++   "storedAt": 2026-12-24T02:30:39.153Z,
++   "version": 1,
+  }
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:673:27
+    671|     const v = await view(x);
+    672|     await decide(x, outbox, reissueDecision(reviewer, v.digest));
+    673|     expect(await view(x)).toMatchObject({ pending: true, reissueAllowe…
+       |                           ^
+    674|     const other = await x.f.addUser('owner');
+    675|     await expect(decide(x, outbox, reissueDecision(other, v.digest))).…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/10]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-528 one review at a time, one email per invoice [T-0487] > SS-PLAT-528 two reviews at the same time: the second waits on the per-invoice lock and is then refused; one review, one request
+AssertionError: expected 'recorded' to be 'PENDING' // Object.is equality
+
+Expected: "PENDING"
+Received: "recorded"
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:713:26
+    711|     }
+    712|     await first;
+    713|     expect(await second).toBe('PENDING');
+       |                          ^
+    714|     const { rows } = await base.f.admin.query<{ n: number }>(
+    715|       `SELECT count(*)::int AS n FROM app.document_rendition_review WH…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/10]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-528 one review at a time, one email per invoice [T-0487] > SS-PLAT-528 two deliveries of the held email at the same time send one email
+AssertionError: expected 0 to be greater than or equal to 1
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:738:63
+    736|     const second = run(x, email, b).catch((e: unknown) => e);
+    737|     try {
+    738|       await expect.poll(advisoryWaiters, { timeout: 10_000 }).toBeGrea…
+       |                                                               ^
+    739|     } finally {
+    740|       hold.open();
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:738:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/10]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-529 which Sync issues a review touches, and held emails from before error codes [T-0487] > SS-PLAT-529 an email held before failures carried an error code counts as held, and the review resolves its issue
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:827:25
+    825|     });
+    826|     const v = await view(x);
+    827|     expect(v.emailHeld).toBe(true);
+       |                         ^
+    828|     expect(v.email).toMatchObject({ sends: true, reason: 'held' });
+    829|     const outbox = recordingOutbox();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-529 which Sync issues a review touches, and held emails from before error codes [T-0487] > SS-PLAT-529 after a mismatch the email stays held, so the invoice is not reminded, and another person’s reissue resolves the issues
+AssertionError: expected { status: 'ignored', …(2) } to match object { status: 'open' }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "status": "open",
++   "status": "ignored",
+  }
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:846:36
+    844|       reason: 'The buyer differs from the one on the PDF.',
+    845|     });
+    846|     expect(await issueOf(issueId)).toMatchObject({ status: 'open' });
+       |                                    ^
+    847|     expect((await view(x)).emailHeld).toBe(true);
+    848|     const other = await x.f.addUser('owner');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  10 failed | 6 passed (16)
+   Start at  02:30:31
+   Duration  18.34s (transform 1.12s, setup 0ms, import 2.23s, tests 14.79s, environment 0ms)
+

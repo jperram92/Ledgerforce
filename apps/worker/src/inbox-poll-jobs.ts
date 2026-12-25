@@ -62,6 +62,27 @@ export function runTenantInboxPoll(
   return pollTenantMailboxes(db, deps, tenantId);
 }
 
+const MAILBOX_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ERROR_KIND = /^[a-z][a-z_]{0,39}$/;
+
+/**
+ * The operator warning for one mailbox's poll, or null when it went well (T-0486, DL-1720): the
+ * mailbox id and the error kind only. Both are checked against strict patterns, so a value that
+ * is not a UUID or not a kind is reduced instead of printed, whatever the type says.
+ */
+export function inboxPollWarning(
+  r: Pick<PollResult, 'mailboxId' | 'status' | 'error'>,
+): string | null {
+  const mailbox = MAILBOX_ID.test(r.mailboxId) ? r.mailboxId : '(invalid id)';
+  const kind = (e: unknown) => (typeof e === 'string' && ERROR_KIND.test(e) ? e : 'unknown');
+  const name =
+    mailbox === '(invalid id)' ? 'bills mailbox (invalid id)' : `bills mailbox ${mailbox}`;
+  if (r.status === 'failed') return `${name}: poll failed (${kind(r.error)})`;
+  // Backed off after a failed token re-seal (T-0256): still an operator signal.
+  if (r.error) return `${name}: poll backed off (${kind(r.error)})`;
+  return null;
+}
+
 /** Worker (lf_app): consume `ap.inbox.poll`, one tenant per job. */
 export async function startInboxPollWorker(opts: {
   boss: PgBoss;
@@ -76,12 +97,8 @@ export async function startInboxPollWorker(opts: {
         const { tenantId } = parseTenantJob(job.data);
         const results = await runTenantInboxPoll(opts.db, opts.deps, tenantId);
         for (const r of results) {
-          if (r.status === 'failed') {
-            console.warn(`bills mailbox ${r.mailboxId}: poll failed (${r.error ?? 'unknown'})`);
-          } else if (r.error) {
-            // Backed off after a failed token re-seal (T-0256): still an operator signal.
-            console.warn(`bills mailbox ${r.mailboxId}: poll backed off (${r.error})`);
-          }
+          const line = inboxPollWarning(r);
+          if (line) console.warn(line);
         }
       }
     }),

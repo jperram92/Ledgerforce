@@ -1,0 +1,72 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42969
+ ❯ |api-db| apps/api/src/tax/bas-default-period.db.test.ts (3 tests | 2 failed) 1068ms
+     × SS-PLAT-535 no setting in force: the last calendar month, frequency null 37ms
+     × SS-PLAT-535 quarterly: the last full quarter before today in Sydney 18ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/tax/bas-default-period.db.test.ts > SS-PLAT-535 GET /tax/bas/default-period [T-0481] > SS-PLAT-535 no setting in force: the last calendar month, frequency null
+AssertionError: expected { from: '2026-11-01', …(4) } to deeply equal { from: '2026-11-01', …(8) }
+
+- Expected
++ Received
+
+  {
+-   "ended": true,
+    "frequency": null,
+    "from": "2026-11-01",
+-   "part_of_period": false,
+-   "settings_change_on": null,
+-   "settings_start_on": null,
+    "time_zone": "Australia/Sydney",
+    "to": "2026-11-30",
+    "today": "2026-12-24",
+  }
+
+ ❯ apps/api/src/tax/bas-default-period.db.test.ts:80:28
+     78|       .toISOString()
+     79|       .slice(0, 10);
+     80|     expect(await r.json()).toEqual({
+       |                            ^
+     81|       from: `${lastMonthEnd.slice(0, 7)}-01`,
+     82|       to: lastMonthEnd,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |api-db| apps/api/src/tax/bas-default-period.db.test.ts > SS-PLAT-535 GET /tax/bas/default-period [T-0481] > SS-PLAT-535 quarterly: the last full quarter before today in Sydney
+AssertionError: expected { from: '2026-07-01', …(4) } to deeply equal { from: '2026-07-01', …(8) }
+
+- Expected
++ Received
+
+  {
+-   "ended": true,
+    "frequency": "quarterly",
+    "from": "2026-07-01",
+-   "part_of_period": false,
+-   "settings_change_on": null,
+-   "settings_start_on": null,
+    "time_zone": "Australia/Sydney",
+    "to": "2026-09-30",
+    "today": "2026-12-24",
+  }
+
+ ❯ apps/api/src/tax/bas-default-period.db.test.ts:109:28
+    107|     ]);
+    108|     expect(e?.ended).toBe(true);
+    109|     expect(await r.json()).toEqual({
+       |                            ^
+    110|       from: e?.from,
+    111|       to: e?.to,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  09:17:03
+   Duration  5.74s (transform 2.40s, setup 0ms, import 3.74s, tests 1.07s, environment 0ms)
+

@@ -8445,3 +8445,391 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the card asked for a real 17.12 reproduction without Docker. The namespace gives exactly CI's 64 MB `/dev/shm` without affecting the other builders.
 - Alternatives: an LD_PRELOAD shim that fails posix_fallocate (not needed: the real tmpfs limit reproduces it).
 - ADR: none (no dependency added) · Status: accepted
+
+### DL-1719 — T-0486 AC-1: a worker without the Stripe key or payout owner consumes no payout sweep job; the queue keeps an unclaimed job 20 h
+- Date: 2026-12-23 · By: claude · Task: T-0486 · Category: security
+- Decision: `startStripePayoutSweepConsumer` starts the payout sweep only with the Stripe key and the payout owner; otherwise it starts nothing and logs one `stripe.payout_sweep_not_configured` warn line with the retention. T-0448's no-op consumer (`startStripePayoutSweepNoopWorker`) is removed. The schedule sends the job, so the 20 h retention (`STRIPE_PAYOUT_SWEEP_RETENTION_SECONDS`, the refund sweep's figure) is set on the queue: `installStripePayoutSweepSchedule` creates it with that retention, or updates an existing queue (pg-boss `updateQueue`). An unclaimed job is removed unfailed 20 to 44 h after it was sent (maintenance at most once a day, DL-1692). SS-PLAT-516 (RED before: the configured worker ran 6 of 12 jobs); SS-PLAT-442's no-op clause amended, its test now in `stripe-payout-sweep-mixed.db.test.ts`. A nightly count of unclaimed payout jobs, as DL-1693 added for refunds, is carded as T-0493 (the job is sent by pg-boss's scheduler, not by our fan-out).
+- Why: T-0486 AC-1; the property T-0480 removed for refunds (review L1, DL-1691).
+- Alternatives: per-job retention (not possible: pg-boss's scheduler sends the job with the queue policy); keep the no-op and log the job id (rejected as in DL-1689).
+- ADR: none · Status: accepted
+
+### DL-1720 — T-0486 AC-2, AC-4: inbox poll warnings hold mailbox id and kind only; the worker's consumer wiring moves to consumers.ts and is tested
+- Date: 2026-12-23 · By: claude · Task: T-0486 · Category: security
+- Decision: (AC-2) `inboxPollWarning` builds the bills inbox poll's operator warning from the mailbox id and error kind, each through a strict pattern (UUID; `^[a-z][a-z_]{0,39}$`); anything else is printed as `(invalid id)` or `unknown`. `PollResult.error` is already a fixed set of kinds (connector errors are mapped to `ImapErrorKind` before they reach it; other errors propagate to the job wrapper), so today's lines do not change; the check keeps that true if the type widens. SS-PLAT-517. (AC-4) `startWorkerConsumers` (`apps/worker/src/consumers.ts`) holds the consumer start-up main.ts had and returns the queues it consumes; main.ts calls it and logs the list. SS-PLAT-519 checks three configurations (bare; fully configured; key without payout owner) against the queues, warnings and log lines, and that a bare worker leaves the Stripe sweep jobs waiting.
+- Why: T-0486 AC-2 and AC-4 (T-0479 security review, "not checked").
+- Alternatives: test main.ts by spawning the process (rejected: needs SMTP, KMS and Chromium configuration and a real process; the wiring is the part that decides).
+- ADR: none · Status: accepted
+
+### DL-1721 — T-0486 AC-3: pg-boss's own completion error is an accepted risk; the completion data of every consumer stays empty
+- Date: 2026-12-23 · By: claude · Task: T-0486 · Category: security
+- Decision: if pg-boss's completion statement fails after a handler returned, pg-boss 12.37.1 passes that database error to its own `fail`, which stores it (message, stack, own properties) in `pgboss.job.output`; `safeJobHandler` cannot reach it. Accepted, because the statement carries only pg-boss's queue name, job ids and the completion data, and the completion data of every consumer is empty (handlers return nothing; the outbox worker's completed results carry no output, its failure outputs are a handler name and a UUID, or an error name through a pattern). Errors about such a statement (connection, timeout, deadlock, serialisation) name processes, relations or tuple positions, never tenant data; the data-bearing errors (for example a NUL in JSON, whose CONTEXT quotes the data) need completion data. SS-PLAT-518 pins that a reminder job and an outbox delivery complete with no stored output; a handler that returns data fails it. Rejected: a custom pg-boss database adapter that rewrites errors (replaces pg-boss's connection handling for a statement that carries no data); settling jobs inside the wrapper (duplicates pg-boss's settle logic and its fencing).
+- Why: T-0486 AC-3 (T-0479 security review, answer 1).
+- Alternatives: as above.
+- ADR: none · Status: accepted
+
+### DL-1722 — T-0472: errors raised before routing need no extra middleware; regression test added
+- Date: 2026-12-23 · By: claude · Task: T-0472 · Category: security
+- Decision: no new Express error middleware. With the API created under NODE_ENV=production (Express would then log `err.stack` from its final handler), four requests carrying a sentinel were checked: malformed JSON 400 (Nest's BadRequestException with the parser's message, which names a position, not the text; nothing logged), an undecodable URL parameter 404 (the router finds no match; Nest's default body names the requested path to the requester; nothing logged), a body over 100 kB 413 and an unsupported charset 415 (each one redacted line from RedactingExceptionFilter; the 415 body names the charset, upper-cased, to the requester). No sentinel and no stack reached stdout or stderr. RQ-0255 addendum 2 lists the middleware that can call `next(err)`: only Nest's body parsers and the router; our own readers (statement import, logo upload, inbound webhooks), rate limiting and CSRF answer themselves. Echoing the requester's own path or charset back in the 404/415 body is Nest's and body-parser's default and is not logged; left as is.
+- Why: T-0472 as corrected (DL-1671).
+- Alternatives: a final Express error handler (rejected: Nest 12.1.2 already routes these errors to the global filter, addendum 1).
+- ADR: none · Status: accepted
+
+### DL-1723 — T-0478: the redacted API error line names where it was raised (path:line) and our constraint; the api image enables source maps
+- Date: 2026-12-23 · By: claude · Task: T-0478 · Category: security
+- Decision: `unexpectedErrorLine` adds ` constraint <name>` for a database error whose `schema` is `app` or `audit` (constraint names come from our DDL; pattern `^[a-z][a-z0-9_]{0,62}$`) and ` at <path>:<line>[, <path>:<line>]` for the first two application stack frames (`errorLocation`). Frames are read only after the error's own header (`Error.prototype.toString`, i.e. `<name>: <message>`, which can hold request text and forged frames); if the stack does not start with that header nothing is read. A frame counts only under the install root (derived from the filter module's own location, the same in src and dist), outside node_modules, without `..`, and if its relative path matches `^(apps|packages)/…\.(ts|js|mjs)$` with no spaces, quotes, query or colon; only the line number is kept, no column, function name or arguments. So a path holds a source file name and a line digits only. In the built image the API runs from `apps/api/dist` (SWC, source maps emitted): without source maps a frame reads `apps/api/dist/…js:<line>`; the api image and `pnpm start` now run `node --enable-source-maps`, which maps it to `apps/api/src/…ts:<line>` (evidence `built-image-smoke.txt`). Workspace packages run from their TypeScript source either way.
+- Why: T-0458 security review L4: a bare `Error` or `TypeError` could not be located from the line.
+- Alternatives: log the whole stack (rejected: the first line is the message); keep the column and function name (rejected: function names can come from dynamic code, and file:line is enough); `process.setSourceMapsEnabled(true)` in main.ts (rejected: modules imported before the call stay unmapped).
+- ADR: none · Status: accepted
+
+### DL-1731 — T-0486/T-0472/T-0478 security review 1, API: errorLocation never throws and names only existing files; RQ-0255 and DL-1722 corrected
+- Date: 2026-12-24 · By: claude · Task: T-0478, T-0472 · Category: security
+- Decision: (L1) `errorLocation` returns `[]` on any exception, for example a malformed `%` in a `file://` frame or a `stack` getter that throws, so the redacted line is always logged. (L2) Requiring the header to match the current message is not enough. V8 fixes the stack header when the error is constructed, so a message cut back later is a prefix of the original header, and the forged frame after it cannot be told apart by text. A frame now counts only if all of these hold: the file exists under the install root, it has at least that many lines, and the path has no `.` segment (on top of the existing rules: after the header, no `..`, not node_modules, APP_FILE pattern). Line counts of found files are cached (at most 5000 entries; misses are not cached). In the image, `apps/api/src` and the workspace sources are present (`prod` stage `COPY . .`, .dockerignore drops tests only), so mapped and dist frames still resolve. The built-dist smoke check gives the same locations with and without source maps. (L3) RQ-0255 addendum 3 corrects addendum 2, and this entry corrects DL-1722: the malformed-JSON 400 can quote up to ten characters of the body back to the requester, and an undecodable parameter on a real route is 400 `Failed to decode param '<raw>'`, not 404. Both are tested; nothing is logged for either. (I4) Corrupt gzip (400, one redacted line) and an aborted upload (one redacted line) are now tested too. The test's capture also takes `console.*` calls, which Vitest intercepts before the streams.
+- Why: review L1 to L3 and I4.
+- Alternatives: (L2) compare the stack header with the current message only (rejected: the review's case passes it); drop locations whenever the message has a newline (rejected: the message can be cut to one line after the stack was built, which is the review's case); read V8 call sites through `Error.prepareStackTrace` (rejected: a process-wide hook that every library shares).
+- ADR: none · Status: accepted (corrects DL-1722's statements on malformed JSON and the undecodable parameter; DL-1722 stays as written)
+
+### DL-1732 — T-0486 security review 1, worker: nightly payout-sweep unclaimed check (T-0493); inbox settings checked on every worker; SS-PLAT-518 covers all consumers
+- Date: 2026-12-24 · By: claude · Task: T-0493, T-0486 · Category: security
+- Decision: (L4, T-0493) The owner queue `stripe.payouts.sweep.check` runs at 16:00 UTC, five minutes before the payout schedule, and is installed with that schedule and consumed by the scheduler. It counts the previous 24 hours' payout sweep jobs still waiting (`created`). If no job of that window is left at all, the night counts as one: a claimed job stays for days (completed or failed), while an unclaimed one may already be removed by the 20 h retention (DL-1692), and a first night after install is counted too, as for refunds (DL-1693). When the count is not zero it logs one warn line `{level: 'warn', event: 'stripe.payout_sweep_unclaimed', day, jobs}` (count and UTC day only); at zero it logs nothing. It reads pg-boss only. (I1) `inboxDepsFromEnv` reads `LF_MAILBOX_ALLOW_PRIVATE_HOSTS` and `LF_MAILBOX_OAUTH_*` on every worker, so an invalid setting stops the start without the KMS too, before any consumer starts. That restores the behaviour from before T-0486 (DL-1720 had silently dropped it), and the failure now comes earlier than before. (I2) SS-PLAT-518 now sends one job to each of the nine queues of a fully configured worker: all complete with no stored output.
+- Why: review L4, I1 and I2. The payout job is sent by pg-boss's scheduler with a random id, so the refund fan-out's fixed-id lookup (DL-1693) is not available. The check reads by creation time instead and leaves the sending unchanged.
+- Alternatives: (L4) send the payout job from an owner fan-out with a fixed id per day, as for refunds (rejected: replaces the stored schedule of every deployment for an operator signal the check gives); log from the payout worker (rejected: an unconfigured deployment has none). (I1) keep the change (rejected: no reason to accept a bad setting silently on some workers).
+- ADR: none · Status: accepted
+
+### DL-1748 — T-0486 re-review 1: the payout check's window comes from its scheduled 16:00; errorLocation looks at 50 frames; the stack header is fixed at the first read (note for DL-1731)
+- Date: 2026-12-24 · By: claude · Task: T-0493, T-0478 · Category: security
+- Decision: (R1) `checkStripePayoutSweepClaimed` takes the window from the check's scheduled time: the 24 hours before the last 16:00 UTC at or before the time it is given. The owner's worker passes the check job's creation time, so a check that runs late (the scheduler stopped after queueing it, or a retry 10 minutes or a night later) gives the on-time answer, and tonight's 16:05 job is never in the window. Tested at 16:07 in both directions and for a retry the next morning (SS-PLAT-522). (R4) `errorLocation` looks at no more than the first 50 frames (V8 records 10 by default), so a stack padded with forged frames costs at most 50 file checks. (R2, note for DL-1731) On Node 22.23.5, V8 fixes the stack header at the first read of `.stack`, not when the error is constructed. The conclusion of DL-1731 stands: a message cut back after that read is a prefix of the header, and the forged frame cannot be told apart by text. The code comment is corrected; DL-1731 stays as written.
+- Why: re-review 1 R1, R2 and R4. R3 (a forged frame naming a real file and line can mislead a reader but carries no request data) and R5 (a deployment without Stripe payouts logs the line nightly; a manually sent claimed job hides a removed scheduled one) are accepted as the review describes.
+- Alternatives: (R1) anchor on the check's run time minus five minutes (rejected: wrong for a retry the next morning); look up the schedule's next run in pg-boss (rejected: the creation time is enough and is what the job carries). (R4) cache misses too (rejected: an unbounded cache keyed by forged names).
+- ADR: none · Status: accepted
+
+### DL-1704 — T-0488 (re-review 5 U1): a BAS between the decrease and a later BAS stored as claiming it warns; ADR-0140 A9
+- Date: 2026-12-23 · By: claude · Task: T-0488 · Category: accounting
+- Decision: STORED_CLAIM_AFTER_LODGEMENT_DAY also replays late-recorded lodgements for a later period. A BAS not yet lodged whose period lies after a decrease's date and before the BAS stored as claiming it shows the warning, naming the claiming BAS and saying the decrease is not claimed in this BAS either way. ADR-0140 amendment A9 accepted under the DL-0263 delegation.
+- Why: the reviewer's history (July and September lodged, recorded in one batch; August prepared late at 0.00 with no warning). Under R10 the decrease belongs to the first BAS lodged while its note was held, so August's 0.00 is right but the preparer must be told where the claim rests. Research basis: RQ-0254 and the ATO correcting-GST-errors extracts of reviews 1 to 3 (no new sources; ato.gov.au not reachable from this environment).
+- Alternatives: changing only the model's definition of "belongs here" (rejected: the reviewer preferred the warning, and silence on August hides the stored claim); carrying the decrease into August (rejected: contradicts R10).
+- ADR: ADR-0140 A9 (Accepted) · Status: accepted
+
+### DL-1705 — T-0488 (U3, U4): stored-claim warning leads with the GST at stake and says what to do
+- Date: 2026-12-23 · By: claude · Task: T-0488 · Category: ui
+- Decision: the warning starts "GST of $X may never have been claimed (GST overpaid, a credit error)." or "... may be claimed twice (GST underpaid, a debit error).", uses written dates, says "this BAS" on its own page and ends with an action (claim it in your next BAS; add it to 1B on this BAS when you lodge it, and keep a note; leave it out of this BAS; or, for a BAS in between, it is not claimed here either way). The 100-word ISO-date text is replaced; T-0457's tests follow the new text.
+- Why: re-review 5 U3 and U4.
+- Alternatives: keeping the ISO dates for machine reading (rejected: the warning carries `other` and `decreases` for that).
+- ADR: ADR-0140 A9 · Status: accepted
+
+### DL-1706 — T-0488 (U2): the recording form separates a wrong lodged BAS from a right one
+- Date: 2026-12-23 · By: claude · Task: T-0488 · Category: ui
+- Decision: the recording notice says to check the figures against the BAS lodged; if they differ, still record it with the day it was lodged and keep a copy; then a two-item list: wrong (correct it with the ATO in a later BAS or a revision) or right (nothing needs correcting; check each later BAS because LedgerForce assumes these figures). The "Record it on the day you lodge" and "correct the difference" wording is gone.
+- Why: re-review 5 U2: the old text could send a preparer to correct a correct BAS, and read as an instruction about when to record.
+- Alternatives: the reviewer's single paragraph (adopted in substance; a list makes the two cases separate).
+- ADR: ADR-0140 A9 · Status: accepted
+
+### DL-1707 — T-0488 (AC-5): the late-record replay is measured and skipped when it cannot list anything
+- Date: 2026-12-23 · By: claude · Task: T-0488 · Category: architecture
+- Decision: the candidate query computes `may_differ` (stored snapshot claims a decrease, or a decrease over the limit posted by the end of the lodgement day had a note held then and is dated in that period or in a period lodged and recorded by then). Without it the replay is skipped. Measured with 60 late lodgements: median 1627 ms before, 122 to 304 ms after (on time 104 to 264 ms); worst case with a noted decrease in every period 506 ms. A test keeps a 5 s ceiling.
+- Why: the reviewer did not measure the speed; each preparation replays every late lodgement (about 6 statements each).
+- Alternatives: storing the replay result at recording time (rejected here: needs a migration and duplicates the rule; can follow if companies with many late records and many decreases appear); caching across requests (rejected: no request cache in the module).
+- ADR: ADR-0140 A9 · Status: accepted
+
+### DL-1708 — T-0488 (AC-2): model test generates gap orders; check (B) stated for a BAS in between
+- Date: 2026-12-23 · By: claude · Task: T-0488 · Category: process
+- Decision: catch-up histories add the orders July–September, July–October, July–September–October and July–August–October. When a later BAS is stored as claiming the decrease, (B) requires the BAS in between to list it and name that BAS (`betweenClaims`). U1 is a fixed history. The reviewer's seed 5501 passes (250 runs); seeds 45710, 1 and 2 pass at 400 runs. Removing the later-period replay fails the fixed history and the property.
+- Why: re-review 5 U1: (B) was not true for gap orders, which the model rarely generated.
+- Alternatives: none considered.
+- ADR: ADR-0140 A9 · Status: accepted
+
+
+### DL-1709 — T-0488 (accounting review 1, V1 to V3): every claim instruction carries "no BAS lodged since has claimed it" and "once only"
+- Date: 2026-12-24 · By: claude · Task: T-0488 · Category: accounting
+- Decision: STORED_CLAIM_AFTER_LODGEMENT_DAY texts for a decrease that may never have been claimed say "If <BAS> did not claim <ref>, and no BAS lodged since has claimed <ref>, add <ref> to 1B on <this BAS / your next BAS / a BAS lodged after it> and keep a note. Claim <ref> once only." Texts for a decrease stored as left out add "If a BAS lodged since also claimed <ref>, the GST was claimed twice: correct one of them with the ATO." The decrease is named by its reference and the BAS by its period. The texts reach about 100 words; the own-page test ceiling moves from 80 to 100 because completeness comes first. Supersedes the action wording in DL-1705 (that entry stays as written). No API or export carries a separate claim instruction; the recording form (U2) tells no one to claim and is unchanged.
+- Why: review 1 V1 (critical): following the old advice on October and again on November claimed the GST twice, because LedgerForce cannot see a claim added by hand. V2 (major): the "claimed twice" text left out the correction. V3: "it" stood for both the BAS and the decrease.
+- Alternatives: ending the warning after a BAS lodged on the same day as the late record (reviewer's option; not taken here, because an unrecorded later BAS cannot be seen, and T-0464 stores entered claims that settle it).
+- ADR: ADR-0140 A9 (corrected before merge) · Status: accepted
+
+### DL-1710 — T-0488 (review 1 V4, A9): the model reaches the BAS in between often; the warning may repeat until T-0464
+- Date: 2026-12-24 · By: claude · Task: T-0488 · Category: process
+- Decision: the model test adds gap histories shaped like U1 (weight 2 of 11: decrease, own period lodged, note, a later period lodged past one or two, batch record, the periods between and after prepared, sometimes the next lodged and recorded) and asserts at least max(1, runs/20) BASs in between per run (`betweenClaims`); seed 45710 at 40 runs reaches 5. ADR-0140 A9 states that the stored-claim warning can repeat after a BAS that already made the claim until T-0464, whose entered records settle it; T-0464's criteria include ending that repetition.
+- Why: review 1 V4 (2 to 4 in-between cases per 250 histories) and item 5 of the coordinator's review summary.
+- Alternatives: raising the weight of catch-up gap orders only (rejected: the in-between case also needs the between period prepared after the batch, which catch-up histories rarely do).
+- ADR: ADR-0140 A9 · Status: accepted
+
+### DL-1742 — T-0488 (accounting re-review 1, W1 to W5): the BAS lodged later is corrected; the action comes first
+- Date: 2026-12-24 · By: claude · Task: T-0488 · Category: accounting
+- Decision: for a decrease stored as left out, the stored-claim warning names the BAS stored as claiming it ("The BAS for August 2026 is stored as claiming RH-1.") and says "If both BASs claimed RH-1, the GST was claimed twice: correct the BAS lodged later with the ATO, and do not claim RH-1 again." This supersedes the V2 sentence of DL-1709. Every form puts the action straight after the first sentence and the reasons after "Why:"; a calendar month is written "August 2026"; the condition becomes "If neither it nor any other BAS has claimed RH-1" (W4); two or more decreases say "each of them that neither it nor any other BAS has claimed" (W3); all forms stay within 105 words (longest 101), tested on the own page, the next BAS, a BAS in between and two decreases. ADJUSTMENT_NOTES_NOT_HELD adds that LedgerForce carries the decreases in, so they are not added by hand. ADR-0140 A9 states when the repetition stops (a BAS lodged on a later day than the late record is recorded with a snapshot).
+- Why: re-review 1 W1 (critical): "If a BAS lodged since also claimed" was false when the stored claim was lodged first, so a careful reader concluded nothing needed correcting. Under R10 the decrease belongs to the first BAS lodged while the note was held, so the BAS lodged later is in error in both orders. W2 to W5 minor.
+- Alternatives: "correct one of them" (rejected: could lead to correcting the right BAS); leaving the 100-word ceiling (rejected: the BAS in between needs 101 words to stay complete).
+- ADR: ADR-0140 A9 (corrected before merge) · Status: accepted
+
+### DL-1747 — T-0488 (accounting re-review 2, X1 to X9): the decrease named by reference and date; the reviewer's texts adopted
+- Date: 2026-12-24 · By: claude · Task: T-0488 · Category: accounting
+- Decision: STORED_CLAIM_AFTER_LODGEMENT_DAY says which decrease it is for ("It is for the RH-1 decrease of 20 Jul 2026", with "with GST of $X" when the contract has another decrease that day) and then says "this decrease"; it gives the amount to add ("add $75.01 to 1B"); a BAS in between adds it "on a BAS for a later period than <claiming BAS>"; the "claimed twice" form names the BAS to correct (the one lodged later; on a same-day tie the BAS for the later period, named by its period, "(this BAS)" on its own page) and says "If only one claimed it, nothing needs correcting."; the reason names only the record that matters (the BAS of the decrease's own period, or the BAS stored as claiming it); the heading becomes "Check a BAS that was recorded late". The reviewer's replacement texts are used as written, with one change: on its own page the BAS to correct is named by its period with "(this BAS)" rather than "this BAS" alone, so it cannot be mistaken. The word ceiling is set from the real longest form, 125 words (both lodged on one day; a BAS in between 122; several late records 116, was 128). Supersedes the texts quoted in DL-1709 and DL-1742 (those entries stay as written).
+- Why: re-review 2 X1 (critical): "RH-1" is the contract's reference; with two decreases on one contract, a reader who found July's claim of the 10 Jul decrease added nothing, and the 20 Jul GST was never claimed. X2 to X9 minor, in the same sentences.
+- Alternatives: naming by adjustment-note number (rejected: a decrease warned about may have no note held yet); naming by entry id (rejected: means nothing to an owner).
+- ADR: ADR-0140 A9 (corrected before merge) · Status: accepted
+
+### DL-1755 — T-0488 (accounting re-review 3, Y1): a decrease that shares reference and date is named by its adjustment note; 130-word ceiling for one decrease
+- Date: 2026-12-24 · By: claude · Task: T-0488 · Category: accounting
+- Decision: corrects DL-1747 on naming. STORED_CLAIM_AFTER_LODGEMENT_DAY counts decreases per contract reference and date across the company (not per contract id); when there is more than one, each is named "the RH-1 decrease of 20 Jul 2026 (adjustment note <number>)". The GST ("with GST of $X") is only the fallback for a decrease with no note, and a list does not repeat a GST the name already carries. The optional wording of re-review 3 is taken: "If either BAS claimed a decrease, do not claim it again." (several, claimed twice), "They are not claimed in this BAS either way." (several, BAS in between), "were already recorded" (two claiming BASs). The word ceiling becomes 130 for one decrease (longest 129) and none for lists. DL-1747 stays as written; this entry supersedes its naming rule, its rejection of the note number and its 125-word ceiling.
+- Why: re-review 3 Y1 (critical, rare): reference, date and GST can all be equal, on one contract or on two contracts sharing a reference (references are not unique), and the reader then finds the claimed decrease and adds nothing. The note number is unique per company and printed on the note. DL-1747 rejected it because a decrease may have no note yet; in this warning a decrease over $75.00 was claimed or would have been, which needs a note held, so the number is normally there, and the GST remains as the fallback.
+- Alternatives: the GST alone (fails Y1); the entry or variation id (means nothing to an owner); listing every same-day decrease together (harmless but loses the one-decrease action).
+- ADR: ADR-0140 A9 (corrected before merge) · Status: accepted
+
+### DL-1749 — R6 on the cash basis: a decrease is left out of, and carried from, the period its cash is paid in; today that is always its own entry period
+- Date: 2026-12-24 · By: claude · Task: T-0456 · Category: accounting
+- Decision:
+  - On the cash basis, each cash-settled share of a decrease is attributed to the period in which the cash is paid, and R6 applies to each share in that period. The $75 threshold stays on the whole decrease.
+  - Every R6 decrease LedgerForce can post on the cash basis is one GP-044d refund. It is a single bank payment with no open item, attributed in full on its date: cancellation, variation and final-invoice reduction post nothing that needs a note on cash.
+  - So, for a company that has always been on the cash basis, the period it is left out of is its own period, whole. SS-PLAT-540 checks this only for the entries its own fixture posts; it does not detect a new command that posts an open item (wording corrected 2026-12-24 after accounting review 1, m3).
+  - This does not hold after a change from accruals to cash: a GP-044a credit refunded after the change is counted again in the refund period (accounting review 1, M1; card T-0499).
+  - Card T-0505 holds the selection by settled share for the day a split settlement can be recorded; card T-0499 (release condition, DL-1765) holds the change-of-basis finding (split 2026-12-24 after accounting review 1).
+- Why: RQ-0262 Findings 1–2 (s 29-5(2) and the ATO cash-basis extracts recorded in RQ-0097, RQ-0171 and RQ-0184; the note rule recorded in RQ-0253). The ATO and vendor sites were not reachable from this session.
+- Alternatives:
+  - select cash-basis decreases by settled share now (rejected: no product path produces one, and the change would rewrite decreaseTreatment, which another builder is editing);
+  - apply the threshold per share (rejected: less conservative, unsourced).
+- ADR: none (within ADR-0140 R6/R8) · Status: accepted
+
+### DL-1750 — The GST reconciliation deducts the decreasing adjustments of GST collected reported at 1B
+- Date: 2026-12-24 · By: claude · Task: T-0456 · Category: accounting
+- Decision:
+  - `GstReconciliation` gains `adjustment1B`: GST-ADJ debits on the GST collected account, reported at 1B, in the reported set (the period's own, less the excluded entries', plus the carried-in entries' from their own periods). It is zero on the cash basis.
+  - `unexplained = reported1A − adjustment1B − controlAfterMoves`.
+  - The API returns `adjustment_1b`. The BAS page shows the row "Less: decreasing adjustments of GST collected reported at 1B" when it is not zero.
+  - Labels are unchanged: the T-0427 moves were already right under `ato_adjustment` and on the cash basis (SS-PLAT-538/539, five mutations killed).
+- Why: under `credit_note_bas = ato_adjustment` the decrease is in the control movement but at 1B, not 1A. The reconciliation showed false differences: October 1,100.00 (held decreases at 1B) and November 75.01 (the carried one). RED captured in `.agent/evidence/T-0456/red.txt`.
+- Alternatives:
+  - compare the control with 1A − 1B (rejected: 1B also holds input tax credits);
+  - report GST-ADJ decreases in 1A (rejected: contradicts GP-058).
+- ADR: none (an additive response field; ADR-0140 R6 presentation unchanged) · Status: accepted
+
+### DL-1751 — The T-0475 notice is no longer needed for cash-basis and ato_adjustment R6 figures
+- Date: 2026-12-24 · By: claude · Task: T-0456 · Category: process
+- Decision: T-0456 proves the R6 labels and the reconciliation on both settings for every decrease LedgerForce can post (SS-PLAT-538..541), so T-0475 AC-3 (m4 notice) is no longer a release need for these cases. T-0475's M2 (lodged-form labels) and m2 (G labels on error corrections) are unaffected.
+- Why: m4 asked for the notice "until T-0456 proves them" (DL-1673, DL-1676).
+- Alternatives: keep the notice (rejected as unnecessary; the product owner's release gate still reviews).
+- ADR: none · Status: accepted
+
+### DL-1765 — The T-0475 notice stays for a company whose GST basis has changed, until T-0499 is done (narrows DL-1751)
+- Date: 2026-12-24 · By: claude · Task: T-0456 · Category: process
+- Decision:
+  - DL-1751 holds only for a company whose GST basis has not changed.
+  - For a company whose basis has changed, the T-0475 m4 notice stays a release need until T-0499 is done.
+  - T-0499 is added to `Docs/process/release-conditions.md`. Its settled-share part moves to card T-0505, which is not a release condition.
+- Why: accounting review 1 (M1, M2) reproduced the problem. After a change from accruals to cash, a GP-044a credit refunded after the change is claimed twice, and an ordinary invoice paid after it is reported twice. After a change from cash to accruals, an invoice unpaid at the change is never reported. Nothing warns.
+- Alternatives: keep DL-1751 as written (rejected: four of the review's six cases are decreases LedgerForce can post).
+- ADR: none · Status: accepted
+
+### DL-1766 — Cash basis: the GST reconciliation says that unpaid invoices show in the difference
+- Date: 2026-12-24 · By: claude · Task: T-0456 · Category: accounting
+- Decision:
+  - On the cash basis, the BAS page adds one sentence to the GST reconciliation. The GST collected account follows invoices and credit notes as they are issued; 1A follows payments. GST on invoices not yet paid, or paid in another period, therefore also shows in the difference.
+  - No new figure is added.
+- Why: accounting review 1, m1. A cash final invoice of GST 580.00 shows −580.00 unexplained in its month and +580.00 when paid, although the labels are right.
+- Alternatives:
+  - a row "GST on invoices not yet paid" (deferred: it needs its own query by document, and it would hide a real error of the same size unless computed exactly);
+  - deduct GST-ADJ credits on GST paid (review m2; no product path posts them today). Left open, recorded on card T-0499.
+- ADR: none · Status: accepted
+
+### DL-1744 — T-0481: the BAS screen's default is the last full BAS period of the frequency in force, as at today in the report time zone
+- Date: 2026-12-24 · By: claude · Task: T-0481 · Category: accounting
+- Decision: With no from or to, the BAS screen opens on the last full BAS period. That is the first period ending before today, under the `tax_settings` row in force on its last day: a calendar month, a calendar quarter, or 1 July to 30 June. "Today" is the date in the tenant's report time zone (`app.sod_report_timezone()`, default Australia/Sydney), the same day rule as lodgement recording. It is never the browser's date or the server's UTC date. A setting change cuts a period at the change, giving a transitional period. Example: monthly to quarterly from 1 November gives October (monthly) until 31 December, then November to December (quarterly). From the first day of a new period, the period that just ended is the default. With no setting in force, the screen opens on the last calendar month, says that no BAS frequency is in force, and the preparation answers NO_TAX_SETTINGS as before. Explicit from/to always win. The screen states which period it opened on and as at which day and time zone.
+- Why: release condition T-0481 (DL-1676). A month default leads quarterly and annual companies to prepare and record a month. RQ-0261 sets out the reasoning. The ATO page and the legislation host could not be fetched in this session; the rule follows the stored settings and is only a default.
+- Alternatives:
+  - Browser date: rejected, because it depends on where the preparer sits.
+  - The frequency in force today for every period: rejected, because right after a change it would open on a period that has not ended or never existed under that frequency.
+  - Refusing a default when there are no settings: rejected, because the screen must still open.
+- ADR: none (within ADR-0071 and ADR-0140) · Status: accepted (gate 1 accounting, delegated, DL-0263)
+
+### DL-1745 — T-0481: `GET /tax/bas/default-period` (tax.read) gives the screen its default; the page falls back to last month if it fails
+- Date: 2026-12-24 · By: claude · Task: T-0481 · Category: technical
+- Decision: A read-only route, `GET /tax/bas/default-period?company_id`, returns `{from, to, frequency, today, time_zone}`.
+  - It needs `tax.read`, the same permission as the preparation, so a preparer without the tax-settings read permission still gets the default. Another tenant's company returns 404 (`companyOf`).
+  - The logic is in `packages/modules/tax/src/bas-default-period.ts`. `packages/modules/ar/src/single-supply-bas.ts` is not touched.
+  - The page asks the route only when the address has no from and no to, and prepares once it has answered. If the route fails, the page uses the browser's last calendar month, as before.
+  - No migration.
+- Why: the card says the default needs the API. A separate route keeps the preparation's contract (from and to required) unchanged.
+- Alternatives:
+  - Make from/to optional on `/tax/bas/single-supply`: rejected, because it changes a route another builder is changing (T-0488, T-0464).
+  - Read the tax settings in the page: rejected, because that needs another permission.
+- ADR: none (additive read route) · Status: accepted
+
+### DL-1759 — T-0481 accounting review 1: corrections to DL-1744 (first period in progress, joined settings rows, part-period note, no silent fallback)
+- Date: 2026-12-24 · By: claude · Task: T-0481 · Category: accounting
+- Decision: DL-1744 is corrected as follows. DL-1744 stays as written.
+  - P1. A setting in force today with none of its periods ended: the screen opens on the period in progress (a first quarter opens on 1 Oct to 31 Dec). The API returns `ended: false` and the note says "Your first BAS period in LedgerForce, <dates>, has not ended yet. A lodgement can be recorded once it has ended." Recording stays refused, because a lodgement day must be after the period and not after today (`recordBasLodgement`, tested). The last month with frequency null is kept only when no setting is in force today, and only then does the note say no frequency is in force. Later rows are read too, so a change already saved for a later month ends the period in progress early.
+  - P2. Consecutive settings rows with the same frequency and GST basis are joined before periods are cut, so a row saved again, or a change corrected back, cuts nothing. A row with another frequency or another basis still cuts. A basis change must cut, because the preparation refuses a period across it.
+  - Part periods. A period that is not a whole month, quarter or financial year is flagged (`part_of_period`, `settings_change_on` or `settings_start_on`). The note says, for example: "Opened on 1 Nov 2026 to 31 Dec 2026, part of a quarter, because the BAS settings change on 1 Nov 2026. Check that the ATO gave you a BAS for these dates."
+  - P3. When the default route fails, the screen shows the error with "Try again" and prepares nothing. The dates stay empty and can be chosen by hand. While the default loads, the dates are empty (optional point 2).
+- Not done: optional point 1. An address with only from or only to still completes to its month, as before this card; doing better needs the frequency before the first request.
+- Elsewhere: nothing else cuts at a settings row this way.
+  - `basisForPeriod` compares the basis only.
+  - `recordBasLodgement` does not read the settings.
+  - `credit-note-bas.ts midPeriod` checks only a change of the credit-note setting.
+  - The overlap and carry checks (`bas-coverage.ts nominalPeriodOf`, `uncoveredPeriods`, `laterGapPeriods`) use the natural period of the frequency in force in the day's month and never cut at a row. So a duplicate row changes nothing there either. After a real change inside a quarter, however, those checks describe the quarter in natural form (Oct to Dec), while the default opens on Nov to Dec. This was reported to the coordinator and not changed.
+- Why: T-0481 accounting review 1, FAIL on P1 to P3. The review is copied to `.agent/evidence/T-0481/accounting-review-1.md`.
+- Alternatives: for P3, a note that last month was opened (rejected; the coordinator asked for an error with a retry). For P1, refusing a default (rejected; the screen must open on something true).
+- ADR: none · Status: accepted (gate 1 accounting, delegated, DL-0263). Card T-0503 records the reviewer's oldest-unrecorded-period link.
+
+### DL-1758 — T-0502: worker clock tests jump through hours and wait for left-over clock moves
+- Date: 2026-12-24 · By: claude · Task: T-0502 · Category: technical
+- Decision:
+  - The outbox test harness gains tracked clock moves: `tick(ms)`, and `jump(ms)` (pg-boss `TestClock.setTime`, which fires nothing on the way; each timer passed fires once on the next tick).
+  - It also gains `idle()`, which waits for every tracked move. `close()` waits too.
+  - The retention and unclaimed tests (SS-PLAT-442, 461, 494, 522) pass 20 to 44 h with `jump` instead of ticking a polling worker through every 2 s. After each jump in a retention test, the worker polls three more times at the new time, so "it takes nothing" is still checked at that time.
+  - Each of these test files calls `h.idle()` first in `afterEach`, so a test that timed out mid-move finishes its move before the next test runs.
+  - Every assertion stays and no timeout is raised. Each test still fails under its mutation.
+  - Measured: SS-PLAT-461 went from 47.8 s to 0.21 s, SS-PLAT-442 from 63.4 s to 0.21 s, SS-PLAT-494 from 35.7 s to 0.11 s.
+- Why: under load 24 two retention tests hit the 120 s timeout, and the next test then failed with "tick() called while a tick is in progress" on the shared clock.
+- Alternatives:
+  - Raise the timeout. Rejected by the brief, and it hides the cost.
+  - A new harness, with a new clock, per test. Rejected: slower, and stopping an owner while a left-over tick still uses it raises unhandled errors.
+  - Pass time as an argument, as T-0493 did. Not possible here: pg-boss's retention reads the database clock.
+- ADR: none (test-only) · Status: accepted
+
+### DL-1711 — T-0487: earlier invoice PDF versions are listed for `ar.read`; their files need the new `ar.invoice.pdf_history.read`
+- Date: 2026-12-23 · By: claude · Task: T-0487 · Category: security
+- Decision: The invoice page lists every stored PDF version (version, stored date, size, why it was issued, whether it is in force, replaced or needs review, and what bank details it printed as a status — none / the account in force / an account no longer in force / not recorded — never the account id or number) for `ar.read`. Downloading an earlier version, or the legacy PDF that needs review, needs the new read permission `ar.invoice.pdf_history.read`: Owner, Finance Admin, Approver, and the Auditor (every read permission, design §6.4); not the AR clerk or the Accountant. It is in `TOKEN_FORBIDDEN_SCOPES` (an API token never fetches replaced bank details). Mirrored in `app.permission_known` and `app.token_scope_allowed` (migration 0120).
+- Why: RQ-0258 F1, F2, F6: earlier versions are records that must be retrievable, but a replaced version may print a compromised account; least privilege keeps the file from the roles that send invoices. No existing permission fits (`audit_log.read` would make the catalogue lie).
+- Alternatives: `ar.read` for everything (rejected: an AR clerk answering "please resend" could forward a replaced account); `audit_log.read` (rejected: wrong meaning); no download at all (rejected: records and disputes need the file).
+- ADR: ADR-0143 amendment 4 (Proposed, security; independent review pending) · Status: accepted (decision), ADR Proposed
+
+### DL-1712 — T-0487: a legacy PDF that needs review is issued again only after a person compares and confirms; a mismatch never prints today's details under the old number
+- Date: 2026-12-23 · By: claude · Task: T-0487 · Category: security
+- Decision: New write permission `ar.invoice.pdf_review` (Owner, Finance Admin, Approver), in `STEP_UP_PERMISSIONS` (fail-closed step-up, ADR-0025) and so never a token scope. `GET /ar/invoices/:id/pdf/review` shows today's seller (name, ABN, address), buyer, dates, lines and totals and the bank account the new PDF would print (masked to the last 3), with a digest (SHA-256 of today's bank-detail-free snapshot); the old PDF is downloadable beside it (`ar.invoice.pdf_history.read`). `POST /ar/invoices/:id/pdf/review` (Idempotency-Key, reason of 10–500 characters, the digest) records `reissue` (only with all three confirmations: seller, buyer, lines and amounts) or `mismatch`. A changed digest is 409 `review_details_changed`; the PDF job recomputes it before rendering and fails permanently with `REVIEW_OUTDATED` if the details changed after the confirmation. `mismatch` prints nothing: the PDF stays blocked, no email is sent, and the page offers "Issue a credit note" and a new invoice. Reviews are append-only; the latest decides.
+- Why: RQ-0258 F3, F4: without a snapshot the only new render is from today's data, which is the invoice as issued only if seller, buyer and items are unchanged (ATO tax invoice and adjustment note rules); otherwise it would be a second, different tax invoice under the same number.
+- Alternatives: automatic comparison (impossible: no snapshot); extracting text from the legacy PDF (rejected: fragile, still needs a person); releasing the legacy PDF as stored (rejected: it may print a replaced account); reusing `ar.invoice.approve` with `@RequireStepUp` (rejected: a dedicated permission fails closed through `STEP_UP_PERMISSIONS` and is named for what it allows).
+- ADR: ADR-0143 amendment 4, ADR-0136 amendment 7 (both Proposed) · Status: accepted (decision), ADR Proposed
+
+### DL-1713 — T-0487: the review record (migration 0120) and how it closes the Sync issues
+- Date: 2026-12-23 · By: claude · Task: T-0487 · Category: data-model
+- Decision: Migration 0120 adds `app.document_rendition_review` (tenant-owned, RLS ENABLE + FORCE, SELECT/INSERT for `lf_app`, immutable): the reviewed version (`rendition_id`, the current version when reviewed), outcome `reissue` | `mismatch`, the three confirmations (all true for `reissue`), reason, digest, reviewer, time and the ids of the Sync issues it closed. A trigger on `app.document_rendition_reissue` refuses a `remittance_unknown` row unless the latest review of the version it supersedes is `reissue`. The review sets the invoice's open Sync issues for its PDF requests and for its invoice email that failed with `REISSUE_NEEDS_REVIEW` to `ignored`, with `status_changed_by` the reviewer and the note "Resolved by PDF review <id> (<outcome>)" (migration 0030 has no open → resolved; `resolved` means a retry succeeded). Also mirrors the two new permissions (DL-1711, DL-1712).
+- Why: RQ-0258 F5: the decision must be provable and enforced below the application, so no path (the PDF job included) issues a legacy invoice again without a person.
+- Alternatives: retrying the Sync issues instead (rejected: a retry of the email would fail again until the PDF exists, and the API has no requeue for the PDF job's queue); a status column on the rendition (rejected: renditions are immutable).
+- ADR: ADR-0136 amendment 7 (Proposed) · Status: accepted
+
+### DL-1714 — T-0487: the held invoice email is sent once after a `reissue` review; earlier versions are never emailed and are marked as replaced
+- Date: 2026-12-23 · By: claude · Task: T-0487 · Category: security
+- Decision: After a `reissue` review the action queues one `documents.invoice_pdf.requested` with purpose `invoice_email` when the invoice email is held (no delivery under `invoice:<id>` and a recorded `REISSUE_NEEDS_REVIEW` failure of `email.invoice_posted` for the invoice), else `reissue_only`. The PDF job renders from today's data and announces it with that purpose; the stored email handler sends the new PDF with a body from its snapshot; `sendOnce` under `invoice:<id>` keeps it to one. Earlier versions are served only by `GET /ar/invoices/:id/pdf/versions/:version` as an attachment named `<number>-version-<n>-REPLACED-do-not-send.pdf`, with `X-LedgerForce-Version-Status: replaced`; no email path reads anything but the current version.
+- Why: RQ-0258 F7, F8; card AC-2a.
+- Alternatives: always `invoice_email` (rejected: would email an invoice whose email was never held); stamping the PDF (carded as T-0491: needs a PDF library or other approach; the bytes as issued must not change).
+- ADR: ADR-0143 amendment 4, ADR-0136 amendment 7 (Proposed) · Status: accepted
+
+### DL-1715 — T-0487: no overdue reminder while the invoice email is held (decided before release); follow-up T-0491
+- Date: 2026-12-23 · By: claude · Task: T-0487 · Category: product
+- Decision: `runOverdueReminders` skips an invoice whose invoice email is held: no delivery under `invoice:<id>` and either a recorded `REISSUE_NEEDS_REVIEW` failure of `email.invoice_posted` for it, or a `documents.invoice_pdf.requested` with purpose `invoice_email` still waiting for the PDF job. No `ar_reminder` row is written, so the step goes on the first run after the email is sent. Invoices never emailed for other reasons keep today's behaviour. Card T-0491 records a visible "replaced" stamp inside earlier-version PDFs and a guided credit-and-reissue flow after a mismatch.
+- Why: RQ-0258 F9: a customer must not be chased for an invoice it never received; Xero reminds only for sent invoices; LedgerForce cannot require "sent" for all invoices because email is optional.
+- Alternatives: reminders as today (rejected: chases unseen invoices); require a sent invoice email for every reminder (rejected: breaks companies that invoice from Salesforce or by hand).
+- ADR: none · Status: accepted
+
+### DL-1733 — T-0489: the overdue reminder names the seller as on the invoice the customer holds, or no seller
+- Date: 2026-12-23 · By: claude · Task: T-0489 · Category: security
+- Decision: The reminder email reads the seller's name from the snapshot of the invoice's PDF version in force (`findCurrentDocumentRendition`), never live from `app.company`. Without a snapshot (no stored PDF, or one stored before migration 0118) it names no seller and says "The invoice we sent shows who it is from. If you are not expecting this reminder, phone us on a number you already know." Future statement and adjustment-note emails follow the same rule (their document's snapshot or as-at data), written in the email module's file comment and tracked by T-0497.
+- Why: RQ-0260 F2, F3: a familiar invoice number with an unfamiliar sender name is the payment-redirection pattern; the reminder refers to the invoice the customer holds and must not contradict it (the T-0470 M-3 rule, DL-1700).
+- Alternatives: live name (Xero's behaviour, RQ-0260 F1; rejected for the reason above); "now trading as X (formerly Y)" (rejected: normalises the mismatch); blocking reminders after a rename (rejected: stops collections for a cosmetic change).
+- ADR: none · Status: accepted
+
+### DL-1734 — T-0489: the invoice email states the balance owing when sent; a payment link needs Stripe in both the printed and the live accepted methods
+- Date: 2026-12-23 · By: claude · Task: T-0489 · Category: product
+- Decision: The invoice email (stored and rendered) states "Amount due" as the balance owing when it is sent, from the invoice's AR open item (receipts and credit notes allocated). When that differs from the total, the text and an HTML note below the invoice also say "Invoice total X; payments and credits received Y"; when nothing is owed, "This invoice has been paid in full; nothing is due." and no payment link. The PDF is unchanged. A payment link is asked for only when Stripe is allowed by both the printed document's accepted methods and the company's live accepted methods; `null` (none saved) leaves the decision to the billing format, as before.
+- Why: RQ-0260 F4, F5; T-0470 security review 3 I-2 and I-3: a held email must not ask for money already paid, and must not offer a card payment after Stripe was turned off.
+- Alternatives: always the total (rejected: asks for money already received); reprint the PDF with the balance (rejected: the tax invoice as issued does not change); live methods only (rejected: the email would offer a method the attached invoice does not print).
+- ADR: none · Status: accepted
+
+### DL-1735 — T-0469: every click on "Download PDF" fetches the file, so an expired session goes to sign-in instead of saving the 401 JSON
+- Date: 2026-12-23 · By: claude · Task: T-0469 · Category: product
+- Decision: The invoice page's "Download PDF" link (still a same-origin `<a href download>`) runs its fetch for every click: plain, Enter, middle (`auxclick`), Ctrl/Cmd, Shift and Alt. A 401 follows the link in the same tab, which the API answers with the sign-in redirect back to the invoice page (DL-1607). Opening the link in a new tab from the context menu stays a navigation with the same redirect. The API, the Fetch Metadata policy (DL-1587) and the pdfUrl rule (T-0449) are unchanged.
+- Why: RQ-0260 F6: after T-0470 a plain click and Enter were fixed, but Chromium handles a middle, Ctrl/Cmd, Shift or Alt click on an `<a download>` as a download with `Sec-Fetch-Dest: empty`, so the 401 JSON was still saved as the PDF (Playwright RED, `.agent/evidence/T-0469/red-1-e2e.txt`).
+- Alternatives: drop `download` so every click is a navigation (rejected: the 409 refusals of T-0470 would show as a JSON page, and "Save link as" would still save the JSON); check the session before the download (rejected: one more request and still racy).
+- ADR: none · Status: accepted
+
+### DL-1736 — T-0487 security review 1, M-1 and L-1: the review shows the email, recipients and amount owed; nothing owed means no email, decided again at send time; one review and one email at a time
+- Date: 2026-12-24 · By: claude · Task: T-0487 · Category: security
+- Decision: (1) `GET /ar/invoices/:id/pdf/review` adds `email {sends, reason: held|not_held|nothing_owed, to[], cc[]}` (addresses masked as `maskEmailAddress` does: first character, `•••`, domain), `amounts {total, owed}` (owed = the invoice's AR open item, `app.subledger_entry.open_amount`, control role AR_CONTROL; a read, not a ledger write), `pending`, `mismatch_by_you`, `reissue_allowed`. The view needs a fresh step-up like the decision (already so through STEP_UP_PERMISSIONS; now tested and stated), and the page loads it only when the person presses "Compare with today’s details", showing the step-up prompt on the page instead of leaving it. (2) A `reissue` decision asks for purpose `invoice_email` only when the email is held **and** something is owed; otherwise `reissue_only`, and the page says "Nothing is owed … so no email is sent". (3) At send time the stored invoice email takes a per-invoice advisory lock `lf.invoice_email:<id>` before its dedupe check, reads what is owed under the ledger's own open-item lock (`lf.open_item:<id>`, the lock `allocate` takes, since lf_app cannot `SELECT … FOR UPDATE`), and sends nothing for an invoice that had a `reissue` review when nothing is owed any more (a payment or credit after the review). (4) Every invoice email states the balance owing ("Amount due: <owed>"); when it differs from the total, the text and an HTML note below the invoice add "Invoice total X; payments and credits received Y"; when nothing is owed, "This invoice has been paid in full; nothing is due." This is DL-1734's behaviour, implemented here and merged into T-0489. (5) L-1: while the latest review is `reissue` with today's digest (its request will render), any new review is refused `PENDING` (409 `review_pending`); decisions stay serialised by `lf.invoice_pdf_reissue:<id>`. Tested with real parallel transactions (the second waits on the advisory lock, seen in `pg_stat_activity`) and real parallel deliveries (one email).
+- Why: security review 1 M-1, L-1 (`.agent/evidence/T-0487/security-review-1.md`); coordinator decisions 1 and 3. A person must see who gets an email before approving it; a paid invoice must not be presented as due.
+- Alternatives: decide "owed" only at review time (rejected: a payment can land between review and send); a row lock on the open item (rejected: lf_app has no UPDATE on `subledger_entry`, so `FOR SHARE` is not allowed; the advisory lock is the ledger's own convention); show unmasked addresses (rejected: masked elsewhere).
+- ADR: ADR-0136 amendment 7, ADR-0143 amendment 4 (Proposed) · Status: accepted
+
+### DL-1737 — T-0487 security review 1, M-2: after a mismatch, only another person may record a reissue of that PDF
+- Date: 2026-12-24 · By: claude · Task: T-0487 · Category: security
+- Decision: "Same details" means the same stored PDF version (`rendition_id`): the old PDF never changes, so neither does a finding about it, and a change and change back of today's details (which changes the digest) cannot bypass the rule. A person who recorded `mismatch` for a rendition can never record `reissue` for it; another person with `ar.invoice.pdf_review` can. Enforced in `recordRenditionReview` (refusal `NEEDS_ANOTHER_PERSON`, 409 `review_needs_another_person`, message pointing to the credit note) and in the 0119 guard trigger (`check_violation` when a mismatch by `NEW.reviewed_by` exists for the rendition). The trigger also sets `reviewed_at := clock_timestamp()` whatever the caller sends (coordinator decision 6). A repeat mismatch by the same person stays allowed. The page disables "They match" for that person and explains why, with the credit route. Limit: the database cannot tell who the session user is (no user GUC), so `reviewed_by` itself is trusted from the API, as for every other `*_by` column.
+- Why: security review 1 M-2; coordinator decision 2. Four-eyes after a negative finding, as in ADR-0116/SoD rules elsewhere.
+- Alternatives: compare digests (rejected: a trivial edit and revert gives a new digest and then the old one); forbid reissue after any mismatch (rejected: leaves only credit-and-reissue even when the first person erred).
+- ADR: ADR-0136 amendment 7 (Proposed) · Status: accepted
+
+### DL-1738 — T-0487 security review 1, L-2..L-4, I-4, I-5 and corrections: a mismatch keeps the Sync issues open; legacy failures without an error code count; migration is 0119
+- Date: 2026-12-24 · By: claude · Task: T-0487 · Category: security
+- Decision: (1) L-2: a `mismatch` no longer closes the invoice's Sync issues: they stay open (an open issue's text cannot change without a status change, 0030 trigger, so the note is not rewritten), so the invoice stays listed as needing action and its email stays held, which keeps overdue reminders off (DL-1715), until it is credited or another person records a `reissue`, which resolves them with the note "Resolved by PDF review <id> (reissue)". This changes the earlier SS-PLAT-511 expectation (issues `ignored` after a mismatch). (2) I-4 / coordinator decision 7: a failure recorded before failures carried an error code (T-0470 alone, on main) counts as `REISSUE_NEEDS_REVIEW` when `error_code IS NULL` and its message contains "stored before LedgerForce recorded what" (both messages of that error do), in `invoiceEmailHeld` and in the review's Sync-issue match. So no release query is needed. (3) L-3: tests now cover the seven surviving mutations (other invoices', other errors', other handlers' and other companies' issues; no lock; reissue without all ticks; form for everybody). (4) L-4: the page shows unit price, tax code, net and GST per line, and net, GST and total. (5) I-5: the version state "In use — sent to the customer" reads "In use — the PDF given out now". (6) Correction to DL-1713: the review table's migration is `0119_documents_rendition_review.sql`, not 0120; it is unmerged and edited in place on the coordinator's instruction. (7) Seller address: the PDF has never printed a seller address and `app.company` has no address column, so there is nothing to show or compare; ADR-0143 amendment 4 item 4 is corrected instead.
+- Why: security review 1 L-2, L-3, L-4, I-4, I-5; coordinator decisions 4, 5, 6, 7, 8.
+- Alternatives: rewrite the open issue's note (rejected: the 0030 trigger forbids it, and changing that rule is out of scope); a release query for old failures (rejected: matching them in code is tested and needs no manual step).
+- ADR: ADR-0136 amendment 7, ADR-0143 amendment 4 (Proposed) · Status: accepted
+
+### DL-1756 — T-0489 security review M1 and I3 (on the T-0487 code): when nothing is owed the invoice email asks for nothing, in the HTML too, and says "nothing is owed", never "paid"
+- Date: 2026-12-24 · By: claude · Task: T-0487 (review of T-0489) · Category: security
+- Decision: when the invoice's open item shows nothing owed at send time (paid, or cleared by a credit note), the stored and rendered invoice email's HTML is the invoice with no payment section: no "How to pay", no bank details, no card block, no payment link. It opens with "Nothing is owed on this invoice, so there is nothing to pay." The plain text says the same and carries no link; so does the plain (no-snapshot) body. The sentence is the same for paid and credited invoices (I3: "paid in full" was untrue after a credit note). The attached PDF is unchanged: it is the document of record. The render path now prints the PDF from the invoice HTML, not from the email body, so an email note never reaches a PDF. Notes go in with a replacement function, so a `$` in the text is never read as a pattern (review answer 4). Part paid and unpaid emails are unchanged.
+- Why: T-0489 security review M1. Most mail programs show the HTML, which still asked for the full amount and printed the bank account. A customer whose email was held and who paid meanwhile could pay twice.
+- Alternatives: a note above an unchanged HTML (rejected: the "How to pay" block and bank account would still invite payment); no email when nothing is owed (rejected for ordinary invoices: the customer still needs the tax invoice; kept only after a T-0487 review, DL-1736).
+- Evidence: apps/worker/src/invoice-email-nothing-owed.db.test.ts (SS-PLAT-526): paid, credited, part paid and unpaid, text and HTML. RED `.agent/evidence/T-0487/red-review-T0489-m1.txt`; the mutation that keeps the payment section fails 2 tests.
+- ADR: none (fix within DL-1736) · Status: accepted
+
+### DL-1757 — T-0489 security review I4: the open-item lock under the invoice email is tested on its own
+- Date: 2026-12-24 · By: claude · Task: T-0487 (review of T-0489) · Category: security
+- Decision: a db test holds the stored invoice email mid-send and allocates a receipt to the invoice. With the open-item lock the receipt waits until the email transaction ends. Removing only that lock (`invoiceAmountOwed` without `lock`) lets the receipt commit mid-send, and the test fails. The per-invoice email lock serialises emails, not allocations, so it does not cover this.
+- Why: T-0489 security review I4. The earlier six test files stayed green when the lock was removed.
+- Evidence: `.agent/evidence/T-0487/mutation-review-T0489-no-open-item-lock.txt`.
+- ADR: none · Status: accepted
+
+### DL-1760 — T-0487 re-review 1 K-1, L-5: a held invoice email goes out after a review whatever is owed, saying when nothing is; supersedes DL-1736's "nothing owed, no email"
+- Date: 2026-12-24 · By: claude · Task: T-0487 · Category: security
+- Decision: an ordinary first invoice email goes out even when nothing is owed by send time. It is the customer's copy of the tax invoice, clearly marked "Nothing is owed on this invoice, so there is nothing to pay.", with no payment section, bank details or link in the text or the HTML (DL-1756). The same now applies after a person's `reissue` review: a held email is requested and sent once whatever is owed. The review view no longer has `nothing_owed`, and the stored email no longer skips reviewed invoices with nothing owed. This supersedes the "no email" part of DL-1736; the rest of DL-1736 stands. Result for L-5: after the email the invoice is not held, so if a payment is later reversed the invoice is reminded as usual; it can no longer stay held, with reminders off and nothing open, without anyone being told. L-7 (a download reissues the PDF before the review's own request is handled) already sent the promised email once. A committed test now proves it: the review's request finds version 2 in force, renders nothing and announces it with purpose `invoice_email`.
+- Why: re-review 1 K-1 and L-5, and the coordinator's preference. A customer who never received the invoice should get it, and stating nothing is owed removes the double-payment risk the old rule guarded against.
+- Alternatives: keep "no email" and add a release path for reversed payments (rejected: more states and still silent until someone looks); send no email for any invoice with nothing owed (rejected: the customer has no tax invoice).
+- Evidence: apps/worker/src/invoice-pdf-review.db.test.ts (SS-PLAT-526 paid and paid-after-review, SS-PLAT-528 L-7); RED `.agent/evidence/T-0487/red-rereview1-L5-L10.txt`.
+- ADR: ADR-0136 amendment 7 (re-review 1 additions; Proposed) · Status: accepted
+
+### DL-1761 — T-0487 re-review 1 L-6, L-8, L-9, L-10: the decision carries the email promise; a failed outdated request does not block; every review shown; no Billing To contact said
+- Date: 2026-12-24 · By: claude · Task: T-0487 · Category: security
+- Decision:
+  1. L-6: `POST .../pdf/review` needs `email_sends`, the `email.sends` the page showed. `recordRenditionReview` recomputes it (held, and a Billing To contact exists) and refuses a `reissue` that differs: `EMAIL_CHANGED`, 409 `review_email_changed`, nothing recorded. The page shows the refusal, takes a new key and reloads the details.
+  2. L-8: a `reissue` counts as pending only while its PDF request has no open REVIEW_OUTDATED Sync issue. When a detail is changed back, a new decision is allowed, and it closes that issue with the review note.
+  3. L-9: the view returns every review of the PDF, newest first, with the reviewer's display name, and the page lists them under "Earlier checks".
+  4. L-10: with no Billing To contact the view says `no_recipient` with `sends: false`, and the page says to add one. A `reissue` still requests the email, which is sent once a contact exists and its Sync issue is retried.
+- Why: re-review 1 L-6, L-8, L-9 and L-10. None of them needed a separate card.
+- Evidence: worker db tests (SS-PLAT-526, 527, 528), API db test (400 without `email_sends`, 409 `review_email_changed`, `reviews`), Playwright `invoice-pdf-versions.spec.ts` at 1440 and 390 with axe. Two mutations, each caught by 1 test: no promise check, and an outdated request still counted as pending.
+- ADR: ADR-0143 amendment 4 (re-review 1 additions; Proposed) · Status: accepted
+
+### DL-1776 — ADR-0143 amendment 4 and ADR-0136 amendment 7 accepted; what T-0487 leaves is card T-0508
+- Date: 2026-12-24 · By: claude (coordinator) · Task: T-0487 · Category: security
+- Decision: both amendments, with their re-review 1 additions, are Accepted under the DL-0691 delegation. The three Lows of re-review 2 do not block the merge and become T-0508: an ignored PDF issue that leaves a review pending with no way out on the page (R-1), two rules without a test (R-2), and the decision not being bound to the recipient shown (R-3).
+- Why: the independent security review passed at 32b629c6 with no objection to either amendment. It found no path that sends a replaced account, a changed tax invoice or a second email.
+- Alternatives: fix the Lows first (rejected: T-0489 and two other branches wait for migration 0119, and R-1 has a way out by retrying the issue).
+- Evidence: `.agent/evidence/T-0487/security-review-3.md`.
+- ADR: ADR-0143 amendment 4, ADR-0136 amendment 7 (Accepted) · Status: accepted
+
+### DL-1770 — T-0489 security review 1 L1, L2, L3, I2, I6: the reminder reads what is owed under the locks; seller named unless unknown; contact line; currency code; payment links carded
+- Date: 2026-12-24 · By: claude · Task: T-0489 · Category: security
+- Decision:
+  1. L1: the overdue reminder no longer uses the queued `amountDue`. When it is sent, it takes the invoice email's lock and then the open-item lock (the same order as the invoice email), reads what is owed, and sends nothing when nothing is owed.
+  2. L2: when LedgerForce never stored a PDF of the invoice or emailed it, there is nothing to contradict, so the reminder names the seller from the company's current settings and does not say "the invoice we sent". When the printed seller is unknown (a PDF stored before snapshots, or an invoice email recorded with no stored PDF), it leaves the name out and uses the reviewer's wording. This supersedes the DL-1733 line for that case.
+  3. L3: the invoice email shows only the payment methods that are printed and still accepted, so a card link that has been switched off is never mentioned. When something is owed and neither a link nor bank details are shown, the text and the HTML say "Contact us on a number you already know to arrange payment." A card block with no link counts as no way to pay.
+  4. I2: customer emails write "$1,375.00" for AUD and "1,375.00 USD" for other currencies (`amountText`, no floating point).
+  5. I6: the worker passes no payment-link provider, so no customer gets a link. Carded as T-0501 with the evidence and what the wiring needs; not built now.
+- Why: T-0489 security review 1 and the coordinator's instructions.
+- Evidence:
+  - RED: `.agent/evidence/T-0489/red-review1-L1-L3.txt` (7 failed) and `red-review1-I2-currency.txt`.
+  - GREEN: worker and email db, 9 files, 78/78.
+  - Mutations, each caught: reminder without the open-item lock, reminder sent when nothing is owed, nameless reminder without a PDF, no contact line.
+- Note: first written as DL-1758, which was reserved for T-0502. The coordinator renumbered it to DL-1770 before this branch merged, and nothing else changed.
+- Status: accepted
+
+### DL-1771 — T-0489 re-review 1 N1 to N6: bank details only when the PDF printed them; old rule texts corrected; three rules tested; payment-link follow-ups carded; DL-1733 (as changed by DL-1770), DL-1734 and DL-1770 confirmed by the security review
+- Date: 2026-12-24 · By: claude · Task: T-0489 · Category: security
+- Decision:
+  1. N1: the stored invoice email shows bank details only when the attached PDF printed an account (`printed.kind === 'account'`). An account designated after a PDF that printed none is never shown: the email gives no account the PDF does not. With nothing else shown, the contact line appears (DL-1770). The alternative, issuing the PDF again, was not chosen: the PDF was correct when issued, and the email can simply not add to it.
+  2. N2: three texts said "without a snapshot, no seller". They now follow DL-1770: RQ-0260 (addendum; the original text kept), the rule in the `invoice-email.ts` file comment, and T-0497 AC-1. The outdated file-comment line about reviewed invoices not being emailed when nothing is owed now follows DL-1760. The `linkFor` comment is back above `linkFor` (N8).
+  3. N3: committed tests for three rules the reviewer's mutations left green: bank details shown count as a way to pay, the contact line in the plain body, and the reminder's invoice-email lock. Each fails when its rule is removed.
+  4. N5 (links already emailed after Stripe is turned off) and N6 ("$" in the payment-link block for other currencies) are T-0501 AC-4 and AC-5.
+  5. The security re-review passed. DL-1733 as changed by DL-1770, DL-1734 and DL-1770 are accepted, as recorded on the coordinator's instruction. Their ADR status is unchanged ("none").
+- Why: T-0489 security re-review 1 (`.agent/evidence/T-0489/security-review-2.md`).
+- Not done: N7 (the plain text gives neither the bank details nor the contact line when the HTML shows bank details; Info, the PDF has them). The N8 case of a company without a legal name was not changed.
+- Evidence:
+  - RED: `red-rereview1-N1.txt`.
+  - Mutations, each caught by 1 test: `mutation-rereview1-*.txt` (four files).
+- Status: accepted

@@ -110,3 +110,38 @@ for the installed version: Nest 12.1.2 registers its own Express error handler, 
 reach the global filters. With `NODE_ENV=production` the reviewer found that malformed JSON and a bad
 URL parameter logged nothing, and that 413 and 415 logged only the redacted line. No tested path
 leaked. T-0472 stays as a regression test of this behaviour (DL-1671).
+
+## Addendum 2 (2026-12-23, T-0472 AC-1) — which middleware can call `next(err)`
+
+Read from `apps/api/src/app.ts` and `apps/api/src/security/*` at 7c45723a, checked with
+`middleware-errors.db.test.ts` (API created with NODE_ENV=production):
+
+| Middleware | Errors it passes on | Answer today | Logged |
+|---|---|---|---|
+| Nest's JSON / urlencoded / raw parsers (100 kB, `rawBody: true`) | malformed JSON (SyntaxError, status 400), too large (413), unsupported charset or encoding (415) | 400 BadRequestException with the parser's message (a position, not the text); 413 `{statusCode, message: 'request entity too large'}`; 415 `{statusCode, message: 'unsupported charset "<CHARSET>"'}` | 400: nothing; 413/415: one redacted line |
+| Express router parameter decoding | an undecodable `%` sequence does not match the route | 404, Nest's default body naming the requested path | nothing |
+| `applySecurity` (headers, trusted proxy hops, rate limits) | none: rate limiting answers 429 `rate_limited` itself | — | — |
+| CSRF guard | none: answers 403 `csrf_rejected` itself | — | — |
+| Statement import and logo upload readers (`scopedJsonBody`) | none: answer 400 `invalid_json` / `request_aborted`, 413, 415 themselves | — | — |
+| Inbound webhook readers (Mailgun, SendGrid, Postmark, SES) | none: answer their refusals themselves | — | — |
+| `requestIdMiddleware` | none | — | — |
+
+So every error that reaches Express's chain goes through Nest's global filter (addendum 1); nothing
+reaches Express's final handler, which would log `err.stack` outside the test environment. The 404
+and 415 bodies echo the requester's own path or charset back to the requester only. DL-1722.
+
+
+## Addendum 3 (2026-12-24, T-0486 security review 1 L3 and I4) — corrections to addendum 2
+
+Addendum 2 stays as written; these rows correct it (DL-1731). Checked with
+`middleware-errors.db.test.ts` (NODE_ENV=production):
+
+| Addendum 2 said | Correct |
+|---|---|
+| Malformed JSON: the 400 carries "the parser's message (a position, not the text)" | Depends on the input. For an unexpected token at the start, V8's message quotes up to the first ten characters of the body (`Unexpected token 'z', "zz_raw_t04"... is not valid JSON`). It is a piece of request text, but it goes back only to the requester, in a JSON answer with `nosniff` and CSP `default-src 'none'`. Nothing is logged. |
+| Undecodable `%` parameter: "does not match the route, 404" | Only when no route matches that path. On a route with a parameter (`/users/:id`, `/periods/:id/reopen-requests`), the router's decoding fails with 400 `Failed to decode param '<raw>'`, a Nest BadRequestException naming the raw parameter to the requester. Nothing is logged. Both cases are tested. |
+| (not listed) | Corrupt gzip body (`Content-Encoding: gzip` with no gzip data): 400 `{statusCode, message: 'incorrect header check'}`, one redacted line (`Z_DATA_ERROR`). |
+| (not listed) | Upload aborted mid-body: no answer (the client is gone), one redacted line (`BadRequestError ECONNABORTED`). |
+
+The conclusion of addendum 2 holds: every error that Express middleware passes on reaches Nest's
+global filter, and nothing raw is logged.

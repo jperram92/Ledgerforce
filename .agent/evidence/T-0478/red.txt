@@ -1,0 +1,78 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |api-unit| apps/api/src/security/error-location.test.ts (5 tests | 5 failed) 11ms
+     × names the first two application frames as path:line, skipping node_modules and node internals 5ms
+     × keeps built-image frames (dist .js) useful 4ms
+     × never reads frames out of the message, and drops frames outside the root or off-pattern 0ms
+     × a real error raised here is located in this file 0ms
+     × names a constraint on our schemas only, through a strict pattern 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-unit| apps/api/src/security/error-location.test.ts > SS-PLAT-460 T-0478 errorLocation > names the first two application frames as path:line, skipping node_modules and node internals
+TypeError: errorLocation is not a function
+ ❯ apps/api/src/security/error-location.test.ts:30:12
+     28|       '/app/apps/api/src/app.ts:9:1',
+     29|     ]);
+     30|     expect(errorLocation(e, ROOT)).toEqual([
+       |            ^
+     31|       'packages/modules/ar/src/invoices.ts:120',
+     32|       'apps/api/src/ar/invoices.controller.ts:44',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |api-unit| apps/api/src/security/error-location.test.ts > SS-PLAT-460 T-0478 errorLocation > keeps built-image frames (dist .js) useful
+TypeError: errorLocation is not a function
+ ❯ apps/api/src/security/error-location.test.ts:38:12
+     36|   it('keeps built-image frames (dist .js) useful', () => {
+     37|     const e = withStack(new Error('x'), ['f (/app/apps/api/dist/ar/inv…
+     38|     expect(errorLocation(e, ROOT)).toEqual(['apps/api/dist/ar/invoices…
+       |            ^
+     39|   });
+     40|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |api-unit| apps/api/src/security/error-location.test.ts > SS-PLAT-460 T-0478 errorLocation > never reads frames out of the message, and drops frames outside the root or off-pattern
+TypeError: errorLocation is not a function
+ ❯ apps/api/src/security/error-location.test.ts:43:12
+     41|   it('never reads frames out of the message, and drops frames outside …
+     42|     const forged = new Error(`${RAW}\n    at /app/apps/api/src/${RAW.r…
+     43|     expect(errorLocation(forged, ROOT)).not.toContain(expect.stringCon…
+       |            ^
+     44|     const e = withStack(new Error(RAW), [
+     45|       'eval (eval at f (/app/apps/api/src/x.ts:1:2), <anonymous>:1:1)',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |api-unit| apps/api/src/security/error-location.test.ts > SS-PLAT-460 T-0478 errorLocation > a real error raised here is located in this file
+TypeError: errorLocation is not a function
+ ❯ apps/api/src/security/error-location.test.ts:61:16
+     59|
+     60|   it('a real error raised here is located in this file', () => {
+     61|     const at = errorLocation(new Error(RAW));
+       |                ^
+     62|     expect(at[0]).toMatch(/^apps\/api\/src\/security\/error-location\.…
+     63|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |api-unit| apps/api/src/security/error-location.test.ts > SS-PLAT-460 T-0478 errorConstraint > names a constraint on our schemas only, through a strict pattern
+TypeError: errorConstraint is not a function
+ ❯ apps/api/src/security/error-location.test.ts:71:7
+     69|       Object.assign(new Error(RAW), { name: 'error', ...o });
+     70|     expect(
+     71|       errorConstraint(pg({ code: '23505', schema: 'app', constraint: '…
+       |       ^
+     72|     ).toBe('invoice_number_uq');
+     73|     expect(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  20:26:56
+   Duration  623ms (transform 70ms, setup 0ms, import 393ms, tests 11ms, environment 0ms)
+

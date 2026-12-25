@@ -1,0 +1,5 @@
+Mutation (I2): the bills inbox consumer returns data ({polled}) as its completion output
+     × SS-PLAT-518 one job on each of the nine queues of a fully configured worker: all completed, output null 442ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
++       "polled": 1,
+      Tests  1 failed | 3 skipped (4)

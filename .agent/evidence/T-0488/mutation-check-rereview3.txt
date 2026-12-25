@@ -1,0 +1,8 @@
+# Mutation check, re-review 3 (DL-1755): the Y1 note naming and the three wording fixes reverted one line each
+     × Y1: two decreases of one contract on one day with the same GST, one claimed and one not: named by adjustment note 525ms
+     × Y1: two contracts sharing a reference, each with a decrease on one day: named by adjustment note 862ms
+     × two decreases and a BAS in between: "They are not claimed in this BAS either way" 489ms
+     × two decreases claimed twice: "If either BAS claimed a decrease, do not claim it again" 495ms
+     × two BASs each stored as claiming a decrease: "were already recorded" 760ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  5 failed | 6 passed (11)

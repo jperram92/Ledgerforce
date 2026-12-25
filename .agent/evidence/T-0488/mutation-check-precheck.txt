@@ -1,0 +1,11 @@
+# T-0488 AC-5 mutation checks of the replay pre-check (may_differ); code restored after each
+## 1. stored-claims EXISTS disabled (AND FALSE): exit 1
+     × August prepared late, after July and September were recorded in one batch, names September and says it is not claimed here either way 457ms
+     × on the claiming BAS's own page it says this BAS and to claim it in the next BAS 527ms
+     × July and August recorded in one batch: August stored as claiming it; August, September and October warn 634ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  3 failed | 6 passed (9)
+## 2. own-period carry clause disabled (OR FALSE AND EXISTS): exit see below
+     × reverse: September claimed it on its lodgement day (August had no record) but is stored as leaving it out; October carries nothing and warns 622ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 8 passed (9)

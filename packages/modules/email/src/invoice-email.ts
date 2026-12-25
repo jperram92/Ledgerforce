@@ -32,14 +32,40 @@
  *   customer's current Billing contacts — where to send, not what the invoice says), the payment
  *   link and its amount due (the amount still owed today) and the remittance account (the one in
  *   force, which the check found is the one the PDF prints) (T-0470 re-review M-3, DL-1700).
+ *   Amount due (T-0487 security review M-1, DL-1736; T-0489 AC-3): the balance owing when the email
+ *   is sent, from the invoice's AR open item, held with the ledger's open-item lock until the email
+ *   transaction ends. When it differs from the total, text and HTML (a note below the invoice, never
+ *   inside it) also say "Invoice total X; payments and credits received Y". The PDF is unchanged.
+ *   When nothing is owed (paid or credited), the email still goes out as the customer's copy of the
+ *   invoice, saying so and giving no way to pay (DL-1756, DL-1760). Ways to pay shown: the printed
+ *   methods still accepted, and bank details only when the attached PDF printed them; when none is
+ *   shown, a contact line (T-0489, DL-1770, DL-1771).
+ *   One email per invoice: deliveries of one invoice's email are serialised with a per-invoice
+ *   advisory lock (`lf.invoice_email:<id>`) taken before the dedupe check, so parallel deliveries
+ *   (a second worker) send one email (security review L-1).
+ *   Payment link (T-0489, DL-1734): only when something is owed and Stripe is allowed by both the
+ *   methods the attached document prints and the company's live accepted methods.
+ * Rule for every customer email (T-0470 M-3, T-0489 DL-1733; applies to future statement and
+ *   credit/adjustment-note emails, card T-0497): what the email says about the seller, buyer and
+ *   amounts comes from the document the customer holds or receives — the attached version's
+ *   snapshot (an adjustment note's own snapshot; a statement's as-at data) — never from live data
+ *   that may have changed since. When the document was never stored or sent by LedgerForce there is
+ *   nothing to contradict, so the seller comes from the current settings; only when what was printed
+ *   is unknown (stored before snapshots, or sent without a stored copy) does the email name no
+ *   seller and ask the customer to check by phone on a number they already know (DL-1770). Only the
+ *   recipients, the amount still owed (stated as such) and the remittance account in force (shown
+ *   only where the document printed one, DL-1771) are live.
  * - sendRemittanceAdvice: one advice to the supplier's Remittance contact listing the bills paid
  *   (called by the payment-batch confirmation, T-0057).
  * Amounts are formatted from decimal strings (no floating point).
  */
 import type { Database } from '@ledgerforce/db';
 import {
+  amountIsOwed,
   checkInvoiceRendition,
   checkRenderSize,
+  invoiceAmountOwed,
+  type InvoiceAmounts,
   formatDate,
   formatMoney,
   INVOICE_PDF_REQUESTED,
@@ -59,12 +85,15 @@ import {
   type InvoiceDocument,
   type InvoiceDocumentOptions,
   type InvoicePaymentLinkView,
+  type InvoicePaymentMethod,
   type InvoicePaymentLinkProvider,
   type PdfRenderPort,
   type RenderLimits,
 } from '@ledgerforce/documents';
 import type { OutboxEvent, OutboxHandler } from '@ledgerforce/outbox';
-import type { Transaction } from 'kysely';
+import { Money } from '@ledgerforce/shared/money';
+import { sql, type Transaction } from 'kysely';
+import { amountText } from './amount-text.ts';
 import { resolveRecipients, type EmailPurpose } from './recipients.ts';
 import type { EmailMessage, EmailSender } from './sender.ts';
 
@@ -192,7 +221,13 @@ type PdfSource = (
 type StoredSource = (
   trx: Trx,
   c: { companyId: string; invoiceId: string; partyId: string; aggregateType: string },
-) => Promise<{ filename: string; content: Uint8Array; snapshot: unknown } | null>;
+) => Promise<{
+  filename: string;
+  content: Uint8Array;
+  snapshot: unknown;
+  /** Whether the attached PDF printed a remittance account (T-0489 re-review N1). */
+  printsAccount: boolean;
+} | null>;
 
 /** Subject, text and HTML of an invoice email. */
 interface InvoiceEmailBody {
@@ -202,17 +237,108 @@ interface InvoiceEmailBody {
   readonly html: string;
 }
 
-/** The full body: the tax invoice as HTML, with subject and text naming the seller. */
-function fullBody(doc: InvoiceDocument, link: InvoicePaymentLinkView | null): InvoiceEmailBody {
-  const withLink = link ? { ...doc, paymentLink: link } : doc;
+/**
+ * Said in place of any request for money when nothing is owed (T-0489 security review M1 and I3,
+ * DL-1756): true whether the invoice was paid or cleared by a credit note, so it never says "paid".
+ */
+export const NOTHING_OWED_NOTE = 'Nothing is owed on this invoice, so there is nothing to pay.';
+
+/**
+ * What the email says is due (DL-1736): the balance owing, with the total and what was received
+ * when they differ; NOTHING_OWED_NOTE when nothing is owed (DL-1756). Amounts are NUMERIC text (no
+ * floats). `owed: false` tells the body to leave out every payment instruction.
+ */
+function amountLines(
+  amounts: InvoiceAmounts,
+  currency: string,
+  due: string,
+): { text: string; note: string | null; owed: boolean } {
+  if (!amountIsOwed(amounts.owed)) {
+    return { text: NOTHING_OWED_NOTE, note: NOTHING_OWED_NOTE, owed: false };
+  }
+  const line = `Amount due: ${amountText(amounts.owed, currency)}, due ${formatDate(due)}.`;
+  if (amounts.owed === amounts.total) return { text: line, note: null, owed: true };
+  const received = Money.fromNumeric(amounts.total, currency)
+    .sub(Money.fromNumeric(amounts.owed, currency))
+    .toNumericString();
+  const note =
+    `Invoice total ${amountText(amounts.total, currency)}; payments and credits received ` +
+    `${amountText(received, currency)}.`;
+  return { text: `${line}\n${note}`, note: `${line} ${note}`, owed: true };
+}
+
+/**
+ * Said when something is owed but the email can show no way to pay (T-0489 security review L3,
+ * DL-1770): no payment link and no bank-transfer or card block.
+ */
+export const CONTACT_TO_PAY_LINE = 'Contact us on a number you already know to arrange payment.';
+
+/**
+ * The methods the email may show: those the document prints that the company still accepts (a
+ * method switched off since, such as the card link, is never mentioned; T-0489 review L3). `null`
+ * printed = none saved when printed (the payment link alone, as before); `null` live = none saved
+ * now (the printed ones stand).
+ */
+function methodsShown(
+  printed: readonly InvoicePaymentMethod[] | null | undefined,
+  live: readonly string[] | null,
+): readonly InvoicePaymentMethod[] | null {
+  if (!printed) return null;
+  return live ? printed.filter((m) => live.includes(m)) : printed;
+}
+
+/**
+ * Puts a note in the HTML body (the tax invoice itself is not changed): below the invoice, or above
+ * it when nothing is owed, so it is read first (DL-1756). A replacement function, so no `$` in the
+ * note is read as a pattern.
+ */
+const withNote = (html: string, note: string | null, above = false): string => {
+  if (note === null) return html;
+  const p = `<p class="due-note">${escapeHtml(note)}</p>`;
+  return above
+    ? html.replace(/<body[^>]*>/, (open) => `${open}\n${p}`)
+    : html.replace(/<\/body><\/html>\s*$/, () => `${p}\n</body></html>`);
+};
+
+/**
+ * The full body: the tax invoice as HTML, with subject and text naming the seller. When nothing is
+ * owed the HTML has no payment section at all (no "How to pay", bank details or link; DL-1756);
+ * `documentHtml` is the invoice as the PDF prints it, which the email never changes.
+ */
+function fullBody(
+  doc: InvoiceDocument,
+  link: InvoicePaymentLinkView | null,
+  amounts: InvoiceAmounts,
+  live: readonly string[] | null,
+): InvoiceEmailBody & { documentHtml: string } {
+  const due = amountLines(amounts, doc.currency, doc.dueDate);
+  const offered = due.owed ? link : null;
+  const withLink = offered ? { ...doc, paymentLink: offered } : doc;
+  const methods = methodsShown(doc.acceptedPaymentMethods, live);
+  // Nothing owed: no methods and no account → no payment section (DL-1756). Owed: only the methods
+  // still accepted (L-3).
+  const shown: InvoiceDocument = due.owed
+    ? { ...withLink, acceptedPaymentMethods: methods }
+    : { ...doc, acceptedPaymentMethods: [], bankTransfer: null };
+  // A way to pay is a link or bank details shown; a card block without a link ("ask us for a
+  // link") is not one, so the contact line is added then too (I6: no link is offered yet).
+  const canPay =
+    offered !== null || (methods?.includes('bank_transfer') === true && shown.bankTransfer != null);
+  const noWayToPay = due.owed && !canPay;
   return {
     invoiceNo: doc.invoiceNo,
     subject: `Tax invoice ${doc.invoiceNo} from ${doc.supplier.legalName}`,
     text:
       `Please find attached tax invoice ${doc.invoiceNo} from ${doc.supplier.legalName}.\n` +
-      `Amount due: ${formatMoney(link ? link.amountDue : doc.gross)}, due ${formatDate(doc.dueDate)}.\n` +
-      (link ? `Pay online: ${link.url}\n` : ''),
-    html: renderInvoiceHtml(withLink),
+      `${due.text}\n` +
+      (offered ? `Pay online: ${offered.url}\n` : '') +
+      (noWayToPay ? `${CONTACT_TO_PAY_LINE}\n` : ''),
+    html: withNote(
+      renderInvoiceHtml(shown),
+      noWayToPay ? `${due.note ?? due.text} ${CONTACT_TO_PAY_LINE}` : due.note,
+      !due.owed,
+    ),
+    documentHtml: renderInvoiceHtml(withLink),
   };
 }
 
@@ -230,40 +356,64 @@ export const PLAIN_INVOICE_EMAIL_SENDER_CHECK =
  * due and the due date of the posted invoice (which cannot change) and the payment link.
  */
 function plainBody(
-  facts: { invoiceNo: string; gross: string; dueDate: string },
+  facts: { invoiceNo: string; gross: string; dueDate: string; currency: string },
   link: InvoicePaymentLinkView | null,
+  amounts: InvoiceAmounts,
 ): InvoiceEmailBody {
   const e = escapeHtml;
-  const amount = formatMoney(link ? link.amountDue : facts.gross);
-  const due = formatDate(facts.dueDate);
+  const due = amountLines(amounts, facts.currency, facts.dueDate);
+  const offered = due.owed ? link : null;
+  // This body never shows bank details; without a link there is no way to pay in it (L-3).
+  const contact = due.owed && !offered;
   return {
     invoiceNo: facts.invoiceNo,
     subject: `Invoice ${facts.invoiceNo}`,
     text:
       `Please find attached invoice ${facts.invoiceNo}.\n` +
       `${PLAIN_INVOICE_EMAIL_SENDER_CHECK}\n` +
-      `Amount due: ${amount}, due ${due}.\n` +
-      (link ? `Pay online: ${link.url}\n` : ''),
+      `${due.text}\n` +
+      (offered ? `Pay online: ${offered.url}\n` : '') +
+      (contact ? `${CONTACT_TO_PAY_LINE}\n` : ''),
     html:
       '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
       `<title>Invoice ${e(facts.invoiceNo)}</title></head><body>` +
       `<p>Please find attached invoice ${e(facts.invoiceNo)}.</p>` +
       `<p>${e(PLAIN_INVOICE_EMAIL_SENDER_CHECK)}</p>` +
-      `<p>Amount due: ${e(amount)}, due ${e(due)}.</p>` +
-      (link ? `<p><a href="${e(link.url)}">Pay online</a></p>` : '') +
+      `<p>${e(due.note ?? due.text)}</p>` +
+      (offered ? `<p><a href="${e(offered.url)}">Pay online</a></p>` : '') +
+      (contact ? `<p>${e(CONTACT_TO_PAY_LINE)}</p>` : '') +
       '</body></html>',
   };
 }
 
-/** The payment link when the printed methods allow Stripe (T-0165), else null. */
+/** The company's accepted payment methods now (null = none saved). */
+async function liveMethods(trx: Trx, companyId: string): Promise<readonly string[] | null> {
+  const live = await trx
+    .selectFrom('app.ar_settings')
+    .select('accepted_payment_methods')
+    .where('company_id', '=', companyId)
+    .executeTakeFirst();
+  return live?.accepted_payment_methods ?? null;
+}
+
+/**
+ * The payment link (T-0165), only when something is owed and Stripe is allowed by both the methods
+ * the document prints and the company's live accepted methods (T-0489, DL-1734): a link the PDF
+ * does not offer, or one the company no longer accepts, is not offered. `null` on either side means
+ * none saved, so the billing format decides, as before.
+ */
 async function linkFor(
   trx: Trx,
   deps: InvoiceEmailDeps,
   companyId: string,
   invoiceId: string,
   methods: readonly string[] | null | undefined,
+  amounts: InvoiceAmounts,
 ): Promise<InvoicePaymentLinkView | null> {
+  if (!amountIsOwed(amounts.owed)) return null;
   if (methods && !methods.includes('stripe')) return null;
+  const accepted = await liveMethods(trx, companyId);
+  if (accepted && !accepted.includes('stripe')) return null;
   return (await deps.paymentLinks?.ensure(trx, companyId, invoiceId)) ?? null;
 }
 
@@ -291,6 +441,11 @@ function invoiceEmail(
       }
       const invoiceId = event.aggregateId;
       const key = `invoice:${invoiceId}`;
+      // One delivery of this invoice's email at a time (security review L-1): a parallel one waits
+      // here, then finds the email sent.
+      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`lf.invoice_email:${invoiceId}`}, 0))`.execute(
+        trx,
+      );
       if (await alreadySent(trx, companyId, key)) return;
       // Recipients are always the customer's current Billing contacts (where to send, not content).
       const recipients = await resolveRecipients(trx, companyId, partyId, 'invoice');
@@ -306,14 +461,23 @@ function invoiceEmail(
         const loaded = await loadInvoiceDocument(trx, companyId, invoiceId, {
           kms: deps.kms ?? null,
         });
-        const link = await linkFor(trx, deps, companyId, invoiceId, loaded.acceptedPaymentMethods);
-        body = fullBody(loaded, link);
+        const amounts = await invoiceAmountOwed(trx, companyId, invoiceId, { lock: true });
+        const link = await linkFor(
+          trx,
+          deps,
+          companyId,
+          invoiceId,
+          loaded.acceptedPaymentMethods,
+          amounts,
+        );
+        const full = fullBody(loaded, link, amounts, await liveMethods(trx, companyId));
+        body = full;
         const pdf = await source.pdfOf(trx, {
           companyId,
           invoiceId,
           partyId,
           aggregateType: event.aggregateType,
-          html: body.html,
+          html: full.documentHtml,
           lines: loaded.lines.length,
         });
         if (!pdf) return;
@@ -328,28 +492,43 @@ function invoiceEmail(
         });
         if (!stored) return;
         attachment = stored;
+        // Held open by the open-item lock until this transaction (and so the send) ends.
+        const amounts = await invoiceAmountOwed(trx, companyId, invoiceId, { lock: true });
+        // Nothing owed (paid or credited since): the email still goes out, as the customer's copy
+        // of the invoice, saying so and giving no way to pay (DL-1756, DL-1760).
         if (stored.snapshot !== null && stored.snapshot !== undefined) {
           // The body is the attached PDF's document: its snapshot plus the account in force
           // (the check above found the PDF's account still in force) (T-0470 re-review M-3).
+          // Only when the PDF printed an account: an account designated after a PDF that printed
+          // none is never shown, so the email gives no account the PDF does not (T-0489 re-review
+          // N1, DL-1771); the contact line then appears when nothing else is shown.
           const printed = invoiceDocumentFromSnapshot(stored.snapshot);
           const r = await remittanceFor(trx, companyId, {
             kms: deps.kms ?? null,
             currency: printed.currency,
             acceptedPaymentMethods: printed.acceptedPaymentMethods,
           });
-          const doc = { ...printed, bankTransfer: r.bankTransfer };
+          const doc = { ...printed, bankTransfer: stored.printsAccount ? r.bankTransfer : null };
           const link = await linkFor(
             trx,
             deps,
             companyId,
             invoiceId,
             printed.acceptedPaymentMethods,
+            amounts,
           );
-          body = fullBody(doc, link);
+          body = fullBody(doc, link, amounts, await liveMethods(trx, companyId));
         } else {
           const facts = await loadInvoiceDocument(trx, companyId, invoiceId, { kms: null });
-          const link = await linkFor(trx, deps, companyId, invoiceId, facts.acceptedPaymentMethods);
-          body = plainBody(facts, link);
+          const link = await linkFor(
+            trx,
+            deps,
+            companyId,
+            invoiceId,
+            facts.acceptedPaymentMethods,
+            amounts,
+          );
+          body = plainBody(facts, link, amounts);
         }
       }
       await sendOnce(trx, deps.sender, {
@@ -438,6 +617,7 @@ export function storedInvoiceEmailHandler(deps: InvoiceEmailDeps): OutboxHandler
         filename: check.rendition.fileName,
         content: check.rendition.content,
         snapshot: check.rendition.snapshot,
+        printsAccount: check.rendition.printed.kind === 'account',
       };
     },
   });

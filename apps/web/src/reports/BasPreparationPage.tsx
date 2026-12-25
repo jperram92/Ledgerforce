@@ -32,7 +32,14 @@ import type {
   MissingAdjustmentNote,
 } from './client.ts';
 import { queryState, ReportFilters, ReportScope, useReportGate } from './common.tsx';
-import { basPeriod, dayWords, localToday, reportMessage, type RangeSearch } from './logic.ts';
+import {
+  basDefaultNote,
+  basPeriod,
+  dayWords,
+  localToday,
+  reportMessage,
+  type RangeSearch,
+} from './logic.ts';
 
 /** The ATO's names for the BAS labels, in form order. */
 const LABEL_NAMES: readonly (readonly [string, string])[] = [
@@ -118,7 +125,7 @@ const ledgerLink = (m: MissingAdjustmentNote) => (
   </Link>
 );
 
-function Reconciliation({ r }: { r: GstReconciliation }) {
+function Reconciliation({ r, basis }: { r: GstReconciliation; basis: BasPreparation['basis'] }) {
   const id = useId();
   const rows: readonly (readonly [string, string])[] = [
     ['GST collected in the ledger for this period', r.gst_control],
@@ -126,6 +133,12 @@ function Reconciliation({ r }: { r: GstReconciliation }) {
     ['Less: GST of decreases carried in', r.carried_in_tax],
     ['GST collected after the moved decreases', r.control_after_moves],
     ['1A as reported, before presentation', r.reported_1a],
+    // T-0456 (DL-1750): GST-ADJ decreases of GST collected are at 1B, so not in 1A; shown when any.
+    ...(r.adjustment_1b !== undefined && !/^-?0*(\.0*)?$/.test(r.adjustment_1b)
+      ? ([
+          ['Less: decreasing adjustments of GST collected reported at 1B', r.adjustment_1b],
+        ] as const)
+      : []),
     ['Difference not explained by the moved decreases', r.unexplained],
   ];
   return (
@@ -133,8 +146,20 @@ function Reconciliation({ r }: { r: GstReconciliation }) {
       <h2 id={id}>GST reconciliation</h2>
       <p className="admin-note">
         Decreases with GST over $75 are reported in the first BAS lodged while their adjustment note
-        is held, so the GST collected account and 1A can differ by those decreases.
+        is held, so the GST collected account and 1A can differ by those decreases. Decreasing
+        adjustments reported at 1B (for example under the ATO adjustment setting) are in the GST
+        collected account but not in 1A, so they are deducted from 1A before the difference.
       </p>
+      {basis === 'cash' ? (
+        // T-0456 accounting review m1 (DL-1766): on the cash basis 1A follows payments, the
+        // GST collected account follows invoices.
+        <p className="admin-note">
+          On the cash basis the GST collected account includes the GST of invoices and credit notes
+          as they are issued, while 1A includes it only as they are paid or refunded. GST on
+          invoices not yet paid, or paid in another period, therefore also shows in the difference
+          below; check any amount there against your unpaid and part-paid invoices.
+        </p>
+      ) : null}
       <table className="admin-table report-aged bas-recon" aria-label="GST reconciliation">
         <thead>
           <tr>
@@ -186,7 +211,8 @@ const LODGED_TITLES: Record<LodgedBasWarning['code'], string> = {
     'Not carried: an unconfirmed lodgement is assumed to have claimed it',
   LATER_PERIOD_NOT_RECORDED: 'Later period without a lodgement record',
   PERIOD_OVERLAPS_LODGEMENT: 'Overlaps a recorded lodgement',
-  STORED_CLAIM_AFTER_LODGEMENT_DAY: 'Stored claim resting on a later record',
+  // T-0488 re-review 2 X8 (DL-1747): a heading an owner understands.
+  STORED_CLAIM_AFTER_LODGEMENT_DAY: 'Check a BAS that was recorded late',
 };
 
 function ConfirmForm({
@@ -410,15 +436,23 @@ function LodgementForm({ bas, onDone }: { bas: BasPreparation; onDone: () => voi
   };
   return (
     <>
-      <p className="admin-note" id={`${base}-notice`}>
-        Recording the lodgement permanently stores LedgerForce’s preparation of this period as it
-        stands now: these labels and the decreases claimed, left out or carried in. Record it on the
-        day you lodge, after checking these figures are the ones you lodged. If the BAS you lodged
-        differs from these figures, still record the lodgement on the day you lodged it (later BASs
-        depend on it), keep the BAS as lodged with your records, and correct the difference with the
-        ATO in a later BAS or a revision. LedgerForce cannot yet store lodged figures that differ
-        from its preparation: until then its later BASs and warnings assume these figures.
-      </p>
+      <div className="admin-note" id={`${base}-notice`}>
+        <p>
+          Recording the lodgement permanently stores LedgerForce’s preparation of this period as it
+          stands now: these labels and the decreases claimed, left out or carried in. Check them
+          against the BAS you lodged. If the BAS you lodged differs from these figures, still record
+          it, and enter the day you lodged it. Keep a copy of the BAS as lodged.
+        </p>
+        <ul>
+          <li>
+            If the lodged BAS was wrong: correct it with the ATO in a later BAS or a revision.
+          </li>
+          <li>
+            If the lodged BAS was right: nothing needs correcting, but check each later BAS, because
+            LedgerForce assumes the figures shown here.
+          </li>
+        </ul>
+      </div>
       <form
         className="admin-filters bas-lodge"
         aria-label="Record the lodgement"
@@ -469,14 +503,25 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
   const access = useAccess();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const period = basPeriod(search, localToday());
   const gate = useReportGate('tax.read', 'BAS preparation');
   const co = gate.company;
+  // T-0481 (DL-1744, DL-1759): with no from or to, open on the period the API works out (today in
+  // the report time zone). Until it answers the dates stay empty; if it fails, the error is shown
+  // with a retry and nothing is prepared until dates are chosen (accounting review 1 P3).
+  const wantsDefault = !search.from && !search.to;
+  const dq = useQuery({
+    queryKey: ['reports', 'bas-default-period', co?.id ?? ''],
+    queryFn: () => reports.basDefaultPeriod(co?.id ?? ''),
+    enabled: !!co && wantsDefault,
+  });
+  const dflt = wantsDefault ? dq.data : undefined;
+  const period = basPeriod(search, localToday(), dflt);
+  const awaiting = wantsDefault && !dq.isSuccess;
   const queryKey = ['reports', 'bas', co?.id ?? '', period.from, period.to];
   const q = useQuery({
     queryKey,
     queryFn: () => reports.basPreparation(co?.id ?? '', period),
-    enabled: !!co,
+    enabled: !!co && (!wantsDefault || dq.isSuccess),
   });
   const bas = q.data;
   const labelsId = useId();
@@ -485,14 +530,25 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
 
   let body = gate.blocked;
   if (!body) {
-    const state = queryState(q, 'the BAS preparation');
+    const state = awaiting ? (
+      <>
+        {queryState(dq, 'the BAS period to open')}
+        {dq.isError ? (
+          <p className="admin-note">
+            Nothing is prepared until the dates are known: try again, or choose the dates above.
+          </p>
+        ) : null}
+      </>
+    ) : (
+      queryState(q, 'the BAS preparation')
+    );
     body = (
       <>
         <ReportFilters
-          key={`${period.from}|${period.to}`}
+          key={awaiting ? 'awaiting' : `${period.from}|${period.to}`}
           fields={[
-            { name: 'from', label: 'From', value: period.from },
-            { name: 'to', label: 'To', value: period.to },
+            { name: 'from', label: 'From', value: awaiting ? '' : period.from },
+            { name: 'to', label: 'To', value: awaiting ? '' : period.to },
           ]}
           onShow={(v) =>
             void navigate({
@@ -509,6 +565,9 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   {co?.name}, {dayWords(bas.from)} to {dayWords(bas.to)}, {BASIS_WORDS[bas.basis]}.
                   Amounts in {co?.base_currency}.
                 </ReportScope>
+                {dflt && dflt.from === bas.from && dflt.to === bas.to ? (
+                  <p className="admin-note">{basDefaultNote(dflt)}</p>
+                ) : null}
                 <h2>Lodgement</h2>
                 <p className="admin-note">
                   LedgerForce knows only the lodgements recorded in it: a BAS lodged with the ATO
@@ -695,7 +754,7 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   </table>
                 </div>
               ) : null}
-              <Reconciliation r={bas.gst_reconciliation} />
+              <Reconciliation r={bas.gst_reconciliation} basis={bas.basis} />
             </>
           ) : null)}
       </>

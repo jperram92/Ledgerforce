@@ -1,0 +1,39 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37707
+(node:12959) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/customer-email-details.db.test.ts (13 tests | 1 failed) 10971ms
+     × SS-PLAT-523 LedgerForce never stored or sent a PDF: the reminder names the seller from the current settings and does not say "the invoice we sent" [review L2] 583ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-523 the reminder names the seller as on the invoice the customer holds [T-0489] > SS-PLAT-523 LedgerForce never stored or sent a PDF: the reminder names the seller from the current settings and does not say "the invoice we sent" [review L2]
+AssertionError: expected 'This is a reminder about invoice INV-…' to contain 'from Renamed Holdings Pty Ltd'
+
+- Expected
++ Received
+
+- from Renamed Holdings Pty Ltd
++ This is a reminder about invoice INV-000001, due on 15 Nov 2026. $1,375.00 is still outstanding.
++ We have left our name out because we cannot confirm how it appears on your copy. Check that you have an invoice with this number and who it is from.
++ This email contains no bank details or payment link. If anything looks wrong, phone the business on a number you already have, not one from an email.
++
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:258:21
+    256|     await rename(x);
+    257|     const m = await remind(x);
+    258|     expect(m?.text).toContain('from Renamed Holdings Pty Ltd');
+       |                     ^
+    259|     expect(m?.text).not.toContain('invoice we sent');
+    260|     for (const l of NAMELESS) expect(m?.text).not.toContain(l);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 12 passed (13)
+   Start at  20:12:14
+   Duration  19.16s (transform 3.51s, setup 0ms, import 6.08s, tests 10.97s, environment 0ms)
+

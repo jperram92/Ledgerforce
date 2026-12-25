@@ -86,7 +86,8 @@ RUN apk add --no-cache apk-tools-static
 FROM node-runtime AS api
 ENV HOST=0.0.0.0 PORT=3000
 EXPOSE 3000
-CMD ["node", "apps/api/dist/main.js"]
+# Stack locations in the redacted error line name src files and lines (T-0478, DL-1723).
+CMD ["node", "--enable-source-maps", "apps/api/dist/main.js"]
 
 FROM node-runtime AS worker
 # No Chromium here (T-0392, DL-1474, ADR-0136 amendment 1): Alpine's chromium failed the image scan

@@ -1,0 +1,60 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40487
+(node:13510) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/customer-email-details.db.test.ts (13 tests | 2 failed) 11115ms
+     × SS-PLAT-524 Stripe printed, live bank transfer only, no link: no mention of the card link and a contact line in text and HTML [review L3] 397ms
+     × SS-PLAT-524 nothing saved when printed, live bank transfer only: a contact line [review L3] 652ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] > SS-PLAT-524 Stripe printed, live bank transfer only, no link: no mention of the card link and a contact line in text and HTML [review L3]
+AssertionError: expected 'Please find attached tax invoice INV-…' to contain 'Contact us on a number you already kn…'
+
+- Expected
++ Received
+
+- Contact us on a number you already know to arrange payment.
++ Please find attached tax invoice INV-000001 from Harbour Co Pty Ltd.
++ Amount due: $1,375.00, due 19 Nov 2026.
++
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:409:20
+    407|       expect(body).not.toContain('secure payment link');
+    408|       expect(body).not.toContain('Pay online by card');
+    409|       expect(body).toContain(CONTACT_LINE);
+       |                    ^
+    410|     }
+    411|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-524 the invoice email states what is owed and offers a link only when both settings allow Stripe [T-0489] > SS-PLAT-524 nothing saved when printed, live bank transfer only: a contact line [review L3]
+AssertionError: expected 'Please find attached tax invoice INV-…' to contain 'Contact us on a number you already kn…'
+
+- Expected
++ Received
+
+- Contact us on a number you already know to arrange payment.
++ Please find attached tax invoice INV-000001 from Harbour Co Pty Ltd.
++ Amount due: $1,375.00, due 19 Nov 2026.
++
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:418:69
+    416|     await acceptMethods(x, ['bank_transfer']);
+    417|     const m = await emailWith(x, links());
+    418|     for (const body of [m?.text ?? '', m?.html ?? '']) expect(body).to…
+       |                                                                     ^
+    419|   }, 60_000);
+    420|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 11 passed (13)
+   Start at  20:12:37
+   Duration  20.53s (transform 3.60s, setup 0ms, import 6.46s, tests 11.12s, environment 0ms)
+

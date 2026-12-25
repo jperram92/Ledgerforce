@@ -1,0 +1,41 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:39065
+(node:11913) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:11912) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/customer-email-details.db.test.ts (16 tests | 1 failed) 15437ms
+     × SS-PLAT-524 a PDF stored before snapshots (plain body), something owed and no link: the contact line in text and HTML 384ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-523 SS-PLAT-524 the plain body and the reminder lock [T-0489 re-review N3] > SS-PLAT-524 a PDF stored before snapshots (plain body), something owed and no link: the contact line in text and HTML
+AssertionError: expected 'Please find attached invoice INV-0000…' to contain 'Contact us on a number you already kn…'
+
+- Expected
++ Received
+
+- Contact us on a number you already know to arrange payment.
++ Please find attached invoice INV-000001.
++ The attached invoice shows who it is from. If you are not expecting it, phone them on a number you already know.
++ Amount due: $1,375.00, due 19 Nov 2026.
++
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:488:69
+    486|     const m = sender.sent[0];
+    487|     expect(m?.subject).toBe(`Invoice ${x.invoiceNo}`);
+    488|     for (const body of [m?.text ?? '', m?.html ?? '']) expect(body).to…
+       |                                                                     ^
+    489|   }, 60_000);
+    490|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 28 passed (29)
+   Start at  20:50:06
+   Duration  28.40s (transform 8.11s, setup 0ms, import 19.69s, tests 30.18s, environment 0ms)
+

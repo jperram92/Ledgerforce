@@ -1,0 +1,6 @@
+# T-0488 re-review 2 mutation: the decrease named by its contract reference only (no date); restored after
+     × one contract, two decreases: 10 Jul claimed in July, 20 Jul never claimed; September names the 20 Jul decrease 444ms
+     × two decreases of one contract on one day are told apart by their GST 408ms
+     × August lodged first and stored as claiming: correct September 349ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  3 failed | 4 passed (7)

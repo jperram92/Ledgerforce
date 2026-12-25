@@ -1,0 +1,56 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:39871
+ ❯ |db| packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts (6 tests | 2 failed) 1876ms
+     × SS-PLAT-527 the person who recorded a mismatch cannot record a reissue of that version; another person can, and the version is then issued 140ms
+     × SS-PLAT-527 the database sets reviewed_at: a review dated in the future by its caller is stored with the current time 100ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts > SS-PLAT-527 after a mismatch, only another person may record a reissue (rules) [T-0487] > SS-PLAT-527 the person who recorded a mismatch cannot record a reissue of that version; another person can, and the version is then issued
+AssertionError: promise resolved "'01a2a5de-c24a-7b2d-850b-e169e75f4e01'" instead of rejecting
+
+- Expected:
+Error {
+  "message": "rejected promise",
+}
+
++ Received:
+"01a2a5de-c24a-7b2d-850b-e169e75f4e01"
+
+ ❯ packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts:230:51
+    228|     });
+    229|     // Any digest, any time later: the old PDF is the same, so is the …
+    230|     await expect(review(x, legacy, { by: first })).rejects.toMatchObje…
+       |                                                   ^
+    231|     await expect(reissue(x, legacy)).rejects.toMatchObject({ code: '23…
+    232|     // The same person may record another mismatch (it blocks nothing …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts > SS-PLAT-527 after a mismatch, only another person may record a reissue (rules) [T-0487] > SS-PLAT-527 the database sets reviewed_at: a review dated in the future by its caller is stored with the current time
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ packages/modules/documents/src/invoice-rendition-review-rules.db.test.ts:250:27
+    248|       [id],
+    249|     );
+    250|     expect(rows[0]?.late).toBe(false);
+       |                           ^
+    251|   }, 60_000);
+    252| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 4 passed (6)
+   Start at  02:26:05
+   Duration  3.85s (transform 795ms, setup 0ms, import 1.05s, tests 1.88s, environment 0ms)
+

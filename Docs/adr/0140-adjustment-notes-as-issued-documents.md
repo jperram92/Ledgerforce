@@ -549,3 +549,124 @@ accepted under the DL-0263 delegation, A7 as superseded in part by A8, with thes
    asserted for a decrease already warned about once, nor over days of a recorded lodgement. Check
    (B) names the wrong BAS for period orders with a gap (point 1), which it rarely generates; T-0488
    corrects it.
+
+## Amendment A9 (2026-12-23, T-0488): a BAS between the decrease and the claiming BAS; warning and form text; replay cost
+
+Status: **Accepted** (category accounting, DL-0263 delegation; DL-1704..DL-1710, DL-1742, DL-1747, DL-1755). Source:
+accounting re-review 5 of T-0457 (`.agent/evidence/T-0457/accounting-review-5.md`, U1 to U4 and
+"not verified: speed"), and accounting review 1 of T-0488
+(`.agent/evidence/T-0488/accounting-review-1.md`, V1 to V4) and its re-review 1
+(`.agent/evidence/T-0488/accounting-review-2.md`, W1 to W5) and re-review 2
+(`.agent/evidence/T-0488/accounting-review-3.md`, X1 to X9), which corrected the warning text below
+before this amendment reached `main`.
+
+**R17 (addition, U1).** A lodgement recorded after its lodgement day for a period *after* the BAS
+being prepared is also replayed. When it is stored as claiming a decrease dated before the BAS
+being prepared, that BAS (not yet lodged) lies between the decrease's own period and the claiming
+BAS. Under R10 the decrease belongs to the first BAS lodged while its note was held (the claiming
+BAS), so it is not claimed in the BAS in between either way, and a missed claim is corrected in a
+BAS after the claiming one. The BAS in between now shows STORED_CLAIM_AFTER_LODGEMENT_DAY naming
+the claiming BAS and saying it is not claimed here either way. This corrects point 1 of the note
+to A7 and A8 (an earlier BAS prepared late gave no warning). Point 2 (BASs after the next are
+silent once it is recorded) stands until T-0464.
+
+**Warning text (U3, U4; corrected by review V1 to V3, DL-1709, re-review 1, DL-1742, and
+re-review 2, DL-1747).** STORED_CLAIM_AFTER_LODGEMENT_DAY, headed "Check a BAS that was recorded
+late", has four parts: the consequence and the amount; which decrease it is for; what to do; and,
+after "Why:", the one record that matters. Calendar months are written "August 2026".
+
+*The decrease* is identified by its contract reference and date, "the RH-1 decrease of 20 Jul
+2026", and then called "this decrease" (X1): a contract reference names the contract, and one
+contract can have two decreases, one claimed and one not. A reference is not unique either (two
+contracts may share it), and two decreases can share reference, date and GST (re-review 3 Y1,
+DL-1755). So when the company has more than one decrease with that reference on that day, each is
+named by its adjustment note number, which is unique per company and printed on the note: "the
+RH-1 decrease of 20 Jul 2026 (adjustment note CN-000002)". Only a decrease with no note is named by
+its GST instead ("with GST of $85.01"). Several decreases are listed "RH-1 decrease of 20 Jul 2026,
+$75.01; RH-2 decrease of 22 Jul 2026, $75.01" (the GST is not repeated when the name carries it).
+
+*Never claimed* (one decrease; the reviewer's text, re-review 2):
+"GST of $75.01 may never have been claimed (GST overpaid, a credit error). It is for the RH-1
+decrease of 20 Jul 2026. Check the BAS for August 2026 as lodged. If neither that BAS nor any other
+has claimed this decrease, add $75.01 to 1B on this BAS and keep a note. Claim it once only. Why:
+the BAS for August 2026 was lodged on 21 Sep 2026 and recorded on 2 Nov 2026. It is stored as
+claiming this decrease, but LedgerForce would not have claimed it on the lodgement day, because the
+BAS for July 2026 was not recorded until 2 Nov 2026."
+- own page: "this BAS" for the BAS and "on your next BAS";
+- a BAS in between: "It is not claimed in this BAS either way." ("They are" for several) before
+  "Check", and "on a BAS for a later period than September 2026" (X4);
+- several decreases: "For each decrease that neither that BAS nor any other has claimed, add its
+  GST to 1B on this BAS and keep a note. Claim each once only.";
+- the reason is the BAS of the decrease's own period ("was not recorded until" or "was not confirmed
+  until"), else the decrease's own late posting, not every later record (X5).
+The condition makes the text right when both BASs missed the decrease (add it once), when only the
+BAS named claimed it, and when only another claimed it.
+
+*Claimed twice* (one decrease): "GST of $75.01 may be claimed twice (GST underpaid, a debit error).
+It is for the RH-1 decrease of 20 Jul 2026. Check the BAS for September 2026 as lodged. The BAS for
+August 2026 is stored as claiming this decrease. If both BASs claimed it, correct the BAS for
+September 2026 with the ATO: it was lodged later. If only one claimed it, nothing needs
+correcting. If either claimed it, do not claim it again. Why: LedgerForce would have claimed this
+decrease in the BAS for September 2026 on its lodgement day, 21 Oct 2026. It was left out when that
+BAS was recorded on 2 Nov 2026, because the BAS for August 2026 was already recorded as claiming
+it." The BAS to correct is named: the one lodged later (under R10 the decrease belongs to the first
+BAS lodged while the note was held), whichever was lodged first; on a same-day tie, the BAS for the
+later period ("both were lodged that day, and it is for the later period") (W1, X3). On its own page
+it is named by its period with "(this BAS)". Where no other BAS stores the claim: "If it claimed
+this decrease, leave it out of this BAS" (this BAS carries it) or "do not claim it again". With
+several decreases: "If either BAS claimed a decrease, do not claim it again."; with two claiming
+BASs, "the BAS for August 2026 and the BAS for September 2026 were already recorded as claiming
+them" (re-review 3).
+
+A form for one decrease runs to 130 words at most (the longest: claimed twice, both BASs lodged on
+one day, seen from the next BAS, 129; a BAS in between, 122; several late records, 116, was 128
+before X5); every one-decrease form is tested against that ceiling. A list of decreases has no
+ceiling (134 to 166 words in the reviewer's probes): the action comes early and each decrease is
+named with its GST (re-review 3, DL-1755). This supersedes the texts quoted under DL-1709 and
+DL-1742.
+
+ADJUSTMENT_NOTES_NOT_HELD now ends "LedgerForce carries them into that BAS's preparation, so do not
+add them by hand." (re-review 1, check 1).
+
+**The warning can repeat after a BAS that already made the claim (corrected by W5).** LedgerForce
+stores what its own preparation claimed. A claim the preparer adds to a later BAS by hand is not
+stored. The warning shows again on later BASs not yet lodged, and on the claiming BAS's own page,
+until a BAS lodged on a later day than the late record is itself recorded with a snapshot; it
+repeats when that BAS was lodged on the same day as the late record or is not yet recorded. The
+condition and "once only" make following it again harmless. T-0464 ends the repetition: an entered
+record that shows the claim settles the warning.
+
+Dates are written ("21 Oct 2026"), not ISO.
+
+**Recording form (U2).** The notice no longer says when to record or to "correct the difference".
+It says to check the figures against the BAS lodged; if they differ, still record it with the day
+it was lodged and keep a copy; then two cases: the lodged BAS was wrong (correct it with the ATO in
+a later BAS or a revision) or right (nothing needs correcting, but check each later BAS, because
+LedgerForce assumes the figures shown). This supersedes the A8 "Screen" paragraph's form text.
+
+**Replay cost (AC-5).** Each preparation replays every lodgement recorded late. Measured for 60
+late lodgements: median 1.6 s against 0.16 s recorded on time. The candidate query now marks a late
+lodgement as able to differ only when its stored snapshot claims a decrease, or a decrease over the
+limit, posted before the end of the lodgement day, had a note held then and is dated in that period
+or in a period lodged and recorded by then (a superset of what the replay can claim). Other late
+lodgements are not replayed. After: 0.12 to 0.30 s; worst case (a noted decrease in every period,
+so all 60 replay) 0.5 s. A test keeps a 5 s ceiling.
+
+**Model test (AC-2).** Catch-up histories also lodge with a gap (July then September, July then
+October, and others). Check (B) is stated for them: when LedgerForce stores a later BAS as claiming
+the decrease, the BAS in between must list it and name that later BAS. The A8 model paragraph's
+"only two kinds of history are excluded" is corrected as the note to A7 and A8 says: (A) and (B)
+are also not asserted for a decrease already warned about once, nor over days of a recorded
+lodgement (only the S2 warning is). Review V4 (DL-1710): gap histories shaped like U1 are
+generated with weight 2 of 11, and the property asserts at least one BAS in between per 20 runs
+(`betweenClaims`), so the case cannot fall to zero unnoticed.
+
+| Check | Where | Gate |
+|---|---|---|
+| U1 history, control, own-page text | `packages/modules/ar/src/bas-stored-claim-t0488.db.test.ts` (SS-PLAT-503, 504) | `pnpm test:db` |
+| Review V1 to V3: the condition and "once only" on October, November (October recorded or not) and August; V2 correction | `packages/modules/ar/src/bas-stored-claim-review1-t0488.db.test.ts` (SS-PLAT-503, 504) | `pnpm test:db` |
+| Re-review 1 W1 to W4: both lodgement orders by meaning, action first, word ceiling on every form, two decreases | `packages/modules/ar/src/bas-stored-claim-rereview1-t0488.db.test.ts` (SS-PLAT-503, 504) | `pnpm test:db` |
+| Re-review 2 X1 to X6: one contract with two decreases, same-day GST, amount, later period, BAS to correct and same-day tie, one cause, ceiling | `packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts` (SS-PLAT-503, 504) | `pnpm test:db` |
+| Form text; a BAS between, at 1440 and 390, axe clean | `tests/e2e/web/bas-lodged-review.spec.ts` (SS-PLAT-505, 506) | Playwright |
+| 60 late lodgements, timing ceiling | `packages/modules/ar/src/bas-stored-claim-timing-t0488.db.test.ts` (SS-PLAT-507) | `pnpm test:db` |
+| Model with gap orders; U1 as a fixed history | `packages/modules/ar/src/bas-history.model.prop.db.test.ts` (SS-PLAT-508) | `pnpm test:db` |

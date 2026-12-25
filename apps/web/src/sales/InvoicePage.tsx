@@ -24,6 +24,7 @@ import { useServices } from '../env.tsx';
 import { typeGloss } from '../gl/gl-logic.ts';
 import type { ApprovedInvoice, Invoice } from './client.ts';
 import { approvalNote, approveRefusalText } from './invoice-approve.ts';
+import { InvoicePdfVersions } from './InvoicePdfVersions.tsx';
 import { AR_READERS, STATUS_WORD, useCompany } from './InvoicesPage.tsx';
 
 function Region({ heading, children }: { heading: string; children: ReactNode }) {
@@ -53,8 +54,9 @@ export function pdfRefusalText(status: number, body: unknown): string {
 /**
  * "Download PDF" (T-0441, T-0470 security review L-4, DL-1696): the link stays a same-origin
  * `<a download>` (middle-click, copy link, and the sign-in round trip of DL-1607 still work), but a
- * plain click fetches it, so a refusal is shown with its reason and a "Try again" button instead
- * of being saved as a file. Signed out (401) it follows the link, as before.
+ * click fetches it (plain, middle or modified, T-0469), so a refusal is shown with its reason and a
+ * "Try again" button instead of being saved as a file. Signed out (401) it follows the link, which
+ * the API answers with the sign-in round trip back to this page (DL-1607).
  */
 function PdfDownload({
   env,
@@ -99,8 +101,13 @@ function PdfDownload({
       setBusy(false);
     }
   };
+  // Every click — plain, Enter, middle, Ctrl/Cmd, Shift or Alt — fetches (T-0469, DL-1735).
+  // Chromium handles a modified or middle click on an `<a download>` as a download with
+  // `Sec-Fetch-Dest: empty`, so signed out it saved the API's 401 JSON as the PDF; through the
+  // fetch a 401 becomes the sign-in round trip in this tab. Opening the link in a new tab from the
+  // context menu is a navigation: the API answers it with the sign-in redirect (DL-1607).
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (e.button !== 0 && e.button !== 1) return;
     e.preventDefault();
     if (!busy) void download();
   };
@@ -109,7 +116,13 @@ function PdfDownload({
       {/* A same-origin link the user clicks: allowed by the Fetch Metadata policy (DL-1587); the
           landing page of the sign-in round trip (DL-1607). */}
       <p className="admin-note">
-        <a href={href} download onClick={onClick} aria-busy={busy || undefined}>
+        <a
+          href={href}
+          download
+          onClick={onClick}
+          onAuxClick={onClick}
+          aria-busy={busy || undefined}
+        >
           Download PDF
         </a>{' '}
         of the invoice as issued, with the bank details in use now.
@@ -397,6 +410,16 @@ export function InvoicePage({
             fallbackName={`${inv.invoice_no ?? 'invoice'}.pdf`}
           />
         </Region>
+      ) : null}
+      {inv.status !== 'draft' ? (
+        <InvoicePdfVersions
+          invoiceId={inv.id}
+          companyId={companyId}
+          apiBase={env.apiBase}
+          canDownloadEarlier={access.can('ar.invoice.pdf_history.read')}
+          canReview={access.can('ar.invoice.pdf_review')}
+          canCredit={access.can('ar.credit_note.create')}
+        />
       ) : null}
       {inv.status === 'posted' && access.can('ar.credit_note.create') ? (
         <p className="admin-note">

@@ -1,0 +1,17 @@
+
+> ledgerforce@0.0.0 evidence:tests /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+> node packages/testing/src/evidence/record-tests.ts --project api-db --require SS-PLAT-526 --require SS-PLAT-527 --require SS-PLAT-528 apps/api/src/ar/invoice-pdf-versions.db.test.ts
+
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36923
+ ✓ |api-db| apps/api/src/ar/invoice-pdf-versions.db.test.ts (12 tests) 1603ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  03:03:28
+   Duration  6.16s (transform 2.40s, setup 0ms, import 3.73s, tests 1.60s, environment 0ms)
+
+JSON report written to /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/.agent/evidence/T-0487/20261224-030328-tests-api-db.json
+record-tests: 5 scenario(s) → .agent/evidence/T-0487/20261224-030328-tests-api-db.json: SS-PLAT-509=passed, SS-PLAT-510=passed, SS-PLAT-526=passed, SS-PLAT-527=passed, SS-PLAT-528=passed

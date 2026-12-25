@@ -1,0 +1,31 @@
+Mutation 1: the filter writes every exception (String(exception)) to stderr
+     × SS-PLAT-460 malformed JSON carrying a sentinel: 400 with the parser message, nothing logged 50ms
+     × SS-PLAT-460 an undecodable URL parameter carrying a sentinel: no route matches (404), nothing logged 13ms
+     × SS-PLAT-460 a JSON body over the 100 kB limit carrying a sentinel: 413, one redacted line 19ms
+     × SS-PLAT-460 an unsupported charset carrying a sentinel: 415, one redacted line 23ms
+     × SS-PLAT-460 T-0486 review L3: malformed JSON whose parser message quotes the body: the piece goes to the requester only, nothing logged 15ms
+     × SS-PLAT-460 T-0486 review L3: an undecodable parameter on a real route: 400 from the router, nothing logged 9ms
+     × SS-PLAT-460 T-0486 review I4: a corrupt gzip body carrying a sentinel: 400, one redacted line 15ms
+     × SS-PLAT-460 T-0486 review I4: an upload aborted mid-body carrying a sentinel: one redacted line 9ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  8 failed (8)
+(An earlier attempt of mutation 1 used console.error, which Vitest intercepts before process.stderr.write, so it was not captured and all 8 passed; the test captures process.stdout/stderr writes, which is where Nest's Logger and Express's final handler write.)
+Mutation 2: the redacted line gets the error text appended
+     × SS-PLAT-460 a JSON body over the 100 kB limit carrying a sentinel: 413, one redacted line 39ms
+     × SS-PLAT-460 an unsupported charset carrying a sentinel: 415, one redacted line 34ms
+     × SS-PLAT-460 T-0486 review I4: a corrupt gzip body carrying a sentinel: 400, one redacted line 19ms
+     × SS-PLAT-460 T-0486 review I4: an upload aborted mid-body carrying a sentinel: one redacted line 31ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  4 failed | 4 passed (8)
+
+Mutation 3 (after the test also captures console.*): the filter console.error()s every exception
+     × SS-PLAT-460 malformed JSON carrying a sentinel: 400 with the parser message, nothing logged 35ms
+     × SS-PLAT-460 an undecodable URL parameter carrying a sentinel: no route matches (404), nothing logged 8ms
+     × SS-PLAT-460 a JSON body over the 100 kB limit carrying a sentinel: 413, one redacted line 13ms
+     × SS-PLAT-460 an unsupported charset carrying a sentinel: 415, one redacted line 34ms
+     × SS-PLAT-460 T-0486 review L3: malformed JSON whose parser message quotes the body: the piece goes to the requester only, nothing logged 16ms
+     × SS-PLAT-460 T-0486 review L3: an undecodable parameter on a real route: 400 from the router, nothing logged 20ms
+     × SS-PLAT-460 T-0486 review I4: a corrupt gzip body carrying a sentinel: 400, one redacted line 21ms
+     × SS-PLAT-460 T-0486 review I4: an upload aborted mid-body carrying a sentinel: one redacted line 16ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  8 failed (8)

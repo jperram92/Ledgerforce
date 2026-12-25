@@ -1,0 +1,20 @@
+
+Running 16 tests using 2 workers
+
+[1/16] [chromium] › tests/e2e/web/invoice-pdf-signed-out.spec.ts:262:5 › SS-PLAT-525: expired session, a plain click on Download PDF goes to sign-in and saves no file @ 390 [T-0469]
+[2/16] [chromium] › tests/e2e/web/invoice-pdf-signed-out.spec.ts:262:5 › SS-PLAT-525: expired session, a plain click on Download PDF goes to sign-in and saves no file @ 1440 [T-0469]
+[3/16] [chromium] › tests/e2e/web/invoice-pdf-signed-out.spec.ts:262:5 › SS-PLAT-525: expired session, Enter on Download PDF goes to sign-in and saves no file @ 390 [T-0469]
+[4/16] [chromium] › tests/e2e/web/invoice-pdf-signed-out.spec.ts:262:5 › SS-PLAT-525: expired session, Enter on Download PDF goes to sign-in and saves no file @ 1440 [T-0469]
+[5/16] [chromium] › tests/e2e/web/invoice-pdf-signed-out.spec.ts:262:5 › SS-PLAT-525: expired session, a middle click on Download PDF goes to sign-in and saves no file @ 390 [T-0469]
+[6/16] [chromium] › tests/e2e/web/invoice-pdf-signed-out.spec.ts:262:5 › SS-PLAT-525: expired session, a middle click on Download PDF goes to sign-in and saves no file @ 1440 [T-0469]
+[7/16] [chromium] › tests/e2e/web/invoice-pdf-signed-out.spec.ts:262:5 › SS-PLAT-525: expired session, Ctrl-click on Download PDF goes to sign-in and saves no file @ 390 [T-0469]
+[8/16] [chromium] › tests/e2e/web/invoice-pdf-signed-out.spec.ts:262:5 › SS-PLAT-525: expired session, Ctrl-click on Download PDF goes to sign-in and saves no file @ 1440 [T-0469]
+[9/16] [chromium] › tests/e2e/web/invoice-pdf-signed-out.spec.ts:262:5 › SS-PLAT-525: expired session, Shift-click on Download PDF goes to sign-in and saves no file @ 390 [T-0469]
+[10/16] [chromium] › tests/e2e/web/invoice-pdf-signed-out.spec.ts:262:5 › SS-PLAT-525: expired session, Shift-click on Download PDF goes to sign-in and saves no file @ 1440 [T-0469]
+[11/16] [chromium] › tests/e2e/web/invoice-pdf-signed-out.spec.ts:262:5 › SS-PLAT-525: expired session, Alt-click on Download PDF goes to sign-in and saves no file @ 390 [T-0469]
+[12/16] [chromium] › tests/e2e/web/invoice-pdf-signed-out.spec.ts:262:5 › SS-PLAT-525: expired session, Alt-click on Download PDF goes to sign-in and saves no file @ 1440 [T-0469]
+[13/16] [chromium] › tests/e2e/web/invoice-pdf-signed-out.spec.ts:262:5 › SS-PLAT-525: expired session, the link opened in a new tab on Download PDF goes to sign-in and saves no file @ 390 [T-0469]
+[14/16] [chromium] › tests/e2e/web/invoice-pdf-signed-out.spec.ts:262:5 › SS-PLAT-525: expired session, the link opened in a new tab on Download PDF goes to sign-in and saves no file @ 1440 [T-0469]
+[15/16] [chromium] › tests/e2e/web/invoice-pdf-signed-out.spec.ts:292:3 › SS-PLAT-525: after signing in, the invoice page downloads the PDF; signed in, a middle click downloads it too @ 390 [T-0469]
+[16/16] [chromium] › tests/e2e/web/invoice-pdf-signed-out.spec.ts:292:3 › SS-PLAT-525: after signing in, the invoice page downloads the PDF; signed in, a middle click downloads it too @ 1440 [T-0469]
+  16 passed (1.5m)

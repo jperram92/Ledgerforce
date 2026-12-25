@@ -64,16 +64,24 @@ export type RenditionErrorCode =
    * A PDF stored before migration 0118 that may print a replaced account and has no snapshot of
    * what it printed: never reissued automatically; a person decides (T-0470 review M-1, DL-1694).
    */
-  | 'REISSUE_NEEDS_REVIEW';
+  | 'REISSUE_NEEDS_REVIEW'
+  /**
+   * A person reviewed a legacy PDF, but the invoice details changed after they confirmed them: the
+   * new render would print details nobody compared. A new review is needed (T-0487, DL-1712).
+   */
+  | 'REVIEW_OUTDATED';
 
 /** A failure no retry can fix: the outbox dead-letters it at once (describeFailure). */
 export class RenditionError extends Error {
   readonly code: RenditionErrorCode;
   readonly retryable = false;
+  /** The code as the outbox records it (`describeFailure` reads `errorCode`; T-0487). */
+  readonly errorCode: RenditionErrorCode;
   constructor(code: RenditionErrorCode, message: string) {
     super(message);
     this.name = 'RenditionError';
     this.code = code;
+    this.errorCode = code;
   }
 }
 
@@ -452,10 +460,37 @@ export async function loadInvoiceRenditionSource(
   return source;
 }
 
+/** SHA-256 (hex) of a snapshot: what a person's review of a legacy PDF fixes (T-0487, DL-1712). */
+export function snapshotDigest(snapshot: string): string {
+  return createHash('sha256').update(snapshot, 'utf8').digest('hex');
+}
+
+/** The latest review of a stored version (migration 0119, T-0487), or null. */
+export async function latestRenditionReview(
+  trx: Trx,
+  companyId: string,
+  renditionId: string,
+): Promise<{ id: string; outcome: 'reissue' | 'mismatch'; snapshotSha256: string } | null> {
+  const { rows } = await sql<{
+    id: string;
+    outcome: 'reissue' | 'mismatch';
+    snapshot_sha256: string;
+  }>`
+    SELECT id, outcome, snapshot_sha256 FROM app.document_rendition_review
+     WHERE company_id = ${companyId} AND rendition_id = ${renditionId}::uuid
+     ORDER BY reviewed_at DESC, id DESC
+     LIMIT 1`.execute(trx);
+  const r = rows[0];
+  return r ? { id: r.id, outcome: r.outcome, snapshotSha256: r.snapshot_sha256 } : null;
+}
+
 /**
  * The document a reissue prints (T-0470 security review M-1, DL-1694): the replaced version's
  * snapshot, unchanged, with the remittance block of the account in force now. Nothing else is read
- * live. A version without a snapshot (stored before 0118) is never reissued: REISSUE_NEEDS_REVIEW.
+ * live. A version without a snapshot (stored before 0118) is never reissued automatically:
+ * REISSUE_NEEDS_REVIEW — unless a person reviewed it and confirmed today's seller, buyer and lines
+ * match it (latest review `reissue`, T-0487, DL-1712): then today's document is rendered, after
+ * checking it is still exactly what the person saw (its snapshot's digest), else REVIEW_OUTDATED.
  */
 async function reissueDocument(
   trx: Trx,
@@ -467,6 +502,30 @@ async function reissueDocument(
       SELECT invoice_no FROM app.sales_invoice
        WHERE company_id = ${input.companyId} AND id = ${input.invoiceId}::uuid`.execute(trx);
     const no = rows[0]?.invoice_no ?? input.invoiceId;
+    const review =
+      existing.rendition.snapshot === null
+        ? await latestRenditionReview(trx, input.companyId, existing.rendition.id)
+        : null;
+    if (review?.outcome === 'reissue') {
+      let loaded;
+      try {
+        loaded = await loadInvoiceDocumentForRendition(trx, input.companyId, input.invoiceId, {
+          kms: input.kms ?? null,
+        });
+      } catch (e) {
+        if (e instanceof DocumentError) throw new RenditionError(e.code, e.message);
+        throw e;
+      }
+      if (snapshotDigest(invoiceDocumentSnapshot(loaded.doc)) !== review.snapshotSha256) {
+        throw new RenditionError(
+          'REVIEW_OUTDATED',
+          `invoice ${no}: its details changed after a person reviewed its PDF (review ` +
+            `${review.id}), so the new PDF would show details nobody compared. Nothing was stored; ` +
+            'review the invoice again on its page.',
+        );
+      }
+      return loaded;
+    }
     throw new RenditionError(
       'REISSUE_NEEDS_REVIEW',
       `invoice ${no}: its PDF was stored before LedgerForce recorded what a PDF prints, and the ` +

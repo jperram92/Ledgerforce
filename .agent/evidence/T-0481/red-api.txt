@@ -1,0 +1,74 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40749
+ ❯ |api-db| apps/api/src/tax/bas-default-period.db.test.ts (3 tests | 3 failed) 1370ms
+     × SS-PLAT-535 no setting in force: the last calendar month, frequency null 28ms
+     × SS-PLAT-535 quarterly: the last full quarter before today in Sydney 14ms
+     × SS-PLAT-535 bad company id 400, without tax.read 403, another tenant’s company 404 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/tax/bas-default-period.db.test.ts > SS-PLAT-535 GET /tax/bas/default-period [T-0481] > SS-PLAT-535 no setting in force: the last calendar month, frequency null
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/tax/bas-default-period.db.test.ts:73:22
+     71|   it('SS-PLAT-535 no setting in force: the last calendar month, freque…
+     72|     const r = await get(f.companyId);
+     73|     expect(r.status).toBe(200);
+       |                      ^
+     74|     const today = sydneyToday();
+     75|     const lastMonthEnd = new Date(Date.parse(`${today.slice(0, 7)}-01T…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |api-db| apps/api/src/tax/bas-default-period.db.test.ts > SS-PLAT-535 GET /tax/bas/default-period [T-0481] > SS-PLAT-535 quarterly: the last full quarter before today in Sydney
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/tax/bas-default-period.db.test.ts:97:22
+     95|     );
+     96|     const r = await get(f.companyId);
+     97|     expect(r.status).toBe(200);
+       |                      ^
+     98|     const today = sydneyToday();
+     99|     const expected = lastFullBasPeriod(today, [
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |api-db| apps/api/src/tax/bas-default-period.db.test.ts > SS-PLAT-535 GET /tax/bas/default-period [T-0481] > SS-PLAT-535 bad company id 400, without tax.read 403, another tenant’s company 404
+AssertionError: expected 404 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 404
+
+ ❯ apps/api/src/tax/bas-default-period.db.test.ts:106:46
+    104|
+    105|   it('SS-PLAT-535 bad company id 400, without tax.read 403, another te…
+    106|     expect((await get('not-a-uuid')).status).toBe(400);
+       |                                              ^
+    107|     expect((await get(f.companyId, 'clerk')).status).toBe(403);
+    108|     expect((await get(other.companyId)).status).toBe(404);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  08:55:47
+   Duration  7.74s (transform 2.92s, setup 0ms, import 4.76s, tests 1.37s, environment 0ms)
+

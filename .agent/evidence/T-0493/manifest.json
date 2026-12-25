@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0493",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-522",
+      "file": ".agent/evidence/T-0493/20261224-030146-tests-db.json",
+      "test": "4 test(s): apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts › SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] › SS-PLAT-522 install stores the check schedule before the payout schedule, on its own queue | apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts › SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] › SS-PLAT-522 a job no worker claimed: one warn line with the day and a count; again once retention removed it | apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts › SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] › SS-PLAT-522 a job a configured worker ran: no line | apps/worker/src/stripe-payout-sweep-unclaimed.db.test.ts › SS-PLAT-522 the nightly check logs when the previous night's payout sweep job was never claimed [T-0493] › SS-PLAT-522 the check queue is consumed by the owner and runs the check",
+      "commit": "db6c4c516fd4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T03:01:46.563Z",
+      "result": "passed"
+    }
+  ]
+}
