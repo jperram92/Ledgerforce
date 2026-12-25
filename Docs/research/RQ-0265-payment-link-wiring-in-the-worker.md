@@ -1,9 +1,9 @@
 ---
 id: RQ-0265
 title: Wiring Stripe payment links into the worker's invoice email — creation, storage, expiry, stale links and failure handling
-status: open
+status: resolved
 opened: 2026-12-24
-resolved:
+resolved: 2026-12-25
 opened_by: claude
 linked_tasks: [T-0501, T-0073, T-0074, T-0489]
 linked_adrs: [ADR-0048, ADR-0049]
@@ -12,9 +12,10 @@ superseded_by:
 
 # RQ-0265 — Payment links in the worker's invoice email (T-0501)
 
-> **Status: open, work in progress.** Saved part-way at the coordinator's request so that the T-0496
-> review fixes could be done first. Findings F1–F7 are read from the code at 3868f103 and from the
-> Stripe SDK's types. The conclusion is a draft and has not been decided.
+> **Status: resolved 2026-12-25.** Findings F1–F7 come from the code at 3868f103 and from the
+> Stripe SDK's types; F8 and F9 were added on resolution. The decision is below (DL-1772..DL-1775,
+> ADR-0147 Proposed). Stripe's own website was not reachable. Wherever the SDK types are silent, the
+> point is marked **unverified**.
 
 ## Question
 
@@ -80,19 +81,65 @@ again. Stripe's behaviour is read from the official SDK's type definitions (`npm
 - **F7 — Logs.** The client's errors carry Stripe's code and a message of up to 300 characters, and
   never the key. The link URL is the bearer of a payment page, so it must not be logged in full.
 
-## Draft conclusion (not yet decided)
+- **F8 — Idempotency key and a repeated amount.**
+  - The key `lf-plink-v1-<invoice>-<cents>` is the same each time an invoice's amount comes back to
+    a value it had before, for example 100 → 60 (a receipt) → 100 (the receipt reversed).
+  - Within Stripe's idempotency window, the create then returns the link that was **deactivated**.
+  - Its id is already stored, and `UNIQUE (tenant_id, stripe_id)` refuses the insert. The handler
+    would fail on every retry, and the link would point at a deactivated page.
+  - So the key needs a per-invoice sequence number (the count of links already stored for the
+    invoice). A retry after a rollback sees the same count and gets the same link back; a new
+    amount, or a repeated one, gets a new key.
+- **F9 — Who triggers the check.**
+  - Every change to what is owed that posts an entry raises `ledger.entry.posted`: receipts,
+    Stripe card receipts, credit notes, write-offs, refunds, prepayments, single-supply finals and
+    reversals.
+  - The only allocation that posts nothing is `allocateReceipt`, behind
+    `POST /ar/receipts/:id/allocations`.
+  - Stripe is switched off in `PUT /setup/billing/invoice` (accepted methods) and in a billing
+    format's `payment_link`.
 
-1. **The email makes no network call.** Under its locks, the email reads only a stored active link
-   whose amount equals the amount owed at send time.
-   - If no such link exists, Stripe is allowed and the event has not been through a link request,
-     the email publishes a link request and sends nothing yet.
-   - A link handler, holding only the link lock and with a short timeout, ensures the link and then
-     re-publishes the email event, marked `ready` or `unavailable`.
-   - On a Stripe failure or timeout the email goes out without a link, showing the other ways to pay
-     or the contact line.
-   - A link for a different amount is never used, so the link is never for more than is owed.
-2. **Stale links are deactivated, and their open sessions expired,** by a check handler. It is
-   triggered by `ledger.entry.posted`, by receipt allocations and by changes to the accepted
-   methods, and runs against every active link of the company.
-3. **AC-5:** the payment-link blocks name a currency other than AUD.
-4. **Integration contract change:** ADR-0147 (Proposed).
+## Conclusion (decided)
+
+1. **The email makes no network call (Q4, DL-1772).**
+   - Under its locks (the invoice email lock, the remittance designation lock and the open-item
+     lock), the worker's email reads only a **stored** active link whose amount equals the amount
+     owed it has just read, in the invoice's currency (`InvoicePaymentLinkStore.lookup`, a database
+     read).
+   - So a link is never for more than is owed when the email is sent, and never for another amount.
+2. **A missing link is prepared outside those locks (Q4, DL-1772).**
+   - If no matching link is stored, the format uses Stripe links, Stripe is allowed, and the event
+     carries no `paymentLink` marker, the email publishes `stripe.payment_link.requested` and sends
+     nothing yet.
+   - The prepare handler holds only the link lock and calls Stripe with a short deadline (5 s,
+     `PAYMENT_LINK_TIMEOUT_MS`). It then publishes `documents.invoice_pdf.stored` again, with
+     `paymentLink: 'ready'` or `'unavailable'`. A Stripe error, timeout or refusal means
+     `'unavailable'`, logged with Stripe's code only.
+   - The email then goes out once, with the link if it matches, or else with the other ways to pay,
+     or the contact line when there are none (DL-1770).
+   - The delay is bounded by one outbox round and the 5 s deadline. A slow Stripe never holds an
+     invoice lock.
+3. **Stale links are switched off (Q3, AC-4, DL-1773).**
+   - A check handler runs on `ledger.entry.posted` and on `stripe.payment_link.check`, which the
+     receipt-allocation route and the invoice and billing-format settings routes publish.
+   - For each active link of the company whose amount no longer equals what is owed, or that Stripe
+     no longer allows (live accepted methods, or the format's `payment_link`), it:
+     - deactivates the link in Stripe (the customer then sees `PAYMENT_LINK_INACTIVE_MESSAGE`, S1);
+     - expires the link's open Checkout Sessions (S2), because whether an open session can still be
+       paid after deactivation is unverified (F4);
+     - marks the row deactivated.
+   - A Stripe failure fails the delivery, which is retried by the outbox and then becomes a Sync
+     issue. It never touches an email.
+   - Between a payment and the check, the old link can still be paid. The webhook then allocates at
+     most what is owed and keeps the rest as customer credit (F3), as today.
+   - If the deployment's Stripe key is removed, links cannot be deactivated. The release note says
+     to switch Stripe off in the accepted methods first.
+4. **Retries (Q5, DL-1774).** The idempotency key becomes `lf-plink-v2-<invoice>-<cents>-<n>` (F8).
+   Together with the link lock and the unique active index, a retry never creates a second live link.
+5. **Logs (DL-1774).** Nothing logs the key, the full link URL or Stripe's response body. Log lines
+   carry the invoice id, the outcome and Stripe's error code.
+6. **AC-5 (DL-1775).** The invoice's payment blocks write a currency other than AUD as
+   "1,375.00 USD", as the email's `amountText` does.
+7. **Integration contract:** two new outbox topics, the `paymentLink` marker, the v2 key and
+   session expiry, recorded in ADR-0147 (Proposed). No schema change is needed, so there is no
+   migration.
