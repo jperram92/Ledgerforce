@@ -3,7 +3,7 @@
  * DL-1633..DL-1636, ADR-0140 amendment A4; T-0427 accounting review M1).
  *
  * - `recordLodgedBas` records the lodgement (the tax module's `recordBasLodgement`: validation,
- *   replay, ALREADY_LODGED, PERIOD_OVERLAPS_LODGEMENT, per-company advisory lock) and, in the same
+ *   replay, ALREADY_LODGED, PERIOD_OVERLAPS_LODGEMENT, the BAS recording fence, closeBasRecordingFence) and, in the same
  *   transaction, the snapshot (origin `at_lodgement`): the reported labels (`reportedRaw`) and the
  *   decreases with GST over $75 it dealt with — each of its own period claimed (note held) or left
  *   out, and each carried in. It returns the lodged-BAS warnings of the period (late or backdated
@@ -84,7 +84,7 @@ async function insertSnapshot(
     rows: readonly Row[];
   },
 ): Promise<void> {
-  // T-0464 (migration 0120, ADR-0140 A10): a decrease released by a statement of another
+  // T-0464 (migration 0121, ADR-0140 A10): a decrease released by a statement of another
   // lodgement may still be listed as claimed by that lodgement's superseded 0116 snapshot, which
   // the 0116 one-claim index counts. Such a record is stored as a statement of its own origin.
   const claimedRows = s.rows.filter((r) => r.treatment !== 'excluded');

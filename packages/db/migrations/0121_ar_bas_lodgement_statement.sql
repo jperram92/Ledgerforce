@@ -1,4 +1,4 @@
--- 0120 — Lodgement statements: what a lodged BAS actually reported, a revision with the ATO, or a
+-- 0121 — Lodgement statements: what a lodged BAS actually reported, a revision with the ATO, or a
 -- correction of a mistyped record (T-0464, RQ-0257, DL-1739, DL-1740, ADR-0140 amendment A10).
 -- Owner: packages/modules/ar (single-supply BAS preparation). Forward-only and additive: the
 -- tables of migrations 0109, 0116 and 0117 are not changed or dropped.
@@ -159,7 +159,7 @@ BEGIN
 END
 $$;
 COMMENT ON FUNCTION app.bas_lodgement_statement_guard() IS
-  'Statement head: gap-free versions, lodgement day after the period, recording kinds only without a 0116 snapshot (T-0464, migration 0120).';
+  'Statement head: gap-free versions, lodgement day after the period, recording kinds only without a 0116 snapshot (T-0464, migration 0121).';
 
 CREATE TRIGGER bas_lodgement_statement_guard BEFORE INSERT ON app.bas_lodgement_statement
   FOR EACH ROW EXECUTE FUNCTION app.bas_lodgement_statement_guard();
@@ -227,7 +227,7 @@ BEGIN
 END
 $$;
 COMMENT ON FUNCTION app.bas_lodgement_statement_row_guard() IS
-  'Statement label/decrease rows: only while the statement is being stored, and a decrease only for a real decrease of the company (T-0464, migration 0120).';
+  'Statement label/decrease rows: only while the statement is being stored, and a decrease only for a real decrease of the company (T-0464, migration 0121).';
 
 CREATE TRIGGER bas_lodgement_statement_label_guard BEFORE INSERT ON app.bas_lodgement_statement_label
   FOR EACH ROW EXECUTE FUNCTION app.bas_lodgement_statement_row_guard();
@@ -256,7 +256,7 @@ BEGIN
 END
 $$;
 COMMENT ON FUNCTION app.bas_lodgement_statement_complete() IS
-  'Deferred: a statement commits only with exactly the label and decrease rows it declares (T-0464, migration 0120).';
+  'Deferred: a statement commits only with exactly the label and decrease rows it declares (T-0464, migration 0121).';
 
 CREATE CONSTRAINT TRIGGER bas_lodgement_statement_complete
   AFTER INSERT ON app.bas_lodgement_statement
@@ -414,7 +414,7 @@ BEGIN
 END
 $$;
 COMMENT ON FUNCTION app.bas_lodgement_effective_one_claim() IS
-  'Deferred: a decrease claimed by a recording (at lodgement, preparer confirmed) is claimed by no other lodged BAS''s effective record; statements may record a real double claim (T-0464, RQ-0257 F1, ADR-0140 A11, migration 0120).';
+  'Deferred: a decrease claimed by a recording (at lodgement, preparer confirmed) is claimed by no other lodged BAS''s effective record; statements may record a real double claim (T-0464, RQ-0257 F1, ADR-0140 A11, migration 0121).';
 
 CREATE CONSTRAINT TRIGGER bas_lodgement_statement_one_claim
   AFTER INSERT ON app.bas_lodgement_statement

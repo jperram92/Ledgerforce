@@ -1273,7 +1273,7 @@ export const PREREQUISITES: Readonly<
       row.set('source_id', String(v['id']));
     });
   },
-  // T-0464 (migration 0120): as for snapshot rows, open the generated statement and, for a
+  // T-0464 (migration 0121): as for snapshot rows, open the generated statement and, for a
   // decrease, seed a variation posted by the row's entry.
   'app.bas_lodgement_statement_label': async (admin, row) => {
     await openStatement(admin, row);
@@ -1319,7 +1319,7 @@ async function openSnapshot(admin: Queryable, row: Map<string, string>): Promise
   );
 }
 
-/** Let rows be added to a generated statement (superuser seed step only; migration 0120). */
+/** Let rows be added to a generated statement (superuser seed step only; migration 0121). */
 async function openStatement(admin: Queryable, row: Map<string, string>): Promise<void> {
   await asReplica(admin, (q) =>
     q.query(

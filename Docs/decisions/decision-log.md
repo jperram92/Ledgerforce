@@ -8719,6 +8719,27 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: reminders as today (rejected: chases unseen invoices); require a sent invoice email for every reminder (rejected: breaks companies that invoice from Salesforce or by hand).
 - ADR: none · Status: accepted
 
+### DL-1733 — T-0489: the overdue reminder names the seller as on the invoice the customer holds, or no seller
+- Date: 2026-12-23 · By: claude · Task: T-0489 · Category: security
+- Decision: The reminder email reads the seller's name from the snapshot of the invoice's PDF version in force (`findCurrentDocumentRendition`), never live from `app.company`. Without a snapshot (no stored PDF, or one stored before migration 0118) it names no seller and says "The invoice we sent shows who it is from. If you are not expecting this reminder, phone us on a number you already know." Future statement and adjustment-note emails follow the same rule (their document's snapshot or as-at data), written in the email module's file comment and tracked by T-0497.
+- Why: RQ-0260 F2, F3: a familiar invoice number with an unfamiliar sender name is the payment-redirection pattern; the reminder refers to the invoice the customer holds and must not contradict it (the T-0470 M-3 rule, DL-1700).
+- Alternatives: live name (Xero's behaviour, RQ-0260 F1; rejected for the reason above); "now trading as X (formerly Y)" (rejected: normalises the mismatch); blocking reminders after a rename (rejected: stops collections for a cosmetic change).
+- ADR: none · Status: accepted
+
+### DL-1734 — T-0489: the invoice email states the balance owing when sent; a payment link needs Stripe in both the printed and the live accepted methods
+- Date: 2026-12-23 · By: claude · Task: T-0489 · Category: product
+- Decision: The invoice email (stored and rendered) states "Amount due" as the balance owing when it is sent, from the invoice's AR open item (receipts and credit notes allocated). When that differs from the total, the text and an HTML note below the invoice also say "Invoice total X; payments and credits received Y"; when nothing is owed, "This invoice has been paid in full; nothing is due." and no payment link. The PDF is unchanged. A payment link is asked for only when Stripe is allowed by both the printed document's accepted methods and the company's live accepted methods; `null` (none saved) leaves the decision to the billing format, as before.
+- Why: RQ-0260 F4, F5; T-0470 security review 3 I-2 and I-3: a held email must not ask for money already paid, and must not offer a card payment after Stripe was turned off.
+- Alternatives: always the total (rejected: asks for money already received); reprint the PDF with the balance (rejected: the tax invoice as issued does not change); live methods only (rejected: the email would offer a method the attached invoice does not print).
+- ADR: none · Status: accepted
+
+### DL-1735 — T-0469: every click on "Download PDF" fetches the file, so an expired session goes to sign-in instead of saving the 401 JSON
+- Date: 2026-12-23 · By: claude · Task: T-0469 · Category: product
+- Decision: The invoice page's "Download PDF" link (still a same-origin `<a href download>`) runs its fetch for every click: plain, Enter, middle (`auxclick`), Ctrl/Cmd, Shift and Alt. A 401 follows the link in the same tab, which the API answers with the sign-in redirect back to the invoice page (DL-1607). Opening the link in a new tab from the context menu stays a navigation with the same redirect. The API, the Fetch Metadata policy (DL-1587) and the pdfUrl rule (T-0449) are unchanged.
+- Why: RQ-0260 F6: after T-0470 a plain click and Enter were fixed, but Chromium handles a middle, Ctrl/Cmd, Shift or Alt click on an `<a download>` as a download with `Sec-Fetch-Dest: empty`, so the 401 JSON was still saved as the PDF (Playwright RED, `.agent/evidence/T-0469/red-1-e2e.txt`).
+- Alternatives: drop `download` so every click is a navigation (rejected: the 409 refusals of T-0470 would show as a JSON page, and "Save link as" would still save the JSON); check the session before the download (rejected: one more request and still racy).
+- ADR: none · Status: accepted
+
 ### DL-1736 — T-0487 security review 1, M-1 and L-1: the review shows the email, recipients and amount owed; nothing owed means no email, decided again at send time; one review and one email at a time
 - Date: 2026-12-24 · By: claude · Task: T-0487 · Category: security
 - Decision: (1) `GET /ar/invoices/:id/pdf/review` adds `email {sends, reason: held|not_held|nothing_owed, to[], cc[]}` (addresses masked as `maskEmailAddress` does: first character, `•••`, domain), `amounts {total, owed}` (owed = the invoice's AR open item, `app.subledger_entry.open_amount`, control role AR_CONTROL; a read, not a ledger write), `pending`, `mismatch_by_you`, `reissue_allowed`. The view needs a fresh step-up like the decision (already so through STEP_UP_PERMISSIONS; now tested and stated), and the page loads it only when the person presses "Compare with today’s details", showing the step-up prompt on the page instead of leaving it. (2) A `reissue` decision asks for purpose `invoice_email` only when the email is held **and** something is owed; otherwise `reissue_only`, and the page says "Nothing is owed … so no email is sent". (3) At send time the stored invoice email takes a per-invoice advisory lock `lf.invoice_email:<id>` before its dedupe check, reads what is owed under the ledger's own open-item lock (`lf.open_item:<id>`, the lock `allocate` takes, since lf_app cannot `SELECT … FOR UPDATE`), and sends nothing for an invoice that had a `reissue` review when nothing is owed any more (a payment or credit after the review). (4) Every invoice email states the balance owing ("Amount due: <owed>"); when it differs from the total, the text and an HTML note below the invoice add "Invoice total X; payments and credits received Y"; when nothing is owed, "This invoice has been paid in full; nothing is due." This is DL-1734's behaviour, implemented here and merged into T-0489. (5) L-1: while the latest review is `reissue` with today's digest (its request will render), any new review is refused `PENDING` (409 `review_pending`); decisions stay serialised by `lf.invoice_pdf_reissue:<id>`. Tested with real parallel transactions (the second waits on the advisory lock, seen in `pg_stat_activity`) and real parallel deliveries (one email).
@@ -8773,6 +8794,212 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: re-review 1 L-6, L-8, L-9 and L-10. None of them needed a separate card.
 - Evidence: worker db tests (SS-PLAT-526, 527, 528), API db test (400 without `email_sends`, 409 `review_email_changed`, `reviews`), Playwright `invoice-pdf-versions.spec.ts` at 1440 and 390 with axe. Two mutations, each caught by 1 test: no promise check, and an outdated request still counted as pending.
 - ADR: ADR-0143 amendment 4 (re-review 1 additions; Proposed) · Status: accepted
+
+### DL-1776 — ADR-0143 amendment 4 and ADR-0136 amendment 7 accepted; what T-0487 leaves is card T-0508
+- Date: 2026-12-24 · By: claude (coordinator) · Task: T-0487 · Category: security
+- Decision: both amendments, with their re-review 1 additions, are Accepted under the DL-0691 delegation. The three Lows of re-review 2 do not block the merge and become T-0508: an ignored PDF issue that leaves a review pending with no way out on the page (R-1), two rules without a test (R-2), and the decision not being bound to the recipient shown (R-3).
+- Why: the independent security review passed at 32b629c6 with no objection to either amendment. It found no path that sends a replaced account, a changed tax invoice or a second email.
+- Alternatives: fix the Lows first (rejected: T-0489 and two other branches wait for migration 0119, and R-1 has a way out by retrying the issue).
+- Evidence: `.agent/evidence/T-0487/security-review-3.md`.
+- ADR: ADR-0143 amendment 4, ADR-0136 amendment 7 (Accepted) · Status: accepted
+
+### DL-1770 — T-0489 security review 1 L1, L2, L3, I2, I6: the reminder reads what is owed under the locks; seller named unless unknown; contact line; currency code; payment links carded
+- Date: 2026-12-24 · By: claude · Task: T-0489 · Category: security
+- Decision:
+  1. L1: the overdue reminder no longer uses the queued `amountDue`. When it is sent, it takes the invoice email's lock and then the open-item lock (the same order as the invoice email), reads what is owed, and sends nothing when nothing is owed.
+  2. L2: when LedgerForce never stored a PDF of the invoice or emailed it, there is nothing to contradict, so the reminder names the seller from the company's current settings and does not say "the invoice we sent". When the printed seller is unknown (a PDF stored before snapshots, or an invoice email recorded with no stored PDF), it leaves the name out and uses the reviewer's wording. This supersedes the DL-1733 line for that case.
+  3. L3: the invoice email shows only the payment methods that are printed and still accepted, so a card link that has been switched off is never mentioned. When something is owed and neither a link nor bank details are shown, the text and the HTML say "Contact us on a number you already know to arrange payment." A card block with no link counts as no way to pay.
+  4. I2: customer emails write "$1,375.00" for AUD and "1,375.00 USD" for other currencies (`amountText`, no floating point).
+  5. I6: the worker passes no payment-link provider, so no customer gets a link. Carded as T-0501 with the evidence and what the wiring needs; not built now.
+- Why: T-0489 security review 1 and the coordinator's instructions.
+- Evidence:
+  - RED: `.agent/evidence/T-0489/red-review1-L1-L3.txt` (7 failed) and `red-review1-I2-currency.txt`.
+  - GREEN: worker and email db, 9 files, 78/78.
+  - Mutations, each caught: reminder without the open-item lock, reminder sent when nothing is owed, nameless reminder without a PDF, no contact line.
+- Note: first written as DL-1758, which was reserved for T-0502. The coordinator renumbered it to DL-1770 before this branch merged, and nothing else changed.
+- Status: accepted
+
+### DL-1771 — T-0489 re-review 1 N1 to N6: bank details only when the PDF printed them; old rule texts corrected; three rules tested; payment-link follow-ups carded; DL-1733 (as changed by DL-1770), DL-1734 and DL-1770 confirmed by the security review
+- Date: 2026-12-24 · By: claude · Task: T-0489 · Category: security
+- Decision:
+  1. N1: the stored invoice email shows bank details only when the attached PDF printed an account (`printed.kind === 'account'`). An account designated after a PDF that printed none is never shown: the email gives no account the PDF does not. With nothing else shown, the contact line appears (DL-1770). The alternative, issuing the PDF again, was not chosen: the PDF was correct when issued, and the email can simply not add to it.
+  2. N2: three texts said "without a snapshot, no seller". They now follow DL-1770: RQ-0260 (addendum; the original text kept), the rule in the `invoice-email.ts` file comment, and T-0497 AC-1. The outdated file-comment line about reviewed invoices not being emailed when nothing is owed now follows DL-1760. The `linkFor` comment is back above `linkFor` (N8).
+  3. N3: committed tests for three rules the reviewer's mutations left green: bank details shown count as a way to pay, the contact line in the plain body, and the reminder's invoice-email lock. Each fails when its rule is removed.
+  4. N5 (links already emailed after Stripe is turned off) and N6 ("$" in the payment-link block for other currencies) are T-0501 AC-4 and AC-5.
+  5. The security re-review passed. DL-1733 as changed by DL-1770, DL-1734 and DL-1770 are accepted, as recorded on the coordinator's instruction. Their ADR status is unchanged ("none").
+- Why: T-0489 security re-review 1 (`.agent/evidence/T-0489/security-review-2.md`).
+- Not done: N7 (the plain text gives neither the bank details nor the contact line when the HTML shows bank details; Info, the PDF has them). The N8 case of a company without a legal name was not changed.
+- Evidence:
+  - RED: `red-rereview1-N1.txt`.
+  - Mutations, each caught by 1 test: `mutation-rereview1-*.txt` (four files).
+
+### DL-1752 — T-0496: a Stripe payout failure is compared with bank lines on the bank's date, from the failure instant in the bank account's statement time zone
+- Date: 2026-12-24 · By: claude · Task: T-0496 · Category: accounting
+- Decision:
+  - New column `app.bank_account.statement_timezone`: an IANA zone, checked against `pg_timezone_names`, NOT NULL DEFAULT 'Australia/Sydney'. lf_app may set it on insert but cannot update it.
+  - New nullable column `app.stripe_payout_failure.failed_at`: the failure balance transaction's `created`, written by the connector. A guard checks it agrees with `failed_on` (the greater of its UTC date and arrival).
+  - The bank's date is `app.payout_failure_bank_date(failed_on, failed_at, arrival, bank account)`: the later of arrival and the date of `failed_at` in that account's zone. It returns `failed_on` when the instant is unknown or the account cannot be read.
+  - `failed_on` stays the GP-061 entry date, so postings do not change.
+  - The migration is forward-only and additive, with search_path pinned, EXECUTE for lf_app only, and an upgrade test. Its number is not written here: it is renumbered at merge.
+- Why: T-0466 security review L2, RQ-0263. Statement lines carry the bank's local date and Australian banks date in Sydney time. A failure at 20:00 UTC is the next day in Sydney, so a deposit on the local failure date was refused and flagged.
+- Alternatives:
+  - The tenant's report time zone (rejected: tenant-wide and used for BAS, not the bank's zone);
+  - a company setting (rejected: the zone belongs to the bank);
+  - re-dating `failed_on` (rejected: it would change posted entry dates).
+- Evidence: payout-bank-date.db.test.ts (SS-PLAT-542), payout-bank-date-upgrade.db.test.ts. RED in `.agent/evidence/T-0496/red-1..4`.
+- ADR: ADR-0145 (Proposed; added after bank review I4, DL-1780) · Status: accepted
+
+### DL-1753 — T-0496: one shared date for the guard, the late-match handler, the release query and the matcher
+- Date: 2026-12-24 · By: claude · Task: T-0496 · Category: accounting
+- Decision: every place that compares a payout failure with a statement line calls `app.payout_failure_bank_date` with the line's own bank account. These are:
+  - the bank-match guard, redefined;
+  - the late-match handler's condition and its reported date;
+  - the release query in release-conditions.md, which uses the bank date as `failed_on` and orders by it;
+  - the matcher: the payout candidate's failure date, the failure candidate's date and window, `dismissStaleEntrySuggestions` and `acceptSuggestion`.
+
+  The rule is unchanged: the failure date counts as after (DL-1591), and the handler flags only lines dated after it (DL-1640). The bank reconciliation's pair list still shows the GP-061 date, because it is not compared with a line.
+- Why: the T-0496 brief, item 2. The handler and the guard must agree in both commit orders.
+- Evidence: SS-PLAT-543 (both commit orders, Sydney and New York, either side of local midnight), SS-PLAT-544 (matcher and suggestions), SS-PLAT-545 (release query equals the handler).
+- Alternatives: each caller works out the date itself (rejected: the guard and the handler could drift apart, which is what the late-match check exists to catch); a stored bank date column (rejected: it would go stale when a zone changes, T-0500).
+- ADR: ADR-0145 (Proposed; added after bank review I4, DL-1780). The pair-list sentence above is superseded by DL-1780 (F4) · Status: accepted
+
+### DL-1754 — T-0496: existing failures keep their dates; the "may differ by a day" hedge stays only for them
+- Date: 2026-12-24 · By: claude · Task: T-0496 · Category: accounting
+- Decision:
+  - Failures recorded before the instant was stored have `failed_at` NULL. They keep `failed_on`, so no match is newly refused or allowed for them, and their message still says "(UTC)" and "the dates may differ by a day".
+  - New failures name "(the bank's date, <zone>)" without the hedge and keep "Check the bank statement before you unmatch".
+  - The Sync issue advice drops "the bank may date the line a day later than Stripe" when the message has no "(UTC)".
+  - SS-PLAT-521's test failure moved from 20:00 to 12:00 UTC, because on the bank date a failure at 20:00 UTC is no longer late. This is a requirement change.
+  - A setting for a bank outside Sydney time is carded as T-0500.
+- Why: the T-0496 brief, items 3 and 5, and RQ-0263 Q5. Stripe's past instants are not re-fetched: Stripe docs are unreachable from here, and refetching would need a backfill job.
+- Evidence: SS-PLAT-545 (legacy message), sync-logic.test.ts, Playwright sync-issues-payout-late-match.spec.ts at 1440 and 390 with axe.
+- Alternatives: re-fetch each old failure's instant from Stripe (rejected: needs a backfill job and live Stripe calls); date old failures in Sydney from failed_on alone (rejected: the UTC date cannot be turned into a local date without the time).
+- ADR: ADR-0145 (Proposed; added after bank review I4, DL-1780) · Status: accepted
+
+### DL-1780 — T-0496 bank review fixes: ADR-0145, the bank date on the reconciliation screen, region names only, migration 0121, T-0500 a release condition
+- Date: 2026-12-25 · By: claude · Task: T-0496 · Category: accounting
+- Decision:
+  1. F2: ADR-0145 (Proposed) records the data-model change: `statement_timezone`, `failed_at` and `app.payout_failure_bank_date`. It replaces in part the date that ADR-0142 item 6 compares. Sydney is a default, not a fact about every Australian bank.
+  2. F3: RQ-0263 (addendum), SS-PLAT-543 and the migration header now say what changed. The guard still refuses a line on the local failure date. What became allowed is the line one day before it. Only the handler tolerates the same day.
+  3. F4: the bank reconciliation's failed-payout pair shows "Payout failed on" from `app.payout_failure_bank_date`, using the statement's bank account and the payout's arrival date, and orders by it. The failure entry keeps its GP-061 date. This supersedes DL-1753's last sentence.
+  4. F5: a test for the return-line candidate. A return line 14 days after the bank date, but 15 after the UTC date, is matched to the failure entry.
+  5. F1: T-0500 is a release condition (phase MVP, `adr_required: true`). The reviewer's two Perth cases are its acceptance criteria AC-4 and AC-5.
+  6. I2: `statement_timezone` accepts only a region name PostgreSQL knows (Area/Location, such as Australia/Perth). UTC, localtime, posixrules, Factory, Etc/…, posix/…, right/… and SystemV/… are refused. I1: T-0492 AC-1 names the function. I4: ADR lines on DL-1752..DL-1754, and Alternatives on DL-1753 and DL-1754.
+  7. The migration is renumbered from 0119 to 0121 with `git mv`, because 0119 and 0120 are taken by T-0487 and T-0464. feat/T-0464-entered-bas (ff861b9f) was merged into the branch so that the sequence has no gap.
+- Why: T-0496 bank review (`.agent/evidence/T-0496/security-review-1.md`, PASS with five Low and four Info).
+- Alternatives:
+  - F4: keep the GP-061 date on the screen and add the bank date as a second column (rejected: two dates confuse, and the Sync issue already names the bank date).
+  - I2: a CHECK against an allow-list of Australian zones (rejected: overseas banks are T-0500's question).
+  - Renumber without the merge (rejected: the migration runner refuses gaps).
+- Evidence:
+  - F4 RED: `red-review-F4-reconciliation-date.txt` (expected '2026-11-06' to be '2026-11-07').
+  - F5 mutation: `mutation-review-F5-return-candidate-on-utc-date.txt` (1 failed).
+  - I2 RED: `red-review-I2-region-names.txt` (UPDATE to UTC resolved).
+  - GREEN: bank, stripe and upgrade db 224/224; packages/db db 1318/1318.
+- ADR: ADR-0145 (Proposed) · Status: accepted
+
+### DL-1788 — ADR-0145 accepted; T-0496 merges as migration 0120 without T-0464, which becomes 0121
+- Date: 2026-12-25 · By: claude (coordinator) · Task: T-0496 · Category: accounting
+- Decision: ADR-0145 (a payout failure is compared on the bank's date) is Accepted. T-0496's own commits are merged without the merge of T-0464 on its branch, and its migration takes the next free number, 0120. T-0464 takes 0121 when it is ready. This supersedes the number in DL-1780.
+- Why: the bank review passed and asked only for the ADR, which is now written. T-0464 failed its accounting review and may need more than one round; T-0496 and the cards built on it must not wait for it.
+- Alternatives: wait for T-0464 (rejected: it blocks T-0500); merge T-0464 with its known defects (rejected).
+- ADR: ADR-0145 (Accepted) · Status: accepted
+
+### DL-1746 — T-0482: system-role re-binds and report time zone changes hold the BAS recording fence first
+- Date: 2026-12-24 · By: claude · Task: T-0482 · Category: security
+- Decision:
+  - **Re-bind.** `rebindSystemRole` (packages/modules/gl, `POST` on the accounts controller) changes `account_system_role` and `account_system_role_ext`, the roles by which the BAS labels recognise the GST accounts. It holds the BAS recording fence in SHARE mode as its first statement, before it reads the account or the binding.
+  - **Chart load.** `loadChartTemplate` inserts the first bindings, so it holds the fence before it inserts anything. Only test fixtures call it today. Its company has no postings, so it never waits.
+  - **Report time zone.** `POST /sod/settings` writes the report time zone, a BAS input: it decides the day a note counts as held and the day a lodgement is recorded (DL-1677), and the recorder reads it in many statements. The route holds the fence in SHARE mode for every company of the tenant, in id order (`holdBasRecordingFenceForTenant`), before it reads or writes its own rows.
+  - **Package move.** To avoid a dependency cycle (`@ledgerforce/ledger` depends on `@ledgerforce/gl`), the fence primitives move to `@ledgerforce/db`. `packages/ledger/src/bas-recording-fence.ts` re-exports them unchanged and keeps the rules.
+- Lock order, as in SS-PLAT-479:
+  - A waiting re-bind holds no lock at all (relation, row or advisory), only its own transaction id. Tested.
+  - A waiting settings change holds only AccessShareLock read locks, which a request takes for its earlier reads and which no recorder waits for, plus the SHARE fences of companies earlier in id order. Tested.
+  - Recorders take only their own company's fence, and shared fences never conflict with each other, so no cycle can form.
+- Why: T-0482, from T-0457 security re-review 2 L-B (DL-1674) and re-review 3 (DL-1677).
+- Alternatives:
+  - Prove instead that a role change cannot commit while a company has postings. Rejected: re-binds are allowed at any time by design (§3.2).
+  - Fence only GST roles. Rejected: the fence costs nothing, and roles map to labels in other ways (rounding, suspense).
+  - For the time zone, a tenant-wide lock key taken by every recorder. Rejected: it would change every recorder and serialise recordings across companies.
+- ADR: none (within ADR-0140 A5, DL-1667) · Status: accepted (security, delegated, DL-0691; independent security review pending)
+
+### DL-1769 — T-0482 security review 1: tenant in the fence key, no lost settings change, fence only for a zone change, bounded wait; corrects DL-1746
+- Date: 2026-12-24 · By: claude · Task: T-0482 · Category: security
+- Decision:
+  - **L1.** The BAS recording fence key becomes `lf.bas-lodgement:<tenant>:<company>`, with the tenant taken in SQL from the transaction's `app.tenant_id`. The recorder uses the shared `closeBasRecordingFence`.
+    - Of the reviewer's two options, I chose the tenant in the key over a company check before the fence. The check would add a read and a relation lock on `app.company` before the fence, against the SS-PLAT-479 rule.
+    - With the key, a re-bind naming another tenant's company meets only a key of its own tenant. It is refused at once, as a random id is, and the waiting re-bind still holds no lock.
+  - **L2.** After the fence (never before), `POST /sod/settings` takes an exclusive per-tenant advisory lock `lf.sod-settings:<tenant>`, then re-reads the settings.
+    - It applies only what the request changes: the fields it sent that differ from the settings it read before any lock.
+    - "Fields sent" alone would not do, because the settings page always sends the whole form.
+    - Two changes of different fields both stay. Two changes of the same field both commit, one after the other.
+  - **L3.**
+    - The body and the zone name are validated before any lock.
+    - The tenant fence is taken only when the zone really changes.
+    - The wait is bounded by `BAS_FENCE_WAIT_MS` = 10 s: one deadline across all companies for the settings change, `lock_timeout` per statement. After that, 409 `bas_recording_in_progress` (re-bind: `BAS_RECORDING_IN_PROGRESS`), "A BAS is being recorded; try again in a moment.", shown on the settings page.
+    - Holding the session row while waiting (when `last_seen_at` is due) is not a small change, because the touch is part of every request's auth. It is now limited by the bound, and carded as T-0507.
+  - **DL-1746 is accepted with these corrections:**
+    - a waiting settings change can hold its session row (T-0507);
+    - a re-bind must not meet another tenant's recording (fixed here by the key);
+    - the fence is not free for the settings route, so it is taken only for a zone change, and bounded.
+- Why: security review 1 of T-0482 (`.agent/evidence/T-0482/security-review-1.md`), L1–L3. Coordinator instruction of 2026-12-24.
+- Alternatives:
+  - A company lookup under RLS before the fence. Rejected: a relation lock is held while waiting.
+  - `SELECT … FOR UPDATE` on the latest settings row. Rejected: there may be no row yet, and it is a row lock taken before a possible wait.
+  - Leaving the wait unbounded. Rejected: the user sees nothing for as long as a recording takes.
+- Tests: SS-PLAT-537. The gl db tests, the sod api-db tests (two real parallel requests: different fields, the same field, and two full forms), the web unit test and Playwright at 1440 and 390. Each fix has a mutation that turns its test red.
+- ADR: none (fence detail inside DL-1667/DL-1746) · Status: accepted
+
+### DL-1777 — Cash basis: allocation releases are summed signed, so a reversal takes its share back (release condition)
+- Date: 2026-12-25 · By: claude · Task: T-0510 · Category: accounting
+- Decision:
+  - `basLabels` sums the signed base releases of cash allocations, and keeps a period whose share is negative (drops only zero). A reversal in the allocation's own period leaves the document at nothing; in a later period its labels go down by the share reversed.
+  - T-0510 is a release condition.
+- Why: `abs()` counted a reversal (migration 0028: amounts negated) as more cash moved. Measured on real postings and through GP-053: a Stripe refund failing in its month claimed the credit note's GST twice (1A −40 instead of 0); in the next month it claimed it again (−20) instead of adding it back (+20). On the cash basis GST is attributable only to the extent consideration is paid (RQ-0266; ATO extract via RQ-0262, not page-verified); a reversed payment is no payment, which is also what the ledger records (GP-053: the credit is not discharged).
+- Alternatives: exclude reversed pairs entirely (rejected: wrong when the reversal falls in a later, possibly lodged, period); keep abs() and subtract reversals separately (rejected: the same result with more code).
+- Goldens: none changes (GP-053 "Tax/BAS: none"; no golden states cash labels for a reversal).
+- ADR: none (a defect against the existing rule, RQ-0097) · Status: accepted
+
+### DL-1778 — Sign safety of allocation amounts; other undo paths; release query for BASs already lodged
+- Date: 2026-12-25 · By: claude · Task: T-0510 · Category: process
+- Decision:
+  - The signed sum relies on migration 0028: `CHECK ((reversal_of_id IS NULL) = (amount > 0))` and `CHECK (sign(from_base_amount) * sign(amount) >= 0 AND sign(to_base_amount) * sign(amount) >= 0)`. A test pins both and scans every allocation of its fixture, including a foreign-currency receipt at another rate (SS-PLAT-557).
+  - The other ways cash is undone were checked (card T-0510 table). Only the Stripe refund failure reverses a cash allocation in the product today, and it is tested through the connector.
+  - `Docs/process/release-queries/T-0510-reversed-cash-allocations.sql` lists, per tenant, each reversed cash allocation of a cash-basis company with the recorded lodgement of its period. It is run at release; a test runs the same file.
+- Why: the coordinator's checks 1, 2 and the BAS already recorded with the wrong figure.
+- Alternatives: a migration that marks affected lodgements (rejected: lodgements are immutable and T-0464/T-0465 own corrections of lodged figures).
+- ADR: none · Status: accepted
+
+### DL-1789 — Corrects DL-1778: the T-0510 release query is replaced by a tested release check with GST, direction and status
+- Date: 2026-12-25 · By: claude · Task: T-0510 · Category: accounting
+- Decision:
+  - DL-1778's third point (the SQL release query) is corrected; its first two points (sign safety, other undo paths) stand. DL-1777 stands.
+  - `reversedCashAllocationCheck` (tax module) replaces the SQL file, which is marked superseded and kept. Per BAS period it gives the document, 1A and 1B lodged and right, the net GST error and the direction. Statuses: recorded with the error (twice the GST reversed), reversal recorded after the lodgement (once), not recorded in LedgerForce (may have been lodged: check). A BAS recorded after the fix gives nothing.
+  - Without a tenant set it throws. The operator runner takes every tenant by name, refuses none, and exits 2 when anything is listed.
+  - The card's claims that the error is "the GST reversed" and that the reconciliation shows it are corrected: twice, and the cash-basis reconciliation differs for any unpaid invoice.
+  - M2 goes to T-0465 (allocations change lodged periods; RED example in the card). The G3 case is card T-0511. The failed-refund-after-lodging question goes to T-0428 and RQ-0266.
+- Why: T-0510 accounting review 1, M1 (the query could reassure falsely and gave no amount or direction), M2 and the minors.
+- Alternatives: extend the SQL (rejected: it would copy the label rules of `basLabels`; the check uses `basLabels` itself).
+- ADR: none · Status: accepted
+
+### DL-1793 — The invoice approval test names the status message it checks
+- **Date:** 2026-12-25 · **By:** claude (lead) · **Task:** T-0132, T-0487
+- **Decision:** `invoice-approve.spec.ts` finds the "Approved and posted as INV-000123" status by its
+  text instead of taking the only status on the page.
+- **Why:** GitHub's browser run on eaa81e1d failed because the invoice page can also show "Loading the
+  PDF versions…" as a status for a moment. Two statuses are right for the page; the assertion checks
+  the same text as before.
+- **Consequence:** no product change. 39 of 39 runs passed (13 tests, three times).
+
+### DL-1797 — One Gitleaks exception for a made-up Stripe test key in 87bb8fdb (owner approved)
+- **Date:** 2026-12-25 · **By:** product owner (approval in the session), claude (lead) · **Task:** T-0501
+- **Decision:** `.gitleaksignore` gets one commit-scoped fingerprint: 87bb8fdb,
+  `apps/worker/src/invoice-email-payment-link.db.test.ts` line 67, rule `stripe-access-token`.
+- **Why:** the value was written for the test and is no real key. The branch builds it at run time since
+  fee99b32, but GitHub scans the history of every pushed branch, so all scans failed. History is not
+  rewritten (directive 6).
+- **Consequence:** any other finding still fails the scan. Test values shaped like keys are built at run
+  time. A pull request starts a second set of checks; the lead waits for those too before merging.
 
 ### DL-1739 — T-0464 (RQ-0257): what was lodged is recorded as append-only lodgement statements that supersede the stored snapshot
 - Date: 2026-12-24 · By: claude · Task: T-0464 · Category: accounting

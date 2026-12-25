@@ -1,0 +1,103 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37235
+[31m[Nest] 15416  - [39m12/24/2026, 8:34:05 PM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39m[31munexpected error BasRecordingBusyError BAS_RECORDING_IN_PROGRESS on POST /sod/settings (request f5d234fa-a9fc-44e1-a77d-27e9979ca6ce)[39m
+ ❯ |api-db| apps/api/src/sod/sod-settings-fence.db.test.ts (5 tests | 4 failed) 17987ms
+     × SS-PLAT-537 L3: during a recording a threshold change answers 201 and an invalid body 400, at once 5018ms
+     × SS-PLAT-537 L2: two changes of different fields sent together during a recording both stay 280ms
+     × SS-PLAT-537 L2: two changes of the same field sent together both commit, one after the other 147ms
+     × SS-PLAT-537 L3: a zone change waits at most the bound, then 409 with a clear message 10038ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/sod/sod-settings-fence.db.test.ts > SS-PLAT-537 security review 1: no lost update, fence only for a zone change, bounded wait [T-0482] > SS-PLAT-537 L3: during a recording a threshold change answers 201 and an invalid body 400, at once
+AssertionError: expected 'pending' to be 201 // Object.is equality
+
+- Expected:
+201
+
++ Received:
+"pending"
+
+ ❯ apps/api/src/sod/sod-settings-fence.db.test.ts:183:56
+    181|     try {
+    182|       const ok = await within(post({ thresholds: { bill_self_approval:…
+    183|       expect(ok === 'pending' ? 'pending' : ok.status).toBe(201);
+       |                                                        ^
+    184|       const bad = await within(post({ thresholds: { bill_self_approval…
+    185|       expect(bad === 'pending' ? 'pending' : bad.status).toBe(400);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |api-db| apps/api/src/sod/sod-settings-fence.db.test.ts > SS-PLAT-537 security review 1: no lost update, fence only for a zone change, bounded wait [T-0482] > SS-PLAT-537 L2: two changes of different fields sent together during a recording both stay
+AssertionError: expected { …(3) } to deeply equal { …(3) }
+
+- Expected
++ Received
+
+  {
+    "bill_self_approval_threshold": "2500.0000",
+    "report_timezone": "Australia/Adelaide",
+-   "small_team_mode": true,
++   "small_team_mode": false,
+  }
+
+ ❯ apps/api/src/sod/sod-settings-fence.db.test.ts:210:33
+    208|     await release();
+    209|     expect([(await a).status, (await b).status]).toEqual([201, 201]);
+    210|     expect((await latest())[0]).toEqual({
+       |                                 ^
+    211|       report_timezone: 'Australia/Adelaide',
+    212|       small_team_mode: true,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |api-db| apps/api/src/sod/sod-settings-fence.db.test.ts > SS-PLAT-537 security review 1: no lost update, fence only for a zone change, bounded wait [T-0482] > SS-PLAT-537 L2: two changes of the same field sent together both commit, one after the other
+AssertionError: expected { …(3) } to match object { small_team_mode: true, …(1) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "bill_self_approval_threshold": "2500.0000",
+-   "small_team_mode": true,
++   "small_team_mode": false,
+  }
+
+ ❯ apps/api/src/sod/sod-settings-fence.db.test.ts:238:17
+    236|     // Neither wrote back an older copy of the other fields.
+    237|     for (const r of [last, before]) {
+    238|       expect(r).toMatchObject({ small_team_mode: true, bill_self_appro…
+       |                 ^
+    239|     }
+    240|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |api-db| apps/api/src/sod/sod-settings-fence.db.test.ts > SS-PLAT-537 security review 1: no lost update, fence only for a zone change, bounded wait [T-0482] > SS-PLAT-537 L3: a zone change waits at most the bound, then 409 with a clear message
+AssertionError: expected 500 to be 409 // Object.is equality
+
+- Expected
++ Received
+
+- 409
++ 500
+
+ ❯ apps/api/src/sod/sod-settings-fence.db.test.ts:246:24
+    244|     try {
+    245|       const r = await post({ report_timezone: 'Australia/Perth' });
+    246|       expect(r.status).toBe(409);
+       |                        ^
+    247|       expect(await r.json()).toEqual({
+    248|         error: 'bas_recording_in_progress',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 1 passed (5)
+   Start at  20:33:33
+   Duration  32.03s (transform 8.49s, setup 0ms, import 11.93s, tests 17.99s, environment 0ms)
+

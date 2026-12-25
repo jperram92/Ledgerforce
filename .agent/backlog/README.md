@@ -17,9 +17,9 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 4 |
 | in_progress | 1 |
 | review | 166 |
-| todo | 55 |
-| verifying | 108 |
-| **total** | **341** |
+| todo | 57 |
+| verifying | 113 |
+| **total** | **348** |
 
 | Phase | Cards |
 |---|---:|
@@ -464,7 +464,7 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0462](T-0462.md) | Sign-in return path hardening from the T-0441 security review (planted lf_return_to cookie, dot segments, failed-callback cleanup, router search keys) | MVP | verifying | T-0441 | UC-01, UC-02 | 0 |
 | [T-0463](T-0463.md) | API: unexpected errors from the Stripe webhook (and other routes) are logged without raw message text or stack | MVP | todo | T-0448 | UC-03, UC-08 | 0 |
 | [T-0468](T-0468.md) | __Host- cookie names for lf_session, lf_oidc and lf_return_to on https deployments (sibling-subdomain cookie tossing) | MVP | todo | T-0462 | UC-01, UC-02 | 0 |
-| [T-0469](T-0469.md) | Invoice page Download PDF with an expired session saves the 401 JSON as the file (T-0441 security review I-6) | MVP | todo | T-0462 | UC-01, UC-02 | 0 |
+| [T-0469](T-0469.md) | Invoice page Download PDF with an expired session saves the 401 JSON as the file (T-0441 security review I-6) | MVP | verifying | T-0462 | UC-01, UC-02 | 0 |
 | [T-0464](T-0464.md) | Lodged BAS: let the preparer enter the lodged labels and claimed decreases when they differ from the preparation | MVP | verifying | T-0457 | UC-04, UC-11 | 0 |
 | [T-0465](T-0465.md) | Lodged BAS: list changes to a lodged period after lodgement (snapshot vs current preparation) | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0461](T-0461.md) | Outbox prepare and rendition hardening from the T-0438 security review (read-only prepare, guarded insertInvoiceRendition, pool acquire timeout) | MVP | verifying | T-0438 | UC-01, UC-02 | 0 |
@@ -475,17 +475,27 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0489](T-0489.md) | Customer emails other than the invoice email (overdue reminder; future statement and credit-note emails) must not contradict the issued document: seller name read live (T-0470 follow-up) | MVP | todo | T-0470 | UC-01, UC-04 | 0 |
 | [T-0494](T-0494.md) | Security updates: Node 22.24.0, Vite, parse5 and domutils (image scan failures); rename a test label the secret scan flags | MVP | verifying | — | UC-03 | 1 |
 | [T-0495](T-0495.md) | PostgreSQL 17.12 crashes with a segmentation fault in every GitHub coverage run | MVP | verifying | — | UC-03 | 0 |
+| [T-0489](T-0489.md) | Customer emails other than the invoice email (overdue reminder; future statement and credit-note emails) must not contradict the issued document: seller name read live (T-0470 follow-up) | MVP | verifying | T-0470 | UC-01, UC-04 | 0 |
 | [T-0463](T-0463.md) | API: unexpected errors from the Stripe webhook (and other routes) are logged without raw message text or stack | MVP | verifying | T-0448 | UC-03, UC-08 | 0 |
 | [T-0472](T-0472.md) | API: errors from plain Express middleware (outside Nest's filters) are logged without raw text or stack | MVP | verifying | T-0463 | UC-03, UC-08 | 0 |
 | [T-0475](T-0475.md) | Lodged BAS snapshot: store the labels in lodged form (whole dollars, no negatives); G labels on error corrections; cash-basis notice | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0476](T-0476.md) | BAS preparation: batch the per-contract GST drift query loop | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0481](T-0481.md) | BAS screen: open on the last full BAS period of the frequency in force, not always last month | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
-| [T-0482](T-0482.md) | BAS recording fence: fence changes to account_system_role (GST account roles) | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
+| [T-0482](T-0482.md) | BAS recording fence: fence changes to account_system_role (GST account roles) | MVP | verifying | T-0457 | UC-04, UC-11 | 0 |
 | [T-0492](T-0492.md) | Bank reconciliation screen marks a match that a later Stripe payout failure made impossible | MVP | todo | T-0466 | UC-08 | 0 |
-| [T-0496](T-0496.md) | Stripe payout failure date in the bank's time zone for the late-match check and the 0112 guard | MVP | todo | T-0466 | UC-03, UC-08 | 0 |
+| [T-0496](T-0496.md) | Stripe payout failure date in the bank's time zone for the late-match check and the 0112 guard | MVP | verifying | T-0466 | UC-03, UC-08 | 0 |
 | [T-0499](T-0499.md) | BAS after a change of GST basis: documents crossing the change are reported twice or never; warn, then report each once | MVP | todo | T-0456 | UC-04, UC-11 | 0 |
 | [T-0505](T-0505.md) | R6 on the cash basis by settled share, for the day a split settlement can be recorded | MVP | todo | T-0456 | UC-04, UC-11 | 0 |
 | [T-0503](T-0503.md) | BAS screen: a link to the oldest period not recorded as lodged | MVP | todo | T-0481 | UC-04, UC-11 | 0 |
 | [T-0506](T-0506.md) | BAS coverage warnings: name the periods with the same rule as the default period after a settings change | MVP | todo | T-0481, T-0464 | UC-04, UC-11 | 0 |
+| [T-0508](T-0508.md) | Invoice PDF review: an ignored PDF issue must not leave the review stuck; bind the decision to the recipient shown | MVP | todo | T-0487 | UC-03, UC-11 | 0 |
 | [T-0502](T-0502.md) | Worker clock tests: pass 20 to 44 h without ticking a polling worker; a timed-out test cannot break the next | MVP | verifying | T-0486 | UC-03, UC-08 | 0 |
 | [T-0491](T-0491.md) | Earlier invoice PDF versions: a visible 'replaced' stamp inside the file, and a guided credit-and-reissue after a review finds a mismatch (T-0487 follow-up) | MVP | todo | T-0487 | UC-01, UC-02 | 0 |
+| [T-0497](T-0497.md) | Customer statement and adjustment-note emails: built from the document's snapshot or as-at data, never live company details (T-0489 rule, DL-1733) | MVP | todo | T-0489 | UC-01, UC-04 | 0 |
+| [T-0501](T-0501.md) | Wire the Stripe payment-link provider into the worker's invoice email (T-0489 security review I6) | MVP | todo | T-0489 | UC-01, UC-04 | 0 |
+| [T-0496](T-0496.md) | Stripe payout failure date in the bank's time zone for the late-match check and the 0112 guard | MVP | in_progress | T-0466 | UC-03, UC-08 | 0 |
+| [T-0500](T-0500.md) | Bank account statement time zone: a setting on the bank account screen once a bank outside Sydney time can be added (T-0496 follow-up) | MVP | todo | T-0496 | UC-03, UC-08 | 0 |
+| [T-0496](T-0496.md) | Stripe payout failure date in the bank's time zone for the late-match check and the 0112 guard | MVP | todo | T-0466 | UC-03, UC-08 | 0 |
+| [T-0507](T-0507.md) | Settings change waiting for a BAS recording holds the session row when last_seen_at is due | MVP | todo | T-0482 | UC-11 | 0 |
+| [T-0510](T-0510.md) | Cash-basis BAS: a reversed allocation of cash was counted as more cash moved (abs() of the base releases) | MVP | verifying | — | UC-04, UC-11 | 1 |
+| [T-0511](T-0511.md) | Cash-basis BAS: reversing a GST-free receipt in a later month makes G3 negative and the whole BAS is refused | MVP | todo | T-0510 | UC-04, UC-11 | 0 |

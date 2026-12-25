@@ -1,0 +1,11 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35539
+[31m[Nest] 18494  - [39m12/24/2026, 8:53:31 PM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39m[31munexpected error Error on POST /test/ap/bills-with-creator/:billId/approve (request af759b0d-7814-4cdf-84af-25da6f1292f8)[39m
+
+ Test Files  4 passed (4)
+      Tests  51 passed (51)
+   Start at  20:53:20
+   Duration  20.65s (transform 10.25s, setup 0ms, import 21.84s, tests 21.20s, environment 0ms)
+

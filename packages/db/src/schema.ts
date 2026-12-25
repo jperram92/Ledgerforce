@@ -705,7 +705,7 @@ export interface BasLodgementSnapshotDecreaseTable {
   decrease_tax: string;
 }
 
-/** A version of a lodged BAS record (migration 0120, T-0464, ADR-0140 A10); immutable. */
+/** A version of a lodged BAS record (migration 0121, T-0464, ADR-0140 A10); immutable. */
 export interface BasLodgementStatementTable {
   id: Generated<string>;
   tenant_id: TenantId;
@@ -726,7 +726,7 @@ export interface BasLodgementStatementTable {
   created_at: Timestamp;
 }
 
-/** Labels of a lodgement statement (migration 0120); immutable. */
+/** Labels of a lodgement statement (migration 0121); immutable. */
 export interface BasLodgementStatementLabelTable {
   tenant_id: TenantId;
   statement_id: string;
@@ -734,7 +734,7 @@ export interface BasLodgementStatementLabelTable {
   amount: string;
 }
 
-/** Decreases of a lodgement statement (migration 0120); immutable. */
+/** Decreases of a lodgement statement (migration 0121); immutable. */
 export interface BasLodgementStatementDecreaseTable {
   id: Generated<string>;
   tenant_id: TenantId;
@@ -1034,6 +1034,8 @@ export interface StripePayoutFailureTable {
   failure_balance_transaction: string;
   failure_code: string | null;
   failed_on: ColumnType<Date, string, never>;
+  /** T-0496 (RQ-0263): the failure balance transaction's created instant; NULL before then. */
+  failed_at: ColumnType<Date | null, string | Date | null | undefined, never>;
   amount: string;
   entry_id: string;
   received_at: Timestamp;
@@ -1810,6 +1812,8 @@ export interface BankAccountTable {
   aba_fi_mnemonic: ColumnType<string | null, string | null | undefined, string>;
   /** The bank's CSV layout; validate with @ledgerforce/bank validateCsvMapping. */
   csv_mapping: ColumnType<unknown, string | null | undefined, string | null>;
+  /** T-0496 (RQ-0263): IANA zone the bank dates its lines in; default Australia/Sydney; set on insert only. */
+  statement_timezone: ColumnType<string, string | undefined, never>;
   status: Generated<'active' | 'archived'>;
   created_by: ColumnType<string | null, string | null | undefined, never>;
   created_at: Timestamp;

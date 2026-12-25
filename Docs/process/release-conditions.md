@@ -14,15 +14,19 @@ keep the row and add the date and commit to its Source column.
 | [T-0464](../../.agent/backlog/T-0464.md) | Lodged BAS: let the preparer enter the lodged labels and claimed decreases when they differ from the preparation | DL-1666; S3 example added, DL-1676; built on feat/T-0464-entered-bas 2026-12-24 (ADR-0140 A10, DL-1739..DL-1741), accounting and cross-review pending, not yet done |
 | [T-0465](../../.agent/backlog/T-0465.md) | Lodged BAS: list changes to a lodged period after lodgement (snapshot vs current preparation) | DL-1666 |
 | [T-0475](../../.agent/backlog/T-0475.md) | Lodged BAS snapshot: store the labels in lodged form (whole dollars, no negatives); G labels on error corrections; cash-basis notice | DL-1666, DL-1673 |
-| [T-0481](../../.agent/backlog/T-0481.md) | BAS screen: open on the last full BAS period of the frequency in force, not always last month | T-0457 accounting review 3; marked in the card, DL-1676. Built and reviewed (re-review PASS), merged to the working branch 2026-12-24; full verify pending |
+| [T-0481](../../.agent/backlog/T-0481.md) | BAS screen: open on the last full BAS period of the frequency in force, not always last month | T-0457 accounting review 3; marked in the card, DL-1676. Built and reviewed (re-review PASS), merged to the working branch 2026-12-24; full verify PASS on 265b8b0c, on `main` 2026-12-25 (PR #20) |
 | [T-0428](../../.agent/backlog/T-0428.md) | Tax research: read GST Act s 29-20(3), 29-75, 29-80, s 195-1 and the 2022 adjustment-note Determination in full once legislation.gov.au or AustLII is reachable; confirm RQ-0245 and RQ-0246 | DL-1625, T-0457 accounting review 3; marked in the card, DL-1676 |
-| [T-0456](../../.agent/backlog/T-0456.md) | R6 BAS labels under credit_note_bas = ato_adjustment and on the cash basis: prove the moved labels and the GST reconciliation | DL-1625, T-0457 accounting review 3; marked in the card, DL-1676; built and reviewed, merged to the working branch 2026-12-24; full verify pending. A change of basis is T-0499 |
+| [T-0456](../../.agent/backlog/T-0456.md) | R6 BAS labels under credit_note_bas = ato_adjustment and on the cash basis: prove the moved labels and the GST reconciliation | DL-1625, T-0457 accounting review 3; marked in the card, DL-1676; built and reviewed, merged to the working branch 2026-12-24; full verify PASS on 265b8b0c, on `main` 2026-12-25 (PR #20). A change of basis is T-0499 |
 | [T-0499](../../.agent/backlog/T-0499.md) | BAS after a change of GST basis: documents crossing the change are reported twice or never; until done, the T-0475 notice stays for a company whose basis has changed | T-0456 accounting review 1 (M1, M2), DL-1765 |
+| [T-0510](../../.agent/backlog/T-0510.md) | Cash-basis BAS: a reversed allocation of cash (a failed Stripe refund) was counted as more cash moved; release check for BASs recorded or lodged before the fix | DL-1777, DL-1778, DL-1789 (found in T-0499; accounting review 1 PASS WITH MAJORS); reviewed (PASS WITH MAJORS, M1 fixed), merged to the working branch 2026-12-25; full verify pending |
 | [T-0460](../../.agent/backlog/T-0460.md) | BAS preparation lists decreases still waiting for an adjustment note from earlier periods; time-limit research | DL-1625 |
 | [T-0474](../../.agent/backlog/T-0474.md) | Reconciliation report reads balance, lines and items from one snapshot | DL-1662; built and reviewed, merged to the working branch 2026-12-23 (4af1b73a); full verify passed 2026-12-23 (40231ebe), on `main` since PR 17 |
 | [T-0495](../../.agent/backlog/T-0495.md) | PostgreSQL 17.12 crashes with a segmentation fault in every GitHub coverage run | DL-1725; cause found (RQ-0259), CI and compose fixed (dbf56a3d), tests drop their databases; GitHub full verify passed 2026-12-24. Still open: move to the fixed PostgreSQL minor due 2027-02-11 |
-| [T-0488](../../.agent/backlog/T-0488.md) | BAS warnings: an earlier BAS prepared late gives no warning (U1); clearer warning and recording-form text (U2 to U4); claim instructions say once only (review 1 V1, V2, DL-1709) | T-0457 accounting review 5, DL-1699; T-0488 accounting review 1; built and reviewed (four rounds), merged to the working branch 2026-12-24; full verify pending |
-| [T-0487](../../.agent/backlog/T-0487.md) | Invoice PDFs stored before migration 0118 that need review: an audited way to issue them again and send the held invoice email; earlier versions listed | T-0470 security re-review 2, DL-1702 |
+| [T-0488](../../.agent/backlog/T-0488.md) | BAS warnings: an earlier BAS prepared late gives no warning (U1); clearer warning and recording-form text (U2 to U4); claim instructions say once only (review 1 V1, V2, DL-1709) | T-0457 accounting review 5, DL-1699; T-0488 accounting review 1; built and reviewed (four rounds), merged to the working branch 2026-12-24; full verify PASS on 265b8b0c, on `main` 2026-12-25 (PR #20) |
+| [T-0487](../../.agent/backlog/T-0487.md) | Invoice PDFs stored before migration 0118 that need review: an audited way to issue them again and send the held invoice email; earlier versions listed | T-0470 security re-review 2, DL-1702; built and reviewed (re-review 2 PASS), merged to the working branch 2026-12-24; full verify PASS on 265b8b0c, on `main` 2026-12-25 (PR #20) |
+| [T-0489](../../.agent/backlog/T-0489.md) | Payment reminders and invoice emails: read what is owed when sent, show only ways to pay that are printed and still accepted | T-0470 security review; built and reviewed (re-review 1 PASS), merged to the working branch 2026-12-24; full verify PASS on 265b8b0c, on `main` 2026-12-25 (PR #20) |
+| [T-0501](../../.agent/backlog/T-0501.md) | Stripe payment links in the invoice email and the reminder: nothing passes them today | T-0489 security review I6; design 9.1 puts payment links in the MVP; to be built on `feat/T-0501-payment-link-wiring` |
+| [T-0500](../../.agent/backlog/T-0500.md) | Bank account statement time zone: let a person set the zone of a bank that does not date in Sydney time (for example Perth), guarded; until then the T-0496 bank-date comparison is weaker than the UTC rule for such a bank. Acceptance: the reviewer's two Perth cases (failure 14:30 UTC on 06/11: a match to the 07/11 line is flagged; failure first, a match to the 06/11 line is refused) | T-0496 bank review F1, DL-1780, ADR-0145 |
 
 ## Checks and actions that are not cards
 
@@ -44,20 +48,24 @@ The Sync issue for this case (DL-1716) is raised only when a payout failure's po
 delivered to a worker that has the check. Failures handled before that (an older version, or an
 older worker during a rolling deploy) are never checked. This query lists every such match in one
 tenant; it applies the same rule as the check: the payout's entry is matched to a statement line
-dated after Stripe's failure date (UTC), and a line on the failure date is not listed. It only
+dated after the failure date, and a line on the failure date is not listed. The failure date is the
+bank's date (T-0496): the failure instant in the bank account's statement time zone, never before
+the payout's arrival, from `app.payout_failure_bank_date`, the function the check and the match
+guard use. For a failure recorded before the instant was stored it is Stripe's UTC date. It only
 reads.
 
 Run it as `lf_app` (row-level security applies) in a transaction that names the tenant:
 `BEGIN; SET LOCAL app.tenant_id = '<tenant uuid>';`, the query, then `COMMIT;`. No rows means
 nothing to do. For each row, open the bank reconciliation screen for the bank account and compare
-the line with the statement before unmatching: unmatching cannot be undone, and the bank dates its
-lines in its own time zone, so the dates may differ by a day. The test that runs this exact text is
-`packages/modules/bank/src/payout-late-match.db.test.ts` (SS-PLAT-521).
+the line with the statement before unmatching: unmatching cannot be undone. Only for a failure
+recorded before its instant was stored (Stripe's UTC date) may the dates differ by a day. The tests
+that run this exact text are `packages/modules/bank/src/payout-late-match.db.test.ts` (SS-PLAT-521)
+and `packages/modules/bank/src/payout-bank-date.db.test.ts` (SS-PLAT-545).
 
 <!-- release-query: payout-late-match -->
 ```sql
 SELECT x.company_id::text AS company_id, x.stripe_payout_id,
-       to_char(x.failed_on, 'YYYY-MM-DD') AS failed_on, e.entry_no AS payout_entry_no,
+       to_char(b.bank_date, 'YYYY-MM-DD') AS failed_on, e.entry_no AS payout_entry_no,
        a.name AS bank_account, to_char(l.posted_on, 'YYYY-MM-DD') AS line_posted_on
   FROM app.stripe_payout_failure x
   JOIN app.stripe_payout p
@@ -71,6 +79,10 @@ SELECT x.company_id::text AS company_id, x.stripe_payout_id,
     ON l.tenant_id = m.tenant_id AND l.id = m.statement_line_id
   JOIN app.bank_account a
     ON a.tenant_id = l.tenant_id AND a.id = l.bank_account_id
- WHERE l.posted_on > x.failed_on
- ORDER BY x.company_id, x.failed_on, x.stripe_payout_id;
+  CROSS JOIN LATERAL (
+    SELECT app.payout_failure_bank_date(x.failed_on, x.failed_at, p.arrival_date,
+                                        l.bank_account_id) AS bank_date
+  ) b
+ WHERE l.posted_on > b.bank_date
+ ORDER BY x.company_id, b.bank_date, x.stripe_payout_id;
 ```

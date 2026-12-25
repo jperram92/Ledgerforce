@@ -1,0 +1,40 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44213
+(node:10692) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/customer-email-details.db.test.ts (14 tests | 1 failed | 13 skipped) 3421ms
+     × SS-PLAT-524 a company whose base currency is NZD issues an NZD invoice: "1,375.00 NZD", never "$", in the invoice email (text and HTML) and the reminder 645ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/customer-email-details.db.test.ts > SS-PLAT-524 an invoice in a currency other than AUD names it in the email and the reminder [T-0489 review I2] > SS-PLAT-524 a company whose base currency is NZD issues an NZD invoice: "1,375.00 NZD", never "$", in the invoice email (text and HTML) and the reminder
+AssertionError: expected 'Please find attached tax invoice INV-…' to contain 'Amount due: 1,000.00 NZD'
+
+- Expected
++ Received
+
+- Amount due: 1,000.00 NZD
++ Please find attached tax invoice INV-000001 from Harbour Co Pty Ltd.
++ Amount due: $1,000.00, due 19 Nov 2026.
++ Invoice total $1,375.00; payments and credits received $375.00.
++ Pay online: https://pay.example/inv/523
++
+
+ ❯ apps/worker/src/customer-email-details.db.test.ts:442:20
+    440|     const m = await emailWith(x, links());
+    441|     for (const body of [m?.text ?? '', m?.html ?? '']) {
+    442|       expect(body).toContain('Amount due: 1,000.00 NZD');
+       |                    ^
+    443|       expect(body).toContain('Invoice total 1,375.00 NZD');
+    444|       expect(body).toContain('payments and credits received 375.00 NZD…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 13 skipped (14)
+   Start at  20:30:54
+   Duration  11.61s (transform 3.78s, setup 0ms, import 6.63s, tests 3.42s, environment 0ms)
+
