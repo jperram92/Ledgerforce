@@ -1,0 +1,66 @@
+Mutation L2: the per-tenant settings lock removed:
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${'lf.sod-settings:'} || current_setting('app.tenant_id'), 0))`.execute(
+      trx,
+    );
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:38735
+ ❯ |api-db| apps/api/src/sod/sod-settings-fence.db.test.ts (5 tests | 2 failed) 14617ms
+     × SS-PLAT-537 L2: two changes of different fields sent together during a recording both stay 311ms
+     × SS-PLAT-537 L2: two changes of the same field sent together both commit, one after the other 251ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/sod/sod-settings-fence.db.test.ts > SS-PLAT-537 security review 1: no lost update, fence only for a zone change, bounded wait [T-0482] > SS-PLAT-537 L2: two changes of different fields sent together during a recording both stay
+AssertionError: expected { …(3) } to deeply equal { …(3) }
+
+- Expected
++ Received
+
+  {
+    "bill_self_approval_threshold": "2500.0000",
+    "report_timezone": "Australia/Adelaide",
+-   "small_team_mode": true,
++   "small_team_mode": false,
+  }
+
+ ❯ apps/api/src/sod/sod-settings-fence.db.test.ts:210:33
+    208|     await release();
+    209|     expect([(await a).status, (await b).status]).toEqual([201, 201]);
+    210|     expect((await latest())[0]).toEqual({
+       |                                 ^
+    211|       report_timezone: 'Australia/Adelaide',
+    212|       small_team_mode: true,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |api-db| apps/api/src/sod/sod-settings-fence.db.test.ts > SS-PLAT-537 security review 1: no lost update, fence only for a zone change, bounded wait [T-0482] > SS-PLAT-537 L2: two changes of the same field sent together both commit, one after the other
+AssertionError: expected { …(3) } to match object { small_team_mode: true, …(1) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "bill_self_approval_threshold": "2500.0000",
+-   "small_team_mode": true,
++   "small_team_mode": false,
+  }
+
+ ❯ apps/api/src/sod/sod-settings-fence.db.test.ts:238:17
+    236|     // Neither wrote back an older copy of the other fields.
+    237|     for (const r of [last, before]) {
+    238|       expect(r).toMatchObject({ small_team_mode: true, bill_self_appro…
+       |                 ^
+    239|     }
+    240|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 passed (5)
+   Start at  20:35:51
+   Duration  32.71s (transform 9.85s, setup 0ms, import 15.10s, tests 14.62s, environment 0ms)
+

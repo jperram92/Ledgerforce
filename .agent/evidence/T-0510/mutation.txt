@@ -1,0 +1,37 @@
+# T-0510 mutations (fix in packages/modules/tax/src/bas.ts, released CTE)
+
+## M1: abs() of the base releases restored (the defect)
+× customer receipt allocated and reversed in the same period: the invoice counts nothing 84ms
+× customer receipt reversed in a later period: that period goes down by the share reversed 80ms
+× supplier payment reversed in the same period and in a later one 50ms
+× refund of a credit note reversed in the same period and in a later one 41ms
+× a failure in the refund’s own month: the credit note counts nothing that month 314ms
+× a failure in the next month: November keeps the claim and December adds it back 269ms
+× property: labels over all periods equal the share still settled; a same-period reversal leaves nothing 875ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  7 failed | 4 passed (11)
+
+## M2: signed releases, but a period whose share is negative is dropped (r.amount > 0)
+× customer receipt reversed in a later period: that period goes down by the share reversed 84ms
+× supplier payment reversed in the same period and in a later one 99ms
+× refund of a credit note reversed in the same period and in a later one 117ms
+× property: labels over all periods equal the share still settled; a same-period reversal leaves nothing 412ms
+× a failure in the next month: November keeps the claim and December adds it back 240ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  5 failed | 6 passed (11)
+
+## Unmutated
+      Tests  11 passed (11)
+
+## Release check (review 1 M1), packages/modules/tax/src/release-check-t0510.ts
+
+## M3: the share counted once where the recorded figures hold it twice
+× per period: status, GST lodged and right, the payable error and its direction 44ms
+× a BAS recorded after the fix gives nothing; one recorded before it is listed 33ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 2 passed (4)
+
+## M4: no tenant check (RLS then shows nothing and the check answers 'nothing found')
+× without a tenant set it fails loudly, never "nothing found" 22ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 3 passed (4)

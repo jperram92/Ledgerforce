@@ -8905,6 +8905,83 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: wait for T-0464 (rejected: it blocks T-0500); merge T-0464 with its known defects (rejected).
 - ADR: ADR-0145 (Accepted) · Status: accepted
 
+### DL-1746 — T-0482: system-role re-binds and report time zone changes hold the BAS recording fence first
+- Date: 2026-12-24 · By: claude · Task: T-0482 · Category: security
+- Decision:
+  - **Re-bind.** `rebindSystemRole` (packages/modules/gl, `POST` on the accounts controller) changes `account_system_role` and `account_system_role_ext`, the roles by which the BAS labels recognise the GST accounts. It holds the BAS recording fence in SHARE mode as its first statement, before it reads the account or the binding.
+  - **Chart load.** `loadChartTemplate` inserts the first bindings, so it holds the fence before it inserts anything. Only test fixtures call it today. Its company has no postings, so it never waits.
+  - **Report time zone.** `POST /sod/settings` writes the report time zone, a BAS input: it decides the day a note counts as held and the day a lodgement is recorded (DL-1677), and the recorder reads it in many statements. The route holds the fence in SHARE mode for every company of the tenant, in id order (`holdBasRecordingFenceForTenant`), before it reads or writes its own rows.
+  - **Package move.** To avoid a dependency cycle (`@ledgerforce/ledger` depends on `@ledgerforce/gl`), the fence primitives move to `@ledgerforce/db`. `packages/ledger/src/bas-recording-fence.ts` re-exports them unchanged and keeps the rules.
+- Lock order, as in SS-PLAT-479:
+  - A waiting re-bind holds no lock at all (relation, row or advisory), only its own transaction id. Tested.
+  - A waiting settings change holds only AccessShareLock read locks, which a request takes for its earlier reads and which no recorder waits for, plus the SHARE fences of companies earlier in id order. Tested.
+  - Recorders take only their own company's fence, and shared fences never conflict with each other, so no cycle can form.
+- Why: T-0482, from T-0457 security re-review 2 L-B (DL-1674) and re-review 3 (DL-1677).
+- Alternatives:
+  - Prove instead that a role change cannot commit while a company has postings. Rejected: re-binds are allowed at any time by design (§3.2).
+  - Fence only GST roles. Rejected: the fence costs nothing, and roles map to labels in other ways (rounding, suspense).
+  - For the time zone, a tenant-wide lock key taken by every recorder. Rejected: it would change every recorder and serialise recordings across companies.
+- ADR: none (within ADR-0140 A5, DL-1667) · Status: accepted (security, delegated, DL-0691; independent security review pending)
+
+### DL-1769 — T-0482 security review 1: tenant in the fence key, no lost settings change, fence only for a zone change, bounded wait; corrects DL-1746
+- Date: 2026-12-24 · By: claude · Task: T-0482 · Category: security
+- Decision:
+  - **L1.** The BAS recording fence key becomes `lf.bas-lodgement:<tenant>:<company>`, with the tenant taken in SQL from the transaction's `app.tenant_id`. The recorder uses the shared `closeBasRecordingFence`.
+    - Of the reviewer's two options, I chose the tenant in the key over a company check before the fence. The check would add a read and a relation lock on `app.company` before the fence, against the SS-PLAT-479 rule.
+    - With the key, a re-bind naming another tenant's company meets only a key of its own tenant. It is refused at once, as a random id is, and the waiting re-bind still holds no lock.
+  - **L2.** After the fence (never before), `POST /sod/settings` takes an exclusive per-tenant advisory lock `lf.sod-settings:<tenant>`, then re-reads the settings.
+    - It applies only what the request changes: the fields it sent that differ from the settings it read before any lock.
+    - "Fields sent" alone would not do, because the settings page always sends the whole form.
+    - Two changes of different fields both stay. Two changes of the same field both commit, one after the other.
+  - **L3.**
+    - The body and the zone name are validated before any lock.
+    - The tenant fence is taken only when the zone really changes.
+    - The wait is bounded by `BAS_FENCE_WAIT_MS` = 10 s: one deadline across all companies for the settings change, `lock_timeout` per statement. After that, 409 `bas_recording_in_progress` (re-bind: `BAS_RECORDING_IN_PROGRESS`), "A BAS is being recorded; try again in a moment.", shown on the settings page.
+    - Holding the session row while waiting (when `last_seen_at` is due) is not a small change, because the touch is part of every request's auth. It is now limited by the bound, and carded as T-0507.
+  - **DL-1746 is accepted with these corrections:**
+    - a waiting settings change can hold its session row (T-0507);
+    - a re-bind must not meet another tenant's recording (fixed here by the key);
+    - the fence is not free for the settings route, so it is taken only for a zone change, and bounded.
+- Why: security review 1 of T-0482 (`.agent/evidence/T-0482/security-review-1.md`), L1–L3. Coordinator instruction of 2026-12-24.
+- Alternatives:
+  - A company lookup under RLS before the fence. Rejected: a relation lock is held while waiting.
+  - `SELECT … FOR UPDATE` on the latest settings row. Rejected: there may be no row yet, and it is a row lock taken before a possible wait.
+  - Leaving the wait unbounded. Rejected: the user sees nothing for as long as a recording takes.
+- Tests: SS-PLAT-537. The gl db tests, the sod api-db tests (two real parallel requests: different fields, the same field, and two full forms), the web unit test and Playwright at 1440 and 390. Each fix has a mutation that turns its test red.
+- ADR: none (fence detail inside DL-1667/DL-1746) · Status: accepted
+
+### DL-1777 — Cash basis: allocation releases are summed signed, so a reversal takes its share back (release condition)
+- Date: 2026-12-25 · By: claude · Task: T-0510 · Category: accounting
+- Decision:
+  - `basLabels` sums the signed base releases of cash allocations, and keeps a period whose share is negative (drops only zero). A reversal in the allocation's own period leaves the document at nothing; in a later period its labels go down by the share reversed.
+  - T-0510 is a release condition.
+- Why: `abs()` counted a reversal (migration 0028: amounts negated) as more cash moved. Measured on real postings and through GP-053: a Stripe refund failing in its month claimed the credit note's GST twice (1A −40 instead of 0); in the next month it claimed it again (−20) instead of adding it back (+20). On the cash basis GST is attributable only to the extent consideration is paid (RQ-0266; ATO extract via RQ-0262, not page-verified); a reversed payment is no payment, which is also what the ledger records (GP-053: the credit is not discharged).
+- Alternatives: exclude reversed pairs entirely (rejected: wrong when the reversal falls in a later, possibly lodged, period); keep abs() and subtract reversals separately (rejected: the same result with more code).
+- Goldens: none changes (GP-053 "Tax/BAS: none"; no golden states cash labels for a reversal).
+- ADR: none (a defect against the existing rule, RQ-0097) · Status: accepted
+
+### DL-1778 — Sign safety of allocation amounts; other undo paths; release query for BASs already lodged
+- Date: 2026-12-25 · By: claude · Task: T-0510 · Category: process
+- Decision:
+  - The signed sum relies on migration 0028: `CHECK ((reversal_of_id IS NULL) = (amount > 0))` and `CHECK (sign(from_base_amount) * sign(amount) >= 0 AND sign(to_base_amount) * sign(amount) >= 0)`. A test pins both and scans every allocation of its fixture, including a foreign-currency receipt at another rate (SS-PLAT-557).
+  - The other ways cash is undone were checked (card T-0510 table). Only the Stripe refund failure reverses a cash allocation in the product today, and it is tested through the connector.
+  - `Docs/process/release-queries/T-0510-reversed-cash-allocations.sql` lists, per tenant, each reversed cash allocation of a cash-basis company with the recorded lodgement of its period. It is run at release; a test runs the same file.
+- Why: the coordinator's checks 1, 2 and the BAS already recorded with the wrong figure.
+- Alternatives: a migration that marks affected lodgements (rejected: lodgements are immutable and T-0464/T-0465 own corrections of lodged figures).
+- ADR: none · Status: accepted
+
+### DL-1789 — Corrects DL-1778: the T-0510 release query is replaced by a tested release check with GST, direction and status
+- Date: 2026-12-25 · By: claude · Task: T-0510 · Category: accounting
+- Decision:
+  - DL-1778's third point (the SQL release query) is corrected; its first two points (sign safety, other undo paths) stand. DL-1777 stands.
+  - `reversedCashAllocationCheck` (tax module) replaces the SQL file, which is marked superseded and kept. Per BAS period it gives the document, 1A and 1B lodged and right, the net GST error and the direction. Statuses: recorded with the error (twice the GST reversed), reversal recorded after the lodgement (once), not recorded in LedgerForce (may have been lodged: check). A BAS recorded after the fix gives nothing.
+  - Without a tenant set it throws. The operator runner takes every tenant by name, refuses none, and exits 2 when anything is listed.
+  - The card's claims that the error is "the GST reversed" and that the reconciliation shows it are corrected: twice, and the cash-basis reconciliation differs for any unpaid invoice.
+  - M2 goes to T-0465 (allocations change lodged periods; RED example in the card). The G3 case is card T-0511. The failed-refund-after-lodging question goes to T-0428 and RQ-0266.
+- Why: T-0510 accounting review 1, M1 (the query could reassure falsely and gave no amount or direction), M2 and the minors.
+- Alternatives: extend the SQL (rejected: it would copy the label rules of `basLabels`; the check uses `basLabels` itself).
+- ADR: none · Status: accepted
+
 ### DL-1781 — T-0500: the statement time zone is suggested by the bank code, confirmed by a person, changed with step-up and audited by the database
 - Date: 2026-12-25 · By: claude · Task: T-0500 · Category: security
 - Decision:
