@@ -750,6 +750,53 @@ export interface BasLodgementStatementDecreaseTable {
   checked: Generated<boolean>;
 }
 
+/** What a lodged BAS included, with its counts (migration 0122, T-0465, ADR-0140 A12); immutable. */
+export interface BasLodgementInputSetTable {
+  tenant_id: TenantId;
+  company_id: string;
+  lodgement_id: string;
+  basis: 'accrual' | 'cash';
+  entry_count: number;
+  allocation_count: number;
+  created_at: Generated<Timestamp>;
+}
+
+/** One entry or allocation a lodged BAS included (migration 0122); immutable. */
+export interface BasLodgementInputTable {
+  tenant_id: TenantId;
+  company_id: string;
+  lodgement_id: string;
+  kind: 'entry' | 'allocation';
+  input_id: string;
+}
+
+/** An answer to a change of a lodged BAS period (migration 0122); append-only. */
+export interface BasLodgedChangeAnswerTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  lodgement_id: string;
+  change_key: string;
+  answer: 'included_later' | 'revised';
+  later_from: string | null;
+  later_to: string | null;
+  statement_id: string | null;
+  reason: string;
+  idempotency_key: string | null;
+  answered_by: string | null;
+  created_at: Generated<Timestamp>;
+}
+
+/** A change of an earlier lodged period a BAS record version included (migration 0122); immutable. */
+export interface BasLodgementIncludedChangeTable {
+  tenant_id: TenantId;
+  company_id: string;
+  lodgement_id: string;
+  record_id: string;
+  source_lodgement_id: string;
+  change_key: string;
+}
+
 /** Adjustment note issued for a decreasing adjustment (migration 0104, T-0293, ADR-0140); immutable. */
 export interface AdjustmentNoteTable {
   id: Generated<string>;
@@ -2002,6 +2049,10 @@ export interface Database {
   'app.bas_lodgement_statement': BasLodgementStatementTable;
   'app.bas_lodgement_statement_label': BasLodgementStatementLabelTable;
   'app.bas_lodgement_statement_decrease': BasLodgementStatementDecreaseTable;
+  'app.bas_lodgement_input_set': BasLodgementInputSetTable;
+  'app.bas_lodgement_input': BasLodgementInputTable;
+  'app.bas_lodged_change_answer': BasLodgedChangeAnswerTable;
+  'app.bas_lodgement_included_change': BasLodgementIncludedChangeTable;
   'app.single_supply_receipt_reversal': SingleSupplyReceiptReversalTable;
   'app.single_supply_attribution_renewal': SingleSupplyAttributionRenewalTable;
   'app.single_supply_variation': SingleSupplyVariationTable;

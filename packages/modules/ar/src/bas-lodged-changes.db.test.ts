@@ -472,6 +472,9 @@ describe('SS-PLAT-568: a lodged period shows what was lodged and lists the chang
         await k.query('BEGIN');
         await k.query('SET LOCAL session_replication_role = replica');
         await k.query('DELETE FROM app.bas_lodgement_input WHERE lodgement_id = $1::uuid', [aug]);
+        await k.query('DELETE FROM app.bas_lodgement_input_set WHERE lodgement_id = $1::uuid', [
+          aug,
+        ]);
         await k.query('COMMIT');
       } finally {
         k.release();

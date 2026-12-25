@@ -52,6 +52,12 @@ export interface BasQuery {
    * contribution of those entries to the period, computed exactly as for the whole period.
    */
   readonly entryIds?: readonly string[];
+  /**
+   * Optional, cash basis (T-0465, ADR-0140 A12): count only the cash released by these
+   * allocations (an empty list: none). Entries without open items still count on their entry date,
+   * subject to `entryIds`. Used to measure one allocation's effect on a lodged period.
+   */
+  readonly allocationIds?: readonly string[];
 }
 
 /** Source types whose allocations are cash settlement for the cash basis (RQ-0097). */
@@ -120,6 +126,7 @@ export async function basLabels(
               JOIN app.allocation a
                 ON (a.to_entry_id = i.id OR a.from_entry_id = i.id)
                AND a.allocation_date BETWEEN ${q.from}::date AND ${q.to}::date
+               ${q.allocationIds === undefined ? sql`` : sql`AND a.id = ANY(${sql.val(q.allocationIds.map((id) => id.toLowerCase()))}::uuid[])`}
               JOIN app.subledger_entry o
                 ON o.id = CASE WHEN a.to_entry_id = i.id THEN a.from_entry_id ELSE a.to_entry_id END
              GROUP BY i.entry_id),
@@ -193,6 +200,64 @@ export async function basLabels(
       ).toNumericString(),
     ]),
   ) as Record<BasLabel, string>;
+}
+
+/** What a BAS period's labels are computed from (T-0465, RQ-0268, ADR-0140 A12). */
+export interface BasInputs {
+  /** Posted entries with a tax-coded line dated in the period (cash: only those without open items). */
+  readonly entryIds: readonly string[];
+  /** Cash basis: allocations dated in the period that settle a document with cash. */
+  readonly allocationIds: readonly string[];
+}
+
+/**
+ * The inputs of the label query for a period, exactly as `basLabels` selects them: a lodged BAS
+ * stores these when it is recorded, and a change to the lodged period is an input today that the
+ * record did not include. On the cash basis an entry with open items is never an input itself:
+ * the allocations settling it are.
+ */
+export async function basInputs(
+  trx: Transaction<Database>,
+  q: Omit<BasQuery, 'entryIds' | 'allocationIds'>,
+): Promise<BasInputs> {
+  if (q.basis !== 'accrual' && q.basis !== 'cash') {
+    throw new RangeError(`unknown GST basis ${String(q.basis)}`);
+  }
+  if (!DATE_RE.test(q.from) || !DATE_RE.test(q.to) || q.from > q.to) {
+    throw new RangeError(`invalid period ${q.from}..${q.to}`);
+  }
+  const company = q.companyId.toLowerCase();
+  if (q.basis === 'accrual') {
+    const r = await sql<{ id: string }>`
+      ${coded(company)}
+      SELECT DISTINCT c.entry_id::text AS id FROM coded c
+       WHERE c.entry_date BETWEEN ${q.from}::date AND ${q.to}::date
+       ORDER BY 1`.execute(trx);
+    return { entryIds: r.rows.map((x) => x.id), allocationIds: [] };
+  }
+  const entries = await sql<{ id: string }>`
+    ${coded(company)}
+    SELECT DISTINCT c.entry_id::text AS id FROM coded c
+     WHERE c.entry_date BETWEEN ${q.from}::date AND ${q.to}::date
+       AND NOT EXISTS (SELECT 1 FROM app.subledger_entry s
+                        WHERE s.company_id = ${company} AND s.entry_id = c.entry_id)
+     ORDER BY 1`.execute(trx);
+  const allocations = await sql<{ id: string }>`
+    SELECT DISTINCT a.id::text AS id
+      FROM app.allocation a
+      JOIN app.subledger_entry f ON f.id = a.from_entry_id
+      JOIN app.subledger_entry t ON t.id = a.to_entry_id
+      JOIN app.journal_entry fe ON fe.id = f.entry_id
+      JOIN app.journal_entry te ON te.id = t.entry_id
+     WHERE a.company_id = ${company}
+       AND a.allocation_date BETWEEN ${q.from}::date AND ${q.to}::date
+       AND (fe.source_type = ANY(${sql.val([...CASH_SETTLEMENT_SOURCE_TYPES])}::text[])
+            OR te.source_type = ANY(${sql.val([...CASH_SETTLEMENT_SOURCE_TYPES])}::text[]))
+     ORDER BY 1`.execute(trx);
+  return {
+    entryIds: entries.rows.map((x) => x.id),
+    allocationIds: allocations.rows.map((x) => x.id),
+  };
 }
 
 /** The line's tax amount (stored unsigned) with the sign of its net amount. */

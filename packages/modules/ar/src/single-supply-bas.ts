@@ -427,7 +427,7 @@ const numeric = (v: string) => Money.of(v, 'AUD').toNumericString();
  * document date, entry, the positive net and GST of the decrease, and `recorded_at`, when the
  * source row was recorded (with its posting; ADR-0140 A8 replays by it).
  */
-const decreasesCte = (companyId: string) => sql`
+export const decreasesCte = (companyId: string) => sql`
       WITH decreases AS (
         SELECT 'single_supply_cancellation'::text AS source_type, x.contract_id AS source_id,
                x.contract_id, x.cancel_date AS document_date, x.entry_id,

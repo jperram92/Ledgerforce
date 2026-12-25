@@ -14,11 +14,16 @@
  *   day is ALREADY_LODGED; a different period that overlaps a recorded one is
  *   PERIOD_OVERLAPS_LODGEMENT. Serialised per company on a transaction advisory lock.
  * - The row is immutable (UPDATE/DELETE raise) and tenant-owned (RLS). Nothing posts.
+ * - T-0465 (RQ-0268, ADR-0140 A12, migration 0122): in the same transaction, under the fence, it
+ *   stores what the period's labels are computed from (`basInputs`), so a later change to the
+ *   lodged period is found by what the record did not include, whatever the commit order.
  */
 import { closeBasRecordingFence, type Database } from '@ledgerforce/db';
 import { DomainError } from '@ledgerforce/shared';
 import { sql, type Transaction } from 'kysely';
-import { checkBasPeriod } from './bas-preparation.ts';
+import { basInputs } from './bas.ts';
+import { basisForPeriod, checkBasPeriod } from './bas-preparation.ts';
+import { BasPreparationError } from './bas-presentation.ts';
 
 type Trx = Transaction<Database>;
 
@@ -172,7 +177,46 @@ export async function recordBasLodgement(trx: Trx, c: RecordBasLodgement): Promi
             ${reference === '' ? null : reference}, ${c.recordedBy ?? null}::uuid)
     RETURNING id::text`.execute(trx);
   const id = inserted.rows[0]?.id ?? '';
+  await storeInputs(trx, companyId, id, c.from, c.to);
   const row = (await sql<Row>`${SELECT} WHERE id = ${id}::uuid`.execute(trx)).rows[0];
   if (!row) throw new Error('bas_lodgement row not found after insert');
   return view(row, false);
+}
+
+/**
+ * Store the inputs of the period's labels with the lodgement (T-0465, ADR-0140 A12). Called under
+ * the exclusive BAS recording fence, so no posting or allocation commits in between. A period with
+ * no GST basis in force (no tax settings, or a basis change inside it) stores none; readers then
+ * fall back to the time and say so.
+ */
+async function storeInputs(
+  trx: Trx,
+  companyId: string,
+  lodgementId: string,
+  from: string,
+  to: string,
+) {
+  let basis: 'accrual' | 'cash';
+  try {
+    basis = (await basisForPeriod(trx, { companyId, from, to })).basis;
+  } catch (e) {
+    if (e instanceof BasPreparationError) return;
+    throw e;
+  }
+  const inputs = await basInputs(trx, { companyId, basis, from, to });
+  await sql`
+    INSERT INTO app.bas_lodgement_input_set (company_id, lodgement_id, basis, entry_count, allocation_count)
+    VALUES (${companyId}::uuid, ${lodgementId}::uuid, ${basis}, ${inputs.entryIds.length},
+            ${inputs.allocationIds.length})`.execute(trx);
+  const rows = [
+    ...inputs.entryIds.map((id) => ['entry', id] as const),
+    ...inputs.allocationIds.map((id) => ['allocation', id] as const),
+  ];
+  if (rows.length === 0) return;
+  await sql`
+    INSERT INTO app.bas_lodgement_input (company_id, lodgement_id, kind, input_id)
+    SELECT ${companyId}::uuid, ${lodgementId}::uuid, k, i
+      FROM unnest(${sql.val(rows.map((r) => r[0]))}::text[], ${sql.val(rows.map((r) => r[1]))}::uuid[]) AS x(k, i)`.execute(
+    trx,
+  );
 }
