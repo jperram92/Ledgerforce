@@ -97,3 +97,29 @@ comparison local.
   first. The rule is unchanged from DL-1591; only the date is local.
 - Failures recorded before this change keep the UTC comparison until the release query is run and
   a person checks them.
+
+## Addendum — 2026-12-25 (T-0496 bank review, DL-1780, ADR-0145)
+
+The original text is kept above. Two corrections follow.
+
+- **Conclusion 4 corrected (bank review F3).** For a new failure in Sydney, the guard **still
+  refuses** a line dated on the local failure date, because the failure date counts as after
+  (DL-1591). What became allowed is the line dated **the day before** the local failure date, which
+  the UTC rule refused. The handler, which flags only lines dated after the failure date (DL-1640),
+  no longer flags a line on the local failure date that was matched before the failure arrived.
+  Reproduced by the reviewer for a failure at 20:00 UTC on 06/11 (07/11 in Sydney):
+  - 06/11: allowed (was refused);
+  - 07/11: refused, and not flagged when matched first;
+  - 08/11: refused, and flagged.
+- **Conclusion 1 limited (bank review F1).** Sydney is a **default**, not a fact about every
+  Australian bank. S3 to S5 cover NAB, ANZ and Macquarie. Bankwest publishes its cut-off times in
+  AWST, and no source was found on how it dates statement lines. For a bank that dates in Perth time,
+  a failure between about 13:00 and 16:00 UTC is compared more weakly than under the UTC rule, as the
+  reviewer reproduced:
+  - a match to the next day's line made before the failure is not flagged;
+  - after the failure, the same day's line is allowed.
+
+  T-0500, a release condition, makes the zone settable. Until then the migration role can set it
+  where a tenant's bank dates in another zone. Running the release query afterwards finds earlier
+  cases, because the date is worked out when it is read.
+- The zone check now accepts only region names, such as `Australia/Perth` (bank review I2).

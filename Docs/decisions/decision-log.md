@@ -8847,7 +8847,7 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - a company setting (rejected: the zone belongs to the bank);
   - re-dating `failed_on` (rejected: it would change posted entry dates).
 - Evidence: payout-bank-date.db.test.ts (SS-PLAT-542), payout-bank-date-upgrade.db.test.ts. RED in `.agent/evidence/T-0496/red-1..4`.
-- Status: accepted
+- ADR: ADR-0145 (Proposed; added after bank review I4, DL-1780) · Status: accepted
 
 ### DL-1753 — T-0496: one shared date for the guard, the late-match handler, the release query and the matcher
 - Date: 2026-12-24 · By: claude · Task: T-0496 · Category: accounting
@@ -8860,7 +8860,8 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   The rule is unchanged: the failure date counts as after (DL-1591), and the handler flags only lines dated after it (DL-1640). The bank reconciliation's pair list still shows the GP-061 date, because it is not compared with a line.
 - Why: the T-0496 brief, item 2. The handler and the guard must agree in both commit orders.
 - Evidence: SS-PLAT-543 (both commit orders, Sydney and New York, either side of local midnight), SS-PLAT-544 (matcher and suggestions), SS-PLAT-545 (release query equals the handler).
-- Status: accepted
+- Alternatives: each caller works out the date itself (rejected: the guard and the handler could drift apart, which is what the late-match check exists to catch); a stored bank date column (rejected: it would go stale when a zone changes, T-0500).
+- ADR: ADR-0145 (Proposed; added after bank review I4, DL-1780). The pair-list sentence above is superseded by DL-1780 (F4) · Status: accepted
 
 ### DL-1754 — T-0496: existing failures keep their dates; the "may differ by a day" hedge stays only for them
 - Date: 2026-12-24 · By: claude · Task: T-0496 · Category: accounting
@@ -8872,4 +8873,34 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - A setting for a bank outside Sydney time is carded as T-0500.
 - Why: the T-0496 brief, items 3 and 5, and RQ-0263 Q5. Stripe's past instants are not re-fetched: Stripe docs are unreachable from here, and refetching would need a backfill job.
 - Evidence: SS-PLAT-545 (legacy message), sync-logic.test.ts, Playwright sync-issues-payout-late-match.spec.ts at 1440 and 390 with axe.
-- Status: accepted
+- Alternatives: re-fetch each old failure's instant from Stripe (rejected: needs a backfill job and live Stripe calls); date old failures in Sydney from failed_on alone (rejected: the UTC date cannot be turned into a local date without the time).
+- ADR: ADR-0145 (Proposed; added after bank review I4, DL-1780) · Status: accepted
+
+### DL-1780 — T-0496 bank review fixes: ADR-0145, the bank date on the reconciliation screen, region names only, migration 0121, T-0500 a release condition
+- Date: 2026-12-25 · By: claude · Task: T-0496 · Category: accounting
+- Decision:
+  1. F2: ADR-0145 (Proposed) records the data-model change: `statement_timezone`, `failed_at` and `app.payout_failure_bank_date`. It replaces in part the date that ADR-0142 item 6 compares. Sydney is a default, not a fact about every Australian bank.
+  2. F3: RQ-0263 (addendum), SS-PLAT-543 and the migration header now say what changed. The guard still refuses a line on the local failure date. What became allowed is the line one day before it. Only the handler tolerates the same day.
+  3. F4: the bank reconciliation's failed-payout pair shows "Payout failed on" from `app.payout_failure_bank_date`, using the statement's bank account and the payout's arrival date, and orders by it. The failure entry keeps its GP-061 date. This supersedes DL-1753's last sentence.
+  4. F5: a test for the return-line candidate. A return line 14 days after the bank date, but 15 after the UTC date, is matched to the failure entry.
+  5. F1: T-0500 is a release condition (phase MVP, `adr_required: true`). The reviewer's two Perth cases are its acceptance criteria AC-4 and AC-5.
+  6. I2: `statement_timezone` accepts only a region name PostgreSQL knows (Area/Location, such as Australia/Perth). UTC, localtime, posixrules, Factory, Etc/…, posix/…, right/… and SystemV/… are refused. I1: T-0492 AC-1 names the function. I4: ADR lines on DL-1752..DL-1754, and Alternatives on DL-1753 and DL-1754.
+  7. The migration is renumbered from 0119 to 0121 with `git mv`, because 0119 and 0120 are taken by T-0487 and T-0464. feat/T-0464-entered-bas (ff861b9f) was merged into the branch so that the sequence has no gap.
+- Why: T-0496 bank review (`.agent/evidence/T-0496/security-review-1.md`, PASS with five Low and four Info).
+- Alternatives:
+  - F4: keep the GP-061 date on the screen and add the bank date as a second column (rejected: two dates confuse, and the Sync issue already names the bank date).
+  - I2: a CHECK against an allow-list of Australian zones (rejected: overseas banks are T-0500's question).
+  - Renumber without the merge (rejected: the migration runner refuses gaps).
+- Evidence:
+  - F4 RED: `red-review-F4-reconciliation-date.txt` (expected '2026-11-06' to be '2026-11-07').
+  - F5 mutation: `mutation-review-F5-return-candidate-on-utc-date.txt` (1 failed).
+  - I2 RED: `red-review-I2-region-names.txt` (UPDATE to UTC resolved).
+  - GREEN: bank, stripe and upgrade db 224/224; packages/db db 1318/1318.
+- ADR: ADR-0145 (Proposed) · Status: accepted
+
+### DL-1788 — ADR-0145 accepted; T-0496 merges as migration 0120 without T-0464, which becomes 0121
+- Date: 2026-12-25 · By: claude (coordinator) · Task: T-0496 · Category: accounting
+- Decision: ADR-0145 (a payout failure is compared on the bank's date) is Accepted. T-0496's own commits are merged without the merge of T-0464 on its branch, and its migration takes the next free number, 0120. T-0464 takes 0121 when it is ready. This supersedes the number in DL-1780.
+- Why: the bank review passed and asked only for the ADR, which is now written. T-0464 failed its accounting review and may need more than one round; T-0496 and the cards built on it must not wait for it.
+- Alternatives: wait for T-0464 (rejected: it blocks T-0500); merge T-0464 with its known defects (rejected).
+- ADR: ADR-0145 (Accepted) · Status: accepted

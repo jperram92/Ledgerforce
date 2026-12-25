@@ -490,7 +490,14 @@ describe('SS-PLAT-542 one function gives the failure’s date at the bank [T-049
   });
 
   it('SS-PLAT-542 the zone must be a region name such as Australia/Perth: UTC, localtime, posixrules, Factory, Etc/… and posix/… are refused [bank review I2]', async () => {
-    for (const bad of ['UTC', 'localtime', 'posixrules', 'Factory', 'Etc/GMT-10', 'posix/Australia/Sydney']) {
+    for (const bad of [
+      'UTC',
+      'localtime',
+      'posixrules',
+      'Factory',
+      'Etc/GMT-10',
+      'posix/Australia/Sydney',
+    ]) {
       await expect(
         syd.f.admin.query(`UPDATE app.bank_account SET statement_timezone = $2 WHERE id = $1`, [
           syd.bankAccountId,
@@ -625,9 +632,7 @@ describe('SS-PLAT-544 the return line is matched on the bank date [T-0496 bank r
     await syd.f.inTenant((trx) =>
       runMatching(trx, { bankAccountId: syd.bankAccountId, runBy: syd.accountant }),
     );
-    expect(await activeMatch(syd, await lineBy(syd, 'STRIPE K RETURN'))).toBe(
-      syd.failureEntry[K],
-    );
+    expect(await activeMatch(syd, await lineBy(syd, 'STRIPE K RETURN'))).toBe(syd.failureEntry[K]);
   });
 });
 

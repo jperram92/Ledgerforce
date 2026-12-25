@@ -496,7 +496,7 @@ async function postPayoutFailure(
       failure_balance_transaction: c.failureTxn.id,
       failure_code: c.payout.failureCode,
       failed_on: c.failedOn,
-      // T-0496 (RQ-0263): the instant, so the failure can be dated at each bank (0121).
+      // T-0496 (RQ-0263): the instant, so the failure can be dated at each bank (0120).
       failed_at: new Date(c.failureTxn.created * 1000).toISOString(),
       amount: amount.toFixed(4),
       entry_id: posted.entryId,

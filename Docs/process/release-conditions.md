@@ -25,6 +25,7 @@ keep the row and add the date and commit to its Source column.
 | [T-0487](../../.agent/backlog/T-0487.md) | Invoice PDFs stored before migration 0118 that need review: an audited way to issue them again and send the held invoice email; earlier versions listed | T-0470 security re-review 2, DL-1702; built and reviewed (re-review 2 PASS), merged to the working branch 2026-12-24; full verify pending |
 | [T-0489](../../.agent/backlog/T-0489.md) | Payment reminders and invoice emails: read what is owed when sent, show only ways to pay that are printed and still accepted | T-0470 security review; built and reviewed (re-review 1 PASS), merged to the working branch 2026-12-24; full verify pending |
 | [T-0501](../../.agent/backlog/T-0501.md) | Stripe payment links in the invoice email and the reminder: nothing passes them today | T-0489 security review I6; design 9.1 puts payment links in the MVP; to be built on `feat/T-0501-payment-link-wiring` |
+| [T-0500](../../.agent/backlog/T-0500.md) | Bank account statement time zone: let a person set the zone of a bank that does not date in Sydney time (for example Perth), guarded; until then the T-0496 bank-date comparison is weaker than the UTC rule for such a bank. Acceptance: the reviewer's two Perth cases (failure 14:30 UTC on 06/11: a match to the 07/11 line is flagged; failure first, a match to the 06/11 line is refused) | T-0496 bank review F1, DL-1780, ADR-0145 |
 
 ## Checks and actions that are not cards
 

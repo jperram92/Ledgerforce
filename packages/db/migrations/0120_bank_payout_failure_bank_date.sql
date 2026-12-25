@@ -1,7 +1,7 @@
--- 0121 — A failed Stripe payout is compared with statement lines on the bank's date, not Stripe's
+-- 0120 — A failed Stripe payout is compared with statement lines on the bank's date, not Stripe's
 -- UTC date (T-0496, RQ-0263; decision log T-0496 entries). Owner: packages/modules/bank, with
 -- packages/connectors/stripe for the failure instant. Written as 0119 on its branch and
--- renumbered to 0121 before merge (0120 is T-0464's), DL-1780. ADR-0145.
+-- renumbered to 0120 at merge, DL-1788. ADR-0145.
 --
 -- Until now the failure date compared with a line (0112/0114 guard, the late-match handler, the
 -- release query, the matcher) was app.stripe_payout_failure.failed_on = max(UTC date of the failure
@@ -56,13 +56,13 @@ BEGIN
 END
 $$;
 COMMENT ON FUNCTION app.bank_account_timezone_check() IS
-  'T-0496 (0121): a bank account''s statement_timezone must be a region time zone name PostgreSQL knows, such as Australia/Perth.';
+  'T-0496 (0120): a bank account''s statement_timezone must be a region time zone name PostgreSQL knows, such as Australia/Perth.';
 CREATE TRIGGER bank_account_timezone_check BEFORE INSERT OR UPDATE OF statement_timezone
   ON app.bank_account FOR EACH ROW EXECUTE FUNCTION app.bank_account_timezone_check();
 
 ALTER TABLE app.stripe_payout_failure ADD COLUMN failed_at timestamptz;
 COMMENT ON COLUMN app.stripe_payout_failure.failed_at IS
-  'T-0496 (RQ-0263): the failure balance transaction''s created instant; NULL for failures recorded before 0121.';
+  'T-0496 (RQ-0263): the failure balance transaction''s created instant; NULL for failures recorded before 0120.';
 
 CREATE FUNCTION app.stripe_payout_failure_instant_guard() RETURNS trigger
   LANGUAGE plpgsql
@@ -90,7 +90,7 @@ BEGIN
 END
 $$;
 COMMENT ON FUNCTION app.stripe_payout_failure_instant_guard() IS
-  'T-0496 (0121): a failure''s failed_on is the UTC date of failed_at, never before arrival.';
+  'T-0496 (0120): a failure''s failed_on is the UTC date of failed_at, never before arrival.';
 CREATE TRIGGER stripe_payout_failure_instant_guard BEFORE INSERT ON app.stripe_payout_failure
   FOR EACH ROW EXECUTE FUNCTION app.stripe_payout_failure_instant_guard();
 
@@ -110,7 +110,7 @@ AS $$
          END
 $$;
 COMMENT ON FUNCTION app.payout_failure_bank_date(date, timestamptz, date, uuid) IS
-  'T-0496 (0121, RQ-0263): the day a payout failed at the bank: the failure instant in the bank account''s statement zone, never before arrival; failed_on when the instant is unknown.';
+  'T-0496 (0120, RQ-0263): the day a payout failed at the bank: the failure instant in the bank account''s statement zone, never before arrival; failed_on when the instant is unknown.';
 REVOKE ALL ON FUNCTION app.payout_failure_bank_date(date, timestamptz, date, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.payout_failure_bank_date(date, timestamptz, date, uuid) TO lf_app;
 
@@ -136,7 +136,7 @@ BEGIN
   PERFORM pg_advisory_xact_lock(app.stripe_payout_lock_key(payout_id));
   SELECT l.posted_on, l.bank_account_id INTO posted, line_bank FROM app.bank_statement_line l
    WHERE l.tenant_id = NEW.tenant_id AND l.id = NEW.statement_line_id;
-  -- 0121 (T-0496): the failure's date at the line's bank, the one shared definition.
+  -- 0120 (T-0496): the failure's date at the line's bank, the one shared definition.
   SELECT d.bank_date INTO failed
     FROM app.stripe_payout_failure x
     JOIN app.stripe_payout p ON p.tenant_id = x.tenant_id AND p.stripe_payout_id = x.stripe_payout_id
