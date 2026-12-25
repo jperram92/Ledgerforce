@@ -722,4 +722,4 @@ require a statement of the lodged figures by calling `recordLodgedBasStatement` 
 | Warning stays on every later BAS until settled; entered records settle it | same file (SS-PLAT-532) | `pnpm test:db` |
 | Refusals, replay, immutability (even for the table owner) | same file (SS-PLAT-533) | `pnpm test:db` |
 | Route, form, versions table; naming as the warnings | `apps/api/src/tax/bas.db.test.ts`, `tests/e2e/web/bas-lodged-statement.spec.ts` (SS-PLAT-534) | `pnpm test:api-db`, Playwright |
-| Model with confirmations, entered records and revisions; warned decreases asserted on every later BAS | `packages/modules/ar/src/bas-history.model.prop.db.test.ts` (SS-PLAT-482) | `pnpm test:db` |
+| Model with confirmations, entered records and revisions (to nothing or a partial set); warned decreases asserted on every later BAS, a common case | `packages/modules/ar/src/bas-history.model.prop.db.test.ts` (SS-PLAT-482) | `pnpm test:db` |

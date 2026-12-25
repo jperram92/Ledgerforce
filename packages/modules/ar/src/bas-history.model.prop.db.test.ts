@@ -77,6 +77,8 @@ const SEP: Period = ['2026-09-01', '2026-09-30'];
 const OCT: Period = ['2026-10-01', '2026-10-31'];
 const NOV: Period = ['2026-11-01', '2026-11-30'];
 const MONTHS = [JUL, AUG, SEP, OCT, NOV];
+/** 1B of a revised BAS by the number of decreases it claims (GST 75.01 each; changed figures). */
+const REVISED_1B = ['0.00', '75.01', '150.02'];
 /** Monthly, quarterly and misaligned periods: BAS ranges need not follow the setting. */
 const PERIODS: Period[] = [
   JUL,
@@ -118,7 +120,9 @@ type Step =
   // T-0464: the preparer enters what a recorded BAS claimed, where the record differs.
   | { k: 'enter'; p: number }
   // T-0464: a recorded BAS is revised with the ATO to claim nothing, and the revision recorded.
-  | { k: 'revise'; p: number }
+  // `keep` (bit i for decrease i): the decreases the revised BAS claims, a partial set of what it
+  // claimed, or a noted decrease of its days it missed; its 1B changes with them.
+  | { k: 'revise'; p: number; keep: number }
   | { k: 'batch' }
   | { k: 'wait'; days: number };
 
@@ -358,9 +362,16 @@ async function runHistory(settings: Settings, steps: readonly Step[], inOrder: b
         const p = PERIODS[s.p];
         if (!t?.recorded || t.id === undefined || !p) continue;
         if (s.k === 'revise') {
-          // The BAS is revised with the ATO to claim none of its decreases; the truth changes.
-          if (t.claims.size === 0) continue;
-          t.claims = new Set();
+          // The BAS is revised with the ATO; the truth changes to the decreases `keep` names among
+          // those it claimed or noted decreases dated in or before its period.
+          const next = new Set(
+            decs
+              .filter((_, i) => (s.keep & (1 << i)) !== 0)
+              .filter((d) => t.claims.has(d.id) || (d.noted && d.date <= p[1]))
+              .map((d) => d.id),
+          );
+          if (next.size === t.claims.size && [...next].every((id) => t.claims.has(id))) continue;
+          t.claims = next;
         }
         const want = new Set(t.claims);
         const stored = storedOf.get(s.p) ?? new Set<string>();
@@ -377,7 +388,9 @@ async function runHistory(settings: Settings, steps: readonly Step[], inOrder: b
               kind: s.k === 'enter' ? 'entered' : 'revision',
               claimed: claimed.map((sourceId) => ({ sourceId })),
               reason: s.k === 'enter' ? 'As lodged' : 'Revised with the ATO',
-              ...(s.k === 'revise' ? { revisedOn: day } : {}),
+              ...(s.k === 'revise'
+                ? { revisedOn: day, labels: { '1B': REVISED_1B[claimed.length] ?? '0.00' } }
+                : {}),
             },
             moment(),
           );
@@ -540,7 +553,12 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   // T-0464 (DL-1741): confirmations, entered records and revisions.
   { weight: 1, arbitrary: periodIndex.map((p): Step => ({ k: 'confirmed', p })) },
   { weight: 2, arbitrary: periodIndex.map((p): Step => ({ k: 'enter', p })) },
-  { weight: 1, arbitrary: periodIndex.map((p): Step => ({ k: 'revise', p })) },
+  {
+    weight: 1,
+    arbitrary: fc
+      .tuple(periodIndex, fc.integer({ min: 0, max: 3 }))
+      .map(([p, keep]): Step => ({ k: 'revise', p, keep })),
+  },
   {
     weight: 3,
     arbitrary: fc.integer({ min: 1, max: 40 }).map((days): Step => ({ k: 'wait', days })),
@@ -678,7 +696,8 @@ const onTrueDays = (h: fc.Arbitrary<readonly [Settings, readonly Step[]]>) =>
         else if (e.k === 'record' && fix === 0) out.push({ k: 'confirmed', p: e.p });
         else out.push(e);
         if (e.k === 'record' && fix === 1) after.push({ k: 'enter', p: e.p });
-        if (e.k === 'record' && fix === 2) after.push({ k: 'revise', p: e.p });
+        if (e.k === 'record' && fix === 2) after.push({ k: 'revise', p: e.p, keep: 0 });
+        if (e.k === 'record' && fix === 3) after.push({ k: 'revise', p: e.p, keep: 1 + (i % 3) });
         // The fixes follow the next step, so the BAS between can be prepared first.
         if (after.length > 0 && e.k !== 'record') out.push(...after.splice(0));
       });
@@ -723,8 +742,8 @@ const catchUpHistory = fc
     fc.integer({ min: 1, max: 60 }),
     fc.array(fc.tuple(fc.boolean(), periodIndex), { minLength: 1, maxLength: 3 }),
     // T-0464 (DL-1741): after the batch, the preparer enters every BAS as lodged (1) or revises
-    // the first one with the ATO (2), or neither.
-    fc.integer({ min: 0, max: 3 }),
+    // the first one with the ATO to claim nothing (2) or a partial or other set (3), or neither.
+    fc.integer({ min: 0, max: 4 }),
   )
   .map(([ss, months, order, n, per, gap, after, fix]) => {
     const steps: Step[] = months.map((m): Step => ({ k: 'decrease', m }));
@@ -739,7 +758,9 @@ const catchUpHistory = fc
     const lodgedHere = order.slice(0, n);
     if (fix === 1) for (const pi of lodgedHere) steps.push({ k: 'enter', p: pi });
     if (fix === 2 && lodgedHere[0] !== undefined)
-      steps.push({ k: 'wait', days: 5 }, { k: 'revise', p: lodgedHere[0] });
+      steps.push({ k: 'wait', days: 5 }, { k: 'revise', p: lodgedHere[0], keep: 0 });
+    if (fix === 3 && lodgedHere[0] !== undefined)
+      steps.push({ k: 'wait', days: 5 }, { k: 'revise', p: lodgedHere[0], keep: 1 + (gap % 3) });
     for (const [lodge, pi] of after) {
       steps.push(lodge ? { k: 'lodge', p: pi } : { k: 'prepare', p: pi });
       if (lodge && gap % 2 === 0) steps.push({ k: 'wait', days: 3 }, { k: 'batch' });
@@ -785,7 +806,48 @@ const gapHistory = fc
     return [ss, steps] as const;
   });
 
+/**
+ * Warned-again histories (T-0464, DL-1741): the "already warned, checked again" case made common.
+ * A July decrease; July lodged before its note; the note; August lodged before July is recorded
+ * (so the BAS as lodged does not carry it); weeks later both are recorded in a batch, and August is
+ * stored as carrying it, which differs from the BAS as lodged. September is then prepared and
+ * lodged while warning about it, and October and November are prepared (sometimes lodged) after:
+ * the warning must stay on each (ADR-0140 A10 R20). Sometimes the preparer enters August as
+ * lodged, or revises it, before or after September.
+ */
+const warnedAgainHistory = fc
+  .tuple(
+    fc.integer({ min: 0, max: 10 }),
+    fc.integer({ min: 1, max: 9 }),
+    fc.integer({ min: 15, max: 60 }),
+    fc.integer({ min: 0, max: 5 }),
+    fc.array(fc.boolean(), { minLength: 2, maxLength: 2 }),
+  )
+  .map(([beforeLodge, noteAfter, gap, fix, lodgeLater]) => {
+    const steps: Step[] = [{ k: 'decrease', m: 0 }];
+    if (beforeLodge > 0) steps.push({ k: 'wait', days: beforeLodge });
+    steps.push({ k: 'lodge', p: 0 }, { k: 'wait', days: noteAfter }, { k: 'note', i: 0 });
+    steps.push({ k: 'lodge', p: 1 }, { k: 'wait', days: gap }, { k: 'batch' });
+    const settle: Step[] =
+      fix === 1
+        ? [{ k: 'enter', p: 1 }]
+        : fix === 2
+          ? [{ k: 'revise', p: 1, keep: 1 }]
+          : fix === 3
+            ? [{ k: 'confirmed', p: 2 }]
+            : [];
+    steps.push({ k: 'lodge', p: 2 });
+    steps.push(fix === 3 ? { k: 'confirmed', p: 2 } : { k: 'record', p: 2 });
+    if (fix !== 3) steps.push(...settle);
+    steps.push({ k: 'prepare', p: 3 });
+    if (lodgeLater[0]) steps.push({ k: 'lodge', p: 3 }, { k: 'record', p: 3 });
+    steps.push({ k: 'prepare', p: 4 });
+    if (lodgeLater[1]) steps.push({ k: 'lodge', p: 4 });
+    return [SETTINGS[0] ?? [['2026-07-01', 'monthly']], steps] as const;
+  });
+
 const history = fc.oneof(
+  { weight: 3, arbitrary: warnedAgainHistory },
   { weight: 2, arbitrary: gapHistory },
   { weight: 3, arbitrary: catchUpHistory },
   { weight: 2, arbitrary: onTrueDays(carryHistory) },
@@ -981,6 +1043,8 @@ describe('SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS l
     expect(totals.entered).toBeGreaterThan(0);
     expect(totals.revised).toBeGreaterThan(0);
     expect(totals.confirmed).toBeGreaterThan(0);
+    // The warned-again case is common (at least one per ten histories), not left to chance.
+    expect(totals.acknowledged).toBeGreaterThanOrEqual(Math.max(1, Math.floor(RUNS / 10)));
   }, 3_600_000);
 
   it('(C): a history recorded on time and in order gives no lodged-BAS warning', async () => {
