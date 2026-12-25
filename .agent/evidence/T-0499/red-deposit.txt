@@ -1,0 +1,6 @@
+# RED (T-0499): a customer deposit with no tax code is history too
+ × |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] > a customer deposit with no tax code (an unallocated receipt): refused; the history types are the cash types of the BAS query 72ms
+   → expected 'resolved' to be 'BASIS_CHANGE_REFUSED' // Object.is equality
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'resolved' to be 'BASIS_CHANGE_REFUSED' // Object.is equality
+      Tests  1 failed | 11 passed (12)

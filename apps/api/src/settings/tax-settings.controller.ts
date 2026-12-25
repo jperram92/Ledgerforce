@@ -8,6 +8,8 @@
  *   same values for the same month again answer 200 `changed:false` and write nothing.
  * - T-0298 (ADR-0131, ADR-0124, RQ-0223, DL-1226): `credit_note_bas` (`net` | `ato_adjustment`)
  *   is in the settings view; omitted keeps the value in force. Before saving, the tax module's
+ *   setTaxSettings refuses 422 `BASIS_CHANGE_REFUSED` for a change of GST basis once the company
+ *   has a coded document, a contract or a recorded BAS (T-0499, DL-1786).
  *   creditNoteBasRefusal refuses 422 `CREDIT_NOTE_BAS_NEEDS_ACCRUALS` (ato_adjustment on cash)
  *   and `CREDIT_NOTE_BAS_NOT_PERIOD_START` (a change inside a BAS period).
  * - T-0357 (DL-1400): the PUT first takes the company's tax-settings lock (a transaction-scoped
@@ -65,6 +67,8 @@ const settingsView = (s: TaxSettings | null) =>
 const RULE_REFUSALS: ReadonlySet<string> = new Set([
   'CREDIT_NOTE_BAS_NEEDS_ACCRUALS',
   'CREDIT_NOTE_BAS_NOT_PERIOD_START',
+  // T-0499 (DL-1786): a change of GST basis once the company has anything a BAS reports.
+  'BASIS_CHANGE_REFUSED',
 ]);
 
 /** `credit_note_bas` of the body: undefined when absent, else one of CREDIT_NOTE_BAS or 400. */

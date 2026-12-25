@@ -19,7 +19,7 @@ import { entrySeriesFor, post, SOURCE_TYPES } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { GstBasis } from './bas.ts';
+import { CASH_SETTLEMENT_SOURCE_TYPES, type GstBasis } from './bas.ts';
 import { recordBasLodgement } from './bas-lodgement.ts';
 import { seedTaxCodes, taxCodeIdOn } from './tax-codes.ts';
 import { setTaxSettings, type BasFrequency } from './tax-settings.ts';
@@ -156,6 +156,30 @@ describe('SS-PLAT-563 a change of GST basis is refused once it could make a BAS 
     expect(await codeOf(save(co, '2026-10-01', 'cash'))).toBe('BASIS_CHANGE_REFUSED');
   });
 
+  it('a customer deposit with no tax code (an unallocated receipt): refused; the history types are the cash types of the BAS query', async () => {
+    const co = await company();
+    await save(co, '2026-07-01', 'accrual');
+    await f.inTenant((trx) =>
+      post(trx, {
+        companyId: co.id,
+        idempotencyKey: randomUUID(),
+        entryDate: '2026-08-05',
+        sourceType: 'ar_receipt',
+        lines: [
+          { account: { id: co.acct['1010'] ?? '' }, debit: '500.00' },
+          { account: { role: 'AR_CONTROL' }, credit: '500.00', partyId: co.party },
+        ],
+      }),
+    );
+    expect(await codeOf(save(co, '2026-10-01', 'cash'))).toBe('BASIS_CHANGE_REFUSED');
+    const def = (
+      await f.admin.query<{ d: string }>(
+        `SELECT pg_get_functiondef('app.tax_company_has_bas_history(uuid, boolean)'::regprocedure) AS d`,
+      )
+    ).rows[0]?.d;
+    for (const t of CASH_SETTLEMENT_SOURCE_TYPES) expect(def).toContain(`'${t}'`);
+  });
+
   it('a recorded BAS and no document: refused', async () => {
     const co = await company();
     await save(co, '2026-07-01', 'accrual', 'quarterly');
@@ -273,6 +297,98 @@ describe('SS-PLAT-563 a change of GST basis is refused once it could make a BAS 
     release();
     await poster;
     expect(await change).toBe('BASIS_CHANGE_REFUSED');
+    expect(await rows(co)).toEqual([['2026-07-01', 'accrual', 'monthly']]);
+  });
+});
+
+/** Resolves on its own, or 'pending' if not settled within `ms`. */
+const within = <T>(p: Promise<T>, ms: number) =>
+  Promise.race([p, new Promise<'pending'>((r) => setTimeout(() => r('pending'), ms))]);
+
+/** A deferred promise: `open` resolves it. */
+function gate(): { wait: Promise<void>; open: () => void } {
+  let open: () => void = () => {};
+  const wait = new Promise<void>((r) => {
+    open = r;
+  });
+  return { wait, open };
+}
+
+/** Post the 1,100.00 GST invoice in `trx` (no commit of its own). */
+const postIn = async (
+  trx: Parameters<Parameters<LedgerFixture['inTenant']>[0]>[0],
+  co: Co,
+  date: string,
+) => {
+  const tax = (await taxCodeIdOn(trx, co.id, 'GST', date)) ?? '';
+  await post(trx, {
+    companyId: co.id,
+    idempotencyKey: randomUUID(),
+    entryDate: date,
+    sourceType: 'ar_invoice',
+    lines: [
+      { account: { role: 'AR_CONTROL' }, debit: '1100.00', partyId: co.party },
+      {
+        account: { id: co.acct['4110'] ?? '' },
+        credit: '1000.00',
+        taxCodeId: tax,
+        taxAmount: '100.00',
+      },
+      { account: { role: 'GST_COLLECTED' }, credit: '100.00', taxCodeId: tax },
+    ],
+  });
+};
+
+describe('SS-PLAT-563 a posting between the check and the commit of a change of basis [T-0499]', () => {
+  it('through the module: a posting started after the check waits until the change commits, so none lands in between', async () => {
+    const co = await company();
+    await save(co, '2026-07-01', 'accrual');
+    const checked = gate();
+    const commit = gate();
+    const change = f.inTenant(async (trx) => {
+      await setTaxSettings(trx, {
+        companyId: co.id,
+        effectiveFrom: '2026-10-01',
+        gstBasis: 'cash',
+        basFrequency: 'monthly',
+      });
+      checked.open();
+      await commit.wait;
+    });
+    await checked.wait;
+    const posting = f.inTenant((trx) => postIn(trx, co, '2026-08-05'));
+    // The posting holds the fence in SHARE mode: it waits for the change's EXCLUSIVE hold.
+    expect(await within(posting, 400)).toBe('pending');
+    commit.open();
+    await change;
+    await posting;
+    // The change committed with no history (allowed); the document came after it, so the next
+    // BAS from the change on is refused (SS-PLAT-564), not a silent crossing.
+    expect(await rows(co)).toEqual([
+      ['2026-07-01', 'accrual', 'monthly'],
+      ['2026-10-01', 'cash', 'monthly'],
+    ]);
+    expect(await codeOf(lodge(co, '2026-10-01', '2026-10-31', '2026-11-21'))).toBe('BASIS_CHANGED');
+  });
+
+  it('through a direct write: a posting that commits after the write but before its commit makes the commit fail', async () => {
+    const co = await company();
+    await save(co, '2026-07-01', 'accrual');
+    const written = gate();
+    const commit = gate();
+    const direct = codeOf(
+      f.inTenant(async (trx) => {
+        await sql`INSERT INTO app.tax_settings (company_id, effective_from, gst_basis, bas_frequency)
+                  VALUES (${co.id}::uuid, '2026-10-01', 'cash', 'monthly')`.execute(trx);
+        written.open();
+        await commit.wait;
+      }),
+    );
+    await written.wait;
+    // The direct write takes no fence, so the posting commits while the write is still open.
+    await f.inTenant((trx) => postIn(trx, co, '2026-08-05'));
+    commit.open();
+    expect(await direct).toMatch(/db: .*GST basis/);
     expect(await rows(co)).toEqual([['2026-07-01', 'accrual', 'monthly']]);
   });
 });

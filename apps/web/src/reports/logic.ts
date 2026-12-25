@@ -213,6 +213,9 @@ const REFUSALS: Readonly<Record<string, string>> = {
 
 export function reportMessage(error: unknown): string {
   if (error instanceof AdminApiError) {
+    // T-0499 (DL-1786): the API names the day the basis changed; its text is the explanation.
+    if (error.code === 'BASIS_CHANGED' && typeof error.body['message'] === 'string')
+      return error.body['message'];
     const known = REFUSALS[error.code];
     if (known) return known;
   }

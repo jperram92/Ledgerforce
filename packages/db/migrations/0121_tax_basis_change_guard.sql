@@ -4,8 +4,11 @@
 -- functions and triggers to app.tax_settings (tax_settings migration) and app.bas_lodgement
 -- (tax_bas_lodgement migration); edits neither table. Owner: packages/modules/tax.
 --
--- * "History" of a company: a posted line with a tax code (whatever its date), a single-supply
---   contract (it stores the basis in force on its contract date, ADR-0089 R8), or a recorded BAS.
+-- * "History" of a company: a posted line with a tax code (whatever its date), a posted customer or
+--   supplier payment, refund or card charge (the cash types of the BAS query, CASH_SETTLEMENT_SOURCE_
+--   TYPES in packages/modules/tax bas.ts; a test compares them), so that a deposit received before a
+--   change is history even without a tax code, a single-supply contract (it stores the basis in
+--   force on its contract date, ADR-0089 R8), or a recorded BAS.
 -- * app.tax_settings, deferred constraint trigger (checked at commit, so a correction of every row
 --   in one transaction is judged on the result): for an inserted row, or an updated row whose basis
 --   changed, the number of basis changes next to it (against the rows just before and after) may
@@ -29,8 +32,9 @@ CREATE FUNCTION app.tax_company_has_bas_history(p_company uuid, p_strict boolean
   LANGUAGE sql STABLE
   SET search_path = pg_catalog, pg_temp
 AS $$
-  -- p_strict: an adjustment-coded line counts, an ordinary coded line does not (the set-up
-  -- correction); otherwise any coded line. A recorded BAS or a contract counts in both.
+  -- p_strict: an adjustment-coded line counts, an ordinary coded line or a payment does not (the
+  -- set-up correction: every row changes together, so nothing crosses a change); otherwise any
+  -- coded line or payment. A recorded BAS or a contract counts in both.
   SELECT EXISTS (SELECT 1 FROM app.bas_lodgement b WHERE b.company_id = p_company)
       OR EXISTS (SELECT 1 FROM app.single_supply_contract c WHERE c.company_id = p_company)
       OR EXISTS (SELECT 1 FROM app.journal_line l
@@ -38,9 +42,13 @@ AS $$
                    JOIN app.tax_code t ON t.id = l.tax_code_id
                   WHERE e.company_id = p_company AND e.status <> 'draft'
                     AND (NOT p_strict OR t.kind = 'adjustment'))
+      OR (NOT p_strict
+          AND EXISTS (SELECT 1 FROM app.journal_entry e
+                       WHERE e.company_id = p_company AND e.status <> 'draft'
+                         AND e.source_type IN ('ar_receipt', 'ar_refund', 'payments_stripe_charge', 'ap_payment')))
 $$;
 COMMENT ON FUNCTION app.tax_company_has_bas_history(uuid, boolean) IS
-  'T-0499: a recorded BAS, a single-supply contract, or a posted coded line (p_strict: an adjustment-coded line).';
+  'T-0499: a recorded BAS, a single-supply contract, or a posted coded line or payment (p_strict: an adjustment-coded line).';
 
 CREATE FUNCTION app.tax_settings_basis_guard() RETURNS trigger
   LANGUAGE plpgsql

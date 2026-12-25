@@ -1,0 +1,6 @@
+# RED (T-0499 web): plain words for BASIS_CHANGE_REFUSED and BASIS_CHANGED, and the note before the form
+     × says why in plain words and where to get advice 11ms
+     × the settings page says it before the form 7ms
+     × says why the BAS cannot be recorded, with the day of the change from the API 16ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  3 failed | 28 passed (31)

@@ -83,8 +83,20 @@ const lastDayIn = (message: string) => {
 };
 
 /** A tax-settings refusal in plain words; null for anything else. */
+/** Why LedgerForce refuses a change of GST basis (T-0499, DL-1786); the API says the same. */
+const BASIS_CHANGE_WHY =
+  'LedgerForce cannot yet move documents between the cash and accruals methods, so a BAS that crosses a change of basis could be wrong.';
+
+/** Said on the settings page before the form (T-0499, DL-1786). No promise of when that changes. */
+export const BASIS_CHANGE_NOTE =
+  'Choose the GST basis with care. Once the company has documents with GST, a contract or a recorded BAS, the basis cannot be changed: ' +
+  `${BASIS_CHANGE_WHY} A basis chosen wrongly at set-up can be corrected from the first month until a BAS is recorded or a contract is entered. ` +
+  'If the company must change method, for example because its turnover has grown, ask a registered tax or BAS agent.';
+
 export function taxRefusal(error: unknown): string | null {
   if (!(error instanceof AdminApiError)) return null;
+  if (error.code === 'BASIS_CHANGE_REFUSED')
+    return `The GST basis cannot be changed: this company already has documents with GST, a contract or a recorded BAS. ${BASIS_CHANGE_WHY} Ask a registered tax or BAS agent how to make the change.`;
   if (error.code === 'CREDIT_NOTE_BAS_NEEDS_ACCRUALS')
     return 'The ATO adjustment for credit notes applies only on the accruals basis. Choose “Net against sales” for the cash basis.';
   if (error.code === 'CREDIT_NOTE_BAS_NOT_PERIOD_START') {

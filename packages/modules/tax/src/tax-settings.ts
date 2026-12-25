@@ -150,7 +150,8 @@ async function hasBasHistory(trx: Trx, companyId: string, strict: boolean): Prom
  * Save the company's GST basis and BAS frequency from a month start.
  *
  * T-0499 (DL-1786): a save that adds a change of GST basis is refused (BASIS_CHANGE_REFUSED) once
- * the company has a posted line with a tax code, a single-supply contract or a recorded BAS. One
+ * the company has a posted line with a tax code, a posted payment or refund (a deposit counts
+ * without a tax code), a single-supply contract or a recorded BAS. One
  * exception: a different basis saved from the first settings date corrects the basis of every row
  * (a basis chosen wrongly at set-up) while no BAS is recorded, no contract exists and no line is
  * coded GST-ADJ. The check runs under the BAS recording fence in EXCLUSIVE mode, so it waits for

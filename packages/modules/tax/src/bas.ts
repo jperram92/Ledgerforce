@@ -55,6 +55,8 @@ export interface BasQuery {
 }
 
 /** Source types whose allocations are cash settlement for the cash basis (RQ-0097). */
+// Copied in migration tax_basis_change_guard (app.tax_company_has_bas_history, T-0499); a test
+// compares the two.
 export const CASH_SETTLEMENT_SOURCE_TYPES: readonly string[] = [
   'ar_receipt',
   'ar_refund',

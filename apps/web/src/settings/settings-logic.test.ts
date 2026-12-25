@@ -15,6 +15,7 @@ import {
   remittanceRefusal,
   remittanceText,
   taxRefusal,
+  BASIS_CHANGE_NOTE,
 } from './settings-logic.ts';
 
 describe('T-0176 settings logic', () => {
@@ -182,5 +183,23 @@ describe('T-0183 remittance account logic (SS-PLAT-149)', () => {
     ).toBe('A reason is required.');
     expect(remittanceRefusal(new Error('x'))).toBeNull();
     expect(remittanceRefusal(e(500, { error: 'boom' }))).toBeNull();
+  });
+});
+
+describe('SS-PLAT-563 a change of GST basis refused [T-0499]', () => {
+  it('says why in plain words and where to get advice', () => {
+    const text = taxRefusal(
+      new AdminApiError(422, { error: 'BASIS_CHANGE_REFUSED', message: 'refused' }),
+    );
+    expect(text).toContain('cannot yet move documents between the cash and accruals methods');
+    expect(text).toContain('registered tax or BAS agent');
+  });
+
+  it('the settings page says it before the form', () => {
+    expect(BASIS_CHANGE_NOTE).toContain(
+      'cannot yet move documents between the cash and accruals methods',
+    );
+    expect(BASIS_CHANGE_NOTE).toContain('registered tax or BAS agent');
+    expect(BASIS_CHANGE_NOTE).not.toMatch(/soon|coming|later release/i);
   });
 });

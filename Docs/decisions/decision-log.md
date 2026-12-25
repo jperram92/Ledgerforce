@@ -8981,3 +8981,27 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: T-0510 accounting review 1, M1 (the query could reassure falsely and gave no amount or direction), M2 and the minors.
 - Alternatives: extend the SQL (rejected: it would copy the label rules of `basLabels`; the check uses `basLabels` itself).
 - ADR: none · Status: accepted
+
+### DL-1786 — T-0499: refuse a change of GST basis once it could make a BAS wrong; the transition becomes T-0509
+- Date: 2026-12-25 · By: claude · Task: T-0499 · Category: accounting
+- Decision:
+  - A change of GST basis is refused once the company has a posted coded line, a posted payment or refund (a deposit counts without a tax code), a single-supply contract or a recorded BAS, whatever their dates. Enforced in `setTaxSettings` under the BAS recording fence (EXCLUSIVE) and in the database (migration `tax_basis_change_guard`, deferred trigger).
+  - Exception: a basis chosen wrongly at set-up is corrected for the whole history, from the first settings date, while no BAS is recorded, no contract exists and no line is coded GST-ADJ.
+  - A company whose settings already contain a change cannot record a BAS for a period ending on or after it.
+  - Messages in plain words, no promise of a date; release notes text in RQ-0264 Finding 7.
+  - The B1 safeguard is kept, not merged, on `feat/T-0509-basis-change-transition` as the start of T-0509, with the four blocker cases and M1 to M7 as its acceptance criteria. T-0509 is not a release condition; the refusal is.
+  - Supersedes DL-1762 and DL-1763 (the B1 list-and-acknowledge decisions; recorded on the B1 branch, not merged here).
+- Why: the B1 accounting review (FAIL: BASs wrong while the list is empty, wrong instructions in four cases). Comparable systems (RQ-0264 S10, S11, S13, search extracts) leave the transition to the user or an explicit return adjustment; none converts automatically. A refusal never gives a silently wrong BAS.
+- Alternatives: fix the B1 list (rejected for this release: every case needs the transition rule, which is not sourced); warn only (rejected: the review showed warnings missing).
+- ADR: none (ADR-0146 stays to be written for T-0509) · Status: accepted (coordinator instruction; accounting review pending)
+
+### DL-1787 — T-0499 implementation choices
+- Date: 2026-12-25 · By: claude · Task: T-0499 · Category: technical
+- Decision:
+  - The database trigger cannot take the BAS recording fence: its key is built only in `packages/db/src/bas-recording-fence.ts` and a test forbids it elsewhere (DL-1769). The module takes the fence; the trigger is deferred, so a direct write is judged at commit against what is committed then (a posting that commits first makes it fail). A direct write committing before a posting in flight commits is not caught; no product path writes `tax_settings` except `setTaxSettings`.
+  - History includes posted entries of the cash types of the BAS query (`CASH_SETTLEMENT_SOURCE_TYPES`), copied into the SQL function; a test compares the lists.
+  - The set-up correction is detected in the module (different basis saved on the first row's date) and updates every row in the same transaction; the deferred trigger judges the result.
+  - New refusal codes on existing endpoints: `PUT /setup/tax` 422 `BASIS_CHANGE_REFUSED`; `POST /tax/bas/lodgements` 409 `BASIS_CHANGED`. Additive; no new endpoint or field.
+  - Migration committed as 0121 (next free number on the working branch 020e08db); referred to by name in prose so a renumber at merge changes nothing else.
+- Why: coordinator instructions (lock only through `closeBasRecordingFence`; refer to the migration by name), DL-1769.
+- ADR: none · Status: accepted

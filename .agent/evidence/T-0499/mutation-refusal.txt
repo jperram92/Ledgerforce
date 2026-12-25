@@ -9,3 +9,16 @@
 × set-up exception: saved from the first settings date, the basis is corrected for the whole history while no BAS is recorded 45ms
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
       Tests  1 failed | 8 passed (9)
+
+## M3: the trigger checked at the write (INITIALLY IMMEDIATE) instead of at commit
+× set-up exception: saved from the first settings date, the basis is corrected for the whole history while no BAS is recorded 62ms
+× through a direct write: a posting that commits after the write but before its commit makes the commit fail 75ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 9 passed (11)
+unmutated:       Tests  11 passed (11)
+
+## M4 (API): BASIS_CHANGE_REFUSED not in the 422 rule refusals
+× 422 BASIS_CHANGE_REFUSED with the plain reason, nothing written or audited; a frequency change is saved 62ms
+   → expected 400 to be 422 // Object.is equality
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 400 to be 422 // Object.is equality
