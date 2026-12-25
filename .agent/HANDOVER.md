@@ -1,4 +1,33 @@
-# Handover: rounds 33 and 34 on main, T-0470 on the branch, round 35 started (2026-12-23 16:20 UTC)
+# Handover: round 36, main at PR #19, eight merges on the branch (2026-12-25 01:35 UTC)
+
+## Codex continuation prompt
+> Resume from the repository, not the chat. Read AGENTS.md, run `bash scripts/agent/resume.sh`, then read this file, `Docs/process/release-conditions.md` and DL-1743 onwards in the decision log. Branch `claude/loving-lovelace-nozqpk`.
+>
+> **State**
+> - `main` = 28f74ffb (PR #19: T-0466, T-0495, the CI changes the owner approved in DL-1743). Every GitHub check passed on its head 17e83015, the full verify included.
+> - Pushed, 265b8b0c, waiting for GitHub: T-0486, T-0472, T-0478, T-0493, T-0488, T-0456, T-0481, T-0502, T-0487, T-0489. An earlier part of it (2abf1a56) passed gates 1 to 7, then met the 45-minute limit in the browser tests; the other 13 checks passed. If 265b8b0c passes, open the PR and merge it (the owner asked for each reviewed round to be merged). Do not push while that run is going: a push cancels it.
+> - Only local, on top: T-0496 (migration 0120, ADR-0145) and T-0482. On the merged tree typecheck, lint and format are clean, and 1,539 bank, Stripe and migration tests and 521 ledger, tax, BAS and settings tests passed.
+> - Every card stays `verifying`: gate 8 (Codex cross-review) is open for all.
+>
+> **In progress, each on its own branch**
+> - T-0464 entered BAS figures, `feat/T-0464-entered-bas`: accounting review 1 FAIL (B1, B2, M1 to M6). Rule: record what was really lodged, and warn until it is dealt with. Migration becomes 0121 at merge; use `closeBasRecordingFence`.
+> - T-0510 a failed refund counted twice on the cash basis, `fix/T-0510-cash-reversed-allocations` (dcd2fb7b): in accounting review.
+> - T-0499, `feat/T-0499-basis-change-credits`: a change of GST basis is refused for the first release (DL-1786). The list-and-acknowledge version failed its review and is kept for T-0509.
+> - T-0501 payment links in the emails, `feat/T-0501-payment-link-wiring`. T-0500 bank account time zone (ADR-0148), `feat/T-0500-bank-timezone`, then T-0503.
+> - Reserved: up to DL-1788, T-0510, RQ-0266, SS-PLAT-564, ADR-0148, migration 0124. Free after: DL-1789, T-0511, RQ-0267, SS-PLAT-565, ADR-0149, migration 0125. Renumber migrations at merge.
+>
+> **Next actions**
+> 1. Read GitHub's run on 265b8b0c; PR to `main`; then push the local merges.
+> 2. Review and merge the branches above. T-0510 before T-0499.
+> 3. Then the other release conditions: T-0465, T-0475, T-0460, T-0428. Card the PostgreSQL upgrade to the fixed minor (due 2027-02-11, RQ-0259).
+> 4. T-0428, RQ-0257, RQ-0264 and RQ-0266 need `legislation.gov.au` on the environment's network allowlist, or a registered agent's answer (owner). T-0393 needs the owner's OK for a workflow change. T-0110 and T-0111 need a scratch org.
+
+## Open questions for human
+None that block the build. Owner actions are listed in `Docs/process/release-conditions.md`.
+
+---
+
+# Previous handover — rounds 33 and 34 on main, T-0470 on the branch, round 35 started (2026-12-23 16:20 UTC)
 
 ## Codex continuation prompt
 > Resume from the repository, not the chat. Read AGENTS.md, run `bash scripts/agent/resume.sh`, then read this file, `Docs/process/release-conditions.md` and DL-1678 onwards in the decision log. Branch `claude/loving-lovelace-nozqpk`.
