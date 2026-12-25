@@ -8981,3 +8981,12 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: T-0510 accounting review 1, M1 (the query could reassure falsely and gave no amount or direction), M2 and the minors.
 - Alternatives: extend the SQL (rejected: it would copy the label rules of `basLabels`; the check uses `basLabels` itself).
 - ADR: none · Status: accepted
+
+### DL-1793 — The invoice approval test names the status message it checks
+- **Date:** 2026-12-25 · **By:** claude (lead) · **Task:** T-0132, T-0487
+- **Decision:** `invoice-approve.spec.ts` finds the "Approved and posted as INV-000123" status by its
+  text instead of taking the only status on the page.
+- **Why:** GitHub's browser run on eaa81e1d failed because the invoice page can also show "Loading the
+  PDF versions…" as a status for a moment. Two statuses are right for the page; the assertion checks
+  the same text as before.
+- **Consequence:** no product change. 39 of 39 runs passed (13 tests, three times).
