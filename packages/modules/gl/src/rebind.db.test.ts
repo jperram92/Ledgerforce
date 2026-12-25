@@ -15,7 +15,14 @@
  * at once, as a random id is. L3 — the wait is bounded: past it the re-bind is refused
  * BAS_RECORDING_IN_PROGRESS ("A BAS is being recorded; try again in a moment.").
  */
-import { closeBasRecordingFence, createDb, withTenant, type Database } from '@ledgerforce/db';
+import {
+  BasRecordingBusyError,
+  closeBasRecordingFence,
+  createDb,
+  holdBasRecordingFenceWithin,
+  withTenant,
+  type Database,
+} from '@ledgerforce/db';
 import { createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
 import { sql, type Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -256,6 +263,22 @@ describe('SS-PLAT-537 security review 1: tenant-scoped fence and a bounded wait 
       ]);
       expect(outcome).toBe('UNKNOWN_ACCOUNT');
       expect(await waiters()).toBe(0);
+    } finally {
+      await release();
+    }
+  }, 60_000);
+
+  it('SS-PLAT-537: the tenant is lower-cased in the key: an upper-case spelling meets the same fence', async () => {
+    // A tenant id with hex letters, so that its two spellings differ; the fence reads no table.
+    const lettered = '01900000-0000-7000-8000-0000000146ab';
+    const company = '01900000-0000-7000-8000-0000000146cd';
+    const release = await holdRecorder(lettered, company);
+    try {
+      const e = await withTenant(db, lettered, async (trx) => {
+        await sql`SELECT set_config('app.tenant_id', ${lettered.toUpperCase()}, true)`.execute(trx);
+        await holdBasRecordingFenceWithin(trx, company.toUpperCase(), 300);
+      }).catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(BasRecordingBusyError);
     } finally {
       await release();
     }

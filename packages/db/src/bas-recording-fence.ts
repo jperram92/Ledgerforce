@@ -9,18 +9,17 @@ import type { Database } from './schema.ts';
 import { sql, type Transaction } from 'kysely';
 
 /**
- * The lock key's text for a company, before the tenant is added: `lf.bas-lodgement:<tenant>:<company>`
- * is what is locked, with the tenant taken from the transaction's `app.tenant_id` (T-0482 security
- * review 1 L1, DL-1769). Every writer and recorder runs in its tenant's transaction, so they meet
- * on the same key, while a request naming another tenant's company locks a key of its own tenant
- * and never waits for, or delays, that tenant's recording.
+ * The advisory lock id of a company's fence: the key `lf.bas-lodgement:<tenant>:<company>`, hashed
+ * in the database, with the tenant taken from the transaction's `app.tenant_id` (T-0482 security
+ * review 1 L1, DL-1769). Both are lower-cased, so two spellings of one uuid give one key. Every
+ * writer and recorder runs in its tenant's transaction, so they meet on the same key, while a
+ * request naming another tenant's company locks a key of its own tenant and never waits for, or
+ * delays, that tenant's recording. The key is built only here and is not exported: a key built
+ * elsewhere would lock something nobody else holds (DL-1769; a test checks the text appears in
+ * product code only in this file).
  */
-export const basRecordingLockKey = (companyId: string): string =>
-  `lf.bas-lodgement:${companyId.toLowerCase()}`;
-
-/** The advisory lock id: the key with the transaction's tenant, hashed in the database. */
 const lockId = (companyId: string) =>
-  sql`hashtextextended('lf.bas-lodgement:' || coalesce(nullif(current_setting('app.tenant_id', true), ''), '-') || ':' || ${companyId.toLowerCase()}, 0)`;
+  sql`hashtextextended('lf.bas-lodgement:' || lower(coalesce(nullif(current_setting('app.tenant_id', true), ''), '-')) || ':' || ${companyId.toLowerCase()}, 0)`;
 
 /** How long a bounded writer (re-bind, settings change) waits for a recording (DL-1769). */
 export const BAS_FENCE_WAIT_MS = 10_000;

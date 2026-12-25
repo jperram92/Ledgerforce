@@ -73,6 +73,15 @@
       "provider": "claude",
       "timestamp": "2026-12-24T20:57:28.948Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-537",
+      "file": ".agent/evidence/T-0482/20261225-012625-tests-unit.json",
+      "test": "1 test(s): packages/db/src/bas-recording-fence-key.test.ts › SS-PLAT-537 the fence key is built only in @ledgerforce/db [T-0482] › SS-PLAT-537: the key text appears in product code only in bas-recording-fence.ts",
+      "commit": "cbf0a3a1bf25-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T01:26:25.978Z",
+      "result": "passed"
     }
   ]
 }
