@@ -62,6 +62,19 @@ export function loadCassette(path: string | URL): RecordedCassette {
 const fill = (s: string, vars: Record<string, string>) =>
   s.replace(/\{\{(\w+)\}\}/g, (_m, k: string) => vars[k] ?? `{{${k}}}`);
 
+/**
+ * A fixture key matches the key sent. `{{anyUuid}}` stands for a key part that is new on every
+ * attempt (switch-off and expire, T-0501 security review L2, DL-1796): any RFC 4122 UUID.
+ */
+const keyMatches = (fixture: string, vars: Record<string, string>, sent: string): boolean => {
+  const filled = fill(fixture, vars);
+  if (!filled.includes('{{anyUuid}}')) return filled === sent;
+  const parts = filled.split('{{anyUuid}}').map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp(
+    `^${parts.join('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')}$`,
+  ).test(sent);
+};
+
 const fillDeep = (v: unknown, vars: Record<string, string>): unknown =>
   JSON.parse(fill(JSON.stringify(v), vars)) as unknown;
 
@@ -102,7 +115,7 @@ export async function startRecordedStripe(cassette: RecordedCassette): Promise<R
           fill(i.request.path, vars) === path &&
           (i.request.idempotencyKey === undefined
             ? key === null
-            : fill(i.request.idempotencyKey, vars) === key) &&
+            : key !== null && keyMatches(i.request.idempotencyKey, vars, key)) &&
           (!isGet || sameForm(fillDeep(i.request.form, vars) as Record<string, string>, form)) &&
           (i.times === undefined || (used.get(i) ?? 0) < i.times),
       );

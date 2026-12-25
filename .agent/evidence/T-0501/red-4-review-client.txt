@@ -1,0 +1,83 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+ ❯ |unit| packages/connectors/stripe/src/payment-link-review.test.ts (4 tests | 4 failed) 25ms
+     × L1 a 400 on a session that is still open is an error, not "not open" 9ms
+     × L1 a 400 on a session already expired or complete is "not open"; the session is read again 3ms
+     × L2 each switch-off and expire attempt has its own key, so a stored 500 is not replayed to the retry 5ms
+     × L3 a connection lost while the answer is read is unreachable 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/connectors/stripe/src/payment-link-review.test.ts > SS-PLAT-567 Stripe client: expire, idempotency keys and lost answers [T-0501 review] > L1 a 400 on a session that is still open is an error, not "not open"
+AssertionError: promise resolved "'not_open'" instead of rejecting
+
+- Expected:
+Error {
+  "message": "rejected promise",
+}
+
++ Received:
+"not_open"
+
+ ❯ packages/connectors/stripe/src/payment-link-review.test.ts:39:51
+     37|     const cs = stripe.openSession(l.id);
+     38|     stripe.reject400.add(cs);
+     39|     await expect(client.expireCheckoutSession(cs)).rejects.toBeInstanc…
+       |                                                   ^
+     40|     expect(stripe.sessions.get(cs)?.status).toBe('open');
+     41|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |unit| packages/connectors/stripe/src/payment-link-review.test.ts > SS-PLAT-567 Stripe client: expire, idempotency keys and lost answers [T-0501 review] > L1 a 400 on a session already expired or complete is "not open"; the session is read again
+AssertionError: expected +0 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 0
+
+ ❯ packages/connectors/stripe/src/payment-link-review.test.ts:57:7
+     55|       stripe.requests.filter((r) => r.method === 'GET' && r.path.start…
+     56|         .length,
+     57|     ).toBe(2);
+       |       ^
+     58|   });
+     59|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |unit| packages/connectors/stripe/src/payment-link-review.test.ts > SS-PLAT-567 Stripe client: expire, idempotency keys and lost answers [T-0501 review] > L2 each switch-off and expire attempt has its own key, so a stored 500 is not replayed to the retry
+StripeApiError: stripe request failed (500): fake outage
+ ❯ StripeClient.#send packages/connectors/stripe/src/client.ts:787:13
+    785|       const code = typeof err['code'] === 'string' ? err['code'] : nul…
+    786|       const msg = typeof err['message'] === 'string' ? err['message'].…
+    787|       throw new StripeApiError(res.status, code, msg);
+       |             ^
+    788|     }
+    789|     return { status: res.status, body: body ?? {} };
+ ❯ StripeClient.#paymentLink packages/connectors/stripe/src/client.ts:797:30
+ ❯ packages/connectors/stripe/src/payment-link-review.test.ts:69:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |unit| packages/connectors/stripe/src/payment-link-review.test.ts > SS-PLAT-567 Stripe client: expire, idempotency keys and lost answers [T-0501 review] > L3 a connection lost while the answer is read is unreachable
+AssertionError: expected TypeError: terminated to be an instance of StripeApiError
+ ❯ packages/connectors/stripe/src/payment-link-review.test.ts:84:15
+     82|     stripe.mode = 'cut';
+     83|     const e = await client.deactivatePaymentLink(l.id).catch((x: unkno…
+     84|     expect(e).toBeInstanceOf(StripeApiError);
+       |               ^
+     85|     expect(e).toMatchObject({ status: null, stripeCode: 'unreachable',…
+     86|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  06:24:25
+   Duration  390ms (transform 134ms, setup 0ms, import 164ms, tests 25ms, environment 0ms)
+

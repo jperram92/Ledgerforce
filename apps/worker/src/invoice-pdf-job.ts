@@ -20,6 +20,15 @@
  * PDF was stored, so no invoice email goes out without the invoice (DL-1514, revisited by DL-1575).
  */
 import { INVOICE_POSTED } from '@ledgerforce/ar';
+import {
+  storedInvoicePaymentLinks,
+  stripePaymentLinkCheckHandler,
+  stripePaymentLinkPostedHandler,
+  stripePaymentLinkPrepareHandler,
+  stripePaymentLinkSwitchOffHandler,
+  type PaymentLinkLog,
+  type StripeClient,
+} from '@ledgerforce/connector-stripe';
 import type { PdfRenderer } from '@ledgerforce/documents';
 import {
   INVOICE_PDF_REQUESTED,
@@ -197,6 +206,17 @@ export function invoiceHandlersFromEnv(
     sender: EmailSender | null;
     outbox: InvoiceEventOutbox;
     kms?: InvoiceDocumentOptions['kms'];
+    /**
+     * T-0501 (ADR-0147): the Stripe client for payment links, with the short link deadline
+     * (PAYMENT_LINK_TIMEOUT_MS). The email reads stored links only and asks the prepare handler for
+     * a missing one; stale links are switched off one by one. The link handlers are registered
+     * with or without it (security review M3): without it the prepare handler answers
+     * `unavailable` (the email shows the other ways to pay or the contact line) and a switch-off
+     * fails permanently into a Sync issue.
+     */
+    stripe?: StripeClient | null;
+    /** Log lines of the link handlers (ids, outcomes and codes only). */
+    log?: PaymentLinkLog;
   },
 ): { renderer: PdfRenderer | null; handlers: OutboxHandler[] } {
   const renderer = pdfRendererFromEnv(env);
@@ -208,8 +228,23 @@ export function invoiceHandlersFromEnv(
       ]
     : [];
   // The email requests a reissue of an outdated stored PDF through the outbox (T-0470, DL-1685).
+  const stripe = deps.stripe ?? null;
+  const log = deps.log === undefined ? {} : { log: deps.log };
   if (deps.sender) {
-    handlers.push(storedInvoiceEmailHandler({ sender: deps.sender, outbox: deps.outbox, ...kms }));
+    handlers.push(
+      storedInvoiceEmailHandler({
+        sender: deps.sender,
+        outbox: deps.outbox,
+        ...kms,
+        paymentLinkStore: storedInvoicePaymentLinks(),
+      }),
+    );
   }
+  handlers.push(
+    stripePaymentLinkPrepareHandler({ client: stripe, outbox: deps.outbox, ...log }),
+    stripePaymentLinkCheckHandler({ outbox: deps.outbox, ...log }),
+    stripePaymentLinkSwitchOffHandler({ client: stripe, ...log }),
+    stripePaymentLinkPostedHandler({ outbox: deps.outbox }),
+  );
   return { renderer, handlers };
 }
