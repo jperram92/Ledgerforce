@@ -184,6 +184,13 @@ export interface BasDefaultPeriod {
   time_zone: string;
 }
 
+/** GET /tax/bas/oldest-unrecorded-period (apps/api BasController, T-0503). */
+export interface BasOldestUnrecordedPeriod {
+  period: { from: string; to: string; frequency: 'monthly' | 'quarterly' | 'annual' } | null;
+  today: string;
+  time_zone: string;
+}
+
 /** GET /tax/bas/single-supply (apps/api BasController, T-0420). */
 export interface BasPreparation {
   company_id: string;
@@ -315,6 +322,7 @@ export interface ReportsClient {
   agedReceivables(companyId: string, asOf: string): Promise<Aged>;
   agedPayables(companyId: string, asOf: string): Promise<Aged>;
   basDefaultPeriod(companyId: string): Promise<BasDefaultPeriod>;
+  basOldestUnrecordedPeriod(companyId: string): Promise<BasOldestUnrecordedPeriod>;
   basPreparation(companyId: string, q: { from: string; to: string }): Promise<BasPreparation>;
   recordLodgement(body: RecordLodgement, idempotencyKey: string): Promise<BasLodgement>;
   confirmLodgement(
@@ -407,6 +415,8 @@ export function createReportsClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Rep
         ])}`,
       ),
     basDefaultPeriod: (co) => get(`/tax/bas/default-period${query([['company_id', co]])}`),
+    basOldestUnrecordedPeriod: (co) =>
+      get(`/tax/bas/oldest-unrecorded-period${query([['company_id', co]])}`),
     basPreparation: (co, q) =>
       get(
         `/tax/bas/single-supply${query([

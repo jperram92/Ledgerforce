@@ -253,3 +253,27 @@ export function basDefaultNote(d: {
   if (d.part_of_period) return `Opened on ${dates}, part of a ${kind}, because ${why}. ${check}`;
   return `Opened on the last full ${kind} for the BAS frequency in force, ${asAt}.`;
 }
+
+/**
+ * T-0503 (DL-1767, DL-1768): the link to the oldest ended BAS period with no recorded lodgement
+ * (`GET /tax/bas/oldest-unrecorded-period`). It says "not recorded as lodged in LedgerForce",
+ * never "not lodged": a BAS lodged with the ATO but not recorded here is not known to LedgerForce.
+ * Nothing when there is none, before the API answers, or when it is the period already shown.
+ */
+export function basOldestUnrecorded(
+  o:
+    | {
+        readonly period: { readonly from: string; readonly to: string } | null;
+      }
+    | undefined,
+  shown: { readonly from: string; readonly to: string },
+): { text: string; link: string; search: { from: string; to: string } } | null {
+  const p = o?.period;
+  if (!p || (p.from === shown.from && p.to === shown.to)) return null;
+  const dates = `${dayWords(p.from)} to ${dayWords(p.to)}`;
+  return {
+    text: `The oldest BAS period not recorded as lodged in LedgerForce is ${dates}. It may have been lodged with the ATO without being recorded here.`,
+    link: `Open ${dates}`,
+    search: { from: p.from, to: p.to },
+  };
+}

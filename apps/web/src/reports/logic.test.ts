@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AdminApiError } from '../admin/client.ts';
 import {
   basDefaultNote,
+  basOldestUnrecorded,
   basPeriod,
   csvAmount,
   csvText,
@@ -215,5 +216,29 @@ describe('SS-PLAT-536 BAS default note after accounting review 1 (DL-1759) [T-04
     ).toBe(
       'Your first BAS period in LedgerForce, 1 Nov 2026 to 31 Dec 2026, has not ended yet. A lodgement can be recorded once it has ended. It is part of a quarter, because the BAS settings start on 1 Nov 2026. Check that the ATO gave you a BAS for these dates.',
     );
+  });
+});
+
+describe('SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForce [T-0503]', () => {
+  const oldest = {
+    period: { from: '2025-10-01', to: '2025-12-31', frequency: 'quarterly' as const },
+    today: '2026-11-15',
+    time_zone: 'Australia/Sydney',
+  };
+
+  it('SS-PLAT-551 names the period, says "not recorded as lodged in LedgerForce" and does not claim it is unlodged', () => {
+    expect(basOldestUnrecorded(oldest, { from: '2026-07-01', to: '2026-09-30' })).toEqual({
+      text: 'The oldest BAS period not recorded as lodged in LedgerForce is 1 Oct 2025 to 31 Dec 2025. It may have been lodged with the ATO without being recorded here.',
+      link: 'Open 1 Oct 2025 to 31 Dec 2025',
+      search: { from: '2025-10-01', to: '2025-12-31' },
+    });
+  });
+
+  it('SS-PLAT-551 nothing when every ended period is recorded, when it is the period shown, or before the answer', () => {
+    expect(
+      basOldestUnrecorded({ ...oldest, period: null }, { from: '2026-07-01', to: '2026-09-30' }),
+    ).toBeNull();
+    expect(basOldestUnrecorded(oldest, { from: '2025-10-01', to: '2025-12-31' })).toBeNull();
+    expect(basOldestUnrecorded(undefined, { from: '2026-07-01', to: '2026-09-30' })).toBeNull();
   });
 });

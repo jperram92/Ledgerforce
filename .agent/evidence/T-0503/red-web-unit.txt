@@ -1,0 +1,39 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |web| apps/web/src/reports/logic.test.ts (17 tests | 2 failed) 21ms
+     × SS-PLAT-551 names the period, says "not recorded as lodged in LedgerForce" and does not claim it is unlodged 7ms
+     × SS-PLAT-551 nothing when every ended period is recorded, when it is the period shown, or before the answer 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/reports/logic.test.ts > SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForce [T-0503] > SS-PLAT-551 names the period, says "not recorded as lodged in LedgerForce" and does not claim it is unlodged
+TypeError: basOldestUnrecorded is not a function
+ ❯ apps/web/src/reports/logic.test.ts:230:12
+    228|
+    229|   it('SS-PLAT-551 names the period, says "not recorded as lodged in Le…
+    230|     expect(basOldestUnrecorded(oldest, { from: '2026-07-01', to: '2026…
+       |            ^
+    231|       text: 'The oldest BAS period not recorded as lodged in LedgerFor…
+    232|       link: 'Open 1 Oct 2025 to 31 Dec 2025',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |web| apps/web/src/reports/logic.test.ts > SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForce [T-0503] > SS-PLAT-551 nothing when every ended period is recorded, when it is the period shown, or before the answer
+TypeError: basOldestUnrecorded is not a function
+ ❯ apps/web/src/reports/logic.test.ts:239:7
+    237|   it('SS-PLAT-551 nothing when every ended period is recorded, when it…
+    238|     expect(
+    239|       basOldestUnrecorded({ ...oldest, period: null }, { from: '2026-0…
+       |       ^
+    240|     ).toBeNull();
+    241|     expect(basOldestUnrecorded(oldest, { from: '2025-10-01', to: '2025…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 15 passed (17)
+   Start at  06:40:59
+   Duration  1.40s (transform 273ms, setup 168ms, import 338ms, tests 21ms, environment 667ms)
+
