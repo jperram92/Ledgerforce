@@ -1,0 +1,39 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37011
+ ❯ |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts (6 tests | 1 failed) 4773ms
+     × AC-2 note issued: lodged November still lists W1 and shows the note; December carries it in; a held note in an unrecorded period leaves the list 292ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts > SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] > AC-2 note issued: lodged November still lists W1 and shows the note; December carries it in; a held note in an unrecorded period leaves the list
+AssertionError: expected [ …(5) ] to deeply equal [ …(4) ]
+
+- Expected
++ Received
+
+  [
+    "single_supply_variation:b777ec7f-7bbc-46eb-8d1c-c07a93467bcd",
+    "single_supply_variation:37247a18-76dd-4f5d-880b-d534d729c566",
+    "single_supply_cancellation:f16a4ae0-0514-440c-97ce-4dc7b8b59e01",
+    "single_supply_variation:2a8caf9e-1a20-4cc5-8526-65cd71239923",
++   "single_supply_variation:6b02a9c2-1541-47f9-943f-ef97030fc450",
+  ]
+
+ ❯ packages/modules/ar/src/bas-waiting-notes.db.test.ts:288:60
+    286|     // once November was recorded as lodged: November did not know it;…
+    287|     const late = await vary(acc, await contract(acc, 'W-6'), '2026-10-…
+    288|     expect(ids((await prepare(acc, NOV)).waitingForNotes)).toEqual(ids…
+       |                                                            ^
+    289|     expect(ids(nov.waitingForNotes)).not.toContain(`single_supply_vari…
+    290|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  06:50:33
+   Duration  6.47s (transform 588ms, setup 0ms, import 806ms, tests 4.77s, environment 0ms)
+

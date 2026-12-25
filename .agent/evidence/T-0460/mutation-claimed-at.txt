@@ -1,0 +1,40 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42533
+ ❯ |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts (6 tests | 1 failed) 5024ms
+     × AC-2 ato_adjustment: the waiting decrease is claimed at 1B once held 52ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts > SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] > AC-2 ato_adjustment: the waiting decrease is claimed at 1B once held
+AssertionError: expected [ [ …(3) ] ] to deeply equal [ [ …(3) ] ]
+
+- Expected
++ Received
+
+  [
+    [
+      "6bc020bf-6d36-4882-aeb8-6d44d3ad096e",
+-     "1b",
++     "g1_1a",
+      "2026-11-21",
+    ],
+  ]
+
+ ❯ packages/modules/ar/src/bas-waiting-notes.db.test.ts:301:83
+    299|   it('AC-2 ato_adjustment: the waiting decrease is claimed at 1B once …
+    300|     const nov = await prepare(ato, NOV, '2026-12-05');
+    301|     expect(nov.waitingForNotes.map((w) => [w.sourceId, w.claimedAt, w.…
+       |                                                                                   ^
+    302|       [atoVar, '1b', '2026-11-21'],
+    303|     ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  06:49:59
+   Duration  6.78s (transform 645ms, setup 0ms, import 871ms, tests 5.02s, environment 0ms)
+

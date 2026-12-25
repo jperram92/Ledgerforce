@@ -1,0 +1,144 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:45553
+ ❯ |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts (6 tests | 5 failed) 5124ms
+     × AC-2 November (not lodged): recorded and unrecorded earlier periods, each with its period; $75.00 and held notes are not listed 67ms
+     × AC-2 the later cancellation on contract S leaves its earlier variation waiting for its own note 63ms
+     × AC-2 note issued: lodged November still lists W1 and shows the note; December carries it in; a held note in an unrecorded period leaves the list 144ms
+     × AC-2 ato_adjustment: the waiting decrease is claimed at 1B once held 51ms
+     × AC-2 cash basis: the waiting refund is listed with a notice that the held-note rule is the conservative reading 41ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts > SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] > AC-2 November (not lodged): recorded and unrecorded earlier periods, each with its period; $75.00 and held notes are not listed
+AssertionError: expected [ …(2) ] to deeply equal [ …(4) ]
+
+- Expected
++ Received
+
+  [
+-   "single_supply_variation:d3cd0125-354a-4d1d-bf87-aaff3b155e28",
+-   "single_supply_variation:7b53dfb8-7318-40d4-a6f4-56a8b9aa6bcb",
+    "single_supply_cancellation:611a09eb-bf9a-47c6-8dc4-96077b4e6ca1",
+    "single_supply_variation:2cf261d5-4825-4b49-b151-98886ccee56c",
+  ]
+
+ ❯ packages/modules/ar/src/bas-waiting-notes.db.test.ts:217:38
+    215|   it('AC-2 November (not lodged): recorded and unrecorded earlier peri…
+    216|     const nov = await prepare(acc, NOV, '2026-12-05');
+    217|     expect(ids(nov.waitingForNotes)).toEqual([
+       |                                      ^
+    218|       `single_supply_variation:${w1}`,
+    219|       `single_supply_variation:${sVar}`,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts > SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] > AC-2 the later cancellation on contract S leaves its earlier variation waiting for its own note
+AssertionError: expected [ [ …(3) ] ] to deeply equal [ [ …(3) ], [ …(3) ] ]
+
+- Expected
++ Received
+
+  [
+    [
+-     "single_supply_variation",
+-     "2026-09-01",
+-     "2026-10-21",
+-   ],
+-   [
+      "single_supply_cancellation",
+      "2026-10-01",
+      null,
+    ],
+  ]
+
+ ❯ packages/modules/ar/src/bas-waiting-notes.db.test.ts:268:68
+    266|     const nov = await prepare(acc, NOV, '2026-12-05');
+    267|     const s = nov.waitingForNotes.filter((w) => w.contractId === sCont…
+    268|     expect(s.map((w) => [w.sourceType, w.periodFrom, w.lodgedOn])).toE…
+       |                                                                    ^
+    269|       ['single_supply_variation', '2026-09-01', '2026-10-21'],
+    270|       ['single_supply_cancellation', '2026-10-01', null],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts > SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] > AC-2 note issued: lodged November still lists W1 and shows the note; December carries it in; a held note in an unrecorded period leaves the list
+AssertionError: expected undefined to deeply equal ObjectContaining{…}
+
+- Expected:
+ObjectContaining {
+  "lodgedOn": "2026-10-21",
+  "noteIssuedOn": "2026-12-12",
+  "noteNo": "CN-000002",
+}
+
++ Received:
+undefined
+
+ ❯ packages/modules/ar/src/bas-waiting-notes.db.test.ts:278:64
+    276|     const note = await issue(acc, 'single_supply_variation', w1, '2026…
+    277|     const nov = await prepare(acc, NOV);
+    278|     expect(nov.waitingForNotes.find((w) => w.sourceId === w1)).toEqual(
+       |                                                                ^
+    279|       expect.objectContaining({
+    280|         lodgedOn: '2026-10-21',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts > SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] > AC-2 ato_adjustment: the waiting decrease is claimed at 1B once held
+AssertionError: expected [] to deeply equal [ [ …(3) ] ]
+
+- Expected
++ Received
+
+- [
+-   [
+-     "fcd9786d-2752-48a2-94a3-2d7a7a615948",
+-     "1b",
+-     "2026-11-21",
+-   ],
+- ]
++ []
+
+ ❯ packages/modules/ar/src/bas-waiting-notes.db.test.ts:301:83
+    299|   it('AC-2 ato_adjustment: the waiting decrease is claimed at 1B once …
+    300|     const nov = await prepare(ato, NOV, '2026-12-05');
+    301|     expect(nov.waitingForNotes.map((w) => [w.sourceId, w.claimedAt, w.…
+       |                                                                                   ^
+    302|       [atoVar, '1b', '2026-11-21'],
+    303|     ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts > SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] > AC-2 cash basis: the waiting refund is listed with a notice that the held-note rule is the conservative reading
+AssertionError: expected [] to deeply equal [ [ 'single_supply_refund', …(2) ] ]
+
+- Expected
++ Received
+
+- [
+-   [
+-     "single_supply_refund",
+-     "0d86df76-d87d-4f02-ae6b-ed6ad585d5c2",
+-     "g1_1a",
+-   ],
+- ]
++ []
+
+ ❯ packages/modules/ar/src/bas-waiting-notes.db.test.ts:309:85
+    307|   it('AC-2 cash basis: the waiting refund is listed with a notice that…
+    308|     const nov = await prepare(cash, NOV, '2026-12-05');
+    309|     expect(nov.waitingForNotes.map((w) => [w.sourceType, w.sourceId, w…
+       |                                                                                     ^
+    310|       ['single_supply_refund', cashRefund, 'g1_1a'],
+    311|     ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 1 passed (6)
+   Start at  06:49:51
+   Duration  6.85s (transform 593ms, setup 0ms, import 809ms, tests 5.12s, environment 0ms)
+

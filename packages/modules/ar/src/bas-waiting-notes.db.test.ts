@@ -25,6 +25,7 @@ import { createSingleSupplyContract, recordSingleSupplyReceipt } from './single-
 import { prepareSingleSupplyBas } from './single-supply-bas.ts';
 import { cancelSingleSupply, refundCancelledSingleSupply } from './single-supply-cancel.ts';
 import { recordSingleSupplyVariation } from './single-supply-variation.ts';
+import { at, issueAt } from './testing/bas-history.ts';
 import { seedBillableCustomers, seedBillingCompany } from './testing/batch-fixture.ts';
 
 interface Ctx {
@@ -169,7 +170,8 @@ beforeAll(async () => {
   w2 = await vary(acc, await contract(acc, 'W-2'), '2026-10-20', '9249.90');
   c7500 = await vary(acc, await contract(acc, 'W-3'), '2026-09-20', '9250.00');
   held = await vary(acc, await contract(acc, 'W-4'), '2026-09-10', '9000.00');
-  await issue(acc, 'single_supply_variation', held, '2026-09-15');
+  // Held when September was lodged: issued and recorded on 15 September (bas-history helper).
+  await issueAt(acc, held, '2026-09-15', at('2026-09-15'));
   sContract = await contract(acc, 'W-5');
   sVar = await vary(acc, sContract, '2026-09-25', '9249.90');
   // September lodged with a snapshot: W1 and S's variation left out, the held decrease claimed.
@@ -280,13 +282,17 @@ describe('SS-PLAT-565: earlier decreases still waiting for an adjustment note ar
         noteIssuedOn: '2026-12-12',
       }),
     );
-    // Preparing November again gives the same list.
+    // Preparing November again gives the same list, even after a decrease is posted into October
+    // once November was recorded as lodged: November did not know it; December lists it.
+    const late = await vary(acc, await contract(acc, 'W-6'), '2026-10-25', '9249.90');
     expect(ids((await prepare(acc, NOV)).waitingForNotes)).toEqual(ids(nov.waitingForNotes));
+    expect(ids(nov.waitingForNotes)).not.toContain(`single_supply_variation:${late}`);
 
     const dec = await prepare(acc, DEC);
     expect(dec.carriedIn.map((m) => m.sourceId)).toEqual([w1]);
     expect(ids(dec.waitingForNotes)).not.toContain(`single_supply_variation:${w1}`);
     expect(ids(dec.waitingForNotes)).toContain(`single_supply_variation:${w2}`);
+    expect(ids(dec.waitingForNotes)).toContain(`single_supply_variation:${late}`);
     // W2's note held (unrecorded October): it leaves December's waiting list.
     await issue(acc, 'single_supply_variation', w2, '2026-12-13');
     expect(ids((await prepare(acc, DEC)).waitingForNotes)).not.toContain(
