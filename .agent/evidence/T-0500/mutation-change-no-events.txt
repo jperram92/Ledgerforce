@@ -1,0 +1,68 @@
+Mutation: the change publishes no event (publish guarded by an impossible condition)
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37299
+ ❯ |db| packages/modules/bank/src/statement-timezone.db.test.ts (15 tests | 3 failed) 3451ms
+     × SS-PLAT-559 AC-4 under Sydney the late match is silent; the preview counts it; the change to Perth confirms the zone, is audited and raises it with a note 130ms
+     × SS-PLAT-559 a flagged match the new zone no longer calls late keeps its issue open, and gets a note 114ms
+     × SS-PLAT-559 handler in flight under Sydney, then the change to Perth: the change waits, then sees the failure and raises it 181ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/statement-timezone.db.test.ts > SS-PLAT-559 a change of zone hides nothing [T-0500] > SS-PLAT-559 AC-4 under Sydney the late match is silent; the preview counts it; the change to Perth confirms the zone, is audited and raises it with a note
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ packages/modules/bank/src/statement-timezone.db.test.ts:600:23
+    598|
+    599|     // One event per payout, for the late-match handler; it flags with…
+    600|     expect(bw.events).toHaveLength(1);
+       |                       ^
+    601|     const e = bw.events[0];
+    602|     expect(e).toMatchObject({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |db| packages/modules/bank/src/statement-timezone.db.test.ts > SS-PLAT-559 a change of zone hides nothing [T-0500] > SS-PLAT-559 a flagged match the new zone no longer calls late keeps its issue open, and gets a note
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ packages/modules/bank/src/statement-timezone.db.test.ts:656:23
+    654|     expect(r?.noLongerLate.map((x) => x.stripePayoutId)).toEqual([P3]);
+    655|     expect(await issueStatus(bw, issue)).toBe('open');
+    656|     expect(bw.events).toHaveLength(1);
+       |                       ^
+    657|     const note = bw.events[0] as StatementTimezoneEvent;
+    658|     expect(note.payload).toMatchObject({ kind: 'no_longer_late', to: '…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |db| packages/modules/bank/src/statement-timezone.db.test.ts > SS-PLAT-559 a zone change, a match, a failure and the late-match handler at the same time [T-0500] > SS-PLAT-559 handler in flight under Sydney, then the change to Perth: the change waits, then sees the failure and raises it
+AssertionError: expected [] to include '01a2aae4-7646-7125-be9f-1a38e2c914e6'
+ ❯ packages/modules/bank/src/statement-timezone.db.test.ts:722:49
+    720|     const r = await changing;
+    721|     expect(r?.becameLate.map((x) => x.stripePayoutId)).toContain(P5);
+    722|     expect(bw.events.map((e) => e.aggregateId)).toContain(bw.failureEn…
+       |                                                 ^
+    723|   });
+    724|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 12 passed (15)
+   Start at  01:50:19
+   Duration  9.86s (transform 2.69s, setup 0ms, import 3.83s, tests 3.45s, environment 0ms)
+

@@ -1,0 +1,784 @@
+/**
+ * T-0500 (ADR-0148, DL-1781, DL-1782; RQ-0263 addendum): a bank account's statement time zone is a
+ * setting a person confirms. Real PostgreSQL as lf_app; payouts and failures go through the
+ * connector's own path (`processPayoutObject`), the late-match handler is the worker's.
+ *
+ * SS-PLAT-558 — the setting:
+ * - an account added without a zone stores the suggestion (Perth for Bankwest) as "not confirmed";
+ *   existing accounts keep Sydney, not confirmed (packages/db payout-bank-date-upgrade test);
+ * - a confirmed zone records who confirmed it and when (the database's clock), and is audited
+ *   whatever path updates it;
+ * - lf_app may update only the zone and who set it; it cannot claim "confirmed" without a user,
+ *   cannot change another tenant's account, and still cannot change the BSB;
+ * - only the listed Australian zones are accepted; an archived account is refused.
+ * SS-PLAT-559 — what a change does, and nothing silent:
+ * - reviewer case 1 (AC-4): Perth bank, a payout matched to its 07/11 line, then the payout fails
+ *   at 14:30 UTC on 06/11 (22:30 in Perth): flagged. Under the Sydney default it is silent; the
+ *   change to Perth raises it, with a note that the zone changed;
+ * - reviewer case 2 (AC-5): the same failure first, then a match to the 06/11 line: refused;
+ * - the preview counts exactly what the change raises;
+ * - a flagged match that the new zone no longer calls late keeps its issue open, and gets a note;
+ * - concurrency: a change against a match, a failure and the late-match handler, both commit
+ *   orders, through one lock (`app.bank_account_zone_lock_key`): nothing is missed.
+ */
+import { randomBytes, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { seedBillingCompany } from '@ledgerforce/ar/testing';
+import {
+  processPayoutObject,
+  setStripeSettings,
+  stripePayoutLateMatchHandler,
+  type RetrievedBalanceTransaction,
+  type StripeBalanceTransaction,
+} from '@ledgerforce/connector-stripe';
+import type { Database } from '@ledgerforce/db';
+import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
+import { LocalKeyringKms } from '@ledgerforce/shared/crypto';
+import { sql, type Transaction } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { archiveCompanyBankAccount, createCompanyBankAccount } from './bank-accounts.ts';
+import { validateCsvMapping } from './parse.ts';
+import { importStatement } from './statements.ts';
+import {
+  BANK_STATEMENT_TIMEZONE_CHANGED,
+  setStatementTimezone,
+  StatementTimezoneError,
+  statementTimezoneImpact,
+  type StatementTimezoneEvent,
+} from './statement-timezone.ts';
+
+const kms = LocalKeyringKms.fromJson(
+  JSON.stringify({ active: 'k1', keys: { k1: randomBytes(32).toString('base64') } }),
+);
+const MAPPING = () =>
+  validateCsvMapping(
+    JSON.parse(
+      readFileSync(new URL('../fixtures/harbour-csv-mapping.json', import.meta.url)).toString(
+        'utf8',
+      ),
+    ),
+  );
+const at = (iso: string) => Date.parse(iso) / 1000;
+const handler = stripePayoutLateMatchHandler();
+type Trx = Transaction<Database>;
+
+interface Ctx {
+  f: LedgerFixture;
+  bankAccountId: string;
+  owner: string;
+  cents: Record<string, number>;
+  failedAt: Record<string, number>;
+  entry: Record<string, string>;
+  failureEntry: Record<string, string>;
+  /** Outbox events the zone changes published. */
+  events: StatementTimezoneEvent[];
+}
+
+function txns(id: string, cents: number): StripeBalanceTransaction[] {
+  return [
+    {
+      id: `txn_${id}C`,
+      type: 'charge',
+      amount: cents + 1000,
+      fee: 1000,
+      net: cents,
+      currency: 'aud',
+      fee_details: [
+        {
+          amount: 909,
+          currency: 'aud',
+          description: 'Stripe processing fees',
+          type: 'stripe_fee',
+          application: null,
+        },
+        { amount: 91, currency: 'aud', description: 'GST', type: 'tax', application: null },
+      ],
+    },
+    {
+      id: `txn_${id}P`,
+      type: 'payout',
+      amount: -cents,
+      fee: 0,
+      net: -cents,
+      currency: 'aud',
+      fee_details: [],
+    },
+  ];
+}
+
+function client(c: Ctx) {
+  return {
+    listPayoutBalanceTransactions: (id: string) =>
+      Promise.resolve(txns(id.slice(3), c.cents[id] ?? 0)),
+    retrieveBalanceTransaction: (txn: string): Promise<RetrievedBalanceTransaction> => {
+      const id = `po_${txn.slice(4, -1)}`;
+      const cents = c.cents[id] ?? 0;
+      return Promise.resolve({
+        id: txn,
+        type: 'payout_failure',
+        amount: cents,
+        fee: 0,
+        net: cents,
+        currency: 'aud',
+        fee_details: [],
+        created: c.failedAt[id] ?? at('2026-11-30T09:00:00Z'),
+        source: id,
+      });
+    },
+  };
+}
+
+function payoutObject(c: Ctx, id: string, arrival: string, failed: boolean) {
+  return {
+    id,
+    object: 'payout',
+    amount: c.cents[id],
+    arrival_date: at(`${arrival}T00:00:00Z`),
+    automatic: true,
+    balance_transaction: `txn_${id.slice(3)}P`,
+    created: at(`${arrival}T00:00:00Z`) - 86_400,
+    currency: 'aud',
+    description: 'STRIPE PAYOUT',
+    failure_balance_transaction: failed ? `txn_${id.slice(3)}F` : null,
+    failure_code: failed ? 'account_closed' : null,
+    failure_message: null,
+    livemode: false,
+    metadata: {},
+    method: 'standard',
+    reconciliation_status: 'completed',
+    source_type: 'card',
+    statement_descriptor: null,
+    status: failed ? 'failed' : 'paid',
+    trace_id: null,
+    type: 'bank_account',
+  };
+}
+
+/** Posts the payout as paid, or as failed at `failedAt` (UTC ISO instant). */
+async function payout(c: Ctx, id: string, cents: number, arrival: string, failedAt?: string) {
+  c.cents[id] = cents;
+  if (failedAt) c.failedAt[id] = at(failedAt);
+  const out = await processPayoutObject(
+    c.f.db,
+    payoutObject(c, id, arrival, failedAt !== undefined),
+    {
+      mode: 'test',
+      payouts: { tenantId: c.f.tenantId, companyId: c.f.companyId, client: client(c) },
+      posting: { outbox: { enqueue: async () => {} } },
+      log: () => undefined,
+    },
+    { stripeEventId: null, via: 'sweep' },
+  );
+  if (out.kind !== 'payout_posted' && out.kind !== 'payout_failure_posted') {
+    throw new Error(`payout ${id}: ${JSON.stringify(out)}`);
+  }
+  c.entry[id] = out.entryId;
+  if (out.kind === 'payout_failure_posted') c.failureEntry[id] = out.failureEntryId;
+}
+
+async function setup(seed: string, lines: string[], bsb = '302100') {
+  const f = await createLedgerFixture(seed);
+  await seedBillingCompany(f);
+  const owner = await f.addUser('owner');
+  const bankAccountId = await f.inTenant(async (trx) => {
+    const p = await trx
+      .insertInto('app.party')
+      .values({
+        company_id: f.companyId,
+        legal_name: 'Stripe Payments Australia Pty Ltd',
+        status: 'active',
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto('app.party_role')
+      .values({ company_id: f.companyId, party_id: p.id, role: 'supplier' })
+      .execute();
+    await setStripeSettings(trx, f.companyId, {
+      clearingAccountId: f.acct['1210'] ?? '',
+      feeAccountId: f.acct['6120'] ?? '',
+      payoutAccountId: f.acct['1010'] ?? '',
+      stripePartyId: p.id,
+    });
+    // No zone given: the suggestion is stored, not confirmed (an account added before T-0500
+    // has Sydney and is not confirmed either).
+    return createCompanyBankAccount(trx, kms, f.companyId, {
+      name: 'Bankwest Operating',
+      bsb,
+      accountNumber: '12345678',
+      accountName: 'Harbour & Co Pty Ltd',
+      currency: 'AUD',
+      glAccountId: f.acct['1010'] ?? '',
+      csvMapping: MAPPING(),
+    });
+  });
+  const csv = Buffer.from(
+    ['Date,Description,Reference,Debit,Credit,Balance,Transaction ID', ...lines, ''].join('\n'),
+  );
+  await f.inTenant((trx) =>
+    importStatement(trx, { bankAccountId, content: csv, fileName: `${seed}.csv` }),
+  );
+  const c: Ctx = {
+    f,
+    bankAccountId,
+    owner,
+    cents: {},
+    failedAt: {},
+    entry: {},
+    failureEntry: {},
+    events: [],
+  };
+  return c;
+}
+
+const outboxOf = (c: Ctx) => ({
+  publish: async (_trx: Trx, e: StatementTimezoneEvent) => {
+    c.events.push(e);
+  },
+});
+
+async function lineBy(c: Ctx, description: string): Promise<string> {
+  const r = await c.f.admin.query<{ id: string }>(
+    `SELECT id::text FROM app.bank_statement_line WHERE bank_account_id = $1 AND description = $2`,
+    [c.bankAccountId, description],
+  );
+  const id = r.rows[0]?.id;
+  if (!id) throw new Error(`no line ${description}`);
+  return id;
+}
+
+const insertMatch = (c: Ctx, trx: Trx, lineId: string, entryId: string) =>
+  sql`
+    INSERT INTO app.bank_match (company_id, bank_account_id, statement_line_id, journal_entry_id,
+                                source_kind, source_id, method, matched_by)
+    VALUES (${c.f.companyId}, ${c.bankAccountId}, ${lineId}, ${entryId}, 'journal_entry',
+            ${entryId}, 'manual', ${c.owner})`.execute(trx);
+
+const markMatched = (trx: Trx, lineId: string) =>
+  sql`UPDATE app.bank_statement_line SET status = 'matched' WHERE id = ${lineId}`.execute(trx);
+
+const match = (c: Ctx, lineId: string, entryId: string) =>
+  c.f.inTenant(async (trx) => {
+    await insertMatch(c, trx, lineId, entryId);
+    await markMatched(trx, lineId);
+  });
+
+const ledgerEvent = (c: Ctx, entryId: string) => ({
+  id: randomUUID(),
+  tenantId: c.f.tenantId,
+  companyId: c.f.companyId,
+  topic: 'ledger.entry.posted',
+  aggregateType: 'journal_entry',
+  aggregateId: entryId,
+  payload: { entryId, companyId: c.f.companyId, sourceType: 'payments_stripe_payout_failure' },
+  createdAt: new Date(),
+});
+
+const asOutboxEvent = (c: Ctx, e: StatementTimezoneEvent) => ({
+  id: randomUUID(),
+  tenantId: c.f.tenantId,
+  companyId: e.companyId,
+  topic: e.topic,
+  aggregateType: e.aggregateType,
+  aggregateId: e.aggregateId,
+  payload: e.payload,
+  createdAt: new Date(),
+});
+
+const outcome = (p: Promise<unknown>) =>
+  p.then(
+    () => null,
+    (e: unknown) => e as Error & Record<string, unknown>,
+  );
+
+/** The late-match handler on the failure's ledger.entry.posted event: its error, or null. */
+const flagged = (c: Ctx, id: string) =>
+  outcome(c.f.inTenant((trx) => handler.handle(trx, ledgerEvent(c, c.failureEntry[id] ?? ''))));
+
+const zoneRow = async (c: Ctx) =>
+  (
+    await c.f.admin.query<{
+      statement_timezone: string;
+      statement_timezone_set_by: string | null;
+      confirmed: boolean;
+    }>(
+      `SELECT statement_timezone, statement_timezone_set_by::text,
+              statement_timezone_confirmed_at IS NOT NULL AS confirmed
+         FROM app.bank_account WHERE id = $1`,
+      [c.bankAccountId],
+    )
+  ).rows[0];
+
+const change = (c: Ctx, zone: string, trx?: Trx) => {
+  const run = (t: Trx) =>
+    setStatementTimezone(t, c.f.companyId, c.bankAccountId, {
+      zone,
+      userId: c.owner,
+      outbox: outboxOf(c),
+    });
+  return trx ? run(trx) : c.f.inTenant(run);
+};
+
+/** Waits until `n` sessions wait for an advisory lock (a bounded poll, not a sleep deciding success). */
+async function waiters(c: Ctx, n: number): Promise<void> {
+  for (let i = 0; i < 400; i++) {
+    const r = await c.f.admin.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`,
+    );
+    if ((r.rows[0]?.n ?? 0) >= n) return;
+    await new Promise((res) => setTimeout(res, 25));
+  }
+  throw new Error(`expected ${String(n)} advisory lock waiter(s)`);
+}
+
+/** A transaction held open at a point of the test's choosing. */
+function held<R>(c: Ctx, body: (trx: Trx) => Promise<R>) {
+  let release = () => {};
+  let reached = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  const atGate = new Promise<void>((r) => (reached = r));
+  const done = c.f.inTenant(async (trx) => {
+    const r = await body(trx);
+    reached();
+    await gate;
+    return r;
+  });
+  return { atGate, release, done };
+}
+
+// Payouts (arrival 05/11). Lines on the Bankwest account:
+const P1 = 'po_1T0500PerP1001'; // AC-4: matched to 07/11, fails 14:30 UTC 06/11
+const P2 = 'po_1T0500PerP2001'; // AC-5: fails 14:30 UTC 06/11, then the 06/11 line
+const P3 = 'po_1T0500PerP3001'; // flagged under Perth; no longer late under Sydney
+const P4 = 'po_1T0500PerP4001'; // concurrency: change in flight, then the failure and handler
+const P5 = 'po_1T0500PerP5001'; // concurrency: handler in flight, then the change
+const P6 = 'po_1T0500PerP6001'; // concurrency: change in flight, then a match (guard)
+const P7 = 'po_1T0500PerP7001'; // concurrency: match in flight, then the change
+const FAIL = '2026-11-06T14:30:00Z'; // 06/11 22:30 in Perth, 07/11 01:30 in Sydney (AEDT)
+
+let bw: Ctx;
+
+beforeAll(async () => {
+  bw = await setup('01900000-0000-7000-8000-000000050001', [
+    '07/11/2026,STRIPE P1,,,101.00,"101.00",202611070001',
+    '06/11/2026,STRIPE P2,,,102.00,"203.00",202611060002',
+    '07/11/2026,STRIPE P3,,,103.00,"306.00",202611070003',
+    '07/11/2026,STRIPE P4,,,104.00,"410.00",202611070004',
+    '07/11/2026,STRIPE P5,,,105.00,"515.00",202611070005',
+    '06/11/2026,STRIPE P6,,,106.00,"621.00",202611060006',
+    '06/11/2026,STRIPE P7,,,107.00,"728.00",202611060007',
+  ]);
+  for (const [id, cents] of [
+    [P1, 10100],
+    [P2, 10200],
+    [P3, 10300],
+    [P4, 10400],
+    [P5, 10500],
+    [P6, 10600],
+    [P7, 10700],
+  ] as const) {
+    await payout(bw, id, cents, '2026-11-05');
+  }
+}, 240_000);
+
+afterAll(async () => {
+  await (bw as Ctx | undefined)?.f.close();
+});
+
+describe('SS-PLAT-558 the statement time zone is a setting a person confirms [T-0500]', () => {
+  it('SS-PLAT-558 a Bankwest account added without a zone stores Perth as a suggestion, not confirmed', async () => {
+    expect(await zoneRow(bw)).toEqual({
+      statement_timezone: 'Australia/Perth',
+      statement_timezone_set_by: null,
+      confirmed: false,
+    });
+  });
+
+  it('SS-PLAT-558 an account added with a zone by a person is confirmed by that person', async () => {
+    const id = await bw.f.inTenant((trx) =>
+      createCompanyBankAccount(trx, kms, bw.f.companyId, {
+        name: 'Perth Savings',
+        bsb: '306001',
+        accountNumber: '87654321',
+        accountName: 'Harbour & Co Pty Ltd',
+        currency: 'AUD',
+        glAccountId: bw.f.acct['1020'] ?? '',
+        statementTimezone: 'Australia/Perth',
+        createdBy: bw.owner,
+      }),
+    );
+    const r = await bw.f.admin.query<{ z: string; by: string; confirmed: boolean }>(
+      `SELECT statement_timezone AS z, statement_timezone_set_by::text AS by,
+              statement_timezone_confirmed_at IS NOT NULL AS confirmed
+         FROM app.bank_account WHERE id = $1`,
+      [id],
+    );
+    expect(r.rows[0]).toEqual({ z: 'Australia/Perth', by: bw.owner, confirmed: true });
+    // Archived, so that 1020 can take the next test's account; an archived account is refused.
+    await bw.f.inTenant((trx) => archiveCompanyBankAccount(trx, bw.f.companyId, id));
+    await expect(
+      bw.f.inTenant((trx) =>
+        setStatementTimezone(trx, bw.f.companyId, id, {
+          zone: 'Australia/Sydney',
+          userId: bw.owner,
+          outbox: outboxOf(bw),
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'BANK_ACCOUNT_ARCHIVED' });
+  });
+
+  it('SS-PLAT-558 a zone given without the person who chose it is refused', async () => {
+    await expect(
+      bw.f.inTenant((trx) =>
+        createCompanyBankAccount(trx, kms, bw.f.companyId, {
+          name: 'Perth Savings 2',
+          bsb: '306001',
+          accountNumber: '87654322',
+          accountName: 'Harbour & Co Pty Ltd',
+          currency: 'AUD',
+          glAccountId: bw.f.acct['1020'] ?? '',
+          statementTimezone: 'Australia/Perth',
+        }),
+      ),
+    ).rejects.toThrow(/who chose/);
+  });
+
+  it('SS-PLAT-558 only the listed Australian zones are accepted', async () => {
+    for (const zone of ['UTC', 'America/New_York', 'Australia/Lord_Howe', 'Mars/Olympus']) {
+      await expect(change(bw, zone), zone).rejects.toBeInstanceOf(StatementTimezoneError);
+    }
+    expect((await zoneRow(bw))?.confirmed).toBe(false);
+  });
+
+  it('SS-PLAT-558 lf_app may update only the zone, must name the user, cannot set who or when itself, and cannot touch the BSB', async () => {
+    await expect(
+      bw.f.inTenant((trx) =>
+        sql`UPDATE app.bank_account SET statement_timezone = 'Australia/Perth' WHERE id = ${bw.bankAccountId}`.execute(
+          trx,
+        ),
+      ),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'bank_account_timezone_set_by' });
+    // A user of another tenant is not a user of this one.
+    const stranger = randomUUID();
+    await expect(
+      bw.f.inTenant(async (trx) => {
+        await sql`SELECT set_config('app.actor_user_id', ${stranger}, true)`.execute(trx);
+        await sql`UPDATE app.bank_account SET statement_timezone = 'Australia/Perth' WHERE id = ${bw.bankAccountId}`.execute(
+          trx,
+        );
+      }),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'bank_account_timezone_set_by' });
+    for (const column of [
+      'statement_timezone_set_by',
+      'statement_timezone_confirmed_at',
+      'bsb',
+    ] as const) {
+      await expect(
+        bw.f.inTenant((trx) =>
+          sql`UPDATE app.bank_account SET ${sql.ref(column)} = NULL WHERE id = ${bw.bankAccountId}`.execute(
+            trx,
+          ),
+        ),
+        column,
+      ).rejects.toMatchObject({ code: '42501' });
+    }
+    expect(await zoneRow(bw)).toMatchObject({
+      statement_timezone: 'Australia/Perth',
+      statement_timezone_set_by: null,
+    });
+  });
+
+  it('SS-PLAT-558 another tenant cannot change it', async () => {
+    const other = await createLedgerFixture('01900000-0000-7000-8000-000000050002', {
+      tdb: bw.f.tdb,
+    });
+    const otherUser = await other.addUser('owner');
+    const r = await other.inTenant(async (trx) => {
+      await sql`SELECT set_config('app.actor_user_id', ${otherUser}, true)`.execute(trx);
+      return sql`UPDATE app.bank_account SET statement_timezone = 'Australia/Sydney'
+                  WHERE id = ${bw.bankAccountId}`.execute(trx);
+    });
+    expect(r.numAffectedRows ?? 0n).toBe(0n);
+    const viaModule = await other
+      .inTenant((trx) =>
+        setStatementTimezone(trx, bw.f.companyId, bw.bankAccountId, {
+          zone: 'Australia/Perth',
+          userId: otherUser,
+          outbox: outboxOf(bw),
+        }),
+      )
+      .catch((e: unknown) => e);
+    expect(viaModule).toBeUndefined();
+    expect(await zoneRow(bw)).toMatchObject({
+      statement_timezone: 'Australia/Perth',
+      statement_timezone_set_by: null,
+    });
+    await other.close();
+  });
+
+  it('SS-PLAT-558 an update by direct SQL as lf_app, naming the user, is confirmed and audited like the app’s own', async () => {
+    await bw.f.inTenant(async (trx) => {
+      await sql`SELECT set_config('app.actor_user_id', ${bw.owner}, true)`.execute(trx);
+      await sql`UPDATE app.bank_account SET statement_timezone = 'Australia/Perth' WHERE id = ${bw.bankAccountId}`.execute(
+        trx,
+      );
+    });
+    expect(await zoneRow(bw)).toEqual({
+      statement_timezone: 'Australia/Perth',
+      statement_timezone_set_by: bw.owner,
+      confirmed: true,
+    });
+    const audit = await bw.f.admin.query(
+      `SELECT actor_user_id::text AS actor, before, after FROM audit.audit_log
+        WHERE tenant_id = $1 AND action = 'bank_account.statement_timezone_set' AND entity_id = $2`,
+      [bw.f.tenantId, bw.bankAccountId],
+    );
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0]).toMatchObject({
+      actor: bw.owner,
+      before: { statement_timezone: 'Australia/Perth', confirmed: false },
+      after: { statement_timezone: 'Australia/Perth', confirmed: true },
+    });
+  });
+});
+
+describe('SS-PLAT-559 a change of zone hides nothing [T-0500]', () => {
+  it('SS-PLAT-559 AC-4 under Sydney the late match is silent; the preview counts it; the change to Perth confirms the zone, is audited and raises it with a note', async () => {
+    // The person first confirms Sydney (as every account before T-0500 has it). Nothing is matched
+    // or failed yet, so nothing is raised.
+    expect(await change(bw, 'Australia/Sydney')).toMatchObject({
+      becameLate: [],
+      noLongerLate: [],
+    });
+    const line = await lineBy(bw, 'STRIPE P1');
+    await match(bw, line, bw.entry[P1] ?? '');
+    await payout(bw, P1, 10100, '2026-11-05', FAIL);
+    // Sydney: 01:30 on 07/11, so the 07/11 line is not after it: silent.
+    expect(await flagged(bw, P1)).toBeNull();
+
+    const preview = await bw.f.inTenant((trx) =>
+      statementTimezoneImpact(trx, bw.f.companyId, bw.bankAccountId, 'Australia/Perth'),
+    );
+    expect(preview?.becomeLate.map((x) => x.stripePayoutId)).toEqual([P1]);
+    expect(preview?.becomeLate[0]).toMatchObject({
+      postedOn: '2026-11-07',
+      bankDateBefore: '2026-11-07',
+      bankDateAfter: '2026-11-06',
+    });
+    expect(preview?.noLongerLate).toEqual([]);
+
+    bw.events.length = 0;
+    const r = await change(bw, 'Australia/Perth');
+    expect(r).toMatchObject({
+      changed: true,
+      before: { zone: 'Australia/Sydney', confirmed: true },
+      after: { zone: 'Australia/Perth', confirmed: true },
+    });
+    expect(r?.becameLate.map((x) => x.stripePayoutId)).toEqual([P1]);
+    expect(await zoneRow(bw)).toEqual({
+      statement_timezone: 'Australia/Perth',
+      statement_timezone_set_by: bw.owner,
+      confirmed: true,
+    });
+    const audit = await bw.f.admin.query<{
+      actor_user_id: string;
+      before: Record<string, unknown>;
+      after: Record<string, unknown>;
+    }>(
+      `SELECT actor_user_id::text, before, after FROM audit.audit_log
+        WHERE tenant_id = $1 AND action = 'bank_account.statement_timezone_set'
+          AND entity_id = $2 ORDER BY id DESC LIMIT 1`,
+      [bw.f.tenantId, bw.bankAccountId],
+    );
+    expect(audit.rows[0]).toMatchObject({
+      actor_user_id: bw.owner,
+      before: { statement_timezone: 'Australia/Sydney', confirmed: true },
+      after: { statement_timezone: 'Australia/Perth', confirmed: true },
+    });
+
+    // One event per payout, for the late-match handler; it flags with a note about the change.
+    expect(bw.events).toHaveLength(1);
+    const e = bw.events[0];
+    expect(e).toMatchObject({
+      topic: BANK_STATEMENT_TIMEZONE_CHANGED,
+      aggregateType: 'journal_entry',
+      aggregateId: bw.failureEntry[P1],
+      payload: { kind: 'became_late', from: 'Australia/Sydney', to: 'Australia/Perth' },
+    });
+    const err = await outcome(
+      bw.f.inTenant((trx) => handler.handle(trx, asOutboxEvent(bw, e as StatementTimezoneEvent))),
+    );
+    expect(err).toMatchObject({ errorCode: 'PAYOUT_LATE_MATCH', stripePayoutId: P1 });
+    expect(err?.message).toContain("2026-11-06 (the bank's date, Australia/Perth)");
+    expect(err?.message).toContain(
+      'The statement time zone of bank account Bankwest Operating was changed from Australia/Sydney to Australia/Perth.',
+    );
+    // And the failure's own check now agrees.
+    expect(await flagged(bw, P1)).toMatchObject({ errorCode: 'PAYOUT_LATE_MATCH' });
+  });
+
+  it('SS-PLAT-559 AC-5 Perth: the failure first, then a match to the 06/11 line is refused', async () => {
+    await payout(bw, P2, 10200, '2026-11-05', FAIL);
+    const line = await lineBy(bw, 'STRIPE P2');
+    await expect(match(bw, line, bw.entry[P2] ?? '')).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'bank_match_payout_failed',
+    });
+  });
+
+  it('SS-PLAT-559 confirming the zone already set changes nothing and raises nothing', async () => {
+    bw.events.length = 0;
+    const r = await change(bw, 'Australia/Perth');
+    expect(r).toMatchObject({ changed: false, becameLate: [], noLongerLate: [] });
+    expect(bw.events).toEqual([]);
+  });
+
+  it('SS-PLAT-559 a flagged match the new zone no longer calls late keeps its issue open, and gets a note', async () => {
+    const line = await lineBy(bw, 'STRIPE P3');
+    await match(bw, line, bw.entry[P3] ?? '');
+    await payout(bw, P3, 10300, '2026-11-05', FAIL);
+    // Perth: flagged. Record it as the outbox would: an open Sync issue for the late-match handler.
+    const err = await flagged(bw, P3);
+    expect(err).toMatchObject({ errorCode: 'PAYOUT_LATE_MATCH' });
+    const issue = await openIssue(bw, bw.failureEntry[P3] ?? '', err?.message ?? '');
+
+    const preview = await bw.f.inTenant((trx) =>
+      statementTimezoneImpact(trx, bw.f.companyId, bw.bankAccountId, 'Australia/Sydney'),
+    );
+    // P1 is matched too, but its issue was never recorded here, so only P3 counts.
+    expect(preview?.noLongerLate.map((x) => x.stripePayoutId)).toEqual([P3]);
+    expect(preview?.becomeLate).toEqual([]);
+
+    bw.events.length = 0;
+    const r = await change(bw, 'Australia/Sydney');
+    expect(r?.noLongerLate.map((x) => x.stripePayoutId)).toEqual([P3]);
+    expect(await issueStatus(bw, issue)).toBe('open');
+    expect(bw.events).toHaveLength(1);
+    const note = bw.events[0] as StatementTimezoneEvent;
+    expect(note.payload).toMatchObject({ kind: 'no_longer_late', to: 'Australia/Sydney' });
+    const noteErr = await outcome(
+      bw.f.inTenant((trx) => handler.handle(trx, asOutboxEvent(bw, note))),
+    );
+    expect(noteErr).toMatchObject({ errorCode: 'PAYOUT_ZONE_CHANGED', stripePayoutId: P3 });
+    expect(noteErr?.message).toContain(
+      'The statement time zone of bank account Bankwest Operating was changed from Australia/Perth to Australia/Sydney.',
+    );
+    expect(noteErr?.message).toContain('The earlier issue stays open');
+    // Once the person has dealt with the earlier issue, retrying the note closes it.
+    await bw.f.admin.query(
+      `UPDATE app.sync_issue SET status = 'ignored', status_changed_by = $2 WHERE id = $1`,
+      [issue, bw.owner],
+    );
+    expect(
+      await outcome(bw.f.inTenant((trx) => handler.handle(trx, asOutboxEvent(bw, note)))),
+    ).toBeNull();
+    // Back to Perth for the tests below.
+    await change(bw, 'Australia/Perth');
+  });
+});
+
+describe('SS-PLAT-559 a zone change, a match, a failure and the late-match handler at the same time [T-0500]', () => {
+  it('SS-PLAT-559 change in flight (Perth to Sydney and back), then the failure: the handler waits for the change and reads the zone it committed', async () => {
+    // P4 matched to 07/11 under Perth. A change to Sydney is in flight; the failure posts and its
+    // handler starts: it must wait, then read Sydney (01:30 on 07/11: not late). Then the reverse.
+    const line = await lineBy(bw, 'STRIPE P4');
+    await match(bw, line, bw.entry[P4] ?? '');
+    const toSydney = held(bw, (trx) => change(bw, 'Australia/Sydney', trx));
+    await toSydney.atGate;
+    await payout(bw, P4, 10400, '2026-11-05', FAIL);
+    const check = flagged(bw, P4);
+    await waiters(bw, 1);
+    toSydney.release();
+    await toSydney.done;
+    expect(await check).toBeNull();
+    // Reverse: back to Perth in flight; the handler waits and then flags.
+    const toPerth = held(bw, (trx) => change(bw, 'Australia/Perth', trx));
+    await toPerth.atGate;
+    const again = flagged(bw, P4);
+    await waiters(bw, 1);
+    toPerth.release();
+    const r = await toPerth.done;
+    // The change saw the failure (committed before it started) and raised it itself, too.
+    expect(r?.becameLate.map((x) => x.stripePayoutId)).toContain(P4);
+    expect(await again).toMatchObject({ errorCode: 'PAYOUT_LATE_MATCH', stripePayoutId: P4 });
+  });
+
+  it('SS-PLAT-559 handler in flight under Sydney, then the change to Perth: the change waits, then sees the failure and raises it', async () => {
+    await change(bw, 'Australia/Sydney');
+    const line = await lineBy(bw, 'STRIPE P5');
+    await match(bw, line, bw.entry[P5] ?? '');
+    await payout(bw, P5, 10500, '2026-11-05', FAIL);
+    const running = held(bw, (trx) =>
+      outcome(handler.handle(trx, ledgerEvent(bw, bw.failureEntry[P5] ?? ''))),
+    );
+    await running.atGate;
+    bw.events.length = 0;
+    const changing = change(bw, 'Australia/Perth');
+    await waiters(bw, 1);
+    running.release();
+    expect(await running.done).toBeNull(); // Sydney: not late
+    const r = await changing;
+    expect(r?.becameLate.map((x) => x.stripePayoutId)).toContain(P5);
+    expect(bw.events.map((e) => e.aggregateId)).toContain(bw.failureEntry[P5]);
+  });
+
+  it('SS-PLAT-559 change to Perth in flight, then a match of the 06/11 line: the guard waits and refuses it under Perth', async () => {
+    await change(bw, 'Australia/Sydney');
+    await payout(bw, P6, 10600, '2026-11-05', FAIL); // Sydney: 07/11; Perth: 06/11
+    const line = await lineBy(bw, 'STRIPE P6');
+    const toPerth = held(bw, (trx) => change(bw, 'Australia/Perth', trx));
+    await toPerth.atGate;
+    const matching = outcome(match(bw, line, bw.entry[P6] ?? ''));
+    await waiters(bw, 1);
+    toPerth.release();
+    await toPerth.done;
+    expect(await matching).toMatchObject({ code: '23514', constraint: 'bank_match_payout_failed' });
+  });
+
+  it('SS-PLAT-559 a match of the 06/11 line in flight under Sydney, then the change to Perth: the change waits and then counts the committed match', async () => {
+    await change(bw, 'Australia/Sydney');
+    await payout(bw, P7, 10700, '2026-11-05', FAIL);
+    const line = await lineBy(bw, 'STRIPE P7');
+    const matching = held(bw, async (trx) => {
+      await insertMatch(bw, trx, line, bw.entry[P7] ?? '');
+      await markMatched(trx, line);
+    });
+    await matching.atGate;
+    const changing = change(bw, 'Australia/Perth');
+    await waiters(bw, 1);
+    matching.release();
+    await matching.done;
+    const r = await changing;
+    // The line is on the Perth failure date (06/11): refused for a new match, but a match made on
+    // that day is not flagged (DL-1640). The change completed after the match, without a deadlock.
+    expect(r?.after.zone).toBe('Australia/Perth');
+    expect(r?.becameLate.map((x) => x.stripePayoutId)).not.toContain(P7);
+  });
+});
+
+/** Records an open late-match Sync issue for a failure entry, as the outbox would after a dead letter. */
+async function openIssue(c: Ctx, failureEntryId: string, message: string): Promise<string> {
+  const ev = await c.f.admin.query<{ id: string }>(
+    `INSERT INTO app.outbox_event (tenant_id, company_id, topic, aggregate_type, aggregate_id, payload)
+     VALUES ($1, $2, 'ledger.entry.posted', 'journal_entry', $3,
+             jsonb_build_object('sourceType', 'payments_stripe_payout_failure'))
+     RETURNING id::text`,
+    [c.f.tenantId, c.f.companyId, failureEntryId],
+  );
+  const r = await c.f.admin.query<{ id: string }>(
+    `INSERT INTO app.sync_issue (tenant_id, company_id, event_id, handler, connector, attempts,
+                                 error_name, error_code, retryable, error_message, dead_letter_job_id)
+     VALUES ($1, $2, $3, 'stripe.payout.late_match', 'stripe', 1, 'StripePayoutLateMatch',
+             'PAYOUT_LATE_MATCH', false, $4, $5)
+     RETURNING id::text`,
+    [c.f.tenantId, c.f.companyId, ev.rows[0]?.id, message.slice(0, 1000), randomUUID()],
+  );
+  return r.rows[0]?.id ?? '';
+}
+
+const issueStatus = async (c: Ctx, id: string) =>
+  (
+    await c.f.admin.query<{ status: string }>(`SELECT status FROM app.sync_issue WHERE id = $1`, [
+      id,
+    ])
+  ).rows[0]?.status;

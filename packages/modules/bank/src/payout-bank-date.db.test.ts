@@ -213,13 +213,9 @@ async function setup(seed: string, zone: string | null, lines: string[], into?: 
       csvMapping: MAPPING(),
     });
   });
-  // A bank outside Sydney time: set by the migration role (lf_app has no UPDATE on it).
-  if (zone) {
-    await f.admin.query(`UPDATE app.bank_account SET statement_timezone = $2 WHERE id = $1`, [
-      bankAccountId,
-      zone,
-    ]);
-  }
+  // A bank outside Sydney time (here New York, which the app's list does not offer): set directly
+  // as lf_app, naming the user who set it, as migration 0121 requires of every update (T-0500).
+  if (zone) await setZone(f, bankAccountId, zone, accountant);
   const csv = Buffer.from(
     ['Date,Description,Reference,Debit,Credit,Balance,Transaction ID', ...lines, ''].join('\n'),
   );
@@ -238,6 +234,15 @@ async function setup(seed: string, zone: string | null, lines: string[], into?: 
   };
   return c;
 }
+
+/** A direct update of the zone as lf_app, naming the user (app.actor_user_id; migration 0121). */
+const setZone = (f: LedgerFixture, bankAccountId: string, zone: string, user: string) =>
+  f.inTenant(async (trx) => {
+    await sql`SELECT set_config('app.actor_user_id', ${user}, true)`.execute(trx);
+    await sql`UPDATE app.bank_account SET statement_timezone = ${zone} WHERE id = ${bankAccountId}`.execute(
+      trx,
+    );
+  });
 
 async function lineBy(c: Ctx, description: string): Promise<string> {
   const r = await c.f.admin.query<{ id: string }>(
@@ -499,24 +504,18 @@ describe('SS-PLAT-542 one function gives the failure’s date at the bank [T-049
       'posix/Australia/Sydney',
     ]) {
       await expect(
-        syd.f.admin.query(`UPDATE app.bank_account SET statement_timezone = $2 WHERE id = $1`, [
-          syd.bankAccountId,
-          bad,
-        ]),
+        setZone(syd.f, syd.bankAccountId, bad, syd.accountant),
         bad,
-      ).rejects.toMatchObject({ code: '23514' });
+      ).rejects.toMatchObject({ code: '23514', constraint: 'bank_account_statement_timezone' });
     }
-    await syd.f.admin.query(
-      `UPDATE app.bank_account SET statement_timezone = 'Australia/Perth' WHERE id = $1`,
-      [syd.bankAccountId],
-    );
-    await syd.f.admin.query(
-      `UPDATE app.bank_account SET statement_timezone = 'Australia/Sydney' WHERE id = $1`,
-      [syd.bankAccountId],
-    );
+    for (const good of ['Australia/Perth', 'Australia/Sydney']) {
+      await setZone(syd.f, syd.bankAccountId, good, syd.accountant);
+    }
   });
 
-  it('SS-PLAT-542 the bank account’s zone: Sydney by default, a known zone only, and lf_app cannot change it', async () => {
+  // T-0500 (ADR-0148 amends ADR-0145): lf_app may now change the zone, but only naming the user
+  // who chose it; the setting's own rules are tested in statement-timezone.db.test.ts (SS-PLAT-558).
+  it('SS-PLAT-542 the bank account’s zone: Sydney by default, a known zone only, and lf_app cannot change it without naming who chose it', async () => {
     const zone = await syd.f.admin.query<{ statement_timezone: string }>(
       `SELECT statement_timezone FROM app.bank_account WHERE id = $1`,
       [syd.bankAccountId],
@@ -534,7 +533,22 @@ describe('SS-PLAT-542 one function gives the failure’s date at the bank [T-049
           trx,
         ),
       ),
-    ).rejects.toMatchObject({ code: '42501' });
+    ).rejects.toMatchObject({ code: '23514' });
+    await expect(
+      syd.f.inTenant((trx) =>
+        sql`UPDATE app.bank_account SET statement_timezone = 'Australia/Perth' WHERE id = ${syd.bankAccountId}`.execute(
+          trx,
+        ),
+      ),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'bank_account_timezone_set_by' });
+    expect(
+      (
+        await syd.f.admin.query<{ statement_timezone: string }>(
+          `SELECT statement_timezone FROM app.bank_account WHERE id = $1`,
+          [syd.bankAccountId],
+        )
+      ).rows[0]?.statement_timezone,
+    ).toBe('Australia/Sydney');
   });
 
   it('SS-PLAT-542 a stored failure date that disagrees with the failure’s instant is refused', async () => {

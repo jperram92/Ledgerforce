@@ -6,7 +6,7 @@ opened: 2026-12-24
 resolved: 2026-12-24
 opened_by: claude
 linked_tasks: [T-0496, T-0500]
-linked_adrs: [ADR-0142]
+linked_adrs: [ADR-0142, ADR-0145, ADR-0148]
 superseded_by:
 ---
 
@@ -123,3 +123,46 @@ The original text is kept above. Two corrections follow.
   where a tenant's bank dates in another zone. Running the release query afterwards finds earlier
   cases, because the date is worked out when it is read.
 - The zone check now accepts only region names, such as `Australia/Perth` (bank review I2).
+
+## Addendum — 2026-12-25 (T-0500: the zone as a setting; card AC-1, AC-6)
+
+The text above is kept. New questions: which banks date outside Sydney time, how a default is
+chosen, and what a change may do to failures and matches already recorded.
+
+| # | Source | Date | Finding |
+|---|---|---|---|
+| S8 | Bankwest, "What are the payment cut-off times?" (bankwest.com.au/support/payments/cut-off-times), as quoted by a web search on 2026-12-25 | 2026-12-25 | "Statements show a transaction on the next business day if it is made after 8pm AWST on a business day, or at any time on weekends or public holidays." Cut-offs are given in AWST. The page itself could not be fetched from this session: bankwest.com.au is outside the session's network allowlist. |
+| S9 | AusPayNet bank codes, via Wikipedia "Bank state branch" and Wise/Revolut BSB pages | 2026-12-25 | The first two digits of a BSB name the institution (30 = Bankwest, BWA). The third digit is the branch's state. Bankwest BSBs such as 302-100 (Bankwest Sydney) begin with 30 whatever the state. |
+| S10 | Migration 0013 (`bsb` NOT NULL, `^[0-9]{3}-[0-9]{3}$`); migration 0120 | repo | Every account is still at an Australian bank, so no overseas zone is needed yet. Existing accounts have Sydney. |
+| S11 | Migrations 0112, 0114, 0120; `payout-late-match.ts` | repo | The guard runs on each new match (BEFORE INSERT on `bank_match`). The handler runs once per GP-061 event. Both read the zone when they run, and neither re-runs for matches or failures already recorded. |
+
+Findings:
+- **F5 (AC-6).** Bankwest states its statement cut-off in Perth time (S8): a transaction after 8 pm
+  AWST is shown on the next business day. That points to Perth-dated statement lines, but no source
+  says so outright. No other Perth-headquartered bank with its own BSB bank code was identified in the
+  sources consulted. The big four and Macquarie date in Sydney/Melbourne time (S3, S4), whatever
+  their branch's state.
+- **F6 (default).** The company stores no state, and the branch's state does not decide the bank's
+  zone (S9). The bank code does. So:
+  - Bankwest (30) is suggested Perth, with one sentence on how to check it (compare a late-evening
+    transaction on a statement);
+  - every other bank is suggested Sydney, with the same check.
+  - A suggestion nobody confirmed is stored as not confirmed.
+- **F7 (AC-1, a change and what is already recorded).** Because the zone is read when the guard or
+  the handler runs (S11), a change affects new matches and new failures only. Matches already made
+  are not re-checked by anything. Without more, a change could:
+  - leave a match that is now late unflagged (Sydney to Perth, reviewer case 1);
+  - leave an open issue for a match that is no longer late.
+
+  So the change itself finds those matches and raises them (ADR-0148 decision 4). The release query
+  computes the date when it is read, so re-running it after zones are set lists earlier cases.
+
+Conclusion (T-0500):
+1. Suggest by bank code: Perth for Bankwest, Sydney otherwise. The person confirms when adding the
+   account. The API stores an unsent zone as a suggestion, not confirmed. Existing accounts keep
+   Sydney, not confirmed, with a notice for Bankwest.
+2. Offer the seven Australian region zones only (bank review I2).
+3. A change raises what it alters, in its own transaction, under one lock with the guard and the
+   handler, and closes nothing (ADR-0148).
+4. Re-run the release query (`Docs/process/release-conditions.md`) after the zones are confirmed.
+

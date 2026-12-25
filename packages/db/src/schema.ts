@@ -1767,8 +1767,12 @@ export interface BankAccountTable {
   aba_fi_mnemonic: ColumnType<string | null, string | null | undefined, string>;
   /** The bank's CSV layout; validate with @ledgerforce/bank validateCsvMapping. */
   csv_mapping: ColumnType<unknown, string | null | undefined, string | null>;
-  /** T-0496 (RQ-0263): IANA zone the bank dates its lines in; default Australia/Sydney; set on insert only. */
-  statement_timezone: ColumnType<string, string | undefined, never>;
+  /** T-0496 (RQ-0263): IANA zone the bank dates its lines in; default Australia/Sydney. T-0500 (0121): lf_app may update it with statement_timezone_set_by. */
+  statement_timezone: ColumnType<string, string | undefined, string>;
+  /** T-0500 (0121): who confirmed the zone; NULL = suggested, not confirmed. */
+  statement_timezone_set_by: ColumnType<string | null, string | null | undefined, string>;
+  /** T-0500 (0121): when it was confirmed; written by the database only. */
+  statement_timezone_confirmed_at: ColumnType<Date | null, never, never>;
   status: Generated<'active' | 'archived'>;
   created_by: ColumnType<string | null, string | null | undefined, never>;
   created_at: Timestamp;

@@ -28,6 +28,18 @@
  * and so one issue per payout, however often Stripe redelivers the failure.
  *
  * Every other posting returns at once (source type check). No ledger write; no money in the message.
+ *
+ * T-0500 (ADR-0148, DL-1782): a change of a bank account's statement time zone hides nothing. The
+ * change writes one `bank.account.statement_timezone_changed` event per payout whose outcome it
+ * alters, which this handler also reads:
+ * - `became_late`: the same check as above, under the zone now stored; the issue's message starts
+ *   with a note naming the change;
+ * - `no_longer_late`: while an earlier late-match issue of the payout is still open, a note
+ *   (PAYOUT_ZONE_CHANGED) says the new zone no longer calls the match late and the earlier issue
+ *   stays open; once that issue is dealt with (resolved or ignored), a retry closes the note.
+ * Before it reads a zone, the handler takes `app.bank_account_zone_lock_key` SHARE for each bank
+ * account involved, the lock a zone change takes EXCLUSIVE (migration 0121): a check in flight
+ * delays a change, and a check that starts during a change reads the zone it commits.
  */
 import type { Database } from '@ledgerforce/db';
 import { sql, type Transaction } from 'kysely';
@@ -39,6 +51,8 @@ export const STRIPE_PAYOUT_LATE_MATCH_HANDLER = 'stripe.payout.late_match';
 const LEDGER_ENTRY_POSTED = 'ledger.entry.posted';
 /** The GP-061 entry's source type (payout-webhook.ts postPayoutFailure). */
 const FAILURE_SOURCE_TYPE = 'payments_stripe_payout_failure';
+/** Must equal BANK_STATEMENT_TIMEZONE_CHANGED of @ledgerforce/bank (structural, no dependency). */
+export const BANK_STATEMENT_TIMEZONE_CHANGED = 'bank.account.statement_timezone_changed';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface LateMatchedLine {
@@ -85,20 +99,90 @@ export function payoutLateMatchMessage(c: {
   return `Stripe payout ${c.stripePayoutId} failed on ${when}, but its payout entry ${c.entryNo} is matched to the statement line dated ${c.line.postedOn} on bank account ${c.line.bankAccount}. A deposit after the failure is unlikely to come from this payout${hedge} Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry this issue to close it.`;
 }
 
+/** A zone change's note on a flagged match it no longer calls late (T-0500): permanent. */
+export class StripePayoutZoneChangedError extends Error {
+  readonly retryable = false;
+  readonly errorCode = 'PAYOUT_ZONE_CHANGED';
+  readonly stripePayoutId: string;
+  constructor(message: string, stripePayoutId: string) {
+    super(message.slice(0, 1000));
+    this.name = 'StripePayoutZoneChanged';
+    this.stripePayoutId = stripePayoutId;
+  }
+}
+
+interface ZoneChange {
+  kind: 'became_late' | 'no_longer_late';
+  bankAccountId: string;
+  bankAccount: string;
+  from: string;
+  to: string;
+}
+
+const zoneNote = (z: ZoneChange) =>
+  `The statement time zone of bank account ${z.bankAccount} was changed from ${z.from} to ${z.to}.`;
+
+function zoneChangeOf(payload: Record<string, unknown> | undefined): ZoneChange | null {
+  const p = payload ?? {};
+  const kind = p['kind'];
+  const text = (k: string) => (typeof p[k] === 'string' ? p[k] : '');
+  if (kind !== 'became_late' && kind !== 'no_longer_late') return null;
+  if (!UUID.test(text('bankAccountId'))) return null;
+  return {
+    kind,
+    bankAccountId: text('bankAccountId'),
+    bankAccount: text('bankAccount').slice(0, 100),
+    from: text('from').slice(0, 64),
+    to: text('to').slice(0, 64),
+  };
+}
+
 export function stripePayoutLateMatchHandler(): {
   readonly name: string;
   readonly topics: readonly string[];
   handle(
     trx: Trx,
-    event: { companyId: string | null; aggregateId: string; payload?: Record<string, unknown> },
+    event: {
+      companyId: string | null;
+      aggregateId: string;
+      topic?: string;
+      payload?: Record<string, unknown>;
+    },
   ): Promise<void>;
 } {
   return {
     name: STRIPE_PAYOUT_LATE_MATCH_HANDLER,
-    topics: [LEDGER_ENTRY_POSTED],
+    topics: [LEDGER_ENTRY_POSTED, BANK_STATEMENT_TIMEZONE_CHANGED],
     async handle(trx, event) {
       if (event.payload?.['sourceType'] !== FAILURE_SOURCE_TYPE) return;
       if (!event.companyId || !UUID.test(event.aggregateId)) return;
+      const zone =
+        event.topic === BANK_STATEMENT_TIMEZONE_CHANGED ? zoneChangeOf(event.payload) : null;
+      if (event.topic === BANK_STATEMENT_TIMEZONE_CHANGED && !zone) return;
+      // T-0500: the zone lock (SHARE) of every bank account involved, in id order, before any
+      // zone is read; a zone change holds it EXCLUSIVE (migration 0121).
+      const accounts = await sql<{ id: string }>`
+        SELECT DISTINCT l.bank_account_id::text AS id
+          FROM app.stripe_payout_failure x
+          JOIN app.stripe_payout p
+            ON p.tenant_id = x.tenant_id AND p.company_id = x.company_id
+           AND p.stripe_payout_id = x.stripe_payout_id
+          JOIN app.bank_match m
+            ON m.tenant_id = p.tenant_id AND m.journal_entry_id = p.entry_id AND m.status = 'matched'
+          JOIN app.bank_statement_line l
+            ON l.tenant_id = m.tenant_id AND l.id = m.statement_line_id
+         WHERE x.company_id = ${event.companyId}::uuid AND x.entry_id = ${event.aggregateId}::uuid`.execute(
+        trx,
+      );
+      const ids = [
+        ...new Set([...accounts.rows.map((r) => r.id), ...(zone ? [zone.bankAccountId] : [])]),
+      ].sort();
+      for (const id of ids) {
+        await sql`SELECT pg_advisory_xact_lock_shared(app.bank_account_zone_lock_key(
+                    nullif(current_setting('app.tenant_id', true), '')::uuid, ${id}::uuid))`.execute(
+          trx,
+        );
+      }
       const { rows } = await sql<{
         stripe_payout_id: string;
         failed_on: string;
@@ -130,15 +214,36 @@ export function stripePayoutLateMatchHandler(): {
                                                           l.bank_account_id)
          ORDER BY l.posted_on, l.id`.execute(trx);
       const first = rows[0];
+      if (zone?.kind === 'no_longer_late') {
+        if (first) return; // late again: the earlier issue says so
+        const open = await sql<{ stripe_payout_id: string }>`
+          SELECT x.stripe_payout_id
+            FROM app.stripe_payout_failure x
+           WHERE x.company_id = ${event.companyId}::uuid AND x.entry_id = ${event.aggregateId}::uuid
+             AND EXISTS (SELECT 1 FROM app.sync_issue s
+                           JOIN app.outbox_event ev ON ev.tenant_id = s.tenant_id AND ev.id = s.event_id
+                          WHERE s.tenant_id = x.tenant_id AND s.handler = ${STRIPE_PAYOUT_LATE_MATCH_HANDLER}
+                            AND s.status IN ('open', 'retried') AND ev.aggregate_id = x.entry_id
+                            AND coalesce(ev.payload->>'kind', '') <> 'no_longer_late')`.execute(
+          trx,
+        );
+        const payout = open.rows[0]?.stripe_payout_id;
+        if (!payout) return;
+        throw new StripePayoutZoneChangedError(
+          `${zoneNote(zone)} Under ${zone.to}, Stripe payout ${payout} no longer failed before the statement line it is matched to, so that match no longer looks late. The earlier issue stays open: check the bank statement, then retry or ignore the earlier issue, and retry this note to close it.`,
+          payout,
+        );
+      }
       if (!first) return;
+      const message = payoutLateMatchMessage({
+        stripePayoutId: first.stripe_payout_id,
+        failedOn: first.failed_on,
+        bankZone: first.bank_zone,
+        entryNo: first.entry_no ?? '(no number)',
+        line: { bankAccount: first.bank_account, postedOn: first.posted_on },
+      });
       throw new StripePayoutLateMatchError(
-        payoutLateMatchMessage({
-          stripePayoutId: first.stripe_payout_id,
-          failedOn: first.failed_on,
-          bankZone: first.bank_zone,
-          entryNo: first.entry_no ?? '(no number)',
-          line: { bankAccount: first.bank_account, postedOn: first.posted_on },
-        }),
+        zone ? `${zoneNote(zone)} ${message}` : message,
         first.stripe_payout_id,
       );
     },

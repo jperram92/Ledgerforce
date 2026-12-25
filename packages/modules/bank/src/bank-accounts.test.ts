@@ -19,6 +19,8 @@ const stored: MaskedCompanyBankAccount = {
   abaUserName: 'HARBOUR CO',
   abaFiMnemonic: 'CBA',
   status: 'active',
+  statementTimezone: 'Australia/Sydney',
+  statementTimezoneConfirmed: false,
 };
 
 const input = {

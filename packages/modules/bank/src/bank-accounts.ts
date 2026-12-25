@@ -11,6 +11,11 @@ import { openField, sealField, type Kms } from '@ledgerforce/shared/crypto';
 import { sql, type Transaction } from 'kysely';
 import { validateCsvMapping, type CsvMapping } from './csv.ts';
 import { StatementParseError } from './errors.ts';
+import {
+  isStatementTimezone,
+  STATEMENT_TIMEZONES,
+  suggestedStatementTimezone,
+} from './statement-timezone.ts';
 
 export class BankAccountValidationError extends Error {
   constructor(message: string) {
@@ -36,6 +41,11 @@ export interface CompanyBankAccountInput {
   abaFiMnemonic?: string;
   csvMapping?: CsvMapping;
   createdBy?: string;
+  /**
+   * T-0500 (DL-1781): the zone the bank dates its statement lines in, chosen by `createdBy` (then
+   * required). Omitted, the suggestion for the BSB is stored as "not confirmed".
+   */
+  statementTimezone?: string;
 }
 
 export interface MaskedCompanyBankAccount {
@@ -51,6 +61,9 @@ export interface MaskedCompanyBankAccount {
   abaUserName: string | null;
   abaFiMnemonic: string | null;
   status: string;
+  /** T-0500: the zone the bank dates its lines in, and whether a person confirmed it. */
+  statementTimezone: string;
+  statementTimezoneConfirmed: boolean;
 }
 
 const FIELD = 'account_number';
@@ -98,6 +111,16 @@ function normaliseInput(input: CompanyBankAccountInput): NormalisedInput {
     check(
       /^[A-Z]{3}$/.test(input.abaFiMnemonic),
       'FI mnemonic must be 3 capital letters, e.g. CBA',
+    );
+  }
+  if (input.statementTimezone !== undefined) {
+    check(
+      isStatementTimezone(input.statementTimezone),
+      `statement time zone must be one of ${STATEMENT_TIMEZONES.join(', ')}`,
+    );
+    check(
+      input.createdBy !== undefined,
+      'a statement time zone is confirmed by a person: say who chose it (createdBy)',
     );
   }
   let mapping: CsvMapping | undefined;
@@ -158,6 +181,11 @@ export async function createCompanyBankAccount(
       aba_fi_mnemonic: input.abaFiMnemonic ?? null,
       csv_mapping: mapping === undefined ? null : JSON.stringify(mapping),
       created_by: input.createdBy ?? null,
+      // T-0500: a chosen zone is confirmed by its chooser (the database stamps when); otherwise the
+      // BSB's suggestion, not confirmed.
+      statement_timezone: input.statementTimezone ?? suggestedStatementTimezone(bsb).zone,
+      statement_timezone_set_by:
+        input.statementTimezone === undefined ? null : (input.createdBy ?? null),
     })
     .execute();
   return row.id;
@@ -190,7 +218,12 @@ export function sameCompanyBankAccount(
     existing.currency === input.currency &&
     existing.apcaUserId === (input.apcaUserId ?? null) &&
     existing.abaUserName === (input.abaUserName ?? null) &&
-    existing.abaFiMnemonic === (input.abaFiMnemonic ?? null)
+    existing.abaFiMnemonic === (input.abaFiMnemonic ?? null) &&
+    // T-0500: a chosen zone is part of the request; without one, the stored zone is a suggestion.
+    (input.statementTimezone === undefined
+      ? !existing.statementTimezoneConfirmed
+      : existing.statementTimezoneConfirmed &&
+        existing.statementTimezone === input.statementTimezone)
   );
 }
 
@@ -235,6 +268,8 @@ const MASKED_COLUMNS = [
   'aba_user_name',
   'aba_fi_mnemonic',
   'status',
+  'statement_timezone',
+  'statement_timezone_set_by',
 ] as const;
 
 interface MaskedRow {
@@ -249,6 +284,8 @@ interface MaskedRow {
   aba_user_name: string | null;
   aba_fi_mnemonic: string | null;
   status: string;
+  statement_timezone: string;
+  statement_timezone_set_by: string | null;
 }
 
 const masked = (r: MaskedRow): MaskedCompanyBankAccount => ({
@@ -263,6 +300,8 @@ const masked = (r: MaskedRow): MaskedCompanyBankAccount => ({
   abaUserName: r.aba_user_name,
   abaFiMnemonic: r.aba_fi_mnemonic,
   status: r.status,
+  statementTimezone: r.statement_timezone,
+  statementTimezoneConfirmed: r.statement_timezone_set_by !== null,
 });
 
 /** One account of the company, locked for this transaction; undefined when not visible. */
@@ -350,19 +389,7 @@ export async function listCompanyBankAccounts(
 ): Promise<MaskedCompanyBankAccount[]> {
   const rows = await trx
     .selectFrom('app.bank_account')
-    .select([
-      'id',
-      'name',
-      'gl_account_id',
-      'currency',
-      'bsb',
-      'account_name',
-      'account_number_last3',
-      'apca_user_id',
-      'aba_user_name',
-      'aba_fi_mnemonic',
-      'status',
-    ])
+    .select(MASKED_COLUMNS)
     .where('company_id', '=', companyId)
     .orderBy('created_at')
     .execute();
@@ -378,6 +405,8 @@ export async function listCompanyBankAccounts(
     abaUserName: r.aba_user_name,
     abaFiMnemonic: r.aba_fi_mnemonic,
     status: r.status,
+    statementTimezone: r.statement_timezone,
+    statementTimezoneConfirmed: r.statement_timezone_set_by !== null,
   }));
 }
 

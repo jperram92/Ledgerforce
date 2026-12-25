@@ -117,6 +117,9 @@ describe('create, list, ABA details and archive [T-0128]', () => {
         abaUserName: null,
         abaFiMnemonic: null,
         status: 'active',
+        // T-0500: no zone given, so the suggestion for a 062 BSB, not confirmed.
+        statementTimezone: 'Australia/Sydney',
+        statementTimezoneConfirmed: false,
       },
     ]);
     const stored = await f.admin.query<{ ct: Buffer }>(

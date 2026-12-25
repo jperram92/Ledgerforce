@@ -8904,3 +8904,48 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the bank review passed and asked only for the ADR, which is now written. T-0464 failed its accounting review and may need more than one round; T-0496 and the cards built on it must not wait for it.
 - Alternatives: wait for T-0464 (rejected: it blocks T-0500); merge T-0464 with its known defects (rejected).
 - ADR: ADR-0145 (Accepted) · Status: accepted
+
+### DL-1781 — T-0500: the statement time zone is suggested by the bank code, confirmed by a person, changed with step-up and audited by the database
+- Date: 2026-12-25 · By: claude · Task: T-0500 · Category: security
+- Decision:
+  - A new bank account gets a suggested zone: Perth for a Bankwest BSB (bank code 30), Sydney otherwise. It is shown with one sentence on why and how to check (a late-evening transaction on a statement).
+  - The API stores an unsent zone as the suggestion, not confirmed (`statement_timezone_set_by` NULL). A sent zone is confirmed by the person adding the account.
+  - Existing accounts keep Sydney, not confirmed. Nothing changes by itself. An unconfirmed account whose suggestion differs shows a notice.
+  - The choice is limited to the seven Australian region zones.
+  - Who may change it: `settings.setup.manage` with a 300 s step-up and an Idempotency-Key, as for the ABA details (DL-0800). No second approver: it moves no money (coordinator, 2026-12-25).
+  - Migration 0121:
+    - lf_app gets UPDATE on `statement_timezone` only;
+    - the database takes the user from `app.actor_user_id` (a user of the tenant, else refused) and writes `set_by` and `confirmed_at` itself;
+    - an AFTER trigger writes the audit row for every update, whatever path.
+- Why: T-0496 bank review F1 (a release condition). RQ-0263 addendum F5, F6.
+- Alternatives:
+  - Default from the company's state. Rejected: the company stores none, and the branch's state does not decide the bank's zone.
+  - Perth as a fact for Bankwest. Rejected: the evidence is its cut-off, not documented statement dating.
+  - A `set_by` column grant to lf_app. Rejected: a statement could leave a stale user in it. The transaction setting forces each update to name its user.
+  - SoD second approver. Rejected: no money moves.
+- ADR: ADR-0148 (Proposed) · Status: accepted
+
+### DL-1782 — T-0500: a zone change raises what it alters and closes nothing, under one lock with the guard and the late-match handler
+- Date: 2026-12-25 · By: claude · Task: T-0500 · Category: security
+- Decision:
+  - Before saving, the screen shows the counts from `statementTimezoneImpact`:
+    - matches the new zone makes late;
+    - flagged matches (an open late-match issue) it no longer calls late.
+  - On saving, `setStatementTimezone` writes one outbox event per such payout in its own transaction (`bank.account.statement_timezone_changed`, kind `became_late` or `no_longer_late`). The Stripe late-match handler reads it:
+    - became late: the usual late-match issue, prefixed "The statement time zone of bank account … was changed from … to …";
+    - no longer late: a note (PAYOUT_ZONE_CHANGED) while the earlier issue is open. The earlier issue stays open. Once it is resolved or ignored, retrying the note closes it.
+  - One lock, `app.bank_account_zone_lock_key(tenant, account)`:
+    - the change takes it EXCLUSIVE first;
+    - the payout guard (after the payout lock) and the handler take it SHARE before they read the zone.
+- Why: coordinator points 3 and 4. RQ-0263 addendum F7: a change affects only new matches and failures unless it raises the existing ones itself.
+- Alternatives:
+  - A worker re-check after the change. Rejected: it races a later change.
+  - The bank account row lock. Rejected: the 0114 I2 deadlock.
+  - Closing issues the new zone no longer calls late. Rejected: hides what was raised.
+- Tests: SS-PLAT-559 (both commit orders of a change against the handler, and against a match). Four mutations, each red:
+  - no guard lock;
+  - no handler lock;
+  - a shared change lock;
+  - no events.
+- ADR: ADR-0148 (Proposed) · Status: accepted
+
