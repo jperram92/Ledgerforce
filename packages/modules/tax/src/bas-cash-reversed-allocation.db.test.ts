@@ -44,7 +44,9 @@ import { Decimal } from 'decimal.js';
 import { Money } from '@ledgerforce/shared/money';
 import fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { sql } from 'kysely';
 import { basLabels } from './bas.ts';
+import { recordBasLodgement } from './bas-lodgement.ts';
 import { seedTaxCodes, taxCodeIdOn } from './tax-codes.ts';
 import { setTaxSettings } from './tax-settings.ts';
 
@@ -401,4 +403,61 @@ describe('SS-PLAT-557 sign safety: original allocations release positive base am
       ),
     );
   }, 600_000);
+});
+
+describe('SS-PLAT-556 release query: periods prepared with the error before the fix [T-0510]', () => {
+  const QUERY = readFileSync(
+    resolve(
+      import.meta.dirname,
+      '../../../../Docs/process/release-queries/T-0510-reversed-cash-allocations.sql',
+    ),
+    'utf8',
+  );
+
+  it('lists every reversed cash allocation of a cash-basis company with the lodgement of its period, and no credit allocation', async () => {
+    await f.inTenant((trx) =>
+      recordBasLodgement(trx, {
+        companyId: f.companyId,
+        from: '2026-11-01',
+        to: '2026-11-30',
+        lodgedOn: '2026-12-21',
+      }),
+    );
+    const found = await f.inTenant(
+      async (trx) =>
+        (
+          await sql<{
+            reversal_allocation_id: string;
+            reversed_on: string;
+            lodgement_id: string | null;
+          }>`${sql.raw(QUERY.replace(/;\s*$/, ''))}`.execute(trx)
+        ).rows,
+    );
+    const cashSources = ['ar_receipt', 'ar_refund', 'payments_stripe_charge', 'ap_payment'];
+    const all = (
+      await f.admin.query<{ id: string; cash: boolean; nov: boolean }>(
+        `SELECT a.id::text,
+                (ef.source_type = ANY($2) OR et.source_type = ANY($2)) AS cash,
+                a.allocation_date BETWEEN '2026-11-01' AND '2026-11-30' AS nov
+           FROM app.allocation a
+           JOIN app.subledger_entry sf ON sf.id = a.from_entry_id
+           JOIN app.journal_entry ef ON ef.id = sf.entry_id
+           JOIN app.subledger_entry st ON st.id = a.to_entry_id
+           JOIN app.journal_entry et ON et.id = st.entry_id
+          WHERE a.company_id = $1 AND a.reversal_of_id IS NOT NULL`,
+        [f.companyId, cashSources],
+      )
+    ).rows;
+    expect(all.some((r) => !r.cash)).toBe(true); // the credit note allocation reversed
+    expect(found.map((r) => r.reversal_allocation_id).sort()).toEqual(
+      all
+        .filter((r) => r.cash)
+        .map((r) => r.id)
+        .sort(),
+    );
+    const lodged = new Set(all.filter((r) => r.cash && r.nov).map((r) => r.id));
+    expect(lodged.size).toBeGreaterThan(0);
+    for (const r of found)
+      expect(r.lodgement_id !== null).toBe(lodged.has(r.reversal_allocation_id));
+  });
 });

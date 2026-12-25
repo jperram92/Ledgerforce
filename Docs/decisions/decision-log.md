@@ -8781,3 +8781,23 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: fix the Lows first (rejected: T-0489 and two other branches wait for migration 0119, and R-1 has a way out by retrying the issue).
 - Evidence: `.agent/evidence/T-0487/security-review-3.md`.
 - ADR: ADR-0143 amendment 4, ADR-0136 amendment 7 (Accepted) · Status: accepted
+
+### DL-1777 — Cash basis: allocation releases are summed signed, so a reversal takes its share back (release condition)
+- Date: 2026-12-25 · By: claude · Task: T-0510 · Category: accounting
+- Decision:
+  - `basLabels` sums the signed base releases of cash allocations, and keeps a period whose share is negative (drops only zero). A reversal in the allocation's own period leaves the document at nothing; in a later period its labels go down by the share reversed.
+  - T-0510 is a release condition.
+- Why: `abs()` counted a reversal (migration 0028: amounts negated) as more cash moved. Measured on real postings and through GP-053: a Stripe refund failing in its month claimed the credit note's GST twice (1A −40 instead of 0); in the next month it claimed it again (−20) instead of adding it back (+20). On the cash basis GST is attributable only to the extent consideration is paid (RQ-0266; ATO extract via RQ-0262, not page-verified); a reversed payment is no payment, which is also what the ledger records (GP-053: the credit is not discharged).
+- Alternatives: exclude reversed pairs entirely (rejected: wrong when the reversal falls in a later, possibly lodged, period); keep abs() and subtract reversals separately (rejected: the same result with more code).
+- Goldens: none changes (GP-053 "Tax/BAS: none"; no golden states cash labels for a reversal).
+- ADR: none (a defect against the existing rule, RQ-0097) · Status: accepted
+
+### DL-1778 — Sign safety of allocation amounts; other undo paths; release query for BASs already lodged
+- Date: 2026-12-25 · By: claude · Task: T-0510 · Category: process
+- Decision:
+  - The signed sum relies on migration 0028: `CHECK ((reversal_of_id IS NULL) = (amount > 0))` and `CHECK (sign(from_base_amount) * sign(amount) >= 0 AND sign(to_base_amount) * sign(amount) >= 0)`. A test pins both and scans every allocation of its fixture, including a foreign-currency receipt at another rate (SS-PLAT-557).
+  - The other ways cash is undone were checked (card T-0510 table). Only the Stripe refund failure reverses a cash allocation in the product today, and it is tested through the connector.
+  - `Docs/process/release-queries/T-0510-reversed-cash-allocations.sql` lists, per tenant, each reversed cash allocation of a cash-basis company with the recorded lodgement of its period. It is run at release; a test runs the same file.
+- Why: the coordinator's checks 1, 2 and the BAS already recorded with the wrong figure.
+- Alternatives: a migration that marks affected lodgements (rejected: lodgements are immutable and T-0464/T-0465 own corrections of lodged figures).
+- ADR: none · Status: accepted
