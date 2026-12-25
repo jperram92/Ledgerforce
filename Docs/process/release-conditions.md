@@ -23,6 +23,7 @@ keep the row and add the date and commit to its Source column.
 | [T-0495](../../.agent/backlog/T-0495.md) | PostgreSQL 17.12 crashes with a segmentation fault in every GitHub coverage run | DL-1725; cause found (RQ-0259), CI and compose fixed (dbf56a3d), tests drop their databases; GitHub full verify passed 2026-12-24. Still open: move to the fixed PostgreSQL minor due 2027-02-11 |
 | [T-0488](../../.agent/backlog/T-0488.md) | BAS warnings: an earlier BAS prepared late gives no warning (U1); clearer warning and recording-form text (U2 to U4); claim instructions say once only (review 1 V1, V2, DL-1709) | T-0457 accounting review 5, DL-1699; T-0488 accounting review 1; built and reviewed (four rounds), merged to the working branch 2026-12-24; full verify pending |
 | [T-0487](../../.agent/backlog/T-0487.md) | Invoice PDFs stored before migration 0118 that need review: an audited way to issue them again and send the held invoice email; earlier versions listed | T-0470 security re-review 2, DL-1702 |
+| [T-0500](../../.agent/backlog/T-0500.md) | Bank account statement time zone: let a person set the zone of a bank that does not date in Sydney time (for example Perth), guarded; until then the T-0496 bank-date comparison is weaker than the UTC rule for such a bank. Acceptance: the reviewer's two Perth cases (failure 14:30 UTC on 06/11: a match to the 07/11 line is flagged; failure first, a match to the 06/11 line is refused) | T-0496 bank review F1, DL-1780, ADR-0145 |
 
 ## Checks and actions that are not cards
 
