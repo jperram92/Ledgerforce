@@ -8981,3 +8981,32 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: T-0510 accounting review 1, M1 (the query could reassure falsely and gave no amount or direction), M2 and the minors.
 - Alternatives: extend the SQL (rejected: it would copy the label rules of `basLabels`; the check uses `basLabels` itself).
 - ADR: none · Status: accepted
+
+### DL-1791 — BAS preparation lists earlier decreases still waiting for an adjustment note, with their period
+- Date: 2026-12-25 · By: claude · Task: T-0460 · Category: accounting
+- Decision:
+  - `prepareSingleSupplyBas` returns `waitingForNotes` and `waitingForNotesTotal`; on the cash basis it also returns `waitingNotice`. The API returns `waiting_for_notes`, `waiting_for_notes_total` and `waiting_notice`. The BAS screen lists the rows after this period's decreases without a note.
+  - A decrease is waiting when all of these hold:
+    - it is one of the four R6 sources, with GST over $75.00, and its entry is dated before the period;
+    - its note is not held for this BAS (the R8 test that carry-in uses: for an unlodged BAS, issued by the as-at date; for a lodged BAS, issued by its lodgement day and recorded before the lodgement was recorded);
+    - no snapshot claims it;
+    - it lies in an earlier recorded period that left it out, or in a period with no lodgement record.
+  - For a lodged BAS the list is fixed at its lodgement: a note recorded later does not change it, but the note's number and date are shown. For an unlodged BAS, issuing the note moves the row to `carriedIn`.
+  - Rows are named as T-0488 names a decrease: contract, decrease type, entry date. Each row gives its period with the lodgement day, or says that no lodgement record covers the day; it does not repeat the EARLIER_PERIOD_NOT_LODGED text.
+  - Each row says where the decrease is claimed once held: G1 and 1A, or 1B (G1 unchanged) when the entry is coded GST-ADJ (`ato_adjustment`). On the cash basis a notice says that waiting for the note is the conservative reading (RQ-0262), to be confirmed with a registered agent.
+- Why: T-0427 accounting review m2 (DL-1625) and the coordinator's release condition: a decrease left out of its BAS was shown nowhere after its own period until its note was held, so it could be forgotten, which overpays GST. RQ-0267 Findings 3 and 4.
+- Alternatives:
+  - A lodgement warning instead of a list (rejected: it would repeat the T-0488 warnings' naming in another form, and a list gives each period).
+  - List only recorded periods (rejected: the coordinator asked for unrecorded ones too).
+- Goldens: none change. The preparation reads; nothing posts.
+- ADR: none (additive response fields under ADR-0140 R6) · Status: accepted
+
+### DL-1792 — No time limit on a decrease waiting for its note is shown; T-0460 AC-3 not built
+- Date: 2026-12-25 · By: claude · Task: T-0460 · Category: accounting
+- Decision:
+  - RQ-0267 finds no sourced time limit. An ATO compendium extract to MT 2024/1 says the four-year entitlement period (s 93-5) covers input tax credits and fuel tax credits only, not adjustments. The decrease is claimed in a current BAS, so no earlier period is amended.
+  - Any other limit (s 29-80, Div 93, the period of review when a refund results) is unverified. It is added to T-0428 and to the registered-agent row of the release conditions.
+  - The product shows no limit, and AC-3 is not built. A limit found later gets a new card.
+- Why: the coordinator: AC-3 only if a source supports it, and no unverified limit in the product. A wrong limit would mislead the preparer as much as a missing one.
+- Alternatives: warn at four years as a precaution (rejected: no source, and it could make a preparer give up a valid claim).
+- ADR: none · Status: accepted
