@@ -17,7 +17,9 @@
  *   stores the snapshot of what was lodged; the response adds `snapshot` and `warnings` (late or
  *   backdated record, attribution differences, earlier periods without a record). A late record is
  *   accepted with warnings, never refused. The preparation adds `snapshot`,
- *   `confirmation_candidates` and `lodged_bas_warnings`.
+ *   `confirmation_candidates` and `lodged_bas_warnings`; since T-0460 (DL-1791) `waiting_for_notes`
+ *   (earlier decreases still waiting for an adjustment note, with their period), its total and
+ *   `waiting_notice` (cash basis).
  * - `POST /tax/bas/lodgements/:id/confirmation {company_id, claimed: [{source_type, source_id}]}`
  *   (tax.bas.prepare, Idempotency-Key, audited; T-0457, DL-1636): `confirmLodgedBasDecreases` for a
  *   lodgement recorded without a snapshot. 201 when stored; 200 with `replayed` when the same
@@ -212,6 +214,18 @@ function preparationView(p: SingleSupplyBasPreparation) {
       held_at_lodgement: m.heldAtLodgement,
     })),
     lodged_bas_warnings: p.lodgedBasWarnings.map(lodgedWarningView),
+    // T-0460 (RQ-0267, DL-1791): earlier decreases still waiting for their adjustment note.
+    waiting_for_notes: p.waitingForNotes.map((m) => ({
+      ...decreaseView(m),
+      period_from: m.periodFrom,
+      period_to: m.periodTo,
+      lodged_on: m.lodgedOn,
+      claimed_at: m.claimedAt,
+      note_no: m.noteNo,
+      note_issued_on: m.noteIssuedOn,
+    })),
+    waiting_for_notes_total: totalsView(p.waitingForNotesTotal),
+    waiting_notice: p.waitingNotice,
   };
 }
 
