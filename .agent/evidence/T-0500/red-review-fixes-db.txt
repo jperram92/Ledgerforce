@@ -1,0 +1,21 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40467
+ ❯ |db| packages/modules/bank/src/statement-timezone.db.test.ts (20 tests | 9 failed) 9415ms
+     × SS-PLAT-558 an account added with a zone by a person is confirmed by that person 25ms
+     × SS-PLAT-558 lf_app may update only the zone, must name the user, cannot set who or when itself, and cannot touch the BSB 56ms
+     × SS-PLAT-558 another tenant cannot change it 71ms
+     × SS-PLAT-558 an update by direct SQL as lf_app, naming the user, is confirmed and audited like the app’s own 13ms
+     × SS-PLAT-559 a match of the 06/11 line in flight under Sydney, then the change to Perth: the change waits and then counts the committed match 80ms
+     × SS-PLAT-559 the release query lists unconfirmed accounts, archived ones too, until a person confirms the zone 2ms
+     × SS-PLAT-559 Perth to Sydney and back: the match the guard refused under Perth, made under Sydney, is listed, raised and in the release query 52ms
+     × SS-PLAT-559 a matching run and a zone change in two sessions: both commit, no deadlock (row lock, then zone lock) 1044ms
+     × SS-PLAT-559 a change made from a preview of another zone is refused (a late replay of an old request) 4ms
+
+ Test Files  1 failed (1)
+      Tests  9 failed | 11 passed (20)
+   Start at  06:49:13
+   Duration  11.57s (transform 985ms, setup 0ms, import 1.26s, tests 9.42s, environment 0ms)
+
+[db] dropped 1 test database(s) left by this run

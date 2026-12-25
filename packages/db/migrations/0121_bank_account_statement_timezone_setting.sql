@@ -11,10 +11,11 @@
 --    confirmed): nothing changes by itself.
 -- 2. lf_app gets UPDATE on statement_timezone only (a column grant). It already had INSERT.
 -- 3. app.bank_account_timezone_set(): BEFORE INSERT OR UPDATE OF the three columns.
---    - Insert: a row with set_by (a user of the row's tenant) is confirmed now; without, it is a
+--    - Insert: a row with set_by (an active user of the row's tenant) is confirmed now; without, it is a
 --      suggestion, not confirmed.
 --    - Update: the user is the transaction's app.actor_user_id (set_config(..., true)), which must
---      be a user of the row's tenant; the trigger writes set_by and confirmed_at from it, so
+--      be an active user of the row's tenant (security review I1: a disabled user is refused);
+--      the trigger writes set_by and confirmed_at from it, so
 --      neither can be claimed or left stale by the statement, and an update without a named user
 --      is refused. This holds for every role that can update the row.
 -- 4. app.bank_account_timezone_audit(): AFTER UPDATE OF those columns.
@@ -26,11 +27,26 @@
 --    the bank_match payout guard and the late-match handler take it SHARE before they read the
 --    zone. A match or a late-match check in flight therefore finishes before a change reads the
 --    matches, and one that starts during a change waits for it and then reads the new zone.
---    Lock order in the guard: the payout lock (0114) first, then this one. The change takes only
---    this one before any row lock, so no cycle.
+--    Lock order (security review F2, DL-1804): a bank-account row lock (FOR NO KEY UPDATE) comes
+--    before this lock, everywhere. The change locks the account row first, then takes this lock;
+--    the matching run locks the same row first and only then reaches the guard, which takes the
+--    payout lock (0114) and then this one SHARE. The handler takes this lock SHARE without a row
+--    lock. A first version took this lock before the row in the change and deadlocked against a
+--    matching run (40P01); the order above has no cycle.
 -- 6. app.bank_match_payout_failure_guard() (0112, 0114, 0120) is redefined to take that lock
 --    (SHARE) on the line's bank account before it reads the failure's bank date. The rule, the
 --    payout lock and the error are unchanged.
+-- 7. One date rule and one lateness rule for every reader (security review F1, bank review F2 and
+--    F9, DL-1803):
+--    - app.payout_failure_bank_date_in(failed_on, failed_at, arrival, zone): the failure's date in a
+--      given zone, never before arrival; failed_on when the instant is unknown. 0120's
+--      app.payout_failure_bank_date(…, bank_account) now calls it with the account's zone, so the
+--      guard, the handler, the zone-change preview and the release query share one formula.
+--    - app.payout_match_late(line date, bank date, matched_at, failure received_at): a match is
+--      late when its line is dated after the failure's bank date, or on that date and the match
+--      was made after the failure was received. The second part is a match the guard refuses today
+--      and that could only exist because it was made under another zone; a match made before the
+--      failure arrived (DL-1640, corrected by DL-1658) is not late.
 -- Forward-only and additive: nothing is dropped, renamed or relaxed.
 
 ALTER TABLE app.bank_account
@@ -54,7 +70,8 @@ BEGIN
   IF TG_OP = 'INSERT' THEN
     IF NEW.statement_timezone_set_by IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM app.app_user u
-                        WHERE u.tenant_id = NEW.tenant_id AND u.id = NEW.statement_timezone_set_by) THEN
+                        WHERE u.tenant_id = NEW.tenant_id AND u.id = NEW.statement_timezone_set_by
+                          AND u.status = 'active') THEN
       RAISE EXCEPTION 'bank account %: the statement time zone is confirmed by a user of the tenant', NEW.id
         USING ERRCODE = 'check_violation', CONSTRAINT = 'bank_account_timezone_set_by';
     END IF;
@@ -68,7 +85,8 @@ BEGIN
     actor := NULL;
   END;
   IF actor IS NULL
-     OR NOT EXISTS (SELECT 1 FROM app.app_user u WHERE u.tenant_id = NEW.tenant_id AND u.id = actor) THEN
+     OR NOT EXISTS (SELECT 1 FROM app.app_user u
+                     WHERE u.tenant_id = NEW.tenant_id AND u.id = actor AND u.status = 'active') THEN
     RAISE EXCEPTION 'bank account %: a statement time zone change names the user who made it (app.actor_user_id)', OLD.id
       USING ERRCODE = 'check_violation', CONSTRAINT = 'bank_account_timezone_set_by';
   END IF;
@@ -78,7 +96,7 @@ BEGIN
 END
 $$;
 COMMENT ON FUNCTION app.bank_account_timezone_set() IS
-  'T-0500 (0121): a statement time zone update is made by the transaction''s app.actor_user_id, a user of the tenant; set_by and confirmed_at follow it.';
+  'T-0500 (0121): a statement time zone update is made by the transaction''s app.actor_user_id, an active user of the tenant; set_by and confirmed_at follow it.';
 CREATE TRIGGER bank_account_timezone_set
   BEFORE INSERT OR UPDATE OF statement_timezone, statement_timezone_set_by, statement_timezone_confirmed_at
   ON app.bank_account FOR EACH ROW EXECUTE FUNCTION app.bank_account_timezone_set();
@@ -160,3 +178,51 @@ BEGIN
   RETURN NEW;
 END
 $$;
+
+-- 7. One date rule and one lateness rule (DL-1803).
+CREATE FUNCTION app.payout_failure_bank_date_in(
+  p_failed_on date, p_failed_at timestamptz, p_arrival date, p_zone text
+) RETURNS date
+  LANGUAGE sql
+  STABLE
+  SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT CASE
+           WHEN p_failed_at IS NULL OR p_zone IS NULL THEN p_failed_on
+           ELSE greatest(p_arrival, (p_failed_at AT TIME ZONE p_zone)::date)
+         END
+$$;
+COMMENT ON FUNCTION app.payout_failure_bank_date_in(date, timestamptz, date, text) IS
+  'T-0500 (0121, DL-1803): the day a payout failed at a bank dating in p_zone: the failure instant in that zone, never before arrival; failed_on when the instant is unknown. The one formula.';
+REVOKE ALL ON FUNCTION app.payout_failure_bank_date_in(date, timestamptz, date, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.payout_failure_bank_date_in(date, timestamptz, date, text) TO lf_app;
+
+CREATE OR REPLACE FUNCTION app.payout_failure_bank_date(
+  p_failed_on date, p_failed_at timestamptz, p_arrival date, p_bank_account uuid
+) RETURNS date
+  LANGUAGE sql
+  STABLE
+  SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT app.payout_failure_bank_date_in(
+           p_failed_on, p_failed_at, p_arrival,
+           (SELECT b.statement_timezone FROM app.bank_account b WHERE b.id = p_bank_account))
+$$;
+COMMENT ON FUNCTION app.payout_failure_bank_date(date, timestamptz, date, uuid) IS
+  'T-0496 (0120), T-0500 (0121): app.payout_failure_bank_date_in with the bank account''s statement zone (failed_on when the account is not visible).';
+
+CREATE FUNCTION app.payout_match_late(
+  p_posted_on date, p_bank_date date, p_matched_at timestamptz, p_failure_received_at timestamptz
+) RETURNS boolean
+  LANGUAGE sql
+  IMMUTABLE PARALLEL SAFE
+  SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT p_posted_on > p_bank_date
+      OR (p_posted_on = p_bank_date AND p_matched_at > p_failure_received_at)
+$$;
+COMMENT ON FUNCTION app.payout_match_late(date, date, timestamptz, timestamptz) IS
+  'T-0500 (0121, DL-1803): a failed payout''s match is late when its line is after the failure''s bank date, or on it and matched after the failure was received (a match the guard refuses, made under another zone). The handler, the zone-change preview and the release query use it.';
+REVOKE ALL ON FUNCTION app.payout_match_late(date, date, timestamptz, timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.payout_match_late(date, date, timestamptz, timestamptz) TO lf_app;
+

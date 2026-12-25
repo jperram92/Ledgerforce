@@ -6,19 +6,29 @@
  *
  * - **Suggestion, then confirmation.** A new account gets a suggested zone: Perth for a Bankwest BSB
  *   (bank code 30), because Bankwest states its statement cut-off in Perth time; Sydney for every
- *   other Australian bank, whose cut-offs are in Sydney/Melbourne time. A suggestion nobody
+ *   other Australian bank, because most of them state their cut-offs in Sydney or Melbourne time
+ *   (our assumption from the banks checked, RQ-0263 addendum; bank review F8). No "check a
+ *   late-evening transaction" test: for a bank with a cut-off it gives the wrong answer (bank
+ *   review F1, DL-1805); the person keeps the suggestion unless the bank says otherwise. A suggestion nobody
  *   confirmed is stored "not confirmed" (`statement_timezone_set_by` NULL). Nothing changes a zone
  *   by itself; an account added before T-0500 keeps Sydney, not confirmed.
  * - **A change hides nothing.** Before saving, `statementTimezoneImpact` says which existing matches
- *   the new zone would make late, and which flagged ones it would no longer call late. On saving,
+ *   the new zone would make late, and which flagged ones it would no longer call late. "Late" is the
+ *   one rule of migration 0121 (`app.payout_match_late` over `app.payout_failure_bank_date_in`,
+ *   DL-1803), shared with the late-match handler and the release query: a line dated after the
+ *   failure's bank date, or on it and matched after the failure was received. On saving,
  *   `setStatementTimezone` writes one outbox event per such payout (topic
  *   BANK_STATEMENT_TIMEZONE_CHANGED); the late-match handler raises a Sync issue for each one that
  *   became late, and a note for each flagged one that is no longer late. An open issue is never
  *   closed by a change.
- * - **One lock.** The change takes `app.bank_account_zone_lock_key(tenant, account)` EXCLUSIVE before
- *   it reads or writes anything; the bank-match payout guard and the late-match handler take it
- *   SHARE before they read the zone. So a match or a check in flight is seen by the change, and
- *   one that starts during the change reads the zone it commits.
+ * - **One lock, one order.** The change locks the account row (FOR NO KEY UPDATE), then takes
+ *   `app.bank_account_zone_lock_key(tenant, account)` EXCLUSIVE, before it reads anything else; the
+ *   bank-match payout guard and the late-match handler take it SHARE before they read the zone. So a
+ *   match or a check in flight is seen by the change, and one that starts during the change reads
+ *   the zone it commits. Row lock first, as the matching run does (it locks the row, then the guard
+ *   takes the zone lock), so the two cannot deadlock (security review F2, DL-1804).
+ * - **No stale change.** The caller passes the zone the person's preview was made from
+ *   (`expectedZone`); a change is refused when the zone is no longer that one (security review I3).
  * - **Audit.** The database writes the audit row for every update of the zone (migration 0121),
  *   whatever path made it, with the user named in `statement_timezone_set_by`.
  */
@@ -62,19 +72,19 @@ export function suggestedStatementTimezone(bsb: string): {
     return {
       zone: 'Australia/Perth',
       reason:
-        'Bankwest states its statement cut-off in Perth time, so Perth is suggested. Check a late-evening transaction on a statement: if it carries that evening’s date in Perth, keep Perth.',
+        'Bankwest states its statement cut-off in Perth time, so Perth is suggested. Keep it unless your bank tells you otherwise; if you are unsure, ask the bank which time zone its statement dates use.',
     };
   }
   return {
     zone: 'Australia/Sydney',
     reason:
-      'Australian banks other than Bankwest state their statement cut-offs in Sydney or Melbourne time, so Sydney is suggested. Check a late-evening transaction on a statement to be sure.',
+      'Most Australian banks date their statements in Sydney or Melbourne time (our assumption from the banks we checked), so Sydney is suggested. Keep it unless your bank tells you otherwise; if you are unsure, ask the bank which time zone its statement dates use.',
   };
 }
 
 export class StatementTimezoneError extends Error {
-  readonly code: 'UNKNOWN_ZONE' | 'BANK_ACCOUNT_ARCHIVED';
-  constructor(code: 'UNKNOWN_ZONE' | 'BANK_ACCOUNT_ARCHIVED', message: string) {
+  readonly code: 'UNKNOWN_ZONE' | 'ZONE_CHANGED';
+  constructor(code: 'UNKNOWN_ZONE' | 'ZONE_CHANGED', message: string) {
     super(message);
     this.name = 'StatementTimezoneError';
     this.code = code;
@@ -176,7 +186,8 @@ async function impact(
            to_char(l.posted_on, 'YYYY-MM-DD') AS posted_on,
            to_char(d.before, 'YYYY-MM-DD') AS bank_date_before,
            to_char(d.after, 'YYYY-MM-DD') AS bank_date_after,
-           l.posted_on > d.before AS late_before, l.posted_on > d.after AS late_after,
+           app.payout_match_late(l.posted_on, d.before, m.matched_at, x.received_at) AS late_before,
+           app.payout_match_late(l.posted_on, d.after, m.matched_at, x.received_at) AS late_after,
            EXISTS (SELECT 1 FROM app.sync_issue s
                      JOIN app.outbox_event ev ON ev.tenant_id = s.tenant_id AND ev.id = s.event_id
                     WHERE s.tenant_id = x.tenant_id AND s.handler = ${LATE_MATCH_HANDLER}
@@ -194,8 +205,8 @@ async function impact(
         ON l.tenant_id = m.tenant_id AND l.id = m.statement_line_id
        AND l.bank_account_id = ${bankAccountId}::uuid
       CROSS JOIN LATERAL (
-        SELECT greatest(p.arrival_date, (x.failed_at AT TIME ZONE ${before})::date) AS before,
-               greatest(p.arrival_date, (x.failed_at AT TIME ZONE ${after})::date) AS after) d
+        SELECT app.payout_failure_bank_date_in(x.failed_on, x.failed_at, p.arrival_date, ${before}) AS before,
+               app.payout_failure_bank_date_in(x.failed_on, x.failed_at, p.arrival_date, ${after}) AS after) d
      WHERE x.company_id = ${companyId}::uuid AND x.failed_at IS NOT NULL
      ORDER BY l.posted_on, x.stripe_payout_id`.execute(trx);
   const view = (r: (typeof rows)[number]): ZoneChangeImpact => ({
@@ -243,29 +254,40 @@ export async function statementTimezoneImpact(
 }
 
 /**
- * Set (or confirm) the account's statement zone, as `userId`. Takes the zone lock first, then the
- * account row; writes one outbox event per payout whose late-match outcome changes, in this
- * transaction. undefined when the company has no such account. Throws StatementTimezoneError for a
- * zone not in the list or an archived account.
+ * Set (or confirm) the account's statement zone, as `userId`. Locks the account row first, then
+ * takes the zone lock (the matching run's order, DL-1804); writes one outbox event per payout whose
+ * late-match outcome changes, in this transaction. undefined when the company has no such account.
+ * Throws StatementTimezoneError for a zone not in the list (UNKNOWN_ZONE) or when the zone is no
+ * longer `expectedZone`, the one the person's preview was made from (ZONE_CHANGED). An archived
+ * account may be corrected too: its old matches are still judged by its zone (DL-1805).
  */
 export async function setStatementTimezone(
   trx: Trx,
   companyId: string,
   bankAccountId: string,
-  c: { zone: string; userId: string; outbox: StatementTimezoneOutbox },
+  c: {
+    zone: string;
+    userId: string;
+    outbox: StatementTimezoneOutbox;
+    /** The zone the person's preview was made from; omitted only by callers with no preview. */
+    expectedZone?: string;
+  },
 ): Promise<StatementTimezoneChange | undefined> {
   const zone = checkZone(c.zone);
+  // Row first (FOR NO KEY UPDATE), then the zone lock: the order the matching run uses.
+  if (!(await accountZone(trx, companyId, bankAccountId, true))) return undefined;
   await sql`SELECT pg_advisory_xact_lock(app.bank_account_zone_lock_key(
               nullif(current_setting('app.tenant_id', true), '')::uuid, ${bankAccountId}::uuid))`.execute(
     trx,
   );
-  const a = await accountZone(trx, companyId, bankAccountId, true);
+  // Read again under the zone lock (a direct SQL update takes no zone lock, but it needs the row).
+  const a = await accountZone(trx, companyId, bankAccountId, false);
   if (!a) return undefined;
   const before = { zone: a.zone, confirmed: a.confirmed };
-  if (a.status !== 'active') {
+  if (c.expectedZone !== undefined && c.expectedZone !== a.zone) {
     throw new StatementTimezoneError(
-      'BANK_ACCOUNT_ARCHIVED',
-      'this bank account is archived, so its statement time zone cannot change',
+      'ZONE_CHANGED',
+      `the statement time zone of this bank account is now ${a.zone}, not ${c.expectedZone}: check what changes again`,
     );
   }
   if (a.zone === zone && a.confirmed) {

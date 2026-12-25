@@ -450,7 +450,7 @@ describe('SS-PLAT-521 the late-match message names what a person sees [T-0466 re
     const no = await entryNo(entryOf[X] ?? '');
     expect(no).not.toBe('');
     expect(failure?.message).toBe(
-      `Stripe payout ${X} failed on 2026-11-10 (the bank's date, Australia/Sydney), but its payout entry ${no} is matched to the statement line dated 2026-11-11 on bank account Operating. A deposit after the failure is unlikely to come from this payout. Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry this issue to close it.`,
+      `Stripe payout ${X} failed on 2026-11-10 (the bank's date, Australia/Sydney), but its payout entry ${no} is matched to the statement line dated 2026-11-11 on bank account Operating. A deposit after the failure is unlikely to come from this payout. Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen and match it to the right entry, then retry this issue to close it. In a locked period, have the period reopened first. A line under a completed bank reconciliation cannot be unmatched, because LedgerForce cannot reopen a completed reconciliation yet: record the correction in an open period or ask your accountant, then ignore this issue with a note.`,
     );
     // No internal ids or labels: not the line's UUID, not the entry's UUID, not "GP-027".
     expect(failure?.message).not.toContain(line);

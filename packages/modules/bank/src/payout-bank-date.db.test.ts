@@ -685,7 +685,7 @@ describe('SS-PLAT-545 the message and the release query [T-0496]', () => {
     const e = await flagged(syd, G);
     const no = await entryNo(syd, syd.entry[G] ?? '');
     expect(e?.message).toBe(
-      `Stripe payout ${G} failed on 2026-11-08 (the bank's date, Australia/Sydney), but its payout entry ${no} is matched to the statement line dated 2026-11-09 on bank account Operating. A deposit after the failure is unlikely to come from this payout. Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry this issue to close it.`,
+      `Stripe payout ${G} failed on 2026-11-08 (the bank's date, Australia/Sydney), but its payout entry ${no} is matched to the statement line dated 2026-11-09 on bank account Operating. A deposit after the failure is unlikely to come from this payout. Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen and match it to the right entry, then retry this issue to close it. In a locked period, have the period reopened first. A line under a completed bank reconciliation cannot be unmatched, because LedgerForce cannot reopen a completed reconciliation yet: record the correction in an open period or ask your accountant, then ignore this issue with a note.`,
     );
   });
 
@@ -698,7 +698,7 @@ describe('SS-PLAT-545 the message and the release query [T-0496]', () => {
     const e = await flagged(syd, P);
     const no = await entryNo(syd, syd.entry[P] ?? '');
     expect(e?.message).toBe(
-      `Stripe payout ${P} failed on 2026-11-06 (UTC), but its payout entry ${no} is matched to the statement line dated 2026-11-07 on bank account Operating. A deposit after the failure is unlikely to come from this payout, but the bank dates its lines in its own time zone, so the dates may differ by a day. Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry this issue to close it.`,
+      `Stripe payout ${P} failed on 2026-11-06 (UTC), but its payout entry ${no} is matched to the statement line dated 2026-11-07 on bank account Operating. A deposit after the failure is unlikely to come from this payout, but the bank dates its lines in its own time zone, so the dates may differ by a day. Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen and match it to the right entry, then retry this issue to close it. In a locked period, have the period reopened first. A line under a completed bank reconciliation cannot be unmatched, because LedgerForce cannot reopen a completed reconciliation yet: record the correction in an open period or ask your accountant, then ignore this issue with a note.`,
     );
   });
 

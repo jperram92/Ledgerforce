@@ -83,6 +83,6 @@ SELECT x.company_id::text AS company_id, x.stripe_payout_id,
     SELECT app.payout_failure_bank_date(x.failed_on, x.failed_at, p.arrival_date,
                                         l.bank_account_id) AS bank_date
   ) b
- WHERE l.posted_on > b.bank_date
+ WHERE app.payout_match_late(l.posted_on, b.bank_date, m.matched_at, x.received_at)
  ORDER BY x.company_id, b.bank_date, x.stripe_payout_id;
 ```

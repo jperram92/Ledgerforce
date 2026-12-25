@@ -38,6 +38,7 @@ import { sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { archiveCompanyBankAccount, createCompanyBankAccount } from './bank-accounts.ts';
 import { validateCsvMapping } from './parse.ts';
+import { runMatching } from './matching.ts';
 import { importStatement } from './statements.ts';
 import {
   BANK_STATEMENT_TIMEZONE_CHANGED,
@@ -414,17 +415,18 @@ describe('SS-PLAT-558 the statement time zone is a setting a person confirms [T-
       [id],
     );
     expect(r.rows[0]).toEqual({ z: 'Australia/Perth', by: bw.owner, confirmed: true });
-    // Archived, so that 1020 can take the next test's account; an archived account is refused.
+    // Archived, so that 1020 can take the next test's account. Its zone can still be corrected
+    // (bank review F4, DL-1805): its old matches are still judged by it, in the late-match check and
+    // the release query.
     await bw.f.inTenant((trx) => archiveCompanyBankAccount(trx, bw.f.companyId, id));
-    await expect(
-      bw.f.inTenant((trx) =>
-        setStatementTimezone(trx, bw.f.companyId, id, {
-          zone: 'Australia/Sydney',
-          userId: bw.owner,
-          outbox: outboxOf(bw),
-        }),
-      ),
-    ).rejects.toMatchObject({ code: 'BANK_ACCOUNT_ARCHIVED' });
+    const corrected = await bw.f.inTenant((trx) =>
+      setStatementTimezone(trx, bw.f.companyId, id, {
+        zone: 'Australia/Sydney',
+        userId: bw.owner,
+        outbox: outboxOf(bw),
+      }),
+    );
+    expect(corrected).toMatchObject({ changed: true, after: { zone: 'Australia/Sydney' } });
   });
 
   it('SS-PLAT-558 a zone given without the person who chose it is refused', async () => {
@@ -463,6 +465,17 @@ describe('SS-PLAT-558 the statement time zone is a setting a person confirms [T-
     await expect(
       bw.f.inTenant(async (trx) => {
         await sql`SELECT set_config('app.actor_user_id', ${stranger}, true)`.execute(trx);
+        await sql`UPDATE app.bank_account SET statement_timezone = 'Australia/Perth' WHERE id = ${bw.bankAccountId}`.execute(
+          trx,
+        );
+      }),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'bank_account_timezone_set_by' });
+    // A disabled user of this tenant is not accepted either (security review I1, DL-1804).
+    const gone = await bw.f.addUser('owner');
+    await bw.f.admin.query(`UPDATE app.app_user SET status = 'disabled' WHERE id = $1`, [gone]);
+    await expect(
+      bw.f.inTenant(async (trx) => {
+        await sql`SELECT set_config('app.actor_user_id', ${gone}, true)`.execute(trx);
         await sql`UPDATE app.bank_account SET statement_timezone = 'Australia/Perth' WHERE id = ${bw.bankAccountId}`.execute(
           trx,
         );
@@ -744,15 +757,25 @@ describe('SS-PLAT-559 a zone change, a match, a failure and the late-match handl
       await markMatched(trx, line);
     });
     await matching.atGate;
+    bw.events.length = 0;
     const changing = change(bw, 'Australia/Perth');
     await waiters(bw, 1);
     matching.release();
     await matching.done;
     const r = await changing;
-    // The line is on the Perth failure date (06/11): refused for a new match, but a match made on
-    // that day is not flagged (DL-1640). The change completed after the match, without a deadlock.
+    // The line is on the Perth failure date (06/11) and the match was made after the failure was
+    // received: a match the guard refuses under Perth. The change counts it (security review F1,
+    // bank review F2, DL-1803; it superseded the DL-1640 expectation here, which is for a match
+    // made before the failure arrived) and its event raises it.
     expect(r?.after.zone).toBe('Australia/Perth');
-    expect(r?.becameLate.map((x) => x.stripePayoutId)).not.toContain(P7);
+    expect(r?.becameLate.map((x) => x.stripePayoutId)).toContain(P7);
+    const e = bw.events.find((x) => x.aggregateId === bw.failureEntry[P7]);
+    expect(e?.payload).toMatchObject({ kind: 'became_late', to: 'Australia/Perth' });
+    const err = await outcome(
+      bw.f.inTenant((trx) => handler.handle(trx, asOutboxEvent(bw, e as StatementTimezoneEvent))),
+    );
+    expect(err).toMatchObject({ errorCode: 'PAYOUT_LATE_MATCH', stripePayoutId: P7 });
+    expect(await flagged(bw, P7)).toMatchObject({ errorCode: 'PAYOUT_LATE_MATCH' });
   });
 });
 
@@ -782,3 +805,177 @@ const issueStatus = async (c: Ctx, id: string) =>
       id,
     ])
   ).rows[0]?.status;
+
+/** A release query of Docs/process/release-conditions.md, exactly as written there. */
+function releaseQuery(name: string): string {
+  const doc = readFileSync(
+    new URL('../../../../Docs/process/release-conditions.md', import.meta.url),
+    'utf8',
+  );
+  const m = new RegExp(`release-query: ${name} -->\\s*\`\`\`sql\\n([\\s\\S]*?)\`\`\``).exec(doc);
+  if (!m?.[1]) throw new Error(`release query ${name} not found in release-conditions.md`);
+  return m[1].trim().replace(/;$/, '');
+}
+
+const runRelease = async (c: Ctx, name: string) =>
+  (
+    await c.f.inTenant((trx) =>
+      sql.raw<Record<string, string>>(releaseQuery(name)).execute(trx),
+    )
+  ).rows;
+
+/** Waits until `n` sessions wait for any lock (advisory, row or transaction). Bounded poll. */
+async function lockWaiters(c: Ctx, n: number): Promise<void> {
+  for (let i = 0; i < 400; i++) {
+    const r = await c.f.admin.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted`,
+    );
+    if ((r.rows[0]?.n ?? 0) >= n) return;
+    await new Promise((res) => setTimeout(res, 25));
+  }
+  throw new Error(`expected ${String(n)} lock waiter(s)`);
+}
+
+// A second tenant: one rule for the guard, the change, the handler and the release query (DL-1803).
+const Q1 = 'po_1T0500SamQ1001'; // round trip: refused under Perth, matched under Sydney, back to Perth
+const Q2 = 'po_1T0500SamQ2001'; // matched to the 06/11 line BEFORE the failure arrived: never raised
+const Q3 = 'po_1T0500SamQ3001'; // arrival 08/11 after a failure on 06/11 UTC: the arrival floor
+const Q4 = 'po_1T0500SamQ4001'; // a matching run against a zone change (lock order, DL-1804)
+
+describe('SS-PLAT-559 one late-match rule for the guard, the change, the handler and the release query [T-0500]', () => {
+  let q: Ctx;
+
+  beforeAll(async () => {
+    q = await setup('01900000-0000-7000-8000-000000050003', [
+      '06/11/2026,STRIPE Q1,,,111.00,"111.00",202611060011',
+      '06/11/2026,STRIPE Q2,,,112.00,"223.00",202611060012',
+      '07/11/2026,STRIPE Q3,,,113.00,"336.00",202611070013',
+      // The payout id in the description: the matching run auto-matches it (exact, by reference).
+      `05/11/2026,STRIPE ${Q4},,,114.00,"450.00",202611050014`,
+    ]);
+    await payout(q, Q1, 11100, '2026-11-05');
+    await payout(q, Q2, 11200, '2026-11-05');
+    await payout(q, Q3, 11300, '2026-11-08');
+    await payout(q, Q4, 11400, '2026-11-05');
+  }, 240_000);
+
+  afterAll(async () => {
+    await (q as Ctx | undefined)?.f.close();
+  });
+
+  it('SS-PLAT-559 the release query lists unconfirmed accounts, archived ones too, until a person confirms the zone', async () => {
+    const before = await runRelease(q, 'unconfirmed-bank-zones');
+    expect(before).toEqual([
+      expect.objectContaining({
+        bank_account: 'Bankwest Operating',
+        bsb: '302100',
+        statement_timezone: 'Australia/Perth',
+        status: 'active',
+      }),
+    ]);
+    expect(await change(q, 'Australia/Sydney')).toMatchObject({ becameLate: [] });
+    expect(await runRelease(q, 'unconfirmed-bank-zones')).toEqual([]);
+  });
+
+  it('SS-PLAT-559 a match made before the failure arrived, on its bank date, is not raised; a failure before arrival is dated from the arrival', async () => {
+    // Under Sydney: Q2 matched to its 06/11 line, then the failure (07/11 01:30 in Sydney).
+    await match(q, await lineBy(q, 'STRIPE Q2'), q.entry[Q2] ?? '');
+    await payout(q, Q2, 11200, '2026-11-05', FAIL);
+    // Q3 arrives 08/11 and is matched to a 07/11 line; Stripe dates its failure before that.
+    await match(q, await lineBy(q, 'STRIPE Q3'), q.entry[Q3] ?? '');
+    await payout(q, Q3, 11300, '2026-11-08', FAIL);
+    const preview = await q.f.inTenant((trx) =>
+      statementTimezoneImpact(trx, q.f.companyId, q.bankAccountId, 'Australia/Perth'),
+    );
+    expect(preview?.becomeLate).toEqual([]);
+    q.events.length = 0;
+    const r = await change(q, 'Australia/Perth');
+    expect(r?.becameLate).toEqual([]);
+    expect(q.events).toEqual([]);
+    expect(await flagged(q, Q2)).toBeNull();
+    expect(await flagged(q, Q3)).toBeNull();
+    expect((await runRelease(q, 'payout-late-match')).map((x) => x['stripe_payout_id'])).toEqual(
+      [],
+    );
+  });
+
+  it('SS-PLAT-559 Perth to Sydney and back: the match the guard refused under Perth, made under Sydney, is listed, raised and in the release query', async () => {
+    await payout(q, Q1, 11100, '2026-11-05', FAIL); // Perth: 06/11
+    const line = await lineBy(q, 'STRIPE Q1');
+    await expect(match(q, line, q.entry[Q1] ?? '')).rejects.toMatchObject({
+      constraint: 'bank_match_payout_failed',
+    });
+    await change(q, 'Australia/Sydney'); // 07/11: the 06/11 line is before it
+    await match(q, line, q.entry[Q1] ?? '');
+    expect(await flagged(q, Q1)).toBeNull();
+
+    const preview = await q.f.inTenant((trx) =>
+      statementTimezoneImpact(trx, q.f.companyId, q.bankAccountId, 'Australia/Perth'),
+    );
+    expect(preview?.becomeLate).toEqual([
+      expect.objectContaining({
+        stripePayoutId: Q1,
+        postedOn: '2026-11-06',
+        bankDateBefore: '2026-11-07',
+        bankDateAfter: '2026-11-06',
+      }),
+    ]);
+    q.events.length = 0;
+    const r = await change(q, 'Australia/Perth');
+    expect(r?.becameLate.map((x) => x.stripePayoutId)).toEqual([Q1]);
+    expect(q.events).toHaveLength(1);
+    const err = await outcome(
+      q.f.inTenant((trx) =>
+        handler.handle(trx, asOutboxEvent(q, q.events[0] as StatementTimezoneEvent)),
+      ),
+    );
+    expect(err).toMatchObject({ errorCode: 'PAYOUT_LATE_MATCH', stripePayoutId: Q1 });
+    expect(err?.message).toContain(
+      'is matched to the statement line dated 2026-11-06 on bank account Bankwest Operating, the day the payout failed at the bank. That match was made after the failure was recorded, which LedgerForce refuses today: it was made under another statement time zone.',
+    );
+    expect(await flagged(q, Q1)).toMatchObject({ errorCode: 'PAYOUT_LATE_MATCH' });
+    expect((await runRelease(q, 'payout-late-match')).map((x) => x['stripe_payout_id'])).toEqual(
+      [Q1],
+    );
+  });
+
+  it('SS-PLAT-559 a matching run and a zone change in two sessions: both commit, no deadlock (row lock, then zone lock)', async () => {
+    // The connector holds Q4's payout lock, so the run stops in the guard with the account row
+    // locked. The change starts: it must wait for the row before it takes the zone lock.
+    const payoutLock = held(q, (trx) =>
+      sql`SELECT pg_advisory_xact_lock(app.stripe_payout_lock_key(${Q4}))`.execute(trx),
+    );
+    await payoutLock.atGate;
+    const run = outcome(
+      q.f.inTenant((trx) => runMatching(trx, { bankAccountId: q.bankAccountId, runBy: q.owner })),
+    );
+    await waiters(q, 1);
+    const changing = outcome(change(q, 'Australia/Hobart'));
+    await lockWaiters(q, 2);
+    payoutLock.release();
+    await payoutLock.done;
+    expect(await run).toBeNull();
+    expect(await changing).toBeNull();
+    const m = await q.f.admin.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM app.bank_match WHERE journal_entry_id = $1 AND status = 'matched'`,
+      [q.entry[Q4]],
+    );
+    expect(m.rows[0]?.n).toBe(1);
+    expect((await zoneRow(q))?.statement_timezone).toBe('Australia/Hobart');
+  });
+
+  it('SS-PLAT-559 a change made from a preview of another zone is refused (a late replay of an old request)', async () => {
+    // The person previewed while the zone was Perth; it is Hobart now.
+    await expect(
+      q.f.inTenant((trx) =>
+        setStatementTimezone(trx, q.f.companyId, q.bankAccountId, {
+          zone: 'Australia/Sydney',
+          expectedZone: 'Australia/Perth',
+          userId: q.owner,
+          outbox: outboxOf(q),
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'ZONE_CHANGED' });
+    expect((await zoneRow(q))?.statement_timezone).toBe('Australia/Hobart');
+  });
+});

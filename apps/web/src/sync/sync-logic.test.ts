@@ -206,7 +206,7 @@ describe('SS-PLAT-521: a Stripe payout matched to a deposit after its failure ha
   it('names the bank reconciliation, not Salesforce, and says to check the statement first', () => {
     expect(explainError(late)).toEqual({
       heading: 'A failed Stripe payout is matched to a later bank deposit',
-      next: 'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry. Unmatching cannot be undone, and the bank may date the line a day later than Stripe, so check first.',
+      next: 'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen and match it to the right entry, then retry. Unmatching cannot be undone, and the bank may date the line a day later than Stripe, so check first. A line under a completed reconciliation cannot be unmatched yet: record the correction in an open period or ask your accountant, then ignore the issue with a note.',
       code: null,
     });
     expect(JSON.stringify(explainError(late))).not.toContain('Salesforce');
@@ -220,7 +220,7 @@ describe('SS-PLAT-521: a Stripe payout matched to a deposit after its failure ha
     };
     expect(explainError(local)).toEqual({
       heading: 'A failed Stripe payout is matched to a later bank deposit',
-      next: 'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry. Unmatching cannot be undone, so check first.',
+      next: 'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen and match it to the right entry, then retry. Unmatching cannot be undone, so check first. A line under a completed reconciliation cannot be unmatched yet: record the correction in an open period or ask your accountant, then ignore the issue with a note.',
       code: null,
     });
   });

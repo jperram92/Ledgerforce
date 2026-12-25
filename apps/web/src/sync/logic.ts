@@ -257,12 +257,12 @@ const SWITCHED_OFF = {
  */
 /** The PAYOUT_LATE_MATCH advice when the message gives the bank's date (T-0496). */
 const PAYOUT_LATE_MATCH_ON_BANK_DATE =
-  'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry. Unmatching cannot be undone, so check first.';
+  'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen and match it to the right entry, then retry. Unmatching cannot be undone, so check first. A line under a completed reconciliation cannot be unmatched yet: record the correction in an open period or ask your accountant, then ignore the issue with a note.';
 
 const OTHER_CODES: Record<string, { heading: string; next: string }> = {
   PAYOUT_LATE_MATCH: {
     heading: 'A failed Stripe payout is matched to a later bank deposit',
-    next: 'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry. Unmatching cannot be undone, and the bank may date the line a day later than Stripe, so check first.',
+    next: 'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen and match it to the right entry, then retry. Unmatching cannot be undone, and the bank may date the line a day later than Stripe, so check first. A line under a completed reconciliation cannot be unmatched yet: record the correction in an open period or ask your accountant, then ignore the issue with a note.',
   },
   // T-0500 (DL-1782): a statement time zone change no longer calls a flagged match late.
   PAYOUT_ZONE_CHANGED: {

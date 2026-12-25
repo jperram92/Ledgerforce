@@ -7,8 +7,11 @@
  * it. The 0112 guard refuses such a match once the failure is posted, but a match made before the
  * failure was ingested (a delayed webhook, the nightly sweep) stands: the guard governs new matches
  * only, and nothing is unmatched automatically (the person decides; the match may be under a
- * completed reconciliation, DL-1658). A line dated ON the failure date is not flagged: the money may
- * have arrived and returned (DL-1640).
+ * completed reconciliation, DL-1658). A line dated ON the failure date and matched before the failure
+ * was received is not flagged: the money may have arrived and returned (DL-1640). One matched on that
+ * date after the failure was received is flagged (T-0500, DL-1803): the guard refuses it, so it can
+ * only exist because it was made under another statement zone. The rule is the database's
+ * `app.payout_match_late`, shared with the zone change's preview and the release query.
  *
  * Where: a read-only handler on the `ledger.entry.posted` event that the posting engine writes in
  * the GP-061 posting's own transaction (the webhook and the nightly sweep both post with the outbox,
@@ -96,7 +99,13 @@ export function payoutLateMatchMessage(c: {
     c.bankZone === null
       ? ', but the bank dates its lines in its own time zone, so the dates may differ by a day.'
       : '.';
-  return `Stripe payout ${c.stripePayoutId} failed on ${when}, but its payout entry ${c.entryNo} is matched to the statement line dated ${c.line.postedOn} on bank account ${c.line.bankAccount}. A deposit after the failure is unlikely to come from this payout${hedge} Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry this issue to close it.`;
+  // T-0500 (DL-1803): a line on the failure's own bank date is flagged only when it was matched
+  // after the failure was recorded, a match the guard refuses and that another zone allowed.
+  const why =
+    c.line.postedOn === c.failedOn
+      ? `, the day the payout failed at the bank. That match was made after the failure was recorded, which LedgerForce refuses today: it was made under another statement time zone.`
+      : `. A deposit after the failure is unlikely to come from this payout${hedge}`;
+  return `Stripe payout ${c.stripePayoutId} failed on ${when}, but its payout entry ${c.entryNo} is matched to the statement line dated ${c.line.postedOn} on bank account ${c.line.bankAccount}${why} Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen and match it to the right entry, then retry this issue to close it. In a locked period, have the period reopened first. A line under a completed bank reconciliation cannot be unmatched, because LedgerForce cannot reopen a completed reconciliation yet: record the correction in an open period or ask your accountant, then ignore this issue with a note.`;
 }
 
 /** A zone change's note on a flagged match it no longer calls late (T-0500): permanent. */
@@ -210,8 +219,12 @@ export function stripePayoutLateMatchHandler(): {
           JOIN app.bank_account a
             ON a.tenant_id = l.tenant_id AND a.id = l.bank_account_id
          WHERE x.company_id = ${event.companyId}::uuid AND x.entry_id = ${event.aggregateId}::uuid
-           AND l.posted_on > app.payout_failure_bank_date(x.failed_on, x.failed_at, p.arrival_date,
-                                                          l.bank_account_id)
+           -- 0121 (DL-1803): the one lateness rule, shared with the zone change and the release
+           -- query: after the bank date, or on it and matched after the failure was received.
+           AND app.payout_match_late(l.posted_on,
+                                     app.payout_failure_bank_date(x.failed_on, x.failed_at,
+                                                                  p.arrival_date, l.bank_account_id),
+                                     m.matched_at, x.received_at)
          ORDER BY l.posted_on, l.id`.execute(trx);
       const first = rows[0];
       if (zone?.kind === 'no_longer_late') {
