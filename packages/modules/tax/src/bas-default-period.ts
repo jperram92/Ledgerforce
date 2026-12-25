@@ -109,6 +109,37 @@ function lastFull(today: string, joined: readonly FrequencySetting[]) {
   return null;
 }
 
+/**
+ * T-0503 (T-0481 accounting review 1 check 2, DL-1767): the oldest BAS period that has ended
+ * and has no recorded lodgement on any of its days, or null. The periods are those of
+ * `defaultBasPeriod` (joined settings, cut at a real change), walked back from the last full one to
+ * the first settings row, so nothing before the company's first setting is offered: a BAS lodged
+ * before LedgerForce is not recorded here, and "not recorded" does not mean "not lodged". A period
+ * a recorded lodgement overlaps counts as recorded: recording it again is refused
+ * (PERIOD_OVERLAPS_LODGEMENT), so a link to it would lead nowhere.
+ */
+export function oldestUnrecordedBasPeriod(
+  today: string,
+  settings: readonly FrequencySetting[],
+  lodgements: readonly BasPeriod[],
+): (BasPeriod & { frequency: BasFrequency }) | null {
+  const joined = joinedSettings(settings);
+  const recorded = (p: BasPeriod) => lodgements.some((l) => l.from <= p.to && l.to >= p.from);
+  let oldest: (BasPeriod & { frequency: BasFrequency }) | null = null;
+  let p = lastFull(today, joined);
+  // Each step moves to the period before; 1,200 periods is a century monthly.
+  for (let i = 0; p && i < 1200; i++) {
+    if (!recorded(p)) oldest = { from: p.from, to: p.to, frequency: p.frequency };
+    const x = addDays(p.from, -1);
+    p = periodAt(
+      joined,
+      joined.findLastIndex((s) => s.effectiveFrom <= x),
+      x,
+    );
+  }
+  return oldest;
+}
+
 export interface DefaultBasPeriod extends BasPeriod {
   readonly frequency: BasFrequency;
   /** False for the period in progress (no period has ended yet under the settings). */
@@ -163,18 +194,14 @@ export interface BasDefaultPeriod extends BasPeriod {
   readonly timeZone: string;
 }
 
-/**
- * The default period for a company, as of `now` (default: the current time). The company must be
- * checked by the caller (RLS hides another tenant's settings, which then reads as none).
- */
-export async function basDefaultPeriod(
-  trx: Transaction<Database>,
-  q: { readonly companyId: string; readonly now?: Date },
-): Promise<BasDefaultPeriod> {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(q.companyId)) {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Today in the report time zone, and every settings row of the company (later ones included). */
+async function basContext(trx: Transaction<Database>, companyId: string, now: Date | undefined) {
+  if (!UUID_RE.test(companyId)) {
     throw new BasPreparationError('INVALID_PERIOD', 'companyId must be a UUID');
   }
-  const at = (q.now ?? new Date()).toISOString();
+  const at = (now ?? new Date()).toISOString();
   const local = (
     await sql<{ today: string; time_zone: string }>`
       SELECT to_char(${at}::timestamptz AT TIME ZONE app.sod_report_timezone(), 'YYYY-MM-DD')
@@ -192,13 +219,25 @@ export async function basDefaultPeriod(
     }>`
       SELECT to_char(effective_from, 'YYYY-MM-DD') AS effective_from, bas_frequency, gst_basis
         FROM app.tax_settings
-       WHERE company_id = ${q.companyId}::uuid
+       WHERE company_id = ${companyId}::uuid
        ORDER BY effective_from`.execute(trx)
   ).rows.map((r) => ({
     effectiveFrom: r.effective_from,
     basFrequency: r.bas_frequency,
     gstBasis: r.gst_basis,
   }));
+  return { local, settings };
+}
+
+/**
+ * The default period for a company, as of `now` (default: the current time). The company must be
+ * checked by the caller (RLS hides another tenant's settings, which then reads as none).
+ */
+export async function basDefaultPeriod(
+  trx: Transaction<Database>,
+  q: { readonly companyId: string; readonly now?: Date },
+): Promise<BasDefaultPeriod> {
+  const { local, settings } = await basContext(trx, q.companyId, q.now);
   const found = defaultBasPeriod(local.today, settings);
   if (found) return { ...found, today: local.today, timeZone: local.time_zone };
   const month = basPeriodContaining('monthly', addDays(`${local.today.slice(0, 7)}-01`, -1));
@@ -209,6 +248,34 @@ export async function basDefaultPeriod(
     partOfPeriod: false,
     settingsChangeOn: null,
     settingsStartOn: null,
+    today: local.today,
+    timeZone: local.time_zone,
+  };
+}
+
+/**
+ * T-0503 (DL-1767): the oldest BAS period of the company not recorded as lodged in LedgerForce,
+ * as of `now`, with today in the report time zone (see `oldestUnrecordedBasPeriod`). Reads only;
+ * the caller checks the company (another tenant's reads as none).
+ */
+export async function basOldestUnrecordedPeriod(
+  trx: Transaction<Database>,
+  q: { readonly companyId: string; readonly now?: Date },
+): Promise<{
+  readonly period: (BasPeriod & { frequency: BasFrequency }) | null;
+  readonly today: string;
+  readonly timeZone: string;
+}> {
+  const { local, settings } = await basContext(trx, q.companyId, q.now);
+  const lodgements = (
+    await sql<{ period_from: string; period_to: string }>`
+      SELECT to_char(period_from, 'YYYY-MM-DD') AS period_from,
+             to_char(period_to, 'YYYY-MM-DD') AS period_to
+        FROM app.bas_lodgement
+       WHERE company_id = ${q.companyId}::uuid`.execute(trx)
+  ).rows.map((r) => ({ from: r.period_from, to: r.period_to }));
+  return {
+    period: oldestUnrecordedBasPeriod(local.today, settings, lodgements),
     today: local.today,
     timeZone: local.time_zone,
   };

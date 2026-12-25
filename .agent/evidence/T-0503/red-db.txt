@@ -1,0 +1,82 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42899
+ ❯ |db| packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts (4 tests | 4 failed) 1053ms
+     × SS-PLAT-550 nothing recorded: the first period, from the first settings row 4ms
+     × SS-PLAT-550 recorded lodgements are skipped; today is the date in the report time zone 7ms
+     × SS-PLAT-550 none once every ended period is recorded 4ms
+     × SS-PLAT-550 another tenant’s company reads as none 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts > SS-PLAT-550 the oldest BAS period not recorded as lodged, from the database [T-0503] > SS-PLAT-550 nothing recorded: the first period, from the first settings row
+TypeError: basOldestUnrecordedPeriod is not a function
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts:16:24
+     14| let other: LedgerFixture;
+     15| const oldest = (fx: LedgerFixture, companyId: string, iso: string) =>
+     16|   fx.inTenant((trx) => basOldestUnrecordedPeriod(trx, { companyId, now…
+       |                        ^
+     17| const lodge = (from: string, to: string, lodgedOn: string) =>
+     18|   f.inTenant((trx) => recordBasLodgement(trx, { companyId: f.companyId…
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts:46:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |db| packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts > SS-PLAT-550 the oldest BAS period not recorded as lodged, from the database [T-0503] > SS-PLAT-550 recorded lodgements are skipped; today is the date in the report time zone
+TypeError: basOldestUnrecordedPeriod is not a function
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts:16:24
+     14| let other: LedgerFixture;
+     15| const oldest = (fx: LedgerFixture, companyId: string, iso: string) =>
+     16|   fx.inTenant((trx) => basOldestUnrecordedPeriod(trx, { companyId, now…
+       |                        ^
+     17| const lodge = (from: string, to: string, lodgedOn: string) =>
+     18|   f.inTenant((trx) => recordBasLodgement(trx, { companyId: f.companyId…
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts:56:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |db| packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts > SS-PLAT-550 the oldest BAS period not recorded as lodged, from the database [T-0503] > SS-PLAT-550 none once every ended period is recorded
+TypeError: basOldestUnrecordedPeriod is not a function
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts:16:24
+     14| let other: LedgerFixture;
+     15| const oldest = (fx: LedgerFixture, companyId: string, iso: string) =>
+     16|   fx.inTenant((trx) => basOldestUnrecordedPeriod(trx, { companyId, now…
+       |                        ^
+     17| const lodge = (from: string, to: string, lodgedOn: string) =>
+     18|   f.inTenant((trx) => recordBasLodgement(trx, { companyId: f.companyId…
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts:66:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |db| packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts > SS-PLAT-550 the oldest BAS period not recorded as lodged, from the database [T-0503] > SS-PLAT-550 another tenant’s company reads as none
+TypeError: basOldestUnrecordedPeriod is not a function
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts:16:24
+     14| let other: LedgerFixture;
+     15| const oldest = (fx: LedgerFixture, companyId: string, iso: string) =>
+     16|   fx.inTenant((trx) => basOldestUnrecordedPeriod(trx, { companyId, now…
+       |                        ^
+     17| const lodge = (from: string, to: string, lodgedOn: string) =>
+     18|   f.inTenant((trx) => recordBasLodgement(trx, { companyId: f.companyId…
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts:75:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  06:37:32
+   Duration  2.62s (transform 270ms, setup 0ms, import 474ms, tests 1.05s, environment 0ms)
+
