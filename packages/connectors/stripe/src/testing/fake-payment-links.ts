@@ -7,10 +7,15 @@
  *   as Stripe does, even when that link has been deactivated since (RQ-0265 F8).
  * - `POST /v1/payment_links/:id` with `active=false` deactivates a link.
  * - `GET /v1/checkout/sessions?payment_link=…&status=open&limit=100` lists a link's open sessions.
- * - `POST /v1/checkout/sessions/:id/expire` expires an open session.
+ * - `POST /v1/checkout/sessions/:id/expire` expires an open session; a session in `reject400`
+ *   answers a 400 and stays open (security review L1).
+ * - `GET /v1/checkout/sessions/:id` reads a session (its status).
  *
- * `mode` makes every request answer a 500 (`error`), or never answer until the client's deadline
- * aborts it (`hang`); `onRequest` runs before each answer.
+ * `mode` makes every request answer a 500 (`error`), never answer until the client's deadline
+ * aborts it (`hang`), or answer 200 but lose the connection while the body is read (`cut`, review
+ * L3). With `storeErrors`, a 500 answered to a POST with an Idempotency-Key is stored under that
+ * key and replayed to the same key later, whatever the mode (review L2: what a fixed key risks).
+ * `onRequest` runs before each answer.
  */
 import type { HttpPost } from '../client.ts';
 
@@ -42,7 +47,11 @@ export interface FakeStripeLinks {
   readonly requests: FakeRequest[];
   readonly links: Map<string, FakeLink>;
   readonly sessions: Map<string, FakeSession>;
-  mode: 'ok' | 'error' | 'hang';
+  mode: 'ok' | 'error' | 'hang' | 'cut';
+  /** Replay a stored 500 to a POST that repeats its Idempotency-Key (L2). */
+  storeErrors: boolean;
+  /** Sessions whose expire answers a 400 while they stay open (L1). */
+  readonly reject400: Set<string>;
   onRequest: (r: FakeRequest) => void | Promise<void>;
   /** A customer opens the link's checkout page: an open session. */
   openSession(linkId: string): string;
@@ -72,6 +81,8 @@ export function fakeStripePaymentLinks(): FakeStripeLinks {
     links,
     sessions,
     mode: 'ok',
+    storeErrors: false,
+    reject400: new Set<string>(),
     onRequest: () => undefined,
     openSession(linkId) {
       n++;
@@ -97,18 +108,32 @@ export function fakeStripePaymentLinks(): FakeStripeLinks {
           init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
         });
       }
+      const key = req.idempotencyKey;
+      const stored = req.method === 'POST' && key ? replay.get(`${req.path}|${key}`) : undefined;
+      if (stored !== undefined) {
+        const { status, body } = stored as { status: number; body: unknown };
+        return json(status, body);
+      }
       if (fake.mode === 'error') {
-        return json(500, {
+        const outage = {
           error: { type: 'api_error', code: 'fake_outage', message: 'fake outage' },
-        });
+        };
+        if (fake.storeErrors && req.method === 'POST' && key) {
+          replay.set(`${req.path}|${key}`, { status: 500, body: outage });
+        }
+        return json(500, outage);
+      }
+      if (fake.mode === 'cut') {
+        return {
+          status: 200,
+          text: async () => {
+            throw new TypeError('terminated');
+          },
+        };
       }
       if (!req.testBearer) return json(401, { error: { type: 'invalid_request_error' } });
-      const key = req.idempotencyKey;
-      if (req.method === 'POST' && key && replay.has(`${req.path}|${key}`)) {
-        return json(200, replay.get(`${req.path}|${key}`));
-      }
       const remember = (body: unknown) => {
-        if (key) replay.set(`${req.path}|${key}`, body);
+        if (key) replay.set(`${req.path}|${key}`, { status: 200, body });
         return json(200, body);
       };
       const linkBody = (l: FakeLink) => ({
@@ -160,6 +185,11 @@ export function fakeStripePaymentLinks(): FakeStripeLinks {
         const s = sessions.get(cs[1] ?? '');
         if (!s)
           return json(404, { error: { type: 'invalid_request_error', code: 'resource_missing' } });
+        if (fake.reject400.has(s.id)) {
+          return json(400, {
+            error: { type: 'invalid_request_error', code: 'fake_other_400' },
+          });
+        }
         if (s.status !== 'open') {
           return json(400, {
             error: { type: 'invalid_request_error', code: 'checkout_session_not_open' },
@@ -170,6 +200,19 @@ export function fakeStripePaymentLinks(): FakeStripeLinks {
           id: s.id,
           object: 'checkout.session',
           status: 'expired',
+          livemode: false,
+        });
+      }
+      const one = /^\/v1\/checkout\/sessions\/(cs_[A-Za-z0-9_]+)$/.exec(req.path);
+      if (req.method === 'GET' && one) {
+        const s = sessions.get(one[1] ?? '');
+        if (!s)
+          return json(404, { error: { type: 'invalid_request_error', code: 'resource_missing' } });
+        return json(200, {
+          id: s.id,
+          object: 'checkout.session',
+          status: s.status,
+          payment_link: s.paymentLink,
           livemode: false,
         });
       }

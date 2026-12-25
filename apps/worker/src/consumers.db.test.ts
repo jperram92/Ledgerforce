@@ -23,6 +23,7 @@ import {
   HandlerRegistry,
   OUTBOX_DEAD_LETTER_QUEUE,
   OUTBOX_QUEUE,
+  OUTBOX_PAYMENT_LINK_QUEUE,
   OUTBOX_RENDER_QUEUE,
   type OutboxHandler,
 } from '@ledgerforce/outbox';
@@ -106,6 +107,8 @@ describe('SS-PLAT-519 the worker starts the consumers its configuration can serv
     const queues = await startWorkerConsumers(await config({}, lines, warnings));
     expect(queues).toEqual([
       'outbox.deliver',
+      // T-0501 review M3 (DL-1795): payment-link work has its own queue, consumed by every worker.
+      'outbox.payment_link',
       'ar.batch.run',
       'ar.reminders.run',
       'security.notices.dispatch',
@@ -144,6 +147,7 @@ describe('SS-PLAT-519 the worker starts the consumers its configuration can serv
     );
     expect(queues).toEqual([
       'outbox.deliver',
+      'outbox.payment_link',
       'outbox.render',
       'ar.batch.run',
       'ar.reminders.run',
@@ -170,7 +174,7 @@ describe('SS-PLAT-519 the worker starts the consumers its configuration can serv
 });
 
 describe("SS-PLAT-518 every consumer completes with no stored output (pg-boss's completion statement carries none) [T-0486 review I2]", () => {
-  it('SS-PLAT-518 one job on each of the nine queues of a fully configured worker: all completed, output null', async () => {
+  it('SS-PLAT-518 one job on each of the ten queues of a fully configured worker (the payment-link queue since T-0501 review M3): all completed, output null', async () => {
     const topic = 'probe.t0486.i2';
     const failing = 'probe.t0486.i2.fails';
     const ok: OutboxHandler = { name: 'probe.t0486_i2_ok', topics: [topic], async handle() {} };
@@ -194,7 +198,7 @@ describe("SS-PLAT-518 every consumer completes with no stored output (pg-boss's 
       [],
     );
     const queues = await startWorkerConsumers(c);
-    expect(queues).toHaveLength(9);
+    expect(queues).toHaveLength(10);
     const event = (t: string) =>
       withTenant(h.app, f.tenantId, (trx) =>
         enqueue(trx, c.boss, {
@@ -231,6 +235,13 @@ describe("SS-PLAT-518 every consumer completes with no stored output (pg-boss's 
     const other = randomUUID();
     const sent: [string, string][] = [
       [OUTBOX_QUEUE, delivered],
+      [
+        OUTBOX_PAYMENT_LINK_QUEUE,
+        (await h.owner.send(OUTBOX_PAYMENT_LINK_QUEUE, {
+          tenantId: f.tenantId,
+          eventId: delivered,
+        })) ?? '',
+      ],
       [
         OUTBOX_RENDER_QUEUE,
         (await h.owner.send(OUTBOX_RENDER_QUEUE, { tenantId: f.tenantId, eventId: delivered })) ??
