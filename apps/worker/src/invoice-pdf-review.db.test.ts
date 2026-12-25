@@ -565,6 +565,7 @@ describe('SS-PLAT-526 before the decision the person sees whether an email goes 
       reason: 'held',
       to: ['a•••@acme.example'],
       cc: [],
+      recipientsDigest: expect.stringMatching(/^[0-9a-f]{64}$/) as string,
     });
     expect(before.amounts).toEqual({ total: '1375.0000', owed: '1375.0000' });
     expect(JSON.stringify(before)).not.toContain('ap@acme.example');
@@ -579,6 +580,8 @@ describe('SS-PLAT-526 before the decision the person sees whether an email goes 
     const r = await decide(x, outbox, {
       ...reissueDecision(reviewer, paid.digest),
       emailPromised: true,
+      // T-0508 R-3: a decision that sends carries whom the page showed it going to.
+      emailRecipientsDigest: paid.email.recipientsDigest,
     });
     expect(r.requested).toBe('invoice_email');
     const request = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
@@ -656,7 +659,13 @@ describe('SS-PLAT-526 before the decision the person sees whether an email goes 
       [x.partyId],
     );
     const v = await view(x);
-    expect(v.email).toEqual({ sends: false, reason: 'no_recipient', to: [], cc: [] });
+    expect(v.email).toEqual({
+      sends: false,
+      reason: 'no_recipient',
+      to: [],
+      cc: [],
+      recipientsDigest: null,
+    });
     // Deciding on that promise is accepted; the email stays held until a contact is added.
     const outbox = recordingOutbox();
     const r = await decide(x, outbox, {
@@ -1013,5 +1022,202 @@ describe('SS-PLAT-529 which Sync issues a review touches, and held emails from b
       status: 'ignored',
       note: `Resolved by PDF review ${r.review.id} (reissue)`,
     });
+  }, 60_000);
+});
+
+/** Points the customer's Billing To contact at another address (as an edit of the contact does). */
+const changeBillingTo = (x: PostedInvoiceFixture, email: string) =>
+  base.f.admin.query(
+    `UPDATE app.party_contact SET email = $2
+      WHERE id IN (SELECT contact_id FROM app.party_contact_role
+                    WHERE party_id = $1 AND role = 'billing_to')`,
+    [x.partyId, email],
+  );
+
+/** A further failure of the same delivery: the worker re-opens its Sync issue with the new error. */
+async function failAgainAsWorker(
+  x: PostedInvoiceFixture,
+  handler: OutboxHandler,
+  eventId: string,
+  issueId: string,
+): Promise<unknown> {
+  const error = await run(x, handler, eventId).then(
+    () => null,
+    (e: unknown) => e,
+  );
+  expect(error).not.toBeNull();
+  const failure = describeFailure(error);
+  await inApp(x, (trx) =>
+    recordDeliveryFailure(trx, { eventId, handler: handler.name, attempt: 2, failure }),
+  );
+  await base.f.admin.query(
+    `UPDATE app.sync_issue
+        SET status = 'open', attempts = attempts + 1, dead_letter_job_id = gen_random_uuid(),
+            error_name = $2, error_code = $3, retryable = $4, error_message = $5,
+            last_failed_at = clock_timestamp()
+      WHERE id = $1`,
+    [issueId, failure.errorName, failure.errorCode, failure.retryable, failure.message],
+  );
+  return error;
+}
+
+/** A Sync issue left as the worker leaves one, then moved to a status by a person. */
+const setIssueStatus = (id: string, status: 'ignored' | 'retried', by: string) =>
+  base.f.admin.query(
+    `UPDATE app.sync_issue
+        SET status = $2, status_changed_by = $3,
+            retry_job_id = CASE WHEN $2 = 'retried' THEN gen_random_uuid() ELSE retry_job_id END
+      WHERE id = $1`,
+    [id, status, by],
+  );
+
+describe('SS-PLAT-571 an ignored failure does not leave the review stuck [T-0508 R-1]', () => {
+  it('SS-PLAT-571 the review’s request failed (REVIEW_OUTDATED), the detail was changed back and the issue ignored: a new decision is allowed and issues the invoice', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const outbox = recordingOutbox();
+    const v = await view(x);
+    await decide(x, outbox, reissueDecision(reviewer, v.digest));
+    const request = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
+    await base.f.admin.query(
+      `UPDATE app.party SET legal_name = 'Other Buyer Pty Ltd' WHERE id = $1`,
+      [x.partyId],
+    );
+    const { issueId } = await failAsWorker(
+      x,
+      invoicePdfHandler({ renderer, outbox, kms }),
+      request?.id ?? '',
+    );
+    await base.f.admin.query(`UPDATE app.party SET legal_name = 'Acme Pty Ltd' WHERE id = $1`, [
+      x.partyId,
+    ]);
+    await setIssueStatus(issueId, 'ignored', reviewer);
+    const back = await view(x);
+    expect(back).toMatchObject({ pending: false, reissueAllowed: true, pendingIssueId: null });
+    outbox.events.length = 0;
+    await decide(x, outbox, reissueDecision(reviewer, back.digest));
+    const next = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
+    await run(x, invoicePdfHandler({ renderer, outbox, kms }), next?.id ?? '');
+    expect((await current(x))?.version).toBe(2);
+  }, 60_000);
+
+  it('SS-PLAT-571 any other failure of the request: ignored, a new decision is allowed; still open, the view names the issue to retry', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const outbox = recordingOutbox();
+    const v = await view(x);
+    const first = await decide(x, outbox, reissueDecision(reviewer, v.digest));
+    const request = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
+    const issueId = await openIssue(x, {
+      companyId: x.f.companyId,
+      eventId: request?.id ?? '',
+      handler: 'documents.invoice_pdf',
+      code: 'RENDER_FAILED',
+    });
+    const open = await view(x);
+    expect(open).toMatchObject({ pending: true, reissueAllowed: false, pendingIssueId: issueId });
+    expect(open.latestReview?.id).toBe(first.review.id);
+    await setIssueStatus(issueId, 'ignored', reviewer);
+    expect(await view(x)).toMatchObject({
+      pending: false,
+      reissueAllowed: true,
+      pendingIssueId: null,
+    });
+    // Retried by a person: the request runs again, so the invoice is pending again.
+    await setIssueStatus(issueId, 'retried', reviewer);
+    expect(await view(x)).toMatchObject({ pending: true, pendingIssueId: null });
+  }, 60_000);
+});
+
+describe('SS-PLAT-571 the decision is bound to the recipient shown; a change before the send asks again [T-0508 R-3]', () => {
+  it('SS-PLAT-571 the Billing To contact changed after the page was shown: the decision is refused, nothing recorded, and the page then shows the new recipient', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const sender = new CapturingSender();
+    await holdEmail(x, sender);
+    const v = await view(x);
+    expect(v.email).toMatchObject({ sends: true, to: ['a•••@acme.example'] });
+    expect(v.email.recipientsDigest).toMatch(/^[0-9a-f]{64}$/);
+    await changeBillingTo(x, 'new.accounts@acme.example');
+    const outbox = recordingOutbox();
+    await expect(
+      decide(x, outbox, {
+        ...reissueDecision(reviewer, v.digest),
+        emailPromised: true,
+        emailRecipientsDigest: v.email.recipientsDigest,
+      }),
+    ).rejects.toMatchObject({ reason: 'RECIPIENT_CHANGED' });
+    // A decision that names no recipient, while the email would be sent, is refused too.
+    await expect(
+      decide(x, outbox, { ...reissueDecision(reviewer, v.digest), emailPromised: true }),
+    ).rejects.toMatchObject({ reason: 'RECIPIENT_CHANGED' });
+    expect(outbox.events).toEqual([]);
+    const again = await view(x);
+    expect(again.latestReview).toBeNull();
+    expect(again.email.to).toEqual(['n•••@acme.example']);
+    expect(again.email.recipientsDigest).not.toBe(v.email.recipientsDigest);
+    const r = await decide(x, outbox, {
+      ...reissueDecision(reviewer, again.digest),
+      emailPromised: true,
+      emailRecipientsDigest: again.email.recipientsDigest,
+    });
+    expect(r.requested).toBe('invoice_email');
+  }, 60_000);
+
+  it('SS-PLAT-571 the contact changes after the decision, before the send: nothing is sent, the email stays held and the issue names the new recipient; a person’s retry then sends it there, and a further change asks again', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const sender = new CapturingSender();
+    await holdEmail(x, sender);
+    const v = await view(x);
+    const outbox = recordingOutbox();
+    await decide(x, outbox, {
+      ...reissueDecision(reviewer, v.digest),
+      emailPromised: true,
+      emailRecipientsDigest: v.email.recipientsDigest,
+    });
+    const request = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
+    outbox.events.length = 0;
+    await run(x, invoicePdfHandler({ renderer, outbox, kms }), request?.id ?? '');
+    const stored = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
+    expect(stored?.payload).toMatchObject({
+      purpose: 'invoice_email',
+      recipientsSha256: v.email.recipientsDigest,
+    });
+    await changeBillingTo(x, 'new.accounts@acme.example');
+    const email = storedInvoiceEmailHandler({ sender, kms, outbox });
+    const { error, issueId } = await failAsWorker(x, email, stored?.id ?? '');
+    expect(error).toMatchObject({ errorCode: 'RECIPIENT_CHANGED', retryable: false });
+    expect((error as Error).message).toContain('n•••@acme.example');
+    expect((error as Error).message).toContain('retry');
+    expect(sender.sent).toEqual([]);
+    expect(await inApp(x, (trx) => invoiceEmailHeld(trx, x.f.companyId, x.invoiceId))).toBe(true);
+    // Changed again before the person retries: the retry asks again, naming the latest address.
+    await changeBillingTo(x, 'third.accounts@acme.example');
+    await setIssueStatus(issueId, 'retried', reviewer);
+    const again = await failAgainAsWorker(x, email, stored?.id ?? '', issueId);
+    expect(again).toMatchObject({ errorCode: 'RECIPIENT_CHANGED' });
+    expect((again as Error).message).toContain('t•••@acme.example');
+    expect(sender.sent).toEqual([]);
+    // The person retries after seeing that address: sent there, once.
+    await setIssueStatus(issueId, 'retried', reviewer);
+    await run(x, email, stored?.id ?? '');
+    expect(sender.sent.map((m) => m.to)).toEqual([['third.accounts@acme.example']]);
+    expect(await inApp(x, (trx) => invoiceEmailHeld(trx, x.f.companyId, x.invoiceId))).toBe(false);
+  }, 60_000);
+
+  it('SS-PLAT-571 an unchanged contact sends as before; a stored event without a review is not checked', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const sender = new CapturingSender();
+    await holdEmail(x, sender);
+    const v = await view(x);
+    const outbox = recordingOutbox();
+    await decide(x, outbox, {
+      ...reissueDecision(reviewer, v.digest),
+      emailPromised: true,
+      emailRecipientsDigest: v.email.recipientsDigest,
+    });
+    const request = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
+    outbox.events.length = 0;
+    await run(x, invoicePdfHandler({ renderer, outbox, kms }), request?.id ?? '');
+    const stored = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
+    await run(x, storedInvoiceEmailHandler({ sender, kms, outbox }), stored?.id ?? '');
+    expect(sender.sent.map((m) => m.to)).toEqual([['ap@acme.example']]);
   }, 60_000);
 });

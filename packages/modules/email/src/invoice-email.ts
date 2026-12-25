@@ -84,6 +84,7 @@ import {
   remittanceFor,
   type InvoiceDocument,
   type InvoiceDocumentOptions,
+  invoiceRecipientsDigest,
   type InvoicePaymentLinkView,
   type InvoicePaymentMethod,
   type InvoicePaymentLinkProvider,
@@ -94,6 +95,7 @@ import type { OutboxEvent, OutboxHandler } from '@ledgerforce/outbox';
 import { Money } from '@ledgerforce/shared/money';
 import { sql, type Transaction } from 'kysely';
 import { amountText } from './amount-text.ts';
+import { maskEmailAddress } from './security-notice-retry.ts';
 import { resolveRecipients, type EmailPurpose } from './recipients.ts';
 import type { EmailMessage, EmailSender } from './sender.ts';
 
@@ -108,6 +110,54 @@ export class EmailError extends Error {
     this.name = 'EmailError';
     this.code = code;
   }
+}
+
+/**
+ * The held invoice email a person's PDF review decided to send would go to other recipients than
+ * the person saw (T-0508 R-3, DL-1801): the customer's Billing To or Billing CC contact changed in
+ * between. Nothing is sent; permanent, so it becomes a Sync issue at once, naming the new recipients
+ * (masked) and a check reference. A person's retry of that issue sends to exactly those recipients;
+ * if they changed again, it asks again.
+ */
+export class InvoiceRecipientChangedError extends Error {
+  readonly code = 'RECIPIENT_CHANGED';
+  /** As the outbox records it (`describeFailure` reads `errorCode`). */
+  readonly errorCode = 'RECIPIENT_CHANGED';
+  readonly retryable = false;
+  constructor(invoiceId: string, to: readonly string[], cc: readonly string[], digest: string) {
+    const list = (xs: readonly string[]) => xs.slice(0, 5).map(maskEmailAddress).join(', ');
+    super(
+      `invoice ${invoiceId}: the customer's Billing contacts changed after the PDF review decided ` +
+        `to send the held invoice email. It would now go to ${list(to)}` +
+        (cc.length > 0 ? `, with a copy to ${list(cc)}` : '') +
+        `. Check the customer's contacts, then retry this issue to send it to them ` +
+        `(check ${digest.slice(0, 16)}).`,
+    );
+    this.name = 'InvoiceRecipientChangedError';
+  }
+}
+
+const RECIPIENT_CHECK_RE = /\(check ([0-9a-f]{16})\)/;
+
+/**
+ * Whether a person retried a RECIPIENT_CHANGED issue of this delivery that named recipients with
+ * this digest (its check reference): they saw whom it now goes to before sending it there.
+ */
+async function recipientsConfirmedByRetry(
+  trx: Trx,
+  eventId: string,
+  handler: string,
+  digest: string,
+): Promise<boolean> {
+  const { rows } = await sql<{ error_message: string }>`
+    SELECT error_message FROM app.sync_issue
+     WHERE event_id = ${eventId}::uuid AND handler = ${handler}
+       AND status = 'retried' AND status_changed_by IS NOT NULL
+       AND error_code = 'RECIPIENT_CHANGED'`.execute(trx);
+  return rows.some((r) => {
+    const ref = RECIPIENT_CHECK_RE.exec(r.error_message)?.[1];
+    return ref !== undefined && digest.startsWith(ref);
+  });
 }
 
 /**
@@ -454,6 +504,18 @@ function invoiceEmail(
           'NO_RECIPIENT',
           `invoice ${invoiceId}: the customer has no Billing To contact`,
         );
+      }
+      // A held email a person's PDF review decided to send goes only to the recipients they saw
+      // (T-0508 R-3, DL-1801), or to recipients a person confirmed by retrying the issue.
+      const promised = event.payload['recipientsSha256'];
+      if (typeof promised === 'string') {
+        const digest = invoiceRecipientsDigest(recipients);
+        if (
+          digest !== promised &&
+          !(await recipientsConfirmedByRetry(trx, event.id, name, digest))
+        ) {
+          throw new InvoiceRecipientChangedError(invoiceId, recipients.to, recipients.cc, digest);
+        }
       }
       let body: InvoiceEmailBody;
       let attachment: { filename?: string; content: Uint8Array };

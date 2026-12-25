@@ -13,6 +13,9 @@
  *   stored email handler (holding an email whose PDF is outdated) and a review publish. The first
  *   request of a posting carries no purpose and does not count: without a configured renderer it is
  *   never handled, and reminders must not stop for that alone.
+ * - (T-0508 R-3, DL-1801) its held email was not sent because the customer's Billing To contact
+ *   changed after a person's PDF review decided to send it (`RECIPIENT_CHANGED`): it waits for a
+ *   person to check the new recipient and retry.
  * Names are spelled out here (not imported from @ledgerforce/documents or @ledgerforce/email,
  * which depend on this package): they are the outbox's stable topic and handler names.
  */
@@ -25,6 +28,7 @@ const INVOICE_EMAIL_HANDLER = 'email.invoice_posted';
 const PDF_JOB_HANDLER = 'documents.invoice_pdf';
 const PDF_REQUESTED = 'documents.invoice_pdf.requested';
 const NEEDS_REVIEW = 'REISSUE_NEEDS_REVIEW';
+const RECIPIENT_CHANGED = 'RECIPIENT_CHANGED';
 /**
  * A failure recorded before failures carried an error code (T-0470 alone, security review I-4):
  * both messages of REISSUE_NEEDS_REVIEW contain this phrase (documents NEEDS_REVIEW_MESSAGE_PHRASE).
@@ -49,7 +53,7 @@ export async function invoicesWithHeldEmail(
                         ON f.tenant_id = e.tenant_id AND f.event_id = e.id
                      WHERE e.company_id = ${companyId} AND e.aggregate_id = i.id
                        AND f.handler = ${INVOICE_EMAIL_HANDLER}
-                       AND (f.error_code = ${NEEDS_REVIEW}
+                       AND (f.error_code IN (${NEEDS_REVIEW}, ${RECIPIENT_CHANGED})
                             OR (f.error_code IS NULL
                                 AND strpos(f.error_message, ${NEEDS_REVIEW_PHRASE}) > 0)))
             OR EXISTS (SELECT 1 FROM app.outbox_event e

@@ -14,6 +14,7 @@
  *   `@ledgerforce/email` (it depends on this one), so the rule is repeated here and the review test
  *   checks it against a real email.
  */
+import { createHash } from 'node:crypto';
 import type { Database } from '@ledgerforce/db';
 import { sql, type Transaction } from 'kysely';
 
@@ -92,16 +93,40 @@ async function emailsFor(
   return r.rows.map((x) => x.email);
 }
 
-/** The invoice email's recipients, masked (see the file comment). */
+/**
+ * SHA-256 (hex) of whom an email goes to: the To and Cc addresses as resolved for sending
+ * (lower-cased by the query), each list sorted (T-0508 R-3, DL-1801). A person's decision to send a
+ * held invoice email carries the digest of the recipients the page showed (masked), and the email
+ * handler sends only to recipients with that digest, or asks again. `@ledgerforce/email` computes
+ * it with this function from the addresses it sends to.
+ */
+export function invoiceRecipientsDigest(r: {
+  readonly to: readonly string[];
+  readonly cc: readonly string[];
+}): string {
+  const norm = (xs: readonly string[]) => [...xs].map((x) => x.toLowerCase()).sort();
+  return createHash('sha256')
+    .update(JSON.stringify({ to: norm(r.to), cc: norm(r.cc) }))
+    .digest('hex');
+}
+
+/**
+ * The invoice email's recipients, masked (see the file comment), and the digest of the unmasked
+ * addresses (`invoiceRecipientsDigest`); `digest` is null when there is no Billing To contact.
+ */
 export async function invoiceEmailRecipients(
   trx: Trx,
   companyId: string,
   partyId: string,
-): Promise<{ to: string[]; cc: string[] }> {
+): Promise<{ to: string[]; cc: string[]; digest: string | null }> {
   const to = await emailsFor(trx, companyId, partyId, 'billing_to');
-  if (to.length === 0) return { to: [], cc: [] };
+  if (to.length === 0) return { to: [], cc: [], digest: null };
   const cc = (await emailsFor(trx, companyId, partyId, 'billing_cc')).filter(
     (e) => !to.includes(e),
   );
-  return { to: to.map(maskAddress), cc: cc.map(maskAddress) };
+  return {
+    to: to.map(maskAddress),
+    cc: cc.map(maskAddress),
+    digest: invoiceRecipientsDigest({ to, cc }),
+  };
 }

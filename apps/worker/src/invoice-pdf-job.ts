@@ -160,12 +160,22 @@ export function invoicePdfHandler(deps: {
       const purpose = pdfRequestPurposeOf(event.payload);
       if (purpose === PDF_PURPOSE_REISSUE_ONLY && !stored) return;
       const partyId = event.payload['partyId'];
+      // A review's request (T-0487) carries the review and whom its person saw the held email
+      // going to; the email handler checks the recipients at the send (T-0508 R-3, DL-1801).
+      const reviewId = event.payload['reviewId'];
+      const recipientsSha256 = event.payload['recipientsSha256'];
       await deps.outbox.publish(trx, {
         companyId,
         topic: INVOICE_PDF_STORED,
         aggregateType: event.aggregateType,
         aggregateId: event.aggregateId,
-        payload: { ...(typeof partyId === 'string' ? { partyId } : {}), renditionId, purpose },
+        payload: {
+          ...(typeof partyId === 'string' ? { partyId } : {}),
+          renditionId,
+          purpose,
+          ...(typeof reviewId === 'string' ? { reviewId } : {}),
+          ...(typeof recipientsSha256 === 'string' ? { recipientsSha256 } : {}),
+        },
       });
     },
   };
