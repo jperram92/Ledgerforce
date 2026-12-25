@@ -96,8 +96,10 @@ describe('SS-PLAT-530: a revision or a correction supersedes the stored record a
     expect(r.revisedOn).toBe('2026-09-10');
     expect(r.decreases.filter((m) => m.treatment !== 'excluded')).toEqual([]);
     expect(r.decreases.map((m) => [m.sourceId, m.treatment])).toEqual([[d, 'excluded']]);
-    // Labels not given: the stored labels are kept.
-    expect(r.labels).not.toBeNull();
+    // Labels not given: none are stored (accounting review 1 M5, ADR-0140 A11): the figures stored
+    // at lodgement are LedgerForce's preparation, never kept as "lodged".
+    expect(r.labels).toBeNull();
+    expect(r.history[0]?.labels).not.toBeNull();
     // The original snapshot stays readable, superseded.
     expect(r.history.map((h) => [h.version, h.origin, h.superseded])).toEqual([
       [0, 'at_lodgement', true],
@@ -176,7 +178,13 @@ describe('SS-PLAT-531: entered labels and claims are stored and carry-forward fo
     const holder =
       augClaims.length > 0 ? (aug.lodgement?.lodgementId ?? '') : sep.lodgement.lodgementId;
     expect(carried(await prepare(x, OCT))).toEqual([]);
-    const labels = { ...(sep.snapshot?.labels ?? {}), '1B': '0.0000' } as Record<string, string>;
+    // Review 1 B1: labels as presented on the BAS, in dollars and cents.
+    const labels = Object.fromEntries(
+      Object.entries({ ...(sep.snapshot?.presentedLabels ?? {}), '1B': '0.00' }).map(([k, v]) => [
+        k,
+        v.replace(/^(\d+\.\d{2})\d*$/, '$1'),
+      ]),
+    );
     const r = await restate(x, holder, {
       kind: 'entered',
       claimed: [],
@@ -185,6 +193,7 @@ describe('SS-PLAT-531: entered labels and claims are stored and carry-forward fo
     });
     expect(r.origin).toBe('entered');
     expect(r.labels?.['1B']).toBe('0.0000');
+    expect(r.labelForm).toBe('presented');
     expect(carried(await prepare(x, OCT))).toEqual([d]);
   });
 });
@@ -214,18 +223,14 @@ describe('SS-PLAT-532: the stored-claim warning stays on every later BAS until a
     // Until settled, later BASs keep the warning.
     expect(ids(find((await prepare(x, OCT)).lodgedBasWarnings, STALE)[0])).toEqual([d]);
     expect(ids(find((await prepare(x, NOV)).lodgedBasWarnings, STALE)[0])).toEqual([d]);
-    // September cannot store the claim while August's stored record still claims it.
-    await expect(
-      restate(x, sep.lodgement.lodgementId, {
-        kind: 'entered',
-        claimed: [{ sourceId: d }],
-        reason: 'Added to 1B by hand',
-      }),
-    ).rejects.toMatchObject({ code: 'ALREADY_CLAIMED' });
-    // August as lodged did not claim it: entered, the warning is settled.
+    // (Review 1 M4: September could store the claim now, as a recorded double claim that warns on
+    // both BASs; bas-lodged-statement-review.db.test.ts covers it.)
+    // August as lodged did not claim it: entered with that answer, the warning is settled (an
+    // answer is needed: review 1 M3).
     await restate(x, aug.lodgement.lodgementId, {
       kind: 'entered',
       claimed: [],
+      checked: [{ sourceId: d }],
       reason: 'August was lodged without the decrease',
     });
     expect(find((await prepare(x, OCT)).lodgedBasWarnings, STALE)).toEqual([]);
@@ -259,6 +264,7 @@ describe('SS-PLAT-532: an entered record that shows the claim ends the repeated 
     await restate(x, aug.lodgement.lodgementId, {
       kind: 'entered',
       claimed: [{ sourceId: d }],
+      checked: [{ sourceId: d }],
       reason: 'Checked the August BAS as lodged: it claimed the decrease',
     });
     for (const p of [AUG, SEP, OCT, NOV]) {
@@ -335,7 +341,13 @@ describe('SS-PLAT-533: statement refusals, replay and immutability [T-0464]', ()
   it('statement rows cannot be changed or removed, even by the table owner', async () => {
     const x = await fresh();
     const { julyId } = await julyClaims(x);
-    await restate(x, julyId, { kind: 'entered', claimed: [], reason: 'As lodged' });
+    // Labels given, so every statement table has a row to protect.
+    await restate(x, julyId, {
+      kind: 'entered',
+      claimed: [],
+      labels: { '1A': '0.00' },
+      reason: 'As lodged',
+    });
     for (const t of [
       'app.bas_lodgement_statement',
       'app.bas_lodgement_statement_label',

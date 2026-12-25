@@ -172,6 +172,11 @@ export const restate = (
     lodgedOn?: string;
     revisedOn?: string;
     labels?: Record<string, string>;
+    /** Decreases the preparer answered (checked against the BAS as lodged); default none. */
+    checked?: readonly { sourceId: string }[];
+    /** Revision: confirmed as lodged with the ATO (default true for a revision). */
+    lodgedWithAto?: boolean;
+    atoReference?: string;
   },
 ) =>
   x.f.inTenant((trx) =>
@@ -187,6 +192,14 @@ export const restate = (
       ...(s.lodgedOn === undefined ? {} : { lodgedOn: s.lodgedOn }),
       ...(s.revisedOn === undefined ? {} : { revisedOn: s.revisedOn }),
       ...(s.labels === undefined ? {} : { labels: s.labels }),
+      checked: (s.checked ?? []).map((c) => ({
+        sourceType: 'single_supply_variation',
+        sourceId: c.sourceId,
+      })),
+      ...(s.kind === 'revision' || s.lodgedWithAto !== undefined
+        ? { lodgedWithAto: s.lodgedWithAto ?? true }
+        : {}),
+      ...(s.atoReference === undefined ? {} : { atoReference: s.atoReference }),
       recordedBy: x.owner,
     }),
   );

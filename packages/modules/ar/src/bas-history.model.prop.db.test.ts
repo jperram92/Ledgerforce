@@ -167,6 +167,13 @@ interface Outcome {
   revised: number;
   confirmed: number;
   refused: number;
+  /**
+   * T-0464 review 1 M4: checks that a decrease stored as claimed by two recorded BASs (a statement
+   * recorded a real double claim) warns DECREASE_CLAIMED_TWICE on both.
+   */
+  twice: number;
+  /** Review 1 B2: statements that claimed a decrease of an earlier period not yet recorded. */
+  earlierUnrecorded: number;
   violations: string[];
 }
 
@@ -236,6 +243,8 @@ async function runHistory(settings: Settings, steps: readonly Step[], inOrder: b
     revised: 0,
     confirmed: 0,
     refused: 0,
+    twice: 0,
+    earlierUnrecorded: 0,
     violations: [],
   };
   /** T-0464: what LedgerForce stores as claimed by each recorded lodgement. */
@@ -265,9 +274,16 @@ async function runHistory(settings: Settings, steps: readonly Step[], inOrder: b
 
   /** Store `stored` as lodgement i's claims (T-0464: a record can release a claim). */
   const store = (i: number, stored: ReadonlySet<string>) => {
-    for (const [id, by] of storedBy) if (by === i && !stored.has(id)) storedBy.delete(id);
-    for (const id of stored) storedBy.set(id, i);
     storedOf.set(i, new Set(stored));
+    // Review 1 M4: a decrease may be stored by two lodgements (a recorded double claim); it stays
+    // stored as long as one of them claims it.
+    for (const [id, by] of [...storedBy]) {
+      if (by !== i || stored.has(id)) continue;
+      const other = [...storedOf.entries()].find(([j, ss]) => j !== i && ss.has(id));
+      if (other) storedBy.set(id, other[0]);
+      else storedBy.delete(id);
+    }
+    for (const id of stored) if (!storedBy.has(id)) storedBy.set(id, i);
   };
   /** Claims another recorded lodgement already stores: a record of i cannot claim them too. */
   const takenElsewhere = (i: number, ids: Iterable<string>) =>
@@ -377,8 +393,25 @@ async function runHistory(settings: Settings, steps: readonly Step[], inOrder: b
         const stored = storedOf.get(s.p) ?? new Set<string>();
         if (s.k === 'enter' && [...want].every((id) => stored.has(id)) && want.size === stored.size)
           continue;
+        // Review 1 M4/B2 (ADR-0140 A11): a statement records what was lodged, also a decrease
+        // another BAS claims (a double claim) or one of an earlier period not recorded yet. The
+        // preparer answers for every decrease the BAS could list (checked, M3).
         const taken = new Set(takenElsewhere(s.p, want));
-        const claimed = [...want].filter((id) => !taken.has(id));
+        const claimed = [...want];
+        const checked = decs.filter((d) => d.date <= p[1]).map((d) => ({ sourceId: d.id }));
+        if (
+          claimed.some((id) => {
+            const d = decs.find((e) => e.id === id);
+            return (
+              d !== undefined &&
+              !within(d.date, p) &&
+              ![...truth.entries()].some(
+                ([i2, t2]) => t2.recorded && within(d.date, PERIODS[i2] ?? p),
+              )
+            );
+          })
+        )
+          o.earlierUnrecorded++;
         sameDay();
         try {
           const r = await restateAt(
@@ -387,6 +420,7 @@ async function runHistory(settings: Settings, steps: readonly Step[], inOrder: b
             {
               kind: s.k === 'enter' ? 'entered' : 'revision',
               claimed: claimed.map((sourceId) => ({ sourceId })),
+              checked,
               reason: s.k === 'enter' ? 'As lodged' : 'Revised with the ATO',
               ...(s.k === 'revise'
                 ? { revisedOn: day, labels: { '1B': REVISED_1B[claimed.length] ?? '0.00' } }
@@ -405,8 +439,23 @@ async function runHistory(settings: Settings, steps: readonly Step[], inOrder: b
           for (const id of [...staleSince.keys()])
             if (now.has(id) === t.claims.has(id)) staleSince.delete(id);
           log.push(
-            `${s.k === 'enter' ? 'enter' : 'revise and record'} ${name(p)} on ${day}: claims ${claimed.length}${taken.size > 0 ? `, ${String(taken.size)} claimed elsewhere` : ''}`,
+            `${s.k === 'enter' ? 'enter' : 'revise and record'} ${name(p)} on ${day}: claims ${claimed.length}${taken.size > 0 ? `, ${String(taken.size)} also claimed elsewhere` : ''}`,
           );
+          // M4: every decrease two recorded BASs store as claimed warns on both.
+          for (const d of decs) {
+            const by = [...storedOf.entries()].filter(([, ss]) => ss.has(d.id)).map(([i]) => i);
+            if (by.length < 2) continue;
+            for (const i of by) {
+              const q = PERIODS[i];
+              if (!q) continue;
+              o.twice++;
+              const w = (await prepare(x, q)).lodgedBasWarnings;
+              if (!w.some((v) => v.code === 'DECREASE_CLAIMED_TWICE' && lists(v, d)))
+                fail(
+                  `(M4) ${name(q)} stores the ${d.date} decrease claimed twice without saying so`,
+                );
+            }
+          }
         } catch (e) {
           if (!(e instanceof LodgedBasError)) throw e;
           o.refused++;
@@ -846,7 +895,50 @@ const warnedAgainHistory = fc
     return [SETTINGS[0] ?? [['2026-07-01', 'monthly']], steps] as const;
   });
 
+/**
+ * T-0464 accounting review 1 (ADR-0140 A11, DL-1785): statements that record what was really
+ * lodged, even when wrong. `twice`: August is revised to claim July's decrease too (a double
+ * claim, M4), then July is revised to drop it or not. Otherwise (B2): September is revised to claim
+ * an August decrease while August's lodgement is not recorded yet, then August is recorded.
+ */
+const statementTruthHistory = fc
+  .tuple(fc.boolean(), fc.boolean(), fc.integer({ min: 1, max: 9 }), fc.boolean())
+  .map(([twice, resolve, gap, lodgeLater]) => {
+    const steps: Step[] = twice
+      ? [
+          { k: 'decrease', m: 0 },
+          { k: 'note', i: 0 },
+          { k: 'lodge', p: 0 },
+          { k: 'record', p: 0 },
+          { k: 'lodge', p: 1 },
+          { k: 'record', p: 1 },
+          { k: 'wait', days: gap },
+          { k: 'revise', p: 1, keep: 1 },
+          ...(resolve
+            ? [{ k: 'wait', days: 2 } as Step, { k: 'revise', p: 0, keep: 0 } as Step]
+            : []),
+          { k: 'prepare', p: 2 },
+        ]
+      : [
+          { k: 'decrease', m: 1 },
+          { k: 'note', i: 0 },
+          { k: 'lodge', p: 0 },
+          { k: 'record', p: 0 },
+          { k: 'lodge', p: 1 },
+          { k: 'lodge', p: 2 },
+          { k: 'record', p: 2 },
+          { k: 'wait', days: gap },
+          { k: 'revise', p: 2, keep: 1 },
+          { k: 'wait', days: 2 },
+          { k: 'record', p: 1 },
+          { k: 'prepare', p: 3 },
+        ];
+    if (lodgeLater) steps.push({ k: 'lodge', p: twice ? 2 : 3 });
+    return [SETTINGS[0] ?? [['2026-07-01', 'monthly']], steps] as const;
+  });
+
 const history = fc.oneof(
+  { weight: 2, arbitrary: statementTruthHistory },
   { weight: 3, arbitrary: warnedAgainHistory },
   { weight: 2, arbitrary: gapHistory },
   { weight: 3, arbitrary: catchUpHistory },
@@ -1008,6 +1100,8 @@ describe('SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS l
       revised: 0,
       confirmed: 0,
       refused: 0,
+      twice: 0,
+      earlierUnrecorded: 0,
       hiddenOverlap: 0,
       overlapRecorded: 0,
       sameDayHistories: 0,
@@ -1026,6 +1120,8 @@ describe('SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS l
         totals.revised += o.revised;
         totals.confirmed += o.confirmed;
         totals.refused += o.refused;
+        totals.twice += o.twice;
+        totals.earlierUnrecorded += o.earlierUnrecorded;
         totals.hiddenOverlap += o.hiddenOverlap;
         totals.overlapRecorded += o.overlapRecorded;
         if (o.sameDay) totals.sameDayHistories++;
@@ -1043,6 +1139,9 @@ describe('SS-PLAT-482 SS-PLAT-484 SS-PLAT-508: model-based property of the BAS l
     expect(totals.entered).toBeGreaterThan(0);
     expect(totals.revised).toBeGreaterThan(0);
     expect(totals.confirmed).toBeGreaterThan(0);
+    // Review 1: double claims recorded by a statement, and claims of an earlier unrecorded period.
+    expect(totals.twice).toBeGreaterThan(0);
+    expect(totals.earlierUnrecorded).toBeGreaterThan(0);
     // The warned-again case is common (at least one per ten histories), not left to chance.
     expect(totals.acknowledged).toBeGreaterThanOrEqual(Math.max(1, Math.floor(RUNS / 10)));
   }, 3_600_000);

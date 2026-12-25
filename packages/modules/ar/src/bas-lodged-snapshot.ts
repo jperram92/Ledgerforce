@@ -174,7 +174,7 @@ export async function recordLodgedBas(trx: Trx, c: RecordBasLodgement): Promise<
       treatment:
         m.kind === 'carried_in'
           ? 'carried_in'
-          : m.heldAtLodgement
+          : m.heldAtLodgement && m.claimedIn === null
             ? 'claimed_in_period'
             : 'excluded',
       sourceType: m.sourceType,
@@ -317,7 +317,10 @@ export async function confirmLodgedBasDecreases(
     if (o) {
       fail(
         'ALREADY_CLAIMED',
-        `${r.sourceType} ${r.sourceId} is already claimed in the BAS lodged for ${o.period_from}..${o.period_to}`,
+        `${r.sourceType} ${r.sourceId} is already claimed in the BAS lodged for ${o.period_from}..${o.period_to}. ` +
+          'If both BASs claimed it, enter what this BAS lodged as a lodgement statement instead: ' +
+          'LedgerForce then records the double claim and warns on both BASs until one is revised ' +
+          'with the ATO (T-0464 review 1 M4)',
       );
     }
   }

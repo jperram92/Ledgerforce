@@ -1,0 +1,35 @@
+     × the form label set (G7, G18) is stored as presented; only the labels given; no 0.00 fill 832ms
+     × negative figures, more than cents and labels not on the BAS are refused 239ms
+     × 1B that the record claims nothing for warns (STATEMENT_LABELS_DIFFER), it is not refused 335ms
+     × B2: September claimed an August decrease; August leaves it out, names September, and records 315ms
+     × M4: a decrease claimed on two BASs is recorded and warns on both until one is revised 264ms
+     × M1: an unrelated correction on September leaves "cannot rely" on August 458ms
+     × M2: August entered as checked and not claimed settles it, as a preparer confirmation does 377ms
+     × M3: a typo correction with unchanged ticks keeps the missed-claim warning; an answer settles it 325ms
+     × M6: a revision needs a confirmation that it was lodged with the ATO; the reference is kept 205ms
+     × minor 1: a correction after a revision keeps the revision day; lodging after it is refused 221ms
+     × minor 2: a revision recorded after another but revised earlier warns 230ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |db| packages/modules/ar/src/bas-lodged-statement-review.db.test.ts > SS-PLAT-560: statements hold the labels as presented on the BAS [T-0464 B1, M5] > the form label set (G7, G18) is stored as presented; only the labels given; no 0.00 fill
+LodgedBasError: unknown label G7
+ FAIL  |db| packages/modules/ar/src/bas-lodged-statement-review.db.test.ts > SS-PLAT-560: statements hold the labels as presented on the BAS [T-0464 B1, M5] > negative figures, more than cents and labels not on the BAS are refused
+AssertionError: expected 'OK' to be 'INVALID_STATEMENT' // Object.is equality
+ FAIL  |db| packages/modules/ar/src/bas-lodged-statement-review.db.test.ts > SS-PLAT-560: statements hold the labels as presented on the BAS [T-0464 B1, M5] > 1B that the record claims nothing for warns (STATEMENT_LABELS_DIFFER), it is not refused
+AssertionError: expected [] to have a length of 1 but got +0
+ FAIL  |db| packages/modules/ar/src/bas-lodged-statement-review.db.test.ts > SS-PLAT-561: a claim in another BAS is believed; a double claim is recorded and warns [T-0464 B2, M4] > B2: September claimed an August decrease; August leaves it out, names September, and records
+AssertionError: expected -75.01 to be close to +0, received difference is 75.01, but expected 0.005
+ FAIL  |db| packages/modules/ar/src/bas-lodged-statement-review.db.test.ts > SS-PLAT-561: a claim in another BAS is believed; a double claim is recorded and warns [T-0464 B2, M4] > M4: a decrease claimed on two BASs is recorded and warns on both until one is revised
+LodgedBasError: single_supply_variation 026f6f77-72ef-4064-9e10-0796f6b74bac is claimed by the BAS lodged for 2026-07-01..2026-07-31: record what that BAS claimed first
+ FAIL  |db| packages/modules/ar/src/bas-lodged-statement-review.db.test.ts > SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] > M1: an unrelated correction on September leaves "cannot rely" on August
+AssertionError: expected 'This BAS (lodged on 2026-09-21) was r…' to match /cannot rely/
+ FAIL  |db| packages/modules/ar/src/bas-lodged-statement-review.db.test.ts > SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] > M2: August entered as checked and not claimed settles it, as a preparer confirmation does
+AssertionError: expected 'This BAS (lodged on 2026-09-21) was r…' not to match /cannot rely/
+ FAIL  |db| packages/modules/ar/src/bas-lodged-statement-review.db.test.ts > SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] > M3: a typo correction with unchanged ticks keeps the missed-claim warning; an answer settles it
+AssertionError: expected [] to have a length of 1 but got +0
+ FAIL  |db| packages/modules/ar/src/bas-lodged-statement-review.db.test.ts > SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] > M6: a revision needs a confirmation that it was lodged with the ATO; the reference is kept
+AssertionError: expected 'OK' to be 'INVALID_STATEMENT' // Object.is equality
+ FAIL  |db| packages/modules/ar/src/bas-lodged-statement-review.db.test.ts > SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] > minor 1: a correction after a revision keeps the revision day; lodging after it is refused
+AssertionError: expected 'OK' to be 'INVALID_STATEMENT' // Object.is equality
+ FAIL  |db| packages/modules/ar/src/bas-lodged-statement-review.db.test.ts > SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] > minor 2: a revision recorded after another but revised earlier warns
+AssertionError: expected [] to have a length of 1 but got +0
+      Tests  11 failed (11)

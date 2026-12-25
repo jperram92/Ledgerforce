@@ -4,7 +4,7 @@
  * every query filters on the company and runs under RLS.
  */
 import type { Database } from '@ledgerforce/db';
-import { BAS_LABELS, type BasLabel } from '@ledgerforce/tax';
+import { BAS_LABELS, presentBas, type BasLabel } from '@ledgerforce/tax';
 import { Money } from '@ledgerforce/shared/money';
 import { sql, type Transaction } from 'kysely';
 
@@ -30,7 +30,22 @@ export interface LodgedBasRecordVersion {
   readonly recordedAt: string;
   readonly recordedOn: string;
   readonly superseded: boolean;
+  /** Review 1 M5: the labels this version stored (see LodgedBasSnapshot.labels), or null. */
+  readonly labels: Readonly<Record<string, string>> | null;
+  readonly labelForm: LabelForm | null;
+  /** The labels as presented on the BAS (raw figures presented with presentBas), or null. */
+  readonly presentedLabels: Readonly<Record<string, string>> | null;
+  /** Revision: confirmed by the preparer as lodged with the ATO (review 1 M6). */
+  readonly lodgedWithAto: boolean;
+  readonly atoReference: string | null;
 }
+
+/**
+ * How a record's labels are stored (review 1 B1, ADR-0140 A11): `raw`, the signed figures of
+ * LedgerForce's preparation (every BAS label, recorded at lodgement); `presented`, the figures as
+ * presented on the BAS (G7 and G18 included, never negative), only the labels the preparer gave.
+ */
+export type LabelForm = 'raw' | 'presented';
 export type SnapshotTreatment = 'excluded' | 'claimed_in_period' | 'carried_in';
 
 export interface SnapshotDecrease {
@@ -45,14 +60,25 @@ export interface SnapshotDecrease {
   readonly treatment: SnapshotTreatment;
   readonly decreaseNet: string;
   readonly decreaseTax: string;
+  /** Review 1 M3: answered by the preparer (a preparer confirmation answers every row). */
+  readonly checked: boolean;
 }
 
 export interface LodgedBasSnapshot {
   readonly snapshotId: string;
   readonly lodgementId: string;
   readonly origin: SnapshotOrigin;
-  /** The reported labels (`reportedRaw`) when lodged; null for a confirmed snapshot. */
-  readonly labels: Record<BasLabel, string> | null;
+  /**
+   * The stored labels: for `raw`, every BAS label (`reportedRaw` when lodged); for `presented`
+   * (statements), the labels given, as presented on the BAS. Null when none were stored (a
+   * confirmed snapshot, a statement without labels): never filled in.
+   */
+  readonly labels: Readonly<Record<string, string>> | null;
+  readonly labelForm: LabelForm | null;
+  /** The stored labels as presented on the BAS, or null (review 1 B1). */
+  readonly presentedLabels: Readonly<Record<string, string>> | null;
+  readonly lodgedWithAto: boolean;
+  readonly atoReference: string | null;
   readonly decreases: readonly SnapshotDecrease[];
   readonly recordedBy: string | null;
   /** ISO 8601. */
@@ -76,6 +102,17 @@ export interface LodgedBasSnapshot {
 
 const numeric = (v: string) => Money.of(v, 'AUD').toNumericString();
 
+/** Raw labels as presented on the BAS; null if they cannot be presented (a negative with no move). */
+function presentedOf(
+  raw: Readonly<Record<BasLabel, string>>,
+): Readonly<Record<string, string>> | null {
+  try {
+    return presentBas(raw).labels;
+  } catch {
+    return null;
+  }
+}
+
 /** The snapshot of one lodgement of the company, or null when none was stored. */
 export async function lodgedBasSnapshot(
   trx: Trx,
@@ -95,8 +132,11 @@ export async function lodgedBasSnapshot(
       recorded_by: string | null;
       created_at: string;
       recorded_on: string;
+      label_form: LabelForm;
+      lodged_with_ato: boolean;
+      ato_reference: string | null;
     }>`
-      SELECT id::text, lodgement_id::text, version, origin,
+      SELECT id::text, lodgement_id::text, version, origin, label_form, lodged_with_ato, ato_reference,
              to_char(lodged_on, 'YYYY-MM-DD') AS lodged_on,
              to_char(revised_on, 'YYYY-MM-DD') AS revised_on, reason, recorded_by::text,
              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at,
@@ -108,16 +148,28 @@ export async function lodgedBasSnapshot(
   const head = versions.at(-1);
   if (!head) return null;
   const labelRows = (
-    await sql<{ label: string; amount: string }>`
-      SELECT label, amount::text FROM app.bas_lodgement_record_label_effective
-       WHERE snapshot_id = ${head.id}::uuid`.execute(trx)
+    await sql<{ snapshot_id: string; label: string; amount: string }>`
+      SELECT snapshot_id::text, label, amount::text FROM app.bas_lodgement_record_label
+       WHERE lodgement_id = ${q.lodgementId.toLowerCase()}::uuid
+         AND snapshot_id = ANY(${sql.val(versions.map((v) => v.id))}::uuid[])`.execute(trx)
   ).rows;
-  const labels =
-    labelRows.length === 0
-      ? null
-      : (Object.fromEntries(
-          BAS_LABELS.map((l) => [l, numeric(labelRows.find((r) => r.label === l)?.amount ?? '0')]),
-        ) as Record<BasLabel, string>);
+  const labelsOf = (v: (typeof versions)[number]) => {
+    const rows = labelRows.filter((r) => r.snapshot_id === v.id);
+    if (rows.length === 0) return { labels: null, labelForm: null, presentedLabels: null };
+    if (v.label_form === 'presented') {
+      const labels = Object.fromEntries(rows.map((r) => [r.label, numeric(r.amount)]));
+      return { labels, labelForm: 'presented' as const, presentedLabels: labels };
+    }
+    const raw = Object.fromEntries(
+      BAS_LABELS.map((l) => [l, numeric(rows.find((r) => r.label === l)?.amount ?? '0')]),
+    ) as Record<BasLabel, string>;
+    return {
+      labels: raw,
+      labelForm: 'raw' as const,
+      presentedLabels: presentedOf(raw),
+    };
+  };
+  const headLabels = labelsOf(head);
   const decreases = (
     await sql<{
       source_type: SnapshotDecrease['sourceType'];
@@ -126,9 +178,10 @@ export async function lodgedBasSnapshot(
       treatment: SnapshotTreatment;
       decrease_net: string;
       decrease_tax: string;
+      checked: boolean;
     }>`
       SELECT source_type, source_id::text, entry_id::text, treatment, decrease_net::text,
-             decrease_tax::text
+             decrease_tax::text, checked
         FROM app.bas_lodgement_record_decrease_effective
        WHERE company_id = ${companyId}::uuid AND snapshot_id = ${head.id}::uuid
        ORDER BY treatment, source_type, source_id`.execute(trx)
@@ -139,12 +192,15 @@ export async function lodgedBasSnapshot(
     treatment: r.treatment,
     decreaseNet: numeric(r.decrease_net),
     decreaseTax: numeric(r.decrease_tax),
+    checked: r.checked,
   }));
   return {
     snapshotId: head.id,
     lodgementId: head.lodgement_id,
     origin: head.origin,
-    labels,
+    ...headLabels,
+    lodgedWithAto: head.lodged_with_ato,
+    atoReference: head.ato_reference,
     decreases,
     recordedBy: head.recorded_by,
     recordedAt: head.created_at,
@@ -163,6 +219,9 @@ export async function lodgedBasSnapshot(
       recordedAt: v.created_at,
       recordedOn: v.recorded_on,
       superseded: i < versions.length - 1,
+      ...labelsOf(v),
+      lodgedWithAto: v.lodged_with_ato,
+      atoReference: v.ato_reference,
     })),
   };
 }

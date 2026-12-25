@@ -9,16 +9,26 @@
  * - `revision`: the BAS was revised with the ATO on `revisedOn`;
  * - `correction`: the record was mistyped (the lodgement day, or the decreases ticked).
  * Nothing is updated or deleted; the latest version is the effective record that carry-forward and
- * the lodged-BAS warnings read. A decrease is claimed by at most one effective record
- * (ALREADY_CLAIMED; the database checks it again at commit). The same statement again is a replay.
+ * the lodged-BAS warnings read. The same statement again is a replay.
  *
- * Refusals: UNKNOWN_LODGEMENT, INVALID_STATEMENT (reason, kind, days, labels), NOT_A_CANDIDATE,
- * ALREADY_CLAIMED. Nothing posts; no ledger table is written.
+ * Accounting review 1 (ADR-0140 A11, DL-1783..DL-1785): the record says what was really lodged,
+ * even when that was wrong, and LedgerForce warns until the error is dealt with.
+ * - Labels are as presented on the BAS (G7 and G18 included, never negative, at most cents), and
+ *   only those given are stored (B1, M5, minor 3). Without labels, a statement keeps the labels of
+ *   an earlier statement, never LedgerForce's prepared figures.
+ * - A decrease another BAS also claims may be claimed: a real double claim is recorded and warns
+ *   on both BASs until one is revised (M4). No ALREADY_CLAIMED refusal for statements.
+ * - `checked` lists the decreases the preparer answered for; only those settle a warning (M3).
+ * - A revision needs `lodgedWithAto` (LedgerForce sends nothing to the ATO) and may carry the ATO
+ *   reference (M6); a correction keeps the revision day and cannot move the lodgement past it.
+ *
+ * Refusals: UNKNOWN_LODGEMENT, INVALID_STATEMENT (reason, kind, days, labels, ATO confirmation),
+ * NOT_A_CANDIDATE. Nothing posts; no ledger table is written.
  */
 import type { Database } from '@ledgerforce/db';
 import { closeBasRecordingFence } from '@ledgerforce/ledger';
 import { Money } from '@ledgerforce/shared/money';
-import { BAS_LABELS, type BasLabel } from '@ledgerforce/tax';
+import { BAS_LABELS, PRESENTED_BAS_LABELS } from '@ledgerforce/tax';
 import { sql, type Transaction } from 'kysely';
 import { companyToday } from './adjustment-notes.ts';
 import { LodgedBasError, type LodgedBasErrorCode } from './bas-lodged-snapshot.ts';
@@ -39,10 +49,23 @@ export interface RecordLodgedBasStatement {
   readonly lodgedOn?: string;
   /** Revision only (required): the day the BAS was revised with the ATO. */
   readonly revisedOn?: string;
-  /** The labels as lodged or revised; labels left out keep the stored amount (or 0). */
+  /**
+   * The labels as presented on the BAS as lodged or revised (G7 and G18 included, never negative,
+   * at most cents); only these are stored. Left out: an earlier statement's labels are kept, or
+   * none are stored.
+   */
   readonly labels?: Readonly<Record<string, string>>;
   /** The decreases with GST over $75 the BAS claimed (in its period or carried in). */
   readonly claimed: readonly { sourceType: string; sourceId: string }[];
+  /**
+   * The decreases the preparer answered for: checked against the BAS as lodged, claimed (listed
+   * in `claimed`) or not. Only these settle a warning about them (review 1 M3).
+   */
+  readonly checked?: readonly { sourceType: string; sourceId: string }[];
+  /** Revision only (required true): the revision was lodged with the ATO (review 1 M6). */
+  readonly lodgedWithAto?: boolean;
+  /** Revision only: the ATO's reference for the revision, if known (1 to 50 characters). */
+  readonly atoReference?: string;
   readonly recordedBy?: string;
 }
 
@@ -54,10 +77,16 @@ const fail = (code: LodgedBasErrorCode, message: string): never => {
   throw new LodgedBasError(code, message);
 };
 
-/** A decimal string for a label amount, NUMERIC(19,4); refused otherwise. */
-function amountOf(label: string, v: string): string {
-  if (!/^-?\d{1,15}(\.\d{1,4})?$/.test(v)) {
-    return fail('INVALID_STATEMENT', `label ${label} must be an amount, for example 1234.56`);
+/**
+ * A label amount as presented on a BAS: whole dollars or dollars and cents, never negative
+ * (review 1 M5); refused otherwise.
+ */
+function amountOf(label: string, v: unknown): string {
+  if (typeof v !== 'string' || !/^\d{1,15}(\.\d{1,2})?$/.test(v)) {
+    return fail(
+      'INVALID_STATEMENT',
+      `label ${label} must be an amount as on the BAS, in dollars or dollars and cents and not negative, for example 1234 or 1234.56`,
+    );
   }
   return Money.of(v, 'AUD').toNumericString();
 }
@@ -186,6 +215,22 @@ export async function recordLodgedBasStatement(
   if (c.kind !== 'revision' && c.revisedOn !== undefined) {
     fail('INVALID_STATEMENT', 'only a revision has a revision day');
   }
+  if (c.kind === 'revision' && c.lodgedWithAto !== true) {
+    fail(
+      'INVALID_STATEMENT',
+      'LedgerForce sends nothing to the ATO: lodge the revision with the ATO first, then confirm it was lodged',
+    );
+  }
+  if (c.kind !== 'revision' && (c.lodgedWithAto !== undefined || c.atoReference !== undefined)) {
+    fail('INVALID_STATEMENT', 'only a revision has an ATO confirmation and reference');
+  }
+  const atoReference = typeof c.atoReference === 'string' ? c.atoReference.trim() : null;
+  if (
+    c.atoReference !== undefined &&
+    (atoReference === null || atoReference.length < 1 || atoReference.length > 50)
+  ) {
+    fail('INVALID_STATEMENT', 'the ATO reference has 1 to 50 characters');
+  }
   if (c.kind !== 'correction' && c.lodgedOn !== undefined) {
     fail('INVALID_STATEMENT', 'only a correction changes the lodgement day');
   }
@@ -212,17 +257,35 @@ export async function recordLodgedBasStatement(
       `the lodgement day must be after the period end ${l.period_to} and not after today`,
     );
   }
-  const revisedOn = c.revisedOn ?? null;
-  if (revisedOn !== null && (revisedOn < lodgedOn || revisedOn > today)) {
+  // Minor 1: a correction keeps the revision day of the record it corrects.
+  const revisedOn =
+    c.revisedOn ??
+    (c.kind === 'correction'
+      ? ((await lodgedBasSnapshot(trx, { companyId, lodgementId: l.id }))?.revisedOn ?? null)
+      : null);
+  if (
+    c.revisedOn !== undefined &&
+    revisedOn !== null &&
+    (revisedOn < lodgedOn || revisedOn > today)
+  ) {
     fail(
       'INVALID_STATEMENT',
       `the revision day must be on or after the lodgement day ${lodgedOn} and not after today`,
     );
   }
-  for (const k of Object.keys(c.labels ?? {})) {
-    if (!(BAS_LABELS as readonly string[]).includes(k))
-      fail('INVALID_STATEMENT', `unknown label ${k}`);
+  if (c.kind === 'correction' && revisedOn !== null && lodgedOn > revisedOn) {
+    fail('INVALID_STATEMENT', `the lodgement day must not be after the revision day ${revisedOn}`);
   }
+  const given =
+    c.labels === undefined
+      ? null
+      : Object.fromEntries(
+          Object.entries(c.labels).map(([k, v]) => {
+            if (!(PRESENTED_BAS_LABELS as readonly string[]).includes(k))
+              fail('INVALID_STATEMENT', `label ${k} is not a label of the BAS`);
+            return [k, amountOf(k, v)];
+          }),
+        );
 
   const candidates = await candidatesOf(trx, companyId, l.period_to);
   const key = (m: { sourceType: string; sourceId: string }) =>
@@ -238,13 +301,27 @@ export async function recordLodgedBasStatement(
     }
     claimed.add(key(k));
   }
+  const checked = new Set<string>();
+  for (const k of c.checked ?? []) {
+    if (!byKey.has(key(k))) {
+      fail(
+        'NOT_A_CANDIDATE',
+        `${k.sourceType} ${k.sourceId} is not a decrease with GST over $75 dated up to ${l.period_to}`,
+      );
+    }
+    checked.add(key(k));
+  }
+  // A decrease of an earlier period checked and not claimed is stored as excluded, to keep the
+  // answer (review 1 M2).
   const rows = candidates.flatMap((m) => {
     const own = m.entry_date >= l.period_from;
-    const isClaimed = claimed.has(`${m.source_type}:${m.source_id}`);
-    if (!own && !isClaimed) return [];
+    const k = `${m.source_type}:${m.source_id}`;
+    const isClaimed = claimed.has(k);
+    if (!own && !isClaimed && !checked.has(k)) return [];
     return [
       {
         treatment: !isClaimed ? 'excluded' : own ? 'claimed_in_period' : 'carried_in',
+        checked: checked.has(k),
         sourceType: m.source_type,
         sourceId: m.source_id,
         entryId: m.entry_id,
@@ -254,29 +331,26 @@ export async function recordLodgedBasStatement(
     ];
   });
 
-  const labelsOf = (current: LodgedBasSnapshot | null): Record<BasLabel, string> | null => {
-    if (c.labels === undefined) return current?.labels ?? null;
-    const given = c.labels;
-    return Object.fromEntries(
-      BAS_LABELS.map((lb) => [
-        lb,
-        given[lb] !== undefined ? amountOf(lb, given[lb]) : (current?.labels?.[lb] ?? '0.0000'),
-      ]),
-    ) as Record<BasLabel, string>;
-  };
-  const sameAs = (current: LodgedBasSnapshot | null, labels: Record<BasLabel, string> | null) =>
+  // Labels given replace; none given keep an earlier statement's (never prepared figures, M5).
+  const labelsOf = (current: LodgedBasSnapshot | null): Record<string, string> | null =>
+    given ?? (current?.labelForm === 'presented' ? { ...current.labels } : null);
+  const sorted = (o: Readonly<Record<string, string>> | null) =>
+    o === null ? null : JSON.stringify(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
+  const sameAs = (current: LodgedBasSnapshot | null, labels: Record<string, string> | null) =>
     current !== null &&
     current.origin === c.kind &&
     current.lodgedOn === lodgedOn &&
     current.revisedOn === revisedOn &&
     current.reason === reason &&
-    JSON.stringify(current.labels) === JSON.stringify(labels) &&
+    current.atoReference === atoReference &&
+    current.labelForm === (labels ? 'presented' : null) &&
+    sorted(current.labels) === sorted(labels) &&
     current.decreases
-      .map((d) => `${d.treatment}:${d.sourceType}:${d.sourceId}`)
+      .map((d) => `${d.treatment}:${d.sourceType}:${d.sourceId}:${String(d.checked)}`)
       .sort()
       .join(',') ===
       rows
-        .map((r) => `${r.treatment}:${r.sourceType}:${r.sourceId}`)
+        .map((r) => `${r.treatment}:${r.sourceType}:${r.sourceId}:${String(r.checked)}`)
         .sort()
         .join(',');
 
@@ -288,24 +362,8 @@ export async function recordLodgedBasStatement(
   const labels = labelsOf(current);
   if (current && sameAs(current, labels)) return { ...current, replayed: true };
 
-  for (const r of rows.filter((x) => x.treatment !== 'excluded')) {
-    const other = (
-      await sql<{ period_from: string; period_to: string }>`
-        SELECT to_char(o.period_from, 'YYYY-MM-DD') AS period_from,
-               to_char(o.period_to, 'YYYY-MM-DD') AS period_to
-          FROM app.bas_lodgement_record_decrease_effective x
-          JOIN app.bas_lodgement o ON o.tenant_id = x.tenant_id AND o.id = x.lodgement_id
-         WHERE x.company_id = ${companyId}::uuid AND x.lodgement_id <> ${l.id}::uuid
-           AND x.source_type = ${r.sourceType} AND x.source_id = ${r.sourceId}::uuid
-           AND x.treatment <> 'excluded'`.execute(trx)
-    ).rows[0];
-    if (other) {
-      fail(
-        'ALREADY_CLAIMED',
-        `${r.sourceType} ${r.sourceId} is claimed by the BAS lodged for ${other.period_from}..${other.period_to}: record what that BAS claimed first`,
-      );
-    }
-  }
+  // Review 1 M4: a decrease another BAS also claims is recorded as claimed here when that is what
+  // was lodged; the lodged-BAS warnings then say it was claimed twice until one is revised.
   await insertLodgementStatement(trx, {
     companyId,
     lodgementId: l.id,
@@ -315,6 +373,9 @@ export async function recordLodgedBasStatement(
     revisedOn,
     reason,
     labels,
+    labelForm: 'presented',
+    lodgedWithAto: c.kind === 'revision',
+    atoReference,
     rows,
     recordedBy: c.recordedBy ?? null,
   });
@@ -335,8 +396,13 @@ export async function insertLodgementStatement(
     revisedOn: string | null;
     reason: string | null;
     labels: Readonly<Record<string, string>> | null;
+    /** 'presented' for statements; 'raw' (every BAS label) for the recording kinds. */
+    labelForm?: 'raw' | 'presented';
+    lodgedWithAto?: boolean;
+    atoReference?: string | null;
     rows: readonly {
       treatment: string;
+      checked?: boolean;
       sourceType: string;
       sourceId: string;
       entryId: string;
@@ -346,31 +412,42 @@ export async function insertLodgementStatement(
     recordedBy: string | null;
   },
 ): Promise<string> {
+  const labelForm = s.labelForm ?? 'raw';
+  // Raw labels are every BAS label; presented labels only those given (review 1 B1, minor 3).
+  const labelKeys = s.labels
+    ? labelForm === 'raw'
+      ? [...BAS_LABELS]
+      : Object.keys(s.labels).sort()
+    : [];
   const id =
     (
       await sql<{ id: string }>`
         INSERT INTO app.bas_lodgement_statement
           (company_id, lodgement_id, version, kind, lodged_on, revised_on, reason, label_count,
-           decrease_count, recorded_by)
+           decrease_count, recorded_by, label_form, lodged_with_ato, ato_reference)
         VALUES (${s.companyId}::uuid, ${s.lodgementId}::uuid, ${s.version}, ${s.kind},
                 ${s.lodgedOn}::date, ${s.revisedOn}::date, ${s.reason},
-                ${s.labels ? BAS_LABELS.length : 0}, ${s.rows.length}, ${s.recordedBy}::uuid)
+                ${labelKeys.length}, ${s.rows.length}, ${s.recordedBy}::uuid,
+                ${labelForm}, ${s.lodgedWithAto ?? false}, ${s.atoReference ?? null})
         RETURNING id::text`.execute(trx)
     ).rows[0]?.id ?? '';
-  if (s.labels) {
+  if (s.labels && labelKeys.length > 0) {
     const labels = s.labels;
     await sql`
       INSERT INTO app.bas_lodgement_statement_label (statement_id, label, amount)
-      VALUES ${sql.join(BAS_LABELS.map((lb) => sql`(${id}::uuid, ${lb}, ${labels[lb] ?? '0'}::numeric)`))}`.execute(
+      VALUES ${sql.join(labelKeys.map((lb) => sql`(${id}::uuid, ${lb}, ${labels[lb] ?? '0'}::numeric)`))}`.execute(
       trx,
     );
   }
   for (const r of s.rows) {
     await sql`
       INSERT INTO app.bas_lodgement_statement_decrease
-        (company_id, statement_id, treatment, source_type, source_id, entry_id, decrease_net, decrease_tax)
+        (company_id, statement_id, treatment, source_type, source_id, entry_id, decrease_net,
+         decrease_tax, checked)
       VALUES (${s.companyId}::uuid, ${id}::uuid, ${r.treatment}, ${r.sourceType}, ${r.sourceId}::uuid,
-              ${r.entryId}::uuid, ${r.net}::numeric, ${r.tax}::numeric)`.execute(trx);
+              ${r.entryId}::uuid, ${r.net}::numeric, ${r.tax}::numeric, ${r.checked ?? false})`.execute(
+      trx,
+    );
   }
   return id;
 }

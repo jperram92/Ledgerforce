@@ -18,9 +18,15 @@
 --   entered, revision and correction.
 -- * app.bas_lodgement_statement_label / _decrease: as the 0116 label and decrease tables, with the
 --   same "complete once stored" counts (0117) and the same real-decrease check.
--- * A decrease is claimed by at most one lodgement's effective record (RQ-0257 F1: an error is
---   corrected once): a deferred check at commit, under a per-tenant advisory lock, on every new
---   statement and every new 0116 snapshot.
+-- * A decrease is claimed by at most one lodgement's effective record when that record is one of
+--   LedgerForce's own (at lodgement, preparer confirmed; RQ-0257 F1: an error is corrected once):
+--   a deferred check at commit, under a per-tenant advisory lock. Statements (entered, revision,
+--   correction) say what a BAS really lodged and may record a double claim, which then warns on
+--   both BASs (review 1 M4, ADR-0140 A11).
+-- * Review 1 (ADR-0140 A11): statements hold the labels as presented on the BAS (label_form),
+--   only the labels given; each statement decrease row says whether the preparer answered for it
+--   (checked); a revision carries the confirmation that it was lodged with the ATO and an optional
+--   ATO reference; a correction keeps the revision day.
 -- * Views (security_invoker, the caller's RLS applies): app.bas_lodgement_effective (lodgements
 --   with the effective lodgement day), app.bas_lodgement_record (every version),
 --   app.bas_lodgement_record_decrease (every version's decreases),
@@ -43,13 +49,23 @@ CREATE TABLE app.bas_lodgement_statement (
   revised_on      date,
   reason          text        CHECK (reason IS NULL OR length(btrim(reason)) BETWEEN 1 AND 500),
   label_count     integer     NOT NULL DEFAULT 0 CHECK (label_count >= 0),
+  -- Review 1 B1 (ADR-0140 A11): statements hold the labels as presented on the BAS (G7 and G18
+  -- included, never negative); the recording kinds hold the raw signed figures of the preparation.
+  label_form      text        NOT NULL DEFAULT 'raw' CHECK (label_form IN ('raw', 'presented')),
+  -- Review 1 M6: a revision is recorded only once the preparer confirms it was lodged with the ATO.
+  lodged_with_ato boolean     NOT NULL DEFAULT false,
+  ato_reference   text        CHECK (ato_reference IS NULL OR length(btrim(ato_reference)) BETWEEN 1 AND 50),
   decrease_count  integer     NOT NULL DEFAULT 0 CHECK (decrease_count >= 0),
   recorded_by     uuid,
   created_at      timestamptz NOT NULL DEFAULT clock_timestamp(),
   UNIQUE (tenant_id, id),
   UNIQUE (tenant_id, company_id, id),
   UNIQUE (tenant_id, lodgement_id, version),
-  CHECK ((kind = 'revision') = (revised_on IS NOT NULL)),
+  -- Review 1 minor 1: a correction after a revision keeps the revision day.
+  CHECK (kind <> 'revision' OR revised_on IS NOT NULL),
+  CHECK (kind IN ('revision', 'correction') OR revised_on IS NULL),
+  CHECK (kind <> 'revision' OR lodged_with_ato),
+  CHECK ((kind IN ('entered', 'revision', 'correction')) = (label_form = 'presented')),
   CHECK (revised_on IS NULL OR revised_on >= lodged_on),
   CHECK (kind IN ('at_lodgement', 'preparer_confirmed') OR reason IS NOT NULL),
   CHECK (kind NOT IN ('at_lodgement', 'preparer_confirmed') OR version = 1),
@@ -88,6 +104,9 @@ CREATE TABLE app.bas_lodgement_statement_decrease (
   entry_id      uuid          NOT NULL,
   decrease_net  numeric(19,4) NOT NULL CHECK (decrease_net > 0),
   decrease_tax  numeric(19,4) NOT NULL CHECK (decrease_tax > 0),
+  -- Review 1 M3: the preparer answered for this decrease (checked it against the BAS as lodged).
+  -- Only an answered row settles a warning about it; a prefilled tick left unchanged does not.
+  checked       boolean       NOT NULL DEFAULT false,
   UNIQUE (tenant_id, id),
   UNIQUE (tenant_id, statement_id, source_type, source_id),
   FOREIGN KEY (tenant_id, company_id, statement_id)
@@ -276,12 +295,14 @@ GRANT SELECT, INSERT ON app.bas_lodgement_statement_decrease TO lf_app;
 -- Every version of a lodgement's record: the 0116 snapshot as version 0, then the statements.
 CREATE VIEW app.bas_lodgement_record WITH (security_invoker = true) AS
   SELECT s.tenant_id, s.company_id, s.lodgement_id, s.id, 0 AS version, s.origin,
-         l.lodged_on, NULL::date AS revised_on, NULL::text AS reason, s.recorded_by, s.created_at
+         l.lodged_on, NULL::date AS revised_on, NULL::text AS reason, s.recorded_by, s.created_at,
+         'raw'::text AS label_form, false AS lodged_with_ato, NULL::text AS ato_reference
     FROM app.bas_lodgement_snapshot s
     JOIN app.bas_lodgement l ON l.tenant_id = s.tenant_id AND l.id = s.lodgement_id
   UNION ALL
   SELECT t.tenant_id, t.company_id, t.lodgement_id, t.id, t.version, t.kind, t.lodged_on,
-         t.revised_on, t.reason, t.recorded_by, t.created_at
+         t.revised_on, t.reason, t.recorded_by, t.created_at, t.label_form, t.lodged_with_ato,
+         t.ato_reference
     FROM app.bas_lodgement_statement t;
 COMMENT ON VIEW app.bas_lodgement_record IS
   'Every version of a lodged BAS record: the 0116 snapshot (version 0) and the 0120 statements (T-0464). security_invoker: the caller''s RLS applies.';
@@ -295,12 +316,12 @@ COMMENT ON VIEW app.bas_lodgement_record_effective IS
   'The effective (latest) record of each lodged BAS (T-0464, ADR-0140 A10). security_invoker.';
 
 CREATE VIEW app.bas_lodgement_record_label_effective WITH (security_invoker = true) AS
-  SELECT e.tenant_id, e.lodgement_id, e.id AS snapshot_id, x.label, x.amount
+  SELECT e.tenant_id, e.lodgement_id, e.id AS snapshot_id, x.label, x.amount, e.label_form
     FROM app.bas_lodgement_record_effective e
     JOIN app.bas_lodgement_snapshot_label x ON x.tenant_id = e.tenant_id AND x.snapshot_id = e.id
    WHERE e.version = 0
   UNION ALL
-  SELECT e.tenant_id, e.lodgement_id, e.id, y.label, y.amount
+  SELECT e.tenant_id, e.lodgement_id, e.id, y.label, y.amount, e.label_form
     FROM app.bas_lodgement_record_effective e
     JOIN app.bas_lodgement_statement_label y ON y.tenant_id = e.tenant_id AND y.statement_id = e.id
    WHERE e.version > 0;
@@ -308,14 +329,27 @@ COMMENT ON VIEW app.bas_lodgement_record_label_effective IS
   'Labels of the effective record of each lodged BAS (T-0464). security_invoker.';
 
 -- The decreases of every version (snapshot_id names the version's id).
+CREATE VIEW app.bas_lodgement_record_label WITH (security_invoker = true) AS
+  SELECT x.tenant_id, s.lodgement_id, x.snapshot_id, x.label, x.amount, 'raw'::text AS label_form
+    FROM app.bas_lodgement_snapshot_label x
+    JOIN app.bas_lodgement_snapshot s ON s.tenant_id = x.tenant_id AND s.id = x.snapshot_id
+  UNION ALL
+  SELECT y.tenant_id, t.lodgement_id, y.statement_id, y.label, y.amount, t.label_form
+    FROM app.bas_lodgement_statement_label y
+    JOIN app.bas_lodgement_statement t ON t.tenant_id = y.tenant_id AND t.id = y.statement_id;
+COMMENT ON VIEW app.bas_lodgement_record_label IS
+  'Labels of every version of a lodged BAS record, for the version history an auditor reads (T-0464 review 1 M5). security_invoker.';
+
 CREATE VIEW app.bas_lodgement_record_decrease WITH (security_invoker = true) AS
   SELECT x.tenant_id, x.company_id, s.lodgement_id, x.snapshot_id, x.treatment, x.source_type,
-         x.source_id, x.entry_id, x.decrease_net, x.decrease_tax
+         x.source_id, x.entry_id, x.decrease_net, x.decrease_tax,
+         s.origin = 'preparer_confirmed' AS checked
     FROM app.bas_lodgement_snapshot_decrease x
     JOIN app.bas_lodgement_snapshot s ON s.tenant_id = x.tenant_id AND s.id = x.snapshot_id
   UNION ALL
   SELECT y.tenant_id, y.company_id, t.lodgement_id, y.statement_id, y.treatment, y.source_type,
-         y.source_id, y.entry_id, y.decrease_net, y.decrease_tax
+         y.source_id, y.entry_id, y.decrease_net, y.decrease_tax,
+         y.checked OR t.kind = 'preparer_confirmed' AS checked
     FROM app.bas_lodgement_statement_decrease y
     JOIN app.bas_lodgement_statement t ON t.tenant_id = y.tenant_id AND t.id = y.statement_id;
 COMMENT ON VIEW app.bas_lodgement_record_decrease IS
@@ -339,7 +373,7 @@ COMMENT ON VIEW app.bas_lodgement_effective IS
   'BAS lodgements with the effective lodgement day (T-0464, ADR-0140 A10); recorded_lodged_on is the day first recorded. security_invoker.';
 
 GRANT SELECT ON app.bas_lodgement_record, app.bas_lodgement_record_effective,
-  app.bas_lodgement_record_decrease,
+  app.bas_lodgement_record_decrease, app.bas_lodgement_record_label,
   app.bas_lodgement_record_label_effective, app.bas_lodgement_record_decrease_effective,
   app.bas_lodgement_effective TO lf_app;
 
@@ -352,6 +386,15 @@ AS $$
 DECLARE
   dup record;
 BEGIN
+  -- Review 1 M4 (ADR-0140 A11): a statement says what a BAS really lodged, so a decrease it
+  -- claims may also be claimed by another BAS (a real double claim, which then warns on both until
+  -- one is revised). Only the recording kinds, built from LedgerForce's own preparation, are held
+  -- to one claim.
+  IF TG_TABLE_NAME = 'bas_lodgement_statement' THEN
+    IF to_jsonb(NEW) ->> 'kind' IN ('entered', 'revision', 'correction') THEN
+      RETURN NULL;
+    END IF;
+  END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('lf.bas-claims:' || NEW.tenant_id::text, 0));
   SELECT d.source_type, d.source_id INTO dup
     FROM app.bas_lodgement_record_decrease_effective d
@@ -371,7 +414,7 @@ BEGIN
 END
 $$;
 COMMENT ON FUNCTION app.bas_lodgement_effective_one_claim() IS
-  'Deferred: a decrease is claimed by at most one lodged BAS''s effective record (T-0464, RQ-0257 F1, migration 0120).';
+  'Deferred: a decrease claimed by a recording (at lodgement, preparer confirmed) is claimed by no other lodged BAS''s effective record; statements may record a real double claim (T-0464, RQ-0257 F1, ADR-0140 A11, migration 0120).';
 
 CREATE CONSTRAINT TRIGGER bas_lodgement_statement_one_claim
   AFTER INSERT ON app.bas_lodgement_statement

@@ -718,6 +718,10 @@ export interface BasLodgementStatementTable {
   reason: string | null;
   label_count: Generated<number>;
   decrease_count: Generated<number>;
+  /** Review 1 B1: 'presented' for statements, 'raw' for the recording kinds. */
+  label_form: Generated<'raw' | 'presented'>;
+  lodged_with_ato: Generated<boolean>;
+  ato_reference: string | null;
   recorded_by: string | null;
   created_at: Timestamp;
 }
@@ -742,6 +746,8 @@ export interface BasLodgementStatementDecreaseTable {
   entry_id: string;
   decrease_net: string;
   decrease_tax: string;
+  /** Review 1 M3: the preparer answered for this decrease. */
+  checked: Generated<boolean>;
 }
 
 /** Adjustment note issued for a decreasing adjustment (migration 0104, T-0293, ADR-0140); immutable. */

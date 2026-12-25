@@ -422,6 +422,8 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     version: () => '1',
     lodged_on: () => '2026-11-21',
     reason: () => 'As lodged',
+    // T-0464 review 1 B1: statements hold presented labels.
+    label_form: () => 'presented',
   },
   'app.bas_lodgement_statement_label': { label: () => 'G1', amount: () => '1' },
   'app.bas_lodgement_statement_decrease': {
