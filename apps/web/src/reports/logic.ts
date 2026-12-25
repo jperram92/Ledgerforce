@@ -212,7 +212,8 @@ const REFUSALS: Readonly<Record<string, string>> = {
 };
 
 /** T-0464: statement refusals whose server message names the field to fix. */
-const SAY_WHY = new Set(['INVALID_STATEMENT', 'NOT_A_CANDIDATE']);
+// T-0464 review 1 M4: ALREADY_CLAIMED (a preparer confirmation) says why and what to do.
+const SAY_WHY = new Set(['INVALID_STATEMENT', 'NOT_A_CANDIDATE', 'ALREADY_CLAIMED']);
 
 export function reportMessage(error: unknown): string {
   if (error instanceof AdminApiError) {

@@ -29,9 +29,17 @@
  *   T-0464, ADR-0140 A10, DL-1739): `recordLodgedBasStatement` stores a new version of the record
  *   (entered, revision or correction) that supersedes the previous one. 201 when stored; 200 with
  *   `replayed` when the same statement is the effective record already; INVALID_STATEMENT and
- *   NOT_A_CANDIDATE 422; ALREADY_CLAIMED 409; unknown lodgement 404; a malformed body 400. The
+ *   NOT_A_CANDIDATE 422; unknown lodgement 404; a malformed body 400. The
  *   preparation of a lodged BAS adds `statement_candidates`, and `snapshot` adds `version`,
  *   `lodged_on`, `revised_on`, `reason` and `history`.
+ *   Accounting review 1 (ADR-0140 A11, DL-1783..DL-1785): `labels` are as presented on the BAS
+ *   (the 14 labels of the page, G7 and G18 included; whole dollars or cents; never negative), and
+ *   only those sent are stored; `checked: [{source_type, source_id}]` lists the decreases the
+ *   preparer answered for; a revision needs `lodged_with_ato: true` and may carry `ato_reference`.
+ *   A decrease another BAS claims may be claimed (a recorded double claim warns on both BASs), so
+ *   statements have no ALREADY_CLAIMED. `snapshot` adds `label_form`, `presented_labels`,
+ *   `lodged_with_ato`, `ato_reference`, `checked` per decrease, and labels per version in
+ *   `history`. The audit entry carries the labels, the claims and the answers.
  *
  * Money in responses is a decimal string ("100.0000").
  */
@@ -145,6 +153,11 @@ const snapshotView = (s: LodgedBasSnapshot) => ({
   lodgement_id: s.lodgementId,
   origin: s.origin,
   labels: s.labels,
+  // T-0464 review 1 (ADR-0140 A11): how the labels are stored, and as presented on the BAS.
+  label_form: s.labelForm,
+  presented_labels: s.presentedLabels,
+  lodged_with_ato: s.lodgedWithAto,
+  ato_reference: s.atoReference,
   decreases: s.decreases.map((d) => ({
     source_type: d.sourceType,
     source_id: d.sourceId,
@@ -152,6 +165,7 @@ const snapshotView = (s: LodgedBasSnapshot) => ({
     treatment: d.treatment,
     decrease_net: d.decreaseNet,
     decrease_tax: d.decreaseTax,
+    checked: d.checked,
   })),
   recorded_by: s.recordedBy,
   recorded_at: s.recordedAt,
@@ -171,6 +185,11 @@ const snapshotView = (s: LodgedBasSnapshot) => ({
     recorded_at: h.recordedAt,
     recorded_on: h.recordedOn,
     superseded: h.superseded,
+    labels: h.labels,
+    label_form: h.labelForm,
+    presented_labels: h.presentedLabels,
+    lodged_with_ato: h.lodgedWithAto,
+    ato_reference: h.atoReference,
   })),
 });
 
@@ -236,6 +255,8 @@ function preparationView(p: SingleSupplyBasPreparation) {
       ...decreaseView(m),
       kind: m.kind,
       held_at_lodgement: m.heldAtLodgement,
+      // T-0464 review 1 B2: another lodged BAS's record claims it, so this BAS leaves it out.
+      claimed_in: m.claimedIn ? { from: m.claimedIn.from, to: m.claimedIn.to } : null,
     })),
     lodged_bas_warnings: p.lodgedBasWarnings.map(lodgedWarningView),
   };
@@ -450,16 +471,30 @@ export class BasController {
         labels[k] = v as string;
       }
     }
-    const claimedIn = b['claimed'];
-    if (!Array.isArray(claimedIn)) bad('claimed must be a list', 'INVALID_STATEMENT');
-    const claimed = (claimedIn as unknown[]).map((x) => {
-      const o = typeof x === 'object' && x !== null ? (x as Record<string, unknown>) : {};
-      const sourceType = o['source_type'];
-      if (typeof sourceType !== 'string' || !SOURCE_TYPES.includes(sourceType)) {
-        bad(`source_type must be one of ${SOURCE_TYPES.join(', ')}`, 'INVALID_STATEMENT');
-      }
-      return { sourceType: sourceType as string, sourceId: uuid(o['source_id'], 'source_id') };
-    });
+    const decreasesOf = (name: string, list: unknown) => {
+      if (!Array.isArray(list)) bad(`${name} must be a list`, 'INVALID_STATEMENT');
+      return (list as unknown[]).map((x) => {
+        const o = typeof x === 'object' && x !== null ? (x as Record<string, unknown>) : {};
+        const sourceType = o['source_type'];
+        if (typeof sourceType !== 'string' || !SOURCE_TYPES.includes(sourceType)) {
+          bad(`source_type must be one of ${SOURCE_TYPES.join(', ')}`, 'INVALID_STATEMENT');
+        }
+        return { sourceType: sourceType as string, sourceId: uuid(o['source_id'], 'source_id') };
+      });
+    };
+    const claimed = decreasesOf('claimed', b['claimed']);
+    // Review 1 M3: the decreases the preparer answered for (optional; none by default).
+    const checked =
+      b['checked'] === undefined || b['checked'] === null
+        ? []
+        : decreasesOf('checked', b['checked']);
+    // Review 1 M6: a revision is confirmed as lodged with the ATO; the ATO reference is optional.
+    const lodgedWithAto = b['lodged_with_ato'];
+    if (lodgedWithAto !== undefined && lodgedWithAto !== null && typeof lodgedWithAto !== 'boolean')
+      bad('lodged_with_ato must be true or false', 'INVALID_STATEMENT');
+    const atoReference = b['ato_reference'];
+    if (atoReference !== undefined && atoReference !== null && typeof atoReference !== 'string')
+      bad('ato_reference must be text', 'INVALID_STATEMENT');
     const trx = this.tx.get();
     await companyOf(trx, companyId);
     const s = await recordLodgedBasStatement(trx, {
@@ -471,6 +506,9 @@ export class BasController {
       ...(revisedOn === undefined ? {} : { revisedOn }),
       ...(labels === undefined ? {} : { labels }),
       claimed,
+      checked,
+      ...(typeof lodgedWithAto === 'boolean' ? { lodgedWithAto } : {}),
+      ...(typeof atoReference === 'string' && atoReference !== '' ? { atoReference } : {}),
       recordedBy: this.authz.userId(),
     }).catch(refusal);
     if (s.replayed) {
@@ -490,6 +528,14 @@ export class BasController {
         claimed: s.decreases
           .filter((d) => d.treatment !== 'excluded')
           .map((d) => ({ source_type: d.sourceType, source_id: d.sourceId })),
+        // Review 1 M5/M3/M6: the labels as lodged, the answers, the ATO confirmation.
+        labels: s.labels,
+        label_form: s.labelForm,
+        checked: s.decreases
+          .filter((d) => d.checked)
+          .map((d) => ({ source_type: d.sourceType, source_id: d.sourceId })),
+        lodged_with_ato: s.lodgedWithAto,
+        ato_reference: s.atoReference,
       },
     });
     return { ...snapshotView(s), replayed: false };

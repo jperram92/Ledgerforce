@@ -32,6 +32,7 @@ import type {
   BasPreparation,
   ConfirmationCandidate,
   GstReconciliation,
+  LodgedBasRecordVersion,
   LodgedBasSnapshot,
   LodgedBasWarning,
   MissingAdjustmentNote,
@@ -220,6 +221,11 @@ const LODGED_TITLES: Record<LodgedBasWarning['code'], string> = {
   PERIOD_OVERLAPS_LODGEMENT: 'Overlaps a recorded lodgement',
   // T-0488 re-review 2 X8 (DL-1747): a heading an owner understands.
   STORED_CLAIM_AFTER_LODGEMENT_DAY: 'Check a BAS that was recorded late',
+  // T-0464 review 1 (ADR-0140 A11).
+  CLAIMED_IN_ANOTHER_BAS: 'Left out: another BAS claimed it',
+  DECREASE_CLAIMED_TWICE: 'Claimed twice: GST under-paid',
+  STATEMENT_LABELS_DIFFER: 'Check the labels entered as lodged',
+  REVISIONS_OUT_OF_ORDER: 'Check the order of the revisions',
 };
 
 function ConfirmForm({
@@ -314,10 +320,23 @@ const ORIGIN_WORDS: Record<LodgedBasSnapshot['origin'], string> = {
   correction: 'Correction',
 };
 
-/** T-0464: every version of the lodgement record, oldest first. */
+/** T-0464 review 1 M5: a version's labels as presented on the BAS, or "Not recorded". */
+function labelsWords(h: LodgedBasRecordVersion): string {
+  const l = h.presented_labels;
+  if (!l || Object.keys(l).length === 0) return 'Not recorded';
+  const words = LABEL_NAMES.filter(([code]) => l[code] !== undefined)
+    .map(([code]) => `${code} ${(l[code] ?? '').replace(/(\.\d\d)00$/, '$1')}`)
+    .join(', ');
+  return h.label_form === 'raw' ? `${words} (prepared by LedgerForce)` : words;
+}
+
+/**
+ * T-0464: every version of the lodgement record, oldest first, with the labels each stored (review
+ * 1 M5: an auditor sees what was recorded as lodged, without the form).
+ */
 function RecordHistory({ snapshot }: { snapshot: LodgedBasSnapshot }) {
   const history = snapshot.history ?? [];
-  if (history.length < 2) return null;
+  if (history.length === 0) return null;
   return (
     <table className="admin-table bas-history" aria-label="Versions of the lodgement record">
       <thead>
@@ -326,6 +345,7 @@ function RecordHistory({ snapshot }: { snapshot: LodgedBasSnapshot }) {
           <th scope="col">Record</th>
           <th scope="col">Lodged on</th>
           <th scope="col">Recorded on</th>
+          <th scope="col">Labels</th>
           <th scope="col">Reason</th>
           <th scope="col">Status</th>
         </tr>
@@ -337,9 +357,11 @@ function RecordHistory({ snapshot }: { snapshot: LodgedBasSnapshot }) {
             <td data-label="Record">
               {ORIGIN_WORDS[h.origin]}
               {h.revised_on ? ` on ${dayWords(h.revised_on)}` : ''}
+              {h.ato_reference ? ` (ATO reference ${h.ato_reference})` : ''}
             </td>
             <td data-label="Lodged on">{dayWords(h.lodged_on)}</td>
             <td data-label="Recorded on">{dayWords(h.recorded_on)}</td>
+            <td data-label="Labels">{labelsWords(h)}</td>
             <td data-label="Reason">{h.reason ?? '—'}</td>
             <td data-label="Status">{h.superseded ? 'Superseded' : 'Current'}</td>
           </tr>
@@ -372,14 +394,20 @@ function StatementForm({
   const [revisedOn, setRevisedOn] = useState('');
   const [lodgedOn, setLodgedOn] = useState(bas.lodgement?.lodged_on ?? '');
   const [reason, setReason] = useState('');
+  const [lodgedWithAto, setLodgedWithAto] = useState(false);
+  const [atoReference, setAtoReference] = useState('');
+  // Review 1 B1/M5: prefilled with the stored labels as presented on the BAS; empty where none
+  // were stored (never today's prepared figures). Only the labels filled in are sent.
   const [labels, setLabels] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       LABEL_NAMES.map(([code]) => [
         code,
-        (snapshot?.labels ?? bas.labels)[code]?.replace(/(\.\d\d)00$/, '$1') ?? '0.00',
+        snapshot?.presented_labels?.[code]?.replace(/(\.\d\d)00$/, '$1') ?? '',
       ]),
     ),
   );
+  // Review 1 M3: the decreases the preparer answered for; a prefilled tick left alone is no answer.
+  const [answered, setAnswered] = useState<ReadonlySet<string>>(() => new Set());
   const [claimed, setClaimed] = useState<ReadonlySet<string>>(
     () =>
       new Set(
@@ -397,9 +425,26 @@ function StatementForm({
           reason: reason.trim(),
           ...(kind === 'revision' && revisedOn ? { revised_on: revisedOn } : {}),
           ...(kind === 'correction' && lodgedOn ? { lodged_on: lodgedOn } : {}),
-          labels,
+          ...(kind === 'revision'
+            ? {
+                lodged_with_ato: lodgedWithAto,
+                ...(atoReference.trim() ? { ato_reference: atoReference.trim() } : {}),
+              }
+            : {}),
+          ...(Object.values(labels).some((v) => v.trim() !== '')
+            ? {
+                labels: Object.fromEntries(
+                  Object.entries(labels)
+                    .filter(([, v]) => v.trim() !== '')
+                    .map(([k, v]) => [k, v.trim()]),
+                ),
+              }
+            : {}),
           claimed: candidates
             .filter((c) => claimed.has(keyOf(c)))
+            .map((c) => ({ source_type: c.source_type, source_id: c.source_id })),
+          checked: candidates
+            .filter((c) => answered.has(keyOf(c)))
             .map((c) => ({ source_type: c.source_type, source_id: c.source_id })),
         },
         key,
@@ -429,7 +474,9 @@ function StatementForm({
       <h3>Record what was lodged</h3>
       <p className="admin-note" id={`${base}-about`}>
         If the BAS as lodged, or as revised with the ATO, differs from the record above, enter it
-        here. Records are never changed: this adds a new version, and later BASs follow the latest.
+        here, even if what was lodged was wrong: LedgerForce then warns until it is dealt with.
+        Records are never changed: this adds a new version, and later BASs follow the latest.
+        LedgerForce does not send anything to the ATO.
       </p>
       <fieldset>
         <legend>What this record is</legend>
@@ -449,17 +496,47 @@ function StatementForm({
         ))}
       </fieldset>
       {kind === 'revision' ? (
-        <div className="field">
-          <label htmlFor={`${base}-revised`}>Revised with the ATO on</label>
-          <input
-            id={`${base}-revised`}
-            type="date"
-            value={revisedOn}
-            onChange={(e) => {
-              setRevisedOn(e.target.value);
-            }}
-          />
-        </div>
+        <>
+          <p className="admin-note" role="note">
+            LedgerForce does not send anything to the ATO. Lodge the revision with the ATO first,
+            then record it here. Once recorded, the next BAS follows it: a decrease the revision
+            leaves out is claimed there.
+          </p>
+          <div className="field">
+            <input
+              id={`${base}-ato`}
+              type="checkbox"
+              checked={lodgedWithAto}
+              onChange={(e) => {
+                setLodgedWithAto(e.target.checked);
+              }}
+            />{' '}
+            <label htmlFor={`${base}-ato`}>This revision was lodged with the ATO</label>
+          </div>
+          <div className="field">
+            <label htmlFor={`${base}-revised`}>Revised with the ATO on</label>
+            <input
+              id={`${base}-revised`}
+              type="date"
+              value={revisedOn}
+              onChange={(e) => {
+                setRevisedOn(e.target.value);
+              }}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor={`${base}-ato-ref`}>ATO reference (optional)</label>
+            <input
+              id={`${base}-ato-ref`}
+              type="text"
+              maxLength={50}
+              value={atoReference}
+              onChange={(e) => {
+                setAtoReference(e.target.value);
+              }}
+            />
+          </div>
+        </>
       ) : null}
       {kind === 'correction' ? (
         <div className="field">
@@ -475,7 +552,11 @@ function StatementForm({
         </div>
       ) : null}
       <fieldset>
-        <legend>Labels as lodged</legend>
+        <legend>{kind === 'revision' ? 'Labels as revised' : 'Labels as lodged'}</legend>
+        <p className="admin-note">
+          As shown on the BAS: whole dollars or dollars and cents, no negative figures. Leave a
+          label empty if you do not have it.
+        </p>
         <div className="bas-statement-labels">
           {LABEL_NAMES.map(([code, name]) => (
             <div className="field" key={code}>
@@ -498,6 +579,11 @@ function StatementForm({
       {candidates.length > 0 ? (
         <fieldset>
           <legend>Decreases with GST over $75 this BAS claimed</legend>
+          <p className="admin-note">
+            Tick each decrease the BAS claimed, and say which ones you checked against the BAS: only
+            a checked answer settles a warning about it. If another BAS also claimed one, record it
+            as claimed: LedgerForce then warns that it was claimed twice.
+          </p>
           <ul className="bas-confirm-list">
             {candidates.map((c, i) => (
               <li key={keyOf(c)}>
@@ -510,6 +596,7 @@ function StatementForm({
                     if (e.target.checked) next.add(keyOf(c));
                     else next.delete(keyOf(c));
                     setClaimed(next);
+                    setAnswered(new Set(answered).add(keyOf(c)));
                   }}
                 />{' '}
                 <label htmlFor={`${base}-dec-${String(i)}`}>
@@ -522,6 +609,28 @@ function StatementForm({
                   {c.own_period ? '' : ' (from an earlier period)'}, GST of{' '}
                   <Money value={c.decrease_tax} />: claimed in this BAS
                 </label>
+                {c.adjustment_note_no ? null : (
+                  <span className="admin-note">
+                    {' '}
+                    No adjustment note is issued for it: a claim needs one (GST Act s 29-20).
+                  </span>
+                )}
+                <div>
+                  <input
+                    id={`${base}-ans-${String(i)}`}
+                    type="checkbox"
+                    checked={answered.has(keyOf(c))}
+                    onChange={(e) => {
+                      const next = new Set(answered);
+                      if (e.target.checked) next.add(keyOf(c));
+                      else next.delete(keyOf(c));
+                      setAnswered(next);
+                    }}
+                  />{' '}
+                  <label htmlFor={`${base}-ans-${String(i)}`}>
+                    I checked this against the BAS as {kind === 'revision' ? 'revised' : 'lodged'}
+                  </label>
+                </div>
               </li>
             ))}
           </ul>

@@ -33,3 +33,6 @@ AssertionError: expected 'OK' to be 'INVALID_STATEMENT' // Object.is equality
  FAIL  |db| packages/modules/ar/src/bas-lodged-statement-review.db.test.ts > SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] > minor 2: a revision recorded after another but revised earlier warns
 AssertionError: expected [] to have a length of 1 but got +0
       Tests  11 failed (11)
+     × SS-PLAT-560: the form body (14 labels as presented, G7 and G18) is recorded, answered and audited; a revision needs the ATO confirmation [T-0464 review 1 B1, M3, M5, M6] 135ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 13 skipped (14)
