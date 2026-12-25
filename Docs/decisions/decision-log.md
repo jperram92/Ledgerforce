@@ -8990,3 +8990,13 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   PDF versions…" as a status for a moment. Two statuses are right for the page; the assertion checks
   the same text as before.
 - **Consequence:** no product change. 39 of 39 runs passed (13 tests, three times).
+
+### DL-1797 — One Gitleaks exception for a made-up Stripe test key in 87bb8fdb (owner approved)
+- **Date:** 2026-12-25 · **By:** product owner (approval in the session), claude (lead) · **Task:** T-0501
+- **Decision:** `.gitleaksignore` gets one commit-scoped fingerprint: 87bb8fdb,
+  `apps/worker/src/invoice-email-payment-link.db.test.ts` line 67, rule `stripe-access-token`.
+- **Why:** the value was written for the test and is no real key. The branch builds it at run time since
+  fee99b32, but GitHub scans the history of every pushed branch, so all scans failed. History is not
+  rewritten (directive 6).
+- **Consequence:** any other finding still fails the scan. Test values shaped like keys are built at run
+  time. A pull request starts a second set of checks; the lead waits for those too before merging.
