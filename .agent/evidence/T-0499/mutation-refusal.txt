@@ -1,0 +1,11 @@
+# T-0499 mutations (refusal of a change of GST basis)
+
+## M1: setTaxSettings checks without the BAS recording fence
+× a parallel posting cannot get round it: the change waits for the posting, then is refused 348ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 8 passed (9)
+
+## M2: the set-up correction rewrites only the first row
+× set-up exception: saved from the first settings date, the basis is corrected for the whole history while no BAS is recorded 45ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 8 passed (9)

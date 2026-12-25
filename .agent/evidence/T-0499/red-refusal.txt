@@ -1,0 +1,25 @@
+# RED (T-0499 refusal of a change of GST basis), before the implementation (base d3695141)
+     × a document with GST dated before the change: refused with the plain reason, nothing written 62ms
+     × a document with GST dated after the change date only: refused too 42ms
+     × a recorded BAS and no document: refused 30ms
+     × set-up exception: saved from the first settings date, the basis is corrected for the whole history while no BAS is recorded 32ms
+     × set-up exception refused once a BAS is recorded or a line is coded GST-ADJ 33ms
+     × the database refuses a direct write as lf_app: a new row with another basis, or the only row edited over a recorded BAS 35ms
+     × a parallel posting cannot get round it: the change waits for the posting, then is refused 335ms
+     × periods before the change record; from the change on, refused with the plain reason, in the domain and the database 40ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected undefined to be 'BASIS_CHANGE_REFUSED' // Object.is equality
+AssertionError: expected 'resolved' to be 'BASIS_CHANGE_REFUSED' // Object.is equality
+AssertionError: expected 'resolved' to be 'BASIS_CHANGE_REFUSED' // Object.is equality
+AssertionError: expected [ Array(2) ] to deeply equal [ Array(2) ]
+AssertionError: expected 'resolved' to be 'BASIS_CHANGE_REFUSED' // Object.is equality
+AssertionError: expected 'resolved' to match /db: .*GST basis/
+AssertionError: expected 'resolved' to be 'BASIS_CHANGE_REFUSED' // Object.is equality
+AssertionError: expected undefined to be 'BASIS_CHANGED' // Object.is equality
+      Tests  8 failed | 1 passed (9)
+
+## ar: packages/modules/ar/src/basis-change-contract.db.test.ts
+     × a contract and nothing posted: a later change and the set-up correction are both refused 68ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'resolved' to be 'BASIS_CHANGE_REFUSED' // Object.is equality
+      Tests  1 failed (1)

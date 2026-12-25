@@ -19,11 +19,21 @@ import { closeBasRecordingFence, type Database } from '@ledgerforce/db';
 import { DomainError } from '@ledgerforce/shared';
 import { sql, type Transaction } from 'kysely';
 import { checkBasPeriod } from './bas-preparation.ts';
+import { BASIS_CHANGE_REASON } from './tax-settings.ts';
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** 2026-10-01 → "1 Oct 2026". */
+const longDate = (d: string) =>
+  `${String(Number.parseInt(d.slice(8, 10), 10))} ${MONTHS[Number.parseInt(d.slice(5, 7), 10) - 1] ?? ''} ${d.slice(0, 4)}`;
 
 type Trx = Transaction<Database>;
 
 export type BasLodgementErrorCode =
-  'INVALID_LODGEMENT' | 'ALREADY_LODGED' | 'PERIOD_OVERLAPS_LODGEMENT';
+  | 'INVALID_LODGEMENT'
+  | 'ALREADY_LODGED'
+  | 'PERIOD_OVERLAPS_LODGEMENT'
+  // T-0499 (DL-1786): the company's GST basis changed on or before the period's end.
+  | 'BASIS_CHANGED';
 
 export class BasLodgementError extends DomainError {
   declare readonly code: BasLodgementErrorCode;
@@ -164,6 +174,19 @@ export async function recordBasLodgement(trx: Trx, c: RecordBasLodgement): Promi
     fail(
       'PERIOD_OVERLAPS_LODGEMENT',
       `${c.from}..${c.to} overlaps the lodged BAS period ${other.period_from}..${other.period_to}`,
+    );
+  }
+  const changedOn = (
+    await sql<{ d: string | null }>`
+      SELECT to_char(app.tax_basis_changed_on(${companyId}::uuid, ${c.to}::date), 'YYYY-MM-DD') AS d`.execute(
+      trx,
+    )
+  ).rows[0]?.d;
+  if (changedOn) {
+    fail(
+      'BASIS_CHANGED',
+      `This BAS cannot be recorded: the company's GST basis changed on ${longDate(changedOn)}. ` +
+        BASIS_CHANGE_REASON,
     );
   }
   const inserted = await sql<{ id: string }>`

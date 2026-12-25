@@ -9,7 +9,7 @@
  * $10 million) or with ATO permission; monthly reporting is required at GST turnover of $20 million
  * or more; annual reporting is for voluntary registrants under $75,000 ($150,000 not-for-profit).
  */
-import type { Database } from '@ledgerforce/db';
+import { closeBasRecordingFence, type Database } from '@ledgerforce/db';
 import { DomainError } from '@ledgerforce/shared';
 import { sql, type Transaction } from 'kysely';
 import type { GstBasis } from './bas.ts';
@@ -33,7 +33,9 @@ export type TaxSettingsErrorCode =
   | 'ADJUSTMENT_CODE_NOT_IN_FORCE'
   // T-0298 (DL-1226, RQ-0223): the interface rules of credit_note_bas (creditNoteBasRefusal).
   | 'CREDIT_NOTE_BAS_NEEDS_ACCRUALS'
-  | 'CREDIT_NOTE_BAS_NOT_PERIOD_START';
+  | 'CREDIT_NOTE_BAS_NOT_PERIOD_START'
+  // T-0499 (DL-1786): a change of GST basis once the company has anything a BAS reports.
+  | 'BASIS_CHANGE_REFUSED';
 
 /** A tax-settings request refused; nothing was written. */
 export class TaxSettingsError extends DomainError {
@@ -123,7 +125,37 @@ export async function lockTaxSettings(trx: Trx, companyId: string): Promise<void
   );
 }
 
-/** Save the company's GST basis and BAS frequency from a month start. */
+/** Why LedgerForce refuses a change of basis, in plain words (T-0499, DL-1786). */
+export const BASIS_CHANGE_REASON =
+  'LedgerForce cannot yet move documents between the cash and accruals methods, so a BAS that ' +
+  'crosses a change of basis could be wrong. Ask a registered tax or BAS agent how to make the change.';
+
+/** The refusal of a change of basis (T-0499). */
+export const BASIS_CHANGE_REFUSED_MESSAGE =
+  'The GST basis cannot be changed: this company already has documents with GST, a contract or a ' +
+  `recorded BAS. ${BASIS_CHANGE_REASON}`;
+
+/** Adjacent rows of different basis in an ordered list of bases. */
+const basisChanges = (bases: readonly string[]) =>
+  bases.reduce((n, b, i) => (i > 0 && bases[i - 1] !== b ? n + 1 : n), 0);
+
+/** Whether the company has anything a BAS reports (migration tax_basis_change_guard). */
+async function hasBasHistory(trx: Trx, companyId: string, strict: boolean): Promise<boolean> {
+  const r = await sql<{ h: boolean }>`
+    SELECT app.tax_company_has_bas_history(${companyId}::uuid, ${strict}) AS h`.execute(trx);
+  return r.rows[0]?.h === true;
+}
+
+/**
+ * Save the company's GST basis and BAS frequency from a month start.
+ *
+ * T-0499 (DL-1786): a save that adds a change of GST basis is refused (BASIS_CHANGE_REFUSED) once
+ * the company has a posted line with a tax code, a single-supply contract or a recorded BAS. One
+ * exception: a different basis saved from the first settings date corrects the basis of every row
+ * (a basis chosen wrongly at set-up) while no BAS is recorded, no contract exists and no line is
+ * coded GST-ADJ. The check runs under the BAS recording fence in EXCLUSIVE mode, so it waits for
+ * postings in flight; the database repeats it (migration tax_basis_change_guard).
+ */
 export async function setTaxSettings(trx: Trx, s: SetTaxSettings): Promise<TaxSettings> {
   assertTaxSettingsShape(s);
   const company = await trx
@@ -133,6 +165,32 @@ export async function setTaxSettings(trx: Trx, s: SetTaxSettings): Promise<TaxSe
     .executeTakeFirst();
   if (!company) throw new TaxSettingsError('UNKNOWN_COMPANY', 'company not found');
   await lockTaxSettings(trx, s.companyId);
+  const existing = (
+    await sql<{ effective_from: string; gst_basis: GstBasis }>`
+      SELECT to_char(effective_from, 'YYYY-MM-DD') AS effective_from, gst_basis
+        FROM app.tax_settings WHERE company_id = ${s.companyId}::uuid
+       ORDER BY effective_from`.execute(trx)
+  ).rows;
+  const first = existing[0];
+  const correction =
+    first !== undefined &&
+    first.effective_from === s.effectiveFrom &&
+    first.gst_basis !== s.gstBasis;
+  const after = correction
+    ? existing.map(() => s.gstBasis)
+    : [
+        ...existing.filter((r) => r.effective_from !== s.effectiveFrom),
+        { effective_from: s.effectiveFrom, gst_basis: s.gstBasis },
+      ]
+        .sort((a, b) => a.effective_from.localeCompare(b.effective_from))
+        .map((r) => r.gst_basis);
+  const before = existing.map((r) => r.gst_basis);
+  if (correction || basisChanges(after) > basisChanges(before)) {
+    await closeBasRecordingFence(trx, s.companyId);
+    if (await hasBasHistory(trx, s.companyId, correction)) {
+      throw new TaxSettingsError('BASIS_CHANGE_REFUSED', BASIS_CHANGE_REFUSED_MESSAGE);
+    }
+  }
   const creditNoteBas =
     s.creditNoteBas ??
     (await taxSettingsOf(trx, s.companyId, s.effectiveFrom))?.creditNoteBas ??
@@ -153,6 +211,14 @@ export async function setTaxSettings(trx: Trx, s: SetTaxSettings): Promise<TaxSe
     )
     .returning(columns)
     .executeTakeFirstOrThrow();
+  if (correction) {
+    await trx
+      .updateTable('app.tax_settings')
+      .set({ gst_basis: s.gstBasis, set_by: s.setBy ?? null, set_at: sql<Date>`clock_timestamp()` })
+      .where('company_id', '=', s.companyId)
+      .where('gst_basis', '<>', s.gstBasis)
+      .execute();
+  }
   return toView(row);
 }
 
