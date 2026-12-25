@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0499",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261225-063601-tests-db.json",
+      "test": "12 test(s): packages/modules/ar/src/basis-change-contract.db.test.ts › SS-PLAT-563 a contract makes a change of GST basis refused [T-0499] › a contract and nothing posted: a later change and the set-up correction are both refused | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] › a document with GST dated before the change: refused with the plain reason, nothing written | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] › a document with GST dated after the change date only: refused too | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] › a customer deposit with no tax code (an unallocated receipt): refused; the history types are the cash types of the BAS query | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] › a recorded BAS and no document: refused | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] › frequency changes and a later row with the same basis are allowed; no history allows any change | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] › set-up exception: saved from the first settings date, the basis is corrected for the whole history while no BAS is recorded | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] › set-up exception refused once a BAS is recorded or a line is coded GST-ADJ | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] › the database refuses a direct write as lf_app: a new row with another basis, or the only row edited over a recorded BAS | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] › a parallel posting cannot get round it: the change waits for the posting, then is refused | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a posting between the check and the commit of a change of basis [T-0499] › through the module: a posting started after the check waits until the change commits, so none lands in between | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a posting between the check and the commit of a change of basis [T-0499] › through a direct write: a posting that commits after the write but before its commit makes the commit fail",
+      "commit": "20ced503d1e7",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:36:01.895Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-564",
+      "file": ".agent/evidence/T-0499/20261225-063601-tests-db.json",
+      "test": "1 test(s): packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-564 a company whose settings already contain a change cannot record a BAS from the change on [T-0499] › periods before the change record; from the change on, refused with the plain reason, in the domain and the database",
+      "commit": "20ced503d1e7",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:36:01.895Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261225-063606-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-563 PUT /setup/tax refuses a change of GST basis [T-0499] › 422 BASIS_CHANGE_REFUSED with the plain reason, nothing written or audited; a frequency change is saved",
+      "commit": "20ced503d1e7",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:36:06.498Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-564",
+      "file": ".agent/evidence/T-0499/20261225-063606-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-564 POST /tax/bas/lodgements refuses a period after a change of basis [T-0499] › September records (201); October answers 409 BASIS_CHANGED naming the day",
+      "commit": "20ced503d1e7",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:36:06.498Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261225-063616-SS-PLAT-563-tax-basis-note.png",
+      "test": "web/settings-company-tax.spec.ts › T-0499 a change of GST basis is refused once it could make a BAS wrong › SS-PLAT-563: the page says it before the form, and a refused change is said in plain words with nothing saved [T-0499]",
+      "commit": "20ced503d1e7",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:36:16.208Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261225-063616-SS-PLAT-563-tax-basis-refused.png",
+      "test": "web/settings-company-tax.spec.ts › T-0499 a change of GST basis is refused once it could make a BAS wrong › SS-PLAT-563: the page says it before the form, and a refused change is said in plain words with nothing saved [T-0499]",
+      "commit": "20ced503d1e7",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:36:16.526Z",
+      "result": "passed"
+    }
+  ]
+}
