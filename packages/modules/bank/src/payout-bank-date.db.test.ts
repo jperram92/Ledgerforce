@@ -41,6 +41,7 @@ import { sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createCompanyBankAccount } from './bank-accounts.ts';
 import { acceptSuggestion, runMatching } from './matching.ts';
+import { reconciliationReport } from './reconciliation.ts';
 import { validateCsvMapping } from './parse.ts';
 import { importStatement } from './statements.ts';
 
@@ -366,6 +367,7 @@ const K = 'po_1T0496SydK0001';
 const L = 'po_1T0496SydL0001';
 const P = 'po_1T0496SydP0001';
 const Z = 'po_1T0496SydZ0001';
+const W = 'po_1T0496SydW0001';
 const T = 'po_1T0496SydT0001';
 // New York statement (EST, UTC−5 in November).
 const Q = 'po_1T0496NycQ0001';
@@ -382,6 +384,8 @@ beforeAll(async () => {
     `07/11/2026,STRIPE L,${L},,112.00,"744.00",202611070007`,
     '07/11/2026,STRIPE P,,,116.00,"860.00",202611070008',
     '06/11/2026,STRIPE T,,,118.00,"978.00",202611060009',
+    // K's return, 14 days after K's failure at the bank (07/11) and 15 after its UTC date (06/11).
+    `21/11/2026,STRIPE K RETURN,${K},111.00,,"867.00",202611210010`,
   ]);
   nyc = await setup(
     '01900000-0000-7000-8000-000000049602',
@@ -483,6 +487,26 @@ describe('SS-PLAT-542 one function gives the failure’s date at the bank [T-049
         ).rows[0]?.d,
     );
     expect(d).toBe('2026-11-07');
+  });
+
+  it('SS-PLAT-542 the zone must be a region name such as Australia/Perth: UTC, localtime, posixrules, Factory, Etc/… and posix/… are refused [bank review I2]', async () => {
+    for (const bad of ['UTC', 'localtime', 'posixrules', 'Factory', 'Etc/GMT-10', 'posix/Australia/Sydney']) {
+      await expect(
+        syd.f.admin.query(`UPDATE app.bank_account SET statement_timezone = $2 WHERE id = $1`, [
+          syd.bankAccountId,
+          bad,
+        ]),
+        bad,
+      ).rejects.toMatchObject({ code: '23514' });
+    }
+    await syd.f.admin.query(
+      `UPDATE app.bank_account SET statement_timezone = 'Australia/Perth' WHERE id = $1`,
+      [syd.bankAccountId],
+    );
+    await syd.f.admin.query(
+      `UPDATE app.bank_account SET statement_timezone = 'Australia/Sydney' WHERE id = $1`,
+      [syd.bankAccountId],
+    );
   });
 
   it('SS-PLAT-542 the bank account’s zone: Sydney by default, a known zone only, and lf_app cannot change it', async () => {
@@ -595,6 +619,18 @@ describe('SS-PLAT-544 the matcher uses the bank date [T-0496]', () => {
   });
 });
 
+describe('SS-PLAT-544 the return line is matched on the bank date [T-0496 bank review F5]', () => {
+  it('SS-PLAT-544 K’s return dated 21/11, 14 days after K failed at the bank (07/11) and 15 after its UTC date: matched to K’s failure entry', async () => {
+    // K failed in the test above; this run sees the return line within 14 days of the bank date.
+    await syd.f.inTenant((trx) =>
+      runMatching(trx, { bankAccountId: syd.bankAccountId, runBy: syd.accountant }),
+    );
+    expect(await activeMatch(syd, await lineBy(syd, 'STRIPE K RETURN'))).toBe(
+      syd.failureEntry[K],
+    );
+  });
+});
+
 describe('SS-PLAT-544 suggestions use the bank date [T-0496]', () => {
   it('SS-PLAT-544 T’s suggestion for its 06/11 line (made while T was paid) stays open after T fails at 20:00 UTC on 06/11 (07/11 at the bank), and accepting it matches the line', async () => {
     const line = await lineBy(syd, 'STRIPE T');
@@ -682,5 +718,21 @@ describe('SS-PLAT-545 the message and the release query [T-0496]', () => {
       },
     ]);
     for (const p of [A, B, H, K, T]) expect(await flagged(syd, p), p).toBeNull();
+  });
+});
+
+describe('SS-PLAT-545 the bank reconciliation shows the bank’s date of a failed payout [T-0496 bank review F4]', () => {
+  it('SS-PLAT-545 W failed at 20:00 UTC on 06/11 (07/11 at the bank): the failed-payout pair says it failed on 2026-11-07', async () => {
+    // Arrival on the statement's first day, so its payout entry is an outstanding item here.
+    await payout(syd, W, 12900, '2026-11-06', '2026-11-06T20:00:00Z');
+    const st = await syd.f.admin.query<{ id: string }>(
+      `SELECT id FROM app.bank_statement WHERE bank_account_id = $1`,
+      [syd.bankAccountId],
+    );
+    const report = await syd.f.inTenant((trx) =>
+      reconciliationReport(trx, { statementId: st.rows[0]?.id ?? '', closingBalance: '0.00' }),
+    );
+    const pair = report.failedPayoutPairs.find((p) => p.stripePayoutId === W);
+    expect(pair?.failedOn).toBe('2026-11-07');
   });
 });

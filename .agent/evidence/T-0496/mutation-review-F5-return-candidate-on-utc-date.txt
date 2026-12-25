@@ -1,0 +1,34 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:33315
+ ❯ |db| packages/modules/bank/src/payout-bank-date.db.test.ts (19 tests | 1 failed) 1723ms
+     × SS-PLAT-544 K’s return dated 21/11, 14 days after K failed at the bank (07/11) and 15 after its UTC date: matched to K’s failure entry 11ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/payout-bank-date.db.test.ts > SS-PLAT-544 the return line is matched on the bank date [T-0496 bank review F5] > SS-PLAT-544 K’s return dated 21/11, 14 days after K failed at the bank (07/11) and 15 after its UTC date: matched to K’s failure entry
+AssertionError: expected null to be '01a2aac6-e5ea-723b-90d2-a83a278ee71a' // Object.is equality
+
+- Expected:
+"01a2aac6-e5ea-723b-90d2-a83a278ee71a"
+
++ Received:
+null
+
+ ❯ packages/modules/bank/src/payout-bank-date.db.test.ts:608:74
+    606|       runMatching(trx, { bankAccountId: syd.bankAccountId, runBy: syd.…
+    607|     );
+    608|     expect(await activeMatch(syd, await lineBy(syd, 'STRIPE K RETURN')…
+       |                                                                          ^
+    609|       syd.failureEntry[K],
+    610|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 18 passed (19)
+   Start at  01:17:56
+   Duration  15.09s (transform 1.87s, setup 0ms, import 2.54s, tests 1.72s, environment 0ms)
+

@@ -1,0 +1,33 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34805
+ ❯ |db| packages/modules/bank/src/payout-bank-date.db.test.ts (20 tests | 20 skipped) 198ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/payout-bank-date.db.test.ts [ packages/modules/bank/src/payout-bank-date.db.test.ts ]
+MigrationSequenceError: 0121_bank_payout_failure_bank_date.sql: expected version 0119 (no gaps or duplicates)
+ ❯ packages/db/src/migrate.ts:176:13
+    174|   files.forEach((f, idx) => {
+    175|     if (f.version !== idx + 1) {
+    176|       throw new MigrationSequenceError(
+       |             ^
+    177|         `${f.filename}: expected version ${String(idx + 1).padStart(4,…
+    178|       );
+ ❯ loadMigrations packages/db/src/migrate.ts:174:9
+ ❯ migrate packages/db/src/migrate.ts:193:17
+ ❯ createTestDatabase packages/db/src/testing/test-db.ts:67:7
+ ❯ createLedgerFixture packages/ledger/src/testing/journal-fixture.ts:77:28
+ ❯ setup packages/modules/bank/src/payout-bank-date.db.test.ts:183:13
+ ❯ packages/modules/bank/src/payout-bank-date.db.test.ts:377:9
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  20 skipped (20)
+   Start at  01:18:56
+   Duration  4.46s (transform 2.19s, setup 0ms, import 2.76s, tests 198ms, environment 0ms)
+
+[db] dropped 1 test database(s) left by this run
