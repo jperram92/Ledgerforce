@@ -15,6 +15,19 @@
  *   archived account's ABA details are 409 BANK_ACCOUNT_ARCHIVED. Archiving the designated
  *   remittance account releases it in the database (0072) and answers `remittance_released`.
  *   The BSB and number never change in place. No SoD step (DL-0800).
+ * - T-0500 (ADR-0148, DL-1781, DL-1782): the statement time zone.
+ *   - Every account view carries `statement_timezone`, `statement_timezone_confirmed` and the
+ *     suggestion for its BSB with the reason.
+ *   - POST accepts `statement_timezone`, confirmed by the person adding the account; without it,
+ *     the suggestion is stored, not confirmed.
+ *   - `GET /setup/bank-accounts/:id/statement-timezone/preview?company_id=&zone=`
+ *     (settings.read): what the change would do, before saving. It lists the matches that become
+ *     late and the flagged matches that would no longer be.
+ *   - `PUT /setup/bank-accounts/:id/statement-timezone` (settings.setup.manage + step-up 300 s,
+ *     Idempotency-Key): sets or confirms it, and raises what it alters through the document
+ *     outbox. Without the outbox it is 503 and nothing changes. The database writes who and when,
+ *     and the audit row (migration bank_account_statement_timezone_setting). No SoD step: it
+ *     moves no money.
  * No response, message or audit row carries a clear account number; database errors are mapped
  * to fixed messages (DL-0702). Another tenant's company is 404 (RLS).
  */
@@ -43,7 +56,14 @@ import {
   listCompanyBankAccounts,
   sameCompanyBankAccount,
   setCompanyBankAccountAba,
+  setStatementTimezone,
+  STATEMENT_TIMEZONES,
+  StatementTimezoneError,
+  statementTimezoneImpact,
+  suggestedStatementTimezone,
   type CompanyBankAccountInput,
+  type StatementTimezoneOutbox,
+  type ZoneChangeImpact,
   type MaskedCompanyBankAccount,
   validateCompanyBankAccountInput,
 } from '@ledgerforce/bank';
@@ -55,7 +75,7 @@ import { Authz } from '../authz/authz.ts';
 import { RequirePermission, RequireStepUp } from '../authz/permission.decorator.ts';
 import { bad, bodyOf, companyOf, requireKey, uuid } from '../settings/settings-common.ts';
 import { AuditTrail, TenantTx } from '../tenancy/tenant-tx.ts';
-import { KMS } from '../tokens.ts';
+import { DOCUMENT_OUTBOX, KMS } from '../tokens.ts';
 
 /** Step-up window, as for supplier bank-detail changes and the remittance account (ADR-0025). */
 const STEP_UP_SECONDS = 300;
@@ -102,7 +122,23 @@ const viewOf = (a: MaskedCompanyBankAccount, gl: Map<string, { code: string; nam
   aba_user_name: a.abaUserName,
   aba_fi_mnemonic: a.abaFiMnemonic,
   status: a.status,
+  statement_timezone: a.statementTimezone,
+  statement_timezone_confirmed: a.statementTimezoneConfirmed,
+  statement_timezone_suggestion: suggestedStatementTimezone(a.bsb),
 });
+
+const impactView = (x: ZoneChangeImpact) => ({
+  stripe_payout_id: x.stripePayoutId,
+  entry_no: x.entryNo,
+  posted_on: x.postedOn,
+  bank_date_before: x.bankDateBefore,
+  bank_date_after: x.bankDateAfter,
+});
+
+const zoneOf = (v: unknown): string =>
+  typeof v === 'string' && (STATEMENT_TIMEZONES as readonly string[]).includes(v)
+    ? v
+    : bad(`statement_timezone must be one of ${STATEMENT_TIMEZONES.join(', ')}`);
 
 const text = (b: Record<string, unknown>, name: string): string => {
   const v = b[name];
@@ -145,6 +181,7 @@ export class BankAccountsSettingsController {
     private readonly audit: AuditTrail,
     private readonly authz: Authz,
     @Inject(KMS) private readonly kms: Kms | null,
+    @Inject(DOCUMENT_OUTBOX) private readonly documents: StatementTimezoneOutbox | null,
   ) {}
 
   /** Every GL account of the company by id (names of accounts already bound, any status). */
@@ -206,6 +243,11 @@ export class BankAccountsSettingsController {
     if (apca !== undefined) input.apcaUserId = apca;
     if (abaName !== undefined) input.abaUserName = abaName;
     if (mnemonic !== undefined) input.abaFiMnemonic = mnemonic;
+    // T-0500: a zone sent is confirmed by the person adding the account (DL-1781).
+    if (b['statement_timezone'] !== undefined) {
+      input.statementTimezone = zoneOf(b['statement_timezone']);
+      input.createdBy = this.authz.userId();
+    }
     try {
       validateCompanyBankAccountInput(input);
     } catch (e) {
@@ -323,5 +365,90 @@ export class BankAccountsSettingsController {
         after: { ...view, remittance_released: released },
       });
     return { account: view, changed: result.changed, remittance_released: released };
+  }
+
+  @Get(':id/statement-timezone/preview')
+  @RequirePermission('settings.read')
+  async previewZone(
+    @Param('id') idParam: string,
+    @Query('company_id') companyIdParam: unknown,
+    @Query('zone') zoneParam: unknown,
+  ) {
+    const id = uuid(idParam, 'id');
+    const companyId = uuid(companyIdParam, 'company_id');
+    const zone = zoneOf(zoneParam);
+    const trx = this.tx.get();
+    await companyOf(trx, companyId);
+    const p = await statementTimezoneImpact(trx, companyId, id, zone);
+    if (!p) throw UNKNOWN_ACCOUNT();
+    return {
+      statement_timezone: p.zone.before,
+      statement_timezone_confirmed: p.zone.confirmed,
+      zone,
+      become_late: p.becomeLate.map(impactView),
+      no_longer_late: p.noLongerLate.map(impactView),
+    };
+  }
+
+  @Put(':id/statement-timezone')
+  @RequirePermission('settings.setup.manage')
+  @RequireStepUp(STEP_UP_SECONDS)
+  async setZone(
+    @Param('id') idParam: string,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: unknown,
+  ) {
+    requireKey(key);
+    const id = uuid(idParam, 'id');
+    const b = bodyOf(body);
+    const companyId = uuid(b['company_id'], 'company_id');
+    const zone = zoneOf(b['statement_timezone']);
+    // A change raises what it alters through the outbox (DL-1782); without one it would be silent.
+    if (!this.documents)
+      throw new ServiceUnavailableException({
+        error: 'outbox_unavailable',
+        message:
+          'a statement time zone change needs the document outbox to raise what it alters; nothing was changed',
+      });
+    const trx = this.tx.get();
+    await companyOf(trx, companyId);
+    let result;
+    try {
+      result = await setStatementTimezone(trx, companyId, id, {
+        zone,
+        userId: this.authz.userId(),
+        outbox: this.documents,
+      });
+    } catch (e) {
+      if (e instanceof StatementTimezoneError && e.code === 'BANK_ACCOUNT_ARCHIVED')
+        throw new ConflictException({ error: 'BANK_ACCOUNT_ARCHIVED', message: e.message });
+      if (e instanceof StatementTimezoneError) bad(e.message);
+      throw e;
+    }
+    if (!result) throw UNKNOWN_ACCOUNT();
+    const account = (await listCompanyBankAccounts(trx, companyId)).find((a) => a.id === id);
+    if (!account) throw UNKNOWN_ACCOUNT();
+    const view = viewOf(account, await this.glNames(companyId));
+    if (result.changed)
+      this.audit.describe({
+        entityType: 'bank_account',
+        entityId: id,
+        before: {
+          statement_timezone: result.before.zone,
+          statement_timezone_confirmed: result.before.confirmed,
+        },
+        after: {
+          statement_timezone: result.after.zone,
+          statement_timezone_confirmed: true,
+          became_late: result.becameLate.length,
+          no_longer_late: result.noLongerLate.length,
+        },
+      });
+    return {
+      account: view,
+      changed: result.changed,
+      became_late: result.becameLate.map(impactView),
+      no_longer_late: result.noLongerLate.map(impactView),
+    };
   }
 }

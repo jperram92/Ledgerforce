@@ -238,6 +238,13 @@ describe('SS-PLAT-130: company bank accounts over HTTP (wizard step 4)', () => {
         aba_user_name: 'BAY STREET STUDIO',
         aba_fi_mnemonic: 'CBA',
         status: 'active',
+        // T-0500 (SS-PLAT-558): no zone sent, so the suggestion for a 062 BSB, not confirmed.
+        statement_timezone: 'Australia/Sydney',
+        statement_timezone_confirmed: false,
+        statement_timezone_suggestion: {
+          zone: 'Australia/Sydney',
+          reason: expect.stringContaining('late-evening transaction') as unknown,
+        },
       },
     });
     const audits = await bankAudits();

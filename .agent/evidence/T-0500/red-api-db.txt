@@ -1,0 +1,206 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44229
+ ❯ |api-db| apps/api/src/setup/bank-accounts-timezone.db.test.ts (8 tests | 8 failed) 1162ms
+     × SS-PLAT-558 added without a zone: the suggestion for the BSB, not confirmed; with a zone: confirmed by the person adding it 79ms
+     × SS-PLAT-558 the list shows the zone, whether it is confirmed, and the suggestion 15ms
+     × SS-PLAT-558 the change needs settings.setup.manage, a recent step-up and an Idempotency-Key; another tenant cannot change it 4ms
+     × SS-PLAT-558 an unlisted zone is 400; another company’s account 404; without the outbox 503 and nothing changes 6ms
+     × SS-PLAT-559 the preview answers before saving and changes nothing 3ms
+     × SS-PLAT-559 confirming the suggestion records who and when, audits once; the same zone again is changed:false 4ms
+     × SS-PLAT-559 a change of zone is audited with before and after, as the user who made it 4ms
+     × SS-PLAT-559 an archived account’s zone cannot change: 409 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/setup/bank-accounts-timezone.db.test.ts > SS-PLAT-558 the statement time zone over HTTP [T-0500] > SS-PLAT-558 added without a zone: the suggestion for the BSB, not confirmed; with a zone: confirmed by the person adding it
+AssertionError: expected { …(13) } to match object { …(3) }
+(13 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "statement_timezone": "Australia/Perth",
+-   "statement_timezone_confirmed": false,
+-   "statement_timezone_suggestion": {
+-     "reason": StringContaining "Bankwest",
+-     "zone": "Australia/Perth",
+-   },
++   "aba_fi_mnemonic": null,
++   "aba_user_name": null,
++   "account_name": "Bay Street Studio Pty Ltd",
++   "account_number": "***678",
++   "apca_user_id": null,
++   "bsb": "302-100",
++   "currency": "AUD",
++   "gl_account_code": "1010",
++   "gl_account_id": "01a2abd8-69ad-7f90-a041-c4fdf3cbe915",
++   "gl_account_name": "Operating account",
++   "id": "01a2abd8-6a88-75d2-a2cd-c4b7a0051547",
++   "name": "Bankwest Operating",
++   "status": "active",
+  }
+
+ ❯ apps/api/src/setup/bank-accounts-timezone.db.test.ts:209:16
+    207|     const a1 = (await json(r1))['account'] as Record<string, unknown>;
+    208|     bankwest = a1['id'] as string;
+    209|     expect(a1).toMatchObject({
+       |                ^
+    210|       statement_timezone: 'Australia/Perth',
+    211|       statement_timezone_confirmed: false,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  |api-db| apps/api/src/setup/bank-accounts-timezone.db.test.ts > SS-PLAT-558 the statement time zone over HTTP [T-0500] > SS-PLAT-558 the list shows the zone, whether it is confirmed, and the suggestion
+AssertionError: expected [ [ 'Bankwest Operating', …(2) ] ] to deeply equal [ Array(2) ]
+
+- Expected
++ Received
+
+  [
+    [
+      "Bankwest Operating",
+-     "Australia/Perth",
+-     false,
+-   ],
+-   [
+-     "Payroll",
+-     "Australia/Sydney",
+-     true,
++     undefined,
++     undefined,
+    ],
+  ]
+
+ ❯ apps/api/src/setup/bank-accounts-timezone.db.test.ts:252:7
+    250|     expect(
+    251|       accounts.map((a) => [a['name'], a['statement_timezone'], a['stat…
+    252|     ).toEqual([
+       |       ^
+    253|       ['Bankwest Operating', 'Australia/Perth', false],
+    254|       ['Payroll', 'Australia/Sydney', true],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  |api-db| apps/api/src/setup/bank-accounts-timezone.db.test.ts > SS-PLAT-558 the statement time zone over HTTP [T-0500] > SS-PLAT-558 the change needs settings.setup.manage, a recent step-up and an Idempotency-Key; another tenant cannot change it
+AssertionError: expected 404 to be 403 // Object.is equality
+
+- Expected
++ Received
+
+- 403
++ 404
+
+ ❯ apps/api/src/setup/bank-accounts-timezone.db.test.ts:260:31
+    258|   it('SS-PLAT-558 the change needs settings.setup.manage, a recent ste…
+    259|     const accountant = await put(bankwest, 'Australia/Perth', 'account…
+    260|     expect(accountant.status).toBe(403);
+       |                               ^
+    261|     const stale = await put(bankwest, 'Australia/Perth', 'stale');
+    262|     expect(stale.status).toBe(401);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  |api-db| apps/api/src/setup/bank-accounts-timezone.db.test.ts > SS-PLAT-558 the statement time zone over HTTP [T-0500] > SS-PLAT-558 an unlisted zone is 400; another company’s account 404; without the outbox 503 and nothing changes
+AssertionError: UTC: expected 404 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 404
+
+ ❯ apps/api/src/setup/bank-accounts-timezone.db.test.ts:282:38
+    280|     for (const zone of ['UTC', 'America/New_York', 'Australia/Lord_How…
+    281|       const r = await put(bankwest, zone);
+    282|       expect(r.status, String(zone)).toBe(400);
+       |                                      ^
+    283|     }
+    284|     const unknown = await put(randomUUID(), 'Australia/Perth');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  |api-db| apps/api/src/setup/bank-accounts-timezone.db.test.ts > SS-PLAT-559 the preview and the change over HTTP [T-0500] > SS-PLAT-559 the preview answers before saving and changes nothing
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/setup/bank-accounts-timezone.db.test.ts:314:22
+    312|       'accountant',
+    313|     );
+    314|     expect(r.status).toBe(200);
+       |                      ^
+    315|     expect(await json(r)).toEqual({
+    316|       statement_timezone: 'Australia/Perth',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  |api-db| apps/api/src/setup/bank-accounts-timezone.db.test.ts > SS-PLAT-559 the preview and the change over HTTP [T-0500] > SS-PLAT-559 confirming the suggestion records who and when, audits once; the same zone again is changed:false
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/setup/bank-accounts-timezone.db.test.ts:344:22
+    342|     await stepUp('fa');
+    343|     const r = await put(bankwest, 'Australia/Perth');
+    344|     expect(r.status).toBe(200);
+       |                      ^
+    345|     const body = await json(r);
+    346|     expect(body).toMatchObject({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  |api-db| apps/api/src/setup/bank-accounts-timezone.db.test.ts > SS-PLAT-559 the preview and the change over HTTP [T-0500] > SS-PLAT-559 a change of zone is audited with before and after, as the user who made it
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/setup/bank-accounts-timezone.db.test.ts:377:22
+    375|     await stepUp('fa');
+    376|     const r = await put(sydney, 'Australia/Melbourne');
+    377|     expect(r.status).toBe(200);
+       |                      ^
+    378|     expect(await zoneAudits(sydney)).toEqual([
+    379|       expect.objectContaining({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  |api-db| apps/api/src/setup/bank-accounts-timezone.db.test.ts > SS-PLAT-559 the preview and the change over HTTP [T-0500] > SS-PLAT-559 an archived account’s zone cannot change: 409
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/setup/bank-accounts-timezone.db.test.ts:391:22
+    389|       body: { company_id: c },
+    390|     });
+    391|     expect(a.status).toBe(200);
+       |                      ^
+    392|     const r = await put(sydney, 'Australia/Sydney');
+    393|     expect(r.status).toBe(409);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  8 failed (8)
+   Start at  06:16:51
+   Duration  4.99s (transform 2.07s, setup 0ms, import 3.02s, tests 1.16s, environment 0ms)
+
