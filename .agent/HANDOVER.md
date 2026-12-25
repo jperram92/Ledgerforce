@@ -1,4 +1,31 @@
-# Handover: rounds 33 and 34 on main, T-0470 on the branch, round 35 started (2026-12-23 16:20 UTC)
+# Handover: round 36, main at PR #20 (2026-12-25 01:55 UTC)
+
+## Codex continuation prompt
+> Resume from the repository, not the chat. Read AGENTS.md, run `bash scripts/agent/resume.sh`, then read this file, `Docs/process/release-conditions.md` and DL-1743 onwards in the decision log. Branch `claude/loving-lovelace-nozqpk`.
+>
+> **State**
+> - `main` = cb6642be (PR #20: T-0486, T-0472, T-0478, T-0493, T-0488, T-0456, T-0481, T-0502, T-0487, T-0489). Every GitHub check passed on its head 265b8b0c, the full verify included, in 27 minutes.
+> - Pushed on top, waiting for GitHub: T-0496 (migration 0120, ADR-0145), T-0482 and T-0510. On the merged tree typecheck, lint and format are clean and the targeted suites passed. If the run passes, open the PR and merge it (the owner asked for each reviewed round to be merged). Do not push while a run is going: a push cancels it.
+> - Every card stays `verifying`: gate 8 (Codex cross-review) is open for all.
+>
+> **In progress, each on its own branch**
+> - T-0464 entered BAS figures, `feat/T-0464-entered-bas`: accounting review 1 FAIL (B1, B2, M1 to M6). Rule: record what was really lodged, and warn until it is dealt with. Migration becomes 0121 at merge; use `closeBasRecordingFence`.
+> - T-0499, `feat/T-0499-basis-change-refusal`: a change of GST basis is refused for the first release (DL-1786). The list-and-acknowledge version failed its review and is kept for T-0509.
+> - T-0501 payment links in the emails, `feat/T-0501-payment-link-wiring`. T-0500 bank account time zone (ADR-0148), `feat/T-0500-bank-timezone`, then T-0503.
+> - Reserved: up to DL-1789, T-0511, RQ-0266, SS-PLAT-564, ADR-0148. Free after: DL-1790, T-0512, RQ-0267, SS-PLAT-565, ADR-0149. Migrations: 0120 is the last merged; each branch uses the next free number and is renumbered at merge.
+>
+> **Next actions**
+> 1. Read GitHub's run on the pushed head; PR to `main`.
+> 2. Review and merge the branches above.
+> 3. Then the other release conditions: T-0465, T-0475, T-0460, T-0428. Card the PostgreSQL upgrade to the fixed minor (due 2027-02-11, RQ-0259).
+> 4. T-0428, RQ-0257, RQ-0264 and RQ-0266 need `legislation.gov.au` on the environment's network allowlist, or a registered agent's answer (owner). T-0393 needs the owner's OK for a workflow change. T-0110 and T-0111 need a scratch org.
+
+## Open questions for human
+None that block the build. Owner actions are listed in `Docs/process/release-conditions.md`.
+
+---
+
+# Previous handover — rounds 33 and 34 on main, T-0470 on the branch, round 35 started (2026-12-23 16:20 UTC)
 
 ## Codex continuation prompt
 > Resume from the repository, not the chat. Read AGENTS.md, run `bash scripts/agent/resume.sh`, then read this file, `Docs/process/release-conditions.md` and DL-1678 onwards in the decision log. Branch `claude/loving-lovelace-nozqpk`.

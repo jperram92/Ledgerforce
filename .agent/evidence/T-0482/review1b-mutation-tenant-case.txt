@@ -1,0 +1,29 @@
+Mutation: the tenant not lower-cased in the lock id:
+  || lower(coalesce(nullif(current_setting('app.tenant_id', true), ''), '-')) ||  ->  || coalesce(nullif(current_setting('app.tenant_id', true), ''), '-') ||
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40013
+ ❯ |db| packages/modules/gl/src/rebind.db.test.ts (9 tests | 1 failed | 8 skipped) 1413ms
+     × SS-PLAT-537: the tenant is lower-cased in the key: an upper-case spelling meets the same fence 16ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/gl/src/rebind.db.test.ts > SS-PLAT-537 security review 1: tenant-scoped fence and a bounded wait [T-0482] > SS-PLAT-537: the tenant is lower-cased in the key: an upper-case spelling meets the same fence
+AssertionError: expected undefined to be an instance of BasRecordingBusyError
+ ❯ packages/modules/gl/src/rebind.db.test.ts:281:17
+    279|         await holdBasRecordingFenceWithin(trx, company.toUpperCase(), …
+    280|       }).catch((x: unknown) => x);
+    281|       expect(e).toBeInstanceOf(BasRecordingBusyError);
+       |                 ^
+    282|     } finally {
+    283|       await release();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 skipped (9)
+   Start at  01:18:25
+   Duration  3.60s (transform 416ms, setup 0ms, import 749ms, tests 1.41s, environment 0ms)
+

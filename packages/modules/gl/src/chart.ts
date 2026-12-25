@@ -3,7 +3,7 @@
  * transaction (withTenant), so RLS stamps tenant_id and every insert is checked by the
  * migration 0005 triggers. Refuses an invalid template before writing anything.
  */
-import type { Database } from '@ledgerforce/db';
+import { holdBasRecordingFence, type Database } from '@ledgerforce/db';
 import { sql, type Transaction } from 'kysely';
 import { bindingTableFor } from './system-roles.ts';
 import { validateTemplate, type ChartTemplate } from './templates.ts';
@@ -30,6 +30,10 @@ export async function loadChartTemplate(
 ): Promise<LoadedChart> {
   const problems = validateTemplate(template);
   if (problems.length > 0) throw new InvalidTemplateError(template.id, problems);
+  // The bindings are role changes the BAS reads (T-0482, DL-1746): hold the BAS recording fence
+  // first, as a re-bind does. A company whose chart is loaded has no postings yet, so this never
+  // waits in practice; it keeps every writer of the roles under the same rule.
+  await holdBasRecordingFence(trx, companyId);
 
   const rows = await trx
     .insertInto('app.account')

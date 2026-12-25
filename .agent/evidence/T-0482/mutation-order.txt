@@ -1,0 +1,92 @@
+Mutation: the fence taken after the account read (rebind.ts), so the waiting re-bind holds a relation lock; expected RED.
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:43039
+stderr | packages/modules/gl/src/rebind.db.test.ts
+pg pool: pool end() timed out; destroyed the remaining connections {"destroyed":2,"endTimeoutMs":5000}
+
+stdout | packages/modules/gl/src/rebind.db.test.ts
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+
+stdout | packages/modules/gl/src/rebind.db.test.ts
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+
+ ❯ |db| packages/modules/gl/src/rebind.db.test.ts (6 tests | 1 failed) 6134ms
+     × SS-PLAT-537 the re-bind waits for the recorder, holding no other lock while it waits 39ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/gl/src/rebind.db.test.ts > SS-PLAT-537: a re-bind waits for a BAS being recorded and takes the fence first [T-0482] > SS-PLAT-537 the re-bind waits for the recorder, holding no other lock while it waits
+AssertionError: expected [ Array(4) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "locktype": "relation",
++     "mode": "AccessShareLock",
++     "relation": "app.account",
++   },
++   {
++     "locktype": "relation",
++     "mode": "AccessShareLock",
++     "relation": "app.account_pkey",
++   },
++   {
++     "locktype": "relation",
++     "mode": "AccessShareLock",
++     "relation": "app.account_tenant_id_company_id_code_key",
++   },
++   {
++     "locktype": "relation",
++     "mode": "AccessShareLock",
++     "relation": "app.account_tenant_id_company_id_id_key",
++   },
++ ]
+
+ ❯ packages/modules/gl/src/rebind.db.test.ts:192:18
+    190|       )
+    191|     ).rows;
+    192|     expect(held).toEqual([]);
+       |                  ^
+    193|     expect(await boundTo('ROUNDING')).not.toBe(target);
+    194|     release();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: Client has encountered a connection error and is not queryable
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ PostgresDriver.rollbackTransaction node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:64:9
+ ❯ RuntimeDriver.rollbackTransaction node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/runtime-driver.js:76:16
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:697:21
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5
+ ❯ PostgresDriver.rollbackTransaction node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:64:9
+ ❯ RuntimeDriver.rollbackTransaction node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/runtime-driver.js:76:16
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:697:21
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+
+This error originated in "packages/modules/gl/src/rebind.db.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+     Errors  1 error
+   Start at  09:13:09
+   Duration  7.99s (transform 265ms, setup 0ms, import 616ms, tests 6.13s, environment 0ms)
+
