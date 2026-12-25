@@ -81,3 +81,12 @@ export const PAYOUT_HARDENING_FIXTURE = new URL(
   '../../fixtures/documented/stripe-payouts-hardening-20261221.json',
   import.meta.url,
 );
+
+/** In-process fake of the payment-link and Checkout Session endpoints (T-0501, RQ-0265). */
+export {
+  fakeStripePaymentLinks,
+  type FakeLink,
+  type FakeRequest,
+  type FakeSession,
+  type FakeStripeLinks,
+} from './fake-payment-links.ts';

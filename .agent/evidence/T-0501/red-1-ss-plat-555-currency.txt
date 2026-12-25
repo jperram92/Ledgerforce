@@ -1,0 +1,60 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+ ❯ |unit| packages/modules/documents/src/invoice-html-link-currency.test.ts (4 tests | 3 failed) 19ms
+     × SS-PLAT-555 the T-0073 link (no saved methods): USD reads "375.00 USD", no "$" 9ms
+     × SS-PLAT-555 the Stripe block: NZD reads "375.00 NZD", no "$" 7ms
+     × SS-PLAT-555 formatMoneyIn: "$1,375.00" for AUD, "1,375.00 USD" otherwise, cents half-up 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/documents/src/invoice-html-link-currency.test.ts > SS-PLAT-555 the payment-link block names a currency other than AUD [T-0501] > SS-PLAT-555 the T-0073 link (no saved methods): USD reads "375.00 USD", no "$"
+AssertionError: expected '<div class="pay"><strong>Pay online</…' to contain 'Amount due 375.00 USD'
+
+Expected: "Amount due 375.00 USD"
+Received: "<div class="pay"><strong>Pay online</strong> — Amount due $375.00<br><a href="https://buy.stripe.com/test_t0501">https://buy.stripe.com/test_t0501</a></div>"
+
+ ❯ packages/modules/documents/src/invoice-html-link-currency.test.ts:46:15
+     44|   it('SS-PLAT-555 the T-0073 link (no saved methods): USD reads "375.0…
+     45|     const b = block(renderInvoiceHtml({ ...doc, paymentLink: link }), …
+     46|     expect(b).toContain('Amount due 375.00 USD');
+       |               ^
+     47|     expect(b).not.toContain('$');
+     48|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |unit| packages/modules/documents/src/invoice-html-link-currency.test.ts > SS-PLAT-555 the payment-link block names a currency other than AUD [T-0501] > SS-PLAT-555 the Stripe block: NZD reads "375.00 NZD", no "$"
+AssertionError: expected '<div class="pay pay-stripe"><strong>P…' to contain 'Amount due 375.00 NZD'
+
+Expected: "Amount due 375.00 NZD"
+Received: "<div class="pay pay-stripe"><strong>Pay online by card (Stripe)</strong> — Amount due $375.00<br><a href="https://buy.stripe.com/test_t0501">https://buy.stripe.com/test_t0501</a></div>"
+
+ ❯ packages/modules/documents/src/invoice-html-link-currency.test.ts:58:15
+     56|     });
+     57|     const b = block(html, 'pay pay-stripe');
+     58|     expect(b).toContain('Amount due 375.00 NZD');
+       |               ^
+     59|     expect(b).not.toContain('$');
+     60|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |unit| packages/modules/documents/src/invoice-html-link-currency.test.ts > SS-PLAT-555 the payment-link block names a currency other than AUD [T-0501] > SS-PLAT-555 formatMoneyIn: "$1,375.00" for AUD, "1,375.00 USD" otherwise, cents half-up
+TypeError: formatMoneyIn is not a function
+ ❯ packages/modules/documents/src/invoice-html-link-currency.test.ts:71:12
+     69|
+     70|   it('SS-PLAT-555 formatMoneyIn: "$1,375.00" for AUD, "1,375.00 USD" o…
+     71|     expect(formatMoneyIn('1375.0000', 'AUD')).toBe('$1,375.00');
+       |            ^
+     72|     expect(formatMoneyIn('1375.0050', 'USD')).toBe('1,375.01 USD');
+     73|     expect(formatMoneyIn('-12.5000', 'NZD')).toBe('-12.50 NZD');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 1 passed (4)
+   Start at  01:29:29
+   Duration  429ms (transform 126ms, setup 0ms, import 148ms, tests 19ms, environment 0ms)
+

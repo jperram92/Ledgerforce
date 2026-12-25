@@ -18,6 +18,7 @@ import { entrySeriesFor, SOURCE_TYPES } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { seedPostingProfiles, setPartyProfiles } from '@ledgerforce/products';
 import { seedTaxCodes } from '@ledgerforce/tax';
+import { seedBillingFormats } from '../billing-formats.ts';
 
 export interface PostedInvoiceFixture {
   f: LedgerFixture;
@@ -37,6 +38,11 @@ export async function createPostedInvoiceFixture(
     prefix?: string;
     /** The company's base currency, which its invoices are issued in (default AUD, as seeded). */
     baseCurrency?: string;
+    /**
+     * T-0501: seed the AU billing formats and issue the invoice in this format (e.g. 'STANDARD',
+     * whose payment link is Stripe). Default: no format.
+     */
+    billingFormatCode?: string;
   } = {},
 ): Promise<PostedInvoiceFixture> {
   const f = await createLedgerFixture(tenantId, opts.tdb ? { tdb: opts.tdb } : {});
@@ -121,6 +127,20 @@ export async function createPostedInvoiceFixture(
       },
       { outbox },
     );
+    if (opts.billingFormatCode) {
+      await seedBillingFormats(trx, f.companyId);
+      const fmt = await trx
+        .selectFrom('app.billing_format')
+        .select('id')
+        .where('company_id', '=', f.companyId)
+        .where('code', '=', opts.billingFormatCode)
+        .executeTakeFirstOrThrow();
+      await trx
+        .updateTable('app.sales_invoice')
+        .set({ billing_format_id: fmt.id })
+        .where('id', '=', draft.invoiceId)
+        .execute();
+    }
     const posted = await approveInvoice(
       trx,
       { companyId: f.companyId, invoiceId: draft.invoiceId },

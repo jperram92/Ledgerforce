@@ -1,0 +1,370 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:43431
+(node:23598) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-email-payment-link.db.test.ts (17 tests | 15 failed) 64262ms
+     × SS-PLAT-552 the worker wires the link handlers with a Stripe client, and none without one 11ms
+     × SS-PLAT-552 unpaid: the email waits for the link, then goes out once with it for $1,375.00 254ms
+     × SS-PLAT-552 a link stored for the full amount is never shown after a part payment; a new one for $1,000.00 is 148ms
+     × SS-PLAT-552 an email whose link no longer matches after it was prepared goes out without a link, never for more 157ms
+     × SS-PLAT-552 a second request, and a retry after a rollback, create no second live link 150ms
+     × SS-PLAT-552 a link deactivated earlier for the same amount is not reused: a new live link with a new key 134ms
+     × SS-PLAT-553 Stripe fails: the email goes out without a link, with the bank details 178ms
+     × SS-PLAT-553 while Stripe is being called, the invoice-email lock is free and a receipt can be allocated 60002ms
+     × SS-PLAT-553 logs name the invoice and Stripe’s code, never the key or a link URL 467ms
+     × SS-PLAT-554 part paid: the $1,375.00 link is deactivated and its open session expired 237ms
+     × SS-PLAT-554 settled in full: the link is switched off 223ms
+     × SS-PLAT-554 credited in full: the link is switched off 223ms
+     × SS-PLAT-554 Stripe removed from the accepted methods: the link is switched off on the check topic 175ms
+     × SS-PLAT-554 an exact, allowed link stays active and Stripe is not called 175ms
+     × SS-PLAT-554 Stripe fails during the check: the check fails (and is retried), the row stays active, no email is touched 206ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 15 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] > SS-PLAT-552 the worker wires the link handlers with a Stripe client, and none without one
+AssertionError: expected [ 'email.invoice_posted' ] to deeply equal ArrayContaining{…}
+
+- Expected
++ Received
+
+- ArrayContaining [
++ [
+    "email.invoice_posted",
+-   "stripe.payment_link_prepare",
+-   "stripe.payment_link_check",
+  ]
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:253:28
+    251| describe('SS-PLAT-552 the worker’s email offers a link for exactly wha…
+    252|   it('SS-PLAT-552 the worker wires the link handlers with a Stripe cli…
+    253|     expect(worker().names).toEqual(
+       |                            ^
+    254|       expect.arrayContaining([
+    255|         'email.invoice_posted',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/15]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] > SS-PLAT-552 unpaid: the email waits for the link, then goes out once with it for $1,375.00
+AssertionError: expected [] to deeply equal [ undefined, …(1) ]
+
+- Expected
++ Received
+
+- [
+-   undefined,
+-   "documents.invoice_pdf.stored",
+- ]
++ []
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:271:49
+    269|     const w = worker();
+    270|     const m = await emailed(x, w);
+    271|     expect(w.outbox.events.map((e) => e.topic)).toEqual([PAYMENT_LINK_…
+       |                                                 ^
+    272|     expect(w.outbox.events[1]?.payload['paymentLink']).toBe('ready');
+    273|     const [link] = await rows(x);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/15]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] > SS-PLAT-552 a link stored for the full amount is never shown after a part payment; a new one for $1,000.00 is
+error: null value in column "topic" of relation "outbox_event" violates not-null constraint
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ enqueue packages/outbox/src/outbox.ts:39:20
+     37|   msg: OutboxMessage,
+     38| ): Promise<string> {
+     39|   const { rows } = await sql<{ id: string; tenant_id: string }>`
+       |                    ^
+     40|     INSERT INTO app.outbox_event (company_id, topic, aggregate_type, a…
+     41|     VALUES (${msg.companyId}, ${msg.topic}, ${msg.aggregateType}, ${ms…
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ enqueue packages/outbox/src/outbox.ts:39:20
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:290:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/15]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] > SS-PLAT-552 an email whose link no longer matches after it was prepared goes out without a link, never for more
+error: null value in column "topic" of relation "outbox_event" violates not-null constraint
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ enqueue packages/outbox/src/outbox.ts:39:20
+     37|   msg: OutboxMessage,
+     38| ): Promise<string> {
+     39|   const { rows } = await sql<{ id: string; tenant_id: string }>`
+       |                    ^
+     40|     INSERT INTO app.outbox_event (company_id, topic, aggregate_type, a…
+     41|     VALUES (${msg.companyId}, ${msg.topic}, ${msg.aggregateType}, ${ms…
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ enqueue packages/outbox/src/outbox.ts:39:20
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:308:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/15]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] > SS-PLAT-552 a second request, and a retry after a rollback, create no second live link
+error: null value in column "topic" of relation "outbox_event" violates not-null constraint
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ enqueue packages/outbox/src/outbox.ts:39:20
+     37|   msg: OutboxMessage,
+     38| ): Promise<string> {
+     39|   const { rows } = await sql<{ id: string; tenant_id: string }>`
+       |                    ^
+     40|     INSERT INTO app.outbox_event (company_id, topic, aggregate_type, a…
+     41|     VALUES (${msg.companyId}, ${msg.topic}, ${msg.aggregateType}, ${ms…
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ enqueue packages/outbox/src/outbox.ts:39:20
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:323:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/15]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] > SS-PLAT-552 a link deactivated earlier for the same amount is not reused: a new live link with a new key
+error: null value in column "topic" of relation "outbox_event" violates not-null constraint
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ enqueue packages/outbox/src/outbox.ts:39:20
+     37|   msg: OutboxMessage,
+     38| ): Promise<string> {
+     39|   const { rows } = await sql<{ id: string; tenant_id: string }>`
+       |                    ^
+     40|     INSERT INTO app.outbox_event (company_id, topic, aggregate_type, a…
+     41|     VALUES (${msg.companyId}, ${msg.topic}, ${msg.aggregateType}, ${ms…
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ enqueue packages/outbox/src/outbox.ts:39:20
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:353:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/15]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-553 a failure or slow answer at Stripe neither stops the email nor holds an invoice lock [T-0501] > SS-PLAT-553 Stripe fails: the email goes out without a link, with the bank details
+AssertionError: expected undefined to be 'unavailable' // Object.is equality
+
+- Expected:
+"unavailable"
+
++ Received:
+undefined
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:388:56
+    386|     w.stripe.mode = 'error';
+    387|     const m = await emailed(x, w);
+    388|     expect(w.outbox.events[1]?.payload['paymentLink']).toBe('unavailab…
+       |                                                        ^
+    389|     expect(m.text).not.toContain('Pay online');
+    390|     expect(m.html).toContain('062-000');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/15]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-553 a failure or slow answer at Stripe neither stops the email nor holds an invoice lock [T-0501] > SS-PLAT-553 while Stripe is being called, the invoice-email lock is free and a receipt can be allocated
+Error: Test timed out in 60000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:405:3
+    403|   }, 60_000);
+    404|
+    405|   it('SS-PLAT-553 while Stripe is being called, the invoice-email lock…
+       |   ^
+    406|     const x = await storedInvoice(['stripe']);
+    407|     const w = worker();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/15]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-553 a failure or slow answer at Stripe neither stops the email nor holds an invoice lock [T-0501] > SS-PLAT-553 logs name the invoice and Stripe’s code, never the key or a link URL
+AssertionError: expected '' to contain 'fake_outage'
+
+- Expected
++ Received
+
+- fake_outage
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:449:31
+    447|     await emailed(y, v);
+    448|     const logs = [...w.logs, ...v.logs].join('\n');
+    449|     expect(v.logs.join('\n')).toContain('fake_outage');
+       |                               ^
+    450|     expect(logs).not.toContain(KEY);
+    451|     expect(logs).not.toContain('https://');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/15]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] > SS-PLAT-554 part paid: the $1,375.00 link is deactivated and its open session expired
+AssertionError: expected undefined to be false // Object.is equality
+
+- Expected:
+false
+
++ Received:
+undefined
+
+ ❯ off apps/worker/src/invoice-email-payment-link.db.test.ts:466:48
+    464|   }
+    465|   const off = async (c: Awaited<ReturnType<typeof linked>>) => {
+    466|     expect(c.w.stripe.links.get(c.id)?.active).toBe(false);
+       |                                                ^
+    467|     expect(c.w.stripe.sessions.get(c.session)?.status).toBe('expired');
+    468|     expect((await rows(c.x))[0]?.status).toBe('deactivated');
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:475:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/15]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] > SS-PLAT-554 settled in full: the link is switched off
+AssertionError: expected undefined to be false // Object.is equality
+
+- Expected:
+false
+
++ Received:
+undefined
+
+ ❯ off apps/worker/src/invoice-email-payment-link.db.test.ts:466:48
+    464|   }
+    465|   const off = async (c: Awaited<ReturnType<typeof linked>>) => {
+    466|     expect(c.w.stripe.links.get(c.id)?.active).toBe(false);
+       |                                                ^
+    467|     expect(c.w.stripe.sessions.get(c.session)?.status).toBe('expired');
+    468|     expect((await rows(c.x))[0]?.status).toBe('deactivated');
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:482:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/15]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] > SS-PLAT-554 credited in full: the link is switched off
+AssertionError: expected undefined to be false // Object.is equality
+
+- Expected:
+false
+
++ Received:
+undefined
+
+ ❯ off apps/worker/src/invoice-email-payment-link.db.test.ts:466:48
+    464|   }
+    465|   const off = async (c: Awaited<ReturnType<typeof linked>>) => {
+    466|     expect(c.w.stripe.links.get(c.id)?.active).toBe(false);
+       |                                                ^
+    467|     expect(c.w.stripe.sessions.get(c.session)?.status).toBe('expired');
+    468|     expect((await rows(c.x))[0]?.status).toBe('deactivated');
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:489:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/15]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] > SS-PLAT-554 Stripe removed from the accepted methods: the link is switched off on the check topic
+AssertionError: expected undefined to be false // Object.is equality
+
+- Expected:
+false
+
++ Received:
+undefined
+
+ ❯ off apps/worker/src/invoice-email-payment-link.db.test.ts:466:48
+    464|   }
+    465|   const off = async (c: Awaited<ReturnType<typeof linked>>) => {
+    466|     expect(c.w.stripe.links.get(c.id)?.active).toBe(false);
+       |                                                ^
+    467|     expect(c.w.stripe.sessions.get(c.session)?.status).toBe('expired');
+    468|     expect((await rows(c.x))[0]?.status).toBe('deactivated');
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:498:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/15]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] > SS-PLAT-554 an exact, allowed link stays active and Stripe is not called
+AssertionError: expected undefined to be 'active' // Object.is equality
+
+- Expected:
+"active"
+
++ Received:
+undefined
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:506:42
+    504|     await check(c.x, c.w);
+    505|     expect(c.w.stripe.requests).toHaveLength(before);
+    506|     expect((await rows(c.x))[0]?.status).toBe('active');
+       |                                          ^
+    507|     expect(c.w.stripe.links.get(c.id)?.active).toBe(true);
+    508|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/15]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] > SS-PLAT-554 Stripe fails during the check: the check fails (and is retried), the row stays active, no email is touched
+error: null value in column "topic" of relation "outbox_event" violates not-null constraint
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ enqueue packages/outbox/src/outbox.ts:39:20
+     37|   msg: OutboxMessage,
+     38| ): Promise<string> {
+     39|   const { rows } = await sql<{ id: string; tenant_id: string }>`
+       |                    ^
+     40|     INSERT INTO app.outbox_event (company_id, topic, aggregate_type, a…
+     41|     VALUES (${msg.companyId}, ${msg.topic}, ${msg.aggregateType}, ${ms…
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ enqueue packages/outbox/src/outbox.ts:39:20
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:514:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/15]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  15 failed | 2 passed (17)
+   Start at  01:32:39
+   Duration  67.12s (transform 1.05s, setup 0ms, import 1.99s, tests 64.26s, environment 0ms)
+
