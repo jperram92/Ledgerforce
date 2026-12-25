@@ -1,0 +1,36 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34277
+ ❯ |db| packages/modules/bank/src/payout-bank-date.db.test.ts (17 tests | 1 failed) 1889ms
+     × SS-PLAT-544 T’s suggestion for its 06/11 line (made while T was paid) stays open after T fails at 20:00 UTC on 06/11 (07/11 at the bank), and accepting it matches the line 29ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/payout-bank-date.db.test.ts > SS-PLAT-544 suggestions use the bank date [T-0496] > SS-PLAT-544 T’s suggestion for its 06/11 line (made while T was paid) stays open after T fails at 20:00 UTC on 06/11 (07/11 at the bank), and accepting it matches the line
+AssertionError: expected [ Array(1) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+  [
+-   "01a2a9c7-158b-76f0-8759-74e8e0494f38",
++   "01a2a9c7-15a5-75b3-8835-d45d619edb02",
+  ]
+
+ ❯ packages/modules/bank/src/payout-bank-date.db.test.ts:602:26
+    600|       runMatching(trx, { bankAccountId: syd.bankAccountId, runBy: syd.…
+    601|     );
+    602|     expect(await open()).toEqual([suggestion]);
+       |                          ^
+    603|     await syd.f.inTenant((trx) =>
+    604|       acceptSuggestion(trx, {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 16 passed (17)
+   Start at  20:38:41
+   Duration  5.53s (transform 1.70s, setup 0ms, import 2.17s, tests 1.89s, environment 0ms)
+

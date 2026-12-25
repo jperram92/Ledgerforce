@@ -1,0 +1,32 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:45319
+stderr | packages/modules/bank/src/payout-bank-date.db.test.ts
+[db] test database lf_test_f8c7c5c5_59302de4b0ed not dropped at close, left for the end-of-run sweep: 55006 database "lf_test_f8c7c5c5_59302de4b0ed" is being accessed by other users
+
+ ❯ |db| packages/modules/bank/src/payout-bank-date.db.test.ts (16 tests | 16 skipped) 6551ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/payout-bank-date.db.test.ts [ packages/modules/bank/src/payout-bank-date.db.test.ts ]
+error: column "statement_timezone" of relation "bank_account" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ setup packages/modules/bank/src/payout-bank-date.db.test.ts:212:5
+    210|   // A bank outside Sydney time: set by the migration role (lf_app has…
+    211|   if (zone) {
+    212|     await f.admin.query(`UPDATE app.bank_account SET statement_timezon…
+       |     ^
+    213|       bankAccountId,
+    214|       zone,
+ ❯ packages/modules/bank/src/payout-bank-date.db.test.ts:379:9
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  16 skipped (16)
+   Start at  09:02:35
+   Duration  11.10s (transform 2.03s, setup 0ms, import 2.64s, tests 6.55s, environment 0ms)
+
+[db] dropped 1 test database(s) left by this run

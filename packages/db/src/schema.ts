@@ -989,6 +989,8 @@ export interface StripePayoutFailureTable {
   failure_balance_transaction: string;
   failure_code: string | null;
   failed_on: ColumnType<Date, string, never>;
+  /** T-0496 (RQ-0263): the failure balance transaction's created instant; NULL before then. */
+  failed_at: ColumnType<Date | null, string | Date | null | undefined, never>;
   amount: string;
   entry_id: string;
   received_at: Timestamp;
@@ -1765,6 +1767,8 @@ export interface BankAccountTable {
   aba_fi_mnemonic: ColumnType<string | null, string | null | undefined, string>;
   /** The bank's CSV layout; validate with @ledgerforce/bank validateCsvMapping. */
   csv_mapping: ColumnType<unknown, string | null | undefined, string | null>;
+  /** T-0496 (RQ-0263): IANA zone the bank dates its lines in; default Australia/Sydney; set on insert only. */
+  statement_timezone: ColumnType<string, string | undefined, never>;
   status: Generated<'active' | 'archived'>;
   created_by: ColumnType<string | null, string | null | undefined, never>;
   created_at: Timestamp;

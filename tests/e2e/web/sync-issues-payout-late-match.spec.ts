@@ -9,7 +9,10 @@
  * while sending", "was not sent" or advice about Salesforce; the message names the bank account, the line's date
  * and the payout entry's number, and no internal id or "GP-027". Same harness as
  * sync-issues-sign-in.spec.ts (Vite in-process, API faked with `page.route`), at 1440 and 390 with
- * axe WCAG 2.2 AA. Screenshots go to .agent/evidence/T-0466/.
+ * axe WCAG 2.2 AA. Screenshots go to .agent/evidence/<LF_TASK_ID>/.
+ *
+ * T-0496 (SS-PLAT-545): the failure is dated on the bank's date with its zone, so the message and the
+ * advice no longer say the dates may differ by a day; check the statement first stays.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -38,7 +41,11 @@ let server: Awaited<ReturnType<typeof createViteServer>> | undefined;
 let origin = '';
 let cacheDir = '';
 
-test.use({ evidenceTaskId: 'T-0466', timezoneId: 'Australia/Sydney', locale: 'en-AU' });
+test.use({
+  evidenceTaskId: process.env['LF_TASK_ID'] ?? 'T-0466',
+  timezoneId: 'Australia/Sydney',
+  locale: 'en-AU',
+});
 
 test.beforeAll(async () => {
   server = await createViteServer({
@@ -64,6 +71,7 @@ const stored = describeFailure(
     payoutLateMatchMessage({
       stripePayoutId: PAYOUT,
       failedOn: '2026-11-10',
+      bankZone: 'Australia/Sydney',
       entryNo: 'JNL-000412',
       line: { bankAccount: 'Operating', postedOn: '2026-11-11' },
     }),
@@ -179,7 +187,7 @@ async function assertPage(page: Page, width: number) {
 
 test.describe('SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words', () => {
   for (const width of [1440, 390] as const) {
-    test(`SS-PLAT-521: the inbox and the issue name the bank deposit and the next step @ ${String(width)} [T-0466]`, async ({
+    test(`SS-PLAT-521 SS-PLAT-545: the inbox and the issue name the bank deposit, the bank's date and the next step @ ${String(width)} [T-0466] [T-0496]`, async ({
       page,
       evidence,
     }) => {
@@ -211,12 +219,16 @@ test.describe('SS-PLAT-521 a failed Stripe payout matched to a later deposit, in
       await expect(what).toContainText(
         'payout entry JNL-000412 is matched to the statement line dated 2026-11-11 on bank account Operating',
       );
-      await expect(what).toContainText('the dates may differ by a day');
+      await expect(what).toContainText("failed on 2026-11-10 (the bank's date, Australia/Sydney)");
+      await expect(what).not.toContainText('differ by a day');
+      await expect(what).not.toContainText('a day later than Stripe');
+      await expect(what).toContainText('Check the bank statement before you unmatch');
       // Nothing on the issue page points to the Salesforce connection.
       await expect(page.locator('main')).not.toContainText('Salesforce');
       await expect(table).toHaveCount(0);
       await assertPage(page, width);
       await evidence('SS-PLAT-521', `issue-payout-late-match-${String(width)}`);
+      await evidence('SS-PLAT-545', `issue-payout-late-match-bank-date-${String(width)}`);
       expect(f.errors).toEqual([]);
     });
   }
