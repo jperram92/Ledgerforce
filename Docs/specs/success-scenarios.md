@@ -2516,6 +2516,38 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 - **Given** G flagged on the bank date · **Then** "failed on 2026-11-08 (the bank's date, Australia/Sydney)", no "may differ by a day", "Check the bank statement before you unmatch". **Given** a legacy failure · **Then** "(UTC)" and the hedge. **When** the issue page shows the bank-date message · **Then** the advice has no "a day later than Stripe". **When** the release query runs · **Then** G and P (Sydney) and R (New York), not A, B, H, K or T.
 | SS-PLAT-520 | The db test harness drops each test database at `close()` without cutting off a session the test still holds, never lets a failed drop hide a test's error, and at the end of the run drops every database left with the run's own prefix, and no other, so one server across gates 2b and 2c no longer fills `/dev/shm` (T-0495, RQ-0259, DL-1727) | UC-03 | MVP | db-integration | no | packages/db/src/testing/test-db.db.test.ts | T-0495 | green (local; GitHub gate 2c, verify.sh and cross-review pending) | [.agent/evidence/T-0495/manifest.json](../../.agent/evidence/T-0495/manifest.json) | pending (feat/T-0495-pg17-crash) |
 
+| SS-PLAT-552 | The worker's invoice email offers a Stripe payment link for exactly the amount owed when it is sent. The link is prepared outside the email's locks, and the email then goes out once, with it. A link stored for another amount is never shown. A second request, or a retry after a rollback, creates no second live link. A link deactivated earlier for the same amount is not reused (v2 key). (T-0501) | UC-01, UC-04 | MVP | db-integration | no | apps/worker/src/invoice-email-payment-link.db.test.ts | T-0501 | green (local; verify.sh, cross-review and security review pending) | [.agent/evidence/T-0501/manifest.json](../../.agent/evidence/T-0501/manifest.json) | pending (feat/T-0501-payment-link-wiring) |
+
+### SS-PLAT-552 — The link is for what is owed when the email is sent
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0501 (RQ-0265, ADR-0147, DL-1772, DL-1774)
+- **Given** an unpaid 1,375.00 invoice in a Stripe-link format, with Stripe accepted · **When** the stored PDF event arrives · **Then** the email publishes a link request and sends nothing. The prepare handler creates one link with key `lf-plink-v2-<invoice>-137500-0`, and the email goes out once, showing "Amount due $1,375.00" and the link.
+- **Given** a link prepared for 1,375.00, then a 375.00 receipt · **When** the email is sent · **Then** the old link is not shown. Either a new 1,000.00 link is shown (the old one deactivated), or, when the follow-up event already says `ready`, no link is shown and the bank details are.
+- **Given** two requests, or a rollback after Stripe answered · **Then** there is one active row and one link in Stripe.
+- **Given** nothing owed · **Then** there is no request and no Stripe call.
+
+| SS-PLAT-553 | A Stripe failure or slow answer does not stop the invoice email. It goes out after the short deadline without a link, with the bank details, or with the contact line when Stripe was the only way to pay. While Stripe is called, the invoice-email lock and the open-item lock are free. Logs carry neither the key nor a link URL. (T-0501) | UC-01, UC-04 | MVP | db-integration | no | apps/worker/src/invoice-email-payment-link.db.test.ts | T-0501 | green (local; verify.sh, cross-review and security review pending) | [.agent/evidence/T-0501/manifest.json](../../.agent/evidence/T-0501/manifest.json) | pending (feat/T-0501-payment-link-wiring) |
+
+### SS-PLAT-553 — Stripe failures never hold or stop the email
+- Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0501 (DL-1772, DL-1774)
+- **Given** Stripe answers 500 · **Then** the follow-up says `unavailable`, and the email has no "Pay online" and shows 062-000.
+- **Given** Stripe never answers and only Stripe is accepted · **Then** after the deadline the email carries the contact line.
+- **Given** a Stripe call held open · **Then** `pg_try_advisory_xact_lock` on the invoice-email lock succeeds and a receipt commits.
+- **Given** both runs · **Then** the logs contain `fake_outage` and no key, no `https://` and no `buy.stripe.com`.
+
+| SS-PLAT-554 | Links already emailed are switched off in Stripe (deactivated, with their open Checkout Sessions expired) once the invoice is part paid, settled or credited, or Stripe leaves the accepted methods. An exact, allowed link stays active without a Stripe call. A Stripe failure fails the check (retried), never an email. The API publishes the check after a later receipt allocation and after a change to the accepted methods. (T-0501) | UC-01, UC-04 | MVP | db-integration, api-db | no | apps/worker/src/invoice-email-payment-link.db.test.ts; apps/api/src/ar/payment-link-check-trigger.db.test.ts | T-0501 | green (local; verify.sh, cross-review and security review pending) | [.agent/evidence/T-0501/manifest.json](../../.agent/evidence/T-0501/manifest.json) | pending (feat/T-0501-payment-link-wiring) |
+
+### SS-PLAT-554 — Stale links stop working
+- Phase: MVP · Layer: **db-integration, api-db** · Screenshot evidence: no · Task(s): T-0501 (DL-1773)
+- **Given** a 1,375.00 link that was emailed, with an open session · **When** a 375.00 receipt posts, or the invoice is settled or credited, and `ledger.entry.posted` is delivered · **Then** the link is inactive in Stripe, the session is expired and the row is deactivated. A customer who opens the link sees `PAYMENT_LINK_INACTIVE_MESSAGE`.
+- **Given** Stripe removed from the methods · **When** `stripe.payment_link.check` is delivered · **Then** the link is switched off in the same way.
+- **API:** `POST /ar/receipts/:id/allocations` publishes `stripe.payment_link.check` (not on replay). `PUT /setup/billing/invoice` publishes it when the methods change (not when the same methods are saved).
+
+| SS-PLAT-555 | The invoice's payment-link blocks write a currency other than AUD with its code ("375.00 USD"), never "$". AUD keeps "$375.00". (T-0501) | UC-01 | MVP | unit | no | packages/modules/documents/src/invoice-html-link-currency.test.ts | T-0501 | green (local; verify.sh, cross-review and security review pending) | [.agent/evidence/T-0501/manifest.json](../../.agent/evidence/T-0501/manifest.json) | pending (feat/T-0501-payment-link-wiring) |
+
+### SS-PLAT-555 — Currency in the payment-link block
+- Phase: MVP · Layer: **unit** · Screenshot evidence: no · Task(s): T-0501 (DL-1775)
+- **Given** a USD link (no saved methods), or an NZD Stripe block · **Then** "Amount due 375.00 USD" or "375.00 NZD", with no "$". `formatMoneyIn` is shared with the email's `amountText`.
+
 ### SS-PLAT-520 — Test databases are dropped, and only this run's
 - Phase: MVP · Layer: **db-integration** · Screenshot evidence: no · Task(s): T-0495
 - **When** a test closes its database · **Then** the database is gone.

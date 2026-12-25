@@ -13,6 +13,7 @@ import {
   Get,
   Headers,
   HttpCode,
+  Inject,
   NotFoundException,
   Param,
   Post,
@@ -27,13 +28,16 @@ import {
   listReceipts,
   ReceiptError,
   recordReceipt,
+  type DocumentOutbox,
   type ReceiptView,
 } from '@ledgerforce/ar';
+import { requestPaymentLinkCheck } from '@ledgerforce/connector-stripe';
 import { AllocationError, PostingError } from '@ledgerforce/ledger';
 import type { Request, Response } from 'express';
 import { principalOf, tokenPrincipalOf } from '../auth/session-tenant-resolver.ts';
 import { RequirePermission } from '../authz/permission.decorator.ts';
 import { AuditTrail, TenantTx } from '../tenancy/tenant-tx.ts';
+import { DOCUMENT_OUTBOX } from '../tokens.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -72,6 +76,7 @@ export class ArReceiptsController {
   constructor(
     private readonly tx: TenantTx,
     private readonly audit: AuditTrail,
+    @Inject(DOCUMENT_OUTBOX) private readonly documents: DocumentOutbox | null,
   ) {}
 
   @Post('receipts')
@@ -167,12 +172,22 @@ export class ArReceiptsController {
       allocationDate: date,
       idempotencyKey: key,
     }).catch(refusal);
-    if (!r.replayed)
+    if (!r.replayed) {
       this.audit.describe({
         entityType: 'customer_receipt',
         entityId: r.receiptId,
         after: viewOf(r),
       });
+      // An allocation posts no entry: ask the worker to switch off a link that is now for more
+      // than is owed (T-0501, RQ-0265 F9).
+      if (this.documents) {
+        await requestPaymentLinkCheck(
+          this.tx.get(),
+          this.documents,
+          uuid(b['company_id'], 'company_id'),
+        );
+      }
+    }
     return viewOf(r);
   }
 

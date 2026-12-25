@@ -492,6 +492,6 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0502](T-0502.md) | Worker clock tests: pass 20 to 44 h without ticking a polling worker; a timed-out test cannot break the next | MVP | verifying | T-0486 | UC-03, UC-08 | 0 |
 | [T-0491](T-0491.md) | Earlier invoice PDF versions: a visible 'replaced' stamp inside the file, and a guided credit-and-reissue after a review finds a mismatch (T-0487 follow-up) | MVP | todo | T-0487 | UC-01, UC-02 | 0 |
 | [T-0497](T-0497.md) | Customer statement and adjustment-note emails: built from the document's snapshot or as-at data, never live company details (T-0489 rule, DL-1733) | MVP | todo | T-0489 | UC-01, UC-04 | 0 |
-| [T-0501](T-0501.md) | Wire the Stripe payment-link provider into the worker's invoice email (T-0489 security review I6) | MVP | in_progress | T-0489 | UC-01, UC-04 | 0 |
+| [T-0501](T-0501.md) | Wire the Stripe payment-link provider into the worker's invoice email (T-0489 security review I6) | MVP | verifying | T-0489 | UC-01, UC-04 | 0 |
 | [T-0496](T-0496.md) | Stripe payout failure date in the bank's time zone for the late-match check and the 0112 guard | MVP | in_progress | T-0466 | UC-03, UC-08 | 0 |
 | [T-0500](T-0500.md) | Bank account statement time zone: a setting on the bank account screen once a bank outside Sydney time can be added (T-0496 follow-up) | MVP | todo | T-0496 | UC-03, UC-08 | 0 |

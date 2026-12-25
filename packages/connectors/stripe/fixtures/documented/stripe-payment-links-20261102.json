@@ -9,7 +9,7 @@
       "request": {
         "method": "POST",
         "path": "/v1/payment_links",
-        "idempotencyKey": "lf-plink-v1-{{invoiceId}}-137500",
+        "idempotencyKey": "lf-plink-v2-{{invoiceId}}-137500-0",
         "form": {
           "line_items[0][price_data][currency]": "aud",
           "line_items[0][price_data][product_data][name]": "Invoice {{invoiceNo}}",
@@ -80,7 +80,7 @@
       "request": {
         "method": "POST",
         "path": "/v1/payment_links",
-        "idempotencyKey": "lf-plink-v1-{{invoiceId}}-37500",
+        "idempotencyKey": "lf-plink-v2-{{invoiceId}}-37500-1",
         "form": {
           "line_items[0][price_data][currency]": "aud",
           "line_items[0][price_data][product_data][name]": "Invoice {{invoiceNo}}",

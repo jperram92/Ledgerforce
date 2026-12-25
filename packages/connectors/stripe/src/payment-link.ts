@@ -7,7 +7,8 @@
  * write-offs reduce it); the stored active link is reused while it matches. When the amount due
  * changes, the old link is deactivated in Stripe and marked here, then a new one is created; when
  * nothing is due, no link. The Stripe call carries an idempotency key derived from the invoice and
- * the amount in cents, so a retry after a rolled-back transaction gets the same link back.
+ * the amount in cents and the number of links already stored (v2, T-0501), so a retry after a
+ * rolled-back transaction gets the same link back and a repeated amount gets a new one.
  * Reads the subledger only; writes nothing to ledger tables. Money via decimal.js.
  */
 import type { Database } from '@ledgerforce/db';
@@ -39,8 +40,13 @@ export interface StoredPaymentLink {
   readonly livemode: boolean;
 }
 
-export const paymentLinkIdempotencyKey = (invoiceId: string, cents: string) =>
-  `lf-plink-v1-${invoiceId}-${cents}`;
+/**
+ * v2 (T-0501, RQ-0265 F8): `n` is the number of links already stored for the invoice, so an amount
+ * that comes back (100 → 60 → 100) gets a new link instead of Stripe's replay of the deactivated
+ * one, while a retry after a rolled-back transaction sees the same `n` and gets the same link.
+ */
+export const paymentLinkIdempotencyKey = (invoiceId: string, cents: string, n: number) =>
+  `lf-plink-v2-${invoiceId}-${cents}-${String(n)}`;
 
 export async function ensureInvoicePaymentLink(
   trx: Trx,
@@ -117,7 +123,13 @@ export async function ensureInvoicePaymentLink(
       `amount due ${due.toFixed()} is not whole cents`,
     );
   }
-  const key = paymentLinkIdempotencyKey(invoiceId, cents.toFixed(0));
+  const stored = await trx
+    .selectFrom('app.stripe_payment_link')
+    .select((eb) => eb.fn.countAll<string>().as('n'))
+    .where('company_id', '=', companyId)
+    .where('invoice_id', '=', invoiceId)
+    .executeTakeFirstOrThrow();
+  const key = paymentLinkIdempotencyKey(invoiceId, cents.toFixed(0), Number(stored.n));
   const meta = {
     lf_tenant_id: inv.tenant_id,
     lf_company_id: companyId,

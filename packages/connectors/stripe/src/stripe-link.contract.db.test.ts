@@ -252,8 +252,8 @@ describe('SS-UC03-01: Invoice carries a Stripe payment link', () => {
     // (amount due 1,375.00 → 137500 cents, AUD, one completed payment, invoice metadata).
     expect(stub.mismatches).toEqual([]);
     expect(stub.received.map((r) => [r.idempotencyKey, r.matched])).toEqual([
-      [`lf-plink-v1-${stripeInvoice.id}-137500`, 'create-link-amount-due-1375.00'],
-      [`lf-plink-v1-${stripeInvoice.id}-137500`, 'create-link-amount-due-1375.00'],
+      [`lf-plink-v2-${stripeInvoice.id}-137500-0`, 'create-link-amount-due-1375.00'],
+      [`lf-plink-v2-${stripeInvoice.id}-137500-0`, 'create-link-amount-due-1375.00'],
     ]);
     expect(stub.received[1]?.form['metadata[lf_invoice_id]']).toBe(stripeInvoice.id);
 

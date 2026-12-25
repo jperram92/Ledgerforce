@@ -8904,3 +8904,63 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the bank review passed and asked only for the ADR, which is now written. T-0464 failed its accounting review and may need more than one round; T-0496 and the cards built on it must not wait for it.
 - Alternatives: wait for T-0464 (rejected: it blocks T-0500); merge T-0464 with its known defects (rejected).
 - ADR: ADR-0145 (Accepted) · Status: accepted
+
+### DL-1772 — T-0501: the invoice email offers only a stored link for the exact amount owed; a missing link is prepared outside the email's locks
+- Date: 2026-12-25 · By: claude · Task: T-0501 · Category: security
+- Decision:
+  - The worker's stored invoice email takes `paymentLinkStore` (`storedInvoicePaymentLinks`), a database read under its locks. It offers only the active link stored for exactly the amount owed that it has just read under the open-item lock, in the invoice's currency.
+  - When none is stored and the format uses Stripe links, the email publishes `stripe.payment_link.requested` and sends nothing. The prepare handler holds only the link lock and calls Stripe with a 5 s deadline (a client of its own, `PAYMENT_LINK_TIMEOUT_MS`). It then publishes `documents.invoice_pdf.stored` again with `paymentLink: 'ready' | 'unavailable'`.
+  - With the marker present, the email never asks again: it sends with the link if it matches, otherwise without it, showing the other ways to pay or the contact line (DL-1770).
+  - The prepare handler does nothing once the invoice email has been sent.
+  - The re-published topic is the existing one, because it has no other subscriber and the review's Sync-issue query keys on it.
+  - `paymentLinks.ensure` stays for in-process callers only; the worker never passes it.
+- Why: the coordinator's T-0501 brief and AC-2. Calling Stripe under the invoice-email and open-item locks would hold them for the whole network call (RQ-0265 F5), and a slow Stripe must not stop or delay the email.
+- Alternatives:
+  - Call Stripe inside the email with a short timeout (rejected: the locks are still held during the call).
+  - Create the link at posting time (rejected: the amount can change before the email goes out, and a posting must not wait for Stripe).
+  - Send first, then a second email with the link (rejected: two emails for one invoice).
+- Evidence: SS-PLAT-552, SS-PLAT-553 (`apps/worker/src/invoice-email-payment-link.db.test.ts`).
+- ADR: ADR-0147 (Proposed) · Status: accepted
+
+### DL-1773 — T-0501 AC-4: stale links are deactivated in Stripe and their open Checkout Sessions expired
+- Date: 2026-12-25 · By: claude · Task: T-0501 · Category: security
+- Decision:
+  - The handler `stripe.payment_link_check` runs on `ledger.entry.posted` and on `stripe.payment_link.check`.
+  - The API publishes `stripe.payment_link.check` (`requestPaymentLinkCheck`) after `POST /ar/receipts/:id/allocations`, unless replayed, and after `PUT /setup/billing/invoice` when the accepted methods change.
+  - The handler takes every active link of the company that:
+    - no longer equals what is owed, or is in the wrong currency;
+    - or Stripe is no longer allowed for (live methods, or the format's `payment_link`);
+    - or belongs to a void invoice.
+  - Under the link lock it deactivates such a link in Stripe, lists and expires its open Checkout Sessions, and marks the row.
+  - A Stripe failure fails the delivery, which the outbox retries and then raises as a Sync issue. A customer who opens the old link sees `PAYMENT_LINK_INACTIVE_MESSAGE`.
+- Why: T-0489 re-review N5 (AC-4) and the brief: an old link must not take a second payment for a settled or credited invoice, nor the full amount after a part payment. Whether an open session survives deactivation is unverified (RQ-0265 F4), so sessions are expired as well.
+- Alternatives:
+  - Check the methods at checkout in the webhook (rejected: the money has already been taken by then).
+  - Expire links on a schedule (rejected: leaves a window of up to a day).
+  - Narrow the check to the invoices of the posted entry (rejected: a receipt can allocate to any invoice, and allocations post no entry).
+- Evidence: SS-PLAT-554 (worker and API db tests).
+- ADR: ADR-0147 (Proposed) · Status: accepted
+
+### DL-1774 — T-0501: payment-link idempotency key v2 with a per-invoice sequence; logs carry ids and codes only
+- Date: 2026-12-25 · By: claude · Task: T-0501 · Category: security
+- Decision:
+  - The key becomes `lf-plink-v2-<invoice>-<cents>-<n>`, where `n` is the number of links already stored for the invoice.
+  - The documented fixture `stripe-payment-links-20261102.json` and the two contract tests now use the v2 keys (`-0`, then `-1` after the part payment). This is a change in our own request, not in Stripe's.
+  - The link handlers log `{event, invoiceId, outcome|code|sessionsExpired}` only, never the key, a link URL or a response body.
+- Why: RQ-0265 F8. With v1, an amount that came back (100 → 60 → 100) got Stripe's replay of the deactivated link, and `UNIQUE (tenant_id, stripe_id)` would have failed every retry, so the email would have waited forever. The brief also asks for no key, secret or full link in logs.
+- Alternatives:
+  - A random key per attempt (rejected: a retry after a rollback would create a second live link in Stripe).
+  - Reactivate the old link (rejected: an old URL already emailed would come back to life).
+- Evidence: SS-PLAT-552 (new key after a deactivated link of the same amount; retry with the same key), SS-PLAT-553 (log check).
+- ADR: ADR-0147 (Proposed) · Status: accepted
+
+### DL-1775 — T-0501 AC-5: the invoice's payment-link blocks write the currency code when it is not AUD
+- Date: 2026-12-25 · By: claude · Task: T-0501 · Category: ux
+- Decision:
+  - `formatMoneyIn(amount, currency)` in documents writes "$1,375.00" for AUD and "1,375.00 USD" otherwise.
+  - The T-0073 link block and the Stripe block use it.
+  - The email's `amountText` now delegates to it, so the email and the invoice write amounts alike.
+- Why: T-0489 re-review N6: "$" must never stand for another currency.
+- Alternatives: a currency symbol table (rejected: symbols such as "$" are shared by several currencies; the ISO code is unambiguous).
+- Evidence: SS-PLAT-555 (`invoice-html-link-currency.test.ts`).
+- Status: accepted

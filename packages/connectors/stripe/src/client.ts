@@ -314,7 +314,10 @@ export class StripeClient {
   }
 
   /** LF_STRIPE_SECRET_KEY (required) and LF_STRIPE_MODE (`test` by default, or `live`). */
-  static fromEnv(env: Readonly<Record<string, string | undefined>>): StripeClient {
+  static fromEnv(
+    env: Readonly<Record<string, string | undefined>>,
+    opts: { timeoutMs?: number } = {},
+  ): StripeClient {
     const key = env['LF_STRIPE_SECRET_KEY'];
     if (!key)
       throw new StripeConfigError('LF_STRIPE_SECRET_KEY is required for Stripe payment links');
@@ -322,7 +325,11 @@ export class StripeClient {
     if (mode !== 'test' && mode !== 'live') {
       throw new StripeConfigError('LF_STRIPE_MODE must be test or live');
     }
-    return new StripeClient({ secretKey: key, mode });
+    return new StripeClient({
+      secretKey: key,
+      mode,
+      ...(opts.timeoutMs === undefined ? {} : { timeoutMs: opts.timeoutMs }),
+    });
   }
 
   async createPaymentLink(p: CreatePaymentLink, idempotencyKey: string): Promise<PaymentLink> {
@@ -356,6 +363,59 @@ export class StripeClient {
   async deactivatePaymentLink(id: string): Promise<PaymentLink> {
     if (!/^plink_[A-Za-z0-9]+$/.test(id)) throw new StripeConfigError('not a Payment Link id');
     return this.#paymentLink(`/v1/payment_links/${id}`, { active: false }, `lf-plink-off-v1-${id}`);
+  }
+
+  /**
+   * The ids of a Payment Link's open Checkout Sessions (T-0501, RQ-0265 S2):
+   * `GET /v1/checkout/sessions?payment_link=…&status=open&limit=100`, paged with `starting_after`.
+   */
+  async listOpenCheckoutSessions(paymentLinkId: string): Promise<string[]> {
+    if (!/^plink_[A-Za-z0-9]+$/.test(paymentLinkId)) {
+      throw new StripeConfigError('not a Payment Link id');
+    }
+    const ids: string[] = [];
+    let after: string | undefined;
+    for (let page = 0; page < 50; page++) {
+      const { status, body } = await this.#get('/v1/checkout/sessions', {
+        payment_link: paymentLinkId,
+        status: 'open',
+        limit: '100',
+        ...(after ? { starting_after: after } : {}),
+      });
+      const data = body['data'];
+      if (!Array.isArray(data) || typeof body['has_more'] !== 'boolean') {
+        throw new StripeApiError(status, 'malformed_response', 'not a list of Checkout Sessions');
+      }
+      for (const item of data as unknown[]) {
+        const id = (item as Record<string, unknown> | null)?.['id'];
+        if (typeof id !== 'string' || !/^cs_[A-Za-z0-9_]+$/.test(id)) {
+          throw new StripeApiError(status, 'malformed_response', 'not a Checkout Session');
+        }
+        ids.push(id);
+      }
+      if (!body['has_more'] || data.length === 0) return ids;
+      after = ids[ids.length - 1];
+    }
+    throw new StripeApiError(
+      null,
+      'too_many_pages',
+      'more than 50 pages of open Checkout Sessions',
+    );
+  }
+
+  /**
+   * Expire an open Checkout Session so it can no longer be paid (RQ-0265 S2). A session that is no
+   * longer open (paid or expired meanwhile) is not an error here: there is nothing left to stop.
+   */
+  async expireCheckoutSession(id: string): Promise<'expired' | 'not_open'> {
+    if (!/^cs_[A-Za-z0-9_]+$/.test(id)) throw new StripeConfigError('not a Checkout Session id');
+    try {
+      await this.#post(`/v1/checkout/sessions/${id}/expire`, {}, `lf-cs-expire-v1-${id}`);
+      return 'expired';
+    } catch (error) {
+      if (error instanceof StripeApiError && error.status === 400) return 'not_open';
+      throw error;
+    }
   }
 
   /**

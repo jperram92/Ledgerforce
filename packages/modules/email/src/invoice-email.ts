@@ -87,6 +87,8 @@ import {
   type InvoicePaymentLinkView,
   type InvoicePaymentMethod,
   type InvoicePaymentLinkProvider,
+  type InvoicePaymentLinkStore,
+  INVOICE_PAYMENT_LINK_REQUESTED,
   type PdfRenderPort,
   type RenderLimits,
 } from '@ledgerforce/documents';
@@ -183,8 +185,17 @@ export async function sendOnce(
 
 interface InvoiceEmailDeps {
   sender: EmailSender;
-  /** Optional online payment link (T-0073); without it invoices carry no link. */
+  /**
+   * Optional online payment link (T-0073) for in-process callers: `ensure` may call Stripe, so the
+   * worker never passes it (T-0501, ADR-0147); it passes `paymentLinkStore`, which wins.
+   */
   paymentLinks?: InvoicePaymentLinkProvider;
+  /**
+   * The worker's stored links (T-0501, ADR-0147 item 1): a database read under the email's locks.
+   * With `outbox`, a missing link is requested (`stripe.payment_link.requested`) and the email
+   * waits for it once; the follow-up event carries `paymentLink` and never requests again.
+   */
+  paymentLinkStore?: InvoicePaymentLinkStore;
   /**
    * Optional KMS (T-0180, ADR-0079): with it, an invoice of a company that accepts bank transfer
    * prints its designated remittance account. The clear number exists only in the rendered email
@@ -409,12 +420,50 @@ async function linkFor(
   invoiceId: string,
   methods: readonly string[] | null | undefined,
   amounts: InvoiceAmounts,
-): Promise<InvoicePaymentLinkView | null> {
+  event: OutboxEvent,
+): Promise<InvoicePaymentLinkView | null | typeof REQUEST_LINK> {
   if (!amountIsOwed(amounts.owed)) return null;
   if (methods && !methods.includes('stripe')) return null;
   const accepted = await liveMethods(trx, companyId);
   if (accepted && !accepted.includes('stripe')) return null;
+  if (deps.paymentLinkStore) {
+    // Only a link stored for exactly the amount owed now (T-0501): never for more, never another.
+    const found = await deps.paymentLinkStore.lookup(trx, companyId, invoiceId, amounts.owed);
+    if (found.kind === 'link') return found.link;
+    // Asked once: the follow-up event says the link is ready or unavailable (ADR-0147 item 2).
+    if (found.kind === 'missing' && deps.outbox && paymentLinkMarker(event) === null) {
+      return REQUEST_LINK;
+    }
+    return null;
+  }
   return (await deps.paymentLinks?.ensure(trx, companyId, invoiceId)) ?? null;
+}
+
+/** The email holds and asks for the link to be prepared outside its locks (T-0501). */
+const REQUEST_LINK = 'request' as const;
+
+/** `paymentLink` on the follow-up event of a link request, or null on the first event. */
+function paymentLinkMarker(event: OutboxEvent): 'ready' | 'unavailable' | null {
+  const m = event.payload['paymentLink'];
+  return m === 'ready' || m === 'unavailable' ? m : null;
+}
+
+/** Publishes the link request; the email is sent on the follow-up event. */
+async function requestLink(
+  trx: Trx,
+  outbox: InvoiceEmailOutbox,
+  event: OutboxEvent,
+  companyId: string,
+  partyId: string,
+): Promise<void> {
+  const purpose = event.payload['purpose'];
+  await outbox.publish(trx, {
+    companyId,
+    topic: INVOICE_PAYMENT_LINK_REQUESTED,
+    aggregateType: event.aggregateType,
+    aggregateId: event.aggregateId,
+    payload: { partyId, ...(typeof purpose === 'string' ? { purpose } : {}) },
+  });
 }
 
 function invoiceEmail(
@@ -462,14 +511,20 @@ function invoiceEmail(
           kms: deps.kms ?? null,
         });
         const amounts = await invoiceAmountOwed(trx, companyId, invoiceId, { lock: true });
-        const link = await linkFor(
+        const found = await linkFor(
           trx,
           deps,
           companyId,
           invoiceId,
           loaded.acceptedPaymentMethods,
           amounts,
+          event,
         );
+        if (found === REQUEST_LINK && deps.outbox) {
+          await requestLink(trx, deps.outbox, event, companyId, partyId);
+          return;
+        }
+        const link = found === REQUEST_LINK ? null : found;
         const full = fullBody(loaded, link, amounts, await liveMethods(trx, companyId));
         body = full;
         const pdf = await source.pdfOf(trx, {
@@ -516,8 +571,18 @@ function invoiceEmail(
             invoiceId,
             printed.acceptedPaymentMethods,
             amounts,
+            event,
           );
-          body = fullBody(doc, link, amounts, await liveMethods(trx, companyId));
+          if (link === REQUEST_LINK && deps.outbox) {
+            await requestLink(trx, deps.outbox, event, companyId, partyId);
+            return;
+          }
+          body = fullBody(
+            doc,
+            link === REQUEST_LINK ? null : link,
+            amounts,
+            await liveMethods(trx, companyId),
+          );
         } else {
           const facts = await loadInvoiceDocument(trx, companyId, invoiceId, { kms: null });
           const link = await linkFor(
@@ -527,8 +592,13 @@ function invoiceEmail(
             invoiceId,
             facts.acceptedPaymentMethods,
             amounts,
+            event,
           );
-          body = plainBody(facts, link, amounts);
+          if (link === REQUEST_LINK && deps.outbox) {
+            await requestLink(trx, deps.outbox, event, companyId, partyId);
+            return;
+          }
+          body = plainBody(facts, link === REQUEST_LINK ? null : link, amounts);
         }
       }
       await sendOnce(trx, deps.sender, {

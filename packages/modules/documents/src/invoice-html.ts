@@ -104,6 +104,37 @@ export interface InvoicePaymentLinkProvider {
   ): Promise<InvoicePaymentLinkView | null>;
 }
 
+/**
+ * The worker's invoice email asks for a payment link to be prepared outside its locks (T-0501,
+ * ADR-0147 item 2). The Stripe connector's prepare handler answers by publishing
+ * `documents.invoice_pdf.stored` again with `paymentLink: 'ready' | 'unavailable'`.
+ */
+export const INVOICE_PAYMENT_LINK_REQUESTED = 'stripe.payment_link.requested';
+
+/** What the stored-link store found for an invoice and the amount owed (T-0501, ADR-0147). */
+export type StoredPaymentLinkLookup =
+  /** The active link stored for exactly this amount, in the invoice's currency. */
+  | { readonly kind: 'link'; readonly link: InvoicePaymentLinkView }
+  /** The invoice's billing format offers no online payment link. */
+  | { readonly kind: 'not_used' }
+  /** The format offers one, but none is stored for this amount: it must be prepared first. */
+  | { readonly kind: 'missing' };
+
+/**
+ * Port for the payment link of the worker's invoice email (T-0501, ADR-0147 item 1): a database
+ * read only, never a network call, so it may run under the email's locks. `amountOwed` is the
+ * NUMERIC text the email has just read under the open-item lock; a link for any other amount is
+ * never returned.
+ */
+export interface InvoicePaymentLinkStore {
+  lookup(
+    trx: Transaction<Database>,
+    companyId: string,
+    invoiceId: string,
+    amountOwed: string,
+  ): Promise<StoredPaymentLinkLookup>;
+}
+
 const ESC: Record<string, string> = {
   '&': '&amp;',
   '<': '&lt;',
@@ -130,6 +161,15 @@ export function formatMoney(v: string): string {
   const dollars = (units / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const cents = (units % 100n).toString().padStart(2, '0');
   return `${neg ? '-' : ''}$${dollars}.${cents}`;
+}
+
+/**
+ * An amount with its currency (T-0501 AC-5, DL-1775): "$1,375.00" for AUD, as formatMoney prints
+ * it, and "1,375.00 USD" for any other currency, so "$" never stands for another currency.
+ */
+export function formatMoneyIn(v: string, currency: string): string {
+  const aud = formatMoney(v);
+  return currency === 'AUD' ? aud : `${aud.replace('$', '')} ${currency}`;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -212,10 +252,10 @@ function logoHtml(b: InvoiceBranding, supplier: string): string {
   return `<img class="logo" src="data:${b.logo.contentType};base64,${data}" alt="${escapeHtml(supplier)} logo">`;
 }
 
-function paymentLinkHtml(p: InvoicePaymentLinkView): string {
+function paymentLinkHtml(p: InvoicePaymentLinkView, currency: string): string {
   if (!/^https:\/\/\S+$/.test(p.url)) throw new Error('payment link URL must be https');
   const url = escapeHtml(p.url);
-  return `<div class="pay"><strong>Pay online</strong> — Amount due ${formatMoney(p.amountDue)}<br><a href="${url}">${url}</a></div>`;
+  return `<div class="pay"><strong>Pay online</strong> — Amount due ${escapeHtml(formatMoneyIn(p.amountDue, currency))}<br><a href="${url}">${url}</a></div>`;
 }
 
 function bankTransferHtml(d: InvoiceDocument): string {
@@ -238,22 +278,22 @@ function bankTransferHtml(d: InvoiceDocument): string {
   );
 }
 
-function stripeHtml(p: InvoicePaymentLinkView | undefined): string {
+function stripeHtml(p: InvoicePaymentLinkView | undefined, currency: string): string {
   if (!p) {
     return '<div class="pay pay-stripe"><strong>Pay online by card (Stripe)</strong><br>Ask us for a secure payment link.</div>';
   }
   if (!/^https:\/\/\S+$/.test(p.url)) throw new Error('payment link URL must be https');
   const url = escapeHtml(p.url);
-  return `<div class="pay pay-stripe"><strong>Pay online by card (Stripe)</strong> — Amount due ${formatMoney(p.amountDue)}<br><a href="${url}">${url}</a></div>`;
+  return `<div class="pay pay-stripe"><strong>Pay online by card (Stripe)</strong> — Amount due ${escapeHtml(formatMoneyIn(p.amountDue, currency))}<br><a href="${url}">${url}</a></div>`;
 }
 
 /** The payment section: one block per accepted method, or the T-0073 link when none is saved. */
 function paymentHtml(d: InvoiceDocument): string {
   const methods = d.acceptedPaymentMethods;
-  if (!methods) return d.paymentLink ? paymentLinkHtml(d.paymentLink) : '';
+  if (!methods) return d.paymentLink ? paymentLinkHtml(d.paymentLink, d.currency) : '';
   const blocks: string[] = [];
   if (methods.includes('bank_transfer')) blocks.push(bankTransferHtml(d));
-  if (methods.includes('stripe')) blocks.push(stripeHtml(d.paymentLink));
+  if (methods.includes('stripe')) blocks.push(stripeHtml(d.paymentLink, d.currency));
   return blocks.length ? `<h2 class="how">How to pay</h2>\n${blocks.join('\n')}` : '';
 }
 

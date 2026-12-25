@@ -158,6 +158,13 @@ async function drain(x: PostedInvoiceFixture, w: Worker, first: string): Promise
   }
 }
 
+/** Delivers one link request to the prepare handler only: its follow-up email is not delivered. */
+const prepareOnly = async (x: PostedInvoiceFixture, w: Worker) =>
+  deliver(h.app, w.registry, {
+    tenantId: x.f.tenantId,
+    eventId: await enqueueEvent(x, PAYMENT_LINK_REQUESTED),
+  });
+
 const emailOf = async (x: PostedInvoiceFixture, w: Worker) =>
   drain(x, w, await enqueueEvent(x, INVOICE_PDF_STORED));
 
@@ -308,7 +315,7 @@ describe('SS-PLAT-552 the worker’s email offers a link for exactly what is owe
     const x = await storedInvoice(['bank_transfer', 'stripe']);
     const w = worker();
     // A link prepared earlier for 1,375.00 (a request that never reached its email).
-    await drain(x, w, await enqueueEvent(x, PAYMENT_LINK_REQUESTED));
+    await prepareOnly(x, w);
     const [old] = await rows(x);
     await pay(x, '375.00');
     const m = await emailed(x, w);
@@ -326,7 +333,7 @@ describe('SS-PLAT-552 the worker’s email offers a link for exactly what is owe
   it('SS-PLAT-552 an email whose link no longer matches after it was prepared goes out without a link, never for more', async () => {
     const x = await storedInvoice(['bank_transfer', 'stripe']);
     const w = worker();
-    await drain(x, w, await enqueueEvent(x, PAYMENT_LINK_REQUESTED));
+    await prepareOnly(x, w);
     const [old] = await rows(x);
     await pay(x, '375.00');
     // The email of a prepared link arrives after the payment: it does not ask again.
@@ -345,8 +352,8 @@ describe('SS-PLAT-552 the worker’s email offers a link for exactly what is owe
   it('SS-PLAT-552 a second request, and a retry after a rollback, create no second live link', async () => {
     const x = await storedInvoice(['stripe']);
     const w = worker();
-    await drain(x, w, await enqueueEvent(x, PAYMENT_LINK_REQUESTED));
-    await drain(x, w, await enqueueEvent(x, PAYMENT_LINK_REQUESTED));
+    await prepareOnly(x, w);
+    await prepareOnly(x, w);
     expect((await rows(x)).filter((r) => r.status === 'active')).toHaveLength(1);
     expect(w.stripe.posts('/v1/payment_links')).toHaveLength(1);
 
@@ -377,7 +384,7 @@ describe('SS-PLAT-552 the worker’s email offers a link for exactly what is owe
   it('SS-PLAT-552 a link deactivated earlier for the same amount is not reused: a new live link with a new key', async () => {
     const x = await storedInvoice(['stripe']);
     const w = worker();
-    await drain(x, w, await enqueueEvent(x, PAYMENT_LINK_REQUESTED));
+    await prepareOnly(x, w);
     const [first] = await rows(x);
     // As if the amount moved away and came back (100 → 60 → 100): the link for this amount is off.
     await x.f.admin.query(
@@ -386,7 +393,7 @@ describe('SS-PLAT-552 the worker’s email offers a link for exactly what is owe
     );
     const inStripe = w.stripe.links.get(first?.stripe_id ?? '');
     if (inStripe) inStripe.active = false;
-    await drain(x, w, await enqueueEvent(x, PAYMENT_LINK_REQUESTED));
+    await prepareOnly(x, w);
     const all = await rows(x);
     expect(all).toHaveLength(2);
     expect(all[1]?.status).toBe('active');

@@ -20,6 +20,13 @@
  * PDF was stored, so no invoice email goes out without the invoice (DL-1514, revisited by DL-1575).
  */
 import { INVOICE_POSTED } from '@ledgerforce/ar';
+import {
+  storedInvoicePaymentLinks,
+  stripePaymentLinkCheckHandler,
+  stripePaymentLinkPrepareHandler,
+  type PaymentLinkLog,
+  type StripeClient,
+} from '@ledgerforce/connector-stripe';
 import type { PdfRenderer } from '@ledgerforce/documents';
 import {
   INVOICE_PDF_REQUESTED,
@@ -197,6 +204,15 @@ export function invoiceHandlersFromEnv(
     sender: EmailSender | null;
     outbox: InvoiceEventOutbox;
     kms?: InvoiceDocumentOptions['kms'];
+    /**
+     * T-0501 (ADR-0147): the Stripe client for payment links, with the short link deadline
+     * (PAYMENT_LINK_TIMEOUT_MS). With it the email reads stored links only and asks the prepare
+     * handler for a missing one, and the check handler switches off stale links. Without it no
+     * link is offered (the email shows the other ways to pay or the contact line).
+     */
+    stripe?: StripeClient | null;
+    /** Log lines of the link handlers (ids, outcomes and codes only). */
+    log?: PaymentLinkLog;
   },
 ): { renderer: PdfRenderer | null; handlers: OutboxHandler[] } {
   const renderer = pdfRendererFromEnv(env);
@@ -208,8 +224,23 @@ export function invoiceHandlersFromEnv(
       ]
     : [];
   // The email requests a reissue of an outdated stored PDF through the outbox (T-0470, DL-1685).
+  const stripe = deps.stripe ?? null;
+  const log = deps.log === undefined ? {} : { log: deps.log };
   if (deps.sender) {
-    handlers.push(storedInvoiceEmailHandler({ sender: deps.sender, outbox: deps.outbox, ...kms }));
+    handlers.push(
+      storedInvoiceEmailHandler({
+        sender: deps.sender,
+        outbox: deps.outbox,
+        ...kms,
+        ...(stripe ? { paymentLinkStore: storedInvoicePaymentLinks() } : {}),
+      }),
+    );
+  }
+  if (stripe) {
+    handlers.push(
+      stripePaymentLinkPrepareHandler({ client: stripe, outbox: deps.outbox, ...log }),
+      stripePaymentLinkCheckHandler({ client: stripe, ...log }),
+    );
   }
   return { renderer, handlers };
 }

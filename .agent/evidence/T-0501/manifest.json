@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0501",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-552",
+      "file": ".agent/evidence/T-0501/20261225-014657-tests-db.json",
+      "test": "7 test(s): apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] › SS-PLAT-552 the worker wires the link handlers with a Stripe client, and none without one | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] › SS-PLAT-552 unpaid: the email waits for the link, then goes out once with it for $1,375.00 | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] › SS-PLAT-552 a link stored for the full amount is never shown after a part payment; a new one for $1,000.00 is | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] › SS-PLAT-552 an email whose link no longer matches after it was prepared goes out without a link, never for more | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] › SS-PLAT-552 a second request, and a retry after a rollback, create no second live link | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] › SS-PLAT-552 a link deactivated earlier for the same amount is not reused: a new live link with a new key | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] › SS-PLAT-552 nothing owed: no link is requested or created",
+      "commit": "87bb8fdb4c41-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T01:46:57.302Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-553",
+      "file": ".agent/evidence/T-0501/20261225-014657-tests-db.json",
+      "test": "4 test(s): apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-553 a failure or slow answer at Stripe neither stops the email nor holds an invoice lock [T-0501] › SS-PLAT-553 Stripe fails: the email goes out without a link, with the bank details | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-553 a failure or slow answer at Stripe neither stops the email nor holds an invoice lock [T-0501] › SS-PLAT-553 Stripe is the only way to pay and does not answer: after the deadline the email goes out with the contact line | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-553 a failure or slow answer at Stripe neither stops the email nor holds an invoice lock [T-0501] › SS-PLAT-553 while Stripe is being called, the invoice-email lock is free and a receipt can be allocated | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-553 a failure or slow answer at Stripe neither stops the email nor holds an invoice lock [T-0501] › SS-PLAT-553 logs name the invoice and Stripe’s code, never the key or a link URL",
+      "commit": "87bb8fdb4c41-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T01:46:57.302Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-554",
+      "file": ".agent/evidence/T-0501/20261225-014657-tests-db.json",
+      "test": "6 test(s): apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] › SS-PLAT-554 part paid: the $1,375.00 link is deactivated and its open session expired | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] › SS-PLAT-554 settled in full: the link is switched off | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] › SS-PLAT-554 credited in full: the link is switched off | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] › SS-PLAT-554 Stripe removed from the accepted methods: the link is switched off on the check topic | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] › SS-PLAT-554 an exact, allowed link stays active and Stripe is not called | apps/worker/src/invoice-email-payment-link.db.test.ts › SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] › SS-PLAT-554 Stripe fails during the check: the check fails (and is retried), the row stays active, no email is touched",
+      "commit": "87bb8fdb4c41-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T01:46:57.302Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-554",
+      "file": ".agent/evidence/T-0501/20261225-014712-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/ar/payment-link-check-trigger.db.test.ts › SS-PLAT-554 the API asks for a payment-link check after changes that post nothing [T-0501] › SS-PLAT-554 allocating a receipt later publishes stripe.payment_link.check for the company; a replay does not | apps/api/src/ar/payment-link-check-trigger.db.test.ts › SS-PLAT-554 the API asks for a payment-link check after changes that post nothing [T-0501] › SS-PLAT-554 changing the accepted payment methods publishes the check; saving the same methods again does not",
+      "commit": "87bb8fdb4c41-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T01:47:12.168Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-555",
+      "file": ".agent/evidence/T-0501/20261225-014727-tests-unit.json",
+      "test": "4 test(s): packages/modules/documents/src/invoice-html-link-currency.test.ts › SS-PLAT-555 the payment-link block names a currency other than AUD [T-0501] › SS-PLAT-555 the T-0073 link (no saved methods): USD reads \"375.00 USD\", no \"$\" | packages/modules/documents/src/invoice-html-link-currency.test.ts › SS-PLAT-555 the payment-link block names a currency other than AUD [T-0501] › SS-PLAT-555 the Stripe block: NZD reads \"375.00 NZD\", no \"$\" | packages/modules/documents/src/invoice-html-link-currency.test.ts › SS-PLAT-555 the payment-link block names a currency other than AUD [T-0501] › SS-PLAT-555 AUD keeps \"$375.00\" in both blocks | packages/modules/documents/src/invoice-html-link-currency.test.ts › SS-PLAT-555 the payment-link block names a currency other than AUD [T-0501] › SS-PLAT-555 formatMoneyIn: \"$1,375.00\" for AUD, \"1,375.00 USD\" otherwise, cents half-up",
+      "commit": "87bb8fdb4c41-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T01:47:27.448Z",
+      "result": "passed"
+    }
+  ]
+}
