@@ -8832,4 +8832,75 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Evidence:
   - RED: `red-rereview1-N1.txt`.
   - Mutations, each caught by 1 test: `mutation-rereview1-*.txt` (four files).
-- Status: accepted
+
+### DL-1752 — T-0496: a Stripe payout failure is compared with bank lines on the bank's date, from the failure instant in the bank account's statement time zone
+- Date: 2026-12-24 · By: claude · Task: T-0496 · Category: accounting
+- Decision:
+  - New column `app.bank_account.statement_timezone`: an IANA zone, checked against `pg_timezone_names`, NOT NULL DEFAULT 'Australia/Sydney'. lf_app may set it on insert but cannot update it.
+  - New nullable column `app.stripe_payout_failure.failed_at`: the failure balance transaction's `created`, written by the connector. A guard checks it agrees with `failed_on` (the greater of its UTC date and arrival).
+  - The bank's date is `app.payout_failure_bank_date(failed_on, failed_at, arrival, bank account)`: the later of arrival and the date of `failed_at` in that account's zone. It returns `failed_on` when the instant is unknown or the account cannot be read.
+  - `failed_on` stays the GP-061 entry date, so postings do not change.
+  - The migration is forward-only and additive, with search_path pinned, EXECUTE for lf_app only, and an upgrade test. Its number is not written here: it is renumbered at merge.
+- Why: T-0466 security review L2, RQ-0263. Statement lines carry the bank's local date and Australian banks date in Sydney time. A failure at 20:00 UTC is the next day in Sydney, so a deposit on the local failure date was refused and flagged.
+- Alternatives:
+  - The tenant's report time zone (rejected: tenant-wide and used for BAS, not the bank's zone);
+  - a company setting (rejected: the zone belongs to the bank);
+  - re-dating `failed_on` (rejected: it would change posted entry dates).
+- Evidence: payout-bank-date.db.test.ts (SS-PLAT-542), payout-bank-date-upgrade.db.test.ts. RED in `.agent/evidence/T-0496/red-1..4`.
+- ADR: ADR-0145 (Proposed; added after bank review I4, DL-1780) · Status: accepted
+
+### DL-1753 — T-0496: one shared date for the guard, the late-match handler, the release query and the matcher
+- Date: 2026-12-24 · By: claude · Task: T-0496 · Category: accounting
+- Decision: every place that compares a payout failure with a statement line calls `app.payout_failure_bank_date` with the line's own bank account. These are:
+  - the bank-match guard, redefined;
+  - the late-match handler's condition and its reported date;
+  - the release query in release-conditions.md, which uses the bank date as `failed_on` and orders by it;
+  - the matcher: the payout candidate's failure date, the failure candidate's date and window, `dismissStaleEntrySuggestions` and `acceptSuggestion`.
+
+  The rule is unchanged: the failure date counts as after (DL-1591), and the handler flags only lines dated after it (DL-1640). The bank reconciliation's pair list still shows the GP-061 date, because it is not compared with a line.
+- Why: the T-0496 brief, item 2. The handler and the guard must agree in both commit orders.
+- Evidence: SS-PLAT-543 (both commit orders, Sydney and New York, either side of local midnight), SS-PLAT-544 (matcher and suggestions), SS-PLAT-545 (release query equals the handler).
+- Alternatives: each caller works out the date itself (rejected: the guard and the handler could drift apart, which is what the late-match check exists to catch); a stored bank date column (rejected: it would go stale when a zone changes, T-0500).
+- ADR: ADR-0145 (Proposed; added after bank review I4, DL-1780). The pair-list sentence above is superseded by DL-1780 (F4) · Status: accepted
+
+### DL-1754 — T-0496: existing failures keep their dates; the "may differ by a day" hedge stays only for them
+- Date: 2026-12-24 · By: claude · Task: T-0496 · Category: accounting
+- Decision:
+  - Failures recorded before the instant was stored have `failed_at` NULL. They keep `failed_on`, so no match is newly refused or allowed for them, and their message still says "(UTC)" and "the dates may differ by a day".
+  - New failures name "(the bank's date, <zone>)" without the hedge and keep "Check the bank statement before you unmatch".
+  - The Sync issue advice drops "the bank may date the line a day later than Stripe" when the message has no "(UTC)".
+  - SS-PLAT-521's test failure moved from 20:00 to 12:00 UTC, because on the bank date a failure at 20:00 UTC is no longer late. This is a requirement change.
+  - A setting for a bank outside Sydney time is carded as T-0500.
+- Why: the T-0496 brief, items 3 and 5, and RQ-0263 Q5. Stripe's past instants are not re-fetched: Stripe docs are unreachable from here, and refetching would need a backfill job.
+- Evidence: SS-PLAT-545 (legacy message), sync-logic.test.ts, Playwright sync-issues-payout-late-match.spec.ts at 1440 and 390 with axe.
+- Alternatives: re-fetch each old failure's instant from Stripe (rejected: needs a backfill job and live Stripe calls); date old failures in Sydney from failed_on alone (rejected: the UTC date cannot be turned into a local date without the time).
+- ADR: ADR-0145 (Proposed; added after bank review I4, DL-1780) · Status: accepted
+
+### DL-1780 — T-0496 bank review fixes: ADR-0145, the bank date on the reconciliation screen, region names only, migration 0121, T-0500 a release condition
+- Date: 2026-12-25 · By: claude · Task: T-0496 · Category: accounting
+- Decision:
+  1. F2: ADR-0145 (Proposed) records the data-model change: `statement_timezone`, `failed_at` and `app.payout_failure_bank_date`. It replaces in part the date that ADR-0142 item 6 compares. Sydney is a default, not a fact about every Australian bank.
+  2. F3: RQ-0263 (addendum), SS-PLAT-543 and the migration header now say what changed. The guard still refuses a line on the local failure date. What became allowed is the line one day before it. Only the handler tolerates the same day.
+  3. F4: the bank reconciliation's failed-payout pair shows "Payout failed on" from `app.payout_failure_bank_date`, using the statement's bank account and the payout's arrival date, and orders by it. The failure entry keeps its GP-061 date. This supersedes DL-1753's last sentence.
+  4. F5: a test for the return-line candidate. A return line 14 days after the bank date, but 15 after the UTC date, is matched to the failure entry.
+  5. F1: T-0500 is a release condition (phase MVP, `adr_required: true`). The reviewer's two Perth cases are its acceptance criteria AC-4 and AC-5.
+  6. I2: `statement_timezone` accepts only a region name PostgreSQL knows (Area/Location, such as Australia/Perth). UTC, localtime, posixrules, Factory, Etc/…, posix/…, right/… and SystemV/… are refused. I1: T-0492 AC-1 names the function. I4: ADR lines on DL-1752..DL-1754, and Alternatives on DL-1753 and DL-1754.
+  7. The migration is renumbered from 0119 to 0121 with `git mv`, because 0119 and 0120 are taken by T-0487 and T-0464. feat/T-0464-entered-bas (ff861b9f) was merged into the branch so that the sequence has no gap.
+- Why: T-0496 bank review (`.agent/evidence/T-0496/security-review-1.md`, PASS with five Low and four Info).
+- Alternatives:
+  - F4: keep the GP-061 date on the screen and add the bank date as a second column (rejected: two dates confuse, and the Sync issue already names the bank date).
+  - I2: a CHECK against an allow-list of Australian zones (rejected: overseas banks are T-0500's question).
+  - Renumber without the merge (rejected: the migration runner refuses gaps).
+- Evidence:
+  - F4 RED: `red-review-F4-reconciliation-date.txt` (expected '2026-11-06' to be '2026-11-07').
+  - F5 mutation: `mutation-review-F5-return-candidate-on-utc-date.txt` (1 failed).
+  - I2 RED: `red-review-I2-region-names.txt` (UPDATE to UTC resolved).
+  - GREEN: bank, stripe and upgrade db 224/224; packages/db db 1318/1318.
+- ADR: ADR-0145 (Proposed) · Status: accepted
+
+### DL-1788 — ADR-0145 accepted; T-0496 merges as migration 0120 without T-0464, which becomes 0121
+- Date: 2026-12-25 · By: claude (coordinator) · Task: T-0496 · Category: accounting
+- Decision: ADR-0145 (a payout failure is compared on the bank's date) is Accepted. T-0496's own commits are merged without the merge of T-0464 on its branch, and its migration takes the next free number, 0120. T-0464 takes 0121 when it is ready. This supersedes the number in DL-1780.
+- Why: the bank review passed and asked only for the ADR, which is now written. T-0464 failed its accounting review and may need more than one round; T-0496 and the cards built on it must not wait for it.
+- Alternatives: wait for T-0464 (rejected: it blocks T-0500); merge T-0464 with its known defects (rejected).
+- ADR: ADR-0145 (Accepted) · Status: accepted

@@ -23,6 +23,9 @@ keep the row and add the date and commit to its Source column.
 | [T-0495](../../.agent/backlog/T-0495.md) | PostgreSQL 17.12 crashes with a segmentation fault in every GitHub coverage run | DL-1725; cause found (RQ-0259), CI and compose fixed (dbf56a3d), tests drop their databases; GitHub full verify passed 2026-12-24. Still open: move to the fixed PostgreSQL minor due 2027-02-11 |
 | [T-0488](../../.agent/backlog/T-0488.md) | BAS warnings: an earlier BAS prepared late gives no warning (U1); clearer warning and recording-form text (U2 to U4); claim instructions say once only (review 1 V1, V2, DL-1709) | T-0457 accounting review 5, DL-1699; T-0488 accounting review 1; built and reviewed (four rounds), merged to the working branch 2026-12-24; full verify pending |
 | [T-0487](../../.agent/backlog/T-0487.md) | Invoice PDFs stored before migration 0118 that need review: an audited way to issue them again and send the held invoice email; earlier versions listed | T-0470 security re-review 2, DL-1702; built and reviewed (re-review 2 PASS), merged to the working branch 2026-12-24; full verify pending |
+| [T-0489](../../.agent/backlog/T-0489.md) | Payment reminders and invoice emails: read what is owed when sent, show only ways to pay that are printed and still accepted | T-0470 security review; built and reviewed (re-review 1 PASS), merged to the working branch 2026-12-24; full verify pending |
+| [T-0501](../../.agent/backlog/T-0501.md) | Stripe payment links in the invoice email and the reminder: nothing passes them today | T-0489 security review I6; design 9.1 puts payment links in the MVP; to be built on `feat/T-0501-payment-link-wiring` |
+| [T-0500](../../.agent/backlog/T-0500.md) | Bank account statement time zone: let a person set the zone of a bank that does not date in Sydney time (for example Perth), guarded; until then the T-0496 bank-date comparison is weaker than the UTC rule for such a bank. Acceptance: the reviewer's two Perth cases (failure 14:30 UTC on 06/11: a match to the 07/11 line is flagged; failure first, a match to the 06/11 line is refused) | T-0496 bank review F1, DL-1780, ADR-0145 |
 
 ## Checks and actions that are not cards
 
@@ -44,20 +47,24 @@ The Sync issue for this case (DL-1716) is raised only when a payout failure's po
 delivered to a worker that has the check. Failures handled before that (an older version, or an
 older worker during a rolling deploy) are never checked. This query lists every such match in one
 tenant; it applies the same rule as the check: the payout's entry is matched to a statement line
-dated after Stripe's failure date (UTC), and a line on the failure date is not listed. It only
+dated after the failure date, and a line on the failure date is not listed. The failure date is the
+bank's date (T-0496): the failure instant in the bank account's statement time zone, never before
+the payout's arrival, from `app.payout_failure_bank_date`, the function the check and the match
+guard use. For a failure recorded before the instant was stored it is Stripe's UTC date. It only
 reads.
 
 Run it as `lf_app` (row-level security applies) in a transaction that names the tenant:
 `BEGIN; SET LOCAL app.tenant_id = '<tenant uuid>';`, the query, then `COMMIT;`. No rows means
 nothing to do. For each row, open the bank reconciliation screen for the bank account and compare
-the line with the statement before unmatching: unmatching cannot be undone, and the bank dates its
-lines in its own time zone, so the dates may differ by a day. The test that runs this exact text is
-`packages/modules/bank/src/payout-late-match.db.test.ts` (SS-PLAT-521).
+the line with the statement before unmatching: unmatching cannot be undone. Only for a failure
+recorded before its instant was stored (Stripe's UTC date) may the dates differ by a day. The tests
+that run this exact text are `packages/modules/bank/src/payout-late-match.db.test.ts` (SS-PLAT-521)
+and `packages/modules/bank/src/payout-bank-date.db.test.ts` (SS-PLAT-545).
 
 <!-- release-query: payout-late-match -->
 ```sql
 SELECT x.company_id::text AS company_id, x.stripe_payout_id,
-       to_char(x.failed_on, 'YYYY-MM-DD') AS failed_on, e.entry_no AS payout_entry_no,
+       to_char(b.bank_date, 'YYYY-MM-DD') AS failed_on, e.entry_no AS payout_entry_no,
        a.name AS bank_account, to_char(l.posted_on, 'YYYY-MM-DD') AS line_posted_on
   FROM app.stripe_payout_failure x
   JOIN app.stripe_payout p
@@ -71,6 +78,10 @@ SELECT x.company_id::text AS company_id, x.stripe_payout_id,
     ON l.tenant_id = m.tenant_id AND l.id = m.statement_line_id
   JOIN app.bank_account a
     ON a.tenant_id = l.tenant_id AND a.id = l.bank_account_id
- WHERE l.posted_on > x.failed_on
- ORDER BY x.company_id, x.failed_on, x.stripe_payout_id;
+  CROSS JOIN LATERAL (
+    SELECT app.payout_failure_bank_date(x.failed_on, x.failed_at, p.arrival_date,
+                                        l.bank_account_id) AS bank_date
+  ) b
+ WHERE l.posted_on > b.bank_date
+ ORDER BY x.company_id, b.bank_date, x.stripe_payout_id;
 ```

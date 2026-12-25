@@ -255,6 +255,10 @@ const SWITCHED_OFF = {
  * DL-1729). `PAYOUT_LATE_MATCH`: the Stripe connector's `stripe.payout.late_match` handler; its
  * message names the payout, its entry number, the line's bank account and date.
  */
+/** The PAYOUT_LATE_MATCH advice when the message gives the bank's date (T-0496). */
+const PAYOUT_LATE_MATCH_ON_BANK_DATE =
+  'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry. Unmatching cannot be undone, so check first.';
+
 const OTHER_CODES: Record<string, { heading: string; next: string }> = {
   PAYOUT_LATE_MATCH: {
     heading: 'A failed Stripe payout is matched to a later bank deposit',
@@ -289,6 +293,11 @@ export function explainError(
   }
   if (e.name === 'SalesforceConnectionNotFound') return { ...SWITCHED_OFF, code: null };
   const other = e.code && Object.hasOwn(OTHER_CODES, e.code) ? OTHER_CODES[e.code] : undefined;
+  if (other && e.code === 'PAYOUT_LATE_MATCH' && !e.message.includes('(UTC)')) {
+    // T-0496: the failure is dated on the bank's own date, so the dates no longer differ by a day;
+    // only a failure recorded before its instant was stored still says "(UTC)".
+    return { ...other, next: PAYOUT_LATE_MATCH_ON_BANK_DATE, code: null };
+  }
   if (other) return { ...other, code: null };
   const base =
     e.kind !== null && e.kind in KINDS

@@ -108,7 +108,8 @@ No change to GP-027, GP-061 or the posting path; nothing is posted by any of thi
    INSERT trigger on `app.bank_match` refuses a Stripe payout's GP-027 entry for a statement line
    dated on or after the payout's `failed_on` (`bank_match_payout_failed`, mapped to
    `PAYOUT_FAILED`), after taking the connector's payout advisory lock, so a failure being posted
-   is seen (DL-1612).
+   is seen (DL-1612). *(The date compared is replaced by ADR-0145 (T-0496): the bank's date from
+   `app.payout_failure_bank_date`. The rule and the error are unchanged.)*
 7. **Routes (public API).** `POST /bank-rec/accounts/:id/failed-payouts/:payoutId/reconcile` and
    `.../undo` need `bank.reconcile` **and** a fresh step-up (300 s), an Idempotency-Key, and are
    audited; the report gains `failed_payout_pairs` and `reconciled_pairs` (decimal strings)
