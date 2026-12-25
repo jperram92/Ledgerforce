@@ -10,6 +10,7 @@
  * - `POST /v1/checkout/sessions/:id/expire` expires an open session; a session in `reject400`
  *   answers a 400 and stays open (security review L1).
  * - `GET /v1/checkout/sessions/:id` reads a session (its status).
+ * - `GET /v1/payment_links/:id` reads a link (404 for one it does not know).
  *
  * `mode` makes every request answer a 500 (`error`), never answer until the client's deadline
  * aborts it (`hang`), or answer 200 but lose the connection while the body is read (`cut`, review
@@ -157,6 +158,12 @@ export function fakeStripePaymentLinks(): FakeStripeLinks {
         return remember(linkBody(l));
       }
       const plink = /^\/v1\/payment_links\/(plink_[A-Za-z0-9]+)$/.exec(req.path);
+      if (req.method === 'GET' && plink) {
+        const l = links.get(plink[1] ?? '');
+        if (!l)
+          return json(404, { error: { type: 'invalid_request_error', code: 'resource_missing' } });
+        return json(200, linkBody(l));
+      }
       if (req.method === 'POST' && plink) {
         const l = links.get(plink[1] ?? '');
         if (!l)

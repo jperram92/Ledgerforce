@@ -1,0 +1,76 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34807
+(node:23187) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-email-payment-link.db.test.ts (32 tests | 3 failed | 27 skipped) 2517ms
+     × N1 a switch-off whose Sync issue is ignored no longer counts as waiting: the next check asks again; an open issue is never doubled 397ms
+     × N4 a Retry after the person switched the link off in Stripe succeeds: the link is read, the row marked, its sessions expired 253ms
+     × N4 the Sync issue messages say what to do and how the issue closes 243ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] > N1 a switch-off whose Sync issue is ignored no longer counts as waiting: the next check asks again; an open issue is never doubled
+AssertionError: expected [ { …(3) } ] to have a length of 2 but got 1
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:909:27
+    907|     await inApp(x, (trx) => ignoreSyncIssue(trx, issue.id, person, 'lo…
+    908|     await deliver(h.app, w.registry, { tenantId: x.f.tenantId, eventId…
+    909|     expect(switchOffs(w)).toHaveLength(2);
+       |                           ^
+    910|     // The new one is waiting: no third while it is.
+    911|     await deliver(h.app, w.registry, { tenantId: x.f.tenantId, eventId…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] > N4 a Retry after the person switched the link off in Stripe succeeds: the link is read, the row marked, its sessions expired
+AssertionError: expected [ { method: 'POST', …(4) } ] to have a length of +0 but got 1
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:928:50
+    926|     expect(await drainAll(x, w, await companyCheck(x))).toEqual([]);
+    927|     expect((await rows(x))[0]?.status).toBe('deactivated');
+    928|     expect(w.stripe.posts('/v1/payment_links/')).toHaveLength(posts);
+       |                                                  ^
+    929|     expect(w.stripe.sessions.get(session)?.status).toBe('expired');
+    930|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] > N4 the Sync issue messages say what to do and how the issue closes
+AssertionError: expected 'the Stripe payment link of invoice 01…' to match /that account's key/
+
+- Expected:
+/that account's key/
+
++ Received:
+"the Stripe payment link of invoice 01a2aebf-1489-73c7-b1bc-e338e494f159 is not found with the configured key; it may belong to another Stripe account or mode. Switch it off there, then retry."
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:942:16
+    940|     const nf = (notFound?.error as Error).message;
+    941|     expect(nf).toMatch(/another Stripe account or mode/);
+    942|     expect(nf).toMatch(/that account's key/);
+       |                ^
+    943|     expect(nf).toMatch(/Retry/);
+    944|     expect(nf).toMatch(/raises it again/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed | 27 skipped (32)
+   Start at  19:48:02
+   Duration  5.96s (transform 1.45s, setup 0ms, import 2.43s, tests 2.52s, environment 0ms)
+

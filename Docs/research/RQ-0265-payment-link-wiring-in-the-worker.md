@@ -175,9 +175,26 @@ corrected here. The text above is kept as it was written.
   attempt carries a new key. That Stripe stores and replays a 500 for a key is general knowledge,
   not read in Stripe's documentation (docs.stripe.com is unreachable). It is one of the test-mode
   checks before release.
-- **Key permissions (review L5).** The key must allow:
-  - Payment Links: write;
-  - Checkout Sessions: read and write (list, retrieve, expire);
-  - Refunds, if Stripe refunds are used.
+- **Key permissions (review L5).** Superseded by addendum 2 (re-review N3).
+  - The text first written here listed only Payment Links write, Checkout Sessions read and write,
+    and Refunds. It is kept as written.
 
-  A restricted key with exactly these permissions is a test-mode check before release.
+## Addendum 2 (2026-12-25, T-0501 security re-review; DL-1796 addendum 1)
+
+- **Key permissions (N3).** The deployment's one key also serves the refund and payout sweeps:
+  - Payment Links: write and read;
+  - Checkout Sessions: write and read;
+  - Refunds: write and read;
+  - Events, Balance transactions and Payouts: read (`/v1/events`, `/v1/balance_transactions`,
+    `/v1/payouts`).
+
+  Stripe's dashboard names are unverified (docs.stripe.com unreachable). Test-mode check (h).
+- **A switch-off that has ended (N1).** A switch-off event counts as waiting only while it is
+  undelivered and its Sync issue, if any, is open or retried. Once the issue is ignored or resolved,
+  the next check publishes a new event, so there is at most one open issue per link. The check takes
+  the link lock before it looks (N2).
+- **A link switched off by a person (N4).** The switch-off reads the link first. An inactive link is
+  recorded as deactivated and its open sessions are expired; a link the key cannot find fails with a
+  message that names the fix (the other account's key, then Retry).
+- **I5.** Correcting addendum 1: refunds paid by bank are paid in an AP payment batch, which
+  publishes `ledger.entry.posted` (DL-1794). They change no amount an invoice owes.

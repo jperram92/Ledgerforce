@@ -57,6 +57,25 @@ export class PaymentLinkError extends Error {
  * and by `ensureInvoicePaymentLink` when it replaces a link (review I2). A 404 on the link is
  * LINK_NOT_FOUND_FOR_KEY. Returns the number of sessions expired. Safe to repeat.
  */
+/**
+ * The Sync issue texts of a switch-off that cannot work (T-0501 security re-review N4, DL-1796 addendum 1):
+ * what to do, and how the issue closes. A Retry with a key that finds the link succeeds whether
+ * the link is still active (deactivated now) or was switched off in Stripe by a person (recorded).
+ */
+export const linkNotFoundMessage = (invoiceId: string) =>
+  `The Stripe key set on the workers cannot find the payment link of invoice ${invoiceId}: it was ` +
+  `made with another Stripe account or mode, and it may still be payable. Set LF_STRIPE_SECRET_KEY ` +
+  `to that account's key and press Retry: the worker then switches the link off, or records that ` +
+  `it is already off, and the issue closes. If you ignore this issue instead, the link stays ` +
+  `marked active and the next payment or credit for this company raises it again.`;
+
+export const stripeNotConfiguredMessage = (invoiceId: string) =>
+  `LF_STRIPE_SECRET_KEY is not set on this worker, so the Stripe payment link of invoice ` +
+  `${invoiceId}, still payable for an amount no longer owed, cannot be switched off. Set ` +
+  `LF_STRIPE_SECRET_KEY on every worker and press Retry: the worker then switches the link off, or ` +
+  `records that it is already off, and the issue closes. If you ignore this issue instead, the ` +
+  `next payment or credit for this company raises it again.`;
+
 export async function switchOffStripeLink(
   client: StripeClient,
   stripeId: string,
@@ -66,13 +85,15 @@ export async function switchOffStripeLink(
     await client.deactivatePaymentLink(stripeId);
   } catch (error) {
     if (error instanceof StripeApiError && error.status === 404) {
-      throw new PaymentLinkError(
-        'LINK_NOT_FOUND_FOR_KEY',
-        `the Stripe payment link of invoice ${invoiceId} is not found with the configured key; it may belong to another Stripe account or mode. Switch it off there, then retry.`,
-      );
+      throw new PaymentLinkError('LINK_NOT_FOUND_FOR_KEY', linkNotFoundMessage(invoiceId));
     }
     throw error;
   }
+  return expireOpenSessions(client, stripeId);
+}
+
+/** Expire each open Checkout Session of a link; returns how many were expired. */
+export async function expireOpenSessions(client: StripeClient, stripeId: string): Promise<number> {
   let expired = 0;
   for (const session of await client.listOpenCheckoutSessions(stripeId)) {
     if ((await client.expireCheckoutSession(session)) === 'expired') expired++;

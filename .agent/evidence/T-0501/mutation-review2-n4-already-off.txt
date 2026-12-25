@@ -1,0 +1,36 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:38829
+(node:26450) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-email-payment-link.db.test.ts (32 tests | 1 failed | 27 skipped) 3076ms
+     × N4 a Retry after the person switched the link off in Stripe succeeds: the link is read, the row marked, its sessions expired 388ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] > N4 a Retry after the person switched the link off in Stripe succeeds: the link is read, the row marked, its sessions expired
+AssertionError: expected [ { method: 'POST', …(4) } ] to have a length of +0 but got 1
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:937:50
+    935|     expect(await drainAll(x, w, await companyCheck(x))).toEqual([]);
+    936|     expect((await rows(x))[0]?.status).toBe('deactivated');
+    937|     expect(w.stripe.posts('/v1/payment_links/')).toHaveLength(posts);
+       |                                                  ^
+    938|     expect(w.stripe.sessions.get(session)?.status).toBe('expired');
+    939|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed | 27 skipped (32)
+   Start at  19:49:56
+   Duration  5.75s (transform 1.11s, setup 0ms, import 1.82s, tests 3.08s, environment 0ms)
+

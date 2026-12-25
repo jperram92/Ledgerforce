@@ -53,7 +53,16 @@ import {
   type PostedInvoiceFixture,
 } from '@ledgerforce/documents/testing';
 import { CONTACT_TO_PAY_LINE, type EmailMessage, type EmailSender } from '@ledgerforce/email';
-import { deliver, deliveryRoute, enqueue, HandlerRegistry } from '@ledgerforce/outbox';
+import {
+  deliver,
+  deliveryRoute,
+  enqueue,
+  describeFailure,
+  HandlerRegistry,
+  ignoreSyncIssue,
+  recordDeliveryFailure,
+  recordSyncIssue,
+} from '@ledgerforce/outbox';
 import { createOutboxHarness, type OutboxHarness } from '@ledgerforce/outbox/testing';
 import { LocalKeyringKms } from '@ledgerforce/shared/crypto';
 import { sql, type Transaction } from 'kysely';
@@ -867,5 +876,138 @@ describe('SS-PLAT-567 T-0501 security review: one link never blocks another, no 
     const w = worker();
     await prepareOnly(x, w);
     expect(w.outbox.events.map((e) => e.topic)).toEqual([INVOICE_PDF_STORED, PAYMENT_LINK_CHECK]);
+  }, 60_000);
+
+  // Security re-review (review 2) N1, N2, N4 and I4 (DL-1796 addendum 1).
+  const companyCheck = (x: PostedInvoiceFixture) =>
+    enqueueEvent(x, PAYMENT_LINK_CHECK, {}, { type: 'company', id: x.f.companyId });
+  const switchOffs = (w: Worker) =>
+    w.outbox.events.filter((e) => e.topic === PAYMENT_LINK_SWITCH_OFF);
+
+  it('N1 a switch-off whose Sync issue is ignored no longer counts as waiting: the next check asks again; an open issue is never doubled', async () => {
+    const x = await storedInvoice(['bank_transfer', 'stripe']);
+    const w = worker();
+    await emailed(x, w);
+    const [link] = await rows(x);
+    w.stripe.links.delete(link?.stripe_id ?? '');
+    await pay(x, '375.00');
+    const failed = await drainAll(x, w, await companyCheck(x));
+    expect(failed.map((f) => f.topic)).toEqual([PAYMENT_LINK_SWITCH_OFF]);
+    const [first] = switchOffs(w);
+    // The dead letter becomes an open Sync issue, as the worker records it.
+    const issue = await inApp(x, async (trx) => {
+      const failureId = await recordDeliveryFailure(trx, {
+        eventId: first?.id ?? '',
+        handler: 'stripe.payment_link_switch_off',
+        attempt: 1,
+        failure: describeFailure(failed[0]?.error),
+      });
+      return recordSyncIssue(trx, {
+        eventId: first?.id ?? '',
+        attempts: 1,
+        deadLetterJobId: randomUUID(),
+        output: { handler: 'stripe.payment_link_switch_off', failureId },
+      });
+    });
+    expect(issue.handler).toBe('stripe.payment_link_switch_off');
+    await deliver(h.app, w.registry, { tenantId: x.f.tenantId, eventId: await companyCheck(x) });
+    expect(switchOffs(w)).toHaveLength(1);
+    const person = await x.f.addUser('owner');
+    await inApp(x, (trx) => ignoreSyncIssue(trx, issue.id, person, 'looked at it'));
+    await deliver(h.app, w.registry, { tenantId: x.f.tenantId, eventId: await companyCheck(x) });
+    expect(switchOffs(w)).toHaveLength(2);
+    // The new one is waiting: no third while it is.
+    await deliver(h.app, w.registry, { tenantId: x.f.tenantId, eventId: await companyCheck(x) });
+    expect(switchOffs(w)).toHaveLength(2);
+  }, 90_000);
+
+  it('N4 a Retry after the person switched the link off in Stripe succeeds: the link is read, the row marked, its sessions expired', async () => {
+    const x = await storedInvoice(['bank_transfer', 'stripe']);
+    const w = worker();
+    await emailed(x, w);
+    const [link] = await rows(x);
+    const id = link?.stripe_id ?? '';
+    const session = w.stripe.openSession(id);
+    await pay(x, '375.00');
+    const fake = w.stripe.links.get(id);
+    if (fake) fake.active = false;
+    const posts = w.stripe.posts('/v1/payment_links/').length;
+    expect(await drainAll(x, w, await companyCheck(x))).toEqual([]);
+    expect((await rows(x))[0]?.status).toBe('deactivated');
+    expect(w.stripe.posts('/v1/payment_links/')).toHaveLength(posts);
+    expect(w.stripe.sessions.get(session)?.status).toBe('expired');
+  }, 60_000);
+
+  it('N4 the Sync issue messages say what to do and how the issue closes', async () => {
+    const x = await storedInvoice(['bank_transfer', 'stripe']);
+    const w = worker();
+    await emailed(x, w);
+    const [link] = await rows(x);
+    w.stripe.links.delete(link?.stripe_id ?? '');
+    await pay(x, '375.00');
+    const [notFound] = await drainAll(x, w, await companyCheck(x));
+    const nf = (notFound?.error as Error).message;
+    expect(nf).toMatch(/another Stripe account or mode/);
+    expect(nf).toMatch(/that account's key/);
+    expect(nf).toMatch(/Retry/);
+    expect(nf).toMatch(/raises it again/);
+    expect(nf).not.toMatch(/switch it off there, then retry/i);
+
+    const y = await storedInvoice(['bank_transfer', 'stripe']);
+    await emailed(y, worker());
+    await pay(y, '375.00');
+    const v = worker({ keyless: true });
+    const [noKey] = await drainAll(y, v, await companyCheck(y));
+    const nk = (noKey?.error as Error).message;
+    expect(nk).toMatch(/Set LF_STRIPE_SECRET_KEY on every worker/);
+    expect(nk).toMatch(/Retry/);
+    expect(nk).toMatch(/raises it again/);
+    expect(nk).not.toMatch(/switch the link off in Stripe and retry/i);
+  }, 90_000);
+
+  it('I4 ensure reuses a stored link only in the invoice currency', async () => {
+    const x = await storedInvoice(['stripe']);
+    const w = worker();
+    await prepareOnly(x, w);
+    const [old] = await rows(x);
+    await inApp(x, (trx) =>
+      trx
+        .updateTable('app.stripe_payment_link')
+        .set({ currency: 'NZD' })
+        .where('invoice_id', '=', x.invoiceId)
+        .execute(),
+    );
+    const link = await inApp(x, (trx) =>
+      ensureInvoicePaymentLink(trx, w.client as StripeClient, x.f.companyId, x.invoiceId),
+    );
+    expect(link?.stripeId).not.toBe(old?.stripe_id);
+    expect(w.stripe.links.get(old?.stripe_id ?? '')?.active).toBe(false);
+  }, 60_000);
+
+  it('I4 the switch-off reads staleness again: a link exact again by then is left alone, Stripe not called', async () => {
+    const x = await storedInvoice(['bank_transfer', 'stripe']);
+    const w = worker();
+    await emailed(x, w);
+    const [link] = await rows(x);
+    const row = await inApp(x, (trx) =>
+      trx
+        .selectFrom('app.stripe_payment_link')
+        .select('id')
+        .where('invoice_id', '=', x.invoiceId)
+        .executeTakeFirstOrThrow(),
+    );
+    const calls = w.stripe.requests.length;
+    await deliver(h.app, w.registry, {
+      tenantId: x.f.tenantId,
+      eventId: await enqueueEvent(
+        x,
+        PAYMENT_LINK_SWITCH_OFF,
+        { invoiceId: x.invoiceId },
+        { type: 'stripe_payment_link', id: row.id },
+      ),
+    });
+    expect(w.stripe.requests).toHaveLength(calls);
+    expect((await rows(x))[0]?.status).toBe('active');
+    expect(w.stripe.links.get(link?.stripe_id ?? '')?.active).toBe(true);
   }, 60_000);
 });

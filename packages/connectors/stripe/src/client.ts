@@ -375,6 +375,16 @@ export class StripeClient {
   }
 
   /**
+   * Read a Payment Link (`GET /v1/payment_links/:id`): whether it is still active (T-0501 security
+   * re-review N4: a link a person switched off in Stripe is recorded as off, not deactivated again).
+   */
+  async retrievePaymentLink(id: string): Promise<PaymentLink> {
+    if (!/^plink_[A-Za-z0-9]+$/.test(id)) throw new StripeConfigError('not a Payment Link id');
+    const { status, body } = await this.#get(`/v1/payment_links/${id}`, {});
+    return this.#linkOf(status, body);
+  }
+
+  /**
    * The ids of a Payment Link's open Checkout Sessions (T-0501, RQ-0265 S2):
    * `GET /v1/checkout/sessions?payment_link=…&status=open&limit=100`, paged with `starting_after`.
    */
@@ -831,6 +841,10 @@ export class StripeClient {
     idempotencyKey: string,
   ): Promise<PaymentLink> {
     const { status, body } = await this.#post(path, params, idempotencyKey);
+    return this.#linkOf(status, body);
+  }
+
+  #linkOf(status: number, body: Record<string, unknown>): PaymentLink {
     const id = body['id'];
     const url = body['url'];
     const active = body['active'];

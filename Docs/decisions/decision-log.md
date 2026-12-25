@@ -9060,3 +9060,33 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - I1: store before calling Stripe (rejected: a row for a link that may never exist).
 - Evidence: `payment-link-review.test.ts` (client RED 4/4, GREEN 8/8); the worker SS-PLAT-567 tests; `.agent/evidence/T-0501/mutation-review-*.txt`.
 - ADR: ADR-0147 amendment 1 (A4 to A6) · Status: accepted
+
+### DL-1796 addendum 1 — T-0501 security re-review N1 to N4: an ended switch-off asks again, the lock before the look, a link switched off by a person is recorded, complete key permissions
+- Date: 2026-12-25 · By: claude · Task: T-0501 · Category: security
+- Recorded as an addendum to DL-1796, because no new decision id was reserved for this round (DL-1797 is taken on the working branch).
+- Decision:
+  - N1: a switch-off event counts as waiting only while it has no inbox row and no Sync issue that is `ignored` or `resolved`. The issue can be the handler's own, or `outbox.deliver` for a delivery abandoned without a recorded error. An ignored issue therefore no longer hides a payable link: the next posting or check publishes a new event. While an issue is open or retried, no second event is published, so there is at most one open issue per link.
+  - N2: the check takes the link lock (`stripe_payment_link:<invoice>`) before it looks for a waiting event, so a switch-off still running for the link has committed first.
+  - N4: the switch-off reads the link from Stripe (`GET /v1/payment_links/:id`) before it acts.
+    - An inactive link (switched off by a person in Stripe) is recorded as deactivated, and its open sessions are expired. So Retry succeeds and the issue closes.
+    - A 404 gives `LINK_NOT_FOUND_FOR_KEY`. The message says to set the other account's key and press Retry, and that ignoring leaves the link payable and raises it again.
+    - The `STRIPE_NOT_CONFIGURED` message says the same for a missing key. Neither message suggests a retry that cannot work.
+  - N3: install.md, RQ-0265 addendum 2 and test-mode check (h) now list every access the one key needs:
+    - payment links;
+    - Checkout Sessions;
+    - refunds;
+    - read access to Events, Balance transactions and Payouts for the sweeps.
+
+    They also give the upgrade order (install-queue first, then stop the old workers, then start the new workers and the API) and what a rollback with waiting jobs means.
+  - I4: tests now pin the currency rule of `ensure` on reuse and the switch-off's second staleness check.
+  - I5: corrected in RQ-0265 addendum 2.
+  - T-0512 keeps AC-2.
+- Why: security re-review of T-0501 (PASS with four Low findings; `.agent/evidence/T-0501/security-review-2.md`), and the coordinator's decisions.
+- Alternatives:
+  - N1: re-ask an ignored link only after a delay, or only when the facts change (rejected: the coordinator chose to ask again at the next posting, which floods nothing because only one open issue per link exists).
+  - N4: an API action to record a link as switched off (rejected for now: Retry with a working key does it, with no new endpoint).
+- Evidence:
+  - `red-8-review2.txt`: N1 and N4 RED; the two I4 guards already passed.
+  - `mutation-review2-*.txt`: four mutations, each caught.
+  - Worker db 32/32.
+- ADR: ADR-0147 amendment 1 · Status: accepted

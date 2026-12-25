@@ -15,7 +15,11 @@ superseded_by: none
 ## Status
 
 Proposed, 2026-12-25 (T-0501). Research RQ-0265. Decisions DL-1772 to DL-1775; amendment 1
-(security review 1) DL-1794 to DL-1796. Extends ADR-0048
+(security review 1) DL-1794 to DL-1796 and DL-1796 addendum 1 (re-review).
+
+**Ready to accept** (with amendment 1): the security re-review passed
+(`.agent/evidence/T-0501/security-review-2.md`). Its four Low findings (N1 to N4) are fixed on
+the branch. The coordinator sets the status at merge. Extends ADR-0048
 (Payment Links) and ADR-0049 (webhook). No new runtime dependency and no schema change.
 
 ## Context and problem statement
@@ -122,6 +126,14 @@ items 1, 4, 5 and 6 stand.
     link, it expires that link's sessions too.
   - A ready link asks for a check.
   - The inactive message no longer points to "the latest invoice".
+
+- **A7 (re-review N1, N2, N4).**
+  - A switch-off whose Sync issue is ignored or resolved no longer counts as waiting. The next
+    check publishes a new event, with at most one open issue per link.
+  - The check takes the link lock before it looks.
+  - The switch-off reads the link first. A link already off in Stripe is recorded as off, and a
+    Retry then succeeds.
+  - The Sync issue messages name the fix and say how the issue closes.
 
 ## Links
 

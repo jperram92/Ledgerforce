@@ -1,0 +1,36 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36575
+(node:26341) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-email-payment-link.db.test.ts (32 tests | 1 failed | 27 skipped) 3067ms
+     × I4 the switch-off reads staleness again: a link exact again by then is left alone, Stripe not called 280ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] > I4 the switch-off reads staleness again: a link exact again by then is left alone, Stripe not called
+AssertionError: expected [ { method: 'POST', …(4) }, …(3) ] to have a length of 1 but got 4
+
+- Expected
++ Received
+
+- 1
++ 4
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:1009:31
+    1007|       ),
+    1008|     });
+    1009|     expect(w.stripe.requests).toHaveLength(calls);
+       |                               ^
+    1010|     expect((await rows(x))[0]?.status).toBe('active');
+    1011|     expect(w.stripe.links.get(link?.stripe_id ?? '')?.active).toBe(tru…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed | 27 skipped (32)
+   Start at  19:49:50
+   Duration  5.67s (transform 1.08s, setup 0ms, import 1.80s, tests 3.07s, environment 0ms)
+

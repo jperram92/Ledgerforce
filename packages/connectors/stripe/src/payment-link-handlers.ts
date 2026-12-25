@@ -35,7 +35,14 @@ import {
 import { Decimal } from 'decimal.js';
 import { sql, type Transaction } from 'kysely';
 import { StripeApiError, StripeConfigError, type StripeClient } from './client.ts';
-import { ensureInvoicePaymentLink, PaymentLinkError, switchOffStripeLink } from './payment-link.ts';
+import {
+  ensureInvoicePaymentLink,
+  expireOpenSessions,
+  linkNotFoundMessage,
+  PaymentLinkError,
+  stripeNotConfiguredMessage,
+  switchOffStripeLink,
+} from './payment-link.ts';
 
 type Trx = Transaction<Database>;
 
@@ -315,6 +322,15 @@ export function stripePaymentLinkCheckHandler(deps: {
       if (!companyId) return;
       for (const { link, reason } of await storedLinks(trx, companyId, null)) {
         if (reason === null) continue;
+        // Re-review N2: the link lock first, so a switch-off still running for this link has
+        // committed (its inbox row is visible) before we decide that it is waiting.
+        await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`stripe_payment_link:${link.invoice_id}`}, 0))`.execute(
+          trx,
+        );
+        // Re-review N1 (DL-1796 addendum 1): waiting = not delivered and not ended for good. An event whose
+        // Sync issue was ignored or resolved is over, so the link is asked for again; an open or
+        // retried issue is still waiting (at most one open issue per link). `outbox.deliver` is the
+        // handler of an issue for a delivery abandoned without a recorded error.
         const pending = await sql<{ id: string }>`
           SELECT e.id FROM app.outbox_event e
            WHERE e.company_id = ${companyId}::uuid AND e.topic = ${PAYMENT_LINK_SWITCH_OFF}
@@ -322,6 +338,11 @@ export function stripePaymentLinkCheckHandler(deps: {
              AND NOT EXISTS (SELECT 1 FROM app.outbox_inbox i
                               WHERE i.event_id = e.id
                                 AND i.handler = ${STRIPE_PAYMENT_LINK_SWITCH_OFF_HANDLER})
+             AND NOT EXISTS (SELECT 1 FROM app.sync_issue si
+                              WHERE si.event_id = e.id
+                                AND si.handler IN (${STRIPE_PAYMENT_LINK_SWITCH_OFF_HANDLER},
+                                                   'outbox.deliver')
+                                AND si.status IN ('ignored', 'resolved'))
            LIMIT 1`.execute(trx);
         if (pending.rows.length > 0) continue;
         await deps.outbox.publish(trx, {
@@ -367,12 +388,22 @@ export function stripePaymentLinkSwitchOffHandler(deps: {
       const [found] = await storedLinks(trx, companyId, event.aggregateId);
       if (!found || found.reason === null) return;
       if (!deps.client) {
-        throw new PaymentLinkError(
-          'STRIPE_NOT_CONFIGURED',
-          `LF_STRIPE_SECRET_KEY is not set: the Stripe payment link of invoice ${invoiceId} is still payable for an amount no longer owed. Set the key and retry, or switch the link off in Stripe and retry.`,
-        );
+        throw new PaymentLinkError('STRIPE_NOT_CONFIGURED', stripeNotConfiguredMessage(invoiceId));
       }
-      const expired = await switchOffStripeLink(deps.client, found.link.stripe_id, invoiceId);
+      // Re-review N4: read the link first. One a person already switched off in Stripe is recorded
+      // as off (its sessions still expired); one this key cannot find says what to do.
+      let current: { active: boolean };
+      try {
+        current = await deps.client.retrievePaymentLink(found.link.stripe_id);
+      } catch (error) {
+        if (error instanceof StripeApiError && error.status === 404) {
+          throw new PaymentLinkError('LINK_NOT_FOUND_FOR_KEY', linkNotFoundMessage(invoiceId));
+        }
+        throw error;
+      }
+      const expired = current.active
+        ? await switchOffStripeLink(deps.client, found.link.stripe_id, invoiceId)
+        : await expireOpenSessions(deps.client, found.link.stripe_id);
       await trx
         .updateTable('app.stripe_payment_link')
         .set({ status: 'deactivated', deactivated_at: sql<Date>`clock_timestamp()` })
@@ -383,6 +414,7 @@ export function stripePaymentLinkSwitchOffHandler(deps: {
         event: 'stripe.payment_link.switched_off',
         invoiceId,
         reason: found.reason,
+        outcome: current.active ? 'deactivated' : 'already_off',
         sessionsExpired: expired,
       });
     },

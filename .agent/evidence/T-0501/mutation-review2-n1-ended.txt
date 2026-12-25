@@ -1,0 +1,36 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34313
+(node:26040) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-email-payment-link.db.test.ts (32 tests | 1 failed | 27 skipped) 3400ms
+     × N1 a switch-off whose Sync issue is ignored no longer counts as waiting: the next check asks again; an open issue is never doubled 484ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] > N1 a switch-off whose Sync issue is ignored no longer counts as waiting: the next check asks again; an open issue is never doubled
+AssertionError: expected [ { …(3) } ] to have a length of 2 but got 1
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:918:27
+    916|     await inApp(x, (trx) => ignoreSyncIssue(trx, issue.id, person, 'lo…
+    917|     await deliver(h.app, w.registry, { tenantId: x.f.tenantId, eventId…
+    918|     expect(switchOffs(w)).toHaveLength(2);
+       |                           ^
+    919|     // The new one is waiting: no third while it is.
+    920|     await deliver(h.app, w.registry, { tenantId: x.f.tenantId, eventId…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed | 27 skipped (32)
+   Start at  19:49:36
+   Duration  6.25s (transform 1.11s, setup 0ms, import 1.88s, tests 3.40s, environment 0ms)
+
