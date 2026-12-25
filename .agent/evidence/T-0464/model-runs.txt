@@ -1,0 +1,4 @@
+# T-0464 model (DL-1741): LF_BAS_MODEL_RUNS=300, three seeds, test "(A) and (B)"; all passed (exit 0), no violations
+SS-PLAT-482 (A)(B) seed 45710 runs 300 {"histories":300,"checked":1171,"doubleClaims":42,"missedClaims":123,"betweenClaims":35,"visibleDiffs":43,"acknowledged":0,"entered":6,"revised":7,"confirmed":23,"refused":0,"hiddenOverlap":48,"overlapRecorded":26,"sameDayHistories":15}
+SS-PLAT-482 (A)(B) seed 4640 runs 300 {"histories":300,"checked":1105,"doubleClaims":28,"missedClaims":130,"betweenClaims":33,"visibleDiffs":44,"acknowledged":1,"entered":8,"revised":6,"confirmed":40,"refused":0,"hiddenOverlap":50,"overlapRecorded":40,"sameDayHistories":9}
+SS-PLAT-482 (A)(B) seed 99 runs 300 {"histories":300,"checked":1160,"doubleClaims":29,"missedClaims":132,"betweenClaims":36,"visibleDiffs":46,"acknowledged":1,"entered":6,"revised":14,"confirmed":27,"refused":0,"hiddenOverlap":27,"overlapRecorded":24,"sameDayHistories":12}

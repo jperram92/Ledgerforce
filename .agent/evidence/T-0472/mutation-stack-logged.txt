@@ -1,0 +1,88 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42239
+[31m[Nest] 24695  - [39m12/23/2026, 8:31:21 PM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39m[31munexpected error PayloadTooLargeError on POST - (request req-t0472) at apps/api/src/audit/request-id.ts:13 PayloadTooLargeError: request entity too large
+    at readStream (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/raw-body@3.0.2/node_modules/raw-body/index.js:163:17)
+    at getRawBody (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/raw-body@3.0.2/node_modules/raw-body/index.js:116:12)
+    at read (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/read.js:134:3)
+    at jsonParser (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/json.js:60:5)
+    at Layer.handleRequest (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/lib/layer.js:152:17)
+    at trimPrefix (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/index.js:342:13)
+    at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/index.js:297:9
+    at processParams (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/index.js:582:12)
+    at next (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/index.js:291:5)
+    at requestIdMiddleware (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/api/src/audit/request-id.ts:13:3)[39m
+[31m[Nest] 24695  - [39m12/23/2026, 8:31:21 PM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39m[31munexpected error UnsupportedMediaTypeError on POST - (request req-t0472) at apps/api/src/audit/request-id.ts:13 UnsupportedMediaTypeError: unsupported charset "ZZ_RAW_T0472_0190AAAA_BEEF_123_45"
+    at read (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/read.js:79:12)
+    at jsonParser (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/json.js:60:5)
+    at Layer.handleRequest (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/lib/layer.js:152:17)
+    at trimPrefix (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/index.js:342:13)
+    at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/index.js:297:9
+    at processParams (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/index.js:582:12)
+    at next (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/index.js:291:5)
+    at requestIdMiddleware (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/api/src/audit/request-id.ts:13:3)
+    at Layer.handleRequest (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/lib/layer.js:152:17)
+    at trimPrefix (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/index.js:342:13)[39m
+ ❯ |api-db| apps/api/src/security/middleware-errors.db.test.ts (4 tests | 2 failed) 1441ms
+     × SS-PLAT-460 a JSON body over the 100 kB limit carrying a sentinel: 413, one redacted line 17ms
+     × SS-PLAT-460 an unsupported charset carrying a sentinel: 415, one redacted line 8ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/security/middleware-errors.db.test.ts > SS-PLAT-460 errors raised before routing are logged without raw text or stack [T-0472] > SS-PLAT-460 a JSON body over the 100 kB limit carrying a sentinel: 413, one redacted line
+AssertionError: expected '[Nest] 24695  - 12/23/2026, 8:31:21 P…' to match /\[ExceptionsHandler\] une…/[A-Za-z0-9_.
+
+- Expected:
+/\[ExceptionsHandler\] unexpected error PayloadTooLargeError on POST - \(request req-t0472\)(?: at (?:apps|packages)\/[A-Za-z0-9_./-]+\.(?:ts|js):\d+(?:, (?:apps|packages)\/[A-Za-z0-9_./-]+\.(?:ts|js):\d+)?)?\n$/
+
++ Received:
+"[Nest] 24695  - 12/23/2026, 8:31:21 PM   ERROR [ExceptionsHandler] unexpected error PayloadTooLargeError on POST - (request req-t0472) at apps/api/src/audit/request-id.ts:13 PayloadTooLargeError: request entity too large
+    at readStream (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/raw-body@3.0.2/node_modules/raw-body/index.js:163:17)
+    at getRawBody (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/raw-body@3.0.2/node_modules/raw-body/index.js:116:12)
+    at read (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/read.js:134:3)
+    at jsonParser (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/json.js:60:5)
+    at Layer.handleRequest (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/lib/layer.js:152:17)
+    at trimPrefix (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/index.js:342:13)
+    at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/index.js:297:9
+    at processParams (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/index.js:582:12)
+    at next (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/index.js:291:5)
+    at requestIdMiddleware (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/api/src/audit/request-id.ts:13:3)
+"
+
+ ❯ apps/api/src/security/middleware-errors.db.test.ts:120:26
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |api-db| apps/api/src/security/middleware-errors.db.test.ts > SS-PLAT-460 errors raised before routing are logged without raw text or stack [T-0472] > SS-PLAT-460 an unsupported charset carrying a sentinel: 415, one redacted line
+AssertionError: expected '[Nest] 24695  - 12/23/2026, 8:31:21 P…' to match /\[ExceptionsHandler\] une…/[A-Za-z0-9_.
+
+- Expected:
+/\[ExceptionsHandler\] unexpected error UnsupportedMediaTypeError on POST - \(request req-t0472\)(?: at (?:apps|packages)\/[A-Za-z0-9_./-]+\.(?:ts|js):\d+(?:, (?:apps|packages)\/[A-Za-z0-9_./-]+\.(?:ts|js):\d+)?)?\n$/
+
++ Received:
+"[Nest] 24695  - 12/23/2026, 8:31:21 PM   ERROR [ExceptionsHandler] unexpected error UnsupportedMediaTypeError on POST - (request req-t0472) at apps/api/src/audit/request-id.ts:13 UnsupportedMediaTypeError: unsupported charset \"ZZ_RAW_T0472_0190AAAA_BEEF_123_45\"
+    at read (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/read.js:79:12)
+    at jsonParser (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/json.js:60:5)
+    at Layer.handleRequest (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/lib/layer.js:152:17)
+    at trimPrefix (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/index.js:342:13)
+    at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/index.js:297:9
+    at processParams (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/index.js:582:12)
+    at next (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/index.js:291:5)
+    at requestIdMiddleware (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/api/src/audit/request-id.ts:13:3)
+    at Layer.handleRequest (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/lib/layer.js:152:17)
+    at trimPrefix (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/node_modules/.pnpm/router@2.2.0/node_modules/router/index.js:342:13)
+"
+
+ ❯ apps/api/src/security/middleware-errors.db.test.ts:138:26
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed (4)
+   Start at  20:31:12
+   Duration  9.63s (transform 4.08s, setup 0ms, import 6.26s, tests 1.44s, environment 0ms)
+

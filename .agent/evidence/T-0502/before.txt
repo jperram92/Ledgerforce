@@ -1,0 +1,20 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40949
+(node:12541) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:12539) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ |db| apps/worker/src/stripe-payout-sweep-mixed.db.test.ts > SS-PLAT-516 an unconfigured worker takes no payout sweep job from a configured one [T-0486] > SS-PLAT-516 twelve sweep jobs, one unconfigured and one configured worker: the configured worker runs all twelve 662ms
+ ✓ |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-493 a keyless worker takes no refund sweep job from a keyed one [T-0480] > SS-PLAT-493 twelve tenant jobs, one keyless and one keyed worker: the keyed worker sweeps all twelve 860ms
+ ✓ |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-461 a single keyless worker leaves no failed or stuck sweep job [T-0459, T-0480] > SS-PLAT-461 the fan-out job waits, unfailed, and retention removes it 20 to 44 h after it was sent 47846ms
+ ✓ |db| apps/worker/src/stripe-payout-sweep-mixed.db.test.ts > SS-PLAT-442 a single unconfigured worker leaves no failed or stuck payout sweep job [T-0448, T-0486] > SS-PLAT-442 the job waits, unfailed, and the queue retention removes it 20 to 44 h after it was sent 63394ms
+ ✓ |db| apps/worker/src/stripe-payout-sweep-mixed.db.test.ts > SS-PLAT-442 a single unconfigured worker leaves no failed or stuck payout sweep job [T-0448, T-0486] > SS-PLAT-442 the owner sets the queue retention on an existing queue too (install is idempotent) 29ms
+ ✓ |db| apps/worker/src/stripe-refund-sweep-mixed.db.test.ts > SS-PLAT-494 the nightly fan-out counts the previous night's unclaimed sweep jobs [T-0480] > SS-PLAT-494 no line after a night whose jobs ran; one warn line with the count after a night whose jobs waited, and after one whose jobs retention removed 35674ms
+
+ Test Files  2 passed (2)
+      Tests  6 passed (6)
+   Start at  20:11:56
+   Duration  98.23s (transform 7.17s, setup 0ms, import 10.76s, tests 159.32s, environment 19ms)
+

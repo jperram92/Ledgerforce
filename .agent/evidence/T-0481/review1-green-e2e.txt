@@ -1,0 +1,12 @@
+
+Running 8 tests using 2 workers
+
+[1/8] [chromium] › tests/e2e/web/bas-default-period.spec.ts:190:3 › SS-PLAT-536 a quarterly company opens on the last full quarter, as at today in Sydney @ 390 [T-0481]
+[2/8] [chromium] › tests/e2e/web/bas-default-period.spec.ts:190:3 › SS-PLAT-536 a quarterly company opens on the last full quarter, as at today in Sydney @ 1440 [T-0481]
+[3/8] [chromium] › tests/e2e/web/bas-default-period.spec.ts:213:3 › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 390 [T-0481]
+[4/8] [chromium] › tests/e2e/web/bas-default-period.spec.ts:213:3 › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 1440 [T-0481]
+[5/8] [chromium] › tests/e2e/web/bas-default-period.spec.ts:244:3 › SS-PLAT-536 a first quarter not yet ended opens on that quarter and says so @ 390 [T-0481 review 1]
+[6/8] [chromium] › tests/e2e/web/bas-default-period.spec.ts:244:3 › SS-PLAT-536 a first quarter not yet ended opens on that quarter and says so @ 1440 [T-0481 review 1]
+[7/8] [chromium] › tests/e2e/web/bas-default-period.spec.ts:263:3 › SS-PLAT-536 the default route fails: an error with Try again, nothing prepared, dates by hand still work @ 390 [T-0481 review 1]
+[8/8] [chromium] › tests/e2e/web/bas-default-period.spec.ts:263:3 › SS-PLAT-536 the default route fails: an error with Try again, nothing prepared, dates by hand still work @ 1440 [T-0481 review 1]
+  8 passed (26.1s)

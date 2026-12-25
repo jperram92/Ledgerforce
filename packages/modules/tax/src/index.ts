@@ -7,3 +7,4 @@ export * from './credit-note-bas.ts';
 export * from './bas-presentation.ts';
 export * from './bas-preparation.ts';
 export * from './bas-lodgement.ts';
+export * from './bas-default-period.ts';

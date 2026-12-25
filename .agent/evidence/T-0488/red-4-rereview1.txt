@@ -1,0 +1,13 @@
+# T-0488 re-review 1: the new tests run against the code of 91ea292a (before the W1-W4 changes); restored after
+     × July to September recorded in one batch: October, August itself and a BAS in between 720ms
+     × a BAS in between: July and September recorded in one batch, August prepared 604ms
+     × two decreases: the text works for each one (W3) 454ms
+     × August lodged first and stored as claiming; September stored as leaving it out 446ms
+     × September lodged later and stored as claiming; August, lodged first, stored as leaving it out 445ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'The BAS for 1 Aug 2026 to 31 Aug 2026…' to match /^(?:\S+ is not claimed in this BAS ei…/
+AssertionError: expected 'The BAS for 1 Sep 2026 to 30 Sep 2026…' to match /^(?:\S+ is not claimed in this BAS ei…/
+AssertionError: expected 'The BAS for 1 Aug 2026 to 31 Aug 2026…' to match /^(?:\S+ is not claimed in this BAS ei…/
+AssertionError: expected 'This BAS (lodged 21 Oct 2026, recorde…' to match /^(?:\S+ is not claimed in this BAS ei…/
+AssertionError: expected 'This BAS (lodged 21 Sep 2026, recorde…' to match /^(?:\S+ is not claimed in this BAS ei…/
+      Tests  5 failed (5)

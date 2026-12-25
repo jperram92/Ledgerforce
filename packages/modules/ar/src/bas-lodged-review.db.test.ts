@@ -366,7 +366,10 @@ describe('SS-PLAT-472: a decrease committed while a lodgement is recorded cannot
     [
       'after the snapshot is read, before the labels',
       (s) =>
-        s.includes('bas_lodgement_snapshot') && s.includes('recorded_by') && !s.includes('INSERT'),
+        // T-0464: the record is read from app.bas_lodgement_record (snapshot and statements).
+        s.includes('app.bas_lodgement_record') &&
+        s.includes('recorded_by') &&
+        !s.includes('INSERT'),
     ],
   ];
   let n = 17;

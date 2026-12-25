@@ -38,6 +38,10 @@ const OCT: Period = ['2026-10-01', '2026-10-31'];
 const p = ([from, to]: Period) => ({ from, to });
 const tenant = (n: number) => `01900000-0000-7000-8000-0000000457${String(n)}`;
 const STALE = 'STORED_CLAIM_AFTER_LODGEMENT_DAY';
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** 2026-12-24 → 24 Dec 2026 (independent of the code's formatter). */
+const written = (d: string) =>
+  `${String(Number.parseInt(d.slice(8, 10), 10))} ${MONTHS[Number.parseInt(d.slice(5, 7), 10) - 1] ?? ''} ${d.slice(0, 4)}`;
 
 const b = newHistoryBase();
 let today = '';
@@ -85,14 +89,15 @@ describe('SS-PLAT-483: a stored claim resting on records made after the lodgemen
     expect(own).toHaveLength(1);
     expect(own[0]).toMatchObject(p(AUG));
     expect(ids(own[0])).toEqual([d]);
-    expect(own[0]?.message).toMatch(/^This BAS was recorded as lodged on /);
-    expect(own[0]?.message).toContain(
-      `recorded as lodged on ${today}, after its lodgement day 2026-09-21`,
+    // Text as amended by T-0488 (re-review 5 U3, U4; DL-1705; re-review 1 W2, DL-1742).
+    expect(own[0]?.message).toMatch(
+      /^GST of \$75\.01 may never have been claimed \(GST overpaid, a credit error\)\. It is for the \S+ decrease of 20 Jul 2026\. Check this BAS as lodged\. /,
     );
+    // Re-review 2 (DL-1747).
+    expect(own[0]?.message).toContain('Why: this BAS was lodged on 21 Sep 2026 and recorded on ');
     expect(own[0]?.message).toContain(
-      `the BAS for 2026-07-01..2026-07-31 was recorded as lodged on ${today}`,
+      `the BAS for July 2026 was not recorded until ${written(today)}`,
     );
-    expect(own[0]?.message).toMatch(/never been claimed \(GST overpaid, a credit error\)/);
 
     const sep = await prepare(x, SEP);
     expect(sep.carriedIn).toEqual([]);
@@ -100,11 +105,10 @@ describe('SS-PLAT-483: a stored claim resting on records made after the lodgemen
     expect(next).toHaveLength(1);
     expect(next[0]).toMatchObject(p(AUG));
     expect(ids(next[0])).toEqual([d]);
+    expect(next[0]?.message).toContain('Check the BAS for August 2026 as lodged.');
+    expect(next[0]?.message).toContain('Why: the BAS for August 2026 was lodged on 21 Sep 2026');
     expect(next[0]?.message).toMatch(
-      /^The BAS for 2026-08-01\.\.2026-08-31 was recorded as lodged/,
-    );
-    expect(next[0]?.message).toMatch(
-      /not in this BAS, because LedgerForce treats it as claimed there/,
+      /If neither that BAS nor any other has claimed this decrease, add \$75\.01 to 1B on this BAS and keep a note\. Claim it once only\./,
     );
     expect(next[0]?.message).not.toMatch(/Nothing to correct/);
     // October: no lodgement with a snapshot after August yet, so still the next BAS.
@@ -149,9 +153,12 @@ describe('SS-PLAT-483: a stored claim resting on records made after the lodgemen
     const own = find((await prepare(x, SEP)).lodgedBasWarnings, STALE);
     expect(own).toHaveLength(1);
     expect(ids(own[0])).toEqual([d]);
-    expect(own[0]?.message).toMatch(/stored as leaving out 1 decrease/);
+    expect(own[0]?.message).toMatch(/^GST of \$75\.01 may be claimed twice/);
+    expect(own[0]?.message).toMatch(
+      /Why: LedgerForce would have claimed this decrease in this BAS on its lodgement day, 21 Oct 2026\. It was left out when this BAS was recorded on /,
+    );
     expect(own[0]?.message).toContain(
-      `the BAS for 2026-08-01..2026-08-31 was recorded as lodged on ${today}`,
+      'because the BAS for August 2026 was already recorded as claiming it.',
     );
     const oct = find((await prepare(x, OCT)).lodgedBasWarnings, STALE);
     expect(oct[0]).toMatchObject(p(SEP));

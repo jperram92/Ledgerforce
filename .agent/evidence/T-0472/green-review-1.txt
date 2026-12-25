@@ -1,0 +1,15 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42771
+[31m[Nest] 25552  - [39m12/24/2026, 2:31:39 AM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39m[31munexpected error StripeApiError api_error on POST /webhooks/stripe (request req-t0463-sentinel) at apps/api/src/security/error-log.db.test.ts:98, packages/connectors/stripe/src/payout-webhook.ts:322[39m
+[31m[Nest] 25542  - [39m12/24/2026, 2:31:39 AM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39m[31munexpected error PayloadTooLargeError on POST - (request req-t0472) at apps/api/src/audit/request-id.ts:13[39m
+[31m[Nest] 25542  - [39m12/24/2026, 2:31:39 AM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39m[31munexpected error UnsupportedMediaTypeError on POST - (request req-t0472) at apps/api/src/audit/request-id.ts:13[39m
+[31m[Nest] 25542  - [39m12/24/2026, 2:31:39 AM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39m[31munexpected error Error Z_DATA_ERROR on POST - (request req-t0472)[39m
+[31m[Nest] 25542  - [39m12/24/2026, 2:31:39 AM [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39m[31munexpected error BadRequestError ECONNABORTED on POST - (request req-t0472)[39m
+
+ Test Files  2 passed (2)
+      Tests  11 passed (11)
+   Start at  02:31:30
+   Duration  8.52s (transform 7.60s, setup 0ms, import 12.05s, tests 2.18s, environment 0ms)
+

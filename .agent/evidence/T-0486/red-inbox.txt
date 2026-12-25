@@ -1,0 +1,39 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |unit| apps/worker/src/inbox-poll-log.test.ts (2 tests | 1 failed) 20ms
+     × SS-PLAT-517 raw text in the error or the mailbox id is never printed 13ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| apps/worker/src/inbox-poll-log.test.ts > SS-PLAT-517 inbox poll warnings hold the mailbox id and error kind only [T-0486] > SS-PLAT-517 raw text in the error or the mailbox id is never printed
+AssertionError: expected [ …(3) ] to deeply equal [ …(3) ]
+
+- Expected
++ Received
+
+  [
+-   "bills mailbox 0190aaaa-0000-7000-8000-000000048603: poll failed (unknown)",
+-   "bills mailbox 0190aaaa-0000-7000-8000-000000048603: poll backed off (unknown)",
+-   "bills mailbox (invalid id): poll failed (auth_failed)",
++   "bills mailbox 0190aaaa-0000-7000-8000-000000048603: poll failed (NO [AUTHENTICATIONFAILED] user @ example.test 0190beef 123.45)",
++   "bills mailbox 0190aaaa-0000-7000-8000-000000048603: poll backed off (NO [AUTHENTICATIONFAILED] user @ example.test 0190beef 123.45)",
++   "bills mailbox NO [AUTHENTICATIONFAILED] user @ example.test 0190beef 123.45: poll failed (auth_failed)",
+  ]
+
+ ❯ apps/worker/src/inbox-poll-log.test.ts:38:19
+     36|     ] as unknown as Parameters<typeof inboxPollWarning>[0][];
+     37|     const lines = hostile.map((r) => inboxPollWarning(r) ?? '');
+     38|     expect(lines).toEqual([
+       |                   ^
+     39|       `bills mailbox ${MAILBOX}: poll failed (unknown)`,
+     40|       `bills mailbox ${MAILBOX}: poll backed off (unknown)`,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  20:21:36
+   Duration  3.20s (transform 1.82s, setup 0ms, import 2.94s, tests 20ms, environment 0ms)
+

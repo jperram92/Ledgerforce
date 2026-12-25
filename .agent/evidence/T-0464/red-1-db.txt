@@ -1,0 +1,27 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:43443
+ ❯ |db| packages/modules/ar/src/bas-lodged-statement.db.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-lodged-statement.db.test.ts [ packages/modules/ar/src/bas-lodged-statement.db.test.ts ]
+Error: Cannot find module '../bas-lodged-statement.ts' imported from /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/packages/modules/ar/src/testing/bas-history.ts
+ ❯ packages/modules/ar/src/testing/bas-history.ts:12:1
+     10| import { issueAdjustmentNote } from '../adjustment-notes.ts';
+     11| import { confirmLodgedBasDecreases, recordLodgedBas } from '../bas-lod…
+     12| import { recordLodgedBasStatement } from '../bas-lodged-statement.ts';
+       | ^
+     13| import { createSingleSupplyContract, recordSingleSupplyReceipt } from …
+     14| import { prepareSingleSupplyBas, type LodgedBasWarning } from '../sing…
+ ❯ packages/modules/ar/src/bas-lodged-statement.db.test.ts:24:1
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  21:05:36
+   Duration  2.87s (transform 1.01s, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

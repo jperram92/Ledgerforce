@@ -289,6 +289,10 @@ describe('SS-PLAT-386: $75.01, lock-date moved decreases and the amounts to add 
     // the GST return; otherwise the decrease belongs to the first return given while it is held.
     expect(message).toContain('the supplier must hold the note when it lodges the BAS');
     expect(message).toContain('claim them in the first BAS you lodge while you hold the note');
+    // T-0488 re-review 1 (DL-1742): LedgerForce carries them in; not added by hand as well.
+    expect(message).toContain(
+      "LedgerForce carries them into that BAS's preparation, so do not add them by hand.",
+    );
     expect(message).not.toContain('the BAS for the period in which the note is held');
   });
 });

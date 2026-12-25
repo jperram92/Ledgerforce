@@ -705,6 +705,45 @@ export interface BasLodgementSnapshotDecreaseTable {
   decrease_tax: string;
 }
 
+/** A version of a lodged BAS record (migration 0120, T-0464, ADR-0140 A10); immutable. */
+export interface BasLodgementStatementTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  lodgement_id: string;
+  version: number;
+  kind: 'entered' | 'revision' | 'correction' | 'at_lodgement' | 'preparer_confirmed';
+  lodged_on: string;
+  revised_on: string | null;
+  reason: string | null;
+  label_count: Generated<number>;
+  decrease_count: Generated<number>;
+  recorded_by: string | null;
+  created_at: Timestamp;
+}
+
+/** Labels of a lodgement statement (migration 0120); immutable. */
+export interface BasLodgementStatementLabelTable {
+  tenant_id: TenantId;
+  statement_id: string;
+  label: string;
+  amount: string;
+}
+
+/** Decreases of a lodgement statement (migration 0120); immutable. */
+export interface BasLodgementStatementDecreaseTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  statement_id: string;
+  treatment: 'excluded' | 'claimed_in_period' | 'carried_in';
+  source_type: string;
+  source_id: string;
+  entry_id: string;
+  decrease_net: string;
+  decrease_tax: string;
+}
+
 /** Adjustment note issued for a decreasing adjustment (migration 0104, T-0293, ADR-0140); immutable. */
 export interface AdjustmentNoteTable {
   id: Generated<string>;
@@ -1412,6 +1451,26 @@ export interface DocumentRenditionReissueTable {
   created_at: Timestamp;
 }
 
+/** Migration 0120 (T-0487): a person's review of a legacy stored PDF; append-only. */
+export interface DocumentRenditionReviewTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  document_type: string;
+  document_id: string;
+  rendition_id: string;
+  outcome: 'reissue' | 'mismatch';
+  seller_matches: boolean;
+  buyer_matches: boolean;
+  lines_match: boolean;
+  reason: string;
+  snapshot_sha256: string;
+  sync_issue_ids: Generated<string[]>;
+  idempotency_key: string;
+  reviewed_by: string;
+  reviewed_at: Timestamp;
+}
+
 /** Migration 0044 (T-0050): supplier bill; frozen once posted. */
 export interface SupplierBillTable {
   id: Generated<string>;
@@ -1918,6 +1977,7 @@ export interface Database {
   'app.document_attachment': DocumentAttachmentTable;
   'app.document_rendition': DocumentRenditionTable;
   'app.document_rendition_reissue': DocumentRenditionReissueTable;
+  'app.document_rendition_review': DocumentRenditionReviewTable;
   'app.customer_prepayment': CustomerPrepaymentTable;
   'app.prepayment_application': PrepaymentApplicationTable;
   'app.sales_invoice_deposit': SalesInvoiceDepositTable;
@@ -1933,6 +1993,9 @@ export interface Database {
   'app.bas_lodgement_snapshot': BasLodgementSnapshotTable;
   'app.bas_lodgement_snapshot_label': BasLodgementSnapshotLabelTable;
   'app.bas_lodgement_snapshot_decrease': BasLodgementSnapshotDecreaseTable;
+  'app.bas_lodgement_statement': BasLodgementStatementTable;
+  'app.bas_lodgement_statement_label': BasLodgementStatementLabelTable;
+  'app.bas_lodgement_statement_decrease': BasLodgementStatementDecreaseTable;
   'app.single_supply_receipt_reversal': SingleSupplyReceiptReversalTable;
   'app.single_supply_attribution_renewal': SingleSupplyAttributionRenewalTable;
   'app.single_supply_variation': SingleSupplyVariationTable;

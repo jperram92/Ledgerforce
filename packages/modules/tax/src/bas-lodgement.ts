@@ -90,7 +90,7 @@ const SELECT = sql`
          to_char(period_to, 'YYYY-MM-DD') AS period_to,
          to_char(lodged_on, 'YYYY-MM-DD') AS lodged_on, reference, recorded_by::text,
          to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at
-    FROM app.bas_lodgement`;
+    FROM app.bas_lodgement_effective`;
 
 /** The recorded lodgement of exactly this company and period, or null. */
 export async function basLodgementFor(

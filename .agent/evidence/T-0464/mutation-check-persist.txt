@@ -1,0 +1,4 @@
+# T-0464 mutation: the stored-claim warning only on the BAS's own page (const show = () => self); restored after
+     × after a batch, the warning shows on October and November too; entering August settles it, then September stores the claim made by hand 614ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 6 passed (7)

@@ -15,6 +15,11 @@
  * without a lodgement record, a lodgement to confirm) are shown before the labels, each naming the
  * other period with a link to it and listing its decreases. For a lodgement recorded without a
  * snapshot, a preparer with tax.bas.prepare ticks the decreases that BAS claimed and confirms.
+ *
+ * T-0464 (ADR-0140 A10, RQ-0257, DL-1739): on a lodged BAS a preparer records what was lodged when
+ * it differs from the stored figures: an entered statement, a revision made with the ATO or a
+ * correction of a mistyped record. Each is a new version; nothing stored is changed. The versions
+ * are listed with the superseded ones marked.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -30,9 +35,18 @@ import type {
   LodgedBasSnapshot,
   LodgedBasWarning,
   MissingAdjustmentNote,
+  RecordStatement,
+  StatementCandidate,
 } from './client.ts';
 import { queryState, ReportFilters, ReportScope, useReportGate } from './common.tsx';
-import { basPeriod, dayWords, localToday, reportMessage, type RangeSearch } from './logic.ts';
+import {
+  basDefaultNote,
+  basPeriod,
+  dayWords,
+  localToday,
+  reportMessage,
+  type RangeSearch,
+} from './logic.ts';
 
 /** The ATO's names for the BAS labels, in form order. */
 const LABEL_NAMES: readonly (readonly [string, string])[] = [
@@ -118,7 +132,7 @@ const ledgerLink = (m: MissingAdjustmentNote) => (
   </Link>
 );
 
-function Reconciliation({ r }: { r: GstReconciliation }) {
+function Reconciliation({ r, basis }: { r: GstReconciliation; basis: BasPreparation['basis'] }) {
   const id = useId();
   const rows: readonly (readonly [string, string])[] = [
     ['GST collected in the ledger for this period', r.gst_control],
@@ -126,6 +140,12 @@ function Reconciliation({ r }: { r: GstReconciliation }) {
     ['Less: GST of decreases carried in', r.carried_in_tax],
     ['GST collected after the moved decreases', r.control_after_moves],
     ['1A as reported, before presentation', r.reported_1a],
+    // T-0456 (DL-1750): GST-ADJ decreases of GST collected are at 1B, so not in 1A; shown when any.
+    ...(r.adjustment_1b !== undefined && !/^-?0*(\.0*)?$/.test(r.adjustment_1b)
+      ? ([
+          ['Less: decreasing adjustments of GST collected reported at 1B', r.adjustment_1b],
+        ] as const)
+      : []),
     ['Difference not explained by the moved decreases', r.unexplained],
   ];
   return (
@@ -133,8 +153,20 @@ function Reconciliation({ r }: { r: GstReconciliation }) {
       <h2 id={id}>GST reconciliation</h2>
       <p className="admin-note">
         Decreases with GST over $75 are reported in the first BAS lodged while their adjustment note
-        is held, so the GST collected account and 1A can differ by those decreases.
+        is held, so the GST collected account and 1A can differ by those decreases. Decreasing
+        adjustments reported at 1B (for example under the ATO adjustment setting) are in the GST
+        collected account but not in 1A, so they are deducted from 1A before the difference.
       </p>
+      {basis === 'cash' ? (
+        // T-0456 accounting review m1 (DL-1766): on the cash basis 1A follows payments, the
+        // GST collected account follows invoices.
+        <p className="admin-note">
+          On the cash basis the GST collected account includes the GST of invoices and credit notes
+          as they are issued, while 1A includes it only as they are paid or refunded. GST on
+          invoices not yet paid, or paid in another period, therefore also shows in the difference
+          below; check any amount there against your unpaid and part-paid invoices.
+        </p>
+      ) : null}
       <table className="admin-table report-aged bas-recon" aria-label="GST reconciliation">
         <thead>
           <tr>
@@ -186,7 +218,8 @@ const LODGED_TITLES: Record<LodgedBasWarning['code'], string> = {
     'Not carried: an unconfirmed lodgement is assumed to have claimed it',
   LATER_PERIOD_NOT_RECORDED: 'Later period without a lodgement record',
   PERIOD_OVERLAPS_LODGEMENT: 'Overlaps a recorded lodgement',
-  STORED_CLAIM_AFTER_LODGEMENT_DAY: 'Stored claim resting on a later record',
+  // T-0488 re-review 2 X8 (DL-1747): a heading an owner understands.
+  STORED_CLAIM_AFTER_LODGEMENT_DAY: 'Check a BAS that was recorded late',
 };
 
 function ConfirmForm({
@@ -267,12 +300,282 @@ function ConfirmForm({
   );
 }
 
+const STATEMENT_WORDS: Record<RecordStatement['kind'], string> = {
+  entered: 'Entered by the preparer as lodged',
+  revision: 'Revised with the ATO',
+  correction: 'Corrected by the preparer (the earlier record was mistyped)',
+};
+
+const ORIGIN_WORDS: Record<LodgedBasSnapshot['origin'], string> = {
+  at_lodgement: 'Prepared by LedgerForce when recorded',
+  preparer_confirmed: 'Decreases confirmed by the preparer',
+  entered: 'Entered as lodged',
+  revision: 'Revision',
+  correction: 'Correction',
+};
+
+/** T-0464: every version of the lodgement record, oldest first. */
+function RecordHistory({ snapshot }: { snapshot: LodgedBasSnapshot }) {
+  const history = snapshot.history ?? [];
+  if (history.length < 2) return null;
+  return (
+    <table className="admin-table bas-history" aria-label="Versions of the lodgement record">
+      <thead>
+        <tr>
+          <th scope="col">Version</th>
+          <th scope="col">Record</th>
+          <th scope="col">Lodged on</th>
+          <th scope="col">Recorded on</th>
+          <th scope="col">Reason</th>
+          <th scope="col">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {history.map((h) => (
+          <tr key={h.version}>
+            <td data-label="Version">{h.version}</td>
+            <td data-label="Record">
+              {ORIGIN_WORDS[h.origin]}
+              {h.revised_on ? ` on ${dayWords(h.revised_on)}` : ''}
+            </td>
+            <td data-label="Lodged on">{dayWords(h.lodged_on)}</td>
+            <td data-label="Recorded on">{dayWords(h.recorded_on)}</td>
+            <td data-label="Reason">{h.reason ?? '—'}</td>
+            <td data-label="Status">{h.superseded ? 'Superseded' : 'Current'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/**
+ * T-0464: record what a lodged BAS reported when it differs from the stored record. Decreases are
+ * named by contract reference and date (as the warnings do, T-0488 DL-1747).
+ */
+function StatementForm({
+  bas,
+  snapshot,
+  candidates,
+  onDone,
+}: {
+  bas: BasPreparation;
+  snapshot: LodgedBasSnapshot | null;
+  candidates: readonly StatementCandidate[];
+  onDone: () => void;
+}) {
+  const { reports } = useServices();
+  const base = useId();
+  const keyOf = (c: { source_type: string; source_id: string }) =>
+    `${c.source_type}:${c.source_id}`;
+  const [kind, setKind] = useState<RecordStatement['kind']>('entered');
+  const [revisedOn, setRevisedOn] = useState('');
+  const [lodgedOn, setLodgedOn] = useState(bas.lodgement?.lodged_on ?? '');
+  const [reason, setReason] = useState('');
+  const [labels, setLabels] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      LABEL_NAMES.map(([code]) => [
+        code,
+        (snapshot?.labels ?? bas.labels)[code]?.replace(/(\.\d\d)00$/, '$1') ?? '0.00',
+      ]),
+    ),
+  );
+  const [claimed, setClaimed] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        (snapshot?.decreases ?? []).filter((d) => d.treatment !== 'excluded').map((d) => keyOf(d)),
+      ),
+  );
+  const [key, setKey] = useState(() => `bas-statement-${crypto.randomUUID()}`);
+  const m = useMutation({
+    mutationFn: () =>
+      reports.recordStatement(
+        bas.lodgement?.lodgement_id ?? '',
+        {
+          company_id: bas.company_id,
+          kind,
+          reason: reason.trim(),
+          ...(kind === 'revision' && revisedOn ? { revised_on: revisedOn } : {}),
+          ...(kind === 'correction' && lodgedOn ? { lodged_on: lodgedOn } : {}),
+          labels,
+          claimed: candidates
+            .filter((c) => claimed.has(keyOf(c)))
+            .map((c) => ({ source_type: c.source_type, source_id: c.source_id })),
+        },
+        key,
+      ),
+    onSuccess: onDone,
+    // A refused statement may be sent again after it is fixed: a new key for the next attempt.
+    onError: () => {
+      setKey(`bas-statement-${crypto.randomUUID()}`);
+    },
+  });
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    m.mutate();
+  };
+  const kinds: [RecordStatement['kind'], string][] = [
+    ['entered', 'Entered: the BAS as lodged differs from these figures'],
+    ['revision', 'Revision: the BAS was revised with the ATO'],
+    ['correction', 'Correction: this record was mistyped (for example the lodgement day)'],
+  ];
+  return (
+    <form
+      className="bas-statement"
+      aria-label="Record what was lodged"
+      aria-describedby={`${base}-about`}
+      onSubmit={submit}
+    >
+      <h3>Record what was lodged</h3>
+      <p className="admin-note" id={`${base}-about`}>
+        If the BAS as lodged, or as revised with the ATO, differs from the record above, enter it
+        here. Records are never changed: this adds a new version, and later BASs follow the latest.
+      </p>
+      <fieldset>
+        <legend>What this record is</legend>
+        {kinds.map(([k, words]) => (
+          <div key={k}>
+            <input
+              id={`${base}-kind-${k}`}
+              type="radio"
+              name={`${base}-kind`}
+              checked={kind === k}
+              onChange={() => {
+                setKind(k);
+              }}
+            />{' '}
+            <label htmlFor={`${base}-kind-${k}`}>{words}</label>
+          </div>
+        ))}
+      </fieldset>
+      {kind === 'revision' ? (
+        <div className="field">
+          <label htmlFor={`${base}-revised`}>Revised with the ATO on</label>
+          <input
+            id={`${base}-revised`}
+            type="date"
+            value={revisedOn}
+            onChange={(e) => {
+              setRevisedOn(e.target.value);
+            }}
+          />
+        </div>
+      ) : null}
+      {kind === 'correction' ? (
+        <div className="field">
+          <label htmlFor={`${base}-lodged`}>Lodged on</label>
+          <input
+            id={`${base}-lodged`}
+            type="date"
+            value={lodgedOn}
+            onChange={(e) => {
+              setLodgedOn(e.target.value);
+            }}
+          />
+        </div>
+      ) : null}
+      <fieldset>
+        <legend>Labels as lodged</legend>
+        <div className="bas-statement-labels">
+          {LABEL_NAMES.map(([code, name]) => (
+            <div className="field" key={code}>
+              <label htmlFor={`${base}-label-${code}`}>
+                {code} {name}
+              </label>
+              <input
+                id={`${base}-label-${code}`}
+                type="text"
+                inputMode="decimal"
+                value={labels[code] ?? ''}
+                onChange={(e) => {
+                  setLabels({ ...labels, [code]: e.target.value });
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      </fieldset>
+      {candidates.length > 0 ? (
+        <fieldset>
+          <legend>Decreases with GST over $75 this BAS claimed</legend>
+          <ul className="bas-confirm-list">
+            {candidates.map((c, i) => (
+              <li key={keyOf(c)}>
+                <input
+                  id={`${base}-dec-${String(i)}`}
+                  type="checkbox"
+                  checked={claimed.has(keyOf(c))}
+                  onChange={(e) => {
+                    const next = new Set(claimed);
+                    if (e.target.checked) next.add(keyOf(c));
+                    else next.delete(keyOf(c));
+                    setClaimed(next);
+                  }}
+                />{' '}
+                <label htmlFor={`${base}-dec-${String(i)}`}>
+                  The {c.reference} decrease of {dayWords(c.entry_date)}
+                  {c.shares_reference_and_date
+                    ? c.adjustment_note_no
+                      ? ` (adjustment note ${c.adjustment_note_no})`
+                      : ''
+                    : ''}
+                  {c.own_period ? '' : ' (from an earlier period)'}, GST of{' '}
+                  <Money value={c.decrease_tax} />: claimed in this BAS
+                </label>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
+      ) : null}
+      <div className="field">
+        <label htmlFor={`${base}-reason`}>Reason</label>
+        <textarea
+          id={`${base}-reason`}
+          maxLength={500}
+          rows={2}
+          value={reason}
+          onChange={(e) => {
+            setReason(e.target.value);
+          }}
+        />
+      </div>
+      <div className="actions">
+        <button type="submit" className="secondary" disabled={m.isPending}>
+          Record what was lodged
+        </button>
+      </div>
+      {m.isError ? (
+        <p className="admin-note" role="alert">
+          {reportMessage(m.error)}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
 /**
  * What a lodged BAS stored (T-0457 accounting review M3, DL-1665): LedgerForce's preparation when
  * the lodgement was recorded, which may differ from what was lodged; a record made after the
  * lodgement day is flagged.
  */
 function StoredNote({ snapshot, lodgedOn }: { snapshot: LodgedBasSnapshot; lodgedOn: string }) {
+  if (
+    snapshot.origin === 'entered' ||
+    snapshot.origin === 'revision' ||
+    snapshot.origin === 'correction'
+  ) {
+    return (
+      <p className="admin-note">
+        {STATEMENT_WORDS[snapshot.origin]}
+        {snapshot.origin === 'revision' && snapshot.revised_on
+          ? ` on ${dayWords(snapshot.revised_on)}`
+          : ''}
+        : the labels and the decreases claimed are stored as the preparer recorded them
+        {snapshot.recorded_on ? ` on ${dayWords(snapshot.recorded_on)}` : ''}
+        {snapshot.reason ? ` (${snapshot.reason})` : ''}. Later BASs follow this record.
+      </p>
+    );
+  }
   if (snapshot.origin !== 'at_lodgement') {
     return (
       <p className="admin-note">
@@ -410,15 +713,27 @@ function LodgementForm({ bas, onDone }: { bas: BasPreparation; onDone: () => voi
   };
   return (
     <>
-      <p className="admin-note" id={`${base}-notice`}>
-        Recording the lodgement permanently stores LedgerForce’s preparation of this period as it
-        stands now: these labels and the decreases claimed, left out or carried in. Record it on the
-        day you lodge, after checking these figures are the ones you lodged. If the BAS you lodged
-        differs from these figures, still record the lodgement on the day you lodged it (later BASs
-        depend on it), keep the BAS as lodged with your records, and correct the difference with the
-        ATO in a later BAS or a revision. LedgerForce cannot yet store lodged figures that differ
-        from its preparation: until then its later BASs and warnings assume these figures.
-      </p>
+      <div className="admin-note" id={`${base}-notice`}>
+        <p>
+          Recording the lodgement permanently stores LedgerForce’s preparation of this period as it
+          stands now: these labels and the decreases claimed, left out or carried in. Check them
+          against the BAS you lodged. If the BAS you lodged differs from these figures, still record
+          it, and enter the day you lodged it. Keep a copy of the BAS as lodged.
+        </p>
+        <ul>
+          <li>
+            If the lodged BAS was wrong: correct it with the ATO in a later BAS or a revision.
+          </li>
+          <li>
+            If the lodged BAS was right: nothing needs correcting, but check each later BAS, because
+            LedgerForce assumes the figures shown here.
+          </li>
+        </ul>
+        <p>
+          Once it is recorded, use “Record what was lodged” on this page to store the BAS as lodged
+          where it differs, so later BASs follow it.
+        </p>
+      </div>
       <form
         className="admin-filters bas-lodge"
         aria-label="Record the lodgement"
@@ -469,14 +784,25 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
   const access = useAccess();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const period = basPeriod(search, localToday());
   const gate = useReportGate('tax.read', 'BAS preparation');
   const co = gate.company;
+  // T-0481 (DL-1744, DL-1759): with no from or to, open on the period the API works out (today in
+  // the report time zone). Until it answers the dates stay empty; if it fails, the error is shown
+  // with a retry and nothing is prepared until dates are chosen (accounting review 1 P3).
+  const wantsDefault = !search.from && !search.to;
+  const dq = useQuery({
+    queryKey: ['reports', 'bas-default-period', co?.id ?? ''],
+    queryFn: () => reports.basDefaultPeriod(co?.id ?? ''),
+    enabled: !!co && wantsDefault,
+  });
+  const dflt = wantsDefault ? dq.data : undefined;
+  const period = basPeriod(search, localToday(), dflt);
+  const awaiting = wantsDefault && !dq.isSuccess;
   const queryKey = ['reports', 'bas', co?.id ?? '', period.from, period.to];
   const q = useQuery({
     queryKey,
     queryFn: () => reports.basPreparation(co?.id ?? '', period),
-    enabled: !!co,
+    enabled: !!co && (!wantsDefault || dq.isSuccess),
   });
   const bas = q.data;
   const labelsId = useId();
@@ -485,14 +811,25 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
 
   let body = gate.blocked;
   if (!body) {
-    const state = queryState(q, 'the BAS preparation');
+    const state = awaiting ? (
+      <>
+        {queryState(dq, 'the BAS period to open')}
+        {dq.isError ? (
+          <p className="admin-note">
+            Nothing is prepared until the dates are known: try again, or choose the dates above.
+          </p>
+        ) : null}
+      </>
+    ) : (
+      queryState(q, 'the BAS preparation')
+    );
     body = (
       <>
         <ReportFilters
-          key={`${period.from}|${period.to}`}
+          key={awaiting ? 'awaiting' : `${period.from}|${period.to}`}
           fields={[
-            { name: 'from', label: 'From', value: period.from },
-            { name: 'to', label: 'To', value: period.to },
+            { name: 'from', label: 'From', value: awaiting ? '' : period.from },
+            { name: 'to', label: 'To', value: awaiting ? '' : period.to },
           ]}
           onShow={(v) =>
             void navigate({
@@ -509,6 +846,9 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   {co?.name}, {dayWords(bas.from)} to {dayWords(bas.to)}, {BASIS_WORDS[bas.basis]}.
                   Amounts in {co?.base_currency}.
                 </ReportScope>
+                {dflt && dflt.from === bas.from && dflt.to === bas.to ? (
+                  <p className="admin-note">{basDefaultNote(dflt)}</p>
+                ) : null}
                 <h2>Lodgement</h2>
                 <p className="admin-note">
                   LedgerForce knows only the lodgements recorded in it: a BAS lodged with the ATO
@@ -522,6 +862,16 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                     </p>
                     {bas.snapshot ? (
                       <StoredNote snapshot={bas.snapshot} lodgedOn={bas.lodgement.lodged_on} />
+                    ) : null}
+                    {bas.snapshot ? <RecordHistory snapshot={bas.snapshot} /> : null}
+                    {access.can('tax.bas.prepare') ? (
+                      <StatementForm
+                        key={bas.snapshot?.snapshot_id ?? 'none'}
+                        bas={bas}
+                        snapshot={bas.snapshot ?? null}
+                        candidates={bas.statement_candidates ?? []}
+                        onDone={() => void qc.invalidateQueries({ queryKey })}
+                      />
                     ) : null}
                   </>
                 ) : (
@@ -695,7 +1045,7 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   </table>
                 </div>
               ) : null}
-              <Reconciliation r={bas.gst_reconciliation} />
+              <Reconciliation r={bas.gst_reconciliation} basis={bas.basis} />
             </>
           ) : null)}
       </>

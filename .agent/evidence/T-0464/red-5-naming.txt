@@ -1,0 +1,38 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35335
+ ❯ |db| packages/modules/ar/src/bas-lodged-statement.db.test.ts (9 tests | 1 failed | 8 skipped) 2040ms
+     × two decreases with one reference on one day carry their adjustment note numbers; a lone decrease is named by reference and date 543ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-lodged-statement.db.test.ts > SS-PLAT-534: the statement form names a decrease the way the warnings do (T-0488 DL-1755) [T-0464] > two decreases with one reference on one day carry their adjustment note numbers; a lone decrease is named by reference and date
+AssertionError: expected { …(9) } to match object { reference: 'RH-1', …(2) }
+(8 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "adjustmentNoteNo": "CN-000001",
+    "reference": "RH-1",
+-   "sharesReferenceAndDate": true,
+  }
+
+ ❯ packages/modules/ar/src/bas-lodged-statement.db.test.ts:376:23
+    374|     );
+    375|     const of = (id: string) => c.find((m) => m.sourceId === id);
+    376|     expect(of(first)).toMatchObject({
+       |                       ^
+    377|       reference,
+    378|       adjustmentNoteNo: await noteNumber(x, first),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 skipped (9)
+   Start at  09:19:16
+   Duration  4.57s (transform 984ms, setup 0ms, import 1.35s, tests 2.04s, environment 0ms)
+

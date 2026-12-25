@@ -1,0 +1,23 @@
+
+Running 18 tests using 2 workers
+
+  ✓   1 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:292:3 › SS-PLAT-509: the invoice page lists PDF versions; an Approver downloads version 1 marked as replaced @ 1440 [T-0487] (4.3s)
+  ✓   2 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:292:3 › SS-PLAT-509: the invoice page lists PDF versions; an Approver downloads version 1 marked as replaced @ 390 [T-0487] (4.4s)
+  ✓   3 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:327:3 › SS-PLAT-509: an AR clerk sees the versions but no download of an earlier one @ 1440 [T-0487] (3.4s)
+  ✓   4 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:327:3 › SS-PLAT-509: an AR clerk sees the versions but no download of an earlier one @ 390 [T-0487] (3.1s)
+  ✓   6 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:346:3 › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 390 [T-0487] (5.4s)
+  ✓   5 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:346:3 › SS-PLAT-511: a legacy PDF is checked and issued again; a fresh sign-in is asked first @ 1440 [T-0487] (7.4s)
+  ✓   7 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:402:3 › SS-PLAT-511: "They do not match" prints nothing and offers a credit note @ 390 [T-0487] (3.4s)
+  ✓   8 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:402:3 › SS-PLAT-511: "They do not match" prints nothing and offers a credit note @ 1440 [T-0487] (3.7s)
+  ✓   9 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:428:3 › SS-PLAT-526: the details load on request, a fresh sign-in is asked on the page, and the email, recipients, amounts and line details are shown @ 390 [T-0487] (3.7s)
+  ✓  10 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:428:3 › SS-PLAT-526: the details load on request, a fresh sign-in is asked on the page, and the email, recipients, amounts and line details are shown @ 1440 [T-0487] (3.8s)
+  ✓  11 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:461:3 › SS-PLAT-526: nothing owed — the page says no email goes out @ 390 [T-0487] (3.2s)
+  ✓  12 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:461:3 › SS-PLAT-526: nothing owed — the page says no email goes out @ 1440 [T-0487] (3.4s)
+  ✓  13 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:485:3 › SS-PLAT-527: after your own mismatch "They match" stays disabled, with why and the credit note @ 390 [T-0487] (3.0s)
+  ✓  15 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:528:3 › SS-PLAT-528: while a decision is carried out no form is offered @ 390 [T-0487] (2.2s)
+  ✓  14 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:485:3 › SS-PLAT-527: after your own mismatch "They match" stays disabled, with why and the credit note @ 1440 [T-0487] (3.3s)
+  ✓  16 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:543:3 › SS-PLAT-529: an AR clerk gets no form and the details are not requested @ 390 [T-0487] (2.0s)
+  ✓  17 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:528:3 › SS-PLAT-528: while a decision is carried out no form is offered @ 1440 [T-0487] (1.9s)
+  ✓  18 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:543:3 › SS-PLAT-529: an AR clerk gets no form and the details are not requested @ 1440 [T-0487] (1.4s)
+
+  18 passed (34.4s)

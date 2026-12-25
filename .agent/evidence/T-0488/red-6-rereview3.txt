@@ -1,0 +1,48 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:45019
+ ❯ |db| packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts (8 tests | 2 failed) 6610ms
+     × Y1: two decreases of one contract on one day with the same GST, one claimed and one not: named by adjustment note 556ms
+     × Y1: two contracts sharing a reference, each with a decrease on one day: named by adjustment note 565ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts > SS-PLAT-503: the decrease is identified by reference and date, and the amount to add is given (re-review 2 X1, X2, X4, X5) [T-0488] > Y1: two decreases of one contract on one day with the same GST, one claimed and one not: named by adjustment note
+AssertionError: expected 'GST of $75.01 may never have been cla…' to contain 'It is for the RH-1 decrease of 20 Jul…'
+
+Expected: "It is for the RH-1 decrease of 20 Jul 2026 (adjustment note CN-000002). "
+Received: "GST of $75.01 may never have been claimed (GST overpaid, a credit error). It is for the RH-1 decrease of 20 Jul 2026 with GST of $75.01. Check the BAS for August 2026 as lodged. If neither that BAS nor any other has claimed this decrease, add $75.01 to 1B on this BAS and keep a note. Claim it once only. Why: the BAS for August 2026 was lodged on 21 Sep 2026 and recorded on 2 Nov 2026. It is stored as claiming this decrease, but LedgerForce would not have claimed it on the lodgement day, because the BAS for July 2026 was not recorded until 2 Nov 2026."
+
+ ❯ packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts:133:15
+    131|     const no = await noteNumber(x, second);
+    132|     expect(no).not.toBe('');
+    133|     expect(t).toContain(
+       |               ^
+    134|       `It is for the ${reference} decrease of 20 Jul 2026 (adjustment …
+    135|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts > SS-PLAT-503: the decrease is identified by reference and date, and the amount to add is given (re-review 2 X1, X2, X4, X5) [T-0488] > Y1: two contracts sharing a reference, each with a decrease on one day: named by adjustment note
+AssertionError: expected 'GST of $75.01 may never have been cla…' to contain 'It is for the RH-77 decrease of 20 Ju…'
+
+Expected: "It is for the RH-77 decrease of 20 Jul 2026 (adjustment note CN-000002). "
+Received: "GST of $75.01 may never have been claimed (GST overpaid, a credit error). It is for the RH-77 decrease of 20 Jul 2026. Check the BAS for August 2026 as lodged. If neither that BAS nor any other has claimed this decrease, add $75.01 to 1B on this BAS and keep a note. Claim it once only. Why: the BAS for August 2026 was lodged on 21 Sep 2026 and recorded on 2 Nov 2026. It is stored as claiming this decrease, but LedgerForce would not have claimed it on the lodgement day, because the BAS for July 2026 was not recorded until 2 Nov 2026."
+
+ ❯ packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts:164:15
+    162|     expect(ids(w)).toEqual([missed]);
+    163|     const no = await noteNumber(x, missed);
+    164|     expect(t).toContain(`It is for the RH-77 decrease of 20 Jul 2026 (…
+       |               ^
+    165|     expect(t).not.toContain(await noteNumber(x, claimed));
+    166|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 6 passed (8)
+   Start at  09:10:43
+   Duration  9.84s (transform 899ms, setup 0ms, import 1.35s, tests 6.61s, environment 0ms)
+

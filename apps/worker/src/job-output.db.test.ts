@@ -8,6 +8,7 @@
  * SS-PLAT-491. Real PostgreSQL; pg-boss through the outbox harness (TestClock: time moves only
  * through `clock.tick`, nothing sleeps). The consumer list is RQ-free: AC-1 in the T-0479 card.
  */
+import { randomUUID } from 'node:crypto';
 import { withTenant, type Database } from '@ledgerforce/db';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import {
@@ -350,4 +351,38 @@ describe('SS-PLAT-491 no worker queue stores raw error text in pgboss.job.output
       expectSafe(job.output, '42P01');
     }, 60_000);
   }
+});
+
+describe("SS-PLAT-518 pg-boss's own completion statement carries no handler data [T-0486]", () => {
+  // T-0486 AC-3 (DL-1721): if pg-boss's completion statement itself fails, pg-boss stores that
+  // database error as the job's output, and no wrapper can reach it. The risk is accepted because
+  // the statement carries only pg-boss's queue name and job ids and the completion data, and the
+  // completion data of every consumer is empty: a database error about that statement then holds
+  // no tenant data. This pins the precondition.
+  it('SS-PLAT-518 a reminder job and an outbox delivery complete with no stored output', async () => {
+    const reminder =
+      (await h.owner.send(AR_REMINDERS_QUEUE, { tenantId: randomUUID() }, { retryLimit: 0 })) ?? '';
+    const w = await runtime();
+    await startReminderWorker({ boss: w, db: h.app, outbox: { publish: async () => {} } });
+    const topic = 'probe.t0486.completed';
+    const eventId = await withTenant(h.app, f.tenantId, (trx) =>
+      enqueue(trx, w, {
+        companyId: f.companyId,
+        topic,
+        aggregateType: 'probe',
+        aggregateId: f.companyId,
+        payload: {},
+      }),
+    );
+    const ok: OutboxHandler = { name: 'probe.t0486_ok', topics: [topic], async handle() {} };
+    await startOutboxWorker({ boss: w, db: h.app, registry: new HandlerRegistry().register(ok) });
+    const jobs = [
+      await settled(AR_REMINDERS_QUEUE, reminder),
+      await settled(OUTBOX_QUEUE, eventId),
+    ];
+    expect(jobs.map((j) => [j.state, j.output ?? null])).toEqual([
+      ['completed', null],
+      ['completed', null],
+    ]);
+  }, 60_000);
 });

@@ -1,0 +1,172 @@
+
+Running 4 tests using 2 workers
+
+[1/4] [chromium] › tests/e2e/web/bas-default-period.spec.ts:167:3 › SS-PLAT-536 a quarterly company opens on the last full quarter, as at today in Sydney @ 1440 [T-0481]
+[2/4] [chromium] › tests/e2e/web/bas-default-period.spec.ts:167:3 › SS-PLAT-536 a quarterly company opens on the last full quarter, as at today in Sydney @ 390 [T-0481]
+  1) [chromium] › tests/e2e/web/bas-default-period.spec.ts:167:3 › SS-PLAT-536 a quarterly company opens on the last full quarter, as at today in Sydney @ 390 [T-0481] 
+
+    Error: expect(locator).toHaveValue(expected) failed
+
+    Locator:  getByLabel('From')
+    Expected: "2026-07-01"
+    Received: "2026-11-01"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveValue" getByLabel('From') with timeout 5000ms
+      - waiting for getByLabel('From')
+        14 × locator resolved to <input required="" type="date" id="_r_5_-from" value="2026-11-01"/>
+           - unexpected value "2026-11-01"
+
+
+      171 |     const f = await fakeApi(page, QUARTER);
+      172 |     await open(page, '/reports/bas', width);
+    > 173 |     await expect(page.getByLabel('From')).toHaveValue('2026-07-01');
+          |                                           ^
+      174 |     await expect(page.getByLabel('To')).toHaveValue('2026-09-30');
+      175 |     await expect(
+      176 |       page.getByText(
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/bas-default-period.spec.ts:173:43
+
+    Error Context: test-results/web-bas-default-period-SS--8a14d-today-in-Sydney-390-T-0481--chromium/error-context.md
+
+    Error Context: test-results/web-bas-default-period-SS--8a14d-today-in-Sydney-390-T-0481--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-default-period-SS--8a14d-today-in-Sydney-390-T-0481--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-default-period-SS--8a14d-today-in-Sydney-390-T-0481--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  2) [chromium] › tests/e2e/web/bas-default-period.spec.ts:167:3 › SS-PLAT-536 a quarterly company opens on the last full quarter, as at today in Sydney @ 1440 [T-0481] 
+
+    Error: expect(locator).toHaveValue(expected) failed
+
+    Locator:  getByLabel('From')
+    Expected: "2026-07-01"
+    Received: "2026-11-01"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveValue" getByLabel('From') with timeout 5000ms
+      - waiting for getByLabel('From')
+        14 × locator resolved to <input required="" type="date" id="_r_5_-from" value="2026-11-01"/>
+           - unexpected value "2026-11-01"
+
+
+      171 |     const f = await fakeApi(page, QUARTER);
+      172 |     await open(page, '/reports/bas', width);
+    > 173 |     await expect(page.getByLabel('From')).toHaveValue('2026-07-01');
+          |                                           ^
+      174 |     await expect(page.getByLabel('To')).toHaveValue('2026-09-30');
+      175 |     await expect(
+      176 |       page.getByText(
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/bas-default-period.spec.ts:173:43
+
+    Error Context: test-results/web-bas-default-period-SS--df1fa-oday-in-Sydney-1440-T-0481--chromium/error-context.md
+
+    Error Context: test-results/web-bas-default-period-SS--df1fa-oday-in-Sydney-1440-T-0481--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-default-period-SS--df1fa-oday-in-Sydney-1440-T-0481--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-default-period-SS--df1fa-oday-in-Sydney-1440-T-0481--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[3/4] [chromium] › tests/e2e/web/bas-default-period.spec.ts:190:3 › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 390 [T-0481]
+[4/4] [chromium] › tests/e2e/web/bas-default-period.spec.ts:190:3 › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 1440 [T-0481]
+  3) [chromium] › tests/e2e/web/bas-default-period.spec.ts:190:3 › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 390 [T-0481] 
+
+    Error: expect(locator).toHaveValue(expected) failed
+
+    Locator:  getByLabel('From')
+    Expected: "2026-09-01"
+    Received: "2026-11-01"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveValue" getByLabel('From') with timeout 5000ms
+      - waiting for getByLabel('From')
+        14 × locator resolved to <input required="" type="date" id="_r_5_-from" value="2026-11-01"/>
+           - unexpected value "2026-11-01"
+
+
+      207 |     const g = await fakeApi(page, LAST_MONTH);
+      208 |     await open(page, '/reports/bas', width);
+    > 209 |     await expect(page.getByLabel('From')).toHaveValue('2026-09-01');
+          |                                           ^
+      210 |     await expect(page.getByLabel('To')).toHaveValue('2026-09-30');
+      211 |     await expect(
+      212 |       page.getByText(
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/bas-default-period.spec.ts:209:43
+
+    attachment #1: SS-PLAT-536-bas-default-explicit-390 (image/png) ────────────────────────────────
+    test-results/web-bas-default-period-SS--8da97-nth-with-a-note-390-T-0481--chromium/attachments/SS-PLAT-536-bas-default-explicit-390-9232c92ca4148251c59588440cee9dcfd3e1b260.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/web-bas-default-period-SS--8da97-nth-with-a-note-390-T-0481--chromium/error-context.md
+
+    Error Context: test-results/web-bas-default-period-SS--8da97-nth-with-a-note-390-T-0481--chromium/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-default-period-SS--8da97-nth-with-a-note-390-T-0481--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-default-period-SS--8da97-nth-with-a-note-390-T-0481--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  4) [chromium] › tests/e2e/web/bas-default-period.spec.ts:190:3 › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 1440 [T-0481] 
+
+    Error: expect(locator).toHaveValue(expected) failed
+
+    Locator:  getByLabel('From')
+    Expected: "2026-09-01"
+    Received: "2026-11-01"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveValue" getByLabel('From') with timeout 5000ms
+      - waiting for getByLabel('From')
+        14 × locator resolved to <input required="" type="date" id="_r_5_-from" value="2026-11-01"/>
+           - unexpected value "2026-11-01"
+
+
+      207 |     const g = await fakeApi(page, LAST_MONTH);
+      208 |     await open(page, '/reports/bas', width);
+    > 209 |     await expect(page.getByLabel('From')).toHaveValue('2026-09-01');
+          |                                           ^
+      210 |     await expect(page.getByLabel('To')).toHaveValue('2026-09-30');
+      211 |     await expect(
+      212 |       page.getByText(
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/bas-default-period.spec.ts:209:43
+
+    attachment #1: SS-PLAT-536-bas-default-explicit-1440 (image/png) ───────────────────────────────
+    test-results/web-bas-default-period-SS--880c1-th-with-a-note-1440-T-0481--chromium/attachments/SS-PLAT-536-bas-default-explicit-1440-5724c0820dad9ed9f78cc855862d215e54fdd084.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/web-bas-default-period-SS--880c1-th-with-a-note-1440-T-0481--chromium/error-context.md
+
+    Error Context: test-results/web-bas-default-period-SS--880c1-th-with-a-note-1440-T-0481--chromium/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-default-period-SS--880c1-th-with-a-note-1440-T-0481--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-default-period-SS--880c1-th-with-a-note-1440-T-0481--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  4 failed
+    [chromium] › tests/e2e/web/bas-default-period.spec.ts:167:3 › SS-PLAT-536 a quarterly company opens on the last full quarter, as at today in Sydney @ 1440 [T-0481] 
+    [chromium] › tests/e2e/web/bas-default-period.spec.ts:190:3 › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 1440 [T-0481] 
+    [chromium] › tests/e2e/web/bas-default-period.spec.ts:167:3 › SS-PLAT-536 a quarterly company opens on the last full quarter, as at today in Sydney @ 390 [T-0481] 
+    [chromium] › tests/e2e/web/bas-default-period.spec.ts:190:3 › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 390 [T-0481] 

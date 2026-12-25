@@ -1,0 +1,47 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34805
+(node:8929) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/job-output.db.test.ts (15 tests | 1 failed | 14 skipped) 1322ms
+     × SS-PLAT-518 a reminder job and an outbox delivery complete with no stored output 92ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/job-output.db.test.ts > SS-PLAT-518 pg-boss's own completion statement carries no handler data [T-0486] > SS-PLAT-518 a reminder job and an outbox delivery complete with no stored output
+AssertionError: expected [ [ 'completed', …(1) ], …(1) ] to deeply equal [ [ 'completed', null ], …(1) ]
+
+- Expected
++ Received
+
+@@ -1,9 +1,11 @@
+  [
+    [
+      "completed",
+-     null,
++     {
++       "mutation": "handler data",
++     },
+    ],
+    [
+      "completed",
+      null,
+    ],
+
+ ❯ apps/worker/src/job-output.db.test.ts:383:58
+    381|       await settled(OUTBOX_QUEUE, eventId),
+    382|     ];
+    383|     expect(jobs.map((j) => [j.state, j.output ?? null])).toEqual([
+       |                                                          ^
+    384|       ['completed', null],
+    385|       ['completed', null],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 14 skipped (15)
+   Start at  20:23:11
+   Duration  5.78s (transform 1.92s, setup 0ms, import 3.12s, tests 1.32s, environment 0ms)
+

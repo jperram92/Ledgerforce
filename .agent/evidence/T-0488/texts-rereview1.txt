@@ -1,0 +1,23 @@
+# T-0488 re-review 1: final stored-claim texts (LF_BAS_TEXTS_OUT of bas-stored-claim-rereview1-t0488.db.test.ts), 2026-12-24
+
+[credit, next BAS (October)] (89 words)
+GST of $75.01 may never have been claimed (GST overpaid, a credit error). Check the BAS for August 2026 as lodged. If neither it nor any other BAS has claimed RH-1, add RH-1 to 1B on this BAS and keep a note. Claim RH-1 once only. Why: that BAS (lodged 21 Sep 2026, recorded 21 Nov 2026) is stored as claiming RH-1 (20 Jul 2026, GST $75.01); on its lodgement day it would not have been, because the BAS for July 2026 was recorded only on 21 Nov 2026.
+
+[credit, own page (August)] (87 words)
+GST of $75.01 may never have been claimed (GST overpaid, a credit error). Check this BAS as lodged. If neither it nor any other BAS has claimed RH-1, add RH-1 to 1B on your next BAS and keep a note. Claim RH-1 once only. Why: this BAS (lodged 21 Sep 2026, recorded 21 Nov 2026) is stored as claiming RH-1 (20 Jul 2026, GST $75.01); on its lodgement day it would not have been, because the BAS for July 2026 was recorded only on 21 Nov 2026.
+
+[credit, BAS in between (August)] (101 words)
+GST of $75.01 may never have been claimed (GST overpaid, a credit error). RH-1 is not claimed in this BAS either way. Check the BAS for September 2026 as lodged. If neither it nor any other BAS has claimed RH-1, add RH-1 to 1B on a BAS lodged after it and keep a note. Claim RH-1 once only. Why: that BAS (lodged 21 Oct 2026, recorded 2 Nov 2026) is stored as claiming RH-1 (20 Jul 2026, GST $75.01); on its lodgement day it would not have been, because the BAS for July 2026 was recorded only on 2 Nov 2026.
+
+[credit, two decreases (September)] (100 words)
+GST of $150.02 in total (2 decreases) may never have been claimed (GST overpaid, a credit error). Check the BAS for August 2026 as lodged. Add to 1B on this BAS each of them that neither it nor any other BAS has claimed, and keep a note. Claim each once only. Why: that BAS (lodged 21 Sep 2026, recorded 21 Nov 2026) is stored as claiming RH-1 (20 Jul 2026, GST $75.01), RH-2 (22 Jul 2026, GST $75.01); on its lodgement day it would not have been, because the BAS for July 2026 was recorded only on 21 Nov 2026.
+
+[debit, own page (September; the claim stored on August, lodged first)] (97 words)
+GST of $75.01 may be claimed twice (GST underpaid, a debit error). Check this BAS as lodged. The BAS for August 2026 is stored as claiming RH-1. If both BASs claimed RH-1, the GST was claimed twice: correct the BAS lodged later with the ATO, and do not claim RH-1 again. Why: this BAS (lodged 21 Oct 2026, recorded 2 Nov 2026) is stored as leaving out RH-1 (20 Jul 2026, GST $75.01); on its lodgement day it would have claimed it, but since then the BAS for August 2026 was recorded only on 2 Nov 2026.
+
+[debit, next BAS (October; the claim stored on August, lodged first)] (100 words)
+GST of $75.01 may be claimed twice (GST underpaid, a debit error). Check the BAS for September 2026 as lodged. The BAS for August 2026 is stored as claiming RH-1. If both BASs claimed RH-1, the GST was claimed twice: correct the BAS lodged later with the ATO, and do not claim RH-1 again. Why: that BAS (lodged 21 Oct 2026, recorded 2 Nov 2026) is stored as leaving out RH-1 (20 Jul 2026, GST $75.01); on its lodgement day it would have claimed it, but since then the BAS for August 2026 was recorded only on 2 Nov 2026.
+
+[debit, own page (August; the claim stored on September, lodged later)] (97 words)
+GST of $75.01 may be claimed twice (GST underpaid, a debit error). Check this BAS as lodged. The BAS for September 2026 is stored as claiming RH-1. If both BASs claimed RH-1, the GST was claimed twice: correct the BAS lodged later with the ATO, and do not claim RH-1 again. Why: this BAS (lodged 21 Sep 2026, recorded 2 Nov 2026) is stored as leaving out RH-1 (20 Jul 2026, GST $75.01); on its lodgement day it would have claimed it, but since then the BAS for September 2026 was recorded only on 21 Oct 2026.
+

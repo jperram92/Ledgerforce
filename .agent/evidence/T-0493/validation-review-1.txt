@@ -1,0 +1,17 @@
+T-0486/T-0472/T-0478/T-0493 security review 1 fixes, validation 2026-12-24
+db apps/worker packages/outbox (rerun after the T-0493 test fix):
+ Test Files  36 passed (36)
+      Tests  176 passed (176)
+  (first run: 2 T-0493 tests failed, a 120 s timeout under load from ticking 23-48 h with a polling worker; fixed by passing the check time as an argument instead of ticking)
+unit apps/worker packages/outbox infra/test:
+ Test Files  19 passed (19)
+      Tests  123 passed (123)
+api-db apps/api:
+ Test Files  74 passed (74)
+      Tests  612 passed (612)
+api-unit apps/api:
+ Test Files  19 passed (19)
+      Tests  349 passed (349)
+pnpm -r typecheck 0; pnpm lint 0; prettier --check . 0 (whole repo, before the last test-only edit; that file rechecked with eslint, prettier, worker typecheck: 0)
+gate evidence + memory: T-0486, T-0472, T-0478, T-0493 PASS
+verify.sh not run (instructed)

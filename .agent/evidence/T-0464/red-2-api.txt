@@ -1,0 +1,40 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37329
+ ❯ |api-db| apps/api/src/tax/bas.db.test.ts (13 tests | 1 failed) 2655ms
+     × records an entered statement for October (201, audited), replays it (200) and refuses 422, 403, 400, 404 80ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/tax/bas.db.test.ts > SS-PLAT-513: a lodgement statement is recorded over HTTP [T-0464] > records an entered statement for October (201, audited), replays it (200) and refuses 422, 403, 400, 404
+AssertionError: expected undefined to deeply equal [ ObjectContaining{…} ]
+
+- Expected:
+[
+  ObjectContaining {
+    "decrease_tax": "100.0000",
+    "reference": "BAS-1",
+    "source_id": "321f1ffe-88fa-4b61-8b2b-93ef2865187a",
+  },
+]
+
++ Received:
+undefined
+
+ ❯ apps/api/src/tax/bas.db.test.ts:555:41
+    553|     const lodgementId = String(snap['lodgement_id']);
+    554|     // The GET lists what the statement form can claim for a lodged BA…
+    555|     expect(oct['statement_candidates']).toEqual([
+       |                                         ^
+    556|       expect.objectContaining({
+    557|         source_id: variation,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 12 passed (13)
+   Start at  02:22:10
+   Duration  9.66s (transform 3.89s, setup 0ms, import 5.61s, tests 2.65s, environment 0ms)
+

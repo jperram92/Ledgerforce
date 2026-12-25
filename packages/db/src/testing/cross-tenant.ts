@@ -289,6 +289,10 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
       createHash('sha256')
         .update(Buffer.from([0x25]))
         .digest('hex'),
+    // T-0487 (migration 0120): a version with its printed account recorded, so a generated reissue
+    // of it needs no review; the review seed stores its own legacy version (PREREQUISITES).
+    remittance_printed: () => 'none',
+    document_snapshot: () => '{}',
   },
   // T-0470 (migration 0118): a later version of a stored rendition; same PDF CHECKs as above, a
   // version of at least 2, a known reason, and "none printed" (no bank-account parent needed).
@@ -305,6 +309,18 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     reason: () => 'remittance_changed',
     remittance_printed: () => 'none',
     document_snapshot: () => '{}',
+  },
+  // T-0487 (migration 0120): a review of a legacy rendition (its generated parent has no marker);
+  // `mismatch` needs no confirmations; reason and digest CHECKs.
+  'app.document_rendition_review': {
+    document_type: () => 'customer_invoice',
+    outcome: () => 'mismatch',
+    seller_matches: () => 'false',
+    buyer_matches: () => 'false',
+    lines_match: () => 'false',
+    reason: () => 'cross-tenant seed review',
+    snapshot_sha256: () => 'a'.repeat(64),
+    sync_issue_ids: () => '{}',
   },
   // T-0050: supplier bills (draft so lines may be inserted; totals CHECKs).
   'app.supplier_bill': {
@@ -394,6 +410,21 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
   'app.bas_lodgement_snapshot': { origin: () => 'at_lodgement' },
   'app.bas_lodgement_snapshot_label': { label: () => 'G1', amount: () => '1' },
   'app.bas_lodgement_snapshot_decrease': {
+    treatment: () => 'excluded',
+    source_type: () => 'single_supply_variation',
+    decrease_net: () => '1',
+    decrease_tax: () => '1',
+  },
+  // T-0464: lodgement statement (kind and revision CHECKs; day after the generated period; a
+  // reason for an entered statement; version 1).
+  'app.bas_lodgement_statement': {
+    kind: () => 'entered',
+    version: () => '1',
+    lodged_on: () => '2026-11-21',
+    reason: () => 'As lodged',
+  },
+  'app.bas_lodgement_statement_label': { label: () => 'G1', amount: () => '1' },
+  'app.bas_lodgement_statement_decrease': {
     treatment: () => 'excluded',
     source_type: () => 'single_supply_variation',
     decrease_net: () => '1',
@@ -666,6 +697,31 @@ export const PREREQUISITES: Readonly<
     const original = rows[0]?.id;
     if (!original) throw new Error('cross-tenant seed: reissue without its original');
     row.set('supersedes_id', original);
+  },
+  // A review names the current legacy version of its document (migration 0120 guard): a version 1
+  // without a marker, stored here for a document of its own.
+  'app.document_rendition_review': async (admin, row) => {
+    const documentId = randomUUID();
+    const { rows } = await admin.query<{ id: string }>(
+      `INSERT INTO app.document_rendition
+         (tenant_id, company_id, document_type, document_id, file_name, content_type, size_bytes,
+          sha256, content)
+       VALUES ($1, $2, $3, $4, 'seed.pdf', 'application/pdf', 1, $5, '\\x25'::bytea)
+       RETURNING id`,
+      [
+        row.get('tenant_id'),
+        row.get('company_id'),
+        row.get('document_type'),
+        documentId,
+        createHash('sha256')
+          .update(Buffer.from([0x25]))
+          .digest('hex'),
+      ],
+    );
+    const legacy = rows[0]?.id;
+    if (!legacy) throw new Error('cross-tenant seed: no legacy rendition for the review');
+    row.set('document_id', documentId);
+    row.set('rendition_id', legacy);
   },
   // A Salesforce mapping row must name exactly one target profile (migration 0033): seed a
   // product posting profile of the same company and point the product_family mapping at it.
@@ -1215,6 +1271,33 @@ export const PREREQUISITES: Readonly<
       row.set('source_id', String(v['id']));
     });
   },
+  // T-0464 (migration 0120): as for snapshot rows, open the generated statement and, for a
+  // decrease, seed a variation posted by the row's entry.
+  'app.bas_lodgement_statement_label': async (admin, row) => {
+    await openStatement(admin, row);
+  },
+  'app.bas_lodgement_statement_decrease': async (admin, row) => {
+    await openStatement(admin, row);
+    await asReplica(admin, async (q) => {
+      const v = await seedRow(
+        q,
+        {
+          schema: 'app',
+          table: 'single_supply_variation',
+          qualified: 'app.single_supply_variation',
+        },
+        row.get('tenant_id') ?? '',
+        DEFAULT_ROW_OVERRIDES,
+        1,
+        new Map([
+          ['company_id', row.get('company_id') ?? ''],
+          ['entry_id', row.get('entry_id') ?? ''],
+        ]),
+      );
+      row.set('source_type', 'single_supply_variation');
+      row.set('source_id', String(v['id']));
+    });
+  },
   'app.bank_account': async (admin, row) => {
     await admin.query(`UPDATE app.account SET subtype = 'bank' WHERE tenant_id = $1 AND id = $2`, [
       row.get('tenant_id'),
@@ -1230,6 +1313,17 @@ async function openSnapshot(admin: Queryable, row: Map<string, string>): Promise
       `UPDATE app.bas_lodgement_snapshot SET label_count = 1000, decrease_count = 1000
         WHERE tenant_id = $1 AND id = $2`,
       [row.get('tenant_id'), row.get('snapshot_id')],
+    ),
+  );
+}
+
+/** Let rows be added to a generated statement (superuser seed step only; migration 0120). */
+async function openStatement(admin: Queryable, row: Map<string, string>): Promise<void> {
+  await asReplica(admin, (q) =>
+    q.query(
+      `UPDATE app.bas_lodgement_statement SET label_count = 1000, decrease_count = 1000
+        WHERE tenant_id = $1 AND id = $2`,
+      [row.get('tenant_id'), row.get('statement_id')],
     ),
   );
 }

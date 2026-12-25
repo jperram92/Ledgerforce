@@ -56,6 +56,7 @@ const WRITE_HOLDERS: Record<string, readonly RoleId[]> = {
   'ar.invoice.approve': ['owner', 'finance_admin', 'approver'],
   'ar.refund.create': ['owner', 'finance_admin', 'ar_clerk'],
   'ar.refund.approve': ['owner', 'finance_admin', 'approver'],
+  'ar.invoice.pdf_review': ['owner', 'finance_admin', 'approver'], // T-0487, DL-1712
   'ap.bill.enter': ['owner', 'ap_clerk'],
   'ap.bill.approve': ['owner', 'approver'],
   'ap.payment_batch.create': ['owner', 'ap_clerk'],
@@ -259,5 +260,19 @@ describe('SS-PLAT-249: acknowledging a no-recipient security notice is a human a
     expect(isTokenScope('security_notices.acknowledge')).toBe(false);
     expect(isTokenScope('security_notices.retry')).toBe(true);
     expect(STEP_UP_PERMISSIONS).not.toContain('security_notices.acknowledge');
+  });
+});
+
+describe('SS-PLAT-510: earlier invoice PDF versions and the review of a legacy PDF (T-0487, DL-1711, DL-1712)', () => {
+  it('SS-PLAT-510 pdf_history.read is a read for Owner, Finance Admin, Approver and Auditor only; pdf_review needs step-up; neither is a token scope [T-0487]', () => {
+    expect(PERMISSIONS['ar.invoice.pdf_history.read']).toBe('read');
+    expect(PERMISSIONS['ar.invoice.pdf_review']).toBe('write');
+    expect(
+      ROLE_IDS.filter((r) => ROLE_TEMPLATES[r].permissions.includes('ar.invoice.pdf_history.read')),
+    ).toEqual(['owner', 'finance_admin', 'approver', 'auditor']);
+    expect(STEP_UP_PERMISSIONS).toContain('ar.invoice.pdf_review');
+    expect(isTokenScope('ar.invoice.pdf_history.read')).toBe(false);
+    expect(isTokenScope('ar.invoice.pdf_review')).toBe(false);
+    expect(isTokenScope('ar.read')).toBe(true);
   });
 });

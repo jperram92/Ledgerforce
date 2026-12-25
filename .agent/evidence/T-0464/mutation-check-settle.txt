@@ -1,0 +1,4 @@
+# T-0464 mutation: an entered record no longer settles the stored-claim warning (s.origin = 'at_lodgement' filter removed); restored after
+     × August entered as claiming the decrease: October and November stop warning and nothing is carried 446ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 7 passed (8)

@@ -1,0 +1,37 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:38143
+ ❯ |db| packages/db/src/user-lifecycle.db.test.ts (14 tests | 1 failed | 13 skipped) 875ms
+     × the database mirrors the permission catalogue and the token deny-list 25ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/db/src/user-lifecycle.db.test.ts > SS-PLAT-70: API tokens are hashed, scoped, expiring and tenant-bound (database) > the database mirrors the permission catalogue and the token deny-list
+AssertionError: expected [ Array(2) ] to deeply equal [ 'ar.invoice.pdf_history.read', true ]
+
+- Expected
++ Received
+
+  [
+    "ar.invoice.pdf_history.read",
+-   true,
++   false,
+  ]
+
+ ❯ packages/db/src/user-lifecycle.db.test.ts:382:34
+    380|     for (const row of r.rows) {
+    381|       const known = (ALL_PERMISSIONS as readonly string[]).includes(ro…
+    382|       expect([row.p, row.known]).toEqual([row.p, known]);
+       |                                  ^
+    383|       expect([row.p, row.allowed]).toEqual([
+    384|         row.p,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 13 skipped (14)
+   Start at  20:22:58
+   Duration  2.27s (transform 165ms, setup 0ms, import 344ms, tests 875ms, environment 0ms)
+

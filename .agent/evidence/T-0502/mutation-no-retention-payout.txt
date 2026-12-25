@@ -1,0 +1,112 @@
+Mutation no-retention-payout:  1 file changed, 6 deletions(-)
+diff --git a/apps/worker/src/stripe-payout-sweep.ts b/apps/worker/src/stripe-payout-sweep.ts
+index 0d6b9dd2..6fd2dff1 100644
+--- a/apps/worker/src/stripe-payout-sweep.ts
++++ b/apps/worker/src/stripe-payout-sweep.ts
+@@ -61,12 +61,6 @@ export async function installStripePayoutSweepSchedule(owner: PgBoss): Promise<v
+       retryLimit: 3,
+       retryDelay: 600,
+       retryBackoff: true,
+-      retentionSeconds: STRIPE_PAYOUT_SWEEP_RETENTION_SECONDS,
+-    });
+-  } else {
+-    // Queues installed before T-0486 kept pg-boss's 14-day default.
+-    await owner.updateQueue(STRIPE_PAYOUT_SWEEP_QUEUE, {
+-      retentionSeconds: STRIPE_PAYOUT_SWEEP_RETENTION_SECONDS,
+     });
+   }
+   await owner.schedule(STRIPE_PAYOUT_SWEEP_QUEUE, STRIPE_PAYOUT_SWEEP_CRON, {}, { tz: 'UTC' });
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40443
+(node:17324) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ |db| apps/worker/src/stripe-payout-sweep-mixed.db.test.ts > SS-PLAT-516 an unconfigured worker takes no payout sweep job from a configured one [T-0486] > SS-PLAT-516 twelve sweep jobs, one unconfigured and one configured worker: the configured worker runs all twelve 253ms
+ × |db| apps/worker/src/stripe-payout-sweep-mixed.db.test.ts > SS-PLAT-442 a single unconfigured worker leaves no failed or stuck payout sweep job [T-0448, T-0486] > SS-PLAT-442 the job waits, unfailed, and the queue retention removes it 20 to 44 h after it was sent 129ms
+   → expected { …(35) } to be null
+ × |db| apps/worker/src/stripe-payout-sweep-mixed.db.test.ts > SS-PLAT-442 a single unconfigured worker leaves no failed or stuck payout sweep job [T-0448, T-0486] > SS-PLAT-442 the owner sets the queue retention on an existing queue too (install is idempotent) 14ms
+   → expected 1209600 to be 72000 // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/stripe-payout-sweep-mixed.db.test.ts > SS-PLAT-442 a single unconfigured worker leaves no failed or stuck payout sweep job [T-0448, T-0486] > SS-PLAT-442 the job waits, unfailed, and the queue retention removes it 20 to 44 h after it was sent
+AssertionError: expected { …(35) } to be null
+
+- Expected:
+null
+
++ Received:
+{
+  "blocked": false,
+  "blocking": false,
+  "completedOn": null,
+  "createdOn": 2026-10-25T09:00:24.000Z,
+  "data": {},
+  "deadLetter": null,
+  "deleteAfterSeconds": 604800,
+  "expireInSeconds": 900,
+  "groupId": null,
+  "groupTier": null,
+  "heartbeatOn": null,
+  "heartbeatSeconds": null,
+  "id": "41b4393a-d670-4879-8771-7d98dc3cbe1b",
+  "keepUntil": 2026-11-08T09:00:24.000Z,
+  "name": "stripe.payouts.sweep",
+  "output": null,
+  "pendingDependencies": 0,
+  "policy": "standard",
+  "priority": 0,
+  "retryBackoff": true,
+  "retryCount": 0,
+  "retryDelay": 600,
+  "retryDelayMax": null,
+  "retryLimit": 3,
+  "singletonKey": null,
+  "singletonOn": null,
+  "sourceCreatedOn": null,
+  "sourceId": null,
+  "sourceName": null,
+  "sourceOutput": null,
+  "sourceRetryCount": null,
+  "sourceRootId": null,
+  "startAfter": 2026-10-25T09:00:24.000Z,
+  "startedOn": null,
+  "state": "created",
+}
+
+ ❯ apps/worker/src/stripe-payout-sweep-mixed.db.test.ts:137:69
+    135|     for (let i = 0; i < 3; i++) await h.tick(2_000);
+    136|     await h.owner.supervise(STRIPE_PAYOUT_SWEEP_QUEUE);
+    137|     expect(await h.owner.getJobById(STRIPE_PAYOUT_SWEEP_QUEUE, id)).to…
+       |                                                                     ^
+    138|     const left = await f.admin.query<{ state: string }>(
+    139|       `SELECT state::text AS state FROM pgboss.job WHERE name = $1`,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| apps/worker/src/stripe-payout-sweep-mixed.db.test.ts > SS-PLAT-442 a single unconfigured worker leaves no failed or stuck payout sweep job [T-0448, T-0486] > SS-PLAT-442 the owner sets the queue retention on an existing queue too (install is idempotent)
+AssertionError: expected 1209600 to be 72000 // Object.is equality
+
+- Expected
++ Received
+
+- 72000
++ 1209600
+
+ ❯ apps/worker/src/stripe-payout-sweep-mixed.db.test.ts:148:83
+    146|     await h.owner.updateQueue(STRIPE_PAYOUT_SWEEP_QUEUE, { retentionSe…
+    147|     await installStripePayoutSweepSchedule(h.owner);
+    148|     expect((await h.owner.getQueue(STRIPE_PAYOUT_SWEEP_QUEUE))?.retent…
+       |                                                                                   ^
+    149|       STRIPE_PAYOUT_SWEEP_RETENTION_SECONDS,
+    150|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  20:15:30
+   Duration  6.05s (transform 1.98s, setup 0ms, import 2.62s, tests 1.74s, environment 0ms)
+

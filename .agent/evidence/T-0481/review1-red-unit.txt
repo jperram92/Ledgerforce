@@ -1,0 +1,78 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |unit| packages/modules/tax/src/bas-default-period.test.ts (9 tests | 5 failed) 19ms
+     × P1: a setting in force but no period ended yet: the period in progress, marked not ended 4ms
+     × P1: no setting in force today: null (the caller opens the last month) 0ms
+     × P2: a row with the same frequency and basis does not cut the period 0ms
+     × P2: a change of GST basis (same frequency) still cuts, and says it is part of a quarter 0ms
+     × a real transitional period (monthly to quarterly from 1 November) is flagged with its change day 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-default-period.test.ts > SS-PLAT-535 defaultBasPeriod after accounting review 1 [T-0481] > P1: a setting in force but no period ended yet: the period in progress, marked not ended
+TypeError: defaultBasPeriod is not a function
+ ❯ packages/modules/tax/src/bas-default-period.test.ts:134:12
+    132| describe('SS-PLAT-535 defaultBasPeriod after accounting review 1 [T-04…
+    133|   it('P1: a setting in force but no period ended yet: the period in pr…
+    134|     expect(defaultBasPeriod('2026-11-15', [g('2026-10-01', 'quarterly'…
+       |            ^
+    135|       from: '2026-10-01',
+    136|       to: '2026-12-31',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-default-period.test.ts > SS-PLAT-535 defaultBasPeriod after accounting review 1 [T-0481] > P1: no setting in force today: null (the caller opens the last month)
+TypeError: defaultBasPeriod is not a function
+ ❯ packages/modules/tax/src/bas-default-period.test.ts:169:12
+    167|
+    168|   it('P1: no setting in force today: null (the caller opens the last m…
+    169|     expect(defaultBasPeriod('2026-11-15', [])).toBeNull();
+       |            ^
+    170|     expect(defaultBasPeriod('2026-11-15', [g('2026-12-01', 'quarterly'…
+    171|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-default-period.test.ts > SS-PLAT-535 defaultBasPeriod after accounting review 1 [T-0481] > P2: a row with the same frequency and basis does not cut the period
+TypeError: defaultBasPeriod is not a function
+ ❯ packages/modules/tax/src/bas-default-period.test.ts:175:12
+    173|   it('P2: a row with the same frequency and basis does not cut the per…
+    174|     const again = [g('2024-07-01', 'quarterly'), g('2026-11-01', 'quar…
+    175|     expect(defaultBasPeriod('2026-11-15', again)).toMatchObject({
+       |            ^
+    176|       from: '2026-07-01',
+    177|       to: '2026-09-30',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-default-period.test.ts > SS-PLAT-535 defaultBasPeriod after accounting review 1 [T-0481] > P2: a change of GST basis (same frequency) still cuts, and says it is part of a quarter
+TypeError: defaultBasPeriod is not a function
+ ❯ packages/modules/tax/src/bas-default-period.test.ts:197:12
+    195|   it('P2: a change of GST basis (same frequency) still cuts, and says …
+    196|     const basis = [g('2024-07-01', 'quarterly', 'accrual'), g('2026-11…
+    197|     expect(defaultBasPeriod('2026-11-15', basis)).toEqual({
+       |            ^
+    198|       from: '2026-10-01',
+    199|       to: '2026-10-31',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-default-period.test.ts > SS-PLAT-535 defaultBasPeriod after accounting review 1 [T-0481] > a real transitional period (monthly to quarterly from 1 November) is flagged with its change day
+TypeError: defaultBasPeriod is not a function
+ ❯ packages/modules/tax/src/bas-default-period.test.ts:216:12
+    214|   it('a real transitional period (monthly to quarterly from 1 November…
+    215|     const t = [g('2024-07-01', 'monthly'), g('2026-11-01', 'quarterly'…
+    216|     expect(defaultBasPeriod('2027-01-03', t)).toEqual({
+       |            ^
+    217|       from: '2026-11-01',
+    218|       to: '2026-12-31',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 4 passed (9)
+   Start at  09:15:40
+   Duration  374ms (transform 99ms, setup 0ms, import 188ms, tests 19ms, environment 0ms)
+

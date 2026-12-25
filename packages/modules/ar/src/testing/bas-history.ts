@@ -9,6 +9,7 @@ import { recordBasLodgement, setTaxSettings } from '@ledgerforce/tax';
 import { sql } from 'kysely';
 import { issueAdjustmentNote } from '../adjustment-notes.ts';
 import { confirmLodgedBasDecreases, recordLodgedBas } from '../bas-lodged-snapshot.ts';
+import { recordLodgedBasStatement } from '../bas-lodged-statement.ts';
 import { createSingleSupplyContract, recordSingleSupplyReceipt } from '../single-supply.ts';
 import { prepareSingleSupplyBas, type LodgedBasWarning } from '../single-supply-bas.ts';
 import { recordSingleSupplyVariation } from '../single-supply-variation.ts';
@@ -160,6 +161,36 @@ export const confirm = (x: History, lodgementId: string, claimed: readonly strin
     }),
   );
 
+/** A lodgement statement (T-0464): what the lodged BAS reported, a revision or a correction. */
+export const restate = (
+  x: History,
+  lodgementId: string,
+  s: {
+    kind: 'entered' | 'revision' | 'correction';
+    claimed: readonly { sourceId: string }[];
+    reason: string;
+    lodgedOn?: string;
+    revisedOn?: string;
+    labels?: Record<string, string>;
+  },
+) =>
+  x.f.inTenant((trx) =>
+    recordLodgedBasStatement(trx, {
+      companyId: x.f.companyId,
+      lodgementId,
+      kind: s.kind,
+      claimed: s.claimed.map((c) => ({
+        sourceType: 'single_supply_variation',
+        sourceId: c.sourceId,
+      })),
+      reason: s.reason,
+      ...(s.lodgedOn === undefined ? {} : { lodgedOn: s.lodgedOn }),
+      ...(s.revisedOn === undefined ? {} : { revisedOn: s.revisedOn }),
+      ...(s.labels === undefined ? {} : { labels: s.labels }),
+      recordedBy: x.owner,
+    }),
+  );
+
 export const find = (ws: readonly LodgedBasWarning[], code: string) =>
   ws.filter((w) => w.code === code);
 export const ids = (w: LodgedBasWarning | undefined) => (w?.decreases ?? []).map((m) => m.sourceId);
@@ -229,6 +260,118 @@ export async function lodgeAt(x: History, p: Period, lodgedOn: string, when: str
       [
         'UPDATE app.bas_lodgement_snapshot SET created_at = $1::timestamptz WHERE company_id = $2::uuid AND lodgement_id = $3::uuid',
         [when, x.f.companyId, r.lodgement.lodgementId],
+      ],
+    ]);
+  }
+  return r;
+}
+
+/**
+ * Several decreases on ONE contract (T-0488 re-review 2, X1): each `[variationDate, variedNet,
+ * when]` varies the contract down to `variedNet`, recorded at `when`. Returns the variation ids.
+ * `reference` (re-review 3 Y1) gives the contract a reference another contract may already have:
+ * references are not unique.
+ */
+export async function contractDecreasesAt(
+  x: History,
+  changes: readonly (readonly [string, string, string])[],
+  reference = `RH-${String(x.seq + 1)}`,
+): Promise<{ reference: string; ids: string[] }> {
+  const n = ++x.seq;
+  const k = await x.f.inTenant((trx) =>
+    createSingleSupplyContract(trx, {
+      companyId: x.f.companyId,
+      partyId: x.acme,
+      reference,
+      contractDate: '2026-07-01',
+      knownNet: '10000.00',
+      confirmedBy: x.owner,
+      idempotencyKey: `rh-contract-${String(n)}`,
+    }),
+  );
+  await x.f.inTenant((trx) =>
+    recordSingleSupplyReceipt(trx, {
+      companyId: x.f.companyId,
+      contractId: k.contractId,
+      receiptDate: '2026-07-01',
+      gross: '3300.00',
+      depositTo: { accountId: x.f.acct['1010'] ?? '' },
+      idempotencyKey: `rh-${String(n)}-r`,
+    }),
+  );
+  const ids: string[] = [];
+  for (const [i, [variationDate, variedNet, when]] of changes.entries()) {
+    const v = await x.f.inTenant((trx) =>
+      recordSingleSupplyVariation(trx, {
+        companyId: x.f.companyId,
+        contractId: k.contractId,
+        variationDate,
+        variedNet,
+        reason: 'Scope reduced at the customer request',
+        idempotencyKey: `rh-vary-${String(n)}-${String(i)}`,
+        createdBy: x.owner,
+      }),
+    );
+    await moveRecordedAt(x, [
+      [
+        'UPDATE app.single_supply_variation SET created_at = $1::timestamptz WHERE company_id = $2::uuid AND id = $3::uuid',
+        [when, x.f.companyId, v.variationId],
+      ],
+    ]);
+    ids.push(v.variationId);
+  }
+  return { reference, ids };
+}
+
+/** The number of the adjustment note issued for a decrease (re-review 3 Y1). */
+export async function noteNumber(x: History, sourceId: string): Promise<string> {
+  const r = await x.f.inTenant((trx) =>
+    sql<{ no: string }>`
+      SELECT adjustment_note_no AS no FROM app.adjustment_note
+       WHERE company_id = ${x.f.companyId}::uuid AND source_id = ${sourceId}::uuid`.execute(trx),
+  );
+  return r.rows[0]?.no ?? '';
+}
+
+/**
+ * T-0464 model (DL-1741): a lodgement recorded without a snapshot and confirmed at once, both moved
+ * to `when`; the confirmation stores `claimed`. Returns the lodgement id and the confirmed record.
+ */
+export async function lodgeConfirmedAt(
+  x: History,
+  p: Period,
+  lodgedOn: string,
+  claimed: readonly string[],
+  when: string,
+) {
+  const l = await lodgeWithoutSnapshot(x, p, lodgedOn);
+  const snapshot = await confirm(x, l.lodgementId, claimed);
+  await moveRecordedAt(x, [
+    [
+      'UPDATE app.bas_lodgement SET created_at = $1::timestamptz WHERE company_id = $2::uuid AND id = $3::uuid',
+      [when, x.f.companyId, l.lodgementId],
+    ],
+    [
+      'UPDATE app.bas_lodgement_snapshot SET created_at = $1::timestamptz WHERE company_id = $2::uuid AND lodgement_id = $3::uuid',
+      [when, x.f.companyId, l.lodgementId],
+    ],
+  ]);
+  return { lodgementId: l.lodgementId, snapshot };
+}
+
+/** T-0464 model (DL-1741): a lodgement statement (see `restate`) recorded at `when`. */
+export async function restateAt(
+  x: History,
+  lodgementId: string,
+  s: Parameters<typeof restate>[2],
+  when: string,
+) {
+  const r = await restate(x, lodgementId, s);
+  if (!r.replayed) {
+    await moveRecordedAt(x, [
+      [
+        'UPDATE app.bas_lodgement_statement SET created_at = $1::timestamptz WHERE company_id = $2::uuid AND id = $3::uuid',
+        [when, x.f.companyId, r.snapshotId],
       ],
     ]);
   }

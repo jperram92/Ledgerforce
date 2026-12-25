@@ -1,0 +1,130 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:41791
+ ❯ |db| packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts (7 tests | 7 failed) 4413ms
+     × one contract, two decreases: 10 Jul claimed in July, 20 Jul never claimed; September names the 20 Jul decrease 545ms
+     × two decreases of one contract on one day are told apart by their GST 507ms
+     × a BAS in between says "a BAS for a later period than" the claiming BAS; the own page says "your next BAS" 479ms
+     × several late records: only the one that matters is the cause, within the ceiling (X5, X6) 491ms
+     × August lodged first and stored as claiming: correct September 344ms
+     × September lodged before August, August stored as claiming: correct August, lodged later 540ms
+     × both lodged on one day: correct the BAS for the later period 382ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts > SS-PLAT-503: the decrease is identified by reference and date, and the amount to add is given (re-review 2 X1, X2, X4, X5) [T-0488] > one contract, two decreases: 10 Jul claimed in July, 20 Jul never claimed; September names the 20 Jul decrease
+AssertionError: expected 'GST of $75.01 may never have been cla…' to be 'GST of $75.01 may never have been cla…' // Object.is equality
+
+Expected: "GST of $75.01 may never have been claimed (GST overpaid, a credit error). It is for the RH-1 decrease of 20 Jul 2026. Check the BAS for August 2026 as lodged. If neither that BAS nor any other has claimed this decrease, add $75.01 to 1B on this BAS and keep a note. Claim it once only. Why: the BAS for August 2026 was lodged on 21 Sep 2026 and recorded on 2 Nov 2026. It is stored as claiming this decrease, but LedgerForce would not have claimed it on the lodgement day, because the BAS for July 2026 was not recorded until 2 Nov 2026."
+Received: "GST of $75.01 may never have been claimed (GST overpaid, a credit error). Check the BAS for August 2026 as lodged. If neither it nor any other BAS has claimed RH-1, add RH-1 to 1B on this BAS and keep a note. Claim RH-1 once only. Why: that BAS (lodged 21 Sep 2026, recorded 2 Nov 2026) is stored as claiming RH-1 (20 Jul 2026, GST $75.01); on its lodgement day it would not have been, because the BAS for July 2026 was recorded only on 2 Nov 2026."
+
+ ❯ packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts:91:15
+     89|     );
+     90|     expect(ids(w)).toEqual([second]);
+     91|     expect(t).toBe(
+       |               ^
+     92|       'GST of $75.01 may never have been claimed (GST overpaid, a cred…
+     93|         `It is for the ${reference} decrease of 20 Jul 2026. ` +
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts > SS-PLAT-503: the decrease is identified by reference and date, and the amount to add is given (re-review 2 X1, X2, X4, X5) [T-0488] > two decreases of one contract on one day are told apart by their GST
+AssertionError: expected 'GST of $85.01 may never have been cla…' to contain 'It is for the RH-1 decrease of 20 Jul…'
+
+Expected: "It is for the RH-1 decrease of 20 Jul 2026 with GST of $85.01. "
+Received: "GST of $85.01 may never have been claimed (GST overpaid, a credit error). Check the BAS for August 2026 as lodged. If neither it nor any other BAS has claimed RH-1, add RH-1 to 1B on this BAS and keep a note. Claim RH-1 once only. Why: that BAS (lodged 21 Sep 2026, recorded 2 Nov 2026) is stored as claiming RH-1 (20 Jul 2026, GST $85.01); on its lodgement day it would not have been, because the BAS for July 2026 was recorded only on 2 Nov 2026."
+
+ ❯ packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts:123:15
+    121|     );
+    122|     expect(ids(w)).toEqual([second]);
+    123|     expect(t).toContain(`It is for the ${reference} decrease of 20 Jul…
+       |               ^
+    124|     expect(t).toContain('add $85.01 to 1B on this BAS');
+    125|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts > SS-PLAT-503: the decrease is identified by reference and date, and the amount to add is given (re-review 2 X1, X2, X4, X5) [T-0488] > a BAS in between says "a BAS for a later period than" the claiming BAS; the own page says "your next BAS"
+AssertionError: expected 'GST of $75.01 may never have been cla…' to contain 'It is not claimed in this BAS either …'
+
+Expected: "It is not claimed in this BAS either way. Check the BAS for September 2026 as lodged. If neither that BAS nor any other has claimed this decrease, add $75.01 to 1B on a BAS for a later period than September 2026 and keep a note."
+Received: "GST of $75.01 may never have been claimed (GST overpaid, a credit error). RH-1 is not claimed in this BAS either way. Check the BAS for September 2026 as lodged. If neither it nor any other BAS has claimed RH-1, add RH-1 to 1B on a BAS lodged after it and keep a note. Claim RH-1 once only. Why: that BAS (lodged 21 Oct 2026, recorded 2 Nov 2026) is stored as claiming RH-1 (20 Jul 2026, GST $75.01); on its lodgement day it would not have been, because the BAS for July 2026 was recorded only on 2 Nov 2026."
+
+ ❯ packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts:134:23
+    132|     await lodgeAt(x, SEP, '2026-10-21', at('2026-11-02', 2));
+    133|     const between = await textOf(x, AUG, 'credit, BAS in between (Augu…
+    134|     expect(between.t).toContain(
+       |                       ^
+    135|       'It is not claimed in this BAS either way. Check the BAS for Sep…
+    136|         'If neither that BAS nor any other has claimed this decrease, …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts > SS-PLAT-503: the decrease is identified by reference and date, and the amount to add is given (re-review 2 X1, X2, X4, X5) [T-0488] > several late records: only the one that matters is the cause, within the ceiling (X5, X6)
+AssertionError: expected 128 to be less than or equal to 110
+ ❯ textOf packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts:57:20
+     55|   const t = w[0]?.message ?? '';
+     56|   report(tag, t);
+     57|   expect(words(t)).toBeLessThanOrEqual(CEILING);
+       |                    ^
+     58|   return { t, w: w[0] };
+     59| }
+ ❯ packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts:155:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts > SS-PLAT-504: the BAS to correct is named, on a tie the later period; one claim needs nothing (re-review 2 X3) [T-0488] > August lodged first and stored as claiming: correct September
+AssertionError: expected 'GST of $75.01 may be claimed twice (G…' to be 'GST of $75.01 may be claimed twice (G…' // Object.is equality
+
+Expected: "GST of $75.01 may be claimed twice (GST underpaid, a debit error). It is for the RH-1 decrease of 20 Jul 2026. Check the BAS for September 2026 as lodged. The BAS for August 2026 is stored as claiming this decrease. If both BASs claimed it, correct the BAS for September 2026 with the ATO: it was lodged later. If only one claimed it, nothing needs correcting. If either claimed it, do not claim it again. Why: LedgerForce would have claimed this decrease in the BAS for September 2026 on its lodgement day, 21 Oct 2026. It was left out when that BAS was recorded on 2 Nov 2026, because the BAS for August 2026 was already recorded as claiming it."
+Received: "GST of $75.01 may be claimed twice (GST underpaid, a debit error). Check the BAS for September 2026 as lodged. The BAS for August 2026 is stored as claiming RH-1. If both BASs claimed RH-1, the GST was claimed twice: correct the BAS lodged later with the ATO, and do not claim RH-1 again. Why: that BAS (lodged 21 Oct 2026, recorded 2 Nov 2026) is stored as leaving out RH-1 (20 Jul 2026, GST $75.01); on its lodgement day it would have claimed it, but since then the BAS for August 2026 was recorded only on 2 Nov 2026."
+
+ ❯ packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts:181:15
+    179|       '2026-11-21',
+    180|     );
+    181|     expect(t).toBe(
+       |               ^
+    182|       'GST of $75.01 may be claimed twice (GST underpaid, a debit erro…
+    183|         'decrease of 20 Jul 2026. Check the BAS for September 2026 as …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts > SS-PLAT-504: the BAS to correct is named, on a tie the later period; one claim needs nothing (re-review 2 X3) [T-0488] > September lodged before August, August stored as claiming: correct August, lodged later
+AssertionError: expected 'GST of $75.01 may be claimed twice (G…' to contain 'The BAS for August 2026 is stored as …'
+
+Expected: "The BAS for August 2026 is stored as claiming this decrease."
+Received: "GST of $75.01 may be claimed twice (GST underpaid, a debit error). Check this BAS as lodged. The BAS for August 2026 is stored as claiming RH-1. If both BASs claimed RH-1, the GST was claimed twice: correct the BAS lodged later with the ATO, and do not claim RH-1 again. Why: this BAS (lodged 21 Oct 2026, recorded 2 Nov 2026) is stored as leaving out RH-1 (20 Jul 2026, GST $75.01); on its lodgement day it would have claimed it, but since then the BAS for August 2026 was recorded only on 2 Nov 2026."
+
+ ❯ packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts:205:15
+    203|       'debit, own page (September; August lodged later, stored as clai…
+    204|     );
+    205|     expect(t).toContain('The BAS for August 2026 is stored as claiming…
+       |               ^
+    206|     expect(t).toContain('correct the BAS for August 2026 with the ATO:…
+    207|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts > SS-PLAT-504: the BAS to correct is named, on a tie the later period; one claim needs nothing (re-review 2 X3) [T-0488] > both lodged on one day: correct the BAS for the later period
+AssertionError: expected 'GST of $75.01 may be claimed twice (G…' to contain 'correct the BAS for September 2026 wi…'
+
+Expected: "correct the BAS for September 2026 with the ATO: both were lodged that day, and it is for the later period."
+Received: "GST of $75.01 may be claimed twice (GST underpaid, a debit error). Check this BAS as lodged. The BAS for August 2026 is stored as claiming RH-1. If both BASs claimed RH-1, the GST was claimed twice: correct the BAS lodged later with the ATO, and do not claim RH-1 again. Why: this BAS (lodged 21 Oct 2026, recorded 2 Nov 2026) is stored as leaving out RH-1 (20 Jul 2026, GST $75.01); on its lodgement day it would have claimed it, but since then the BAS for August 2026 was recorded only on 2 Nov 2026."
+
+ ❯ packages/modules/ar/src/bas-stored-claim-rereview2-t0488.db.test.ts:219:15
+    217|     await lodgeAt(x, SEP, '2026-10-21', at('2026-11-02', 2));
+    218|     const { t } = await textOf(x, SEP, 'debit, own page (both lodged o…
+    219|     expect(t).toContain(
+       |               ^
+    220|       'correct the BAS for September 2026 with the ATO: both were lodg…
+    221|         'the later period.',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed (7)
+   Start at  03:05:39
+   Duration  6.86s (transform 755ms, setup 0ms, import 1.04s, tests 4.41s, environment 0ms)
+

@@ -261,6 +261,88 @@ export interface RefundJournal extends InvoiceJournal {
   bank_account_source: 'chosen' | 'batch' | 'only_bank_account' | 'stripe_clearing';
 }
 
+/** T-0487 (ADR-0143 amendment 4): one stored PDF version of an invoice. */
+export interface PdfVersion {
+  version: number;
+  file_name: string;
+  size_bytes: number;
+  stored_at: string;
+  /** Why it was issued: null for the original. */
+  reason: 'remittance_changed' | 'remittance_unknown' | null;
+  state: 'current' | 'replaced' | 'needs_review' | 'outdated';
+  /** What bank details it printed, as a status (never an account). */
+  printed: 'none' | 'in_force' | 'replaced' | 'not_recorded';
+}
+
+export interface PdfReviewRecord {
+  id: string;
+  outcome: 'reissue' | 'mismatch';
+  seller_matches: boolean;
+  buyer_matches: boolean;
+  lines_match: boolean;
+  reason: string;
+  reviewed_by: string;
+  reviewer_name: string;
+  reviewed_at: string;
+  sync_issues_closed: number;
+}
+
+/** T-0487: what a person compares before a legacy PDF is issued again. */
+export interface PdfReview {
+  version: number;
+  file_name: string;
+  stored_at: string;
+  digest: string;
+  document: {
+    seller: { legal_name: string; abn: string | null };
+    buyer: { name: string; abn: string | null };
+    invoice_no: string;
+    issue_date: string;
+    due_date: string;
+    currency: string;
+    pricing: 'exclusive' | 'inclusive';
+    lines: {
+      description: string;
+      quantity: string;
+      unit_price: string;
+      tax_code: string;
+      net: string;
+      tax: string;
+      gross: string;
+    }[];
+    net: string;
+    tax: string;
+    gross: string;
+  };
+  remittance: { account_name: string; bsb: string; last3: string } | null;
+  email_held: boolean;
+  /** Security review 1 (DL-1736): what a reissue does about the email; addresses are masked. */
+  email: {
+    sends: boolean;
+    reason: 'held' | 'not_held' | 'no_recipient';
+    to: string[];
+    cc: string[];
+  };
+  amounts: { total: string; owed: string };
+  pending: boolean;
+  mismatch_by_you: boolean;
+  reissue_allowed: boolean;
+  latest_review: PdfReviewRecord | null;
+  /** Re-review 1 L-9: every check of this PDF, newest first. */
+  reviews: PdfReviewRecord[];
+}
+
+export interface PdfReviewDecision {
+  outcome: 'reissue' | 'mismatch';
+  digest: string;
+  reason: string;
+  seller_matches: boolean;
+  buyer_matches: boolean;
+  lines_match: boolean;
+  /** What the page said about the held email (re-review 1 L-6). */
+  email_sends: boolean;
+}
+
 export interface SalesClient {
   receipts(companyId: string): Promise<{ receipts: ReceiptRow[] }>;
   allocate(
@@ -311,6 +393,21 @@ export interface SalesClient {
     idempotencyKey: string,
     sodException?: { reason: string },
   ): Promise<ApprovedInvoice>;
+  /** T-0487: the stored PDF versions (404 when none is stored). */
+  pdfVersions(companyId: string, id: string): Promise<{ versions: PdfVersion[] }>;
+  /** T-0487: the review view of a legacy PDF (ar.invoice.pdf_review). */
+  pdfReview(companyId: string, id: string): Promise<PdfReview>;
+  /** T-0487: record the decision (step-up; one Idempotency-Key per form). */
+  decidePdfReview(
+    companyId: string,
+    id: string,
+    body: PdfReviewDecision,
+    idempotencyKey: string,
+  ): Promise<{
+    review: PdfReviewRecord;
+    requested: 'invoice_email' | 'reissue_only' | null;
+    replayed: boolean;
+  }>;
   previewBatch(body: BatchRequest, idempotencyKey: string): Promise<Batch>;
   batch(companyId: string, id: string): Promise<Batch>;
   approveBatch(companyId: string, id: string): Promise<Batch>;
@@ -388,6 +485,12 @@ export function createSalesClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Sales
         sodException ? { sod_exception: sodException } : {},
         { 'idempotency-key': key },
       ),
+    pdfVersions: (companyId, id) => get(`/ar/invoices/${seg(id)}/pdf/versions?${co(companyId)}`),
+    pdfReview: (companyId, id) => get(`/ar/invoices/${seg(id)}/pdf/review?${co(companyId)}`),
+    decidePdfReview: (companyId, id, body, key) =>
+      send('POST', `/ar/invoices/${seg(id)}/pdf/review?${co(companyId)}`, body, {
+        'idempotency-key': key,
+      }),
     previewBatch: (body, key) =>
       send('POST', '/ar/batches/preview', body, { 'idempotency-key': key }),
     batch: (companyId, id) => get(`/ar/batches/${seg(id)}?company_id=${seg(companyId)}`),
