@@ -100,7 +100,7 @@ export const PAYOUT_LATE_MATCH_ADVICE =
  * never cut: when the names are long, the facts before it are shortened (security re-review 2 N3).
  */
 export function payoutLateMatchMessage(c: {
-  note?: string;
+  note?: string | undefined;
   stripePayoutId: string;
   failedOn: string;
   bankZone: string | null;
