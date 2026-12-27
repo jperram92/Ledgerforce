@@ -471,3 +471,5 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0521](T-0521.md) | Businesses not registered for GST | MVP | todo | — | UC-11 | 0 |
 | [T-0522](T-0522.md) | Customers, products and invoices entered by hand | MVP | todo | — | UC-01 | 0 |
 | [T-0523](T-0523.md) | verify.sh finishes well inside the 45-minute CI limit without running fewer checks | MVP | todo | — | — | 0 |
+| [T-0526](T-0526.md) | Match a bank statement line to a journal that is already posted | MVP | todo | T-0516 | UC-08 | 0 |
+| [T-0527](T-0527.md) | Choose the next invoice number when moving from another system | MVP | todo | T-0516 | UC-01 | 0 |
