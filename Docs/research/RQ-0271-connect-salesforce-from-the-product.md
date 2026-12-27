@@ -1,9 +1,9 @@
 ---
 id: RQ-0271
 title: Connecting Salesforce from the product — what the connection API must hold so the worker's inbound path (T-0519) can run
-status: open
+status: answered
 opened: 2026-12-27
-resolved:
+resolved: 2026-12-27
 opened_by: claude
 linked_tasks: [T-0518, T-0519, T-0516]
 linked_adrs: [ADR-0007, ADR-0018, ADR-0151]
@@ -128,7 +128,29 @@ Integration" help page and record a scratch-org exchange, as RQ-0024 asked. Unti
 login/test as the token host. If a My Domain host is needed, it must pass the same
 `.my.salesforce.com` check as the instance URL.
 
+### F7 — LedgerForce can make the key pair and certificate without a new dependency (addendum)
+
+`node:crypto` makes RSA key pairs and signs; it parses certificates (`X509Certificate`) but cannot
+write one. The repository already has a minimal self-signed X.509 v3 DER writer for tests
+(`packages/connectors/salesforce/src/testing/keys.ts`, DL-0108). A probe on 2026-12-27 (2048-bit
+key, CN "LedgerForce Harbour Co", two years) was parsed and verified by `X509Certificate`
+(`verify(publicKey)` true, subject, dates, 2048 bits), read by `openssl x509 -text` (OpenSSL 3.0.13,
+v3, sha256WithRSAEncryption) and accepted by `openssl verify`. Sound without a dependency; the
+writer moves into production code with tests against both. Salesforce's acceptance of the upload is
+part of T-0520's real-org check.
+
+### F8 — Coordinator's decision (2026-12-27)
+
+N1–N10, one org per company, active only after one good exchange, a warning for a missing package,
+token host login/test (Q5 moved to T-0520 and closed here with that limit). Changes: LedgerForce
+makes the key (F7) in two steps; another org allowed while nothing moved, `is_sandbox` stored;
+username and consumer key masked in the audit, not logged; disconnect during work tested with two
+sessions; setup rows and events in the activation transaction. ADR-0151 records them.
+
 ## Conclusion / plan for T-0518 (for the coordinator)
+
+Written before F8; ADR-0151 supersedes items 1 and 2.
+
 
 1. **Connector** (`packages/connectors/salesforce`):
    - `TokenGrant.orgId` parsed from `id`;
