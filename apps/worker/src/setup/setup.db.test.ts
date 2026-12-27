@@ -10,6 +10,7 @@ import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
+import { entrySeriesFor, SOURCE_TYPES } from '@ledgerforce/ledger';
 import { OUTBOX_QUEUE } from '@ledgerforce/outbox';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -192,6 +193,35 @@ describe('SS-PLAT-85 first-start setup', () => {
     expect(idp.passwords).toHaveLength(2);
     expect(out).not.toMatch(/One-time password/);
     expect(out).toMatch(/already completed/);
+  });
+
+  it('SS-PLAT-574 run again after an upgrade: an existing company gets the entry series of every source type, its own are kept [T-0516]', async () => {
+    // An install from before T-0516 (or before a new source type): a company holding one entry
+    // series of its own. Made with the admin role: that state cannot be reached through lf_app.
+    const t = await tdb.admin.query<{ id: string }>(`SELECT id FROM app.tenant`);
+    const tenantId = t.rows[0]?.id ?? '';
+    const c = await tdb.admin.query<{ id: string }>(
+      `INSERT INTO app.company (tenant_id, name, base_currency) VALUES ($1, 'Harbour Co', 'AUD') RETURNING id`,
+      [tenantId],
+    );
+    const companyId = c.rows[0]?.id ?? '';
+    await tdb.admin.query(
+      `INSERT INTO app.number_series (tenant_id, company_id, code, prefix) VALUES ($1, $2, $3, 'OLD-')`,
+      [tenantId, companyId, entrySeriesFor('manual_journal')],
+    );
+    const { outcome, out } = await run();
+    expect(outcome.kind).toBe('complete');
+    expect(out).toMatch(/number series: added \d+ entry series to 1 company/);
+    const rows = await tdb.admin.query<{ code: string; prefix: string }>(
+      `SELECT code, prefix FROM app.number_series WHERE company_id = $1 ORDER BY code`,
+      [companyId],
+    );
+    expect(rows.rows.map((r) => r.code)).toEqual(
+      Object.keys(SOURCE_TYPES).map(entrySeriesFor).sort(),
+    );
+    expect(rows.rows.find((r) => r.code === entrySeriesFor('manual_journal'))?.prefix).toBe('OLD-');
+    const again = await run();
+    expect(again.out).toMatch(/number series: added 0 entry series to 1 company/);
   });
 
   it('SS-PLAT-85 refuses bad input before touching anything', async () => {

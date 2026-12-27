@@ -15,6 +15,8 @@
 --    lf_app, RLS shows only the tenant's own rows, which is the set it must count.
 -- 3. app.company_creation: the replay record of POST /companies (Idempotency-Key, a SHA-256 of the
 --    answers, who). One row per company and per key; lf_app SELECT and INSERT only (never changed).
+-- 4. Permission mirrors (catalogue.ts): settings.company.create is known (app.permission_known) and,
+--    as a step-up permission, never a token scope (app.token_scope_allowed).
 -- Forward-only and additive: nothing is dropped, renamed or relaxed.
 
 CREATE TABLE app.tenant_company_limit (
@@ -89,3 +91,54 @@ CREATE POLICY tenant_isolation ON app.company_creation
   USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 GRANT SELECT, INSERT ON app.company_creation TO lf_app;
+
+-- Permission mirror (catalogue.ts ALL_PERMISSIONS): + settings.company.create (T-0516, ADR-0150).
+CREATE OR REPLACE FUNCTION app.permission_known(p text) RETURNS boolean
+  LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+  SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT p IN ('company.read', 'users.read', 'users.manage', 'users.roles.assign',
+               'users.roles.assign_owner', 'subscription.manage', 'audit_log.read', 'settings.read',
+               'settings.sod.manage', 'settings.chart.manage', 'settings.tax.manage',
+               'settings.posting_rules.author', 'settings.posting_rules.activate', 'period.close',
+               'period.lock', 'period.lock.override', 'period.reopen', 'gl.account.read',
+               'gl.journal.read', 'gl.journal.post', 'gl.journal.approve', 'reports.run', 'parties.read',
+               'parties.manage', 'parties.bank_account.read', 'parties.bank_account.change_request',
+               'parties.bank_account.verify', 'bank.read', 'bank.statement.import', 'bank.reconcile',
+               'tax.read', 'tax.bas.prepare', 'ar.read', 'ar.invoice.create', 'ar.invoice.send',
+               'ar.credit_note.create', 'ar.credit_note.approve', 'ar.receipt.record', 'ar.dunning.run',
+               'ar.batch.run', 'ar.batch.approve', 'ap.read', 'ap.bill.enter', 'ap.bill.approve',
+               'ap.payment_batch.create', 'ap.payment_batch.approve', 'ap.payment_batch.release',
+               'payroll.read', 'payroll.employee_bank.read', 'payroll.pay_run.import',
+               'payroll.net_pay_batch.create', 'payroll.net_pay_batch.release',
+               'sync.issues.read', 'sync.issues.manage',
+               -- 0068 (T-0169, DL-0477, ADR-0072)
+               'settings.setup.manage', 'ar.invoice.approve', 'ar.refund.create', 'ar.refund.approve',
+               -- 0080 (T-0209, ADR-0097)
+               'security_notices.read', 'security_notices.retry',
+               -- 0089 (T-0241, ADR-0116)
+               'ap.payment_batch.cancel',
+               -- 0094 (T-0289, ADR-0129)
+               'security_notices.acknowledge',
+               -- 0119 (T-0487, DL-1711, DL-1712)
+               'ar.invoice.pdf_history.read', 'ar.invoice.pdf_review',
+               -- this migration (T-0516, ADR-0150)
+               'settings.company.create')
+$$;
+
+-- Token deny-list mirror (TOKEN_FORBIDDEN_SCOPES): + settings.company.create (a step-up permission).
+CREATE OR REPLACE FUNCTION app.token_scope_allowed(p text) RETURNS boolean
+  LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+  SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT app.permission_known(p)
+     AND p NOT IN ('ap.payment_batch.release', 'payroll.net_pay_batch.release',
+                   'parties.bank_account.change_request', 'parties.bank_account.verify',
+                   'period.reopen', 'period.lock.override',
+                   'ap.payment_batch.cancel',
+                   'users.manage', 'users.roles.assign', 'users.roles.assign_owner',
+                   'settings.sod.manage', 'subscription.manage',
+                   'security_notices.acknowledge',
+                   'ar.invoice.pdf_review', 'ar.invoice.pdf_history.read',
+                   'settings.company.create')
+$$;

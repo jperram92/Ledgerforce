@@ -114,9 +114,7 @@ describe('SS-PLAT-575: one active company per tenant [T-0516]', () => {
       [A],
     );
     await expect(
-      inTenant(A, (trx) =>
-        sql`UPDATE app.tenant_company_limit SET max_companies = 9`.execute(trx),
-      ),
+      inTenant(A, (trx) => sql`UPDATE app.tenant_company_limit SET max_companies = 9`.execute(trx)),
     ).rejects.toMatchObject({ code: '42501' });
     const seen = await inTenant(A, (trx) =>
       sql<{ max_companies: number }>`SELECT max_companies FROM app.tenant_company_limit`.execute(
@@ -150,9 +148,7 @@ describe('SS-PLAT-575: one active company per tenant [T-0516]', () => {
         sql`UPDATE app.company_creation SET request_hash = ${'b'.repeat(64)}`.execute(trx),
       ),
     ).rejects.toMatchObject({ code: '42501' });
-    const rows = await inTenant(A, (trx) =>
-      sql`SELECT 1 FROM app.company_creation`.execute(trx),
-    );
+    const rows = await inTenant(A, (trx) => sql`SELECT 1 FROM app.company_creation`.execute(trx));
     expect(rows.rows).toHaveLength(0);
   });
 });
