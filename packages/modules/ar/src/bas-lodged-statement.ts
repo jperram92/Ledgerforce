@@ -48,7 +48,7 @@ import {
   type IncludedCorrection,
   type LodgedBasSnapshot,
 } from './bas-snapshot-read.ts';
-import { ADJUSTMENT_NOTE_REQUIRED_OVER } from './single-supply-bas.ts';
+import { ADJUSTMENT_NOTE_REQUIRED_OVER, claimCountsOf } from './single-supply-bas.ts';
 
 type Trx = Transaction<Database>;
 
@@ -264,6 +264,9 @@ export async function lodgedBasCorrectionSources(
        WHERE o.company_id = ${companyId}::uuid AND o.period_to < l.period_from
        ORDER BY o.period_from DESC`.execute(trx)
   ).rows;
+  // Re-review 3 S1: only open double claims are offered (claimed more than once, counting the
+  // paybacks of other records); the API takes any claim and the count warns.
+  const counts = await claimCountsOf(trx, companyId, q.lodgementId.toLowerCase());
   const out: CorrectionSource[] = [];
   for (const r of rows) {
     const snap = await lodgedBasSnapshot(trx, { companyId, lodgementId: r.id });
@@ -272,7 +275,11 @@ export async function lodgedBasCorrectionSources(
       from: r.from,
       to: r.to,
       claimed: (snap?.decreases ?? [])
-        .filter((d) => d.treatment !== 'excluded')
+        .filter(
+          (d) =>
+            d.treatment !== 'excluded' &&
+            (counts.get(`${d.sourceType}:${d.sourceId}`)?.count ?? 1) >= 2,
+        )
         .map((d) => ({
           sourceType: d.sourceType,
           sourceId: d.sourceId,
