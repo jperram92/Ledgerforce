@@ -30,6 +30,7 @@ import {
   newHistoryBase,
   prepare,
   restate,
+  restateAt,
   sale,
   startHistory,
   type History,
@@ -78,7 +79,11 @@ describe('SS-PLAT-560: the label check compares the GST and says what to do [T-0
         kind: 'entered',
         claimed: c(d),
         checked: c(d),
-        labels: { G1: lf.G1, '1A': money(new Decimal(lf['1A']).plus('75.01')), '1B': '75.01' },
+        labels: {
+          G1: money(lf.G1),
+          '1A': money(new Decimal(lf['1A']).plus('75.01')),
+          '1B': '75.01',
+        },
         reason: 'The decrease was reported at 1B',
       });
       expect(await codes(x, JUL)).not.toContain('STATEMENT_LABELS_DIFFER');
@@ -95,7 +100,11 @@ describe('SS-PLAT-560: the label check compares the GST and says what to do [T-0
         kind: 'entered',
         claimed: c(d),
         checked: c(d),
-        labels: { G1: lf.G1, '1A': money(new Decimal(lf['1A']).plus(10)), '1B': lf['1B'] },
+        labels: {
+          G1: money(lf.G1),
+          '1A': money(new Decimal(lf['1A']).plus(10)),
+          '1B': money(lf['1B']),
+        },
         reason: 'As lodged',
       });
       const w = find((await prepare(x, JUL)).lodgedBasWarnings, 'STATEMENT_LABELS_DIFFER');
@@ -109,15 +118,17 @@ describe('SS-PLAT-560: the label check compares the GST and says what to do [T-0
       // m3: it says what it does not compare.
       expect(m).toMatch(/G and W labels are not compared/);
       // Follow "report $10.00 less GST on a later BAS and record that correction with that BAS".
+      // August has a sale, so its 1A can carry $10.00 less.
+      await sale(x, '2026-08-05', '1000.00');
       const a = await lodgeAt(x, AUG, '2026-09-21', at('2026-09-21'));
       const lfAug = await labelsOf(x, AUG);
       await restate(x, a.lodgement.lodgementId, {
         kind: 'entered',
         claimed: [],
         labels: {
-          G1: lfAug.G1,
+          G1: money(lfAug.G1),
           '1A': money(new Decimal(lfAug['1A']).minus(10)),
-          '1B': lfAug['1B'],
+          '1B': money(lfAug['1B']),
         },
         corrections: [{ kind: 'labels', sourceLodgementId: j, amount: '-10.00' }],
         reason: 'July over-reported 1A by $10.00, corrected here',
@@ -137,7 +148,7 @@ describe('SS-PLAT-560: the label check compares the GST and says what to do [T-0
         kind: 'entered',
         claimed: c(d),
         checked: c(d),
-        labels: { '1A': money(new Decimal(lf['1A']).minus(10)), '1B': lf['1B'] },
+        labels: { '1A': money(new Decimal(lf['1A']).minus(10)), '1B': money(lf['1B']) },
         reason: 'As lodged',
       });
       expect(await messages(x, JUL)).toMatch(/under-paid/);
@@ -146,7 +157,7 @@ describe('SS-PLAT-560: the label check compares the GST and says what to do [T-0
         claimed: c(d),
         checked: c(d),
         revisedOn: '2026-12-01',
-        labels: { '1A': lf['1A'], '1B': lf['1B'] },
+        labels: { '1A': money(lf['1A']), '1B': money(lf['1B']) },
         reason: 'Revised with the ATO',
       });
       expect(await codes(x, JUL)).not.toContain('STATEMENT_LABELS_DIFFER');
@@ -179,7 +190,11 @@ describe('SS-PLAT-561: double claims paid back, one claimer per text, later BASs
       await restate(x, s, {
         kind: 'entered',
         claimed: [],
-        labels: { G1: lf.G1, '1A': money(new Decimal(lf['1A']).plus('75.01')), '1B': lf['1B'] },
+        labels: {
+          G1: money(lf.G1),
+          '1A': money(new Decimal(lf['1A']).plus('75.01')),
+          '1B': money(lf['1B']),
+        },
         corrections: [{ kind: 'double_claim', sourceLodgementId: a, sourceId: d, amount: '75.01' }],
         reason: 'Paid back the double claim of the RH-1 decrease',
       });
@@ -195,12 +210,15 @@ describe('SS-PLAT-561: double claims paid back, one claimer per text, later BASs
   it(
     'R3: after following "add $75.01 to 1B", no text tells anyone to add it again; one message names the record to correct',
     async () => {
-      const x = await start();
-      const d = await decreaseAt(x, '2026-07-20', at('2026-07-20'));
-      await lodgeAt(x, JUL, '2026-08-21', at('2026-08-21'));
-      // The note is dated before August's lodgement but recorded after it: August's stored claim
-      // rests on a later record.
-      await issueAt(x, d, '2026-09-10', at('2026-09-25'));
+      // July claimed it; its revision without the claim was recorded after August's lodgement day
+      // and before August was recorded: August's stored claim rests on a later record.
+      const { x, d, j } = await claimedJul();
+      await restateAt(
+        x,
+        j,
+        { kind: 'revision', claimed: [], revisedOn: '2026-09-23', reason: 'Claim taken out' },
+        at('2026-09-24'),
+      );
       const a = (await lodgeAt(x, AUG, '2026-09-21', at('2026-09-26'))).lodgement.lodgementId;
       const advice = await messages(x, SEP);
       expect(advice).toMatch(/add \$75\.01 to 1B on this BAS/);
@@ -211,7 +229,11 @@ describe('SS-PLAT-561: double claims paid back, one claimer per text, later BASs
         kind: 'entered',
         claimed: c(d),
         checked: c(d),
-        labels: { G1: lf.G1, '1A': lf['1A'], '1B': money(new Decimal(lf['1B']).plus('75.01')) },
+        labels: {
+          G1: money(lf.G1),
+          '1A': money(lf['1A']),
+          '1B': money(new Decimal(lf['1B']).plus('75.01')),
+        },
         reason: 'Claimed as advised',
       });
       for (const p of [AUG, SEP, OCT]) {
@@ -365,7 +387,3 @@ describe('SS-PLAT-562: remedies end warnings; answers and labels survive later v
     T,
   );
 });
-
-// The `sale` helper is used by the advice property test; referenced here so a change to its
-// signature fails this file's typecheck too.
-void sale;

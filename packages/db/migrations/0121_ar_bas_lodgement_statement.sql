@@ -55,6 +55,9 @@ CREATE TABLE app.bas_lodgement_statement (
   -- Review 1 M6: a revision is recorded only once the preparer confirms it was lodged with the ATO.
   lodged_with_ato boolean     NOT NULL DEFAULT false,
   ato_reference   text        CHECK (ato_reference IS NULL OR length(btrim(ato_reference)) BETWEEN 1 AND 50),
+  -- Re-review 2 R4 (ADR-0140 A13): the preparer checked that this revision is the latest the ATO
+  -- holds, although an earlier recorded revision has a later revision day.
+  latest_confirmed boolean    NOT NULL DEFAULT false,
   decrease_count  integer     NOT NULL DEFAULT 0 CHECK (decrease_count >= 0),
   recorded_by     uuid,
   created_at      timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -65,6 +68,7 @@ CREATE TABLE app.bas_lodgement_statement (
   CHECK (kind <> 'revision' OR revised_on IS NOT NULL),
   CHECK (kind IN ('revision', 'correction') OR revised_on IS NULL),
   CHECK (kind <> 'revision' OR lodged_with_ato),
+  CHECK (kind = 'revision' OR NOT latest_confirmed),
   CHECK ((kind IN ('entered', 'revision', 'correction')) = (label_form = 'presented')),
   CHECK (revised_on IS NULL OR revised_on >= lodged_on),
   CHECK (kind IN ('at_lodgement', 'preparer_confirmed') OR reason IS NOT NULL),
@@ -296,13 +300,14 @@ GRANT SELECT, INSERT ON app.bas_lodgement_statement_decrease TO lf_app;
 CREATE VIEW app.bas_lodgement_record WITH (security_invoker = true) AS
   SELECT s.tenant_id, s.company_id, s.lodgement_id, s.id, 0 AS version, s.origin,
          l.lodged_on, NULL::date AS revised_on, NULL::text AS reason, s.recorded_by, s.created_at,
-         'raw'::text AS label_form, false AS lodged_with_ato, NULL::text AS ato_reference
+         'raw'::text AS label_form, false AS lodged_with_ato, NULL::text AS ato_reference,
+         false AS latest_confirmed
     FROM app.bas_lodgement_snapshot s
     JOIN app.bas_lodgement l ON l.tenant_id = s.tenant_id AND l.id = s.lodgement_id
   UNION ALL
   SELECT t.tenant_id, t.company_id, t.lodgement_id, t.id, t.version, t.kind, t.lodged_on,
          t.revised_on, t.reason, t.recorded_by, t.created_at, t.label_form, t.lodged_with_ato,
-         t.ato_reference
+         t.ato_reference, t.latest_confirmed
     FROM app.bas_lodgement_statement t;
 COMMENT ON VIEW app.bas_lodgement_record IS
   'Every version of a lodged BAS record: the 0116 snapshot (version 0) and the 0120 statements (T-0464). security_invoker: the caller''s RLS applies.';
@@ -424,3 +429,80 @@ CREATE CONSTRAINT TRIGGER bas_lodgement_snapshot_one_claim
   AFTER INSERT ON app.bas_lodgement_snapshot
   DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW EXECUTE FUNCTION app.bas_lodgement_effective_one_claim();
+
+-- Re-review 2 R2/R1 (ADR-0140 A13, DL-1807): GST of an earlier lodged BAS that a later BAS's
+-- record says it paid back or corrected, stored with that record version in its transaction:
+--   decrease:<source type>:<source id>  a decrease claimed twice, paid back (amount = GST);
+--   labels                              a GST difference of the earlier BAS's labels;
+--   entry:<id> / allocation:<id>        a change to the earlier lodged period (T-0465, amount
+--                                       computed from the ledger, so NULL).
+-- `amount` is the GST payable this BAS reports for it: positive = more GST (paid back), negative =
+-- less. Immutable; tenant-owned (RLS); lf_app SELECT and INSERT only.
+CREATE TABLE app.bas_lodgement_included_correction (
+  tenant_id           uuid          NOT NULL DEFAULT nullif(current_setting('app.tenant_id', true), '')::uuid
+                                    REFERENCES app.tenant (id),
+  company_id          uuid          NOT NULL,
+  lodgement_id        uuid          NOT NULL,
+  record_id           uuid          NOT NULL,
+  source_lodgement_id uuid          NOT NULL,
+  item_key            text          NOT NULL CHECK (
+                        item_key = 'labels'
+                        OR item_key ~ '^decrease:single_supply_(cancellation|refund|final_invoice|variation):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                        OR item_key ~ '^(entry|allocation):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'),
+  amount              numeric(19,4) CHECK (amount IS NULL OR amount <> 0),
+  PRIMARY KEY (tenant_id, record_id, source_lodgement_id, item_key),
+  CHECK ((item_key ~ '^(entry|allocation):') = (amount IS NULL)),
+  CHECK (source_lodgement_id <> lodgement_id),
+  FOREIGN KEY (tenant_id, company_id) REFERENCES app.company (tenant_id, id),
+  FOREIGN KEY (tenant_id, company_id, lodgement_id)
+    REFERENCES app.bas_lodgement (tenant_id, company_id, id),
+  FOREIGN KEY (tenant_id, company_id, source_lodgement_id)
+    REFERENCES app.bas_lodgement (tenant_id, company_id, id)
+);
+COMMENT ON TABLE app.bas_lodgement_included_correction IS
+  'GST of an earlier lodged BAS that a later BAS record version paid back or corrected (T-0464 re-review 2, ADR-0140 A13; changes to a lodged period, T-0465). Immutable; stored only with that version.';
+
+CREATE FUNCTION app.bas_lodgement_included_correction_guard() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+  IF NEW.tenant_id IS DISTINCT FROM nullif(current_setting('app.tenant_id', true), '')::uuid THEN
+    RETURN NEW;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM app.bas_lodgement_snapshot s
+     WHERE s.tenant_id = NEW.tenant_id AND s.id = NEW.record_id
+       AND s.lodgement_id = NEW.lodgement_id AND s.xmin = pg_current_xact_id()::xid
+    UNION ALL
+    SELECT 1 FROM app.bas_lodgement_statement t
+     WHERE t.tenant_id = NEW.tenant_id AND t.id = NEW.record_id
+       AND t.lodgement_id = NEW.lodgement_id AND t.xmin = pg_current_xact_id()::xid) THEN
+    RAISE EXCEPTION 'corrections are stored only with their record version %', NEW.record_id
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END
+$$;
+COMMENT ON FUNCTION app.bas_lodgement_included_correction_guard() IS
+  'Included corrections: only with the record version that includes them, in its transaction (T-0464 re-review 2, migration 0121).';
+CREATE TRIGGER bas_lodgement_included_correction_guard BEFORE INSERT ON app.bas_lodgement_included_correction
+  FOR EACH ROW EXECUTE FUNCTION app.bas_lodgement_included_correction_guard();
+CREATE TRIGGER bas_lodgement_included_correction_immutable BEFORE UPDATE OR DELETE ON app.bas_lodgement_included_correction
+  FOR EACH ROW EXECUTE FUNCTION app.sod_never_changed();
+
+ALTER TABLE app.bas_lodgement_included_correction ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.bas_lodgement_included_correction FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON app.bas_lodgement_included_correction
+  USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+GRANT SELECT, INSERT ON app.bas_lodgement_included_correction TO lf_app;
+
+-- The corrections of each lodgement's effective record.
+CREATE VIEW app.bas_lodgement_included_correction_effective WITH (security_invoker = true) AS
+  SELECT i.* FROM app.bas_lodgement_included_correction i
+    JOIN app.bas_lodgement_record_effective e ON e.tenant_id = i.tenant_id AND e.id = i.record_id;
+COMMENT ON VIEW app.bas_lodgement_included_correction_effective IS
+  'Corrections included by the effective record of each lodged BAS (T-0464 re-review 2). security_invoker.';
+GRANT SELECT ON app.bas_lodgement_included_correction_effective TO lf_app;
+

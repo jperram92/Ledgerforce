@@ -722,8 +722,24 @@ export interface BasLodgementStatementTable {
   label_form: Generated<'raw' | 'presented'>;
   lodged_with_ato: Generated<boolean>;
   ato_reference: string | null;
+  /** Re-review 2 R4: the preparer checked this revision is the latest the ATO holds. */
+  latest_confirmed: Generated<boolean>;
   recorded_by: string | null;
   created_at: Timestamp;
+}
+
+/**
+ * GST of an earlier lodged BAS a later BAS record version paid back or corrected (migration 0121,
+ * T-0464 re-review 2, ADR-0140 A13); immutable.
+ */
+export interface BasLodgementIncludedCorrectionTable {
+  tenant_id: TenantId;
+  company_id: string;
+  lodgement_id: string;
+  record_id: string;
+  source_lodgement_id: string;
+  item_key: string;
+  amount: string | null;
 }
 
 /** Labels of a lodgement statement (migration 0121); immutable. */
@@ -2002,6 +2018,7 @@ export interface Database {
   'app.bas_lodgement_statement': BasLodgementStatementTable;
   'app.bas_lodgement_statement_label': BasLodgementStatementLabelTable;
   'app.bas_lodgement_statement_decrease': BasLodgementStatementDecreaseTable;
+  'app.bas_lodgement_included_correction': BasLodgementIncludedCorrectionTable;
   'app.single_supply_receipt_reversal': SingleSupplyReceiptReversalTable;
   'app.single_supply_attribution_renewal': SingleSupplyAttributionRenewalTable;
   'app.single_supply_variation': SingleSupplyVariationTable;

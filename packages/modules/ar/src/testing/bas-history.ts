@@ -172,7 +172,7 @@ export const restate = (
     lodgedOn?: string;
     revisedOn?: string;
     labels?: Record<string, string>;
-    /** Decreases the preparer answered (checked against the BAS as lodged); default none. */
+    /** Decreases the preparer answered (checked against the BAS as lodged); default none (a correction keeps the earlier answers). */
     checked?: readonly { sourceId: string }[];
     /** Revision: confirmed as lodged with the ATO (default true for a revision). */
     lodgedWithAto?: boolean;
@@ -202,10 +202,15 @@ export const restate = (
       ...(s.lodgedOn === undefined ? {} : { lodgedOn: s.lodgedOn }),
       ...(s.revisedOn === undefined ? {} : { revisedOn: s.revisedOn }),
       ...(s.labels === undefined ? {} : { labels: s.labels }),
-      checked: (s.checked ?? []).map((c) => ({
-        sourceType: 'single_supply_variation',
-        sourceId: c.sourceId,
-      })),
+      // Re-review 2 m1: left out, a correction keeps the answers of the version it corrects.
+      ...(s.checked === undefined
+        ? {}
+        : {
+            checked: s.checked.map((c) => ({
+              sourceType: 'single_supply_variation',
+              sourceId: c.sourceId,
+            })),
+          }),
       ...(s.kind === 'revision' || s.lodgedWithAto !== undefined
         ? { lodgedWithAto: s.lodgedWithAto ?? true }
         : {}),
