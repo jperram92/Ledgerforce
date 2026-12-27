@@ -1055,11 +1055,12 @@ async function waitingForNotesOf(
         JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
         LEFT JOIN lodged own ON e.entry_date BETWEEN own.period_from AND own.period_to
         -- Review 1 m1: a record that claims it now, whenever it was recorded (not limited to what
-        -- this BAS knew at its lodgement).
+        -- this BAS knew at its lodgement). T-0464 merge check 1/3: the effective record of each
+        -- lodgement (a statement included), not only the snapshot stored at lodgement.
         LEFT JOIN LATERAL (
-          SELECT l.period_from, l.period_to FROM app.bas_lodgement_snapshot_decrease x
-            JOIN app.bas_lodgement_snapshot s ON s.tenant_id = x.tenant_id AND s.id = x.snapshot_id
-            JOIN app.bas_lodgement l ON l.tenant_id = s.tenant_id AND l.id = s.lodgement_id
+          SELECT l.period_from, l.period_to FROM app.bas_lodgement_record_decrease_effective x
+            JOIN app.bas_lodgement_record_effective s ON s.tenant_id = x.tenant_id AND s.id = x.snapshot_id
+            JOIN app.bas_lodgement_effective l ON l.tenant_id = s.tenant_id AND l.id = s.lodgement_id
            WHERE x.company_id = ${companyId}::uuid AND x.treatment <> 'excluded'
              AND x.source_type = d.source_type AND x.source_id = d.source_id
            ORDER BY s.created_at, s.id LIMIT 1) cn ON TRUE
@@ -1075,6 +1076,19 @@ async function waitingForNotesOf(
          AND NOT EXISTS (SELECT 1 FROM claims k
                           WHERE k.treatment <> 'excluded'
                             AND k.source_type = d.source_type AND k.source_id = d.source_id)
+         -- T-0464 merge check 2: this BAS's own effective record (a statement made after its
+         -- lodgement record included) claims it: it is claimed here, not waiting.
+         ${
+           lodgement
+             ? sql`AND NOT EXISTS (
+                 SELECT 1 FROM app.bas_lodgement_record_decrease_effective x
+                   JOIN app.bas_lodgement_record_effective s
+                     ON s.tenant_id = x.tenant_id AND s.id = x.snapshot_id
+                  WHERE s.lodgement_id = ${lodgement.lodgementId}::uuid
+                    AND x.treatment <> 'excluded'
+                    AND x.source_type = d.source_type AND x.source_id = d.source_id)`
+             : sql``
+         }
          AND (own.id IS NULL
               OR EXISTS (SELECT 1 FROM claims k
                           WHERE k.lodgement_id = own.id AND k.treatment = 'excluded'
@@ -1096,7 +1110,7 @@ async function waitingForNotesOf(
   const lodgements = (
     await sql<{ from: string; to: string }>`
       SELECT to_char(period_from, 'YYYY-MM-DD') AS from, to_char(period_to, 'YYYY-MM-DD') AS to
-        FROM app.bas_lodgement WHERE company_id = ${companyId}::uuid
+        FROM app.bas_lodgement_effective WHERE company_id = ${companyId}::uuid
              ${recordedAt ? sql`AND created_at < ${recordedAt}` : sql``}
        ORDER BY period_from`.execute(trx)
   ).rows;
