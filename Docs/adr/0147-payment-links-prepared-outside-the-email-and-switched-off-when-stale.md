@@ -1,7 +1,7 @@
 ---
 adr: 0147
 title: "Invoice-email payment links are prepared outside the email's locks, offered only for the exact amount owed, and switched off in Stripe when stale (two outbox topics, v2 idempotency key, Checkout Session expiry)"
-status: Proposed
+status: Accepted
 date: 2026-12-25
 author: claude
 category: security
@@ -14,12 +14,11 @@ superseded_by: none
 
 ## Status
 
-Proposed, 2026-12-25 (T-0501). Research RQ-0265. Decisions DL-1772 to DL-1775; amendment 1
+Accepted, 2026-12-25 (DL-1812; proposed the same day) (T-0501). Research RQ-0265. Decisions DL-1772 to DL-1775; amendment 1
 (security review 1) DL-1794 to DL-1796 and DL-1796 addendum 1 (re-review).
 
-**Ready to accept** (with amendment 1): the security re-review passed
-(`.agent/evidence/T-0501/security-review-2.md`). Its four Low findings (N1 to N4) are fixed on
-the branch. The coordinator sets the status at merge. Extends ADR-0048
+Accepted with amendment 1: the security re-review passed
+(`.agent/evidence/T-0501/security-review-2.md`). Its four Low findings (N1 to N4) are fixed before the merge. Extends ADR-0048
 (Payment Links) and ADR-0049 (webhook). No new runtime dependency and no schema change.
 
 ## Context and problem statement

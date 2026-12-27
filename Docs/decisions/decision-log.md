@@ -9195,3 +9195,13 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   the entry the owner had approved. The lead did not know of this limit when asking the first time and
   asked again before changing a security test.
 - **Consequence:** tried with a second, invented Stripe entry: the test fails, as it should.
+
+### DL-1812 — ADR-0147 accepted with amendment 1; duplicate backlog index rows removed
+- **Date:** 2026-12-25 · **By:** claude (lead, delegated by DL-0691) · **Task:** T-0501
+- **Decision:** ADR-0147 (payment links in the invoice email) is Accepted with amendment 1. "DL-1796
+  addendum 1" keeps its name. The backlog index keeps one row per card: 38 repeated rows of 35 cards,
+  left by earlier merges, are removed; the row with the card's own status is kept.
+- **Why:** the independent security re-review passed and its four Low findings are fixed. An index that
+  lists a card twice with different statuses misleads the next session.
+- **Consequence:** no card is changed or removed (349 before and after). Payment links still need the
+  Stripe test-mode checks in `Docs/process/release-conditions.md` before a release.
