@@ -465,3 +465,8 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0516](T-0516.md) | First company: a fresh install can create its first company and reach a first invoice, payment and BAS through the product only (release condition) | MVP | todo | — | UC-01, UC-11 | 0 |
 | [T-0517](T-0517.md) | No internal reference numbers (ADR, RQ, DL, T) in texts shown to users | MVP | todo | T-0464 | UC-04 | 0 |
 | [T-0514](T-0514.md) | Reopen a completed bank reconciliation, with a reason, a second approver and an audit trail (T-0500 bank review F3) | MVP | todo | T-0500 | UC-08 | 0 |
+| [T-0518](T-0518.md) | Connect Salesforce from the product: connection API with a sealed key, test and disconnect | MVP | todo | T-0516 | UC-01, UC-12 | 0 |
+| [T-0519](T-0519.md) | Worker runs the Salesforce inbound path: first import, changes, polling, nightly reconciliation, won deals to draft invoices | MVP | todo | T-0518 | UC-01, UC-12 | 0 |
+| [T-0520](T-0520.md) | Salesforce setup screens and the whole first-customer journey, tested from an empty install | MVP | todo | T-0519 | UC-01, UC-11, UC-12 | 0 |
+| [T-0521](T-0521.md) | Businesses not registered for GST | MVP | todo | — | UC-11 | 0 |
+| [T-0522](T-0522.md) | Customers, products and invoices entered by hand | MVP | todo | — | UC-01 | 0 |

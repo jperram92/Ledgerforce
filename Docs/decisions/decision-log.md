@@ -9417,3 +9417,19 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   remaining Low findings are fixed and were read by the lead.
 - **Limits:** see the ADR (a zone confirmation raises an ignored late match once more; a completed
   reconciliation cannot be reopened, T-0514).
+
+### DL-1827 — Plan for T-0516 accepted; connecting and running Salesforce inbound are release conditions
+- **Date:** 2026-12-27 · **By:** claude (lead, DL-0691) · **Task:** T-0516, T-0518 to T-0522 · **Research:** RQ-0270
+- **Decision:**
+  1. T-0516 makes the first company in one transaction, with everything a posting needs (chart, tax
+     codes and settings, posting profiles, all number series, financial year). Owner only, step-up, one
+     company per tenant, kept by the database.
+  2. T-0518 (connect Salesforce), T-0519 (the worker runs the inbound path) and T-0520 (screens and the
+     whole journey tested) are new release conditions.
+  3. T-0521 (not registered for GST) and T-0522 (manual customers, products, invoices) are known limits.
+  4. No red test is merged: the T-0516 end-to-end test covers what works at that point and grows with
+     T-0518 to T-0520.
+- **Why:** no route creates a company, loads the chart or creates the journal number series, no route
+  connects Salesforce, and `apps/worker/src/main.ts` starts only the write-back. Checked by the lead in
+  the code. Salesforce is the designed source of customers and deals, so connecting it comes before
+  manual entry.
