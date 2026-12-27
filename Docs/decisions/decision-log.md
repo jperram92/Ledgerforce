@@ -9433,3 +9433,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   connects Salesforce, and `apps/worker/src/main.ts` starts only the write-back. Checked by the lead in
   the code. Salesforce is the designed source of customers and deals, so connecting it comes before
   manual entry.
+
+### DL-1831 — T-0519 plan proposed: how the worker runs the Salesforce inbound path (research only, no product code)
+- **Date:** 2026-12-27 · **By:** claude (builder E) · **Task:** T-0519 · **Research:** RQ-0272 · Category: integration (decision 5 of ADR-0152: accounting)
+- **Decision (proposed, waiting for the coordinator):** the plan on the T-0519 card.
+  - **Runtime:**
+    - a per-tenant tick from the scheduler;
+    - streams under leases in worker processes;
+    - import, poll, resync and nightly runs on their own queues;
+    - a per-company inbound lock;
+    - the stream positioned before the import reads, with a catch-up poll after every start at
+      LATEST;
+    - a token lease, so no transaction is open during any Salesforce call;
+    - the polling fallback, with one plain-words Sync issue per connection and kind.
+  - **Needs from T-0518:** org id, statuses, the shared token helper, a required `invoice_from`,
+    CDC choice per object, the import request at first save.
+  - **ADR-0152 (Proposed):** includes the accounting cut-off. Without it, the first import would
+    invoice every historical won deal (RQ-0272 F5).
+  - Eight parts that merge separately (card).
+- **Why:**
+  - T-0519 is a release condition (DL-1827). The coordinator asked for research and a plan first.
+  - The code reading found the gaps listed in RQ-0272 F1, two of them unowned until now: the
+    resync consumer and the issue handler's registration.
+  - It also found the historical-deal risk.
+- **Alternatives:** RQ-0272 and ADR-0152 (pg-boss jobs or advisory session locks for streams; no
+  cut-off; a BAS-period default).
+- **Consequence:** the write-back's HTTP inside the outbox transaction (T-0067) is reported for a
+  card of its own, not changed here.
+- ADR: ADR-0152 (Proposed) · Status: proposed
