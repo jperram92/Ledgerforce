@@ -29,7 +29,10 @@ const OPTIONS = (canCreate: boolean) => ({
 
 type Call = { method: string; path: string; body: unknown; key: string | null };
 
-function start(path: string, o: { canCreate: boolean; companies?: (n: number) => Response }) {
+function start(
+  path: string,
+  o: { canCreate: boolean; companies?: (n: number) => Response; options?: Response },
+) {
   const calls: Call[] = [];
   let created = false;
   const fetch = vi.fn<typeof globalThis.fetch>((input, init) => {
@@ -50,7 +53,8 @@ function start(path: string, o: { canCreate: boolean; companies?: (n: number) =>
           ? o.companies(calls.length)
           : json(200, created ? [{ id: 'c1', name: 'Harbour Co', base_currency: 'AUD' }] : []),
       );
-    if (p === '/companies/setup-options') return Promise.resolve(json(200, OPTIONS(o.canCreate)));
+    if (p === '/companies/setup-options')
+      return Promise.resolve(o.options ?? json(200, OPTIONS(o.canCreate)));
     if (p === '/companies' && method === 'POST') {
       created = true;
       return Promise.resolve(json(201, { company_id: 'c1', name: 'Harbour Co', replayed: false }));
@@ -118,5 +122,13 @@ describe('SS-PLAT-576 before the first company [T-0516]', () => {
     start('/settings', { canCreate: true, companies: () => json(500, { error: 'x' }) });
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Set up your company' })).toBeNull();
+  });
+  it('setup options that fail show an error with Try again, not "the owner has not set it up"', async () => {
+    start('/', { canCreate: true, options: json(500, { error: 'x' }) });
+    expect(
+      await screen.findByRole('heading', { name: 'We could not load the company setup' }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Your owner has not set up/)).toBeNull();
+    expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy();
   });
 });

@@ -12,7 +12,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { AdminApiError } from '../admin/client.ts';
-import { PageHead, Refusal } from '../admin/common.tsx';
+import { Failure, PageHead, Refusal, useFailureRouting } from '../admin/common.tsx';
 import { useServices } from '../env.tsx';
 import { isStepUp, StepUpPrompt, useMutationFailureRouting } from '../purchases/StepUpPrompt.tsx';
 import {
@@ -80,23 +80,34 @@ function FirstCompanyPage() {
     queryKey: ['companies', 'setup-options', 7, 'quarterly'],
     queryFn: () => client.options(7, 'quarterly'),
   });
+  useFailureRouting(options.error);
   if (options.isPending)
     return (
       <p className="admin-state" role="status">
         Loading&hellip;
       </p>
     );
-  if (options.isError || !options.data.can_create)
+  if (options.isError)
+    return (
+      <Failure
+        heading="We could not load the company setup"
+        error={options.error}
+        onRetry={() => void options.refetch()}
+      />
+    );
+  if (!options.data.can_create)
     return (
       <>
         <PageHead
           title="Your company is not set up yet"
           gloss="LedgerForce keeps the books of one company. It has not been created yet."
         />
-        <p>
-          Your owner has not set up the company yet. When they have, LedgerForce opens here; reload
-          the page then.
-        </p>
+        <section className="admin-block" aria-label="What happens next">
+          <p>
+            Your owner has not set up the company yet. When they have, LedgerForce opens here;
+            reload the page then.
+          </p>
+        </section>
       </>
     );
   return <FirstCompanyForm initial={options.data} />;
@@ -109,7 +120,9 @@ function FirstCompanyForm({ initial }: { initial: SetupOptions }) {
     ...blankAnswers(),
     firstBasPeriodFrom: initial.first_bas_periods[0]?.from ?? '',
   }));
-  const [shown, setShown] = useState<string[]>([]);
+  // After the first press, what is still missing follows the answers as they change.
+  const [tried, setTried] = useState(false);
+  const shown = tried ? problemsOf(a) : [];
   const [key, setKey] = useState(newKey);
   const [prompting, setPrompting] = useState(false);
   const ids = {
@@ -120,6 +133,7 @@ function FirstCompanyForm({ initial }: { initial: SetupOptions }) {
     basisNote: useId(),
     periodNote: useId(),
     problems: useId(),
+    h: useId(),
   };
   const set = (p: Partial<Answers>) => {
     setA((x) => ({ ...x, ...p }));
@@ -169,167 +183,169 @@ function FirstCompanyForm({ initial }: { initial: SetupOptions }) {
         title="Set up your company"
         gloss="LedgerForce keeps the books of one company. Tell it who the company is and how it reports GST; you can set up the rest in the setup steps afterwards."
       />
-      <form
-        className="admin-form"
-        noValidate
-        aria-describedby={shown.length > 0 ? ids.problems : undefined}
-        onSubmit={(e) => {
-          e.preventDefault();
-          const problems = problemsOf(a);
-          setShown(problems);
-          if (problems.length === 0) create.mutate();
-        }}
-      >
-        {shown.length > 0 ? (
-          <div className="refusal" role="alert" id={ids.problems}>
-            <p>Before the company can be created:</p>
-            <ul>
-              {shown.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-        <label htmlFor={ids.legal}>Legal name (as on the ABN register)</label>
-        <input
-          id={ids.legal}
-          type="text"
-          autoComplete="organization"
-          value={a.legalName}
-          onChange={(e) => {
-            set({ legalName: e.target.value });
-          }}
-        />
-        <label htmlFor={ids.trading}>Name customers see (optional)</label>
-        <input
-          id={ids.trading}
-          type="text"
-          value={a.tradingName}
-          onChange={(e) => {
-            set({ tradingName: e.target.value });
-          }}
-        />
-        <label htmlFor={ids.abn}>ABN (11 digits)</label>
-        <input
-          id={ids.abn}
-          type="text"
-          inputMode="numeric"
-          value={a.abn}
-          onChange={(e) => {
-            set({ abn: e.target.value });
-          }}
-        />
-        <label htmlFor={ids.month}>Your financial year starts on 1</label>
-        <select
-          id={ids.month}
-          value={a.fiscalYearStartMonth}
-          onChange={(e) => {
-            set({ fiscalYearStartMonth: Number.parseInt(e.target.value, 10) });
+      <section className="admin-block" aria-labelledby={ids.h}>
+        <h2 id={ids.h}>The company</h2>
+        <form
+          className="admin-form"
+          noValidate
+          aria-describedby={shown.length > 0 ? ids.problems : undefined}
+          onSubmit={(e) => {
+            e.preventDefault();
+            setTried(true);
+            if (problemsOf(a).length === 0) create.mutate();
           }}
         >
-          {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-            <option key={m} value={m}>
-              {monthName(m)}
-            </option>
-          ))}
-        </select>
-        <fieldset className="settings-choices">
-          <legend>Is the business registered for GST?</legend>
-          <label className="check">
-            <input
-              type="radio"
-              name="gst_registered"
-              checked={a.gstRegistered}
-              onChange={() => {
-                set({ gstRegistered: true });
-              }}
-            />
-            <span>Yes</span>
-          </label>
-          <label className="check">
-            <input
-              type="radio"
-              name="gst_registered"
-              checked={!a.gstRegistered}
-              onChange={() => {
-                set({ gstRegistered: false });
-              }}
-            />
-            <span>
-              No.{' '}
-              <span className="admin-note">
-                LedgerForce currently needs a GST-registered business.
-              </span>
-            </span>
-          </label>
-        </fieldset>
-        <fieldset className="settings-choices" aria-describedby={ids.basisNote}>
-          <legend>How do you report GST?</legend>
-          {BASIS_CHOICES.map((b) => (
-            <label key={b.value} className="check">
+          {shown.length > 0 ? (
+            <div className="refusal" role="alert" id={ids.problems}>
+              <p>Before the company can be created:</p>
+              <ul>
+                {shown.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <label htmlFor={ids.legal}>Legal name (as on the ABN register)</label>
+          <input
+            id={ids.legal}
+            type="text"
+            autoComplete="organization"
+            value={a.legalName}
+            onChange={(e) => {
+              set({ legalName: e.target.value });
+            }}
+          />
+          <label htmlFor={ids.trading}>Name customers see (optional)</label>
+          <input
+            id={ids.trading}
+            type="text"
+            value={a.tradingName}
+            onChange={(e) => {
+              set({ tradingName: e.target.value });
+            }}
+          />
+          <label htmlFor={ids.abn}>ABN (11 digits)</label>
+          <input
+            id={ids.abn}
+            type="text"
+            inputMode="numeric"
+            value={a.abn}
+            onChange={(e) => {
+              set({ abn: e.target.value });
+            }}
+          />
+          <label htmlFor={ids.month}>Your financial year starts on 1</label>
+          <select
+            id={ids.month}
+            value={a.fiscalYearStartMonth}
+            onChange={(e) => {
+              set({ fiscalYearStartMonth: Number.parseInt(e.target.value, 10) });
+            }}
+          >
+            {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+              <option key={m} value={m}>
+                {monthName(m)}
+              </option>
+            ))}
+          </select>
+          <fieldset className="settings-choices">
+            <legend>Is the business registered for GST?</legend>
+            <label className="check">
               <input
                 type="radio"
-                name="gst_basis"
-                checked={a.gstBasis === b.value}
+                name="gst_registered"
+                checked={a.gstRegistered}
                 onChange={() => {
-                  set({ gstBasis: b.value });
+                  set({ gstRegistered: true });
+                }}
+              />
+              <span>Yes</span>
+            </label>
+            <label className="check">
+              <input
+                type="radio"
+                name="gst_registered"
+                checked={!a.gstRegistered}
+                onChange={() => {
+                  set({ gstRegistered: false });
                 }}
               />
               <span>
-                {b.name}. <span className="admin-note">{b.gloss}</span>
+                No.{' '}
+                <span className="admin-note">
+                  LedgerForce currently needs a GST-registered business.
+                </span>
               </span>
             </label>
-          ))}
-          <p className="admin-note" id={ids.basisNote}>
-            {BASIS_NOTE}
+          </fieldset>
+          <fieldset className="settings-choices" aria-describedby={ids.basisNote}>
+            <legend>How do you report GST?</legend>
+            {BASIS_CHOICES.map((b) => (
+              <label key={b.value} className="check">
+                <input
+                  type="radio"
+                  name="gst_basis"
+                  checked={a.gstBasis === b.value}
+                  onChange={() => {
+                    set({ gstBasis: b.value });
+                  }}
+                />
+                <span>
+                  {b.name}. <span className="admin-note">{b.gloss}</span>
+                </span>
+              </label>
+            ))}
+            <p className="admin-note" id={ids.basisNote}>
+              {BASIS_NOTE}
+            </p>
+          </fieldset>
+          <fieldset className="settings-choices">
+            <legend>How often do you lodge a BAS?</legend>
+            {FREQUENCY_CHOICES.map((f) => (
+              <label key={f.value} className="check">
+                <input
+                  type="radio"
+                  name="bas_frequency"
+                  checked={a.basFrequency === f.value}
+                  onChange={() => {
+                    set({ basFrequency: f.value });
+                  }}
+                />
+                <span>{f.name}</span>
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className="settings-choices" aria-describedby={ids.periodNote}>
+            <legend>First BAS period to prepare in LedgerForce</legend>
+            {periods.map((p, i) => (
+              <label key={p.from} className="check">
+                <input
+                  type="radio"
+                  name="first_bas_period"
+                  checked={a.firstBasPeriodFrom === p.from}
+                  onChange={() => {
+                    set({ firstBasPeriodFrom: p.from });
+                  }}
+                />
+                <span>{periodLabel(p, a.basFrequency, i === 0)}</span>
+              </label>
+            ))}
+            <p className="admin-note" id={ids.periodNote}>
+              {FIRST_PERIOD_NOTE}
+            </p>
+          </fieldset>
+          <p className="admin-note">
+            Amounts are in Australian dollars (AUD). LedgerForce starts you with the Australian
+            services chart of accounts; you can add and rename accounts later.
           </p>
-        </fieldset>
-        <fieldset className="settings-choices">
-          <legend>How often do you lodge a BAS?</legend>
-          {FREQUENCY_CHOICES.map((f) => (
-            <label key={f.value} className="check">
-              <input
-                type="radio"
-                name="bas_frequency"
-                checked={a.basFrequency === f.value}
-                onChange={() => {
-                  set({ basFrequency: f.value });
-                }}
-              />
-              <span>{f.name}</span>
-            </label>
-          ))}
-        </fieldset>
-        <fieldset className="settings-choices" aria-describedby={ids.periodNote}>
-          <legend>First BAS period to prepare in LedgerForce</legend>
-          {periods.map((p, i) => (
-            <label key={p.from} className="check">
-              <input
-                type="radio"
-                name="first_bas_period"
-                checked={a.firstBasPeriodFrom === p.from}
-                onChange={() => {
-                  set({ firstBasPeriodFrom: p.from });
-                }}
-              />
-              <span>{periodLabel(p, a.basFrequency, i === 0)}</span>
-            </label>
-          ))}
-          <p className="admin-note" id={ids.periodNote}>
-            {FIRST_PERIOD_NOTE}
-          </p>
-        </fieldset>
-        <p className="admin-note">
-          Amounts are in Australian dollars (AUD). LedgerForce starts you with the Australian
-          services chart of accounts; you can add and rename accounts later.
-        </p>
-        <Refusal error={create.isError && !isStepUp(create.error) ? create.error : null} />
-        <div className="gl-actions">
-          <button type="submit" className="primary" disabled={create.isPending}>
-            {create.isPending ? 'Creating the company…' : 'Create the company'}
-          </button>
-        </div>
-      </form>
+          <Refusal error={create.isError && !isStepUp(create.error) ? create.error : null} />
+          <div className="gl-actions">
+            <button type="submit" className="primary" disabled={create.isPending}>
+              {create.isPending ? 'Creating the company…' : 'Create the company'}
+            </button>
+          </div>
+        </form>
+      </section>
     </>
   );
 }

@@ -3,7 +3,7 @@
  * company. The web app, served by Vite, talks to the real NestJS API on a real PostgreSQL as
  * lf_app; Chromium (Playwright) opens a page as the Owner, gets "Set up your company" instead,
  * answers it with the keyboard and mouse, creates the company and lands on the page it asked for.
- * A bookkeeper of a tenant with no company is told the owner has not set it up yet. At 1440 and
+ * An accountant of a tenant with no company is told the owner has not set it up yet. At 1440 and
  * 390 with axe (WCAG 2.2 AA) and no horizontal scroll. The page's fetch requests go to the API with
  * the person's session cookie; nothing else is changed.
  */
@@ -209,6 +209,8 @@ describe('SS-PLAT-576 through the real API: before the first company [T-0516]', 
         await page.getByRole('textbox', { name: /^Name customers see/ }).fill('Harbour Co');
         await page.getByRole('textbox', { name: /^ABN/ }).fill('51 824 753 556');
         await basis.getByRole('radio', { name: /^Accrual/ }).check();
+        // What was missing follows the answers: nothing is missing now.
+        expect(await page.getByRole('alert').count()).toBe(0);
         await checks(page, width);
         await shoot(page, title, `first-company-form-${String(width)}`);
 
@@ -232,10 +234,10 @@ describe('SS-PLAT-576 through the real API: before the first company [T-0516]', 
     );
   }
 
-  it(`${SCENARIO} real API: a bookkeeper sees that the owner has not set up the company yet [T-0516]`, async () => {
+  it(`${SCENARIO} real API: an accountant sees that the owner has not set up the company yet [T-0516]`, async () => {
     const width = 1440;
-    const bookkeeper = await personWithoutCompany('bookkeeper');
-    const { page, errors } = await realPage(width, bookkeeper.cookie);
+    const accountant = await personWithoutCompany('accountant');
+    const { page, errors } = await realPage(width, accountant.cookie);
     await page.goto(`${origin}/sales`);
     await page.getByRole('heading', { level: 1, name: 'Your company is not set up yet' }).waitFor();
     expect(await page.getByText('Your owner has not set up the company yet').count()).toBe(1);
@@ -243,7 +245,7 @@ describe('SS-PLAT-576 through the real API: before the first company [T-0516]', 
     await checks(page, width);
     await shoot(
       page,
-      `${SCENARIO} real API: a bookkeeper sees that the owner has not set up the company yet [T-0516]`,
+      `${SCENARIO} real API: an accountant sees that the owner has not set up the company yet [T-0516]`,
       'first-company-not-owner-1440',
     );
     expect(errors).toEqual([]);
