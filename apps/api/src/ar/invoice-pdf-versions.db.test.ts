@@ -459,3 +459,128 @@ async function countRequests(): Promise<number> {
   );
   return rows[0]?.n ?? 0;
 }
+
+describe('SS-PLAT-571 the decision is bound to the recipient shown; a failed request names its Sync issue [T-0508]', () => {
+  let held: PostedInvoiceFixture;
+  let approverId = '';
+  const hq = () => `?company_id=${held.f.companyId}`;
+  const reviewPath = () => `/ar/invoices/${held.invoiceId}/pdf/review${hq()}`;
+  const viewOf = async () =>
+    (await (await call('GET', reviewPath(), 'heldApprover')).json()) as {
+      digest: string;
+      pending: boolean;
+      pending_issue_id: string | null;
+      email: { sends: boolean; to: string[]; cc: string[]; recipients_digest: string | null };
+    };
+  const decideHeld = (body: Record<string, unknown>) =>
+    call('POST', reviewPath(), 'heldApprover', { 'idempotency-key': randomUUID() }, body);
+  const requests = async () =>
+    (
+      await held.f.admin.query<{ id: string; payload: Record<string, unknown> }>(
+        `SELECT id, payload FROM app.outbox_event
+          WHERE tenant_id = $1 AND aggregate_id = $2 AND topic = $3 AND payload ? 'reviewId'`,
+        [held.f.tenantId, held.invoiceId, INVOICE_PDF_REQUESTED],
+      )
+    ).rows;
+
+  beforeAll(async () => {
+    held = await createPostedInvoiceFixture('01900000-0000-7000-8000-000000509003', {
+      tdb: hist.f.tdb,
+    });
+    const content = Buffer.from('%PDF-1.7\nlegacy held\n%%EOF');
+    await held.f.inTenant((trx) =>
+      trx
+        .insertInto('app.document_rendition')
+        .values({
+          company_id: held.f.companyId,
+          document_type: CUSTOMER_INVOICE,
+          document_id: held.invoiceId,
+          file_name: `${held.invoiceNo}.pdf`,
+          content_type: 'application/pdf',
+          size_bytes: content.length,
+          sha256: createHash('sha256').update(content).digest('hex'),
+          content,
+          source_event_id: null,
+        })
+        .execute(),
+    );
+    // The invoice email waits for its PDF: an unhandled request of the email (held).
+    await held.f.inTenant((trx) =>
+      outbox.publish(trx, {
+        companyId: held.f.companyId,
+        topic: INVOICE_PDF_REQUESTED,
+        aggregateType: 'customer_invoice',
+        aggregateId: held.invoiceId,
+        payload: { partyId: held.partyId, purpose: 'invoice_email' },
+      }),
+    );
+    approverId = await person(held, 'heldApprover', 'approver');
+  }, 240_000);
+
+  afterAll(async () => {
+    await (held as PostedInvoiceFixture | undefined)?.f.close();
+  });
+
+  it('SS-PLAT-571 the view gives the recipients digest; a decision with a stale one is 409 review_recipient_changed and records nothing; the reloaded view shows the new recipient and its digest is accepted', async () => {
+    const v = await viewOf();
+    expect(v.email).toMatchObject({ sends: true, to: ['a•••@acme.example'], cc: [] });
+    expect(v.email.recipients_digest).toMatch(/^[0-9a-f]{64}$/);
+    expect(v.pending_issue_id).toBeNull();
+    await held.f.admin.query(
+      `UPDATE app.party_contact SET email = 'new.accounts@acme.example'
+        WHERE id IN (SELECT contact_id FROM app.party_contact_role
+                      WHERE party_id = $1 AND role = 'billing_to')`,
+      [held.partyId],
+    );
+    const stale = await decideHeld({
+      ...reissueBody(v.digest),
+      email_sends: true,
+      email_recipients_digest: v.email.recipients_digest,
+    });
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({
+      error: 'review_recipient_changed',
+      message: expect.stringContaining('reload the page'),
+    });
+    expect(await requests()).toEqual([]);
+    const bad = await decideHeld({
+      ...reissueBody(v.digest),
+      email_sends: true,
+      email_recipients_digest: 'not-a-digest',
+    });
+    expect(bad.status).toBe(400);
+    const again = await viewOf();
+    expect(again.email.to).toEqual(['n•••@acme.example']);
+    const ok = await decideHeld({
+      ...reissueBody(again.digest),
+      email_sends: true,
+      email_recipients_digest: again.email.recipients_digest,
+    });
+    expect(ok.status).toBe(201);
+    const [request] = await requests();
+    expect(request?.payload).toMatchObject({
+      purpose: 'invoice_email',
+      recipientsSha256: again.email.recipients_digest,
+    });
+  });
+
+  it('SS-PLAT-571 while the request’s failure is open the view names the Sync issue to retry; once ignored, the review is no longer pending', async () => {
+    const [request] = await requests();
+    const { rows } = await held.f.admin.query<{ id: string }>(
+      `INSERT INTO app.sync_issue
+         (tenant_id, company_id, event_id, handler, connector, status, attempts, error_name,
+          error_code, retryable, error_message, dead_letter_job_id, first_failed_at, last_failed_at)
+       VALUES ($1, $2, $3, 'documents.invoice_pdf', 'documents', 'open', 1, 'RenditionError',
+               'RENDER_FAILED', false, 'failed', gen_random_uuid(), clock_timestamp(), clock_timestamp())
+       RETURNING id`,
+      [held.f.tenantId, held.f.companyId, request?.id],
+    );
+    const issueId = rows[0]?.id ?? '';
+    expect(await viewOf()).toMatchObject({ pending: true, pending_issue_id: issueId });
+    await held.f.admin.query(
+      `UPDATE app.sync_issue SET status = 'ignored', status_changed_by = $2 WHERE id = $1`,
+      [issueId, approverId],
+    );
+    expect(await viewOf()).toMatchObject({ pending: false, pending_issue_id: null });
+  });
+});
