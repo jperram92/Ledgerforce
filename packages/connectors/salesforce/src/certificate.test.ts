@@ -1,5 +1,5 @@
 /**
- * SS-PLAT-50 — certificate checks (design §5.2: rotate every 12 months, alert 30 days before
+ * SS-PLAT-50 — certificate checks (design §5.2: rotate every 12 months, alert 30 days before; T-0518 DL-1829: 60 days before
  * expiry; RQ-0024 F5). The expiry status is a pure function; the scheduled job and notification
  * come with a later connector task.
  */
@@ -12,32 +12,32 @@ const DAY = 86_400_000;
 const NOW = new Date('2026-10-24T10:00:00Z');
 const at = (days: number, extraMs = 0) => new Date(NOW.getTime() + days * DAY + extraMs);
 
-describe('SS-PLAT-50: certificate expiry alert 30 days ahead', () => {
-  it('is ok at 31 days, expiring_soon at 30 and 29 days, with the days left', () => {
-    expect(EXPIRY_ALERT_DAYS).toBe(30);
-    expect(certificateExpiryStatus(at(31), NOW)).toEqual({
+describe('SS-PLAT-50: certificate expiry alert 60 days ahead', () => {
+  it('is ok at 61 days, expiring_soon at 60 and 59 days, with the days left', () => {
+    expect(EXPIRY_ALERT_DAYS).toBe(60);
+    expect(certificateExpiryStatus(at(61), NOW)).toEqual({
       status: 'ok',
-      daysLeft: 31,
-      notAfter: at(31),
+      daysLeft: 61,
+      notAfter: at(61),
     });
-    expect(certificateExpiryStatus(at(30), NOW)).toMatchObject({
+    expect(certificateExpiryStatus(at(60), NOW)).toMatchObject({
       status: 'expiring_soon',
-      daysLeft: 30,
+      daysLeft: 60,
     });
-    expect(certificateExpiryStatus(at(29), NOW)).toMatchObject({
+    expect(certificateExpiryStatus(at(59), NOW)).toMatchObject({
       status: 'expiring_soon',
-      daysLeft: 29,
+      daysLeft: 59,
     });
   });
 
-  it('counts whole days left: 30 days and 23 hours is still 30', () => {
-    expect(certificateExpiryStatus(at(30, 23 * 3_600_000), NOW)).toMatchObject({
+  it('counts whole days left: 60 days and 23 hours is still 60', () => {
+    expect(certificateExpiryStatus(at(60, 23 * 3_600_000), NOW)).toMatchObject({
       status: 'expiring_soon',
-      daysLeft: 30,
+      daysLeft: 60,
     });
-    expect(certificateExpiryStatus(at(31, -1), NOW)).toMatchObject({
+    expect(certificateExpiryStatus(at(61, -1), NOW)).toMatchObject({
       status: 'expiring_soon',
-      daysLeft: 30,
+      daysLeft: 60,
     });
   });
 
