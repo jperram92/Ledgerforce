@@ -9417,3 +9417,67 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   remaining Low findings are fixed and were read by the lead.
 - **Limits:** see the ADR (a zone confirmation raises an ignored late match once more; a completed
   reconciliation cannot be reopened, T-0514).
+
+### DL-1819 — T-0516 plan and scope: company creation here, Salesforce in T-0518 to T-0520
+- **Date:** 2026-12-27 · **By:** claude · **Task:** T-0516 · **Category:** process
+- **Decision:** T-0516 builds parts 1 to 6 of RQ-0270's plan, each merged green:
+  1. docs;
+  2. company-limit migration;
+  3. `createFirstCompany` and `POST /companies`;
+  4. web form and empty states;
+  5. T-0507 AC-3 test;
+  6. a green end-to-end test from an empty database.
+
+  Connecting Salesforce and running its inbound path are release-condition cards T-0518 to T-0520.
+  Not registered for GST (T-0521) and manual customers, products and invoices (T-0522) are known
+  limits.
+- **Why:** the coordinator accepted the plan with changes (DL-1827). No red test is merged.
+- **ADR:** ADR-0150 · **Status:** accepted
+
+### DL-1820 — The first company: what is seeded, who may create it, and the questions
+- **Date:** 2026-12-27 · **By:** claude · **Task:** T-0516 · **Category:** security
+- **Decision:** ADR-0150 decisions 1 to 4, 6, 7 and 8, in summary:
+  - one transaction as lf_app;
+  - Owner-only `settings.company.create` with step-up;
+  - the replay record is `app.company_creation`;
+  - entry series come from `SOURCE_TYPES`, document series from the modules' constants, and both
+    are re-ensured by setup on every start;
+  - the first BAS period is chosen, defaults to the current one, and starts the first tax-settings
+    row;
+  - the wording of the GST basis follows DL-1809.
+
+  The invoice and credit-note series are seeded with INV- and CN-, and the Owner can still change
+  prefix and digits in step 8 until the first number is issued.
+- **Why:** RQ-0270 G1, G2, G4 and G5, and the coordinator's changes 2 to 6.
+- **Alternatives:** leave the invoice series to step 8 unseeded (rejected: it is changeable anyway,
+  and seeding means a first invoice cannot fail on a missing series).
+- **ADR:** ADR-0150 · **Status:** proposed (security and accounting review)
+
+### DL-1821 — One company per tenant: advisory lock plus a database trigger reading a limit table
+- **Date:** 2026-12-27 · **By:** claude · **Task:** T-0516 · **Category:** security
+- **Decision:**
+  - `app.tenant_company_limit (tenant_id, max_companies)`: RLS on, lf_app SELECT only. A missing row
+    means 1.
+  - A trigger on `app.company` takes `pg_advisory_xact_lock` on the tenant and counts the active
+    companies.
+  - Fixtures that need two companies raise the limit as admin.
+- **Why:** a column on `app.tenant` would be writable by lf_app, and a unique index would have to be
+  dropped in Phase 2.
+- **ADR:** ADR-0150 decision 5 · **Status:** proposed (security review)
+
+### DL-1822 — T-0516 end-to-end test covers what works without Salesforce
+- **Date:** 2026-12-27 · **By:** claude · **Task:** T-0516 · **Category:** testing
+- **Decision:** The api-db test runs on an empty database with no direct insert. It uses:
+  - the real setup;
+  - `POST /companies`;
+  - a bank account;
+  - billing settings;
+  - a manual journal posted and approved through the API;
+  - a statement line matched to it;
+  - a nil BAS prepared and recorded;
+  - a check that the trial balance is zero.
+
+  The only stand-in is the signed-in session, as in every api-db test. T-0518 to T-0520 extend it
+  with Salesforce, an invoice and a receipt.
+- **Why:** coordinator change 1 (no red test merged).
+- **Status:** accepted

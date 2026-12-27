@@ -1,19 +1,19 @@
 ---
 id: RQ-0270
 title: What does a fresh install lack, in order, before its owner can issue an invoice, take a payment, match the bank and prepare a BAS through the product only? How should the first company be created?
-status: open
+status: answered
 opened: 2026-12-27
-resolved:
+resolved: 2026-12-27
 opened_by: claude
-linked_tasks: [T-0516, T-0507, T-0508]
+linked_tasks: [T-0516, T-0507, T-0508, T-0518, T-0519, T-0520, T-0521, T-0522]
 linked_adrs: [ADR-0150]
 superseded_by:
 ---
 
 # RQ-0270: First company on a fresh install
 
-Status stays `open` until the coordinator accepts the plan (T-0516 step 1). Nothing here is product
-code.
+The coordinator accepted the plan with six changes (DL-1827). See Addendum 1, which replaces the
+plan's details where they differ; ADR-0150 records the result.
 
 ## Question
 
@@ -344,3 +344,60 @@ IDs used:
   test will confirm it or add gaps.
 - **Medium** for the comparison. Xero comes from secondary sources; Odoo and ERPNext come from
   their own documentation.
+
+## Addendum 1 (2026-12-27): plan as accepted (DL-1827, DL-1819 to DL-1822)
+
+### Changes the coordinator made
+
+1. **Merged green, not red.** T-0516's end-to-end test is green when it merges. It covers:
+   - setup;
+   - company;
+   - bank account;
+   - billing settings;
+   - a manual journal posted and approved through the API;
+   - a statement line matched to it;
+   - a nil BAS prepared and recorded;
+   - a zero trial balance.
+
+   T-0518 to T-0520 extend it.
+2. **The GST basis wording follows DL-1809.** The basis can be corrected until the first BAS,
+   single-supply contract or GST adjustment is recorded, and not after that.
+3. **One more question: the first BAS period LedgerForce prepares.** The default is the current
+   one. The first tax-settings row starts on its first day.
+4. **Entry series come from `SOURCE_TYPES`.** A test fails when a source type has no series, and this
+   also covers a company that already exists.
+5. **The Owner can still choose the invoice series afterwards** (prefix and digits, as billing
+   settings allow now).
+6. **Seeds run as lf_app under RLS.**
+
+### Finding 4: readers of tax settings for a date before the first row
+
+The first row now starts at the first BAS period, which can be later than earlier documents,
+opening balances and the fiscal year start. Every reader of `app.tax_settings`
+(`grep app.tax_settings`, `taxSettingsOf`) was checked for a date before the first row.
+
+| Reader | Before the first row | Verdict |
+|---|---|---|
+| `prepareBas` / `basisForPeriod` (`packages/modules/tax/src/bas-preparation.ts:63`) | 422 `NO_TAX_SETTINGS` "no GST basis is in force … on <from>" | Clear refusal. A period lodged elsewhere cannot be prepared. |
+| `defaultBasPeriod` (`bas-default-period.ts`) | Starts from the first row (`settingsStartOn`); never names an earlier period | Right answer. This is the reason for the change (T-0503 review m3). |
+| Waiting decreases and the earlier-period warnings (`ar/src/single-supply-bas.ts:936, 2041`) | Read only from rows and lodgements. Single-supply contracts cannot exist before the first row (next line). | Right answer. |
+| Single-supply contract creation (`single-supply.ts:301`) | `INVALID_SINGLE_SUPPLY` "no GST basis is in force on <date>" | Clear refusal. |
+| Single-supply receipt, final invoice, variation, cancel, reversal (`single-supply*.ts`) | `BASIS_CHANGED` with "the basis in force on <date> is null". A refusal, but badly worded. Reaching it needs an event dated before the first period on a contract made after it. | Refusal, safe. The wording is a Low follow-up (T-0516 report). |
+| Credit-note presentation (`credit-note-bas.ts:89`) | No setting, so `net` (no GST-ADJ coding) | Right answer. A credit note dated before LedgerForce's first BAS belongs to a BAS lodged elsewhere; one dated later is coded by the row in force on its date. |
+| Invoices, receipts, journals, bank | Do not read tax settings. GST is coded per line by tax code, and the BAS reads the period. | Right answer. Cash basis: a receipt in the first period for an earlier invoice counts in that period, which is correct for cash. Accrual: earlier invoices fall in periods lodged elsewhere. |
+| Opening balances (`setup/src/opening-balances.ts`) | Do not read tax settings. The journal has no tax codes. Open items carry `gst_amount`. | Right answer. |
+| Salesforce inbound and other imports | Not wired (G7). When they are, documents dated before the first row behave like invoices above. | Nothing to do now; noted for T-0519. |
+| Wizard step 3 validator (`wizard-validators.ts:94`) | Reads the row in force today. The first period starts no later than today, so a row is always in force. | Right answer. |
+| Release check T-0510 (`release-check-t0510.ts`) | Counts rows per company | Unaffected. |
+
+**Conclusion:** starting the first row at the first BAS period is safe. No reader gives a wrong
+answer, and each refusal names the date.
+
+### Finding 5: bounds of the first BAS period
+
+- Allowed: any BAS period of the chosen frequency (calendar quarters; annual means July to June, as
+  in `basPeriodContaining`) that starts no later than the period containing today (report time zone)
+  and ends on or after the start of the current fiscal year.
+- The default is the period containing today.
+- A later period is refused: no period ahead is promised.
+- An earlier fiscal year is refused: the opening balances step covers history.
