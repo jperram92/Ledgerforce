@@ -149,25 +149,31 @@ superseded_by:
    refusing a change "once there is history" let a change be scheduled before the first document
    (GST over-reported by 100.00 when an August invoice is paid in October) and moved over a
    recorded BAS. In the first release a company therefore has one GST basis over its whole settings
-   history. A basis chosen wrongly at set-up can be corrected, every row together, until the company
-   has a recorded BAS, a single-supply contract or a line coded GST-ADJ. Settings that already hold
-   two bases (older data) prepare and record no BAS from the change on, and the change can be undone
-   when everything recorded was made on the remaining basis. Until then LedgerForce's BASs from the
-   change on must not be recorded or relied on.
+   history. The basis is changed only by saving it from the first settings date, which applies it
+   to every settings row; that is allowed while every recorded BAS, single-supply contract and line
+   coded GST-ADJ was made on that basis (none at all counts as yes). Settings that already hold two
+   bases (older data) prepare and record no new BAS from the change on; a BAS already recorded
+   still opens, replays, shows what it stored and can be confirmed (accounting review 3 R1,
+   DL-1823). Until the company has one basis again, LedgerForce's BASs from the change on must not
+   be recorded or relied on.
 
-   Release notes text: "LedgerForce keeps one GST accounting method (cash or accruals) for each
-   company. Choose it with care at set-up. Until the company has a recorded BAS, a single-supply
-   contract or a line coded GST-ADJ (a bad-debt write-off or an ATO adjustment of a credit note),
-   you can correct it in the tax settings by saving the other method from the first month. After
-   that, if the method is wrong, or your company must change method (for example because its
-   turnover reaches $10 million, or the ATO moves it), do not record further BASs in LedgerForce:
-   its BAS figures would be on the wrong method. Prepare and lodge them with a registered tax or BAS
-   agent, who can work from the company's documents and the general ledger detail report. You can
-   keep using LedgerForce for invoices, payments and reports." Each step was checked in the product
-   on 2026-12-27: the correction (`PUT /setup/tax` from the first month), not recording a BAS, the
-   general ledger detail report (`GET /reports/gl/detail`). Setting the company up again with the
-   right method is **not** offered: LedgerForce has no way yet to create a company (no product path
-   inserts one), so the text does not suggest it. Nothing is promised about when T-0509 comes.
+   Release notes text (review 3 m5, m6, m7): "LedgerForce keeps one GST accounting method (cash or
+   accruals) for each company. Choose it with care at set-up. You can change it in the tax settings
+   only by saving the other method from the first month, which applies it to the whole history;
+   that is possible until the company has a recorded BAS, a single-supply contract or a line coded
+   GST-ADJ (a bad-debt write-off or an ATO adjustment of a credit note) made on the other method.
+   After that: if the method was wrong from the start, do not record further BASs in LedgerForce;
+   prepare and lodge them with a registered tax or BAS agent, and ask the agent whether BASs
+   already lodged must be corrected with the ATO. If your company must change method from a date
+   (for example because its turnover reaches $10 million, or the ATO moves it), its BASs for
+   periods before that date stay right in LedgerForce; prepare those from the change with the
+   agent. The agent can work from the company's documents and the general ledger detail report.
+   You can keep using LedgerForce for invoices, payments and reports." Each step was checked in
+   the product: the first-month save (`PUT /setup/tax`), not recording a BAS, the documents, and
+   the general ledger detail report (`GET /gl/detail`; it shows no tax code and no allocation of
+   payments to documents, so the agent needs the documents as well). Setting the company up again
+   with the right method is **not** offered: LedgerForce has no way yet to create a company (T-0516),
+   so the text does not suggest it. Nothing is promised about when T-0509 comes.
 
 ## Conclusion
 

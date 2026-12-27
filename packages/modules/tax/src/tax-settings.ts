@@ -288,7 +288,12 @@ export async function setTaxSettings(trx: Trx, s: SetTaxSettings): Promise<TaxSe
     ? existing.flatMap((r, i) =>
         r.gst_basis === s.gstBasis
           ? []
-          : [{ from: i === 0 ? null : r.effective_from, to: existing[i + 1]?.effective_from ?? null }],
+          : [
+              {
+                from: i === 0 ? null : r.effective_from,
+                to: existing[i + 1]?.effective_from ?? null,
+              },
+            ],
       )
     : [];
   if (spans.length > 0) {

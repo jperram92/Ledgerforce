@@ -86,14 +86,18 @@ const lastDayIn = (message: string) => {
 const BASIS_CHANGE_WHY =
   'LedgerForce cannot yet move documents between the cash and accruals methods, so a BAS after a change of basis would be wrong.';
 
-/** What a company on the wrong basis can do (T-0499 M2, DL-1809); each step is possible today. */
+/**
+ * What a company on the wrong basis can do (T-0499 M2, review 3 m5, m6; DL-1809, DL-1823); each step
+ * is possible today. The two cases differ: wrong from the start, and a change of method from a date.
+ */
 const WRONG_BASIS_ADVICE =
-  'If the basis turns out to be wrong after that, or the company must change method (for example because its turnover has grown), do not record further BASs in LedgerForce: prepare them with a registered tax or BAS agent.';
+  'If the basis was wrong from the start, do not record further BASs in LedgerForce: prepare them with a registered tax or BAS agent, and ask the agent whether BASs already lodged must be corrected with the ATO. ' +
+  'If the company must change method from a date (for example because its turnover has grown), its BASs for periods before that date stay right in LedgerForce; prepare those from the change with the agent.';
 
 /** Said on the settings page before the form (T-0499, DL-1809). No promise of when that changes. */
 export const BASIS_CHANGE_NOTE =
   `A company has one GST basis in LedgerForce. Choose it with care: ${BASIS_CHANGE_WHY} ` +
-  'A basis chosen wrongly at set-up can be corrected by saving the other basis from the first month, until the company has a recorded BAS, a single-supply contract or a line coded GST-ADJ (a bad-debt write-off or an ATO adjustment of a credit note). ' +
+  'The basis is changed only by saving it from the first month, which applies it to every settings row; that is allowed until the company has a recorded BAS, a single-supply contract or a line coded GST-ADJ (a bad-debt write-off or an ATO adjustment of a credit note) made on the other basis. ' +
   WRONG_BASIS_ADVICE;
 
 /** A tax-settings refusal in plain words; null for anything else. */

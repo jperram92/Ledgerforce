@@ -607,7 +607,7 @@ test.describe('T-0499 a company has one GST basis', () => {
       body: {
         error: 'BASIS_CHANGE_REFUSED',
         message:
-          'A company has one GST basis in LedgerForce: this save would give it both the cash and the accruals basis. LedgerForce cannot yet move documents between the cash and accruals methods, so a BAS after a change of basis would be wrong. To correct a basis chosen wrongly at set-up, save the other basis from the first settings date, 1 Jul 2026.',
+          'A company has one GST basis in LedgerForce, and after this save its settings would hold both the cash and the accruals basis. LedgerForce cannot yet move documents between the cash and accruals methods, so a BAS after a change of basis would be wrong. The basis is changed only by saving it from the first settings date, 1 Jul 2026: that save applies it to every settings row.',
       },
     });
     await open(page, '/settings/tax', 1440);
@@ -635,9 +635,11 @@ test.describe('T-0499 a company has one GST basis', () => {
     await page.getByLabel('Applies from').fill('2026-10');
     await page.getByRole('button', { name: 'Save tax settings' }).click();
     await expect(page.getByRole('alert')).toContainText(
-      'A company has one GST basis in LedgerForce: this save would give it both the cash and the accruals basis.',
+      'A company has one GST basis in LedgerForce, and after this save its settings would hold both the cash and the accruals basis.',
     );
-    await expect(page.getByRole('alert')).toContainText('save the other basis from the first');
+    await expect(page.getByRole('alert')).toContainText(
+      'The basis is changed only by saving it from the first settings date, 1 Jul 2026',
+    );
     expect(f.tax.settings?.gst_basis).toBe('accrual');
     await evidence('SS-PLAT-563', 'tax-basis-refused');
     await assertPage(page, 1440);

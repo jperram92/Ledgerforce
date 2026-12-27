@@ -209,6 +209,8 @@ describe('SS-PLAT-563 one GST basis per company [T-0499, DL-1809]', () => {
       'GST-ADJ',
       'do not record further BASs in LedgerForce',
       'registered tax or BAS agent',
+      'already lodged must be corrected with the ATO',
+      'stay right in LedgerForce',
     ])
       expect(BASIS_CHANGE_NOTE).toContain(words);
     expect(BASIS_CHANGE_NOTE).not.toMatch(/soon|coming|later release/i);

@@ -175,7 +175,9 @@ export class TaxSettingsController {
     const was = new Map(history.map((h) => [h.effectiveFrom, h]));
     const changedRows = (await taxSettingsHistory(trx, companyId)).filter((r) => {
       const old = was.get(r.effectiveFrom);
-      return r.effectiveFrom !== saved.effectiveFrom && old !== undefined && shown(old) !== shown(r);
+      return (
+        r.effectiveFrom !== saved.effectiveFrom && old !== undefined && shown(old) !== shown(r)
+      );
     });
     const otherBefore = changedRows.map((r) => settingsView(was.get(r.effectiveFrom) ?? null));
     const otherAfter = changedRows.map((r) => settingsView(r));

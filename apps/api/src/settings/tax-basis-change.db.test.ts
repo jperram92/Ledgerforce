@@ -253,13 +253,13 @@ describe('SS-PLAT-564 a recorded BAS always opens, whatever the settings are (ol
     );
     await seedOlderTaxSettings(f.admin, co, [['2026-09-01', 'cash', 'monthly']]);
 
-    const oct = await prepVia(co, '2026-09-01', '2026-09-30');
-    expect(oct.status).toBe(200);
-    const ob = await json(oct);
-    expect(ob['lodgement']).toMatchObject({ lodged_on: '2026-10-21' });
-    expect(ob['snapshot']).not.toBeNull();
-    expect(ob['gst_reconciliation']).toBeDefined();
-    const warning = (ob['lodged_bas_warnings'] as { code: string; message: string }[]).find(
+    const sep = await prepVia(co, '2026-09-01', '2026-09-30');
+    expect(sep.status).toBe(200);
+    const sb = await json(sep);
+    expect(sb['lodgement']).toMatchObject({ lodged_on: '2026-10-21' });
+    expect(sb['snapshot']).not.toBeNull();
+    expect(sb['gst_reconciliation']).toBeDefined();
+    const warning = (sb['lodged_bas_warnings'] as { code: string; message: string }[]).find(
       (w) => w.code === 'BASIS_CHANGED',
     );
     expect(warning?.message).toContain('1 Sep 2026');
@@ -269,12 +269,14 @@ describe('SS-PLAT-564 a recorded BAS always opens, whatever the settings are (ol
     expect(replay.status).toBe(200);
     expect(await json(replay)).toMatchObject({ replayed: true });
 
-    const nov = await prepVia(co, '2026-10-01', '2026-10-31');
-    expect(nov.status).toBe(200);
-    const nb = await json(nov);
-    expect(nb['snapshot']).toBeNull();
-    const id = String((nb['lodgement'] as { id?: string; lodgement_id?: string }).id ??
-      (nb['lodgement'] as { lodgement_id?: string }).lodgement_id);
+    const oct = await prepVia(co, '2026-10-01', '2026-10-31');
+    expect(oct.status).toBe(200);
+    const ob = await json(oct);
+    expect(ob['snapshot']).toBeNull();
+    const id = String(
+      (ob['lodgement'] as { id?: string; lodgement_id?: string }).id ??
+        (ob['lodgement'] as { lodgement_id?: string }).lodgement_id,
+    );
     const confirm = await call('POST', `/tax/bas/lodgements/${id}/confirmation`, 'accountant', {
       company_id: co,
       claimed: [],
