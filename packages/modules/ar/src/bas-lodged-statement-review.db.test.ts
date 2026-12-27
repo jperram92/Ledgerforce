@@ -142,7 +142,8 @@ describe('SS-PLAT-560: statements hold the labels as presented on the BAS [T-046
         claimed: [],
         checked: c(d),
         reason: 'as lodged',
-        labels: { '1B': '75.01' },
+        // Re-review 3 S3 (A13 R23b, DL-1836): an empty 1A is not known, so the nil 1A is typed.
+        labels: { '1A': '0', '1B': '75.01' },
       });
       const w = find((await prepare(x, AUG)).lodgedBasWarnings, 'STATEMENT_LABELS_DIFFER');
       expect(w).toHaveLength(1);

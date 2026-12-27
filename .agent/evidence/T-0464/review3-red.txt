@@ -1,0 +1,16 @@
+     × S1a: a payback of a decrease claimed once warns with the count, the BASs, the GST over-paid; correcting the payback ends it 2170ms
+     × S1b, S1c: paid back on two later BASs, or twice in one record: 0 times, over-paid, every BAS named by lodgement day 1542ms
+     × S1d: paid back, then the second claimer revised out too: 0 times, over-paid 1143ms
+     × S1e: a label correction of a BAS with no entered 1A and 1B warns, naming the BAS and the missing figures 1012ms
+     × revision, revision, correction: the warning stays; confirmed, it stays away through a correction 909ms
+     × only 1A, or only 1B: cannot compare, names the missing figure, states no payment; a typed 0 compares 664ms
+     × claimed by September (lodged first, recorded later) and October: August names September 681ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [] to deeply equal [ '07', '08', '11' ]
+AssertionError: expected [] to deeply equal [ '07', '08', '09', '10', '11' ]
+AssertionError: expected [] to deeply equal [ '07', '09', '11' ]
+AssertionError: expected [] to have a length of 1 but got +0
+AssertionError: expected [] to have a length of 1 but got +0
+AssertionError: expected [ { …(9) } ] to deeply equal []
+AssertionError: expected { Object (from, to) } to deeply equal { Object (from, to) }
+      Tests  7 failed | 1 passed (8)

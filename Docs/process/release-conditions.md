@@ -50,6 +50,7 @@ keep the row and add the date and commit to its Source column.
 | Limit | What people do meanwhile | Source |
 |---|---|---|
 | A completed bank reconciliation cannot be reopened, so a line under it cannot be unmatched (card [T-0514](../../.agent/backlog/T-0514.md)) | For a late-match issue under a completed reconciliation: if the line is not the payout, record the deposit's own entry in an open period only if it is missing from the books (the failure entry already cancelled the payout), post nothing else, and ignore the issue with a note. Not a release condition: there is a workaround and no balance is wrong | T-0500 bank re-review 2, DL-1816 |
+| A GST difference between the labels entered for a lodged BAS and LedgerForce's figures (STATEMENT_LABELS_DIFFER) shows only on that BAS, not on the BAS that follows | The preparer sees it when entering the labels, and it stays there until a later BAS records the correction or the BAS is revised; check each lodged BAS with entered labels before preparing the next | T-0464 accounting re-review 3 m4, DL-1836 |
 
 ## Queries to run at release
 

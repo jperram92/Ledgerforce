@@ -856,3 +856,50 @@ A property test follows every advice text that gives an amount and asserts the w
 | Correction rows: only with their statement, never changed; cross-tenant isolation | same file; `packages/db/src/rls.db.test.ts` | `pnpm test:db` |
 | `corrections`, `latest_confirmed`, `correction_sources` over HTTP, audited | `apps/api/src/tax/bas.db.test.ts` (SS-PLAT-561/562) | `pnpm test:api-db` |
 | The form records October's correction of September against the real API | `tests/e2e/web/bas-lodged-statement-real-api.spec.ts` (SS-PLAT-560) | Playwright |
+
+### A13, re-review 3 (2026-12-27): one claim count; labels not known; answers kept by corrections
+
+Status: **Accepted** with A13 (DL-1836). Source: `.agent/evidence/T-0464/accounting-review-3.md`
+(S1 to S3, m1 to m6). Supersedes, where they differ: R23a "a label not entered is nil"; R24a's
+"effective version is a revision"; R26's "open while claims less paybacks are two or more" as the
+only payback rule.
+
+- R30 (S1). **One count per decrease.** For each decrease an effective lodged BAS record claims or
+  pays back, the count is how often the effective records claim it less how often they pay it back
+  (a revision that leaves it out is already in the effective record). Exactly once is right. Two or
+  more is DECREASE_CLAIMED_TWICE (R26, R27, R29), which takes its paybacks from this count. Below one
+  after a payback is DECREASE_CLAIM_COUNT: one warning per decrease, with the claims, the paybacks,
+  the count, every BAS by lodgement day (claimers, then paybackers), the GST over-paid (a credit
+  error: its GST times one less the count) and both remedies: take a payback that was not on the
+  BAS as lodged out of that record, or claim the decrease on a later BAS and record it there. It
+  shows on each BAS in the count and on a BAS not yet lodged after all of them. A count of nought
+  with no payback is not this warning: the carry and attribution rules (A5, A6, T-0460's waiting
+  list) treat a decrease not yet claimed. Neither is refused: it may be what was lodged. The form
+  offers to pay back only an open double claim (two or more, not counting the paybacks of the record
+  being corrected); the API takes any claim the earlier record holds.
+  - R30c (S1e). A label correction of an earlier BAS with no entered 1A or 1B warns on the BAS that
+    records it (LABEL_CORRECTION_UNCHECKED): it names that BAS, the amount and the missing figures,
+    and asks for that BAS's labels as lodged, or for this record to be corrected.
+  - The waiting list's "claimed now in" names the first lodged claimer, as the warnings do (m2).
+- R23b (S3; supersedes R23a's nil). An empty 1A or 1B is not known, never nil; a nil label is typed
+  as 0. With only one of them entered, STATEMENT_LABELS_INCOMPLETE says which is missing and that the
+  GST cannot be compared, and states no payment. With neither entered there is no check. Negative
+  amounts read "-$75.01" (m3).
+- R24b (S2; supersedes R24a's trigger). A correction keeps the revision day and the answer of the
+  version it corrects. REVISIONS_OUT_OF_ORDER judges the version the head keeps: it warns while that
+  revision has an earlier day than a revision recorded before it and was not confirmed as the latest
+  the ATO holds; only a new revision answers it, never an unrelated correction.
+- m1. The form sends the `checked` list only when the person changed an answer; otherwise the module
+  keeps the answers of the corrected version (R28).
+- m4 (answered, DL-1836). A label difference stays on the BAS it concerns: the preparer sees it when
+  entering the labels, and it stays until corrected. It is listed in the release notes as a known
+  limit; the next BAS does not repeat it.
+- m5. T-0465 takes three conditions from this review: its `entry:`/`allocation:` items need an amount
+  the 1A less 1B check can count; the form must keep them when a record is corrected; and an item
+  can only be stored with a statement, not with the record made at lodgement (T-0465 card).
+
+| Covered by | Test | Command |
+|---|---|---|
+| R30 count below one after a payback (S1a to S1d), both remedies end it; R30c; R24b; R23b; m2; m3 | `packages/modules/ar/src/bas-lodged-statement-rereview3.db.test.ts` (SS-PLAT-560, 561, 562) | `pnpm test:db` |
+| R30 property: random claims, paybacks and revisions; a warning iff the count is not one; following it brings it to one | `packages/modules/ar/src/bas-claim-count.prop.db.test.ts` (SS-PLAT-561) | `pnpm test:db` |
+| m1 the form sends no answers it did not change | `tests/e2e/web/bas-lodged-statement-real-api.spec.ts` (SS-PLAT-560) | Playwright |

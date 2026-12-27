@@ -635,7 +635,7 @@ function CorrectionsFieldset({
                     set(i, { decrease: e.target.value });
                   }}
                 >
-                  <option value="">Choose a decrease</option>
+                  <option value="">Choose a decrease claimed twice</option>
                   {(source?.claimed ?? []).map((d) => (
                     <option
                       key={`${d.source_type}:${d.source_id}`}
@@ -742,6 +742,9 @@ function StatementForm({
   );
   // Review 1 M3: the decreases the preparer answered for; a prefilled tick left alone is no answer.
   const [answered, setAnswered] = useState<ReadonlySet<string>>(() => new Set());
+  // Re-review 3 m1: `checked` is sent only when the person changed an answer; otherwise a
+  // correction keeps the answers of the version it corrects.
+  const [answersChanged, setAnswersChanged] = useState(false);
   const [claimed, setClaimed] = useState<ReadonlySet<string>>(
     () =>
       new Set(
@@ -798,9 +801,13 @@ function StatementForm({
           claimed: candidates
             .filter((c) => claimed.has(keyOf(c)))
             .map((c) => ({ source_type: c.source_type, source_id: c.source_id })),
-          checked: candidates
-            .filter((c) => answered.has(keyOf(c)))
-            .map((c) => ({ source_type: c.source_type, source_id: c.source_id })),
+          ...(answersChanged
+            ? {
+                checked: candidates
+                  .filter((c) => answered.has(keyOf(c)))
+                  .map((c) => ({ source_type: c.source_type, source_id: c.source_id })),
+              }
+            : {}),
         },
         key,
       ),
@@ -924,7 +931,8 @@ function StatementForm({
         <legend>{kind === 'revision' ? 'Labels as revised' : 'Labels as lodged'}</legend>
         <p className="admin-note">
           As shown on the BAS: whole dollars or dollars and cents, no negative figures. Leave a
-          label empty if you do not have it.
+          label empty if you do not have it, and type 0 for a nil label: with 1A or 1B empty,
+          LedgerForce cannot compare the GST.
           {kind === 'correction'
             ? ' A correction with every label empty keeps the labels already recorded.'
             : ' With every label empty, no labels are recorded for this version.'}
@@ -969,6 +977,7 @@ function StatementForm({
                     else next.delete(keyOf(c));
                     setClaimed(next);
                     setAnswered(new Set(answered).add(keyOf(c)));
+                    setAnswersChanged(true);
                   }}
                 />{' '}
                 <label htmlFor={`${base}-dec-${String(i)}`}>
@@ -997,6 +1006,7 @@ function StatementForm({
                       if (e.target.checked) next.add(keyOf(c));
                       else next.delete(keyOf(c));
                       setAnswered(next);
+                      setAnswersChanged(true);
                     }}
                   />{' '}
                   <label htmlFor={`${base}-ans-${String(i)}`}>

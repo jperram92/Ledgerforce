@@ -199,7 +199,7 @@ test('SS-PLAT-562 a revision needs the confirmation that it was lodged with the 
   expect(f.errors).toEqual([]);
 });
 
-test('SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]', async ({
+test('SS-PLAT-560 October records the GST correction of September it reported, as the warning advises, sending no answers it did not change @ 1440 and 390 [T-0464 re-review 2 R1, re-review 3 m1]', async ({
   page,
   evidence,
 }) => {
@@ -227,6 +227,9 @@ test('SS-PLAT-560 October records the GST correction of September it reported, a
       expect((f.posted.at(-1) as Record<string, unknown>)['corrections']).toEqual([
         { kind: 'labels', source_lodgement_id: real.septemberId, amount: '-10.00' },
       ]);
+      // Re-review 3 m1: no answer was changed, so no `checked` list is sent (the record keeps its
+      // answers).
+      expect(f.posted.at(-1)).not.toHaveProperty('checked');
     }
     const included = page.getByRole('list', { name: 'Corrections of earlier BASs in this record' });
     await expect(included).toContainText(
