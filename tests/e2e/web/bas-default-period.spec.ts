@@ -132,6 +132,14 @@ async function fakeApi(page: Page, dflt: Record<string, unknown> | number) {
         return send(route, 200, { roles: ['accountant'], permissions: perms });
       if (path === '/companies')
         return send(route, 200, [{ id: CO, name: 'Harbour & Co Pty Ltd', base_currency: 'AUD' }]);
+      // T-0503: the BAS screen also asks for the oldest unrecorded period (a link only); every
+      // period here is recorded, so there is none. Not part of the default-period sequence below.
+      if (path === '/tax/bas/oldest-unrecorded-period')
+        return send(route, 200, {
+          period: null,
+          today: '2026-10-15',
+          time_zone: 'Australia/Sydney',
+        });
       if (path.startsWith('/tax/bas/')) f.calls.push(`${path}${url.search}`);
       if (path === '/tax/bas/default-period')
         return typeof dflt === 'number'
