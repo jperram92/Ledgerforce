@@ -9114,3 +9114,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   rechecks), payout-late-match.test (advice, longest case), web sync and settings logic, e2e
   settings-bank-timezone (changed meanwhile), bank-zone-notice (aligned), sync-issues-payout-late-match.
 - ADR: ADR-0148 decisions 2 and 4, limits · Status: accepted
+
+### DL-1793 — The invoice approval test names the status message it checks
+- **Date:** 2026-12-25 · **By:** claude (lead) · **Task:** T-0132, T-0487
+- **Decision:** `invoice-approve.spec.ts` finds the "Approved and posted as INV-000123" status by its
+  text instead of taking the only status on the page.
+- **Why:** GitHub's browser run on eaa81e1d failed because the invoice page can also show "Loading the
+  PDF versions…" as a status for a moment. Two statuses are right for the page; the assertion checks
+  the same text as before.
+- **Consequence:** no product change. 39 of 39 runs passed (13 tests, three times).
+
+### DL-1797 — One Gitleaks exception for a made-up Stripe test key in 87bb8fdb (owner approved)
+- **Date:** 2026-12-25 · **By:** product owner (approval in the session), claude (lead) · **Task:** T-0501
+- **Decision:** `.gitleaksignore` gets one commit-scoped fingerprint: 87bb8fdb,
+  `apps/worker/src/invoice-email-payment-link.db.test.ts` line 67, rule `stripe-access-token`.
+- **Why:** the value was written for the test and is no real key. The branch builds it at run time since
+  fee99b32, but GitHub scans the history of every pushed branch, so all scans failed. History is not
+  rewritten (directive 6).
+- **Consequence:** any other finding still fails the scan. Test values shaped like keys are built at run
+  time. A pull request starts a second set of checks; the lead waits for those too before merging.
+
+### DL-1811 — The security contract test accepts the one exception of DL-1797 (owner approved)
+- **Date:** 2026-12-25 · **By:** product owner (approval in the session), claude (lead) · **Task:** T-0501
+- **Decision:** `infra/test/security-workflow.contract.test.ts` accepts exactly the DL-1797 entry: the
+  full fingerprint of one line in one commit. Any other entry for the Stripe key rule still fails it.
+- **Why:** the test allows only the generic rule, apart from the narrow case of DL-0464, so it refused
+  the entry the owner had approved. The lead did not know of this limit when asking the first time and
+  asked again before changing a security test.
+- **Consequence:** tried with a second, invented Stripe entry: the test fails, as it should.
