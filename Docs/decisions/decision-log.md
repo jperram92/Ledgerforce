@@ -9481,3 +9481,15 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   with Salesforce, an invoice and a receipt.
 - **Why:** coordinator change 1 (no red test merged).
 - **Status:** accepted
+- **Amendment (build, part 6, 2026-12-27):** as built in
+  `apps/api/src/e2e/first-company.e2e.db.test.ts`:
+  - No stand-in session: the Owner signs in for the first time through a real OpenID Provider
+    (`oidc-provider`, as auth/oidc.db.test.ts), which completes the invitation setup made.
+  - `runSetup` is imported from `apps/worker/src/setup/setup.ts` by a relative path (test only;
+    apps/api does not depend on the worker package). Chosen over a new workspace dependency.
+  - A statement line can be matched only to a customer receipt, a supplier payment batch or a
+    Stripe payout (packages/modules/bank/src/matching.ts), or turned into a transaction; there is
+    no route that matches a line to a manual journal already posted. So the test turns the fee
+    line into a matched transaction and asserts that the deposit of the posted journal stays
+    unmatched. Reported to the coordinator as a gap needing its own card.
+  - "Trial balance zero" is checked as debits equal credits (net balances, 1,000.00 each side).
