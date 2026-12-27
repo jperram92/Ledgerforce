@@ -1,0 +1,25 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+ ❯ |unit| packages/modules/tax/src/bas-lodged-form.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-lodged-form.test.ts [ packages/modules/tax/src/bas-lodged-form.test.ts ]
+Error: Cannot find module './bas-lodged-form.ts' imported from /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/packages/modules/tax/src/bas-lodged-form.test.ts
+ ❯ packages/modules/tax/src/bas-lodged-form.test.ts:16:1
+     14|  */
+     15| import { describe, expect, it } from 'vitest';
+     16| import {
+       | ^
+     17|   centsIn,
+     18|   differsInLodgedForm,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  05:24:52
+   Duration  375ms (transform 28ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

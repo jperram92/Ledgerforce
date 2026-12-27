@@ -1,0 +1,99 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:39475
+ ❯ |db| packages/modules/ar/src/bas-lodged-form.db.test.ts (3 tests | 3 failed) 1776ms
+     × stores each presented label, G7 and G18 included, with its cents and its whole dollars 9ms
+     × the preparation gives the whole dollars, the snapshot says they are stored, and nothing is negative 89ms
+     × the reconciliation explains the cents of 1B, and the amount owed is given as lodged and in cents 76ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-lodged-form.db.test.ts > SS-PLAT-572 a recorded BAS stores its labels with cents and in whole dollars [T-0475] > stores each presented label, G7 and G18 included, with its cents and its whole dollars
+error: relation "app.bas_lodgement_record_lodged_label" does not exist
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ packages/modules/ar/src/bas-lodged-form.db.test.ts:53:11
+     51|       async (trx) =>
+     52|         (
+     53|           await sql<{ label: string; presented: string; lodged: string…
+       |           ^
+     54|             SELECT x.label, x.presented::text AS presented, x.lodged::…
+     55|               FROM app.bas_lodgement_record_lodged_label x
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ packages/modules/ar/src/bas-lodged-form.db.test.ts:53:11
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/ar/src/bas-lodged-form.db.test.ts:50:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-lodged-form.db.test.ts > SS-PLAT-572 a recorded BAS stores its labels with cents and in whole dollars [T-0475] > the preparation gives the whole dollars, the snapshot says they are stored, and nothing is negative
+AssertionError: expected undefined to match object { G18: '825.0000', …(2) }
+
+- Expected:
+{
+  "1B": "75.0000",
+  "G1": "0.0000",
+  "G18": "825.0000",
+}
+
++ Received:
+undefined
+
+ ❯ packages/modules/ar/src/bas-lodged-form.db.test.ts:81:30
+     79|   it('the preparation gives the whole dollars, the snapshot says they …
+     80|     const sep = await prepare(h, SEP);
+     81|     expect(sep.lodgedLabels).toMatchObject({ G18: '825.0000', '1B': '7…
+       |                              ^
+     82|     expect(Object.values(sep.lodgedLabels).every((v) => !v.startsWith(…
+     83|     expect(sep.snapshot?.lodgedLabels).toMatchObject({ G18: '825.0000'…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-lodged-form.db.test.ts > SS-PLAT-572 a recorded BAS stores its labels with cents and in whole dollars [T-0475] > the reconciliation explains the cents of 1B, and the amount owed is given as lodged and in cents
+AssertionError: expected { gstControl: '-75.0100', …(7) } to match object { lodged1B: '75.0000', …(1) }
+(8 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "centsLeftOut1B": "0.0100",
+-   "lodged1B": "75.0000",
++   "adjustment1B": "0.0000",
++   "carriedInTax": "0.0000",
++   "controlAfterMoves": "-75.0100",
++   "excludedTax": "0.0000",
++   "gstControl": "-75.0100",
++   "moved": [],
++   "reported1A": "-75.0100",
++   "unexplained": "0.0000",
+  }
+
+ ❯ packages/modules/ar/src/bas-lodged-form.db.test.ts:89:35
+     87|   it('the reconciliation explains the cents of 1B, and the amount owed…
+     88|     const sep = await prepare(h, SEP);
+     89|     expect(sep.gstReconciliation).toMatchObject({
+       |                                   ^
+     90|       lodged1B: '75.0000',
+     91|       centsLeftOut1B: '0.0100',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  05:24:54
+   Duration  5.31s (transform 1.60s, setup 0ms, import 1.96s, tests 1.78s, environment 0ms)
+
