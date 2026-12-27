@@ -64,6 +64,51 @@
       "provider": "claude",
       "timestamp": "2026-12-27T04:54:42.504Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-565",
+      "file": ".agent/evidence/T-0460/20261227-045742-tests-db.json",
+      "test": "6 test(s): packages/modules/ar/src/bas-waiting-notes.db.test.ts › SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] › AC-2 November (not lodged): recorded and unrecorded earlier periods, each with its period; $75.00 and held notes are not listed | packages/modules/ar/src/bas-waiting-notes.db.test.ts › SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] › AC-2 a period lists none of its own decreases as waiting; September lists nothing earlier | packages/modules/ar/src/bas-waiting-notes.db.test.ts › SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] › AC-2 the later cancellation on contract S leaves its earlier variation waiting for its own note | packages/modules/ar/src/bas-waiting-notes.db.test.ts › SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] › AC-2 note issued: lodged November still lists W1 and shows the note; December carries it in; a held note in an unrecorded period leaves the list | packages/modules/ar/src/bas-waiting-notes.db.test.ts › SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] › AC-2 ato_adjustment: the waiting decrease is claimed at 1B once held | packages/modules/ar/src/bas-waiting-notes.db.test.ts › SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] › AC-2 cash basis: the waiting refund is listed with a notice that the held-note rule is the conservative reading",
+      "commit": "bc1174af76aa-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T04:57:42.047Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-565",
+      "file": ".agent/evidence/T-0460/20261227-045747-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/tax/bas-waiting.db.test.ts › SS-PLAT-565 over HTTP: the BAS preparation returns the earlier decreases still waiting for their note [T-0460] › October lodged without the note: November lists the decrease with its period and lodgement day | apps/api/src/tax/bas-waiting.db.test.ts › SS-PLAT-565 over HTTP: the BAS preparation returns the earlier decreases still waiting for their note [T-0460] › the note issued after November is lodged: November still lists it, with the note",
+      "commit": "bc1174af76aa-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T04:57:47.723Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-045807-SS-PLAT-566-bas-waiting-notes-real-api-1440.png",
+      "test": "SS-PLAT-566 real API: November lists the recorded and the unrecorded earlier period @ 1440 [T-0460]",
+      "commit": "bc1174af76aa-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T04:58:07.200Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-045809-SS-PLAT-566-bas-waiting-notes-real-api-390.png",
+      "test": "SS-PLAT-566 real API: November lists the recorded and the unrecorded earlier period @ 390 [T-0460]",
+      "commit": "bc1174af76aa-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T04:58:09.009Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-045758-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas-waiting-browser.db.test.ts › SS-PLAT-566 through the real API: the BAS screen lists earlier decreases still waiting for their note [T-0460] › October recorded as lodged over HTTP | apps/api/src/tax/bas-waiting-browser.db.test.ts › SS-PLAT-566 through the real API: the BAS screen lists earlier decreases still waiting for their note [T-0460] › SS-PLAT-566 real API: November lists the recorded and the unrecorded earlier period @ 1440 [T-0460] | apps/api/src/tax/bas-waiting-browser.db.test.ts › SS-PLAT-566 through the real API: the BAS screen lists earlier decreases still waiting for their note [T-0460] › SS-PLAT-566 real API: November lists the recorded and the unrecorded earlier period @ 390 [T-0460]",
+      "commit": "bc1174af76aa-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T04:57:58.793Z",
+      "result": "passed"
     }
   ]
 }
