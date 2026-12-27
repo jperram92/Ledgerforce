@@ -14,8 +14,9 @@ superseded_by: none
 
 ## Status
 
-Proposed, 2026-12-27 (T-0519). Research: RQ-0272. Plan: the T-0519 card and DL-1831. It is not
-accepted until:
+Proposed, 2026-12-27 (T-0519). Research: RQ-0272. Plan: the T-0519 card, DL-1831 and DL-1832;
+accepted by the coordinator with changes (DL-1833; the first-import rule DL-1834). It is not accepted
+until:
 - the coordinator accepts the plan;
 - decision 5 passes an accounting review, with the comparison of other products that RQ-0272
   leaves open;
@@ -31,57 +32,75 @@ worker runs none of them (RQ-0270 G7). Running them needs:
 - a rule for deals won before the company used LedgerForce. The first import reads every
   Opportunity, and the closed-won source would invoice all of them (RQ-0272 F5).
 
-## Decision (proposed)
+## Decision (proposed; plan accepted with changes, DL-1833, DL-1834)
 
-1. **Tick and queues.** The owner-role scheduler fans out `salesforce.inbound.tick` per active
-   tenant every minute (ADR-0062 pattern). The worker's tick (lf_app) holds the streams and queues
-   `salesforce.import.step`, `salesforce.poll`, `salesforce.resync` and `salesforce.nightly`, each
-   with a per-company singleton key and its own concurrency, apart from the outbox queues.
-2. **Streams under leases.**
-   - One `/data/ChangeEvents` stream per active connection, in one worker process, owned through a
-     lease row (60 s, renewed every 20 s).
-   - The cursor's compare-and-set remains the second guard.
-   - At most `LF_SALESFORCE_MAX_STREAMS` per process.
-   - On every renewal the holder re-reads its connection and stops on a disconnect or a replaced
-     key.
-3. **Order without gap or double.**
-   - A stream starting at LATEST polls its CDC objects from their watermarks only after its first
-     server answer.
-   - The first import reads only after the stream has its cursor.
-   - CDC batches and import or poll sub-transactions take one advisory lock per company, so the
-     convergence rule (RQ-0103 F7) cannot interleave.
-   - The first import goes in reference order (Account, Contact, Product2, Opportunity, Order,
-     their lines), in bounded steps of sub-transactions of at most 200 rows.
-4. **No open transaction during a call to Salesforce.** Token refresh uses a lease column: claim
-   in a short transaction, exchange outside, store in a short transaction. Pages and describes are
-   already outside transactions.
-5. **First-import cut-off (accounting).**
-   - The billing settings gain a required `invoice_from` date.
-   - An Opportunity or Order won or activated before it is mirrored but never invoiced
+1. **Tick and queues.**
+   - The owner-role scheduler fans out `salesforce.inbound.tick` per active tenant every minute
+     (ADR-0062 pattern). It also fans out the daily certificate check (`raiseCertificateExpiryIssues`,
+     ADR-0151).
+   - The worker's tick (lf_app) and its start sweep of active connections queue
+     `salesforce.import.step`, `salesforce.poll`, `salesforce.resync` and `salesforce.nightly`.
+   - Each queue has a per-company singleton key and its own concurrency, apart from the outbox
+     queues.
+   - The connection events of ADR-0151 (`salesforce.connection.activated`, `.replaced`,
+     `.disconnected`) cause an immediate tick for their company.
+2. **Polling only in the first release** (DL-1833).
+   - All seven objects are polled (900 s, overlap 300 s), plus the nightly run.
+   - The CDC stream, with its leases, catch-up and per-process stream cap, is T-0524.
+   - Known limit: changes arrive within about 15 minutes.
+3. **Order, lock and bounded steps.**
+   - The first import reads the seven objects in reference order (Account, Contact, Product2,
+     Opportunity, Order, OpportunityLineItem, OrderItem), from ADR-0151's rows with a null watermark.
+   - It runs in bounded steps: at most five pages a step, sub-transactions of at most 200 rows,
+     each advancing the watermark.
+   - Ordinary polls and the nightly run wait until the import is done.
+   - Every apply transaction (import, poll, resync, nightly replay) takes one advisory lock per
+     company, so the convergence rule (RQ-0103 F7) cannot interleave.
+   - Two workers, a crash at any step, or a restore with an old watermark lose nothing and draft
+     nothing twice. The database holds a draft's uniqueness (`sales_invoice.source_key` UNIQUE,
+     `salesforce_billing_source.invoice_id` set once).
+4. **No open transaction during a call to Salesforce.**
+   - The token helper without one is built in T-0518 (DL-1833) and used here.
+   - Query pages and describes already run outside transactions.
+   - The write-back's own call inside a transaction is T-0525.
+5. **First-import cut-off (accounting; exact rule DL-1834).**
+   - `invoice_from` is required in the billing settings and defaults to the day of the first
+     connection.
+   - A source already won or activated when the first import reads it, with a won date before
+     `invoice_from`, is kept, marked left out, and never drafted automatically, whatever is edited
+     later.
+   - A source that becomes won after the first import read it is drafted, whatever its close date
+     says.
+   - Changing `invoice_from` later drafts nothing. A person may draft one left-out source on
+     purpose, once.
+   - Drafts made during the first import, and hand-drafted left-out sources, are never approved
      automatically.
-   - The default is the day the connection is first saved (report time zone). A person may choose
-     an earlier day, not before the first tax settings row.
-   - The import shows how many sources were left out.
+   - Left-out deals are counted and listed.
    - Reason: those deals were invoiced, and their GST reported, in the system used before; a
      second invoice would double revenue and GST.
 6. **Fallback and words.**
-   - When the stream cannot run, every object is polled until it runs again.
    - One Sync issue per connection and kind, in plain words.
    - Logs carry counts, ids and codes, never values.
 
 ## Consequences
 
-- Additive migrations: a lease table, import tables, `token_refresh_until`, `org_id` (T-0518) and
-  `invoice_from`. All tenant tables have RLS ENABLE + FORCE.
+- Additive migrations:
+  - import tables;
+  - `invoice_from`;
+  - the left-out columns on `salesforce_billing_source`.
+  - The lease table moves to T-0524; `org_id` and the token columns are T-0518's.
+  - All tenant tables have RLS ENABLE + FORCE.
 - No posting rule changes. Decision 5 only prevents drafts; the goldens are unchanged. A test
   proves no draft for a deal won before the date and one draft after it.
 - No new runtime dependency (the gRPC and Avro packages are ADR-0032's).
-- The write-back's in-transaction HTTP (T-0067) is not changed here; it is reported for its own
-  card.
+- The write-back's in-transaction HTTP (T-0067) is not changed here; it is card T-0525.
+- Polling-only means changes arrive within about 15 minutes until T-0524.
 
 ## Alternatives considered
 
-- **pg-boss jobs for the streams.** Rejected: a stream lives for hours, beyond a job's expiry, and
+- **Run the CDC stream in the first release.** Deferred to T-0524 (DL-1833): polling covers every
+  object without CDC set up in the customer's org, and keeps the first release small.
+- **pg-boss jobs for the streams** (for T-0524). Rejected: a stream lives for hours, beyond a job's expiry, and
   a job retry would replay batches.
 - **Advisory session locks for the streams.** Rejected: each needs a dedicated pooled connection
   for its whole life, and no table shows who holds what.

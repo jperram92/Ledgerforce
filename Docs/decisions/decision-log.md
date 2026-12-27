@@ -9480,3 +9480,95 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - **Why:** the coordinator asked whether ADR-0151's rows and events are enough for the first
   import and a later switch to CDC.
 - ADR: ADR-0152 (Proposed), ADR-0151 (Proposed, T-0518) · Status: proposed
+
+### DL-1833 — T-0519 plan accepted: polling-only first release, the CDC stream later (T-0524), the token helper in T-0518, parts merged separately
+- **Date:** 2026-12-27 · **By:** claude (builder E), on the coordinator's acceptance · **Task:** T-0519 · **Research:** RQ-0272 · Category: integration
+- **Decision:**
+  1. **Polling only.**
+     - The first release runs the seven objects by polling (900 s), plus the nightly run.
+     - The CDC stream, its leases, the catch-up poll and `LF_SALESFORCE_MAX_STREAMS` move to
+       T-0524, with the design from RQ-0272 F3, F4 and F6.
+     - Known limit: changes arrive within about 15 minutes.
+     - The T-0064 subscriber code stays as it is and is not started.
+     - Kept in T-0519: the per-company inbound lock, bounded import steps, the resync consumer, the
+       `/limits` share and back-off.
+  2. **`invoice_from`:** required, defaulting to the day of the first connection. The exact rule is
+     DL-1834 (accounting review before that part merges).
+  3. **Two workers, a crash in any step, a restore from backup with an old watermark:** nothing is
+     lost and nothing is drafted twice.
+     - A draft's uniqueness is held by the database: `sales_invoice (tenant_id, company_id,
+       source_key)` UNIQUE (0035), and `salesforce_billing_source.invoice_id` set once (0052).
+       The job is not relied on.
+  4. **The token helper** without an open transaction is built in T-0518 by builder C and used by
+     T-0519, and later by the write-back. The write-back's own call inside a transaction is T-0525.
+  5. **Parts merge separately.** The parts that do not need T-0518 come first: inbound lock and
+     page caps, the resync consumer, import tables and steps against the fake servers. A migration
+     takes the next free number at merge.
+- **Why:** the coordinator's acceptance of the plan (DL-1831, DL-1832) with these five decisions.
+- **Consequence:** ADR-0152 decisions 1–3 changed to match. T-0524 and T-0525 written. Parts table
+  on the T-0519 card updated.
+- ADR: ADR-0152 (Proposed) · Status: accepted (plan)
+
+### DL-1834 — First import and won deals: which deals the first import leaves out, how a person drafts one, never auto-approved (ADR-0152 decision 5; accounting review pending)
+- **Date:** 2026-12-27 · **By:** claude (builder E) · **Task:** T-0519 · **Research:** RQ-0272 F5, RQ-0106 · Category: accounting
+- **Decision (to be built in T-0519 part 3, test-first; an accounting review before it merges):**
+  - **`invoice_from`:**
+    - A required date in `salesforce_billing_settings`, set at wizard step 5 (T-0518). The default
+      is the day of the first connection, in the report time zone.
+    - The earliest allowed is the first tax settings row's start.
+    - It is read **only while the first import of the trigger object runs**.
+  - **(a) Already won at the first import, before `invoice_from`: left out.**
+    - Applies to a source (Opportunity or Order) that is already won or activated when the first
+      import reads it, and whose won date is before `invoice_from`.
+    - It is mirrored as usual and marked `left_out` (reason `won_before_invoice_from`, with the
+      won date seen and the time).
+    - It is never drafted automatically, whatever happens to it later: an edited close date,
+      reopened and won again, new lines.
+    - "Won again" after a reopen is shown on the list. It is not drafted, because reopening and
+      re-winning is often a data correction, and a second invoice for a deal invoiced in the old
+      system is the risk this rule exists for.
+  - **(b) Won after the first import read it: drafted.**
+    - Applies to a source that the first import read as not won, or that first appears after the
+      import, and that becomes won or activated later.
+    - It is drafted, whatever its close date says. Its issue date stays the source date moved by
+      the lock-date policy, as today (T-0069). The accounting review checks this.
+  - **(c) The won date.**
+    - Opportunity: `CloseDate`, the only standard date for when a deal was won. Already mapped,
+      editable by people. A null `CloseDate` on an already-won deal counts as before
+      `invoice_from` (left out).
+    - Order: `ActivatedDate`, set by Salesforce when the Order is activated, with `EffectiveDate`
+      as the fallback when it is not readable. This needs mapping, and a research addendum before
+      part 3 (RQ-0272 Q9).
+    - Whether `Opportunity.LastStageChangeDate` (read-only) can replace `CloseDate` for (a) is a
+      research question for the same addendum; until answered, `CloseDate`.
+    - Because the decision is taken once, at the first read, and stored, later edits of either date
+      change nothing.
+  - **(d) Changing `invoice_from` later, and drafting by hand.**
+    - Changing it after the import started re-evaluates nothing and drafts nothing.
+    - A person with `ar.invoice.create` can choose one left-out source and draft it on purpose,
+      with a reason. The draft is never auto-approved. The source records who released it and when.
+    - The database's `source_key` uniqueness makes it once.
+  - **(e) No automatic approval at the first import.** A draft created while the first import of
+    its trigger object runs, and a hand-drafted left-out source, are never approved automatically,
+    also with auto-approval on. `createDraftInvoice` gains an explicit `autoApprove: false` option
+    (AR).
+  - **Findable.**
+    - The import progress (T-0520) shows the count of left-out deals.
+    - A module function lists them (entity, record id, name, won date seen, amount, account,
+      reason, released or not) for the screen and the API.
+- **Why:**
+  - Deals won before LedgerForce were invoiced, and their GST reported, in the system used
+    before. A second invoice would double revenue and GST (RQ-0272 F5).
+  - Taking the decision once at the first read is the only rule that later edits cannot undo.
+- **Alternatives:**
+  - Decide by `CloseDate` at every evaluation. Rejected: an edited close date would draft an old
+    deal.
+  - Draft everything and let people void it. Rejected: auto-approval posts.
+  - Re-evaluate on an `invoice_from` change. Rejected: bulk drafting.
+- **Consequence:**
+  - Additive columns on `salesforce_billing_source` (left_out, its reason, won date seen, left-out
+    time, released by and at) and `salesforce_billing_settings.invoice_from`.
+  - No posting rule changes; goldens unchanged.
+  - Tests: the cases (a)–(e) against the fake servers, with two workers, crashes and an old
+    watermark.
+- ADR: ADR-0152 decision 5 · Status: proposed (accounting review required before merge)
