@@ -27,7 +27,7 @@ export type BasLodgementErrorCode =
   | 'INVALID_LODGEMENT'
   | 'ALREADY_LODGED'
   | 'PERIOD_OVERLAPS_LODGEMENT'
-  // T-0499 (DL-1786): the company's GST basis changed on or before the period's end.
+  // T-0499 (DL-1786, DL-1809): older settings change the GST basis on or before the period's end.
   | 'BASIS_CHANGED';
 
 export class BasLodgementError extends DomainError {

@@ -588,7 +588,7 @@ test('SS-PLAT-129: both screens are listed on the Settings page [T-0176]', async
   await expect(page).toHaveURL(/\/settings\/tax$/);
 });
 
-test.describe('T-0499 a change of GST basis is refused once it could make a BAS wrong', () => {
+test.describe('T-0499 a company has one GST basis', () => {
   test.use({ evidenceTaskId: 'T-0499' });
 
   test('SS-PLAT-563: the page says it before the form, and a refused change is said in plain words with nothing saved [T-0499]', async ({
@@ -604,14 +604,19 @@ test.describe('T-0499 a change of GST basis is refused once it could make a BAS 
     };
     f.refuse.set('/setup/tax', {
       status: 422,
-      body: { error: 'BASIS_CHANGE_REFUSED', message: 'refused' },
+      body: {
+        error: 'BASIS_CHANGE_REFUSED',
+        message:
+          'A company has one GST basis in LedgerForce: this save would give it both the cash and the accruals basis. LedgerForce cannot yet move documents between the cash and accruals methods, so a BAS after a change of basis would be wrong. To correct a basis chosen wrongly at set-up, save the other basis from the first settings date, 1 Jul 2026.',
+      },
     });
     await open(page, '/settings/tax', 1440);
-    const note = page.getByText(/^Choose the GST basis with care\./);
+    const note = page.getByText(/^A company has one GST basis in LedgerForce\./);
     await expect(note).toBeVisible();
     await expect(note).toContainText(
       'cannot yet move documents between the cash and accruals methods',
     );
+    await expect(note).toContainText('GST-ADJ');
     await expect(note).toContainText('registered tax or BAS agent');
     // Before the form: the note comes before the basis choice in the page.
     const before = await note.evaluate(
@@ -624,15 +629,15 @@ test.describe('T-0499 a change of GST basis is refused once it could make a BAS 
     expect(before).toBe(true);
     await expect(
       page.getByRole('group', { name: 'How you account for GST' }),
-    ).toHaveAccessibleDescription(/Choose the GST basis with care/);
+    ).toHaveAccessibleDescription(/A company has one GST basis in LedgerForce/);
     await evidence('SS-PLAT-563', 'tax-basis-note');
     await page.getByRole('radio', { name: /^Cash basis/ }).check();
     await page.getByLabel('Applies from').fill('2026-10');
     await page.getByRole('button', { name: 'Save tax settings' }).click();
     await expect(page.getByRole('alert')).toContainText(
-      'The GST basis cannot be changed: this company already has documents with GST, a contract or a recorded BAS.',
+      'A company has one GST basis in LedgerForce: this save would give it both the cash and the accruals basis.',
     );
-    await expect(page.getByRole('alert')).toContainText('registered tax or BAS agent');
+    await expect(page.getByRole('alert')).toContainText('save the other basis from the first');
     expect(f.tax.settings?.gst_basis).toBe('accrual');
     await evidence('SS-PLAT-563', 'tax-basis-refused');
     await assertPage(page, 1440);

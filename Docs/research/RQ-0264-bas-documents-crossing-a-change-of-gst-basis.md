@@ -1,7 +1,7 @@
 ---
 id: RQ-0264
 title: BAS after a change of GST basis — which documents cross the change, how LedgerForce reports them today, and what may be done before the transition rule is sourced
-status: answered for T-0499 (refuse a change of basis); open for T-0509 (transition rule)
+status: answered for T-0499 (one GST basis per company, Finding 8); open for T-0509 (transition rule)
 opened: 2026-12-24
 resolved: 2026-12-25 (T-0499 refusal; Q3 open for T-0509)
 opened_by: claude
@@ -133,13 +133,41 @@ superseded_by:
    the user (S10); for Xero no transition behaviour was found (S11); New Zealand's IRD uses an
    explicit adjustment on the return (S13). None was found that converts documents automatically.
    Refusing until LedgerForce can is stricter than these, and avoids a silently wrong BAS.
-7. **Q7: the honest way out (decision; text for the release notes, DL-1786).** "LedgerForce cannot
+7. **Q7: the honest way out (decision; text for the release notes, DL-1786; superseded by
+   Finding 8, DL-1809).** "LedgerForce cannot
    yet change a company's GST accounting method once it has documents with GST, payments, a
    contract or a recorded BAS. If your company must change method (for example because its
    turnover reaches $10 million, or the ATO moves it), ask a registered tax or BAS agent before the
    change takes effect. Until LedgerForce supports the change, you can keep using it for invoices,
    payments and reports, but prepare and lodge the BAS for periods from the change outside
    LedgerForce with your agent." Nothing is promised about when T-0509 comes.
+
+## Added 2026-12-27 (accounting review 2; DL-1809)
+
+8. **Finding 8: one GST basis per company; the way out for a company on the wrong basis
+   (decision, not law; supersedes Findings 4 and 7 for the first release).** Review 2 showed that
+   refusing a change "once there is history" let a change be scheduled before the first document
+   (GST over-reported by 100.00 when an August invoice is paid in October) and moved over a
+   recorded BAS. In the first release a company therefore has one GST basis over its whole settings
+   history. A basis chosen wrongly at set-up can be corrected, every row together, until the company
+   has a recorded BAS, a single-supply contract or a line coded GST-ADJ. Settings that already hold
+   two bases (older data) prepare and record no BAS from the change on, and the change can be undone
+   when everything recorded was made on the remaining basis. Until then LedgerForce's BASs from the
+   change on must not be recorded or relied on.
+
+   Release notes text: "LedgerForce keeps one GST accounting method (cash or accruals) for each
+   company. Choose it with care at set-up. Until the company has a recorded BAS, a single-supply
+   contract or a line coded GST-ADJ (a bad-debt write-off or an ATO adjustment of a credit note),
+   you can correct it in the tax settings by saving the other method from the first month. After
+   that, if the method is wrong, or your company must change method (for example because its
+   turnover reaches $10 million, or the ATO moves it), do not record further BASs in LedgerForce:
+   its BAS figures would be on the wrong method. Prepare and lodge them with a registered tax or BAS
+   agent, who can work from the company's documents and the general ledger detail report. You can
+   keep using LedgerForce for invoices, payments and reports." Each step was checked in the product
+   on 2026-12-27: the correction (`PUT /setup/tax` from the first month), not recording a BAS, the
+   general ledger detail report (`GET /reports/gl/detail`). Setting the company up again with the
+   right method is **not** offered: LedgerForce has no way yet to create a company (no product path
+   inserts one), so the text does not suggest it. Nothing is promised about when T-0509 comes.
 
 ## Conclusion
 

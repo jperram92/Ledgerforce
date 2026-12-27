@@ -1,7 +1,8 @@
 /**
- * SS-PLAT-563 (T-0499, DL-1786): a single-supply contract stores the GST basis in force on its
- * contract date (ADR-0089 R8), so once a company has one, a change of GST basis is refused, the
- * set-up exception included, even before anything is posted on it. Real PostgreSQL as lf_app.
+ * SS-PLAT-563 (T-0499, DL-1786, DL-1809): a single-supply contract stores the GST basis in force on
+ * its contract date (ADR-0089 R8), so once a company has one, a change of GST basis is refused (a
+ * second basis always is, DL-1809), the set-up correction included, even before anything is posted
+ * on it. Real PostgreSQL as lf_app.
  */
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { setTaxSettings } from '@ledgerforce/tax';

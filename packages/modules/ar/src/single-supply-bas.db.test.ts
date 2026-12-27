@@ -283,6 +283,13 @@ describe('SS-PLAT-232: single-supply BAS preparation', () => {
     expect(e.message).toContain('1 Mar 2027');
     // January: C5 does not exist yet.
     expect((await prepare('2027-01-01', '2027-01-31')).basisFlags).toEqual([]);
+    // The aged report this test also checked, kept on the last month before the change: C2
+    // (since 2026-10-15) and C3 (since 2026-11-20) are both over 90 days old at 28 February.
+    const feb = await prepare('2027-02-01', '2027-02-28');
+    expect(feb.agedUnbilled.map((x) => [x.reference, x.ageDays, x.balance])).toEqual([
+      ['C2', 136, '700.0000'],
+      ['C3', 100, '700.0000'],
+    ]);
   });
 
   it('SS-PLAT-232 AC-4 the basis guard applies: a period across the cash change is refused BASIS_CHANGED_IN_PERIOD [T-0218]', async () => {

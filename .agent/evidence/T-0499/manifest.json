@@ -55,6 +55,24 @@
       "provider": "unknown",
       "timestamp": "2026-12-25T06:36:16.526Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261227-051157-SS-PLAT-563-tax-basis-note.png",
+      "test": "web/settings-company-tax.spec.ts › T-0499 a company has one GST basis › SS-PLAT-563: the page says it before the form, and a refused change is said in plain words with nothing saved [T-0499]",
+      "commit": "3a308205001f-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:11:57.008Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261227-051157-SS-PLAT-563-tax-basis-refused.png",
+      "test": "web/settings-company-tax.spec.ts › T-0499 a company has one GST basis › SS-PLAT-563: the page says it before the form, and a refused change is said in plain words with nothing saved [T-0499]",
+      "commit": "3a308205001f-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:11:57.268Z",
+      "result": "passed"
     }
   ]
 }

@@ -1,0 +1,4 @@
+     × a refusal shows the API’s own text, which names the reason; without one it still says why and where to get advice 19ms
+     × the settings page says it before the form: one basis, the set-up correction and its three limits, and what a company on the wrong basis can do 3ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 13 passed (15)
