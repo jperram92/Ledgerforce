@@ -1,0 +1,281 @@
+
+Running 10 tests using 2 workers
+
+  ✘   1 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:382:1 › SS-PLAT-566 review 1 m1: a lodged BAS row says where another record now claims the decrease @ 1440 [T-0460] (6.7s)
+  ✘   2 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:295:3 › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 1440 [T-0460] (6.8s)
+  ✓   4 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:342:3 › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 1440 [T-0460] (2.2s)
+  ✘   3 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:396:1 › SS-PLAT-566 review 1 m2: with a warning and the list, the sentence above the labels points to both @ 1440 [T-0460] (6.4s)
+  ✘   5 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:295:3 › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 390 [T-0460] (5.7s)
+  ✓   7 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:342:3 › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 390 [T-0460] (1.7s)
+  ✘   6 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:409:1 › SS-PLAT-566 review 1 m3: two contracts with the same reference and date are told apart by the customer @ 390 [T-0460] (6.0s)
+  ✘   8 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:357:1 › SS-PLAT-566 a lodged BAS keeps its list: a note recorded after the lodgement is shown and counts from the next BAS @ 1440 [T-0460] (5.6s)
+  ✘   9 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:424:1 › SS-PLAT-566 review 1 m4: a note dated later names its own day @ 1440 [T-0460] (6.0s)
+  ✓  10 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:436:1 › SS-PLAT-566 with nothing waiting the section is not shown @ 1440 [T-0460] (939ms)
+
+
+  1) [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:295:3 › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 1440 [T-0460] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('table', { name: /^Earlier decreases (still )?waiting for an adjustment note/ }).locator('tbody tr').first()
+    Expected substring: "Get the note. Once it is held, LedgerForce carries the decrease into the first BAS lodged, at G1 and 1A."
+    Received string:    "W-1Contract variation1 Sept 2026 to 30 Sept 2026, lodged 21 Oct 202620 Sept 2026750.10750.10 dollars75.0175.01 dollarsG1 and 1A"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('table', { name: /^Earlier decreases (still )?waiting for an adjustment note/ }).locator('tbody tr').first() with timeout 5000ms
+      - waiting for getByRole('table', { name: /^Earlier decreases (still )?waiting for an adjustment note/ }).locator('tbody tr').first()
+        14 × locator resolved to <tr>…</tr>
+           - unexpected value "W-1Contract variation1 Sept 2026 to 30 Sept 2026, lodged 21 Oct 202620 Sept 2026750.10750.10 dollars75.0175.01 dollarsG1 and 1A"
+
+
+      308 |     await expect(rows.nth(0)).toContainText('W-1');
+      309 |     await expect(rows.nth(0)).toContainText('1 Sept 2026 to 30 Sept 2026, lodged 21 Oct 2026');
+    > 310 |     await expect(rows.nth(0)).toContainText(
+          |                               ^
+      311 |       'Get the note. Once it is held, LedgerForce carries the decrease into the first BAS lodged, at G1 and 1A.',
+      312 |     );
+      313 |     await expect(rows.nth(0)).toContainText('Acme 01 Pty Ltd');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/bas-waiting-notes.spec.ts:310:31
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-ec93e-s-G1-1A-and-1B-1440-T-0460--chromium/error-context.md
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-ec93e-s-G1-1A-and-1B-1440-T-0460--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-waiting-notes-SS-P-ec93e-s-G1-1A-and-1B-1440-T-0460--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-waiting-notes-SS-P-ec93e-s-G1-1A-and-1B-1440-T-0460--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:295:3 › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 390 [T-0460] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('table', { name: /^Earlier decreases (still )?waiting for an adjustment note/ }).locator('tbody tr').first()
+    Expected substring: "Get the note. Once it is held, LedgerForce carries the decrease into the first BAS lodged, at G1 and 1A."
+    Received string:    "W-1Contract variation1 Sept 2026 to 30 Sept 2026, lodged 21 Oct 202620 Sept 2026750.10750.10 dollars75.0175.01 dollarsG1 and 1A"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('table', { name: /^Earlier decreases (still )?waiting for an adjustment note/ }).locator('tbody tr').first() with timeout 5000ms
+      - waiting for getByRole('table', { name: /^Earlier decreases (still )?waiting for an adjustment note/ }).locator('tbody tr').first()
+        14 × locator resolved to <tr>…</tr>
+           - unexpected value "W-1Contract variation1 Sept 2026 to 30 Sept 2026, lodged 21 Oct 202620 Sept 2026750.10750.10 dollars75.0175.01 dollarsG1 and 1A"
+
+
+      308 |     await expect(rows.nth(0)).toContainText('W-1');
+      309 |     await expect(rows.nth(0)).toContainText('1 Sept 2026 to 30 Sept 2026, lodged 21 Oct 2026');
+    > 310 |     await expect(rows.nth(0)).toContainText(
+          |                               ^
+      311 |       'Get the note. Once it is held, LedgerForce carries the decrease into the first BAS lodged, at G1 and 1A.',
+      312 |     );
+      313 |     await expect(rows.nth(0)).toContainText('Acme 01 Pty Ltd');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/bas-waiting-notes.spec.ts:310:31
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-ef10a-ds-G1-1A-and-1B-390-T-0460--chromium/error-context.md
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-ef10a-ds-G1-1A-and-1B-390-T-0460--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-waiting-notes-SS-P-ef10a-ds-G1-1A-and-1B-390-T-0460--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-waiting-notes-SS-P-ef10a-ds-G1-1A-and-1B-390-T-0460--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:357:1 › SS-PLAT-566 a lodged BAS keeps its list: a note recorded after the lodgement is shown and counts from the next BAS @ 1440 [T-0460] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('table', { name: /^Earlier decreases (still )?waiting for an adjustment note/ }).locator('tbody tr')
+    Expected substring: "Note AN-000004 was issued 12 Dec 2026 and recorded after this BAS was lodged: it counts from the next BAS."
+    Received string:    "W-1Contract variation1 Sept 2026 to 30 Sept 2026, lodged 21 Oct 202620 Sept 2026750.10750.10 dollars75.0175.01 dollarsG1 and 1A. Note AN-000004 issued 12 Dec 2026, recorded after this BAS was lodged: it counts from the next BAS."
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('table', { name: /^Earlier decreases (still )?waiting for an adjustment note/ }).locator('tbody tr') with timeout 5000ms
+      - waiting for getByRole('table', { name: /^Earlier decreases (still )?waiting for an adjustment note/ }).locator('tbody tr')
+        14 × locator resolved to <tr>…</tr>
+           - unexpected value "W-1Contract variation1 Sept 2026 to 30 Sept 2026, lodged 21 Oct 202620 Sept 2026750.10750.10 dollars75.0175.01 dollarsG1 and 1A. Note AN-000004 issued 12 Dec 2026, recorded after this BAS was lodged: it counts from the next BAS."
+
+
+      363 |   const row = waiting(page).locator('tbody tr');
+      364 |   await expect(row).toHaveCount(1);
+    > 365 |   await expect(row).toContainText(
+          |                     ^
+      366 |     'Note AN-000004 was issued 12 Dec 2026 and recorded after this BAS was lodged: it counts from the next BAS.',
+      367 |   );
+      368 |   // Review 1 m1: the list is the one it had at lodgement.
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/bas-waiting-notes.spec.ts:365:21
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-44acc-m-the-next-BAS-1440-T-0460--chromium/error-context.md
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-44acc-m-the-next-BAS-1440-T-0460--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-waiting-notes-SS-P-44acc-m-the-next-BAS-1440-T-0460--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-waiting-notes-SS-P-44acc-m-the-next-BAS-1440-T-0460--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:382:1 › SS-PLAT-566 review 1 m1: a lodged BAS row says where another record now claims the decrease @ 1440 [T-0460] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('table', { name: /^Earlier decreases (still )?waiting for an adjustment note/ }).locator('tbody tr')
+    Expected substring: "Since this BAS was lodged, the record of the BAS for 1 Sept 2026 to 30 Sept 2026 says it claimed this decrease."
+    Received string:    "W-1Contract variation1 Sept 2026 to 30 Sept 2026, lodged 21 Oct 202620 Sept 2026750.10750.10 dollars75.0175.01 dollarsG1 and 1A"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('table', { name: /^Earlier decreases (still )?waiting for an adjustment note/ }).locator('tbody tr') with timeout 5000ms
+      - waiting for getByRole('table', { name: /^Earlier decreases (still )?waiting for an adjustment note/ }).locator('tbody tr')
+        14 × locator resolved to <tr>…</tr>
+           - unexpected value "W-1Contract variation1 Sept 2026 to 30 Sept 2026, lodged 21 Oct 202620 Sept 2026750.10750.10 dollars75.0175.01 dollarsG1 and 1A"
+
+
+      388 |   });
+      389 |   await open(page, '/reports/bas?from=2026-11-01&to=2026-11-30', 1440);
+    > 390 |   await expect(waiting(page).locator('tbody tr')).toContainText(
+          |                                                   ^
+      391 |     'Since this BAS was lodged, the record of the BAS for 1 Sept 2026 to 30 Sept 2026 says it claimed this decrease.',
+      392 |   );
+      393 |   expect(f.errors).toEqual([]);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/bas-waiting-notes.spec.ts:390:51
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-ad499-s-the-decrease-1440-T-0460--chromium/error-context.md
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-ad499-s-the-decrease-1440-T-0460--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-waiting-notes-SS-P-ad499-s-the-decrease-1440-T-0460--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-waiting-notes-SS-P-ad499-s-the-decrease-1440-T-0460--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:396:1 › SS-PLAT-566 review 1 m2: with a warning and the list, the sentence above the labels points to both @ 1440 [T-0460] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('Decreases from other periods need attention: see the warnings above and the list of earlier decreases still waiting for an adjustment note below.')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('Decreases from other periods need attention: see the warnings above and the list of earlier decreases still waiting for an adjustment note below.') with timeout 5000ms
+      - waiting for getByText('Decreases from other periods need attention: see the warnings above and the list of earlier decreases still waiting for an adjustment note below.')
+
+
+      403 |       'Decreases from other periods need attention: see the warnings above and the list of earlier decreases still waiting for an adjustment note below.',
+      404 |     ),
+    > 405 |   ).toBeVisible();
+          |     ^
+      406 |   expect(f.errors).toEqual([]);
+      407 | });
+      408 |
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/bas-waiting-notes.spec.ts:405:5
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-a3e48-points-to-both-1440-T-0460--chromium/error-context.md
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-a3e48-points-to-both-1440-T-0460--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-waiting-notes-SS-P-a3e48-points-to-both-1440-T-0460--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-waiting-notes-SS-P-a3e48-points-to-both-1440-T-0460--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:409:1 › SS-PLAT-566 review 1 m3: two contracts with the same reference and date are told apart by the customer @ 390 [T-0460] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('table', { name: /^Earlier decreases (still )?waiting for an adjustment note/ }).locator('tbody tr').first()
+    Expected substring: "Acme 01 Pty Ltd"
+    Received string:    "W-1Contract variation1 Sept 2026 to 30 Sept 2026, lodged 21 Oct 202620 Sept 2026750.10750.10 dollars75.0175.01 dollarsG1 and 1A"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('table', { name: /^Earlier decreases (still )?waiting for an adjustment note/ }).locator('tbody tr').first() with timeout 5000ms
+      - waiting for getByRole('table', { name: /^Earlier decreases (still )?waiting for an adjustment note/ }).locator('tbody tr').first()
+        14 × locator resolved to <tr>…</tr>
+           - unexpected value "W-1Contract variation1 Sept 2026 to 30 Sept 2026, lodged 21 Oct 202620 Sept 2026750.10750.10 dollars75.0175.01 dollarsG1 and 1A"
+
+
+      415 |   const rows = waiting(page).locator('tbody tr');
+      416 |   await expect(rows).toHaveCount(2);
+    > 417 |   await expect(rows.nth(0)).toContainText('Acme 01 Pty Ltd');
+          |                             ^
+      418 |   await expect(rows.nth(1)).toContainText('Bayside 02 Pty Ltd');
+      419 |   await assertPage(page, 390);
+      420 |   await evidence('SS-PLAT-566', 'bas-waiting-notes-same-reference-390');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/bas-waiting-notes.spec.ts:417:29
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-f6fee-by-the-customer-390-T-0460--chromium/error-context.md
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-f6fee-by-the-customer-390-T-0460--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-waiting-notes-SS-P-f6fee-by-the-customer-390-T-0460--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-waiting-notes-SS-P-f6fee-by-the-customer-390-T-0460--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  7) [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:424:1 › SS-PLAT-566 review 1 m4: a note dated later names its own day @ 1440 [T-0460] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('table', { name: /^Earlier decreases (still )?waiting for an adjustment note/ }).locator('tbody tr')
+    Expected substring: "Note AN-000005 is dated 15 Dec 2026, after 5 Dec 2026: it counts from 15 Dec 2026."
+    Received string:    "W-1Contract variation1 Sept 2026 to 30 Sept 2026, lodged 21 Oct 202620 Sept 2026750.10750.10 dollars75.0175.01 dollarsG1 and 1A. Note AN-000005 issued 15 Dec 2026, dated after 5 Dec 2026: it counts once that day is reached."
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('table', { name: /^Earlier decreases (still )?waiting for an adjustment note/ }).locator('tbody tr') with timeout 5000ms
+      - waiting for getByRole('table', { name: /^Earlier decreases (still )?waiting for an adjustment note/ }).locator('tbody tr')
+        14 × locator resolved to <tr>…</tr>
+           - unexpected value "W-1Contract variation1 Sept 2026 to 30 Sept 2026, lodged 21 Oct 202620 Sept 2026750.10750.10 dollars75.0175.01 dollarsG1 and 1A. Note AN-000005 issued 15 Dec 2026, dated after 5 Dec 2026: it counts once that day is reached."
+
+
+      427 |   const f = await fakeApi(page, NOTE_LATER);
+      428 |   await open(page, '/reports/bas?from=2026-11-01&to=2026-11-30', 1440);
+    > 429 |   await expect(waiting(page).locator('tbody tr')).toContainText(
+          |                                                   ^
+      430 |     'Note AN-000005 is dated 15 Dec 2026, after 5 Dec 2026: it counts from 15 Dec 2026.',
+      431 |   );
+      432 |   await expect(page.getByText(/RQ-\d{4}/)).toHaveCount(0);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/bas-waiting-notes.spec.ts:429:51
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-2f621-es-its-own-day-1440-T-0460--chromium/error-context.md
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-2f621-es-its-own-day-1440-T-0460--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-waiting-notes-SS-P-2f621-es-its-own-day-1440-T-0460--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-waiting-notes-SS-P-2f621-es-its-own-day-1440-T-0460--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  7 failed
+    [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:295:3 › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 1440 [T-0460] 
+    [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:295:3 › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 390 [T-0460] 
+    [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:357:1 › SS-PLAT-566 a lodged BAS keeps its list: a note recorded after the lodgement is shown and counts from the next BAS @ 1440 [T-0460] 
+    [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:382:1 › SS-PLAT-566 review 1 m1: a lodged BAS row says where another record now claims the decrease @ 1440 [T-0460] 
+    [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:396:1 › SS-PLAT-566 review 1 m2: with a warning and the list, the sentence above the labels points to both @ 1440 [T-0460] 
+    [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:409:1 › SS-PLAT-566 review 1 m3: two contracts with the same reference and date are told apart by the customer @ 390 [T-0460] 
+    [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:424:1 › SS-PLAT-566 review 1 m4: a note dated later names its own day @ 1440 [T-0460] 
+  3 passed (30.3s)

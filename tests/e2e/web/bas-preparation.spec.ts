@@ -253,10 +253,13 @@ async function assertPage(page: Page, width: number) {
     expect(await cell.getAttribute('data-amount')).toMatch(/^-?\d+\.\d{2}$/);
 }
 
-const amounts = (scope: ReturnType<Page['getByRole']>) =>
-  scope
-    .locator('[data-amount]')
-    .evaluateAll((els) => els.map((e) => e.getAttribute('data-amount')));
+// DL-1815: evaluateAll does not wait. Wait for the scope's first amount (the report has loaded)
+// before reading, or a slow response reads an empty list.
+const amounts = async (scope: ReturnType<Page['getByRole']>) => {
+  const cells = scope.locator('[data-amount]');
+  await expect(cells.first()).toBeAttached();
+  return cells.evaluateAll((els) => els.map((e) => e.getAttribute('data-amount')));
+};
 
 const URL_OCT = '/reports/bas?from=2026-10-01&to=2026-10-31';
 

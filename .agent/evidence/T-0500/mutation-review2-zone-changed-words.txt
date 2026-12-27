@@ -1,0 +1,44 @@
+
+Running 1 test using 1 worker
+
+[1/1] [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:462:1 › SS-PLAT-559: a save after someone else changed the zone is refused in plain words; the preview is checked again [T-0500 bank re-review 2 R3]
+  1) [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:462:1 › SS-PLAT-559: a save after someone else changed the zone is refused in plain words; the preview is checked again [T-0500 bank re-review 2 R3] 
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  getByRole('region', { name: 'Statement time zone' }).getByRole('alert')
+    Expected: "Someone changed this account’s statement time zone after you checked what would change, so nothing was saved. Check the new preview, then save again."
+    Received: "LedgerForce did not accept this (ZONE_CHANGED). Try again, or ask the Owner."
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveText" getByRole('region', { name: 'Statement time zone' }).getByRole('alert') with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Statement time zone' }).getByRole('alert')
+        14 × locator resolved to <p role="alert" class="refusal">LedgerForce did not accept this (ZONE_CHANGED). T…</p>
+           - unexpected value "LedgerForce did not accept this (ZONE_CHANGED). Try again, or ask the Owner."
+
+
+      477 |   if (bankwest) bankwest.statement_timezone = 'Australia/Hobart';
+      478 |   await zone.getByRole('button', { name: 'Save time zone' }).click();
+    > 479 |   await expect(zone.getByRole('alert')).toHaveText(
+          |                                         ^
+      480 |     'Someone changed this account’s statement time zone after you checked what would change, so nothing was saved. Check the new preview, then save again.',
+      481 |   );
+      482 |   await expect(zone.getByRole('button', { name: 'Check what changes' })).toBeVisible();
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/settings-bank-timezone.spec.ts:479:41
+
+    Error Context: test-results/web-settings-bank-timezone-6b7f6-T-0500-bank-re-review-2-R3--chromium/error-context.md
+
+    Error Context: test-results/web-settings-bank-timezone-6b7f6-T-0500-bank-re-review-2-R3--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-settings-bank-timezone-6b7f6-T-0500-bank-re-review-2-R3--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-settings-bank-timezone-6b7f6-T-0500-bank-re-review-2-R3--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  1 failed
+    [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:462:1 › SS-PLAT-559: a save after someone else changed the zone is refused in plain words; the preview is checked again [T-0500 bank re-review 2 R3] 

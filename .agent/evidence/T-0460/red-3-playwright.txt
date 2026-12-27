@@ -1,0 +1,199 @@
+
+Running 6 tests using 2 workers
+
+  ✘  1 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:254:3 › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 390 [T-0460] (18.1s)
+  ✘  2 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:225:3 › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 1440 [T-0460] (17.8s)
+  ✘  3 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:269:1 › SS-PLAT-566 a lodged BAS keeps its list: a note recorded after the lodgement is shown and counts from the next BAS @ 1440 [T-0460] (18.5s)
+  ✘  4 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:254:3 › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 1440 [T-0460] (16.2s)
+  ✓  5 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:285:1 › SS-PLAT-566 with nothing waiting the section is not shown @ 1440 [T-0460] (10.1s)
+  ✘  6 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:225:3 › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 390 [T-0460] (12.7s)
+
+
+  1) [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:225:3 › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 1440 [T-0460] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Earlier decreases still waiting for an adjustment note' })
+    Expected substring: "3 decreases from earlier periods have no adjustment note"
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Earlier decreases still waiting for an adjustment note' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Earlier decreases still waiting for an adjustment note' })
+
+
+      232 |       name: 'Earlier decreases still waiting for an adjustment note',
+      233 |     });
+    > 234 |     await expect(region).toContainText('3 decreases from earlier periods have no adjustment note');
+          |                          ^
+      235 |     await expect(region).toContainText('250.02');
+      236 |     const rows = waiting(page).locator('tbody tr');
+      237 |     await expect(rows).toHaveCount(3);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/bas-waiting-notes.spec.ts:234:26
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-ec93e-s-G1-1A-and-1B-1440-T-0460--chromium/error-context.md
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-ec93e-s-G1-1A-and-1B-1440-T-0460--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-waiting-notes-SS-P-ec93e-s-G1-1A-and-1B-1440-T-0460--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-waiting-notes-SS-P-ec93e-s-G1-1A-and-1B-1440-T-0460--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:254:3 › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 1440 [T-0460] 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByRole('table', { name: 'Earlier decreases still waiting for an adjustment note' }).locator('tbody tr')
+    Expected: 1
+    Received: 0
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByRole('table', { name: 'Earlier decreases still waiting for an adjustment note' }).locator('tbody tr') with timeout 5000ms
+      - waiting for getByRole('table', { name: 'Earlier decreases still waiting for an adjustment note' }).locator('tbody tr')
+        13 × locator resolved to 0 elements
+           - unexpected value "0"
+
+
+      258 |     const f = await fakeApi(page, CASH);
+      259 |     await open(page, '/reports/bas?from=2026-12-01&to=2026-12-31', width);
+    > 260 |     await expect(waiting(page).locator('tbody tr')).toHaveCount(1);
+          |                                                     ^
+      261 |     await expect(waiting(page)).toContainText('Contract refund');
+      262 |     await expect(page.getByText(CASH_NOTICE)).toBeVisible();
+      263 |     await assertPage(page, width);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/bas-waiting-notes.spec.ts:260:53
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-62ce3-ered-tax-agent-1440-T-0460--chromium/error-context.md
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-62ce3-ered-tax-agent-1440-T-0460--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-waiting-notes-SS-P-62ce3-ered-tax-agent-1440-T-0460--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-waiting-notes-SS-P-62ce3-ered-tax-agent-1440-T-0460--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:225:3 › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 390 [T-0460] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Earlier decreases still waiting for an adjustment note' })
+    Expected substring: "3 decreases from earlier periods have no adjustment note"
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Earlier decreases still waiting for an adjustment note' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Earlier decreases still waiting for an adjustment note' })
+
+
+      232 |       name: 'Earlier decreases still waiting for an adjustment note',
+      233 |     });
+    > 234 |     await expect(region).toContainText('3 decreases from earlier periods have no adjustment note');
+          |                          ^
+      235 |     await expect(region).toContainText('250.02');
+      236 |     const rows = waiting(page).locator('tbody tr');
+      237 |     await expect(rows).toHaveCount(3);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/bas-waiting-notes.spec.ts:234:26
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-ef10a-ds-G1-1A-and-1B-390-T-0460--chromium/error-context.md
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-ef10a-ds-G1-1A-and-1B-390-T-0460--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-waiting-notes-SS-P-ef10a-ds-G1-1A-and-1B-390-T-0460--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-waiting-notes-SS-P-ef10a-ds-G1-1A-and-1B-390-T-0460--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:254:3 › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 390 [T-0460] 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByRole('table', { name: 'Earlier decreases still waiting for an adjustment note' }).locator('tbody tr')
+    Expected: 1
+    Received: 0
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByRole('table', { name: 'Earlier decreases still waiting for an adjustment note' }).locator('tbody tr') with timeout 5000ms
+      - waiting for getByRole('table', { name: 'Earlier decreases still waiting for an adjustment note' }).locator('tbody tr')
+        13 × locator resolved to 0 elements
+           - unexpected value "0"
+
+
+      258 |     const f = await fakeApi(page, CASH);
+      259 |     await open(page, '/reports/bas?from=2026-12-01&to=2026-12-31', width);
+    > 260 |     await expect(waiting(page).locator('tbody tr')).toHaveCount(1);
+          |                                                     ^
+      261 |     await expect(waiting(page)).toContainText('Contract refund');
+      262 |     await expect(page.getByText(CASH_NOTICE)).toBeVisible();
+      263 |     await assertPage(page, width);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/bas-waiting-notes.spec.ts:260:53
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-0ba88-tered-tax-agent-390-T-0460--chromium/error-context.md
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-0ba88-tered-tax-agent-390-T-0460--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-waiting-notes-SS-P-0ba88-tered-tax-agent-390-T-0460--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-waiting-notes-SS-P-0ba88-tered-tax-agent-390-T-0460--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:269:1 › SS-PLAT-566 a lodged BAS keeps its list: a note recorded after the lodgement is shown and counts from the next BAS @ 1440 [T-0460] 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByRole('table', { name: 'Earlier decreases still waiting for an adjustment note' }).locator('tbody tr')
+    Expected: 1
+    Received: 0
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByRole('table', { name: 'Earlier decreases still waiting for an adjustment note' }).locator('tbody tr') with timeout 5000ms
+      - waiting for getByRole('table', { name: 'Earlier decreases still waiting for an adjustment note' }).locator('tbody tr')
+        13 × locator resolved to 0 elements
+           - unexpected value "0"
+
+
+      274 |   await open(page, '/reports/bas?from=2026-11-01&to=2026-11-30', 1440);
+      275 |   const row = waiting(page).locator('tbody tr');
+    > 276 |   await expect(row).toHaveCount(1);
+          |                     ^
+      277 |   await expect(row).toContainText(
+      278 |     'Note AN-000004 issued 12 Dec 2026, recorded after this BAS was lodged: it counts from the next BAS.',
+      279 |   );
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/bas-waiting-notes.spec.ts:276:21
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-44acc-m-the-next-BAS-1440-T-0460--chromium/error-context.md
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-44acc-m-the-next-BAS-1440-T-0460--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-waiting-notes-SS-P-44acc-m-the-next-BAS-1440-T-0460--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-waiting-notes-SS-P-44acc-m-the-next-BAS-1440-T-0460--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5 failed
+    [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:225:3 › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 1440 [T-0460] 
+    [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:254:3 › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 1440 [T-0460] 
+    [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:225:3 › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 390 [T-0460] 
+    [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:254:3 › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 390 [T-0460] 
+    [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:269:1 › SS-PLAT-566 a lodged BAS keeps its list: a note recorded after the lodgement is shown and counts from the next BAS @ 1440 [T-0460] 
+  1 passed (1.3m)

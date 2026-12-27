@@ -1,0 +1,13 @@
+MUTATION: every match on the bank date counted late (receipt time ignored)
+     × SS-PLAT-514 a line dated on the failure date is not flagged: E matched to the 06/11 line, failure on 06/11 40ms
+     × SS-PLAT-521 as lf_app in the tenant: the matches the handler would flag (M on 09/11 after 07/11, X on 11/11 after 10/11), not D (unmatched), E (same day) or N (refused) 15ms
+     × SS-PLAT-559 AC-4 under Sydney the late match is silent; the preview counts it; the change to Perth confirms the zone, is audited and raises it with a note 64ms
+     × SS-PLAT-559 AC-5 Perth: the failure first, then a match to the 06/11 line is refused 27ms
+     × SS-PLAT-559 confirming the zone already set changes nothing and raises nothing 25ms
+     × SS-PLAT-559 a flagged match the new zone no longer calls late keeps its issue open, and gets a note 47ms
+     × SS-PLAT-559 change in flight (Perth to Sydney and back), then the failure: the handler waits for the change and reads the zone it committed 84ms
+     × SS-PLAT-559 handler in flight under Sydney, then the change to Perth: the change waits, then sees the failure and raises it 43ms
+     × SS-PLAT-559 a match made before the failure arrived, on its bank date, is not raised; a failure before arrival is dated from the arrival 66ms
+     × SS-PLAT-559 Perth to Sydney and back: the match the guard refused under Perth, made under Sydney, is listed, raised and in the release query 30ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  10 failed | 20 passed (30)

@@ -450,7 +450,7 @@ describe('SS-PLAT-521 the late-match message names what a person sees [T-0466 re
     const no = await entryNo(entryOf[X] ?? '');
     expect(no).not.toBe('');
     expect(failure?.message).toBe(
-      `Stripe payout ${X} failed on 2026-11-10 (the bank's date, Australia/Sydney), but its payout entry ${no} is matched to the statement line dated 2026-11-11 on bank account Operating. A deposit after the failure is unlikely to come from this payout. Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry this issue to close it.`,
+      `Stripe payout ${X} failed on 2026-11-10 (the bank's date, Australia/Sydney), but its payout entry ${no} is matched to the statement line dated 2026-11-11 on bank account Operating. A deposit after the failure is unlikely to come from this payout. Check the bank statement: is this line this payout? If so, keep the match and ignore this issue with a note. If not, and a completed bank reconciliation covers the line, it cannot be unmatched: the failure entry already cancelled the payout, so only record the deposit’s own entry, in an open period, if it is missing, and ignore this issue with a note. Otherwise unmatch it on the bank reconciliation screen (have a locked period reopened first; this cannot be undone), match the right entry and retry.`,
     );
     // No internal ids or labels: not the line's UUID, not the entry's UUID, not "GP-027".
     expect(failure?.message).not.toContain(line);

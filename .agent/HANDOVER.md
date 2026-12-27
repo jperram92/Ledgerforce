@@ -1,4 +1,31 @@
-# Handover: round 36, main at PR #20 (2026-12-25 01:55 UTC)
+# Handover: round 36, PR #21 waiting for GitHub (2026-12-27 05:35 UTC)
+
+## Codex continuation prompt
+> Resume from the repository, not the chat. Read AGENTS.md, run `bash scripts/agent/resume.sh`, then read this file, `Docs/process/release-conditions.md` and DL-1786 onwards in the decision log. Branch `claude/loving-lovelace-nozqpk`.
+>
+> **State**
+> - `main` = cb6642be (PR #20). PR #21 is open with head 1a3b351b (T-0510, T-0496, T-0482): its branch checks passed; the full verify of the PR's own run was still going. Merge it only when that run passes, before pushing anything else to the branch (the PR head is the branch, and a push cancels the checks). Then merge `origin/main` into the branch and push.
+> - Merged on the working branch after 1a3b351b, not yet seen by GitHub: T-0501 (payment links in invoice emails, ADR-0147), the BAS browser-test wait (DL-1815), T-0460 (waiting adjustment notes), T-0500 (bank time zone, migration 0121, ADR-0148).
+> - Every card stays `verifying`: gate 8 (Codex cross-review) is open for all.
+>
+> **In progress, each on its own branch**
+> - T-0464 entered BAS figures, `feat/T-0464-entered-bas`: fixes from accounting re-review 2, then re-review 3. It does the eight merge checks on the T-0460 card and takes migration 0122. T-0465 (`feat/T-0465-lodged-period-changes`) follows.
+> - T-0499 one GST basis per company (DL-1809), `feat/T-0499-basis-change-refusal`: fixes from accounting review 3 (R1 to R3).
+> - T-0516 first company on a fresh install (DL-1818, release condition), `feat/T-0516-first-company`: research and plan first.
+> - T-0508 PDF review leftovers, `fix/T-0508-pdf-review-leftovers`: needs a security review. T-0475 lodged form in whole dollars, `feat/T-0475-lodged-form-labels`: RED tests done, code after T-0464. T-0503, `feat/T-0503-oldest-unrecorded-bas`.
+> - Free ids: DL-1826, T-0518, RQ-0271, SS-PLAT-578, ADR-0151. Migrations: 0121 is the last merged; an unmerged branch is renumbered at merge.
+>
+> **Next actions**
+> 1. PR #21 as above; then push, read GitHub's run and open the next PR.
+> 2. Review and merge the branches above.
+> 3. T-0428, RQ-0257, 0264, 0266, 0267 and 0269 need `legislation.gov.au` on the environment's network allowlist, or a registered agent's answer (owner). The Stripe test-mode checks of T-0501 need the owner's test account. T-0393 needs the owner's OK for a workflow change. T-0110 and T-0111 need a scratch org.
+
+## Open questions for human
+None that block the build. Owner actions are listed in `Docs/process/release-conditions.md`.
+
+---
+
+# Previous handover — round 36, main at PR #20 (2026-12-25 01:55 UTC)
 
 ## Codex continuation prompt
 > Resume from the repository, not the chat. Read AGENTS.md, run `bash scripts/agent/resume.sh`, then read this file, `Docs/process/release-conditions.md` and DL-1743 onwards in the decision log. Branch `claude/loving-lovelace-nozqpk`.
