@@ -70,7 +70,9 @@ import {
 } from '@ledgerforce/ar';
 import {
   checkInvoiceRendition,
+  confirmHeldEmailRecipients,
   findInvoiceRenditionVersion,
+  heldRecipientChange,
   invoiceReissueState,
   invoiceReviewView,
   listInvoiceRenditionVersions,
@@ -208,8 +210,9 @@ const reviewPageView = (v: InvoiceReviewView) => ({
     ? { account_name: v.remittance.name, bsb: v.remittance.bsb, last3: v.remittance.last3 }
     : null,
   email_held: v.emailHeld,
-  // Security review 1 (DL-1736..DL-1738): what a reissue does about the email (masked
-  // recipients), what is owed, and whether this person may decide now.
+  // Security review 1 (DL-1736..DL-1738): what a reissue does about the email, what is owed, and
+  // whether this person may decide now. Recipients in full since T-0508 security review 1 L-2
+  // (DL-1835): only people with ar.invoice.pdf_review and a fresh step-up see this.
   // T-0508 R-3 (DL-1801): `recipients_digest` binds a decision to send to the recipients shown.
   email: {
     sends: v.email.sends,
@@ -240,6 +243,8 @@ const REVIEW_REFUSALS: Record<string, { status: 404 | 409 | 422; error: string }
   PENDING: { status: 409, error: 'review_pending' },
   EMAIL_CHANGED: { status: 409, error: 'review_email_changed' },
   RECIPIENT_CHANGED: { status: 409, error: 'review_recipient_changed' },
+  NOT_HELD: { status: 409, error: 'recipients_not_held' },
+  NO_RECIPIENT: { status: 409, error: 'recipients_none' },
 };
 const reviewRefusal = (e: unknown): never => {
   if (e instanceof RenditionReviewRefused) {
@@ -262,6 +267,9 @@ interface ReviewBody {
   emailPromised: boolean;
   emailRecipientsDigest: string | null;
 }
+/** A digest field: 64 lower-case hex characters. */
+const DIGEST_RE = /^[0-9a-f]{64}$/;
+
 const reviewBody = (b: unknown): ReviewBody => {
   const o = (typeof b === 'object' && b !== null ? b : {}) as Record<string, unknown>;
   const bad = (field: string) =>
@@ -281,7 +289,7 @@ const reviewBody = (b: unknown): ReviewBody => {
   if (
     recipients !== undefined &&
     recipients !== null &&
-    (typeof recipients !== 'string' || !/^[0-9a-f]{64}$/.test(recipients))
+    (typeof recipients !== 'string' || !DIGEST_RE.test(recipients))
   )
     throw bad('email_recipients_digest');
   // Missing while the held email would be sent: the module refuses it (RECIPIENT_CHANGED), after
@@ -613,9 +621,94 @@ export class ArInvoicesController {
         requested: r.requested,
         replayed: !r.created,
         sync_issues_closed: r.review.syncIssueIds,
+        // Who approved is the audit actor; to whom only as a digest, never an address (T-0508
+        // security review 1, Info).
+        ...(r.created ? { email_recipients_sha256: r.recipientsSha256 ?? null } : {}),
       },
     });
     return view;
+  }
+
+  /**
+   * The held invoice email whose recipients changed after the review, and whom it would go to now,
+   * in full (T-0508 security review 1 L-2, L-3, DL-1835). Same permission and step-up as the review.
+   */
+  @Get(':id/pdf/review/recipients')
+  @RequirePermission('ar.invoice.pdf_review')
+  async heldEmailRecipients(@Param('id') id: string, @Query('company_id') companyId: unknown) {
+    const company = uuid(companyId, 'company_id');
+    const invoiceId = uuid(id, 'id');
+    const h = await heldRecipientChange(this.tx.get(), company, invoiceId);
+    if (!h) return { held: false };
+    return {
+      held: true,
+      issue_id: h.issueId,
+      issue_status: h.issueStatus,
+      failed_at: h.failedAt,
+      to: h.to,
+      cc: h.cc,
+      recipients_digest: h.recipientsDigest,
+      reference: h.reference,
+    };
+  }
+
+  /**
+   * Confirms the recipients the page showed and sends the held email to them (L-3, L-4): the PDF
+   * review permission and its step-up, not only sync.issues.manage. Audited with the digest only.
+   */
+  @Post(':id/pdf/review/recipients')
+  @RequirePermission('ar.invoice.pdf_review')
+  async confirmHeldEmailRecipients(
+    @Res({ passthrough: true }) res: Response,
+    @Param('id') id: string,
+    @Query('company_id') companyId: unknown,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: unknown,
+  ) {
+    const company = uuid(companyId, 'company_id');
+    const invoiceId = uuid(id, 'id');
+    if (!key || key.length > 200) {
+      throw new BadRequestException({
+        error: 'idempotency_key_required',
+        message: 'send an Idempotency-Key header of 1 to 200 characters',
+      });
+    }
+    const digest = (typeof body === 'object' && body !== null ? body : {}) as Record<
+      string,
+      unknown
+    >;
+    const recipients = digest.email_recipients_digest;
+    if (typeof recipients !== 'string' || !DIGEST_RE.test(recipients)) {
+      throw new BadRequestException({
+        error: 'invalid_request',
+        message: 'email_recipients_digest is missing or invalid',
+      });
+    }
+    if (!this.documents) {
+      throw new ServiceUnavailableException({
+        error: 'outbox_unavailable',
+        message: 'the confirmation needs the document outbox; nothing was recorded',
+      });
+    }
+    const r = await confirmHeldEmailRecipients(this.tx.get(), this.documents, {
+      companyId: company,
+      invoiceId,
+      confirmedBy: this.authz.userId(),
+      recipientsDigest: recipients,
+      idempotencyKey: key,
+    }).catch(reviewRefusal);
+    res.status(r.created ? 201 : 200);
+    this.audit.describe({
+      entityType: 'sales_invoice',
+      entityId: invoiceId,
+      after: {
+        action: 'confirm_email_recipients',
+        email_recipients_sha256: r.recipientsSha256,
+        sync_issue_id: r.issueId,
+        replayed: !r.created,
+      },
+    });
+    return { confirmed: true, replayed: !r.created };
   }
 
   @Post(':id/approve')

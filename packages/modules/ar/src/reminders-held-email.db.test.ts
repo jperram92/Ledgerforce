@@ -17,10 +17,11 @@ import { REMINDER_QUEUED, runOverdueReminders, seedReminderSchedule } from './re
 import { seedBillableCustomers, seedBillingCompany } from './testing/batch-fixture.ts';
 
 let f: LedgerFixture;
-const ids: Record<'failed' | 'waiting' | 'posting', string> = {
+const ids: Record<'failed' | 'waiting' | 'posting' | 'changed', string> = {
   failed: '',
   waiting: '',
   posting: '',
+  changed: '',
 };
 const published: DocumentEvent[] = [];
 const outbox = {
@@ -49,7 +50,7 @@ beforeAll(async () => {
     billDate: '2026-11-05',
   });
   await f.inTenant(async (trx) => {
-    for (const k of ['failed', 'waiting', 'posting'] as const) {
+    for (const k of ['failed', 'waiting', 'posting', 'changed'] as const) {
       const draft = await createDraftInvoice(
         trx,
         {
@@ -84,6 +85,16 @@ beforeAll(async () => {
   );
   // waiting: a held email's request for a new PDF, not handled yet.
   await outboxEvent(ids.waiting, 'documents.invoice_pdf.requested', { purpose: 'invoice_email' });
+  // changed: the reviewed email was not sent because its recipients changed (T-0508 R-3), and no
+  // other failure holds it (security review 1 L-6: this alone must hold it).
+  const changed = await outboxEvent(ids.changed, 'documents.invoice_pdf.stored', {});
+  await f.admin.query(
+    `INSERT INTO app.outbox_delivery_failure
+       (tenant_id, event_id, handler, attempt, error_name, error_code, retryable, error_message)
+     VALUES ($1, $2, 'email.invoice_posted', 1, 'InvoiceRecipientChangedError', 'RECIPIENT_CHANGED',
+             false, 'check 0123456789abcdef: the recipients changed')`,
+    [f.tenantId, changed],
+  );
   // posting: the posting's own request (no purpose), never handled (no renderer configured).
   await outboxEvent(ids.posting, 'documents.invoice_pdf.requested', {});
   published.length = 0;
@@ -97,9 +108,14 @@ describe('SS-PLAT-513 no reminder while the invoice email is held [T-0487]', () 
   it('SS-PLAT-513 held invoices get no reminder and no log row; a posting request alone does not hold', async () => {
     expect(
       await f.inTenant((trx) =>
-        invoicesWithHeldEmail(trx, f.companyId, [ids.failed, ids.waiting, ids.posting]),
+        invoicesWithHeldEmail(trx, f.companyId, [
+          ids.failed,
+          ids.waiting,
+          ids.posting,
+          ids.changed,
+        ]),
       ),
-    ).toEqual(new Set([ids.failed, ids.waiting]));
+    ).toEqual(new Set([ids.failed, ids.waiting, ids.changed]));
     const r = await run('2026-11-26');
     expect(r.queued.map((q) => q.invoiceId)).toEqual([ids.posting]);
     expect(published.filter((e) => e.topic === REMINDER_QUEUED).map((e) => e.aggregateId)).toEqual([

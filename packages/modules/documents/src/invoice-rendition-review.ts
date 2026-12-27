@@ -40,11 +40,14 @@
  *   ends it: a new decision is allowed. An open failure of another kind stays pending (a retry would
  *   run it) and the view names the issue (`pendingIssueId`) so the page can offer the retry.
  * - R-3: the decision is bound to whom the held email goes. The view gives the digest of the
- *   recipients it shows (masked); a `reissue` that would send the held email must carry it and is
+ *   recipients it shows; a `reissue` that would send the held email must carry it and is
  *   refused when the recipients changed (RECIPIENT_CHANGED). The digest goes with the PDF request
  *   and its stored event, and the email handler sends only to recipients with that digest; if they
- *   changed before the send it asks again (a Sync issue naming the new masked recipients, which a
- *   person retries after checking them).
+ *   changed before the send it asks again (a Sync issue naming the new masked recipients). Security
+ *   review 1 (DL-1835): every event on the way to the send carries it (`invoice-email-route.ts`);
+ *   the recipients shown here are in full (the viewer may send there); a person confirms changed
+ *   recipients on the PDF page with this permission (`invoice-email-recipients.ts`), not by a
+ *   retry of the issue.
  */
 import { invoiceEmailHeld } from '@ledgerforce/ar';
 import type { Database } from '@ledgerforce/db';
@@ -67,6 +70,7 @@ import {
   invoiceEmailRecipients,
   type InvoiceAmounts,
 } from './invoice-amounts.ts';
+import { invoiceEmailPayload, NO_RECIPIENTS_DIGEST } from './invoice-email-route.ts';
 import {
   checkInvoiceRendition,
   CUSTOMER_INVOICE,
@@ -231,6 +235,13 @@ export type RenditionReviewRefusal =
   | 'NEEDS_ANOTHER_PERSON'
   /** A decision to issue it again is being carried out. */
   | 'PENDING'
+  /**
+   * Confirming recipients (`confirmHeldEmailRecipients`): no held invoice email of this invoice
+   * waits for its changed recipients to be confirmed (T-0508 security review 1 L-3).
+   */
+  | 'NOT_HELD'
+  /** Confirming recipients: the customer has no Billing To contact now. */
+  | 'NO_RECIPIENT'
   /** What happens to the email differs from what the page promised (re-review 1 L-6). */
   | 'EMAIL_CHANGED'
   /** The held email would go to other recipients than the page showed (T-0508 R-3). */
@@ -278,7 +289,7 @@ export interface InvoiceReviewView {
   /** The invoice email is held and would be sent once after a `reissue` decision. */
   readonly emailHeld: boolean;
   /**
-   * What a `reissue` decision does about the email: `held` sends it once (to the masked
+   * What a `reissue` decision does about the email: `held` sends it once (to the
    * recipients), whatever is owed: when nothing is, it says so and gives no way to pay (re-review 1
    * K-1, DL-1760); `no_recipient` sends none until the customer has a Billing To contact (L-10);
    * `not_held` sends none (already sent, or the invoice was never emailed by LedgerForce).
@@ -482,7 +493,10 @@ async function emailPromise(
   held: boolean,
 ): Promise<InvoiceReviewView['email']> {
   if (!held) return { sends: false, reason: 'not_held', to: [], cc: [], recipientsDigest: null };
-  const r = await invoiceEmailRecipients(trx, companyId, await partyOf(trx, companyId, invoiceId));
+  // In full: only a person with the review permission sees this (security review 1 L-2).
+  const r = await invoiceEmailRecipients(trx, companyId, await partyOf(trx, companyId, invoiceId), {
+    full: true,
+  });
   if (r.to.length === 0 || r.digest === null)
     return { sends: false, reason: 'no_recipient', to: [], cc: [], recipientsDigest: null };
   return { sends: true, reason: 'held', to: r.to, cc: r.cc, recipientsDigest: r.digest };
@@ -601,7 +615,13 @@ export async function recordRenditionReview(
   trx: Trx,
   outbox: ReissueOutbox,
   input: RecordRenditionReviewInput,
-): Promise<{ review: RenditionReview; created: boolean; requested: PdfRequestPurpose | null }> {
+): Promise<{
+  review: RenditionReview;
+  created: boolean;
+  requested: PdfRequestPurpose | null;
+  /** The recipients digest the decision approved for the held email (audit), or null. */
+  recipientsSha256?: string | null;
+}> {
   const prior = await trx
     .selectFrom('app.document_rendition_review')
     .select([...REVIEW_COLUMNS, 'document_id'])
@@ -728,18 +748,16 @@ export async function recordRenditionReview(
   // The held email goes out once whatever is owed: when nothing is, it says so and gives no way to
   // pay (re-review 1 K-1, L-5, DL-1760; supersedes DL-1736's "nothing owed, no email").
   const purpose = held ? PDF_PURPOSE_INVOICE_EMAIL : PDF_PURPOSE_REISSUE_ONLY;
+  // T-0508 R-3: whom the person saw it going to; the email handler checks it at the send. No
+  // Billing To contact now: the digest of no recipients, so a contact added later is asked about
+  // (security review 1 M-1 route c, DL-1835).
+  const recipientsSha256 = held ? (now.recipientsDigest ?? NO_RECIPIENTS_DIGEST) : null;
   await outbox.publish(trx, {
     companyId: input.companyId,
     topic: INVOICE_PDF_REQUESTED,
     aggregateType: 'sales_invoice',
     aggregateId: input.invoiceId,
-    payload: {
-      partyId,
-      purpose,
-      reviewId: review.id,
-      // T-0508 R-3: whom the person saw it going to; the email handler checks it at the send.
-      ...(held && now.recipientsDigest ? { recipientsSha256: now.recipientsDigest } : {}),
-    },
+    payload: invoiceEmailPayload({ partyId, purpose, reviewId: review.id, recipientsSha256 }),
   });
-  return { review, created: true, requested: purpose };
+  return { review, created: true, requested: purpose, recipientsSha256 };
 }

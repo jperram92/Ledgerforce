@@ -113,20 +113,24 @@ export function invoiceRecipientsDigest(r: {
 /**
  * The invoice email's recipients, masked (see the file comment), and the digest of the unmasked
  * addresses (`invoiceRecipientsDigest`); `digest` is null when there is no Billing To contact.
+ * `full` gives the addresses unmasked: only for a person who may decide to send there (the PDF
+ * review permission, T-0508 security review 1 L-2, DL-1835); never for logs, issues or audit.
  */
 export async function invoiceEmailRecipients(
   trx: Trx,
   companyId: string,
   partyId: string,
+  opts: { full?: boolean } = {},
 ): Promise<{ to: string[]; cc: string[]; digest: string | null }> {
   const to = await emailsFor(trx, companyId, partyId, 'billing_to');
   if (to.length === 0) return { to: [], cc: [], digest: null };
   const cc = (await emailsFor(trx, companyId, partyId, 'billing_cc')).filter(
     (e) => !to.includes(e),
   );
+  const shown = opts.full === true ? (x: string) => x : maskAddress;
   return {
-    to: to.map(maskAddress),
-    cc: cc.map(maskAddress),
+    to: to.map(shown),
+    cc: cc.map(shown),
     digest: invoiceRecipientsDigest({ to, cc }),
   };
 }

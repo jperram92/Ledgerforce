@@ -1,0 +1,11 @@
+     × SS-PLAT-571 the view gives the recipients digest; a decision with a stale one is 409 review_recipient_changed and records nothing; the reloaded view shows the new recipient and its digest is accepted 241ms
+     × SS-PLAT-571 the Accountant (sync.issues.manage, no review permission) can neither see nor confirm; a stale sign-in is asked to step up 9ms
+     × SS-PLAT-571 the Approver sees the held email and the new recipient in full; a stale or malformed digest is refused; the confirmation queues the email once, is audited without the address and replays 21ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-versions.db.test.ts > SS-PLAT-571 the decision is bound to the recipient shown; a failed request names its Sync issue [T-0508] > SS-PLAT-571 the view gives the recipients digest; a decision with a stale one is 409 review_recipient_changed and records nothing; the reloaded view shows the new recipient and its digest is accepted
+AssertionError: expected { …(6) } to match object { Object (email_recipients_sha256) }
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-versions.db.test.ts > SS-PLAT-571 changed recipients are confirmed on the PDF page with the review permission and its step-up [T-0508 security review 1 L-2, L-3, L-4, DL-1835] > SS-PLAT-571 the Accountant (sync.issues.manage, no review permission) can neither see nor confirm; a stale sign-in is asked to step up
+AssertionError: expected 404 to be 403 // Object.is equality
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-versions.db.test.ts > SS-PLAT-571 changed recipients are confirmed on the PDF page with the review permission and its step-up [T-0508 security review 1 L-2, L-3, L-4, DL-1835] > SS-PLAT-571 the Approver sees the held email and the new recipient in full; a stale or malformed digest is refused; the confirmation queues the email once, is audited without the address and replays
+AssertionError: expected { …(3) } to match object { held: true, …(3) }
+      Tests  3 failed | 13 passed (16)

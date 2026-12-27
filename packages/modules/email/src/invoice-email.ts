@@ -84,7 +84,10 @@ import {
   remittanceFor,
   type InvoiceDocument,
   type InvoiceDocumentOptions,
+  invoiceEmailPayload,
+  invoiceEmailRouteOf,
   invoiceRecipientsDigest,
+  type InvoiceEmailRoute,
   type InvoicePaymentLinkView,
   type InvoicePaymentMethod,
   type InvoicePaymentLinkProvider,
@@ -116,10 +119,12 @@ export class EmailError extends Error {
 
 /**
  * The held invoice email a person's PDF review decided to send would go to other recipients than
- * the person saw (T-0508 R-3, DL-1801): the customer's Billing To or Billing CC contact changed in
- * between. Nothing is sent; permanent, so it becomes a Sync issue at once, naming the new recipients
- * (masked) and a check reference. A person's retry of that issue sends to exactly those recipients;
- * if they changed again, it asks again.
+ * the person approved (T-0508 R-3, DL-1801): the customer's Billing To or Billing CC contact changed
+ * in between. Nothing is sent; permanent, so it becomes a Sync issue at once. Security review 1
+ * (DL-1835): the message starts with the check reference, so the stored message (cut at 1000
+ * characters) always keeps it (L-5); it names up to five recipients per list, masked, and how many
+ * more there are; a retry of the issue only checks again, and a person with the PDF review
+ * permission confirms the new recipients on the invoice's PDF page (L-4).
  */
 export class InvoiceRecipientChangedError extends Error {
   readonly code = 'RECIPIENT_CHANGED';
@@ -127,39 +132,51 @@ export class InvoiceRecipientChangedError extends Error {
   readonly errorCode = 'RECIPIENT_CHANGED';
   readonly retryable = false;
   constructor(invoiceId: string, to: readonly string[], cc: readonly string[], digest: string) {
-    const list = (xs: readonly string[]) => xs.slice(0, 5).map(maskEmailAddress).join(', ');
+    const list = (xs: readonly string[]) =>
+      xs.slice(0, 5).map(maskEmailAddress).join(', ') +
+      (xs.length > 5 ? ` and ${String(xs.length - 5)} more` : '');
     super(
-      `invoice ${invoiceId}: the customer's Billing contacts changed after the PDF review decided ` +
-        `to send the held invoice email. It would now go to ${list(to)}` +
+      `check ${digest.slice(0, 16)}: the customer's Billing contacts of invoice ${invoiceId} ` +
+        `changed after the PDF review decided to send the held invoice email, so nothing was sent. ` +
+        `It would now go to ${list(to)}` +
         (cc.length > 0 ? `, with a copy to ${list(cc)}` : '') +
-        `. Check the customer's contacts, then retry this issue to send it to them ` +
-        `(check ${digest.slice(0, 16)}).`,
+        `. A person with the PDF review permission confirms the new recipients on the invoice's ` +
+        `PDF page; retrying this issue only checks again.`,
     );
     this.name = 'InvoiceRecipientChangedError';
   }
 }
 
-const RECIPIENT_CHECK_RE = /\(check ([0-9a-f]{16})\)/;
-
 /**
- * Whether a person retried a RECIPIENT_CHANGED issue of this delivery that named recipients with
- * this digest (its check reference): they saw whom it now goes to before sending it there.
+ * An invoice email event without approved recipients, for an invoice whose PDF a person reviewed
+ * and decided to issue again (T-0508 security review 1 L-1, DL-1835): the older held request
+ * (retried after the review ignored its issue), or a reviewed request that lost its recipients. Never
+ * sent: the review's own request decides where the email goes. Permanent.
  */
-async function recipientsConfirmedByRetry(
-  trx: Trx,
-  eventId: string,
-  handler: string,
-  digest: string,
-): Promise<boolean> {
-  const { rows } = await sql<{ error_message: string }>`
-    SELECT error_message FROM app.sync_issue
-     WHERE event_id = ${eventId}::uuid AND handler = ${handler}
-       AND status = 'retried' AND status_changed_by IS NOT NULL
-       AND error_code = 'RECIPIENT_CHANGED'`.execute(trx);
-  return rows.some((r) => {
-    const ref = RECIPIENT_CHECK_RE.exec(r.error_message)?.[1];
-    return ref !== undefined && digest.startsWith(ref);
-  });
+export class InvoiceEmailSupersededError extends Error {
+  readonly code = 'SUPERSEDED_BY_REVIEW';
+  readonly errorCode = 'SUPERSEDED_BY_REVIEW';
+  readonly retryable = false;
+  constructor(invoiceId: string) {
+    super(
+      `invoice ${invoiceId}: a person reviewed this invoice's PDF and decided to issue it again, so ` +
+        `this email request, which carries no approved recipients, is not sent. The review sends ` +
+        `the held email; open the invoice's PDF page to see whether it waits for anything.`,
+    );
+    this.name = 'InvoiceEmailSupersededError';
+  }
+}
+
+/** Whether a person's PDF review decided to issue this invoice again (T-0487). */
+async function reviewedForReissue(trx: Trx, companyId: string, invoiceId: string) {
+  const r = await trx
+    .selectFrom('app.document_rendition_review')
+    .select('id')
+    .where('company_id', '=', companyId)
+    .where('document_id', '=', invoiceId)
+    .where('outcome', '=', 'reissue')
+    .executeTakeFirst();
+  return r !== undefined;
 }
 
 /**
@@ -281,7 +298,14 @@ type PdfSource = (
  */
 type StoredSource = (
   trx: Trx,
-  c: { companyId: string; invoiceId: string; partyId: string; aggregateType: string },
+  c: {
+    companyId: string;
+    invoiceId: string;
+    partyId: string;
+    aggregateType: string;
+    /** What a new PDF request carries forward, the checked recipients included (M-1 route b). */
+    route: InvoiceEmailRoute;
+  },
 ) => Promise<{
   filename: string;
   content: Uint8Array;
@@ -498,21 +522,23 @@ function paymentLinkMarker(event: OutboxEvent): 'ready' | 'unavailable' | null {
   return m === 'ready' || m === 'unavailable' ? m : null;
 }
 
-/** Publishes the link request; the email is sent on the follow-up event. */
+/**
+ * Publishes the link request; the email is sent on the follow-up event. It carries the route with
+ * the recipients just checked (T-0508 security review 1 M-1 route a).
+ */
 async function requestLink(
   trx: Trx,
   outbox: InvoiceEmailOutbox,
   event: OutboxEvent,
   companyId: string,
-  partyId: string,
+  route: InvoiceEmailRoute,
 ): Promise<void> {
-  const purpose = event.payload['purpose'];
   await outbox.publish(trx, {
     companyId,
     topic: INVOICE_PAYMENT_LINK_REQUESTED,
     aggregateType: event.aggregateType,
     aggregateId: event.aggregateId,
-    payload: { partyId, ...(typeof purpose === 'string' ? { purpose } : {}) },
+    payload: invoiceEmailPayload(route),
   });
 }
 
@@ -534,10 +560,11 @@ function invoiceEmail(
     topics: [topic],
     async handle(trx: Trx, event: OutboxEvent): Promise<void> {
       const companyId = event.companyId;
-      const partyId = event.payload['partyId'];
-      if (!companyId || typeof partyId !== 'string') {
+      const received = invoiceEmailRouteOf(event.payload);
+      if (!companyId || !received) {
         throw new EmailError('INVALID_EVENT', `event ${event.id} has no company or party`);
       }
+      const partyId = received.partyId;
       const invoiceId = event.aggregateId;
       const key = `invoice:${invoiceId}`;
       // One delivery of this invoice's email at a time (security review L-1): a parallel one waits
@@ -554,18 +581,19 @@ function invoiceEmail(
           `invoice ${invoiceId}: the customer has no Billing To contact`,
         );
       }
-      // A held email a person's PDF review decided to send goes only to the recipients they saw
-      // (T-0508 R-3, DL-1801), or to recipients a person confirmed by retrying the issue.
-      const promised = event.payload['recipientsSha256'];
-      if (typeof promised === 'string') {
+      // A held email a person's PDF review decided to send goes only to the recipients they
+      // approved or confirmed on the PDF page (T-0508 R-3, DL-1801; security review 1, DL-1835).
+      // An event without them is never sent once a review decided to issue the invoice again (L-1).
+      if (received.recipientsSha256 !== null) {
         const digest = invoiceRecipientsDigest(recipients);
-        if (
-          digest !== promised &&
-          !(await recipientsConfirmedByRetry(trx, event.id, name, digest))
-        ) {
+        if (digest !== received.recipientsSha256) {
           throw new InvoiceRecipientChangedError(invoiceId, recipients.to, recipients.cc, digest);
         }
+      } else if (await reviewedForReissue(trx, companyId, invoiceId)) {
+        throw new InvoiceEmailSupersededError(invoiceId);
       }
+      // Every event this delivery publishes carries the recipients just checked (M-1).
+      const route: InvoiceEmailRoute = received;
       let body: InvoiceEmailBody;
       let attachment: { filename?: string; content: Uint8Array };
       if (source.kind === 'render') {
@@ -583,7 +611,7 @@ function invoiceEmail(
           event,
         );
         if (found === REQUEST_LINK && deps.outbox) {
-          await requestLink(trx, deps.outbox, event, companyId, partyId);
+          await requestLink(trx, deps.outbox, event, companyId, route);
           return;
         }
         const link = found === REQUEST_LINK ? null : found;
@@ -606,6 +634,7 @@ function invoiceEmail(
           invoiceId,
           partyId,
           aggregateType: event.aggregateType,
+          route,
         });
         if (!stored) return;
         attachment = stored;
@@ -636,7 +665,7 @@ function invoiceEmail(
             event,
           );
           if (link === REQUEST_LINK && deps.outbox) {
-            await requestLink(trx, deps.outbox, event, companyId, partyId);
+            await requestLink(trx, deps.outbox, event, companyId, route);
             return;
           }
           body = fullBody(
@@ -657,7 +686,7 @@ function invoiceEmail(
             event,
           );
           if (link === REQUEST_LINK && deps.outbox) {
-            await requestLink(trx, deps.outbox, event, companyId, partyId);
+            await requestLink(trx, deps.outbox, event, companyId, route);
             return;
           }
           body = plainBody(facts, link === REQUEST_LINK ? null : link, amounts);
@@ -741,7 +770,8 @@ export function storedInvoiceEmailHandler(deps: InvoiceEmailDeps): OutboxHandler
           topic: INVOICE_PDF_REQUESTED,
           aggregateType: c.aggregateType,
           aggregateId: c.invoiceId,
-          payload: { partyId: c.partyId, purpose: PDF_PURPOSE_INVOICE_EMAIL },
+          // The route with the recipients just checked (security review 1 M-1 route b).
+          payload: invoiceEmailPayload({ ...c.route, purpose: PDF_PURPOSE_INVOICE_EMAIL }),
         });
         return null;
       }

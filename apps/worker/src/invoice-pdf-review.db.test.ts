@@ -29,9 +29,15 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { invoiceEmailHeld, RECEIPT_NUMBER_SERIES, recordReceipt } from '@ledgerforce/ar';
 import { withTenant, type Database } from '@ledgerforce/db';
+import { stripePaymentLinkPrepareHandler } from '@ledgerforce/connector-stripe';
 import {
+  confirmHeldEmailRecipients,
   CUSTOMER_INVOICE,
   formatMoney,
+  heldRecipientChange,
+  INVOICE_PAYMENT_LINK_REQUESTED,
+  invoiceRecipientsDigest,
+  NO_RECIPIENTS_DIGEST,
   findCurrentDocumentRendition,
   INVOICE_PDF_REQUESTED,
   INVOICE_PDF_STORED,
@@ -563,12 +569,12 @@ describe('SS-PLAT-526 before the decision the person sees whether an email goes 
     expect(before.email).toEqual({
       sends: true,
       reason: 'held',
-      to: ['a•••@acme.example'],
+      // In full: the person who decides may send there (T-0508 security review 1 L-2, DL-1835).
+      to: ['ap@acme.example'],
       cc: [],
       recipientsDigest: expect.stringMatching(/^[0-9a-f]{64}$/) as string,
     });
     expect(before.amounts).toEqual({ total: '1375.0000', owed: '1375.0000' });
-    expect(JSON.stringify(before)).not.toContain('ap@acme.example');
 
     await pay(x, '1375.00');
     const paid = await view(x);
@@ -893,8 +899,11 @@ describe('SS-PLAT-528 one review at a time, one email per invoice [T-0487]', () 
     await decide(x, outbox, reissueDecision(reviewer, (await view(x)).digest));
     const request = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
     await run(x, invoicePdfHandler({ renderer, outbox, kms }), request?.id ?? '');
-    const a = await event(x, INVOICE_PDF_STORED, { purpose: 'invoice_email' });
-    const b = await event(x, INVOICE_PDF_STORED, { purpose: 'invoice_email' });
+    // Two copies of the review's stored event (with its approved recipients: an event without them
+    // is refused after a review, T-0508 security review 1 L-1).
+    const stored = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
+    const a = await event(x, INVOICE_PDF_STORED, stored?.payload);
+    const b = await event(x, INVOICE_PDF_STORED, stored?.payload);
     const email = storedInvoiceEmailHandler({ sender, kms, outbox });
     const hold = latch();
     sender.gate = hold.promise;
@@ -1062,6 +1071,28 @@ async function failAgainAsWorker(
 }
 
 /** A Sync issue left as the worker leaves one, then moved to a status by a person. */
+/** What the PDF page shows of a held email whose recipients changed (T-0508 security review 1). */
+const heldChange = (x: PostedInvoiceFixture) =>
+  inApp(x, (trx) => heldRecipientChange(trx, x.f.companyId, x.invoiceId));
+
+/** A person with the review permission confirms the recipients the PDF page showed. */
+const confirm = (
+  x: PostedInvoiceFixture,
+  outbox: InvoiceEventOutbox,
+  by: string,
+  recipientsDigest: string,
+  idempotencyKey: string = randomUUID(),
+) =>
+  inApp(x, (trx) =>
+    confirmHeldEmailRecipients(trx, outbox, {
+      companyId: x.f.companyId,
+      invoiceId: x.invoiceId,
+      confirmedBy: by,
+      recipientsDigest,
+      idempotencyKey,
+    }),
+  );
+
 const setIssueStatus = (id: string, status: 'ignored' | 'retried', by: string) =>
   base.f.admin.query(
     `UPDATE app.sync_issue
@@ -1133,7 +1164,7 @@ describe('SS-PLAT-571 the decision is bound to the recipient shown; a change bef
     const sender = new CapturingSender();
     await holdEmail(x, sender);
     const v = await view(x);
-    expect(v.email).toMatchObject({ sends: true, to: ['a•••@acme.example'] });
+    expect(v.email).toMatchObject({ sends: true, to: ['ap@acme.example'] });
     expect(v.email.recipientsDigest).toMatch(/^[0-9a-f]{64}$/);
     await changeBillingTo(x, 'new.accounts@acme.example');
     const outbox = recordingOutbox();
@@ -1151,7 +1182,7 @@ describe('SS-PLAT-571 the decision is bound to the recipient shown; a change bef
     expect(outbox.events).toEqual([]);
     const again = await view(x);
     expect(again.latestReview).toBeNull();
-    expect(again.email.to).toEqual(['n•••@acme.example']);
+    expect(again.email.to).toEqual(['new.accounts@acme.example']);
     expect(again.email.recipientsDigest).not.toBe(v.email.recipientsDigest);
     const r = await decide(x, outbox, {
       ...reissueDecision(reviewer, again.digest),
@@ -1161,7 +1192,7 @@ describe('SS-PLAT-571 the decision is bound to the recipient shown; a change bef
     expect(r.requested).toBe('invoice_email');
   }, 60_000);
 
-  it('SS-PLAT-571 the contact changes after the decision, before the send: nothing is sent, the email stays held and the issue names the new recipient; a person’s retry then sends it there, and a further change asks again', async () => {
+  it('SS-PLAT-571 the contact changes after the decision, before the send: nothing is sent, the email stays held and the issue names the new recipient (masked); a retry only checks again; the person confirms the recipient they see in full on the PDF page, and a further change asks again [security review 1 L-2, L-4, DL-1835]', async () => {
     const { x, reviewer } = await legacyScenario();
     const sender = new CapturingSender();
     await holdEmail(x, sender);
@@ -1184,22 +1215,56 @@ describe('SS-PLAT-571 the decision is bound to the recipient shown; a change bef
     const email = storedInvoiceEmailHandler({ sender, kms, outbox });
     const { error, issueId } = await failAsWorker(x, email, stored?.id ?? '');
     expect(error).toMatchObject({ errorCode: 'RECIPIENT_CHANGED', retryable: false });
-    expect((error as Error).message).toContain('n•••@acme.example');
-    expect((error as Error).message).toContain('retry');
+    const message = (error as Error).message;
+    expect(message).toMatch(/^check [0-9a-f]{16}: /);
+    expect(message).toContain('n•••@acme.example');
+    expect(message).not.toContain('new.accounts@acme.example');
+    expect(message).toContain('PDF page');
     expect(sender.sent).toEqual([]);
     expect(await inApp(x, (trx) => invoiceEmailHeld(trx, x.f.companyId, x.invoiceId))).toBe(true);
-    // Changed again before the person retries: the retry asks again, naming the latest address.
-    await changeBillingTo(x, 'third.accounts@acme.example');
+    // A retry from the Sync issues inbox is not a confirmation (L-4): it checks again.
     await setIssueStatus(issueId, 'retried', reviewer);
-    const again = await failAgainAsWorker(x, email, stored?.id ?? '', issueId);
-    expect(again).toMatchObject({ errorCode: 'RECIPIENT_CHANGED' });
-    expect((again as Error).message).toContain('t•••@acme.example');
+    const retried = await failAgainAsWorker(x, email, stored?.id ?? '', issueId);
+    expect(retried).toMatchObject({ errorCode: 'RECIPIENT_CHANGED' });
     expect(sender.sent).toEqual([]);
-    // The person retries after seeing that address: sent there, once.
-    await setIssueStatus(issueId, 'retried', reviewer);
-    await run(x, email, stored?.id ?? '');
+    // The PDF page shows the held email and whom it would go to, in full (L-2, L-3).
+    const shown = await heldChange(x);
+    expect(shown).toMatchObject({
+      issueId,
+      to: ['new.accounts@acme.example'],
+      cc: [],
+      reference: message.slice(6, 22),
+    });
+    // Changed again before the person confirms: the confirmation of what they saw is refused.
+    await changeBillingTo(x, 'third.accounts@acme.example');
+    await expect(confirm(x, outbox, reviewer, shown?.recipientsDigest ?? '')).rejects.toMatchObject(
+      { reason: 'RECIPIENT_CHANGED' },
+    );
+    const latest = await heldChange(x);
+    expect(latest?.to).toEqual(['third.accounts@acme.example']);
+    outbox.events.length = 0;
+    const key = randomUUID();
+    const confirmed = await confirm(x, outbox, reviewer, latest?.recipientsDigest ?? '', key);
+    expect(confirmed).toMatchObject({
+      created: true,
+      recipientsSha256: latest?.recipientsDigest,
+    });
+    const again = outbox.events.filter((e) => e.topic === INVOICE_PDF_STORED);
+    expect(again).toHaveLength(1);
+    expect(again[0]?.payload).toMatchObject({
+      purpose: 'invoice_email',
+      reviewId: stored?.payload['reviewId'],
+      recipientsSha256: latest?.recipientsDigest,
+    });
+    // The same key replays the confirmation and queues nothing more.
+    expect(await confirm(x, outbox, reviewer, latest?.recipientsDigest ?? '', key)).toMatchObject({
+      created: false,
+    });
+    expect(outbox.events.filter((e) => e.topic === INVOICE_PDF_STORED)).toHaveLength(1);
+    await run(x, email, again[0]?.id ?? '');
     expect(sender.sent.map((m) => m.to)).toEqual([['third.accounts@acme.example']]);
     expect(await inApp(x, (trx) => invoiceEmailHeld(trx, x.f.companyId, x.invoiceId))).toBe(false);
+    expect(await heldChange(x)).toBeNull();
   }, 60_000);
 
   it('SS-PLAT-571 an unchanged contact sends as before; a stored event without a review is not checked', async () => {
@@ -1219,5 +1284,224 @@ describe('SS-PLAT-571 the decision is bound to the recipient shown; a change bef
     const stored = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
     await run(x, storedInvoiceEmailHandler({ sender, kms, outbox }), stored?.id ?? '');
     expect(sender.sent.map((m) => m.to)).toEqual([['ap@acme.example']]);
+  }, 60_000);
+});
+
+describe('SS-PLAT-571 every way to the send keeps the recipients the person approved [T-0508 security review 1 M-1, L-1, L-3, L-6, DL-1835]', () => {
+  /** The review decided with what its page showed; the PDF job then stores the new PDF. */
+  async function approvedAndStored(x: PostedInvoiceFixture, reviewer: string) {
+    const v = await view(x);
+    const outbox = recordingOutbox();
+    await decide(x, outbox, {
+      ...reissueDecision(reviewer, v.digest),
+      emailPromised: v.email.sends,
+      emailRecipientsDigest: v.email.recipientsDigest,
+    });
+    const request = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
+    outbox.events.length = 0;
+    await run(x, invoicePdfHandler({ renderer, outbox, kms }), request?.id ?? '');
+    const stored = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
+    outbox.events.length = 0;
+    return { v, outbox, request, stored };
+  }
+  const noLinkStored = { lookup: async () => ({ kind: 'missing' as const }) };
+  const acceptStripe = (x: PostedInvoiceFixture) =>
+    base.f.admin.query(
+      `UPDATE app.ar_settings SET accepted_payment_methods = ARRAY['bank_transfer', 'stripe']
+        WHERE company_id = $1`,
+      [x.f.companyId],
+    );
+
+  it('SS-PLAT-571 (a) the payment link request and the event after it carry the approved recipients; a change in between asks again and sends nothing', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const sender = new CapturingSender();
+    await holdEmail(x, sender);
+    await acceptStripe(x);
+    const { v, outbox, stored } = await approvedAndStored(x, reviewer);
+    const email = storedInvoiceEmailHandler({
+      sender,
+      kms,
+      outbox,
+      paymentLinkStore: noLinkStored,
+    });
+    await run(x, email, stored?.id ?? '');
+    const link = outbox.events.find((e) => e.topic === INVOICE_PAYMENT_LINK_REQUESTED);
+    expect(link?.payload).toMatchObject({
+      purpose: 'invoice_email',
+      reviewId: stored?.payload['reviewId'],
+      recipientsSha256: v.email.recipientsDigest,
+    });
+    outbox.events.length = 0;
+    await changeBillingTo(x, 'mallory@other.example');
+    await run(x, stripePaymentLinkPrepareHandler({ client: null, outbox }), link?.id ?? '');
+    const after = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
+    expect(after?.payload).toMatchObject({
+      paymentLink: 'unavailable',
+      reviewId: stored?.payload['reviewId'],
+      recipientsSha256: v.email.recipientsDigest,
+    });
+    await expect(run(x, email, after?.id ?? '')).rejects.toMatchObject({
+      errorCode: 'RECIPIENT_CHANGED',
+    });
+    expect(sender.sent).toEqual([]);
+  }, 60_000);
+
+  it('SS-PLAT-571 (b) a bank account changed after the PDF was stored: the new PDF request carries the approved recipients; a change in between asks again', async () => {
+    const s = await legacyScenario();
+    const { x, reviewer } = s;
+    const sender = new CapturingSender();
+    await holdEmail(x, sender);
+    const { v, outbox, stored } = await approvedAndStored(x, reviewer);
+    await designateRemittanceAccount(x, s.aud2);
+    const email = storedInvoiceEmailHandler({ sender, kms, outbox });
+    await run(x, email, stored?.id ?? '');
+    const again = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
+    expect(again?.payload).toMatchObject({
+      purpose: 'invoice_email',
+      reviewId: stored?.payload['reviewId'],
+      recipientsSha256: v.email.recipientsDigest,
+    });
+    outbox.events.length = 0;
+    await changeBillingTo(x, 'mallory@other.example');
+    await run(x, invoicePdfHandler({ renderer, outbox, kms }), again?.id ?? '');
+    const restored = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
+    expect(restored?.payload).toMatchObject({ recipientsSha256: v.email.recipientsDigest });
+    await expect(run(x, email, restored?.id ?? '')).rejects.toMatchObject({
+      errorCode: 'RECIPIENT_CHANGED',
+    });
+    expect(sender.sent).toEqual([]);
+  }, 60_000);
+
+  it('SS-PLAT-571 (c) no Billing To contact at the decision: the request carries the digest of no recipients, so a contact added later is asked about, not sent to', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const sender = new CapturingSender();
+    await holdEmail(x, sender);
+    await base.f.admin.query(
+      `UPDATE app.party_contact_role SET active = false WHERE party_id = $1`,
+      [x.partyId],
+    );
+    expect(NO_RECIPIENTS_DIGEST).toBe(invoiceRecipientsDigest({ to: [], cc: [] }));
+    const { v, outbox, request, stored } = await approvedAndStored(x, reviewer);
+    expect(v.email).toMatchObject({ sends: false, reason: 'no_recipient' });
+    expect(request?.payload).toMatchObject({
+      purpose: 'invoice_email',
+      recipientsSha256: NO_RECIPIENTS_DIGEST,
+    });
+    expect(stored?.payload).toMatchObject({ recipientsSha256: NO_RECIPIENTS_DIGEST });
+    await base.f.admin.query(
+      `UPDATE app.party_contact_role SET active = true WHERE party_id = $1`,
+      [x.partyId],
+    );
+    await changeBillingTo(x, 'mallory@other.example');
+    const email = storedInvoiceEmailHandler({ sender, kms, outbox });
+    await expect(run(x, email, stored?.id ?? '')).rejects.toMatchObject({
+      errorCode: 'RECIPIENT_CHANGED',
+    });
+    expect(sender.sent).toEqual([]);
+  }, 60_000);
+
+  it('SS-PLAT-571 (d) recipients confirmed on the PDF page, then the payment link: the follow-up events carry the confirmed recipients and the email goes there, once', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const sender = new CapturingSender();
+    await holdEmail(x, sender);
+    await acceptStripe(x);
+    const { outbox, stored } = await approvedAndStored(x, reviewer);
+    await changeBillingTo(x, 'new.accounts@acme.example');
+    const email = storedInvoiceEmailHandler({
+      sender,
+      kms,
+      outbox,
+      paymentLinkStore: noLinkStored,
+    });
+    await failAsWorker(x, email, stored?.id ?? '');
+    const shown = await heldChange(x);
+    await confirm(x, outbox, reviewer, shown?.recipientsDigest ?? '');
+    const confirmed = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
+    outbox.events.length = 0;
+    await run(x, email, confirmed?.id ?? '');
+    const link = outbox.events.find((e) => e.topic === INVOICE_PAYMENT_LINK_REQUESTED);
+    expect(link?.payload).toMatchObject({ recipientsSha256: shown?.recipientsDigest });
+    outbox.events.length = 0;
+    await run(x, stripePaymentLinkPrepareHandler({ client: null, outbox }), link?.id ?? '');
+    const after = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
+    expect(after?.payload).toMatchObject({ recipientsSha256: shown?.recipientsDigest });
+    await run(x, email, after?.id ?? '');
+    expect(sender.sent.map((m) => m.to)).toEqual([['new.accounts@acme.example']]);
+  }, 60_000);
+
+  it('SS-PLAT-571 (L-1) after a review, the older held request is refused with where to go, even when retried; a reviewed request without recipients is refused too', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const sender = new CapturingSender();
+    const { storedEvent, issueId } = await holdEmail(x, sender);
+    const { stored } = await approvedAndStored(x, reviewer);
+    expect((await issueOf(issueId))?.status).toBe('ignored');
+    await changeBillingTo(x, 'mallory@other.example');
+    await setIssueStatus(issueId, 'retried', reviewer);
+    const outbox = recordingOutbox();
+    const email = storedInvoiceEmailHandler({ sender, kms, outbox });
+    const old = await run(x, email, storedEvent).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(old).toMatchObject({ errorCode: 'SUPERSEDED_BY_REVIEW', retryable: false });
+    expect((old as Error).message).toContain('PDF page');
+    expect((old as Error).message).not.toContain('mallory');
+    // A reviewed request that lost its recipients (queued by an older version) is never sent.
+    const bare = await event(x, INVOICE_PDF_STORED, {
+      purpose: 'invoice_email',
+      reviewId: stored?.payload['reviewId'],
+    });
+    await expect(run(x, email, bare)).rejects.toMatchObject({ errorCode: 'SUPERSEDED_BY_REVIEW' });
+    expect(sender.sent).toEqual([]);
+    expect(outbox.events).toEqual([]);
+  }, 60_000);
+
+  it('SS-PLAT-571 (L-3) a changed-recipient issue that was ignored still leaves the email held and the PDF page offering the confirmation; an unrelated invoice offers none', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const sender = new CapturingSender();
+    await holdEmail(x, sender);
+    expect(await heldChange(x)).toBeNull();
+    const { outbox, stored } = await approvedAndStored(x, reviewer);
+    await changeBillingTo(x, 'new.accounts@acme.example');
+    const email = storedInvoiceEmailHandler({ sender, kms, outbox });
+    const { issueId } = await failAsWorker(x, email, stored?.id ?? '');
+    await setIssueStatus(issueId, 'ignored', reviewer);
+    expect(await inApp(x, (trx) => invoiceEmailHeld(trx, x.f.companyId, x.invoiceId))).toBe(true);
+    expect(await heldChange(x)).toMatchObject({
+      issueId,
+      issueStatus: 'ignored',
+      to: ['new.accounts@acme.example'],
+    });
+    const other = await legacyScenario();
+    expect(await heldChange(other.x)).toBeNull();
+    await expect(
+      confirm(other.x, outbox, other.reviewer, NO_RECIPIENTS_DIGEST),
+    ).rejects.toMatchObject({ reason: 'NOT_HELD' });
+  }, 60_000);
+
+  it('SS-PLAT-571 (L-6) a resolved failure of the review’s request ends the pending state, as an ignored one does', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const sender = new CapturingSender();
+    await holdEmail(x, sender);
+    const v = await view(x);
+    const outbox = recordingOutbox();
+    await decide(x, outbox, {
+      ...reissueDecision(reviewer, v.digest),
+      emailPromised: true,
+      emailRecipientsDigest: v.email.recipientsDigest,
+    });
+    const request = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
+    const issueId = await openIssue(x, {
+      companyId: x.f.companyId,
+      eventId: request?.id ?? '',
+      handler: 'documents.invoice_pdf',
+      code: 'RENDER_FAILED',
+    });
+    expect(await view(x)).toMatchObject({ pending: true, pendingIssueId: issueId });
+    await setIssueStatus(issueId, 'retried', reviewer);
+    await base.f.admin.query(`UPDATE app.sync_issue SET status = 'resolved' WHERE id = $1`, [
+      issueId,
+    ]);
+    expect(await view(x)).toMatchObject({ pending: false, pendingIssueId: null });
   }, 60_000);
 });
