@@ -9433,3 +9433,14 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   connects Salesforce, and `apps/worker/src/main.ts` starts only the write-back. Checked by the lead in
   the code. Salesforce is the designed source of customers and deals, so connecting it comes before
   manual entry.
+
+### DL-1838 — The web image's nginx base comes from ghcr.io, same digest
+- **Date:** 2026-12-27 · **By:** claude (lead) · **Task:** — · **ADR:** ADR-0043
+- **Decision:** `infra/docker/Dockerfile` takes nginx-unprivileged 1.30.7-alpine from
+  `ghcr.io/nginx/nginx-unprivileged` instead of `public.ecr.aws/nginx/nginx-unprivileged`, pinned to the
+  same digest (sha256:0c53a1f2...). Replaces the registry named in DL-1240.
+- **Why:** public ECR answered 429 (too many requests) to GitHub's runners on 2026-12-25 and three times
+  on 2026-12-27, failing the image, DAST and install jobs for no reason in the code.
+- **Checked:** the manifest from ghcr.io hashes to that digest, and its tag 1.30.7-alpine points to it. A
+  pinned digest cannot give another image. The build itself runs on GitHub (no Docker here).
+- **Alternatives:** retry in the jobs (a workflow change, owner's); Docker Hub (pull limits).
