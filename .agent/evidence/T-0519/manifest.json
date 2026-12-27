@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0519",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-580",
+      "file": ".agent/evidence/T-0519/20261227-205037-tests-db.json",
+      "test": "6 test(s): packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts › SS-PLAT-580: Salesforce inbound work runs in bounded steps, one company at a time › SS-PLAT-580: a poll stops after its page cap, stays due in catch-up and continues from the watermark without re-reading the overlap | packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts › SS-PLAT-580: Salesforce inbound work runs in bounded steps, one company at a time › SS-PLAT-580: catch-up keeps the overlap window while a change could still commit behind the watermark | packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts › SS-PLAT-580: Salesforce inbound work runs in bounded steps, one company at a time › SS-PLAT-580: a bulk load sharing one SystemModstamp is read past the cap instead of stopping without progress | packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts › SS-PLAT-580: Salesforce inbound work runs in bounded steps, one company at a time › SS-PLAT-580: pages are applied in sub-transactions; a crash keeps what committed and the retry applies the rest once | packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts › SS-PLAT-580: Salesforce inbound work runs in bounded steps, one company at a time › SS-PLAT-580: chunkRows above 200 is refused | packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts › SS-PLAT-580: Salesforce inbound work runs in bounded steps, one company at a time › SS-PLAT-580: two transactions of one company take turns at the inbound lock; another company is not held up",
+      "commit": "e08039f3662d-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:50:37.921Z",
+      "result": "passed"
+    }
+  ]
+}

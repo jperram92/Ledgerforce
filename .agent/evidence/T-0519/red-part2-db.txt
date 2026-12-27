@@ -1,0 +1,179 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:45887
+ ❯ |db| packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts (6 tests | 6 failed) 126267ms
+     × SS-PLAT-580: a poll stops after its page cap, stays due in catch-up and continues from the watermark without re-reading the overlap 1134ms
+     × SS-PLAT-580: catch-up keeps the overlap window while a change could still commit behind the watermark 1119ms
+     × SS-PLAT-580: a bulk load sharing one SystemModstamp is read past the cap instead of stopping without progress 1225ms
+     × SS-PLAT-580: pages are applied in sub-transactions; a crash keeps what committed and the retry applies the rest once 1110ms
+     × SS-PLAT-580: chunkRows above 200 is refused 960ms
+     × SS-PLAT-580: two transactions of one company take turns at the inbound lock; another company is not held up 120713ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts > SS-PLAT-580: Salesforce inbound work runs in bounded steps, one company at a time > SS-PLAT-580: a poll stops after its page cap, stays due in catch-up and continues from the watermark without re-reading the overlap
+AssertionError: expected { entity: 'Account', …(10) } to match object { pages: 2, records: 6, …(2) }
+(8 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "applied": 6,
+-   "more": true,
+-   "pages": 2,
+-   "records": 6,
++   "applied": 10,
++   "pages": 4,
++   "records": 10,
+  }
+
+ ❯ packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts:139:16
+    137|     const now1 = at(2 * HOUR);
+    138|     const r1 = await pollObject({ ...s.base(now1), entity: 'Account', …
+    139|     expect(r1).toMatchObject({ pages: 2, records: 6, applied: 6, more:…
+       |                ^
+    140|     const after1 = await s.sync();
+    141|     expect(after1.watermark).toEqual(at(6 * 60_000));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts > SS-PLAT-580: Salesforce inbound work runs in bounded steps, one company at a time > SS-PLAT-580: catch-up keeps the overlap window while a change could still commit behind the watermark
+AssertionError: expected { entity: 'Account', …(10) } to match object { records: 3, more: true }
+(10 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "more": true,
+-   "records": 3,
++   "records": 8,
+  }
+
+ ❯ packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts:170:16
+    168|     const now1 = at(20_000);
+    169|     const r1 = await pollObject({ ...s.base(now1), entity: 'Account', …
+    170|     expect(r1).toMatchObject({ records: 3, more: true });
+       |                ^
+    171|     // A change that committed late, stamped before the watermark (3 s…
+    172|     s.fake.upsert('Account', acc(20), { Name: 'Late Commit Pty Ltd' },…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts > SS-PLAT-580: Salesforce inbound work runs in bounded steps, one company at a time > SS-PLAT-580: a bulk load sharing one SystemModstamp is read past the cap instead of stopping without progress
+AssertionError: expected { entity: 'Account', …(10) } to match object { pages: 2, records: 6, more: true }
+(9 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "more": true,
+-   "pages": 2,
+-   "records": 6,
++   "pages": 4,
++   "records": 11,
+  }
+
+ ❯ packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts:187:16
+    185|     s.fake.upsert('Account', acc(11), { Name: 'After Bulk Pty Ltd' }, …
+    186|     const r1 = await pollObject({ ...s.base(at(2 * HOUR)), entity: 'Ac…
+    187|     expect(r1).toMatchObject({ pages: 2, records: 6, more: true });
+       |                ^
+    188|     expect((await s.sync()).watermark).toEqual(at(60_000));
+    189|     // Catch-up starts at the shared stamp; two pages hold no newer st…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts > SS-PLAT-580: Salesforce inbound work runs in bounded steps, one company at a time > SS-PLAT-580: pages are applied in sub-transactions; a crash keeps what committed and the retry applies the rest once
+AssertionError: expected +0 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 0
+
+ ❯ packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts:217:31
+    215|     ).rejects.toThrow('worker crashed');
+    216|     // Rows 1–2 committed with their watermark; rows 3–4 rolled back t…
+    217|     expect(await s.applied()).toBe(2);
+       |                               ^
+    218|     expect((await s.sync()).watermark).toEqual(at(2 * 60_000));
+    219|     expect((await s.sync()).lastPollError).toBe('worker crashed');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts > SS-PLAT-580: Salesforce inbound work runs in bounded steps, one company at a time > SS-PLAT-580: chunkRows above 200 is refused
+AssertionError: promise resolved "{ entity: 'Account', …(10) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "applied": 0,
++   "archived": 0,
++   "duplicates": 0,
++   "entity": "Account",
++   "ignored": 0,
++   "issues": 0,
++   "pages": 1,
++   "records": 0,
++   "since": 1970-01-01T00:00:00.000Z,
++   "source": "poll:Account",
++   "watermark": null,
+  }
+
+ ❯ packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts:232:6
+    230|     await expect(
+    231|       pollObject({ ...s.base(at(HOUR)), entity: 'Account', chunkRows: …
+    232|     ).rejects.toThrow(RangeError);
+       |      ^
+    233|   }, 120_000);
+    234|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts > SS-PLAT-580: Salesforce inbound work runs in bounded steps, one company at a time > SS-PLAT-580: two transactions of one company take turns at the inbound lock; another company is not held up
+Error: Test timed out in 120000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts:235:3
+    233|   }, 120_000);
+    234|
+    235|   it('SS-PLAT-580: two transactions of one company take turns at the i…
+       |   ^
+    236|     const s = await setup('01900000-0000-7000-8000-000000058006');
+    237|     const tenant = '01900000-0000-7000-8000-000000058006';
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+TypeError: lockInbound is not a function
+ ❯ packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts:244:13
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+
+This error originated in "packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The latest test that might've caused the error is "SS-PLAT-580: two transactions of one company take turns at the inbound lock; another company is not held up". It might mean one of the following:
+- The error was thrown, while Vitest was running this test.
+- If the error occurred after the test had been completed, this was the last documented test before it was thrown.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed (6)
+     Errors  1 error
+   Start at  20:43:04
+   Duration  129.38s (transform 1.37s, setup 0ms, import 1.98s, tests 126.27s, environment 0ms)
+

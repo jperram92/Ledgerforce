@@ -9,6 +9,7 @@ export {
 export {
   describeFields,
   fetchHttpGet,
+  queryAllBatches,
   queryAllPages,
   type HttpGet,
   type QuerySession,
@@ -17,6 +18,7 @@ export {
 export {
   configureSyncObject,
   getSyncObject,
+  MAX_CHUNK_ROWS,
   pollObject,
   reconcileInbound,
   runPollingCycle,

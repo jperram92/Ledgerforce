@@ -67,11 +67,11 @@ export async function restGet(session: QuerySession, path: string): Promise<unkn
 export const dataPath = (s: QuerySession) =>
   `/services/data/v${s.apiVersion ?? SALESFORCE_REST_API_VERSION}`;
 
-/** Pages of a queryAll, in the query's order. */
-export async function* queryAllPages(
+/** Pages of a queryAll, in the query's order, each with whether it is the last one. */
+export async function* queryAllBatches(
   session: QuerySession,
   soql: string,
-): AsyncGenerator<SfRecord[]> {
+): AsyncGenerator<{ records: SfRecord[]; done: boolean }> {
   let path: string | null = `${dataPath(session)}/queryAll/?q=${encodeURIComponent(soql)}`;
   while (path !== null) {
     const body = (await restGet(session, path)) as {
@@ -82,21 +82,35 @@ export async function* queryAllPages(
     if (!body || !Array.isArray(body.records) || typeof body.done !== 'boolean') {
       throw new SalesforceApiError('malformed_response', 200, null, 'not a query result');
     }
-    yield (body.records as Record<string, unknown>[]).map(({ attributes: _a, ...r }) => r);
-    if (body.done) path = null;
-    else if (
-      typeof body.nextRecordsUrl === 'string' &&
-      body.nextRecordsUrl.startsWith('/services/data/')
-    )
-      path = body.nextRecordsUrl;
-    else
-      throw new SalesforceApiError(
-        'malformed_response',
-        200,
-        null,
-        'done: false without nextRecordsUrl',
-      );
+    let next: string | null = null;
+    if (!body.done) {
+      if (
+        typeof body.nextRecordsUrl === 'string' &&
+        body.nextRecordsUrl.startsWith('/services/data/')
+      )
+        next = body.nextRecordsUrl;
+      else
+        throw new SalesforceApiError(
+          'malformed_response',
+          200,
+          null,
+          'done: false without nextRecordsUrl',
+        );
+    }
+    yield {
+      records: (body.records as Record<string, unknown>[]).map(({ attributes: _a, ...r }) => r),
+      done: next === null,
+    };
+    path = next;
   }
+}
+
+/** Pages of a queryAll, in the query's order. */
+export async function* queryAllPages(
+  session: QuerySession,
+  soql: string,
+): AsyncGenerator<SfRecord[]> {
+  for await (const b of queryAllBatches(session, soql)) yield b.records;
 }
 
 /** Field names of an object the session can query (sObject Describe; one API call). */

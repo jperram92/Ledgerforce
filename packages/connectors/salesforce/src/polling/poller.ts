@@ -17,11 +17,11 @@
  */
 import { withTenant, type Database } from '@ledgerforce/db';
 import { sql, type Kysely, type Transaction } from 'kysely';
-import { applyInboundChange } from '../inbound/apply.ts';
+import { applyInboundChange, lockInbound } from '../inbound/apply.ts';
 import { INBOUND_FIELD_MAP, type InboundChangeType } from '../inbound/inbound-map.ts';
 import type { InboundIssueSink } from '../inbound/issues.ts';
 import { deltaSoql, parseModstamp, pollFields, polledChange } from './delta.ts';
-import { describeFields, queryAllPages, type QuerySession } from './query-client.ts';
+import { describeFields, queryAllBatches, type QuerySession } from './query-client.ts';
 
 type Trx = Transaction<Database>;
 
@@ -41,6 +41,8 @@ export interface SyncObject {
   lastPollError: string | null;
   /** Salesforce time up to which deletions were checked for purges (T-0070); null = never. */
   deletesCheckedUntil: Date | null;
+  /** The last poll stopped at its page cap; the next continues from the watermark (T-0519). */
+  catchUp: boolean;
 }
 
 /** Choose CDC or polling for an object (setup); omitted settings keep their current value. */
@@ -82,8 +84,9 @@ export async function getSyncObject(
     last_poll_records: number | null;
     last_poll_error: string | null;
     deletes_checked_until: Date | null;
+    catch_up: boolean;
   }>`SELECT mode, poll_interval_seconds, overlap_seconds, watermark, next_poll_at, last_polled_at,
-            last_poll_source, last_poll_records, last_poll_error, deletes_checked_until
+            last_poll_source, last_poll_records, last_poll_error, deletes_checked_until, catch_up
        FROM app.salesforce_sync_object
       WHERE company_id = ${companyId} AND entity_name = ${entity}`.execute(trx);
   const r = rows[0];
@@ -100,6 +103,7 @@ export async function getSyncObject(
     lastPollRecords: r.last_poll_records,
     lastPollError: r.last_poll_error,
     deletesCheckedUntil: r.deletes_checked_until,
+    catchUp: r.catch_up,
   };
 }
 
@@ -118,7 +122,17 @@ export interface PollOptions extends PollContext {
   source?: string;
   /** The object's queryable fields (describe); fetched when omitted (one API call). */
   fields?: ReadonlySet<string>;
+  /**
+   * Stop after this many pages (T-0519, ADR-0152 decision 3) once the watermark has moved; the
+   * object stays due at once, in catch-up. Unbounded when omitted.
+   */
+  maxPages?: number;
+  /** Rows per sub-transaction, at most 200 (default 200). */
+  chunkRows?: number;
 }
+
+/** Largest sub-transaction of a poll or import page (ADR-0152 decision 3). */
+export const MAX_CHUNK_ROWS = 200;
 
 export interface PollReport {
   entity: string;
@@ -132,6 +146,8 @@ export interface PollReport {
   duplicates: number;
   issues: number;
   watermark: Date | null;
+  /** Stopped at the page cap with pages left: the object is due again at once (catch-up). */
+  more: boolean;
 }
 
 /** Change type of the record's newest applied change (to recognise an undelete). */
@@ -149,9 +165,36 @@ async function lastAppliedChangeType(
   return rows[0]?.change_type ?? null;
 }
 
+/**
+ * Where a poll starts reading. Ordinarily the overlap window before the watermark, because a change
+ * can commit up to that long after its SystemModstamp. A catch-up poll (the last one stopped at its
+ * page cap) starts at the watermark itself when the watermark lies at least the overlap before the
+ * start of the poll that read it (last_polled_at): any change stamped at or before it had
+ * committed by then and was read. Otherwise it keeps the overlap.
+ */
+function pollSince(cfg: SyncObject): Date {
+  if (!cfg.watermark) return new Date(0);
+  const overlapMs = cfg.overlapSeconds * 1000;
+  if (
+    cfg.catchUp &&
+    cfg.lastPolledAt &&
+    cfg.watermark.getTime() + overlapMs <= cfg.lastPolledAt.getTime()
+  ) {
+    return cfg.watermark;
+  }
+  return new Date(cfg.watermark.getTime() - overlapMs);
+}
+
 export async function pollObject(o: PollOptions): Promise<PollReport> {
   const now = (o.now ?? (() => new Date()))();
   const source = o.source ?? `poll:${o.entity}`;
+  const chunkRows = o.chunkRows ?? MAX_CHUNK_ROWS;
+  if (!Number.isInteger(chunkRows) || chunkRows < 1 || chunkRows > MAX_CHUNK_ROWS) {
+    throw new RangeError(`chunkRows must be an integer from 1 to ${String(MAX_CHUNK_ROWS)}`);
+  }
+  if (o.maxPages !== undefined && (!Number.isInteger(o.maxPages) || o.maxPages < 1)) {
+    throw new RangeError('maxPages must be a positive integer');
+  }
   const tenant = <R>(fn: (trx: Trx) => Promise<R>) => withTenant(o.db, o.tenantId, fn);
   const cfg = await tenant(async (trx) => {
     await sql`INSERT INTO app.salesforce_sync_object (company_id, entity_name)
@@ -159,9 +202,9 @@ export async function pollObject(o: PollOptions): Promise<PollReport> {
     return getSyncObject(trx, o.companyId, o.entity);
   });
   if (!cfg) throw new Error(`sync object ${o.entity} could not be created`);
-  const since = cfg.watermark
-    ? new Date(cfg.watermark.getTime() - cfg.overlapSeconds * 1000)
-    : new Date(0);
+  const since = pollSince(cfg);
+  // A step stops at the cap only beyond this stamp, so every stop moves the watermark forward.
+  const progressAfter = cfg.watermark && cfg.watermark > since ? cfg.watermark : since;
   const report: PollReport = {
     entity: o.entity,
     source,
@@ -174,53 +217,71 @@ export async function pollObject(o: PollOptions): Promise<PollReport> {
     duplicates: 0,
     issues: 0,
     watermark: cfg.watermark,
+    more: false,
   };
   const finish = (error: string | null) =>
     tenant((trx) =>
       sql`UPDATE app.salesforce_sync_object
              SET last_polled_at = ${now}, last_poll_source = ${source},
                  last_poll_records = ${report.records}, last_poll_error = ${error},
-                 next_poll_at = ${now}::timestamptz + make_interval(secs => poll_interval_seconds)
+                 catch_up = ${error === null ? report.more : cfg.catchUp},
+                 next_poll_at = CASE WHEN ${error === null && report.more}::boolean
+                                     THEN ${now}::timestamptz
+                                     ELSE ${now}::timestamptz
+                                          + make_interval(secs => poll_interval_seconds) END
            WHERE company_id = ${o.companyId} AND entity_name = ${o.entity}`.execute(trx),
     );
+  const applyRows = (rows: readonly Record<string, unknown>[]) =>
+    tenant(async (trx) => {
+      await lockInbound(trx, o.companyId);
+      let high: Date | null = null;
+      for (const row of rows) {
+        const recordId = typeof row['Id'] === 'string' ? row['Id'] : '';
+        const c = polledChange(source, o.entity, row, {
+          lastAppliedChangeType: await lastAppliedChangeType(trx, o.companyId, o.entity, recordId),
+        });
+        const r = await applyInboundChange(
+          trx,
+          { companyId: o.companyId, reportIssue: o.reportIssue },
+          c,
+        );
+        if (r.outcome === 'applied') report.applied += 1;
+        else if (r.outcome === 'archived') report.archived += 1;
+        else if (r.outcome === 'ignored') report.ignored += 1;
+        else if (r.outcome === 'duplicate') report.duplicates += 1;
+        else report.issues += 1;
+        const stamp = parseModstamp(row['SystemModstamp']);
+        if (!high || stamp > high) high = stamp;
+      }
+      if (high) {
+        await sql`UPDATE app.salesforce_sync_object
+                     SET watermark = greatest(coalesce(watermark, ${high}), ${high})
+                   WHERE company_id = ${o.companyId} AND entity_name = ${o.entity}`.execute(trx);
+        if (!report.watermark || high > report.watermark) report.watermark = high;
+      }
+    });
   try {
     const fields = pollFields(o.entity, o.fields ?? (await describeFields(o.session, o.entity)));
     if (fields.length === 0) throw new RangeError(`${o.entity} has no inbound-mapped fields`);
-    for await (const page of queryAllPages(o.session, deltaSoql(o.entity, fields, since))) {
-      await tenant(async (trx) => {
-        let high: Date | null = null;
-        for (const row of page) {
-          const recordId = typeof row['Id'] === 'string' ? row['Id'] : '';
-          const c = polledChange(source, o.entity, row, {
-            lastAppliedChangeType: await lastAppliedChangeType(
-              trx,
-              o.companyId,
-              o.entity,
-              recordId,
-            ),
-          });
-          const r = await applyInboundChange(
-            trx,
-            { companyId: o.companyId, reportIssue: o.reportIssue },
-            c,
-          );
-          if (r.outcome === 'applied') report.applied += 1;
-          else if (r.outcome === 'archived') report.archived += 1;
-          else if (r.outcome === 'ignored') report.ignored += 1;
-          else if (r.outcome === 'duplicate') report.duplicates += 1;
-          else report.issues += 1;
-          const stamp = parseModstamp(row['SystemModstamp']);
-          if (!high || stamp > high) high = stamp;
-        }
-        if (high) {
-          await sql`UPDATE app.salesforce_sync_object
-                       SET watermark = greatest(coalesce(watermark, ${high}), ${high})
-                     WHERE company_id = ${o.companyId} AND entity_name = ${o.entity}`.execute(trx);
-          if (!report.watermark || high > report.watermark) report.watermark = high;
-        }
-      });
+    for await (const page of queryAllBatches(o.session, deltaSoql(o.entity, fields, since))) {
+      // Sub-transactions of at most chunkRows rows, each committing its part of the watermark;
+      // rows come in SystemModstamp order, so a crash keeps a consistent prefix.
+      for (let i = 0; i < page.records.length; i += chunkRows) {
+        await applyRows(page.records.slice(i, i + chunkRows));
+      }
       report.pages += 1;
-      report.records += page.length;
+      report.records += page.records.length;
+      if (
+        !page.done &&
+        o.maxPages !== undefined &&
+        report.pages >= o.maxPages &&
+        report.watermark !== null &&
+        report.watermark > progressAfter
+      ) {
+        // Leaving the query cursor open is harmless: Salesforce releases it after inactivity.
+        report.more = true;
+        break;
+      }
     }
   } catch (e) {
     await finish((e as Error).message.slice(0, 1000));
