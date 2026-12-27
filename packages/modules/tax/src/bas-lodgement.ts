@@ -19,12 +19,7 @@ import { closeBasRecordingFence, type Database } from '@ledgerforce/db';
 import { DomainError } from '@ledgerforce/shared';
 import { sql, type Transaction } from 'kysely';
 import { checkBasPeriod } from './bas-preparation.ts';
-import { BASIS_CHANGE_REASON } from './tax-settings.ts';
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-/** 2026-10-01 → "1 Oct 2026". */
-const longDate = (d: string) =>
-  `${String(Number.parseInt(d.slice(8, 10), 10))} ${MONTHS[Number.parseInt(d.slice(5, 7), 10) - 1] ?? ''} ${d.slice(0, 4)}`;
+import { basisChangedMessage } from './tax-settings.ts';
 
 type Trx = Transaction<Database>;
 
@@ -183,11 +178,7 @@ export async function recordBasLodgement(trx: Trx, c: RecordBasLodgement): Promi
     )
   ).rows[0]?.d;
   if (changedOn) {
-    fail(
-      'BASIS_CHANGED',
-      `This BAS cannot be recorded: the company's GST basis changed on ${longDate(changedOn)}. ` +
-        BASIS_CHANGE_REASON,
-    );
+    fail('BASIS_CHANGED', basisChangedMessage('recorded', changedOn));
   }
   const inserted = await sql<{ id: string }>`
     INSERT INTO app.bas_lodgement (company_id, period_from, period_to, lodged_on, reference, recorded_by)

@@ -1,108 +1,86 @@
--- tax_basis_change_guard — A change of GST basis is refused once it could make a BAS wrong (T-0499,
--- DL-1786, RQ-0264). LedgerForce cannot yet move documents between the cash and accruals methods
--- (T-0509), so a company that has anything a BAS reports keeps one basis. Forward-only: adds
--- functions and triggers to app.tax_settings (tax_settings migration) and app.bas_lodgement
--- (tax_bas_lodgement migration); edits neither table. Owner: packages/modules/tax.
+-- tax_basis_change_guard — One GST basis per company over its whole settings history (T-0499,
+-- DL-1809 superseding DL-1786, RQ-0264). LedgerForce cannot yet move documents between the cash
+-- and accruals methods (T-0509), so a company's tax settings may not hold two bases, whether or not
+-- it has documents. Forward-only: adds functions and triggers to app.tax_settings (tax_settings
+-- migration) and app.bas_lodgement (tax_bas_lodgement migration); edits neither table. Owner:
+-- packages/modules/tax.
 --
--- * "History" of a company: a posted line with a tax code (whatever its date), a posted customer or
---   supplier payment, refund or card charge (the cash types of the BAS query, CASH_SETTLEMENT_SOURCE_
---   TYPES in packages/modules/tax bas.ts; a test compares them), so that a deposit received before a
---   change is history even without a tax code, a single-supply contract (it stores the basis in
---   force on its contract date, ADR-0089 R8), or a recorded BAS.
--- * app.tax_settings, deferred constraint trigger (checked at commit, so a correction of every row
---   in one transaction is judged on the result): for an inserted row, or an updated row whose basis
---   changed, the number of basis changes next to it (against the rows just before and after) may
---   not grow while the company has history. An update of a row's basis is refused outright while
---   the company has a recorded BAS, a contract or a line coded with an adjustment code (GST-ADJ is
---   coded on the accruals basis only, GP-058). That leaves one way to fix a basis chosen wrongly at
---   set-up: every row changed together while none of those exists (the module saves it from the
---   first settings date). Frequency and credit-note changes are not affected.
--- * Parallel postings: the module (setTaxSettings) takes the BAS recording fence in EXCLUSIVE mode
---   (closeBasRecordingFence, @ledgerforce/db) before it checks, so it waits for postings in flight
---   and no posting commits in between. This trigger cannot take the fence: its key is built only
---   in packages/db/src/bas-recording-fence.ts (DL-1769). For a write that bypasses the module it
---   checks what is committed and what its own transaction wrote, at commit.
+-- * app.tax_settings, deferred constraint trigger (checked at commit, so changing every row in one
+--   transaction is judged on the result):
+--   - after any INSERT or UPDATE, the company's rows hold one basis (a frequency or credit-note
+--     row on the same basis is allowed; in older data with two bases every save is refused until
+--     the change is undone);
+--   - a row whose basis changed (the set-up correction of every row, or undoing a change in older
+--     data) covered days on its old basis, from its date (from the beginning for the first row) to
+--     the next row; no recorded BAS may overlap them, no posted line coded with an adjustment code
+--     (GST-ADJ: bad-debt write-offs, `ato_adjustment` credits) may be dated in them, and every
+--     single-supply contract (it stores its basis, ADR-0089 R8) must be on the remaining basis.
+-- * Parallel writers: the module (setTaxSettings) takes the BAS recording fence in EXCLUSIVE mode
+--   (closeBasRecordingFence, @ledgerforce/db) before its own checks, so it waits for postings and
+--   recordings in flight. This trigger cannot take the fence (its key is built only in
+--   packages/db/src/bas-recording-fence.ts, DL-1769); it checks at commit what is committed then.
 -- * app.bas_lodgement, BEFORE INSERT: refused for a period that ends on or after a change of basis
---   already in the settings (an earlier version, or test data written before any document).
+--   still in the settings (older data, written before this rule).
 -- * Rows of another tenant are left to RLS. Every function pins search_path (pg_catalog first,
 --   pg_temp last) and runs as the invoker (lf_app reads its own tenant's rows under RLS).
-
-CREATE FUNCTION app.tax_company_has_bas_history(p_company uuid, p_strict boolean)
-  RETURNS boolean
-  LANGUAGE sql STABLE
-  SET search_path = pg_catalog, pg_temp
-AS $$
-  -- p_strict: an adjustment-coded line counts, an ordinary coded line or a payment does not (the
-  -- set-up correction: every row changes together, so nothing crosses a change); otherwise any
-  -- coded line or payment. A recorded BAS or a contract counts in both.
-  SELECT EXISTS (SELECT 1 FROM app.bas_lodgement b WHERE b.company_id = p_company)
-      OR EXISTS (SELECT 1 FROM app.single_supply_contract c WHERE c.company_id = p_company)
-      OR EXISTS (SELECT 1 FROM app.journal_line l
-                   JOIN app.journal_entry e ON e.id = l.entry_id
-                   JOIN app.tax_code t ON t.id = l.tax_code_id
-                  WHERE e.company_id = p_company AND e.status <> 'draft'
-                    AND (NOT p_strict OR t.kind = 'adjustment'))
-      OR (NOT p_strict
-          AND EXISTS (SELECT 1 FROM app.journal_entry e
-                       WHERE e.company_id = p_company AND e.status <> 'draft'
-                         AND e.source_type IN ('ar_receipt', 'ar_refund', 'payments_stripe_charge', 'ap_payment')))
-$$;
-COMMENT ON FUNCTION app.tax_company_has_bas_history(uuid, boolean) IS
-  'T-0499: a recorded BAS, a single-supply contract, or a posted coded line or payment (p_strict: an adjustment-coded line).';
 
 CREATE FUNCTION app.tax_settings_basis_guard() RETURNS trigger
   LANGUAGE plpgsql
   SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
-  cur            record;
-  prev_b         text;
-  next_b         text;
-  before_changes integer;
-  after_changes  integer;
+  bases     integer;
+  only_b    text;
+  span_from date;
+  span_to   date;
 BEGIN
   IF NEW.tenant_id IS DISTINCT FROM nullif(current_setting('app.tenant_id', true), '')::uuid THEN
     RETURN NULL;
   END IF;
-  IF TG_OP = 'UPDATE' AND OLD.gst_basis = NEW.gst_basis THEN
-    RETURN NULL;
-  END IF;
-
-  SELECT s.id, s.effective_from, s.gst_basis INTO cur
-    FROM app.tax_settings s WHERE s.id = NEW.id;
-  IF NOT FOUND THEN
-    RETURN NULL;
-  END IF;
-
-  IF TG_OP = 'UPDATE' AND OLD.gst_basis <> cur.gst_basis
-     AND app.tax_company_has_bas_history(NEW.company_id, true) THEN
+  SELECT count(DISTINCT s.gst_basis), min(s.gst_basis) INTO bases, only_b
+    FROM app.tax_settings s WHERE s.company_id = NEW.company_id;
+  IF bases > 1 THEN
     RAISE EXCEPTION USING
       ERRCODE = 'check_violation',
-      MESSAGE = 'tax_settings: the GST basis cannot be corrected once a BAS is recorded, a contract exists or a line is coded GST-ADJ (T-0499)';
+      MESSAGE = 'tax_settings: a company has one GST basis for its whole settings history (T-0499)';
   END IF;
 
-  IF NOT app.tax_company_has_bas_history(NEW.company_id, false) THEN
-    RETURN NULL;
+  IF TG_OP = 'UPDATE' AND OLD.gst_basis <> NEW.gst_basis THEN
+    -- The first row's days run from the beginning (no BAS can be prepared before it, but a line
+    -- dated earlier is still a line on the old basis).
+    span_from := CASE WHEN EXISTS (SELECT 1 FROM app.tax_settings s
+                                    WHERE s.company_id = NEW.company_id
+                                      AND s.effective_from < OLD.effective_from)
+                      THEN OLD.effective_from END;
+    SELECT min(s.effective_from) INTO span_to
+      FROM app.tax_settings s
+     WHERE s.company_id = NEW.company_id AND s.effective_from > OLD.effective_from;
+    IF EXISTS (SELECT 1 FROM app.bas_lodgement b
+                WHERE b.company_id = NEW.company_id
+                  AND (span_from IS NULL OR b.period_to >= span_from)
+                  AND (span_to IS NULL OR b.period_from < span_to)) THEN
+      RAISE EXCEPTION USING
+        ERRCODE = 'check_violation',
+        MESSAGE = 'tax_settings: the GST basis cannot change over a period whose BAS is recorded (T-0499)';
+    END IF;
+    IF EXISTS (SELECT 1 FROM app.journal_line l
+                 JOIN app.journal_entry e ON e.id = l.entry_id
+                 JOIN app.tax_code t ON t.id = l.tax_code_id
+                WHERE e.company_id = NEW.company_id AND e.status <> 'draft'
+                  AND t.kind = 'adjustment'
+                  AND (span_from IS NULL OR e.entry_date >= span_from)
+                  AND (span_to IS NULL OR e.entry_date < span_to)) THEN
+      RAISE EXCEPTION USING
+        ERRCODE = 'check_violation',
+        MESSAGE = 'tax_settings: the GST basis cannot change over days with a line coded GST-ADJ (T-0499)';
+    END IF;
   END IF;
-  SELECT s.gst_basis INTO prev_b FROM app.tax_settings s
-   WHERE s.company_id = NEW.company_id AND s.effective_from < cur.effective_from
-   ORDER BY s.effective_from DESC LIMIT 1;
-  SELECT s.gst_basis INTO next_b FROM app.tax_settings s
-   WHERE s.company_id = NEW.company_id AND s.effective_from > cur.effective_from
-   ORDER BY s.effective_from LIMIT 1;
-  after_changes := (CASE WHEN prev_b IS NOT NULL AND prev_b <> cur.gst_basis THEN 1 ELSE 0 END)
-                 + (CASE WHEN next_b IS NOT NULL AND next_b <> cur.gst_basis THEN 1 ELSE 0 END);
-  IF TG_OP = 'INSERT' THEN
-    before_changes := CASE WHEN prev_b IS NOT NULL AND next_b IS NOT NULL AND prev_b <> next_b
-                           THEN 1 ELSE 0 END;
-  ELSE
-    before_changes := (CASE WHEN prev_b IS NOT NULL AND prev_b <> OLD.gst_basis THEN 1 ELSE 0 END)
-                    + (CASE WHEN next_b IS NOT NULL AND next_b <> OLD.gst_basis THEN 1 ELSE 0 END);
-  END IF;
-  IF after_changes > before_changes THEN
+
+  IF EXISTS (SELECT 1 FROM app.single_supply_contract c
+              WHERE c.company_id = NEW.company_id AND c.gst_basis <> only_b) THEN
     RAISE EXCEPTION USING
       ERRCODE = 'check_violation',
-      MESSAGE = 'tax_settings: a change of GST basis is refused once the company has documents with GST, a contract or a recorded BAS (T-0499)';
+      MESSAGE = 'tax_settings: a single-supply contract is on another GST basis (T-0499)';
   END IF;
   RETURN NULL;
 END;
@@ -118,7 +96,7 @@ CREATE FUNCTION app.tax_basis_changed_on(p_company uuid, p_on_or_before date) RE
   SET search_path = pg_catalog, pg_temp
 AS $$
   -- The first day, on or before p_on_or_before, from which the company's GST basis differs from
-  -- the basis of its previous settings row; NULL when there is none.
+  -- the basis of its previous settings row; NULL when there is none (older data only).
   SELECT min(s.effective_from)
     FROM app.tax_settings s
     JOIN LATERAL (SELECT p.gst_basis FROM app.tax_settings p
@@ -127,7 +105,7 @@ AS $$
    WHERE s.company_id = p_company AND s.effective_from <= p_on_or_before
 $$;
 COMMENT ON FUNCTION app.tax_basis_changed_on(uuid, date) IS
-  'T-0499: the first change of GST basis on or before the date, or NULL.';
+  'T-0499: the first change of GST basis on or before the date (older data), or NULL.';
 
 CREATE FUNCTION app.bas_lodgement_basis_guard() RETURNS trigger
   LANGUAGE plpgsql

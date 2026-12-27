@@ -1,17 +1,20 @@
 /**
- * SS-PLAT-563 and SS-PLAT-564 (API, T-0499, DL-1786) against a real PostgreSQL as lf_app:
- * - `PUT /setup/tax` answers 422 BASIS_CHANGE_REFUSED, with the plain reason, for a change of GST
- *   basis once the company has a contract (or a coded document, or a recorded BAS); nothing is
- *   written or audited; a frequency change is still saved.
- * - `POST /tax/bas/lodgements` answers 409 BASIS_CHANGED for a period that ends on or after a change
- *   of basis already in the settings; a period before it is recorded (201).
+ * SS-PLAT-563 and SS-PLAT-564 (API, T-0499, DL-1809 superseding DL-1786) against a real PostgreSQL
+ * as lf_app:
+ * - `PUT /setup/tax` answers 422 BASIS_CHANGE_REFUSED, with the plain reason, for any save that
+ *   would leave two GST bases (a new company with nothing in it included), and for an undo or a
+ *   correction over a recorded BAS or a contract made on the replaced basis; never a 500. Nothing
+ *   is written or audited.
+ * - Settings that already hold two bases (older data): `POST /tax/bas/lodgements` answers 409 and
+ *   `GET /tax/bas/single-supply` 422 BASIS_CHANGED for a period that ends on or after the change; a
+ *   period before it is recorded (201). An allowed undo (200) makes the later periods work again.
  */
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { createSingleSupplyContract } from '@ledgerforce/ar';
 import { seedBillableCustomers, seedBillingCompany } from '@ledgerforce/ar/testing';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
-import { setTaxSettings } from '@ledgerforce/tax';
+import { seedOlderTaxSettings } from '@ledgerforce/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApi, type Api } from '../app.ts';
 
@@ -75,20 +78,12 @@ beforeAll(async () => {
     prefix: 'Basis',
     billDate: '2026-07-01',
   });
-  await f.inTenant(async (trx) => {
-    // A change written before anything a BAS reports (allowed), as an earlier version did.
-    for (const [effectiveFrom, gstBasis] of [
-      ['2026-07-01', 'accrual'],
-      ['2026-10-01', 'cash'],
-    ] as const)
-      await setTaxSettings(trx, {
-        companyId: f.companyId,
-        effectiveFrom,
-        gstBasis,
-        basFrequency: 'monthly',
-      });
-  });
-  // Its own transaction: the database checks the settings at commit, with the contract then in.
+  // Older data: a change of basis written before one basis per company.
+  await seedOlderTaxSettings(f.admin, f.companyId, [
+    ['2026-07-01', 'accrual', 'monthly'],
+    ['2026-10-01', 'cash', 'monthly'],
+  ]);
+  // On the cash basis in force on its date.
   await f.inTenant(async (trx) => {
     await createSingleSupplyContract(trx, {
       companyId: f.companyId,
@@ -120,57 +115,96 @@ afterAll(async () => {
   await (f as LedgerFixture | undefined)?.close();
 });
 
-describe('SS-PLAT-563 PUT /setup/tax refuses a change of GST basis [T-0499]', () => {
-  it('422 BASIS_CHANGE_REFUSED with the plain reason, nothing written or audited; a frequency change is saved', async () => {
+const put = (companyId: string, effectiveFrom: string, basis: string, freq = 'monthly') =>
+  call('PUT', '/setup/tax', 'fa', {
+    company_id: companyId,
+    effective_from: effectiveFrom,
+    gst_basis: basis,
+    bas_frequency: freq,
+  });
+const lodgeVia = (companyId: string, from: string, to: string, lodgedOn: string) =>
+  call('POST', '/tax/bas/lodgements', 'accountant', {
+    company_id: companyId,
+    from,
+    to,
+    lodged_on: lodgedOn,
+  });
+const refusedPlainly = async (r: Response, status = 422) => {
+  expect(r.status).toBe(status);
+  const body = await json(r);
+  expect(body['error']).toBe(status === 409 ? 'BASIS_CHANGED' : 'BASIS_CHANGE_REFUSED');
+  expect(String(body['message'])).toContain(
+    'cannot yet move documents between the cash and accruals methods',
+  );
+  return String(body['message']);
+};
+
+describe('SS-PLAT-563 PUT /setup/tax keeps one GST basis per company [T-0499]', () => {
+  it('B1: a new company with nothing in it cannot save a second basis (422, plain reason, nothing written or audited)', async () => {
+    const co = await f.addCompany('Basis New Co');
+    expect((await put(co, '2026-07-01', 'accrual')).status).toBe(200);
     const before = await audits();
-    const r = await call('PUT', '/setup/tax', 'fa', {
-      company_id: f.companyId,
-      effective_from: '2027-01-01',
-      gst_basis: 'accrual',
-      bas_frequency: 'monthly',
-    });
-    expect(r.status).toBe(422);
-    const body = await json(r);
-    expect(body['error']).toBe('BASIS_CHANGE_REFUSED');
-    expect(String(body['message'])).toContain(
-      'cannot yet move documents between the cash and accruals methods',
-    );
-    expect(String(body['message'])).toContain('registered tax or BAS agent');
+    const m = await refusedPlainly(await put(co, '2026-10-01', 'cash'));
+    expect(m).toContain('one GST basis');
     expect(await audits()).toBe(before);
-    const freq = await call('PUT', '/setup/tax', 'fa', {
-      company_id: f.companyId,
-      effective_from: '2027-01-01',
-      gst_basis: 'cash',
-      bas_frequency: 'quarterly',
-    });
-    expect(freq.status).toBe(200);
-    expect(await rows()).toEqual([
-      ['2026-07-01', 'accrual', 'monthly'],
-      ['2026-10-01', 'cash', 'monthly'],
-      ['2027-01-01', 'cash', 'quarterly'],
-    ]);
+    expect((await put(co, '2026-10-01', 'accrual', 'quarterly')).status).toBe(200);
+  });
+
+  it('B2: the reviewer’s case — the September BAS recorded on accruals, cash from 1 September is refused (422), not saved', async () => {
+    const co = await f.addCompany('Basis Recorded Co');
+    expect((await put(co, '2026-07-01', 'accrual')).status).toBe(200);
+    expect((await lodgeVia(co, '2026-09-01', '2026-09-30', '2026-10-21')).status).toBe(201);
+    await refusedPlainly(await put(co, '2026-09-01', 'cash'));
+    const m = await refusedPlainly(await put(co, '2026-07-01', 'cash'));
+    expect(m).toContain('do not record further BASs in LedgerForce');
+    expect(m).toContain('registered tax or BAS agent');
   });
 });
 
-describe('SS-PLAT-564 POST /tax/bas/lodgements refuses a period after a change of basis [T-0499]', () => {
-  it('September records (201); October answers 409 BASIS_CHANGED naming the day', async () => {
-    const sep = await call('POST', '/tax/bas/lodgements', 'accountant', {
-      company_id: f.companyId,
-      from: '2026-09-01',
-      to: '2026-09-30',
-      lodged_on: '2026-10-21',
-    });
-    expect(sep.status).toBe(201);
-    const oct = await call('POST', '/tax/bas/lodgements', 'accountant', {
-      company_id: f.companyId,
-      from: '2026-10-01',
-      to: '2026-10-31',
-      lodged_on: '2026-11-21',
-    });
-    expect(oct.status).toBe(409);
-    const body = await json(oct);
-    expect(body['error']).toBe('BASIS_CHANGED');
-    expect(String(body['message'])).toContain('1 Oct 2026');
-    expect(String(body['message'])).toContain('registered tax or BAS agent');
+describe('SS-PLAT-564 settings that already hold two bases (older data) over the API [T-0499]', () => {
+  it('September records (201); October answers 409 and its preparation 422 BASIS_CHANGED naming the day; any save keeping two bases is refused', async () => {
+    expect((await lodgeVia(f.companyId, '2026-09-01', '2026-09-30', '2026-10-21')).status).toBe(
+      201,
+    );
+    const m = await refusedPlainly(
+      await lodgeVia(f.companyId, '2026-10-01', '2026-10-31', '2026-11-21'),
+      409,
+    );
+    expect(m).toContain('1 Oct 2026');
+    const prep = await call(
+      'GET',
+      `/tax/bas/single-supply?company_id=${f.companyId}&from=2026-10-01&to=2026-10-31`,
+      'accountant',
+    );
+    expect(prep.status).toBe(422);
+    const pb = await json(prep);
+    expect(pb['error']).toBe('BASIS_CHANGED');
+    expect(String(pb['message'])).toContain('1 Oct 2026');
+    await refusedPlainly(await put(f.companyId, '2027-01-01', 'cash', 'quarterly'));
+  });
+
+  it('M1: undoing over a contract or a recorded BAS made on the replaced basis answers 422 in plain words, never 500; nothing written', async () => {
+    const before = await audits();
+    // The contract was made on the cash basis: back to accruals from October is refused.
+    const toAccrual = await refusedPlainly(await put(f.companyId, '2026-10-01', 'accrual'));
+    expect(toAccrual).toContain('cannot be undone');
+    // The September BAS was recorded on accruals: cash from the first date is refused.
+    await refusedPlainly(await put(f.companyId, '2026-07-01', 'cash'));
+    expect(await audits()).toBe(before);
+    expect(await rows()).toEqual([
+      ['2026-07-01', 'accrual', 'monthly'],
+      ['2026-10-01', 'cash', 'monthly'],
+    ]);
+  });
+
+  it('M1: an allowed undo answers 200, and October then records', async () => {
+    const co = await f.addCompany('Basis Undo Co');
+    await seedOlderTaxSettings(f.admin, co, [
+      ['2026-07-01', 'accrual', 'monthly'],
+      ['2026-10-01', 'cash', 'monthly'],
+    ]);
+    expect((await lodgeVia(co, '2026-08-01', '2026-08-31', '2026-09-21')).status).toBe(201);
+    expect((await put(co, '2026-10-01', 'accrual')).status).toBe(200);
+    expect((await lodgeVia(co, '2026-10-01', '2026-10-31', '2026-11-21')).status).toBe(201);
   });
 });

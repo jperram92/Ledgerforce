@@ -5,6 +5,8 @@
  *
  * Refused, nothing prepared: INVALID_PERIOD; NO_TAX_SETTINGS (none in force on the first day);
  * BASIS_CHANGED_IN_PERIOD (a setting with another basis takes effect inside the period);
+ * BASIS_CHANGED (T-0499, DL-1809: settings written before one basis per company change the basis on
+ * or before the period's end; the period must be prepared outside LedgerForce or the change undone);
  * BASIS_MISMATCH (the caller names the other basis — a what-if is `basLabels`, not BAS
  * preparation). A change of frequency only is accepted. Tenant safety: settings and ledger rows
  * are read under RLS, so another tenant's company has no settings in force.
@@ -18,7 +20,7 @@ import {
   type PresentationMove,
   type PresentedBasLabel,
 } from './bas-presentation.ts';
-import type { BasFrequency } from './tax-settings.ts';
+import { basisChangedMessage, type BasFrequency } from './tax-settings.ts';
 
 export interface PrepareBas {
   readonly companyId: string;
@@ -84,6 +86,15 @@ export async function basisForPeriod(
     throw new BasPreparationError(
       'BASIS_CHANGED_IN_PERIOD',
       `the GST basis changes from ${inForce.gst_basis} to ${change.gst_basis} on ${change.effective_from}, inside ${q.from}..${q.to}; prepare each basis's period separately`,
+    );
+  }
+  const earlier = rows.find(
+    (r, i) => i > 0 && r.effective_from <= q.to && r.gst_basis !== rows[i - 1]?.gst_basis,
+  );
+  if (earlier) {
+    throw new BasPreparationError(
+      'BASIS_CHANGED',
+      basisChangedMessage('prepared', earlier.effective_from),
     );
   }
   if (q.basis !== undefined && q.basis !== inForce.gst_basis) {

@@ -14,9 +14,10 @@
  * - C5 dated 2027-03-05 on the cash basis, open, no receipt.
  * Plus GP-020 prepayments on 2026-11-12 (progressive_periodic) and 2026-11-13 (security deposit).
  */
+import { seedOlderTaxSettings } from '@ledgerforce/db/testing';
 import { generateFiscalYear } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
-import { BAS_LABELS, PRESENTED_BAS_LABELS, setTaxSettings } from '@ledgerforce/tax';
+import { BAS_LABELS, PRESENTED_BAS_LABELS } from '@ledgerforce/tax';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { issueAdjustmentNote } from './adjustment-notes.ts';
@@ -55,9 +56,8 @@ async function seedTenant(
     for (const startYear of [2027, 2028]) {
       await generateFiscalYear(trx, { companyId: x.companyId, convention: 'AU', startYear });
     }
-    for (const [effectiveFrom, gstBasis, basFrequency] of settings) {
-      await setTaxSettings(trx, { companyId: x.companyId, effectiveFrom, gstBasis, basFrequency });
-    }
+    // Both bases in one company: older data since T-0499 (DL-1809), seeded past the guard.
+    await seedOlderTaxSettings(x.admin, x.companyId, settings);
   });
   return { party, user };
 }
@@ -271,17 +271,16 @@ describe('SS-PLAT-232: single-supply BAS preparation', () => {
     expect(p.labels).toEqual(full(PRESENTED_BAS_LABELS, { G18: '11000.0000', '1B': '1000.0000' }));
   });
 
-  it('SS-PLAT-232 AC-4 basis flag: in Apr–Jun 2027 (accruals) the open C5 recorded on the cash basis is flagged, not refused; C2 and C3 stay aged [T-0218]', async () => {
-    const p = await prepare('2027-04-01', '2027-06-30');
-    expect(p.basis).toBe('accrual');
-    expect(p.basFrequency).toBe('quarterly');
-    expect(p.basisFlags).toEqual([
-      { contractId: c.C5, reference: 'C5', contractBasis: 'cash', periodBasis: 'accrual' },
-    ]);
-    expect(p.agedUnbilled.map((x) => [x.reference, x.ageDays, x.balance])).toEqual([
-      ['C2', 258, '700.0000'],
-      ['C3', 222, '700.0000'],
-    ]);
+  // Superseded by T-0499 (DL-1809): the basis flag of Apr–Jun 2027 (C5 recorded on the cash
+  // basis in an accruals period) can only arise in settings that hold two bases, and a BAS after
+  // their first change is no longer prepared: the period is refused with the reason instead.
+  it('SS-PLAT-232 AC-4 basis flag: in Apr–Jun 2027, after the older settings change basis, preparation is refused BASIS_CHANGED (T-0499); before the change nothing is flagged [T-0218]', async () => {
+    const e = await prepare('2027-04-01', '2027-06-30').then(
+      () => ({ code: 'accepted', message: '' }),
+      (x: unknown) => x as { code: string; message: string },
+    );
+    expect(e.code).toBe('BASIS_CHANGED');
+    expect(e.message).toContain('1 Mar 2027');
     // January: C5 does not exist yet.
     expect((await prepare('2027-01-01', '2027-01-31')).basisFlags).toEqual([]);
   });

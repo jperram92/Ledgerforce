@@ -20,12 +20,12 @@
  * attribution it adjusts (contract reference and attribution date) when the credited invoice
  * finalises an attributed accruals contract; every other credit note names none.
  */
+import { seedOlderTaxSettings } from '@ledgerforce/db/testing';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { approvedTables, parsePostings, type GoldenJournal } from '@ledgerforce/ledger/golden';
 import { generateFiscalYear } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
-import { setTaxSettings } from '@ledgerforce/tax';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { approveCreditNote, createCreditNote, getCreditNote } from './credit-notes.ts';
@@ -204,22 +204,15 @@ beforeAll(async () => {
   await f.inTenant(async (trx) => {
     // T-0312: FY2028 for the cash-basis contract of SS-PLAT-258 (July–September 2027).
     await generateFiscalYear(trx, { companyId: f.companyId, convention: 'AU', startYear: 2027 });
-    for (const [effectiveFrom, gstBasis, basFrequency, creditNoteBas] of [
+    // Both bases in one company: older data since T-0499 (DL-1809), seeded past the guard.
+    await seedOlderTaxSettings(f.admin, f.companyId, [
       ['2026-07-01', 'accrual', 'monthly', 'ato_adjustment'],
       ['2027-02-01', 'accrual', 'monthly', 'net'],
       ['2027-03-01', 'cash', 'monthly', 'ato_adjustment'],
-      ['2027-04-01', 'accrual', 'quarterly', undefined],
+      ['2027-04-01', 'accrual', 'quarterly'],
       // T-0312: a cash-basis monthly ato_adjustment period for the SS-PLAT-258 cash contract.
       ['2027-07-01', 'cash', 'monthly', 'ato_adjustment'],
-    ] as const) {
-      await setTaxSettings(trx, {
-        companyId: f.companyId,
-        effectiveFrom,
-        gstBasis,
-        basFrequency,
-        ...(creditNoteBas ? { creditNoteBas } : {}),
-      });
-    }
+    ]);
     const roles = await sql<{ role: string; code: string }>`
       SELECT b.role, a.code FROM app.account_role_binding b JOIN app.account a ON a.id = b.account_id
        WHERE b.company_id = ${f.companyId}::uuid`.execute(trx);
