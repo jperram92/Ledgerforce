@@ -19,6 +19,7 @@
 import { randomUUID } from 'node:crypto';
 import { entrySeriesFor, post, SOURCE_TYPES } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
+import { seedOlderTaxSettings } from '@ledgerforce/db/testing';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
@@ -426,7 +427,7 @@ describe('SS-PLAT-564 settings that already hold two bases (older data) [T-0499]
     expect(await codeOf(save(co, '2027-01-01', 'cash'))).toBe('BASIS_CHANGE_REFUSED');
   });
 
-  it('M1: undoing the change is allowed when every recorded BAS was made on the remaining basis; the periods from the change on then prepare and record on it, with the documents posted after the change date right', async () => {
+  it('M1 (review 3 R2): the first-date save to the basis every recorded BAS was made on is allowed and applies to every row; a save of one row is refused; the periods from the change on then prepare and record on it, with the documents posted after the change date right', async () => {
     const co = await company();
     await olderData(co, [
       ['2026-07-01', 'accrual'],
@@ -435,7 +436,11 @@ describe('SS-PLAT-564 settings that already hold two bases (older data) [T-0499]
     await invoice(co, '2026-08-05');
     await lodge(co, '2026-08-01', '2026-08-31', '2026-09-21');
     await invoice(co, '2026-10-05'); // unpaid: in October on accruals, in no cash BAS yet
-    await save(co, '2026-10-01', 'accrual');
+    // Changing the October row alone is not the way: refused, naming the first-date save.
+    const one = await refusalOf(save(co, '2026-10-01', 'accrual'));
+    expect(one?.code).toBe('BASIS_CHANGE_REFUSED');
+    expect(one?.message).toContain('from the first settings date, 1 Jul 2026');
+    await save(co, '2026-07-01', 'accrual');
     expect(await rows(co)).toEqual([
       ['2026-07-01', 'accrual', 'monthly'],
       ['2026-10-01', 'accrual', 'monthly'],
@@ -464,7 +469,9 @@ describe('SS-PLAT-564 settings that already hold two bases (older data) [T-0499]
       ['2026-10-01', 'accrual'],
     ]);
     await invoice(coded, '2026-11-05', 'GST-ADJ');
-    expect(await codeOf(save(coded, '2026-10-01', 'cash'))).toBe('BASIS_CHANGE_REFUSED');
+    const c = await refusalOf(save(coded, '2026-07-01', 'cash'));
+    expect(c?.code).toBe('BASIS_CHANGE_REFUSED');
+    expect(c?.message).toContain('line coded GST-ADJ');
     expect(await directBasis(coded, 'cash', '2026-10-01')).toMatch(/db: .*GST-ADJ/);
     // Towards accruals instead: the GST-ADJ line was made on accruals, allowed.
     await save(coded, '2026-07-01', 'accrual');
@@ -500,4 +507,107 @@ describe('SS-PLAT-563 property: random saves in any order never leave a company 
       ),
     );
   }, 900_000);
+});
+
+const allRows = async (co: Co) =>
+  (
+    await f.admin.query<{ d: string; b: string; q: string; c: string }>(
+      `SELECT to_char(effective_from, 'YYYY-MM-DD') AS d, gst_basis AS b, bas_frequency AS q,
+              credit_note_bas AS c
+         FROM app.tax_settings WHERE company_id = $1 ORDER BY effective_from`,
+      [co.id],
+    )
+  ).rows.map((r) => [r.d, r.b, r.q, r.c]);
+
+describe('SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5]', () => {
+  it('R2: older data with three rows (accruals July, cash October, cash quarterly January), August recorded on accruals: accruals from 1 July applies to every row, frequencies kept', async () => {
+    const co = await company();
+    await seedOlderTaxSettings(f.admin, co.id, [
+      ['2026-07-01', 'accrual', 'monthly'],
+      ['2026-10-01', 'cash', 'monthly'],
+      ['2027-01-01', 'cash', 'quarterly'],
+    ]);
+    await lodge(co, '2026-08-01', '2026-08-31', '2026-09-21');
+    await save(co, '2026-07-01', 'accrual');
+    expect(await rows(co)).toEqual([
+      ['2026-07-01', 'accrual', 'monthly'],
+      ['2026-10-01', 'accrual', 'monthly'],
+      ['2027-01-01', 'accrual', 'quarterly'],
+    ]);
+    expect((await prepare(co, '2026-10-01', '2026-10-31')).basis).toBe('accrual');
+  });
+
+  it('R2: the other direction (cash July, accruals October and January), August recorded on cash: cash from 1 July applies to every row', async () => {
+    const co = await company();
+    await seedOlderTaxSettings(f.admin, co.id, [
+      ['2026-07-01', 'cash', 'monthly'],
+      ['2026-10-01', 'accrual', 'monthly'],
+      ['2027-01-01', 'accrual', 'quarterly'],
+    ]);
+    await lodge(co, '2026-08-01', '2026-08-31', '2026-09-21');
+    await save(co, '2026-07-01', 'cash', 'monthly');
+    expect(await rows(co)).toEqual([
+      ['2026-07-01', 'cash', 'monthly'],
+      ['2026-10-01', 'cash', 'monthly'],
+      ['2027-01-01', 'cash', 'quarterly'],
+    ]);
+  });
+
+  it('R2: no other save changes a basis; each refusal names exactly the one save that does (the basis and the first settings date)', async () => {
+    const co = await company();
+    await seedOlderTaxSettings(f.admin, co.id, [
+      ['2026-07-01', 'accrual', 'monthly'],
+      ['2026-10-01', 'cash', 'monthly'],
+      ['2027-01-01', 'cash', 'quarterly'],
+    ]);
+    await lodge(co, '2026-08-01', '2026-08-31', '2026-09-21');
+    for (const from of ['2026-10-01', '2027-01-01']) {
+      const r = await refusalOf(save(co, from, 'accrual'));
+      expect(r?.code, from).toBe('BASIS_CHANGE_REFUSED');
+      expect(r?.message, from).toContain('from the first settings date, 1 Jul 2026');
+    }
+    const p = await refusalOf(prepare(co, '2026-10-01', '2026-10-31'));
+    expect(p?.code).toBe('BASIS_CHANGED');
+    expect(p?.message).toContain('from the first settings date, 1 Jul 2026');
+    // The first-date save towards the basis the August BAS was not made on is refused, with the
+    // way out, including what to do about BASs already lodged.
+    const locked = await refusalOf(save(co, '2026-07-01', 'cash'));
+    expect(locked?.code).toBe('BASIS_CHANGE_REFUSED');
+    expect(locked?.message).toContain('recorded BAS');
+    expect(locked?.message).toContain('already lodged must be corrected with the ATO');
+    expect(await rows(co)).toEqual([
+      ['2026-07-01', 'accrual', 'monthly'],
+      ['2026-10-01', 'cash', 'monthly'],
+      ['2027-01-01', 'cash', 'quarterly'],
+    ]);
+  });
+
+  it('m2: another basis saved before the first row is refused naming the first existing row, not the refused date', async () => {
+    const co = await company();
+    await save(co, '2026-07-01', 'accrual');
+    const r = await refusalOf(save(co, '2026-05-01', 'cash'));
+    expect(r?.code).toBe('BASIS_CHANGE_REFUSED');
+    expect(r?.message).toContain('from the first settings date, 1 Jul 2026');
+    expect(r?.message).not.toContain('1 May 2026');
+  });
+
+  it('m3: the first-date save to cash sets a later ato_adjustment row to net (ato_adjustment needs accruals); a frequency save then works', async () => {
+    const co = await company();
+    await save(co, '2026-07-01', 'accrual');
+    await f.inTenant((trx) =>
+      setTaxSettings(trx, {
+        companyId: co.id,
+        effectiveFrom: '2026-10-01',
+        gstBasis: 'accrual',
+        basFrequency: 'monthly',
+        creditNoteBas: 'ato_adjustment',
+      }),
+    );
+    await save(co, '2026-07-01', 'cash');
+    expect(await allRows(co)).toEqual([
+      ['2026-07-01', 'cash', 'monthly', 'net'],
+      ['2026-10-01', 'cash', 'monthly', 'net'],
+    ]);
+    await save(co, '2027-01-01', 'cash', 'quarterly');
+  });
 });

@@ -137,37 +137,67 @@ export const BASIS_CHANGE_REASON =
   'change of basis would be wrong.';
 
 /**
- * What a company on the wrong basis can do once it cannot be corrected (T-0499 M2, DL-1809). Each
- * step is possible today: not recording a BAS; the agent works from the documents and the general
- * ledger detail report. Setting the company up again is not offered: LedgerForce has no way yet to
- * create a second company.
+ * What a company on the wrong basis can do once the basis cannot be changed (T-0499 M2, review 3
+ * m5, m6; DL-1809, DL-1823). Two cases: a basis wrong from the start, and a company that must change
+ * its method from a date. Each step is possible today: not recording a BAS; the agent works from the
+ * documents and the general ledger detail report. Setting the company up again is not offered:
+ * LedgerForce has no way yet to create a second company.
  */
 export const WRONG_BASIS_ADVICE =
-  'If the basis is wrong, do not record further BASs in LedgerForce: its BAS figures would be on ' +
-  'the wrong basis. Prepare them with a registered tax or BAS agent, who can work from the ' +
-  "company's documents and the general ledger detail report.";
+  'If the basis was wrong from the start, do not record further BASs in LedgerForce: prepare them ' +
+  'with a registered tax or BAS agent, and ask the agent whether BASs already lodged must be ' +
+  'corrected with the ATO. If the company must change its basis from a date, its BASs for periods ' +
+  'before that date stay right in LedgerForce; prepare those from the change with the agent. The ' +
+  "agent can work from the company's documents and the general ledger detail report.";
 
-/** The refusal of a save that would leave two bases (T-0499 B1). */
+const basisWord = (b: GstBasis) => (b === 'cash' ? 'cash' : 'accruals');
+
+/**
+ * The one save that changes a basis, named exactly (T-0499 review 3 R2): the basis saved from the
+ * first settings date, which applies it to every settings row.
+ */
+export const firstDateSave = (firstFrom: string): string =>
+  `The basis is changed only by saving it from the first settings date, ${longDate(firstFrom)}: ` +
+  'that save applies it to every settings row.';
+
+/** The refusal of any save that would leave two bases (T-0499 B1, review 3 R2, m2). */
 export const oneBasisMessage = (firstFrom: string): string =>
-  'A company has one GST basis in LedgerForce: this save would give it both the cash and the ' +
-  `accruals basis. ${BASIS_CHANGE_REASON} To correct a basis chosen wrongly at set-up, save the ` +
-  `other basis from the first settings date, ${longDate(firstFrom)}.`;
+  'A company has one GST basis in LedgerForce, and after this save its settings would hold both ' +
+  `the cash and the accruals basis. ${BASIS_CHANGE_REASON} ${firstDateSave(firstFrom)}`;
 
-/** The refusal of a correction or an undo (T-0499 M1, M2, m1). */
-export const basisLockedMessage = (undo: boolean): string =>
-  (undo
-    ? 'The change of GST basis cannot be undone towards this basis: '
-    : 'The GST basis cannot be corrected: ') +
-  'the company has a recorded BAS, a single-supply contract or a line coded GST-ADJ (a ' +
-  'bad-debt write-off or an ATO adjustment of a credit note) made on the basis it would replace. ' +
+/** The refusal of a save that would change the basis of one row in older data (review 3 R2). */
+export const oneRowMessage = (firstFrom: string): string =>
+  'A company has one GST basis in LedgerForce, and this save would change the basis of one ' +
+  `settings row only. ${BASIS_CHANGE_REASON} ${firstDateSave(firstFrom)}`;
+
+/** The refusal of the first-date save (T-0499 M1, M2, review 3 R2). */
+export const basisLockedMessage = (basis: GstBasis, firstFrom: string): string =>
+  `The GST basis cannot be changed to ${basisWord(basis)} from ${longDate(firstFrom)}: the ` +
+  'company has a recorded BAS, a single-supply contract or a line coded GST-ADJ (a bad-debt ' +
+  'write-off or an ATO adjustment of a credit note) made on the other basis. ' +
   `${BASIS_CHANGE_REASON} ${WRONG_BASIS_ADVICE}`;
 
 /** The refusal to prepare or record a BAS after a change in older settings (T-0499 SS-PLAT-564). */
-export const basisChangedMessage = (what: 'prepared' | 'recorded', changedOn: string): string =>
+export const basisChangedMessage = (
+  what: 'prepared' | 'recorded',
+  changedOn: string,
+  firstFrom: string,
+): string =>
   `This BAS cannot be ${what}: the company's settings change its GST basis on ` +
   `${longDate(changedOn)}, written before LedgerForce allowed one basis only. ${BASIS_CHANGE_REASON} ` +
-  'Undo the change in the tax settings if every recorded BAS was made on the remaining basis. ' +
+  `To give the company one basis, save the basis every recorded BAS was made on from the first ` +
+  `settings date, ${longDate(firstFrom)}: that save applies it to every settings row. ` +
   WRONG_BASIS_ADVICE;
+
+/**
+ * The warning on a recorded BAS of a period on or after a change in older settings (T-0499 review 3
+ * R1): the page opens from the stored record.
+ */
+export const recordedAfterChangeMessage = (changedOn: string): string =>
+  `The company's settings change its GST basis on ${longDate(changedOn)}, written before ` +
+  'LedgerForce allowed one basis only. This BAS is recorded: what it stored is shown as recorded. ' +
+  `${BASIS_CHANGE_REASON} Figures prepared now for this period may differ from what was lodged; ` +
+  'have a registered tax or BAS agent check them before relying on them.';
 
 interface Span {
   readonly from: string | null;
@@ -209,14 +239,15 @@ async function lockedByHistory(
 /**
  * Save the company's GST basis and BAS frequency from a month start.
  *
- * T-0499 (DL-1809, superseding DL-1786): a company has one GST basis over its whole settings
- * history. A save that would leave two bases among its rows is refused (BASIS_CHANGE_REFUSED),
- * with or without documents. Another basis saved from the first settings date corrects every row
- * (a basis chosen wrongly at set-up); in older settings that hold two bases, a save whose result
- * has one basis undoes the change. Either is refused when a recorded BAS, a GST-ADJ line or a
- * single-supply contract was made on the basis it replaces. That check runs under the BAS recording
- * fence in EXCLUSIVE mode, so it waits for postings in flight; the database repeats the rule at
- * commit (migration tax_basis_change_guard).
+ * T-0499 (DL-1809, superseding DL-1786; review 3 DL-1823): a company has one GST basis over its
+ * whole settings history. The one save that changes a basis is the save from the first settings
+ * date: it applies its basis to every row, however many there are (the set-up correction, and the
+ * way to one basis in older settings that hold two). It is allowed when every recorded BAS, contract
+ * and GST-ADJ line was made on that basis (none at all counts as yes), else refused in plain words
+ * with the way out. Any other save keeps the basis: one that would leave two bases is refused
+ * (BASIS_CHANGE_REFUSED), naming the first-date save. The history check runs under the BAS
+ * recording fence in EXCLUSIVE mode, so it waits for postings and contracts in flight; the database
+ * repeats the rule at commit (migration tax_basis_change_guard).
  */
 export async function setTaxSettings(trx: Trx, s: SetTaxSettings): Promise<TaxSettings> {
   assertTaxSettingsShape(s);
@@ -234,29 +265,39 @@ export async function setTaxSettings(trx: Trx, s: SetTaxSettings): Promise<TaxSe
        ORDER BY effective_from`.execute(trx)
   ).rows;
   const first = existing[0];
-  const correction = first?.effective_from === s.effectiveFrom && first.gst_basis !== s.gstBasis;
-  const after = correction
-    ? existing.map(() => s.gstBasis)
-    : [
-        ...existing.filter((r) => r.effective_from !== s.effectiveFrom),
-        { effective_from: s.effectiveFrom, gst_basis: s.gstBasis },
-      ].map((r) => r.gst_basis);
-  if (new Set(after).size > 1) {
-    const from = [s.effectiveFrom, ...existing.map((r) => r.effective_from)].sort()[0] ?? '';
-    throw new TaxSettingsError('BASIS_CHANGE_REFUSED', oneBasisMessage(from));
+  // T-0499 review 3 R2 (DL-1823): the one save that changes a basis is the save from the first
+  // settings date; it applies its basis to every row, however many there are. Any other save keeps
+  // the basis in force, so its result must hold one basis.
+  const fromFirst = first?.effective_from === s.effectiveFrom;
+  if (first && !fromFirst) {
+    const after = [
+      ...existing.filter((r) => r.effective_from !== s.effectiveFrom),
+      { effective_from: s.effectiveFrom, gst_basis: s.gstBasis },
+    ].map((r) => r.gst_basis);
+    if (new Set(after).size > 1) {
+      throw new TaxSettingsError('BASIS_CHANGE_REFUSED', oneBasisMessage(first.effective_from));
+    }
+    const replaced = existing.find((r) => r.effective_from === s.effectiveFrom);
+    if (replaced && replaced.gst_basis !== s.gstBasis) {
+      throw new TaxSettingsError('BASIS_CHANGE_REFUSED', oneRowMessage(first.effective_from));
+    }
   }
   // The days whose basis this save changes: each existing row on another basis, from its date
   // (from the beginning for the first row) to the next row.
-  const spans: Span[] = existing.flatMap((r, i) =>
-    r.gst_basis === s.gstBasis
-      ? []
-      : [{ from: i === 0 ? null : r.effective_from, to: existing[i + 1]?.effective_from ?? null }],
-  );
+  const spans: Span[] = fromFirst
+    ? existing.flatMap((r, i) =>
+        r.gst_basis === s.gstBasis
+          ? []
+          : [{ from: i === 0 ? null : r.effective_from, to: existing[i + 1]?.effective_from ?? null }],
+      )
+    : [];
   if (spans.length > 0) {
     await closeBasRecordingFence(trx, s.companyId);
     if (await lockedByHistory(trx, s.companyId, s.gstBasis, spans)) {
-      const undo = new Set(existing.map((r) => r.gst_basis)).size > 1;
-      throw new TaxSettingsError('BASIS_CHANGE_REFUSED', basisLockedMessage(undo));
+      throw new TaxSettingsError(
+        'BASIS_CHANGE_REFUSED',
+        basisLockedMessage(s.gstBasis, first?.effective_from ?? s.effectiveFrom),
+      );
     }
   }
   const creditNoteBas =
@@ -279,12 +320,24 @@ export async function setTaxSettings(trx: Trx, s: SetTaxSettings): Promise<TaxSe
     )
     .returning(columns)
     .executeTakeFirstOrThrow();
-  if (correction || spans.length > 0) {
+  if (spans.length > 0) {
+    // Every other row takes the basis. On cash, `ato_adjustment` (accruals only) becomes `net`
+    // (T-0499 review 3 m3); no GST-ADJ line lies on the changed days (checked above).
     await trx
       .updateTable('app.tax_settings')
-      .set({ gst_basis: s.gstBasis, set_by: s.setBy ?? null, set_at: sql<Date>`clock_timestamp()` })
+      .set({
+        gst_basis: s.gstBasis,
+        ...(s.gstBasis === 'cash' ? { credit_note_bas: 'net' as const } : {}),
+        set_by: s.setBy ?? null,
+        set_at: sql<Date>`clock_timestamp()`,
+      })
       .where('company_id', '=', s.companyId)
-      .where('gst_basis', '<>', s.gstBasis)
+      .where((eb) =>
+        eb.or([
+          eb('gst_basis', '<>', s.gstBasis),
+          ...(s.gstBasis === 'cash' ? [eb('credit_note_bas', '=', 'ato_adjustment')] : []),
+        ]),
+      )
       .execute();
   }
   return toView(row);
@@ -307,4 +360,16 @@ export async function taxSettingsOf(
     .limit(1)
     .executeTakeFirst();
   return row ? toView(row) : null;
+}
+
+/** Every settings row of the company, oldest first (T-0499 review 3 m4: the audit of a save). */
+export async function taxSettingsHistory(trx: Trx, companyId: string): Promise<TaxSettings[]> {
+  if (!UUID.test(companyId)) throw invalid('companyId must be a UUID');
+  const rows = await trx
+    .selectFrom('app.tax_settings')
+    .select(columns)
+    .where('company_id', '=', companyId)
+    .orderBy('effective_from')
+    .execute();
+  return rows.map(toView);
 }

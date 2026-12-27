@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { createSingleSupplyContract } from '@ledgerforce/ar';
 import { seedBillableCustomers, seedBillingCompany } from '@ledgerforce/ar/testing';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
+import { recordBasLodgement, seedTaxCodes } from '@ledgerforce/tax';
 import { seedOlderTaxSettings } from '@ledgerforce/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApi, type Api } from '../app.ts';
@@ -183,11 +184,14 @@ describe('SS-PLAT-564 settings that already hold two bases (older data) over the
     await refusedPlainly(await put(f.companyId, '2027-01-01', 'cash', 'quarterly'));
   });
 
-  it('M1: undoing over a contract or a recorded BAS made on the replaced basis answers 422 in plain words, never 500; nothing written', async () => {
+  it('M1 (review 3 R2): the first-date save over a contract or a recorded BAS made on the replaced basis answers 422 in plain words, never 500; nothing written', async () => {
     const before = await audits();
-    // The contract was made on the cash basis: back to accruals from October is refused.
-    const toAccrual = await refusedPlainly(await put(f.companyId, '2026-10-01', 'accrual'));
-    expect(toAccrual).toContain('cannot be undone');
+    // The contract was made on the cash basis: accruals from the first settings date is refused
+    // (review 3 R2: the one save that changes a basis); October alone is refused too.
+    const toAccrual = await refusedPlainly(await put(f.companyId, '2026-07-01', 'accrual'));
+    expect(toAccrual).toContain('cannot be changed to accruals from 1 Jul 2026');
+    const one = await refusedPlainly(await put(f.companyId, '2026-10-01', 'accrual'));
+    expect(one).toContain('from the first settings date, 1 Jul 2026');
     // The September BAS was recorded on accruals: cash from the first date is refused.
     await refusedPlainly(await put(f.companyId, '2026-07-01', 'cash'));
     expect(await audits()).toBe(before);
@@ -197,14 +201,133 @@ describe('SS-PLAT-564 settings that already hold two bases (older data) over the
     ]);
   });
 
-  it('M1: an allowed undo answers 200, and October then records', async () => {
+  it('M1 (review 3 R2): an allowed first-date save answers 200, and October then records', async () => {
     const co = await f.addCompany('Basis Undo Co');
     await seedOlderTaxSettings(f.admin, co, [
       ['2026-07-01', 'accrual', 'monthly'],
       ['2026-10-01', 'cash', 'monthly'],
     ]);
     expect((await lodgeVia(co, '2026-08-01', '2026-08-31', '2026-09-21')).status).toBe(201);
-    expect((await put(co, '2026-10-01', 'accrual')).status).toBe(200);
+    expect((await put(co, '2026-07-01', 'accrual')).status).toBe(200);
     expect((await lodgeVia(co, '2026-10-01', '2026-10-31', '2026-11-21')).status).toBe(201);
+  });
+});
+
+/** A new company with the standard tax codes and one customer. */
+async function companyWithCustomer(name: string): Promise<{ co: string; party: string }> {
+  const co = await f.addCompany(name);
+  const party = await f.inTenant(async (trx) => {
+    await seedTaxCodes(trx, co);
+    const p = await trx
+      .insertInto('app.party')
+      .values({ company_id: co, legal_name: `${name} Customer Pty Ltd`, status: 'active' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return p.id;
+  });
+  return { co, party };
+}
+const rowsOf = async (co: string) =>
+  (
+    await f.admin.query<{ effective_from: string; gst_basis: string; bas_frequency: string }>(
+      `SELECT to_char(effective_from, 'YYYY-MM-DD') AS effective_from, gst_basis, bas_frequency
+         FROM app.tax_settings WHERE company_id = $1 ORDER BY effective_from`,
+      [co],
+    )
+  ).rows.map((r) => [r.effective_from, r.gst_basis, r.bas_frequency]);
+const prepVia = (co: string, from: string, to: string) =>
+  call('GET', `/tax/bas/single-supply?company_id=${co}&from=${from}&to=${to}`, 'accountant');
+
+describe('SS-PLAT-564 a recorded BAS always opens, whatever the settings are (older data) [T-0499 review 3 R1]', () => {
+  it('September recorded with its snapshot and October recorded without one, then older settings change the basis on 1 September: both open with their record and a warning, the replay answers 200, October can be confirmed; November stays refused', async () => {
+    const co = await f.addCompany('Basis Recorded Older Co');
+    expect((await put(co, '2026-07-01', 'accrual')).status).toBe(200);
+    expect((await lodgeVia(co, '2026-09-01', '2026-09-30', '2026-10-21')).status).toBe(201);
+    await f.inTenant((trx) =>
+      recordBasLodgement(trx, {
+        companyId: co,
+        from: '2026-10-01',
+        to: '2026-10-31',
+        lodgedOn: '2026-11-21',
+      }),
+    );
+    await seedOlderTaxSettings(f.admin, co, [['2026-09-01', 'cash', 'monthly']]);
+
+    const oct = await prepVia(co, '2026-09-01', '2026-09-30');
+    expect(oct.status).toBe(200);
+    const ob = await json(oct);
+    expect(ob['lodgement']).toMatchObject({ lodged_on: '2026-10-21' });
+    expect(ob['snapshot']).not.toBeNull();
+    expect(ob['gst_reconciliation']).toBeDefined();
+    const warning = (ob['lodged_bas_warnings'] as { code: string; message: string }[]).find(
+      (w) => w.code === 'BASIS_CHANGED',
+    );
+    expect(warning?.message).toContain('1 Sep 2026');
+    expect(warning?.message).toContain('registered tax or BAS agent');
+
+    const replay = await lodgeVia(co, '2026-09-01', '2026-09-30', '2026-10-21');
+    expect(replay.status).toBe(200);
+    expect(await json(replay)).toMatchObject({ replayed: true });
+
+    const nov = await prepVia(co, '2026-10-01', '2026-10-31');
+    expect(nov.status).toBe(200);
+    const nb = await json(nov);
+    expect(nb['snapshot']).toBeNull();
+    const id = String((nb['lodgement'] as { id?: string; lodgement_id?: string }).id ??
+      (nb['lodgement'] as { lodgement_id?: string }).lodgement_id);
+    const confirm = await call('POST', `/tax/bas/lodgements/${id}/confirmation`, 'accountant', {
+      company_id: co,
+      claimed: [],
+    });
+    expect(confirm.status).toBe(201);
+
+    expect((await prepVia(co, '2026-11-01', '2026-11-30')).status).toBe(422);
+    await refusedPlainly(await lodgeVia(co, '2026-11-01', '2026-11-30', '2026-12-21'), 409);
+  });
+});
+
+describe('SS-PLAT-563 a contract on another basis than the company’s one basis (older data) [T-0499 review 3 R3, m4]', () => {
+  it('R3: a cash company with an accruals contract saves a new frequency (200, never 500); then the first-date save to accruals, the contract’s basis, is allowed and applies to every row', async () => {
+    const { co, party } = await companyWithCustomer('Basis Contract Older Co');
+    expect((await put(co, '2026-07-01', 'accrual')).status).toBe(200);
+    await f.inTenant((trx) =>
+      createSingleSupplyContract(trx, {
+        companyId: co,
+        partyId: party,
+        reference: 'OLDER-1',
+        contractDate: '2026-08-01',
+        knownNet: '10000.00',
+        confirmedBy: people['fa']?.id ?? '',
+        idempotencyKey: `older-contract-${randomUUID()}`,
+      }),
+    );
+    await seedOlderTaxSettings(f.admin, co, [['2026-07-01', 'cash', 'monthly']]);
+    expect((await put(co, '2027-01-01', 'cash', 'quarterly')).status).toBe(200);
+    expect((await put(co, '2026-07-01', 'accrual')).status).toBe(200);
+    expect(await rowsOf(co)).toEqual([
+      ['2026-07-01', 'accrual', 'monthly'],
+      ['2027-01-01', 'accrual', 'quarterly'],
+    ]);
+  });
+
+  it('m4: the first-date save that changes every row is audited with every row it changed', async () => {
+    const co = await f.addCompany('Basis Audit Co');
+    expect((await put(co, '2026-07-01', 'accrual')).status).toBe(200);
+    expect((await put(co, '2026-10-01', 'accrual', 'quarterly')).status).toBe(200);
+    expect((await put(co, '2026-07-01', 'cash')).status).toBe(200);
+    const a = (
+      await f.admin.query<{ after: Record<string, unknown>; before: Record<string, unknown> }>(
+        `SELECT before, after FROM audit.audit_log
+          WHERE entity_type = 'tax_settings' AND entity_id = $1
+          ORDER BY occurred_at DESC LIMIT 1`,
+        [`${co}:2026-07-01`],
+      )
+    ).rows[0];
+    expect(a?.after['other_rows']).toEqual([
+      expect.objectContaining({ effective_from: '2026-10-01', gst_basis: 'cash' }),
+    ]);
+    expect(a?.before['other_rows']).toEqual([
+      expect.objectContaining({ effective_from: '2026-10-01', gst_basis: 'accrual' }),
+    ]);
   });
 });

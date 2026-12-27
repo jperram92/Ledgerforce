@@ -14,10 +14,14 @@
 --     data) covered days on its old basis, from its date (from the beginning for the first row) to
 --     the next row; no recorded BAS may overlap them, no posted line coded with an adjustment code
 --     (GST-ADJ: bad-debt write-offs, `ato_adjustment` credits) may be dated in them, and every
---     single-supply contract (it stores its basis, ADR-0089 R8) must be on the remaining basis.
+--     single-supply contract (it stores its basis, ADR-0089 R8) must be on the new basis. A save
+--     that changes no basis is not judged against contracts (T-0499 review 3 R3).
 -- * Parallel writers: the module (setTaxSettings) takes the BAS recording fence in EXCLUSIVE mode
 --   (closeBasRecordingFence, @ledgerforce/db) before its own checks, so it waits for postings and
---   recordings in flight. This trigger cannot take the fence (its key is built only in
+--   recordings in flight; contract creation holds the fence too (review 3 R3). Known limit,
+--   accepted (DL-1823): two direct writes committing at the same moment each see only their own
+--   row and can leave two bases; no product path writes that way, and preparation then refuses.
+--   This trigger cannot take the fence (its key is built only in
 --   packages/db/src/bas-recording-fence.ts, DL-1769); it checks at commit what is committed then.
 -- * app.bas_lodgement, BEFORE INSERT: refused for a period that ends on or after a change of basis
 --   still in the settings (older data, written before this rule).
@@ -30,14 +34,13 @@ CREATE FUNCTION app.tax_settings_basis_guard() RETURNS trigger
 AS $$
 DECLARE
   bases     integer;
-  only_b    text;
   span_from date;
   span_to   date;
 BEGIN
   IF NEW.tenant_id IS DISTINCT FROM nullif(current_setting('app.tenant_id', true), '')::uuid THEN
     RETURN NULL;
   END IF;
-  SELECT count(DISTINCT s.gst_basis), min(s.gst_basis) INTO bases, only_b
+  SELECT count(DISTINCT s.gst_basis) INTO bases
     FROM app.tax_settings s WHERE s.company_id = NEW.company_id;
   IF bases > 1 THEN
     RAISE EXCEPTION USING
@@ -74,13 +77,14 @@ BEGIN
         ERRCODE = 'check_violation',
         MESSAGE = 'tax_settings: the GST basis cannot change over days with a line coded GST-ADJ (T-0499)';
     END IF;
-  END IF;
-
-  IF EXISTS (SELECT 1 FROM app.single_supply_contract c
-              WHERE c.company_id = NEW.company_id AND c.gst_basis <> only_b) THEN
-    RAISE EXCEPTION USING
-      ERRCODE = 'check_violation',
-      MESSAGE = 'tax_settings: a single-supply contract is on another GST basis (T-0499)';
+    -- Only a change of basis is judged against contracts: a save that changes no basis is
+    -- allowed even where an older contract is on another basis (review 3 R3).
+    IF EXISTS (SELECT 1 FROM app.single_supply_contract c
+                WHERE c.company_id = NEW.company_id AND c.gst_basis <> NEW.gst_basis) THEN
+      RAISE EXCEPTION USING
+        ERRCODE = 'check_violation',
+        MESSAGE = 'tax_settings: a single-supply contract is on another GST basis (T-0499)';
+    END IF;
   END IF;
   RETURN NULL;
 END;

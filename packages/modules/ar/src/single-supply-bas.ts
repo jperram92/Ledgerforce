@@ -75,6 +75,7 @@ import {
   computeTax,
   type BasLodgement,
   prepareBas,
+  recordedAfterChangeMessage,
   type GstBasis,
   type PrepareBas,
   type PreparedBas,
@@ -322,7 +323,8 @@ export type LodgedBasWarningCode =
   | 'CARRY_ASSUMED_BY_UNCONFIRMED'
   | 'LATER_PERIOD_NOT_RECORDED'
   | 'PERIOD_OVERLAPS_LODGEMENT'
-  | 'STORED_CLAIM_AFTER_LODGEMENT_DAY';
+  | 'STORED_CLAIM_AFTER_LODGEMENT_DAY'
+  | 'BASIS_CHANGED';
 
 /** A BAS period (YYYY-MM-DD). */
 export interface BasPeriod {
@@ -1174,17 +1176,20 @@ export async function prepareSingleSupplyBas(
           ),
         ]
       : [];
-  const lodgedBasWarnings = await lodgedBasWarningsOf(trx, {
-    companyId,
-    from,
-    to,
-    lodgement,
-    snapshot,
-    confirmationCandidates,
-    carriedIn,
-    assumed,
-    asAt,
-  });
+  const lodgedBasWarnings = [
+    ...(await basisChangedWarning(trx, companyId, to, lodgement)),
+    ...(await lodgedBasWarningsOf(trx, {
+      companyId,
+      from,
+      to,
+      lodgement,
+      snapshot,
+      confirmationCandidates,
+      carriedIn,
+      assumed,
+      asAt,
+    })),
+  ];
 
   // A lodged BAS whose snapshot says it claimed a decrease of its own period (a confirmed
   // pre-T-0457 lodgement) reports it: only the rest is left out (DL-1634).
@@ -1328,6 +1333,37 @@ export async function prepareSingleSupplyBas(
     confirmationCandidates,
     lodgedBasWarnings,
   };
+}
+
+/**
+ * T-0499 review 3 R1 (DL-1823): a recorded BAS of a period that ends on or after a change of basis
+ * in older settings opens (the preparation refuses only an unrecorded period), with this warning.
+ */
+async function basisChangedWarning(
+  trx: Trx,
+  companyId: string,
+  to: string,
+  lodgement: BasLodgement | null,
+): Promise<LodgedBasWarning[]> {
+  if (!lodgement) return [];
+  const changedOn = (
+    await sql<{ d: string | null }>`
+      SELECT to_char(app.tax_basis_changed_on(${companyId}::uuid, ${to}::date), 'YYYY-MM-DD') AS d`.execute(
+      trx,
+    )
+  ).rows[0]?.d;
+  if (!changedOn) return [];
+  return [
+    {
+      code: 'BASIS_CHANGED',
+      message: recordedAfterChangeMessage(changedOn),
+      from: null,
+      to: null,
+      decreases: [],
+      periods: [],
+      ...totalsOf([]),
+    },
+  ];
 }
 
 const ATO_CORRECTION =

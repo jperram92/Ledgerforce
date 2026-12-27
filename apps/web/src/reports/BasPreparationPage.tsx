@@ -213,6 +213,8 @@ const LODGED_TITLES: Record<LodgedBasWarning['code'], string> = {
   PERIOD_OVERLAPS_LODGEMENT: 'Overlaps a recorded lodgement',
   // T-0488 re-review 2 X8 (DL-1747): a heading an owner understands.
   STORED_CLAIM_AFTER_LODGEMENT_DAY: 'Check a BAS that was recorded late',
+  // T-0499 review 3 R1 (DL-1823): a recorded BAS after a change of basis in older settings.
+  BASIS_CHANGED: 'Lodged BAS: the GST basis changed in older settings',
 };
 
 function ConfirmForm({

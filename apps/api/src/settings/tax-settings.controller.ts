@@ -41,6 +41,7 @@ import {
   seedTaxCodes,
   setTaxSettings,
   TaxSettingsError,
+  taxSettingsHistory,
   taxSettingsOf,
   type BasFrequency,
   type CreditNoteBas,
@@ -146,7 +147,11 @@ export class TaxSettingsController {
     const current = /^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom)
       ? await taxSettingsOf(trx, companyId, effectiveFrom).catch(refusal)
       : null;
+    const history = await taxSettingsHistory(trx, companyId);
+    // A no-op only while every row is on the requested basis: the first-date save of the first
+    // row's basis still changes the later rows of older data (T-0499 review 3 R2).
     if (
+      history.every((h) => h.gstBasis === b['gst_basis']) &&
       current?.effectiveFrom === effectiveFrom &&
       current.gstBasis === b['gst_basis'] &&
       current.basFrequency === b['bas_frequency'] &&
@@ -164,11 +169,27 @@ export class TaxSettingsController {
     const saved = await setTaxSettings(trx, { ...request, setBy: this.authz.userId() }).catch(
       refusal,
     );
+    // T-0499 review 3 m4 (DL-1823): the first-date save that changes a basis changes every row;
+    // the audit entry lists each other row it changed, before and after.
+    const shown = (s: TaxSettings) => JSON.stringify(settingsView(s));
+    const was = new Map(history.map((h) => [h.effectiveFrom, h]));
+    const changedRows = (await taxSettingsHistory(trx, companyId)).filter((r) => {
+      const old = was.get(r.effectiveFrom);
+      return r.effectiveFrom !== saved.effectiveFrom && old !== undefined && shown(old) !== shown(r);
+    });
+    const otherBefore = changedRows.map((r) => settingsView(was.get(r.effectiveFrom) ?? null));
+    const otherAfter = changedRows.map((r) => settingsView(r));
+    const before = current?.effectiveFrom === effectiveFrom ? settingsView(current) : null;
     this.audit.describe({
       entityType: 'tax_settings',
       entityId: `${companyId}:${saved.effectiveFrom}`,
-      ...(current?.effectiveFrom === effectiveFrom ? { before: settingsView(current) } : {}),
-      after: settingsView(saved),
+      ...(before || changedRows.length > 0
+        ? { before: changedRows.length > 0 ? { ...before, other_rows: otherBefore } : before }
+        : {}),
+      after:
+        changedRows.length > 0
+          ? { ...settingsView(saved), other_rows: otherAfter }
+          : settingsView(saved),
     });
     return { settings: settingsView(saved), changed: true };
   }

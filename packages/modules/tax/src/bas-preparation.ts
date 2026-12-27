@@ -6,7 +6,9 @@
  * Refused, nothing prepared: INVALID_PERIOD; NO_TAX_SETTINGS (none in force on the first day);
  * BASIS_CHANGED_IN_PERIOD (a setting with another basis takes effect inside the period);
  * BASIS_CHANGED (T-0499, DL-1809: settings written before one basis per company change the basis on
- * or before the period's end; the period must be prepared outside LedgerForce or the change undone);
+ * or before the period's end, and the period has no recorded BAS; it must be prepared outside
+ * LedgerForce or the basis saved from the first settings date. A recorded BAS always opens, review 3
+ * R1, DL-1823);
  * BASIS_MISMATCH (the caller names the other basis — a what-if is `basLabels`, not BAS
  * preparation). A change of frequency only is accepted. Tenant safety: settings and ledger rows
  * are read under RLS, so another tenant's company has no settings in force.
@@ -61,6 +63,15 @@ export function checkBasPeriod(q: { companyId: string; from: string; to: string 
   }
 }
 
+/** Whether a BAS of exactly this period is recorded (T-0499 review 3 R1). */
+async function isRecorded(trx: Transaction<Database>, q: PrepareBas): Promise<boolean> {
+  const r = await sql<{ n: number }>`
+    SELECT count(*)::int AS n FROM app.bas_lodgement
+     WHERE company_id = ${q.companyId}::uuid
+       AND period_from = ${q.from}::date AND period_to = ${q.to}::date`.execute(trx);
+  return (r.rows[0]?.n ?? 0) > 0;
+}
+
 /** The basis and frequency in force for the whole period, or a refusal. */
 export async function basisForPeriod(
   trx: Transaction<Database>,
@@ -91,10 +102,12 @@ export async function basisForPeriod(
   const earlier = rows.find(
     (r, i) => i > 0 && r.effective_from <= q.to && r.gst_basis !== rows[i - 1]?.gst_basis,
   );
-  if (earlier) {
+  // T-0499 review 3 R1 (DL-1823): a recorded BAS always opens, whatever the settings are; the
+  // preparation of its period goes on, on the basis in force for it, and the caller warns.
+  if (earlier && !(await isRecorded(trx, q))) {
     throw new BasPreparationError(
       'BASIS_CHANGED',
-      basisChangedMessage('prepared', earlier.effective_from),
+      basisChangedMessage('prepared', earlier.effective_from, rows[0]?.effective_from ?? q.from),
     );
   }
   if (q.basis !== undefined && q.basis !== inForce.gst_basis) {

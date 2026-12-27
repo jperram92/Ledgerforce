@@ -15,9 +15,9 @@
  * Plus GP-020 prepayments on 2026-11-12 (progressive_periodic) and 2026-11-13 (security deposit).
  */
 import { seedOlderTaxSettings } from '@ledgerforce/db/testing';
-import { generateFiscalYear } from '@ledgerforce/ledger';
+import { closeBasRecordingFence, generateFiscalYear } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
-import { BAS_LABELS, PRESENTED_BAS_LABELS } from '@ledgerforce/tax';
+import { BAS_LABELS, PRESENTED_BAS_LABELS, seedTaxCodes, setTaxSettings } from '@ledgerforce/tax';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { issueAdjustmentNote } from './adjustment-notes.ts';
@@ -315,5 +315,90 @@ describe('SS-PLAT-232: single-supply BAS preparation', () => {
       (x: unknown) => x as { code: string },
     );
     expect(leak.code).toBe('NO_TAX_SETTINGS');
+  });
+});
+
+/** Resolves on its own, or 'pending' if not settled within `ms`. */
+const within = <T>(p: Promise<T>, ms: number) =>
+  Promise.race([p, new Promise<'pending'>((r) => setTimeout(() => r('pending'), ms))]);
+
+/** A company of the tenant on accruals from 2026-07-01, with the tax codes and one customer. */
+async function accrualsCompany(name: string): Promise<{ co: string; party: string }> {
+  const co = await f.addCompany(name);
+  const party = await f.inTenant(async (trx) => {
+    await seedTaxCodes(trx, co);
+    await setTaxSettings(trx, {
+      companyId: co,
+      effectiveFrom: '2026-07-01',
+      gstBasis: 'accrual',
+      basFrequency: 'monthly',
+    });
+    const p = await trx
+      .insertInto('app.party')
+      .values({ company_id: co, legal_name: `${name} Customer Pty Ltd`, status: 'active' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return p.id;
+  });
+  return { co, party };
+}
+
+describe('SS-PLAT-232 a contract on another basis than the company’s (T-0499 review 3 R3)', () => {
+  it('SS-PLAT-232 AC-4 basis flag, on older data: a company on the cash basis throughout whose August contract was made on accruals is flagged in August, not refused [T-0218, T-0499]', async () => {
+    const { co, party } = await accrualsCompany('Flag Older Co');
+    const contractId = await f.inTenant(
+      async (trx) =>
+        (
+          await createSingleSupplyContract(trx, {
+            companyId: co,
+            partyId: party,
+            reference: 'FLAG-1',
+            contractDate: '2026-08-01',
+            knownNet: '10000.00',
+            confirmedBy: owner,
+            idempotencyKey: 'flag-older-contract',
+          })
+        ).contractId,
+    );
+    // Older data: the settings rewritten to cash, past the guard, with the contract left on accruals.
+    await seedOlderTaxSettings(f.admin, co, [['2026-07-01', 'cash', 'monthly']]);
+    const p = await prepare('2026-08-01', '2026-08-31', f, co);
+    expect(p.basis).toBe('cash');
+    expect(p.basisFlags).toEqual([
+      { contractId, reference: 'FLAG-1', contractBasis: 'accrual', periodBasis: 'cash' },
+    ]);
+  });
+
+  it('contract creation holds the BAS recording fence before it reads the basis, so it waits for a basis correction in flight [T-0499 R3]', async () => {
+    const { co, party } = await accrualsCompany('Fence Contract Co');
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    let closed: () => void = () => {};
+    const isClosed = new Promise<void>((r) => {
+      closed = r;
+    });
+    const closer = f.inTenant(async (trx) => {
+      await closeBasRecordingFence(trx, co);
+      closed();
+      await held;
+    });
+    await isClosed;
+    const creation = f.inTenant((trx) =>
+      createSingleSupplyContract(trx, {
+        companyId: co,
+        partyId: party,
+        reference: 'FENCE-1',
+        contractDate: '2026-08-01',
+        knownNet: '10000.00',
+        confirmedBy: owner,
+        idempotencyKey: 'fence-contract',
+      }),
+    );
+    expect(await within(creation, 400)).toBe('pending');
+    release();
+    await closer;
+    expect((await creation).contractId).toBeTruthy();
   });
 });
