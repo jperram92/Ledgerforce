@@ -285,7 +285,8 @@ for every active connection. This record answers:
    builders use one helper in `connection-store.ts`.
 4. Billing settings with the required **`invoice_from`** date (F5, ADR-0152), plus trigger and
    won stages, saved before the import may start.
-5. The CDC choice per object (`configureSyncObject`).
+5. The CDC choice per object (`configureSyncObject`). Superseded by F10: ADR-0151 seeds all seven
+   objects in polling mode, and the switch to CDC is a later screen.
    - The default must respect the CDC entity cap (S6): CDC for Account, Contact, Product2,
      Opportunity and OpportunityLineItem; polling for Order and OrderItem. The screens tell the
      user to select the same objects in Salesforce Setup.
@@ -293,6 +294,30 @@ for every active connection. This record answers:
 6. Saving the first active connection creates the import request (pending); replacing the key
    does not restart the import.
 7. Audit without secrets of connect, replace and disconnect (already in its ACs).
+
+### F10. Checked against what T-0518 provides (ADR-0151 at 8a10e597, RQ-0271 F2; read 2026-12-27)
+
+- **Provided:**
+  - F8 items 1, 2 and 7 (org id, one org per company, statuses, audit);
+  - item 6 differently: no import request row, but the seven sync rows with a null watermark plus
+    the activation event, which T-0519 turns into its import;
+  - item 5 differently: every object defaults to **polling**, not CDC.
+- **Polling by default changes the plan:**
+  - the first import needs no stream;
+  - the handover of F3 applies only when an object is later switched to CDC: the stream opens,
+    then a catch-up poll runs from the watermark;
+  - the supervisor (part 6) is needed only once some object is in `cdc` mode, so it can merge after
+    the import parts.
+- **Still missing** (sent to the coordinator; T-0519 card section 4):
+  1. a required `invoice_from` (F5, ADR-0152);
+  2. a token path with no transaction open during the exchange (ADR-0151 decision 8 keeps the
+     exchange under the row lock);
+  3. the org-change reset must also clear `deletes_checked_until` and open resync requests, and
+     must take the per-company inbound lock;
+  4. "nothing has moved" must count an import that has started.
+- **The order and size of the first import** need nothing from T-0518: T-0519 orders the seven
+  objects itself and caps each step (F2). The due-now reconciliation row is held by T-0519 until
+  the import is done, so the first nightly run does not repeat the import or compare every id.
 
 ### F9. Data the runtime adds (additive migrations)
 

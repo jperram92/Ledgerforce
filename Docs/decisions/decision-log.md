@@ -9461,3 +9461,22 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - **Consequence:** the write-back's HTTP inside the outbox transaction (T-0067) is reported for a
   card of its own, not changed here.
 - ADR: ADR-0152 (Proposed) · Status: proposed
+
+### DL-1832 — T-0519 plan checked against ADR-0151: polling by default, the import in T-0519's own order, four inputs still missing from T-0518
+- **Date:** 2026-12-27 · **By:** claude (builder E) · **Task:** T-0519 · **Research:** RQ-0272 F10 · Category: integration
+- **Decision (proposed, waiting for the coordinator):**
+  - The runtime takes ADR-0151's seeded rows as they are: seven polling objects with a null
+    watermark, and a reconciliation due now.
+  - T-0519 runs the first import in reference order from those rows. It holds ordinary polls and
+    the nightly run until the import is done.
+  - The stream supervisor is needed only once an object is switched to CDC, so it may merge after
+    the import parts.
+  - Missing from T-0518, sent to the coordinator:
+    1. a required `invoice_from`;
+    2. a token path with no open transaction during the exchange;
+    3. an org-change reset that also clears `deletes_checked_until` and resync requests, under the
+       per-company inbound lock;
+    4. "nothing has moved" counting an import that has started.
+- **Why:** the coordinator asked whether ADR-0151's rows and events are enough for the first
+  import and a later switch to CDC.
+- ADR: ADR-0152 (Proposed), ADR-0151 (Proposed, T-0518) · Status: proposed
