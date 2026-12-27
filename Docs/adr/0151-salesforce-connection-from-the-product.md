@@ -16,7 +16,8 @@ superseded_by: none
 
 Proposed, 2026-12-27 (T-0518). Research: RQ-0271 (answered; Q5 moved to T-0520), RQ-0270 (G6,
 G7, C1). Decisions: DL-1828 to DL-1830. The plan was accepted by the coordinator on 2026-12-27 with
-five changes, all of which are in this ADR. The names in decision 7 are proposed to builder E for
+five changes, all of which are in this ADR; two further points of 2026-12-27 (what an org change
+resets, and one definition of "nothing moved" under a lock) are decisions 5a and 5b. The names in decision 7 are proposed to builder E for
 T-0519, through the coordinator.
 
 ## Context and problem statement
@@ -71,13 +72,59 @@ id, the setup rows and a start/stop signal (RQ-0271 F2).
      (`org_id`), with `is_sandbox` (from the chosen environment, cross-checked against the
      instance host).
    - While nothing has been imported from or written back to Salesforce for the company, another
-     org may be connected (the wrong org was connected, or a sandbox was tried). Its replay cursors
-     and polling watermarks are reset in the same transaction.
+     org may be connected (the wrong org was connected, or a sandbox was tried). Everything keyed to
+     the old org is reset in the same transaction (decision 5b).
    - After that, another org is refused in plain words: "This key signs in to a different Salesforce
      org. Once customers, products or invoices have moved between LedgerForce and Salesforce, a
      company stays connected to the org it started with."
    - The screen (C3) says to try a sandbox in a separate LedgerForce, because its test customers
      would stay in the books.
+5a. **"Nothing moved yet" has one definition, in one function, under one lock** (coordinator, 2026-12-27).
+   - `salesforceDataMoved(trx, companyId)` returns the first evidence found, or null. It looks at
+     exactly these, for the company:
+     1. `app.salesforce_inbound_change`, any row (an inbound record was received and handled);
+     2. `app.salesforce_event_inbox`, any row (a Pub/Sub event's effects committed);
+     3. `app.salesforce_billing_source`, any row (a billing mirror was imported);
+     4. `app.outbox_inbox` rows of a handler `salesforce.*` for an `app.outbox_event` of the company
+        (a write-back's effect committed), and `app.salesforce_writeback_reconciled` for them;
+     5. links to the org's records: `app.party.salesforce_account_id`,
+        `app.party_contact.salesforce_contact_id` and `app.sales_invoice.salesforce_opportunity_id`
+        (any non-null).
+     A reconciliation run that changed nothing (`app.salesforce_reconciliation_run`) is not
+     evidence; its cursor is reset (5b).
+   - The lock is a per-company Salesforce org fence, built like the BAS recording fence
+     (`packages/db/src/salesforce-org-fence.ts`, transaction advisory lock):
+     - every transaction that commits data from or to Salesforce takes it shared, through
+       `holdSalesforceOrgFence(trx, companyId, orgId)`. It then checks that the active connection's
+       `org_id` is still the org its token came from (`getAccessToken` returns `orgId`), and
+       otherwise throws `SalesforceOrgChanged`, so the transaction rolls back. These are: the Pub/Sub
+       apply transaction, the polling apply transaction, the billing-source import, the write-back
+       and the nightly reconciliation's writes;
+     - "check and connect" takes the fence exclusively before `salesforceDataMoved`. An import that
+       has just started either commits first, and is then seen as evidence, or waits and is then
+       refused because the org changed. It never lands the old org's data in a company now
+       connected to another org.
+   - Proven with two sessions: an import holding the fence makes the org change wait and then be
+     refused; an org change committed first makes the import roll back.
+5b. **What an allowed org change resets** (registry `ORG_KEYED_STATE` in
+    `packages/connectors/salesforce/src/org-state.ts`):
+
+    | Table | Class | On an allowed org change |
+    |---|---|---|
+    | `salesforce_replay_cursor` | reset | `replay_id`, `committed_at` NULL (subscribe from LATEST; the polling full read covers history) |
+    | `salesforce_resync_request` | reset | open requests resolved (`resolved_at` now); they name the old org's records |
+    | `salesforce_sync_object` | reset | `watermark`, `next_poll_at`, `last_polled_at`, `last_poll_source`, `last_poll_records`, `last_poll_error` NULL; the 0050 guard (watermark never backward) gets one exception, a reset to NULL inside `resetOrgKeyedState`, marked by a transaction-local setting the guard checks together with an exclusive fence holder |
+    | `salesforce_reconciliation` | reset | `next_run_at`, `writeback_checked_until`, `last_started_at` NULL |
+    | `salesforce_inbound_change`, `salesforce_event_inbox`, `salesforce_billing_source`, `salesforce_billing_source_line`, `salesforce_writeback_reconciled`, `salesforce_reconciliation_run` | evidence or history | never reset; the first five block an org change (5a) |
+    | `salesforce_billing_settings`, `salesforce_profile_mapping` | configuration | kept; the screen asks to check the won stages and Account types against the new org |
+    | `salesforce_connection`, `salesforce_key_pair` | the connection | superseded or used as in decision 2 |
+    | columns `party.salesforce_account_id`, `party_contact.salesforce_contact_id`, `sales_invoice.salesforce_opportunity_id` | evidence | never reset; block an org change |
+
+    A database test lists every table in `app` whose name starts with `salesforce_`, and every
+    column named `salesforce_%`, and fails for any that the registry does not classify. A table
+    added later therefore fails until someone decides whether it is reset. A second test checks
+    that after an allowed change every reset column above is NULL.
+
 6. **Replace and expiry without downtime.**
    - A replacement prepares a new key pair while the active connection keeps working. The new key
      is pending until its check passes; then it supersedes the old one in one transaction.
