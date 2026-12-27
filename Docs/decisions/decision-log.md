@@ -9302,3 +9302,72 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - R-2: the per-invoice email lock and the plain email's payment link have tests that fail when the rule is removed. The plain body's own guard sits behind `linkFor`, which already returns no link when nothing is owed. Removing that guard alone changes no output, so the mutation removes both layers (`.agent/evidence/T-0508/mutations-r2.txt`).
 - **Why:** security re-review 2 found the page told a person to wait with nothing left to wait for (R-1). R-3 needs the page to show the new recipient before asking again.
 - ADR: none · Status: accepted
+
+### DL-1835 — Invoice email after a PDF review: the approved recipients travel with every event to the send; changed recipients are confirmed on the PDF page (corrects DL-1801; T-0508 security review 1)
+- **Date:** 2026-12-27 · **By:** claude (builder E) · **Task:** T-0508 · Category: security
+- **Corrects DL-1801:**
+  - its "the digest travels on the PDF request" covered only the direct path;
+  - its "nothing is sent until a person retries that Sync issue" made a retry a confirmation.
+  - Both are superseded here. DL-1801 R-1 and its other R-3 points stand.
+- **Decision:**
+  - **M-1, one builder.**
+    - Every event on the way to the invoice email is built by `invoiceEmailPayload`
+      (`packages/modules/documents/src/invoice-email-route.ts`) from an `InvoiceEmailRoute`
+      {partyId, purpose, reviewId, recipientsSha256}.
+    - That covers: the review's PDF request; the stored PDF (PDF job); the payment link request
+      and the event after the link was prepared (Stripe); the new PDF request when the stored PDF is
+      outdated (email handler).
+    - `recipientsSha256` is a required field. A reviewed invoice-email event without it cannot be
+      built (it throws).
+    - The email handler forwards the recipients it has just checked.
+    - A review that decided while there was no Billing To contact carries `NO_RECIPIENTS_DIGEST`,
+      so a contact added later is asked about.
+  - **L-1.** Once a `reissue` review exists for the invoice, an email event without approved
+    recipients is never sent: SUPERSEDED_BY_REVIEW, permanent. The message points to the PDF page
+    and names no address. This covers the older held request retried after the review ignored its
+    issue.
+  - **L-2.** The review view and the new held-recipients view show recipients in full. Both need
+    `ar.invoice.pdf_review` and its step-up, so only a person who may send there sees them. Sync
+    issue text, logs and audit stay masked or digest-only.
+  - **L-3, L-4.**
+    - `heldRecipientChange` and `confirmHeldEmailRecipients`, with GET and POST
+      `/ar/invoices/:id/pdf/review/recipients` (same permission and step-up as the decision).
+    - The versions list says `email_recipients_changed`, without addresses, and the invoice page
+      shows "Held invoice email", also after its issue was ignored.
+    - The confirmation republishes the stored event with the confirmed digest. The open issue is
+      set to ignored with a note. It is idempotent per key and serialised with the email by its
+      per-invoice lock.
+    - A retry from the Sync issues inbox only checks again (`recipientsConfirmedByRetry` removed).
+  - **L-5.** The RECIPIENT_CHANGED message starts with "check <16 hex>:", so it survives the
+    1000-character cut. It names five per list, then "and N more".
+  - **Info.**
+    - The decision audit and the confirmation audit carry `email_recipients_sha256`; the actor is
+      who approved; never an address.
+    - The plain-body link guard is kept as defence in depth, with its comment.
+  - **Keyed hash: not adopted.**
+    - The digest is computed in the API (review view, decision, confirmation) and in the worker
+      (email handler).
+    - Neither has a server key in every deployment: the KMS is optional on both paths, and the
+      review's digest is computed with `kms: null`. A keyed hash would need a new shared secret,
+      which this fix may not add.
+    - Residual risk: someone with `sync.issues.read` sees the digest in the event payload next to
+      the masked address and could test guesses offline. That person already sees first letter and
+      domain. Info level, recorded for a later keyed digest once a server key exists everywhere.
+- **Tests changed on purpose (not weakened):**
+  - the view expectations went from masked to full addresses (L-2);
+  - "a person's retry sends it" became "a retry checks again; the page confirms" (L-4);
+  - the parallel-delivery test now uses the review's stored payload, since an event without
+    recipients is refused after a review (L-1).
+- **Why:** T-0508 security review 1 (FAIL, 1 Medium, 6 Low;
+  `.agent/evidence/T-0508/security-review-1.md`). The approved recipients were lost on three
+  ordinary routes, and a retry by someone without the review permission confirmed a changed
+  address.
+- **Alternatives:**
+  - Look the digest up from the review's request at send time. Rejected: one more read path to
+    forget, while the route is already on every event.
+  - Keep retry as a confirmation for people with the review permission. Rejected: the Sync issues
+    inbox has no step-up, and the page shows the address in full.
+- **Consequence:**
+  - additive API fields and endpoints;
+  - no migration, no ledger change, goldens none.
+- ADR: none (additive to the T-0487 endpoints, ADR-0143 unchanged) · Status: accepted (independent security re-review pending)

@@ -123,10 +123,12 @@ function ConfirmRecipients({
   view,
   invoiceId,
   companyId,
+  onSent,
 }: {
   view: Extract<HeldEmailRecipients, { held: true }>;
   invoiceId: string;
   companyId: string;
+  onSent: () => void;
 }) {
   const { sales } = useServices();
   const queryClient = useQueryClient();
@@ -134,6 +136,7 @@ function ConfirmRecipients({
   const confirm = useMutation({
     mutationFn: (digest: string) =>
       sales.confirmHeldEmailRecipients(companyId, invoiceId, digest, key),
+    onSuccess: onSent,
     onError: async (e) => {
       if (e instanceof AdminApiError && e.code === 'review_recipient_changed') {
         setKey(`held-email-${crypto.randomUUID()}`);
@@ -223,6 +226,7 @@ function HeldEmail({
   const queryClient = useQueryClient();
   const headingId = useId();
   const [started, setStarted] = useState(false);
+  const [sent, setSent] = useState(false);
   const queryKey = ['ar', 'invoice', invoiceId, 'pdf', 'held-recipients', companyId];
   const held = useQuery({
     queryKey,
@@ -234,7 +238,7 @@ function HeldEmail({
   return (
     <section className="admin-block" aria-labelledby={headingId}>
       <h2 id={headingId}>Held invoice email</h2>
-      <p className="admin-note">
+      <p className="admin-note" hidden={sent}>
         The invoice email was not sent because the customer’s Billing contacts changed after the PDF
         was checked.
         {canReview
@@ -269,11 +273,13 @@ function HeldEmail({
           The invoice email is no longer waiting for its recipients to be confirmed.
         </p>
       ) : (
+        // Not keyed by the digest: after a refusal the newer recipients load into the same form,
+        // which keeps saying why they changed (and uses a new Idempotency-Key).
         <ConfirmRecipients
-          key={held.data.recipients_digest ?? 'none'}
           view={held.data}
           invoiceId={invoiceId}
           companyId={companyId}
+          onSent={() => setSent(true)}
         />
       )}
     </section>
