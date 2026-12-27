@@ -26,7 +26,9 @@ import { readFileSync } from 'node:fs';
 import { seedBillingCompany } from '@ledgerforce/ar/testing';
 import {
   processPayoutObject,
+  recheckPayoutLateMatches,
   setStripeSettings,
+  STRIPE_PAYOUT_LATE_MATCH_RECHECK,
   stripePayoutLateMatchHandler,
   type RetrievedBalanceTransaction,
   type StripeBalanceTransaction,
@@ -818,11 +820,8 @@ function releaseQuery(name: string): string {
 }
 
 const runRelease = async (c: Ctx, name: string) =>
-  (
-    await c.f.inTenant((trx) =>
-      sql.raw<Record<string, string>>(releaseQuery(name)).execute(trx),
-    )
-  ).rows;
+  (await c.f.inTenant((trx) => sql.raw<Record<string, string>>(releaseQuery(name)).execute(trx)))
+    .rows;
 
 /** Waits until `n` sessions wait for any lock (advisory, row or transaction). Bounded poll. */
 async function lockWaiters(c: Ctx, n: number): Promise<void> {
@@ -864,16 +863,40 @@ describe('SS-PLAT-559 one late-match rule for the guard, the change, the handler
   });
 
   it('SS-PLAT-559 the release query lists unconfirmed accounts, archived ones too, until a person confirms the zone', async () => {
+    const old = await q.f.inTenant((trx) =>
+      createCompanyBankAccount(trx, kms, q.f.companyId, {
+        name: 'Old CBA',
+        bsb: '062000',
+        accountNumber: '11112222',
+        accountName: 'Harbour & Co Pty Ltd',
+        currency: 'AUD',
+        glAccountId: q.f.acct['1020'] ?? '',
+      }),
+    );
+    await q.f.inTenant((trx) => archiveCompanyBankAccount(trx, q.f.companyId, old));
     const before = await runRelease(q, 'unconfirmed-bank-zones');
     expect(before).toEqual([
       expect.objectContaining({
         bank_account: 'Bankwest Operating',
-        bsb: '302100',
+        bsb: '302-100',
         statement_timezone: 'Australia/Perth',
         status: 'active',
       }),
+      expect.objectContaining({
+        bank_account: 'Old CBA',
+        statement_timezone: 'Australia/Sydney',
+        status: 'archived',
+      }),
     ]);
     expect(await change(q, 'Australia/Sydney')).toMatchObject({ becameLate: [] });
+    // The archived account is confirmed too (its zone may be corrected, DL-1805).
+    await q.f.inTenant((trx) =>
+      setStatementTimezone(trx, q.f.companyId, old, {
+        zone: 'Australia/Sydney',
+        userId: q.owner,
+        outbox: outboxOf(q),
+      }),
+    );
     expect(await runRelease(q, 'unconfirmed-bank-zones')).toEqual([]);
   });
 
@@ -934,9 +957,53 @@ describe('SS-PLAT-559 one late-match rule for the guard, the change, the handler
       'is matched to the statement line dated 2026-11-06 on bank account Bankwest Operating, the day the payout failed at the bank. That match was made after the failure was recorded, which LedgerForce refuses today: it was made under another statement time zone.',
     );
     expect(await flagged(q, Q1)).toMatchObject({ errorCode: 'PAYOUT_LATE_MATCH' });
-    expect((await runRelease(q, 'payout-late-match')).map((x) => x['stripe_payout_id'])).toEqual(
-      [Q1],
+    expect((await runRelease(q, 'payout-late-match')).map((x) => x['stripe_payout_id'])).toEqual([
+      Q1,
+    ]);
+  });
+
+  it('SS-PLAT-559 an event an older worker completed without raising anything: the nightly recheck raises the late match, once', async () => {
+    // Q1 is late under Perth (test above) and no Sync issue exists for it: as if the change's event
+    // had been completed by a worker without the late-match handler (security review F3).
+    const published: StatementTimezoneEvent[] = [];
+    const recheckOutbox = {
+      publish: async (trx: Trx, e: StatementTimezoneEvent) => {
+        published.push(e);
+        await sql`INSERT INTO app.outbox_event (company_id, topic, aggregate_type, aggregate_id, payload)
+                  VALUES (${e.companyId}, ${e.topic}, ${e.aggregateType}, ${e.aggregateId},
+                          ${JSON.stringify(e.payload)}::jsonb)`.execute(trx);
+      },
+    };
+    const night = (iso: string) =>
+      q.f.inTenant((trx) =>
+        recheckPayoutLateMatches(trx, {
+          companyId: q.f.companyId,
+          outbox: recheckOutbox,
+          now: new Date(iso),
+        }),
+      );
+    expect(await night('2026-11-20T16:05:00Z')).toEqual([q.failureEntry[Q1]]);
+    expect(published).toHaveLength(1);
+    expect(published[0]).toMatchObject({
+      topic: STRIPE_PAYOUT_LATE_MATCH_RECHECK,
+      aggregateType: 'journal_entry',
+      aggregateId: q.failureEntry[Q1],
+      payload: { sourceType: 'payments_stripe_payout_failure' },
+    });
+    expect(handler.topics).toContain(STRIPE_PAYOUT_LATE_MATCH_RECHECK);
+    const err = await outcome(
+      q.f.inTenant((trx) =>
+        handler.handle(trx, asOutboxEvent(q, published[0] as StatementTimezoneEvent)),
+      ),
     );
+    expect(err).toMatchObject({ errorCode: 'PAYOUT_LATE_MATCH', stripePayoutId: Q1 });
+    // The same night again (a retried job): nothing more.
+    expect(await night('2026-11-20T18:00:00Z')).toEqual([]);
+    // The issue is recorded (the outbox dead-letters the event): nothing more on later nights,
+    // whatever the issue's status. Q2 and Q3 were never late.
+    await openIssue(q, q.failureEntry[Q1] ?? '', err?.message ?? '');
+    expect(await night('2026-11-21T16:05:00Z')).toEqual([]);
+    expect(published).toHaveLength(1);
   });
 
   it('SS-PLAT-559 a matching run and a zone change in two sessions: both commit, no deadlock (row lock, then zone lock)', async () => {

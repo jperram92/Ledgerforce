@@ -11,6 +11,7 @@ import {
   zoneChangePreviewText,
   zoneLabel,
   zoneNotice,
+  zoneNoticeElsewhere,
   zoneStatus,
 } from './bank-timezone-logic.ts';
 
@@ -48,9 +49,16 @@ describe('SS-PLAT-558 the statement time zone in words [T-0500]', () => {
 
   it('SS-PLAT-558 suggests Perth for a Bankwest BSB, Sydney for any other, nothing until the BSB has its bank code', () => {
     expect(suggestZone('302-100')?.zone).toBe('Australia/Perth');
-    expect(suggestZone('306 001')?.reason).toMatch(/Bankwest.*late-evening transaction/);
+    // Bank review F1 and F8 (DL-1805): no late-evening check; "most" banks, our assumption.
+    expect(suggestZone('306 001')?.reason).toBe(
+      'Bankwest states its statement cut-off in Perth time, so Perth is suggested. Keep it unless your bank tells you otherwise; if you are unsure, ask the bank which time zone its statement dates use.',
+    );
     expect(suggestZone('062-000')?.zone).toBe('Australia/Sydney');
-    expect(suggestZone('062-000')?.reason).toMatch(/late-evening transaction/);
+    expect(suggestZone('062-000')?.reason).toBe(
+      'Most Australian banks date their statements in Sydney or Melbourne time (our assumption from the banks we checked), so Sydney is suggested. Keep it unless your bank tells you otherwise; if you are unsure, ask the bank which time zone its statement dates use.',
+    );
+    for (const bsb of ['306 001', '062-000'])
+      expect(suggestZone(bsb)?.reason).not.toMatch(/evening/);
     expect(suggestZone('3')).toBeNull();
     expect(suggestZone('')).toBeNull();
   });
@@ -61,8 +69,10 @@ describe('SS-PLAT-558 the statement time zone in words [T-0500]', () => {
       'Sydney time (New South Wales)',
     );
     expect(zoneNotice(account())).toBe(
-      'Bankwest Operating uses Sydney time (New South Wales), which nobody has confirmed, but Perth time (Western Australia) is suggested for its bank. Bankwest states … Confirm the time zone below: until then a failed Stripe payout matched to a deposit on this account may be compared on the wrong date.',
+      'Bankwest Operating uses Sydney time (New South Wales), which nobody has confirmed, but Perth time (Western Australia) is suggested for its bank. Confirm the time zone under Statement time zone below: until then a failed Stripe payout matched to a deposit on this account may be compared on the wrong date.',
     );
+    // The reason is said once, in the zone form, not again in the notice (bank review F7).
+    expect(zoneNotice(account())).not.toContain('Bankwest states');
     expect(zoneNotice(account({ statement_timezone_confirmed: true }))).toBeNull();
     expect(
       zoneNotice(
@@ -73,6 +83,22 @@ describe('SS-PLAT-558 the statement time zone in words [T-0500]', () => {
       ),
     ).toBeNull();
     expect(zoneNotice(account({ status: 'archived' }))).toBeNull();
+  });
+
+  it('SS-PLAT-558 where people match and reconcile: one notice, only when the stored zone is unconfirmed and differs from the suggestion', () => {
+    expect(zoneNoticeElsewhere(account())).toBe(
+      'The statement time zone of Bankwest Operating is not confirmed: it uses Sydney time (New South Wales), but Perth time (Western Australia) is suggested for its bank. Until someone confirms it on Settings > Bank accounts, a failed Stripe payout matched on this account may be compared on the wrong date.',
+    );
+    expect(zoneNoticeElsewhere(account({ statement_timezone_confirmed: true }))).toBeNull();
+    expect(
+      zoneNoticeElsewhere(
+        account({
+          statement_timezone: 'Australia/Perth',
+          statement_timezone_suggestion: { zone: 'Australia/Perth', reason: 'x' },
+        }),
+      ),
+    ).toBeNull();
+    expect(zoneNoticeElsewhere(undefined)).toBeNull();
   });
 });
 
@@ -108,7 +134,7 @@ describe('SS-PLAT-559 what a change does, in words [T-0500]', () => {
         no_longer_late: [],
       }),
     ).toBe(
-      'Bankwest Operating now uses Perth time (Western Australia), confirmed by you. 1 Sync issue was raised for a late match; see Sync issues.',
+      'Bankwest Operating now uses Perth time (Western Australia), confirmed by you. 1 late match will appear in Sync issues.',
     );
     expect(
       zoneChangeDone({
@@ -121,7 +147,7 @@ describe('SS-PLAT-559 what a change does, in words [T-0500]', () => {
         no_longer_late: [match('po_1'), match('po_2')],
       }),
     ).toBe(
-      'Bankwest Operating now uses Sydney time (New South Wales), confirmed by you. 2 notes were added for flagged matches that are no longer late; their Sync issues stay open.',
+      'Bankwest Operating now uses Sydney time (New South Wales), confirmed by you. 2 notes about flagged matches that are no longer late will appear in Sync issues; the earlier issues stay open.',
     );
     expect(
       zoneChangeDone({

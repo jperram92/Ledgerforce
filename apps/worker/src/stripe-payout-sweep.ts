@@ -24,15 +24,20 @@
  *   unclaimed nightly job is removed by the queue's 20 h retention, 20 to 44 h after it was sent.
  * - T-0493 (DL-1732): the owner's nightly check (`stripe.payouts.sweep.check`, 16:00 UTC) logs a
  *   count when the previous 24 hours' job was never claimed, so a skipped night is visible daily.
+ * - T-0500 (security review F3, DL-1806): after a successful sweep, with the worker's outbox, the job
+ *   runs the late-match recheck (`recheckPayoutLateMatches`) in the owner's company: a late match
+ *   that never got a Sync issue (an event an older worker completed without a handler) is raised
+ *   the next night. Stripe payouts exist only for the payout owner (DL-1486), so this covers them.
  */
 import {
   errorSummary,
+  recheckPayoutLateMatches,
   sweepStripePayouts,
   type PayoutNotPostedOutbox,
   type PayoutSweepResult,
   type StripeClient,
 } from '@ledgerforce/connector-stripe';
-import type { Database } from '@ledgerforce/db';
+import { withTenant, type Database } from '@ledgerforce/db';
 import type { PostOptions } from '@ledgerforce/ledger';
 import type { Kysely } from 'kysely';
 import type { PgBoss } from 'pg-boss';
@@ -201,6 +206,17 @@ export async function runStripePayoutSweep(
         .map((f) => f.stripePayoutId)
         .join(', ')}); the job is retried`,
     );
+  }
+  if (deps.outbox) {
+    const outbox = deps.outbox;
+    const published = await withTenant(db, deps.owner.tenantId, (trx) =>
+      recheckPayoutLateMatches(trx, { companyId: deps.owner.companyId, now, outbox }),
+    );
+    deps.log({
+      level: 'info',
+      event: 'stripe.payout_late_match_recheck_done',
+      published: published.length,
+    });
   }
   deps.log({
     level: 'info',

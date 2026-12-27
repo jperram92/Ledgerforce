@@ -25,9 +25,12 @@
  *     late and the flagged matches that would no longer be.
  *   - `PUT /setup/bank-accounts/:id/statement-timezone` (settings.setup.manage + step-up 300 s,
  *     Idempotency-Key): sets or confirms it, and raises what it alters through the document
- *     outbox. Without the outbox it is 503 and nothing changes. The database writes who and when,
- *     and the audit row (migration bank_account_statement_timezone_setting). No SoD step: it
- *     moves no money.
+ *     outbox. Without the outbox it is 503 and nothing changes. The body names the zone the
+ *     person's preview was made from (`previewed_statement_timezone`, required); when the stored
+ *     zone is no longer that one it is 409 ZONE_CHANGED and nothing changes, so a late replay of an
+ *     old request is never applied as a new change (security review I3, DL-1804). An archived
+ *     account's zone may be corrected (DL-1805). The database writes who and when, and the audit
+ *     row (migration bank_account_statement_timezone_setting). No SoD step: it moves no money.
  * No response, message or audit row carries a clear account number; database errors are mapped
  * to fixed messages (DL-0702). Another tenant's company is 404 (RLS).
  */
@@ -135,10 +138,10 @@ const impactView = (x: ZoneChangeImpact) => ({
   bank_date_after: x.bankDateAfter,
 });
 
-const zoneOf = (v: unknown): string =>
+const zoneOf = (v: unknown, field = 'statement_timezone'): string =>
   typeof v === 'string' && (STATEMENT_TIMEZONES as readonly string[]).includes(v)
     ? v
-    : bad(`statement_timezone must be one of ${STATEMENT_TIMEZONES.join(', ')}`);
+    : bad(`${field} must be one of ${STATEMENT_TIMEZONES.join(', ')}`);
 
 const text = (b: Record<string, unknown>, name: string): string => {
   const v = b[name];
@@ -403,6 +406,7 @@ export class BankAccountsSettingsController {
     const b = bodyOf(body);
     const companyId = uuid(b['company_id'], 'company_id');
     const zone = zoneOf(b['statement_timezone']);
+    const previewed = zoneOf(b['previewed_statement_timezone'], 'previewed_statement_timezone');
     // A change raises what it alters through the outbox (DL-1782); without one it would be silent.
     if (!this.documents)
       throw new ServiceUnavailableException({
@@ -416,12 +420,13 @@ export class BankAccountsSettingsController {
     try {
       result = await setStatementTimezone(trx, companyId, id, {
         zone,
+        expectedZone: previewed,
         userId: this.authz.userId(),
         outbox: this.documents,
       });
     } catch (e) {
-      if (e instanceof StatementTimezoneError && e.code === 'BANK_ACCOUNT_ARCHIVED')
-        throw new ConflictException({ error: 'BANK_ACCOUNT_ARCHIVED', message: e.message });
+      if (e instanceof StatementTimezoneError && e.code === 'ZONE_CHANGED')
+        throw new ConflictException({ error: 'ZONE_CHANGED', message: e.message });
       if (e instanceof StatementTimezoneError) bad(e.message);
       throw e;
     }

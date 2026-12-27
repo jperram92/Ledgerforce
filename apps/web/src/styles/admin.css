@@ -301,6 +301,7 @@
 }
 
 @media (max-width: 900px) {
+  .page-note,
   .admin-block,
   .admin-state,
   .admin-note,
@@ -323,17 +324,18 @@
     padding: var(--s2) 0;
     border-bottom: 2px solid var(--line-2);
   }
+  /* The label floats in the cell's left padding; flow-root makes the cell at least as tall as a
+     label that wraps (T-0500 bank review F5: an absolute label ran into the next row). */
   .admin-table td {
-    display: block;
-    position: relative;
+    display: flow-root;
     border-bottom: 0;
     padding: var(--s1) 0 var(--s1) 8.5rem;
   }
   .admin-table td::before {
     content: attr(data-label);
-    position: absolute;
-    left: 0;
+    float: left;
     width: 8rem;
+    margin-left: -8.5rem;
     color: var(--ink-2);
     font: 600 14px/1.45 var(--font);
   }

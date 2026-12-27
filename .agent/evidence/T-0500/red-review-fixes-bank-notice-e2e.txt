@@ -1,0 +1,162 @@
+
+Running 4 tests using 2 workers
+
+[1/4] [chromium] › tests/e2e/web/bank-zone-notice.spec.ts:231:3 › SS-PLAT-558: no notice when the zone is confirmed [T-0500]
+[2/4] [chromium] › tests/e2e/web/bank-zone-notice.spec.ts:205:3 › SS-PLAT-558: the match screen and the reconciliation report each say once that the zone is not confirmed @ 1440 [T-0500]
+  1) [chromium] › tests/e2e/web/bank-zone-notice.spec.ts:231:3 › SS-PLAT-558: no notice when the zone is confirmed [T-0500] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('Closing balance on the statement')
+    Expected: visible
+    Error: strict mode violation: getByText('Closing balance on the statement') resolved to 2 elements:
+        1) <label for="closing-balance">Closing balance on the statement</label> aka locator('label')
+        2) <th scope="row">Closing balance on the statement</th> aka getByRole('rowheader', { name: 'Closing balance on the' })
+
+    Call log:
+      - Expect "toBeVisible" getByText('Closing balance on the statement') with timeout 5000ms
+      - waiting for getByText('Closing balance on the statement')
+
+
+      237 |     await expect(page.getByText('is not confirmed')).toHaveCount(0);
+      238 |     await open(page, 1440, REPORT, 'Reconciliation report');
+    > 239 |     await expect(page.getByText('Closing balance on the statement')).toBeVisible();
+          |                                                                      ^
+      240 |     await expect(page.getByText('is not confirmed')).toHaveCount(0);
+      241 |     expect(f.errors).toEqual([]);
+      242 |   });
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/bank-zone-notice.spec.ts:239:70
+
+    Error Context: test-results/web-bank-zone-notice-SS-PL-c1941-e-zone-is-confirmed-T-0500--chromium/error-context.md
+
+    Error Context: test-results/web-bank-zone-notice-SS-PL-c1941-e-zone-is-confirmed-T-0500--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bank-zone-notice-SS-PL-c1941-e-zone-is-confirmed-T-0500--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-bank-zone-notice-SS-PL-c1941-e-zone-is-confirmed-T-0500--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[3/4] [chromium] › tests/e2e/web/bank-zone-notice.spec.ts:231:3 › SS-PLAT-558: no notice when the zone is the suggestion [T-0500]
+  2) [chromium] › tests/e2e/web/bank-zone-notice.spec.ts:205:3 › SS-PLAT-558: the match screen and the reconciliation report each say once that the zone is not confirmed @ 1440 [T-0500] 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByRole('note').filter({ hasText: 'The statement time zone of Bankwest Operating is not confirmed: it uses Sydney time (New South Wales), but Perth time (Western Australia) is suggested for its bank. Until someone confirms it on Settings > Bank accounts, a failed Stripe payout matched on this account may be compared on the wrong date.' })
+    Expected: 1
+    Received: 0
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByRole('note').filter({ hasText: 'The statement time zone of Bankwest Operating is not confirmed: it uses Sydney time (New South Wales), but Perth time (Western Australia) is suggested for its bank. Until someone confirms it on Settings > Bank accounts, a failed Stripe payout matched on this account may be compared on the wrong date.' }) with timeout 5000ms
+      - waiting for getByRole('note').filter({ hasText: 'The statement time zone of Bankwest Operating is not confirmed: it uses Sydney time (New South Wales), but Perth time (Western Australia) is suggested for its bank. Until someone confirms it on Settings > Bank accounts, a failed Stripe payout matched on this account may be compared on the wrong date.' })
+        14 × locator resolved to 0 elements
+           - unexpected value "0"
+
+
+      211 |     await open(page, width, MATCH, 'Match statement lines');
+      212 |     await expect(page.getByRole('table', { name: 'Statement lines' })).toBeVisible();
+    > 213 |     await expect(page.getByRole('note').filter({ hasText: NOTICE })).toHaveCount(1);
+          |                                                                      ^
+      214 |     await expect(page.getByText('is not confirmed')).toHaveCount(1);
+      215 |     await assertPage(page, width);
+      216 |     await evidence('SS-PLAT-558', `bank-zone-notice-match-${w}`);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/bank-zone-notice.spec.ts:213:70
+
+    Error Context: test-results/web-bank-zone-notice-SS-PL-45335--not-confirmed-1440-T-0500--chromium/error-context.md
+
+    Error Context: test-results/web-bank-zone-notice-SS-PL-45335--not-confirmed-1440-T-0500--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bank-zone-notice-SS-PL-45335--not-confirmed-1440-T-0500--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-bank-zone-notice-SS-PL-45335--not-confirmed-1440-T-0500--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[4/4] [chromium] › tests/e2e/web/bank-zone-notice.spec.ts:205:3 › SS-PLAT-558: the match screen and the reconciliation report each say once that the zone is not confirmed @ 390 [T-0500]
+  3) [chromium] › tests/e2e/web/bank-zone-notice.spec.ts:231:3 › SS-PLAT-558: no notice when the zone is the suggestion [T-0500] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('Closing balance on the statement')
+    Expected: visible
+    Error: strict mode violation: getByText('Closing balance on the statement') resolved to 2 elements:
+        1) <label for="closing-balance">Closing balance on the statement</label> aka locator('label')
+        2) <th scope="row">Closing balance on the statement</th> aka getByRole('rowheader', { name: 'Closing balance on the' })
+
+    Call log:
+      - Expect "toBeVisible" getByText('Closing balance on the statement') with timeout 5000ms
+      - waiting for getByText('Closing balance on the statement')
+
+
+      237 |     await expect(page.getByText('is not confirmed')).toHaveCount(0);
+      238 |     await open(page, 1440, REPORT, 'Reconciliation report');
+    > 239 |     await expect(page.getByText('Closing balance on the statement')).toBeVisible();
+          |                                                                      ^
+      240 |     await expect(page.getByText('is not confirmed')).toHaveCount(0);
+      241 |     expect(f.errors).toEqual([]);
+      242 |   });
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/bank-zone-notice.spec.ts:239:70
+
+    Error Context: test-results/web-bank-zone-notice-SS-PL-734f2-e-is-the-suggestion-T-0500--chromium/error-context.md
+
+    Error Context: test-results/web-bank-zone-notice-SS-PL-734f2-e-is-the-suggestion-T-0500--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bank-zone-notice-SS-PL-734f2-e-is-the-suggestion-T-0500--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-bank-zone-notice-SS-PL-734f2-e-is-the-suggestion-T-0500--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  4) [chromium] › tests/e2e/web/bank-zone-notice.spec.ts:205:3 › SS-PLAT-558: the match screen and the reconciliation report each say once that the zone is not confirmed @ 390 [T-0500] 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByRole('note').filter({ hasText: 'The statement time zone of Bankwest Operating is not confirmed: it uses Sydney time (New South Wales), but Perth time (Western Australia) is suggested for its bank. Until someone confirms it on Settings > Bank accounts, a failed Stripe payout matched on this account may be compared on the wrong date.' })
+    Expected: 1
+    Received: 0
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByRole('note').filter({ hasText: 'The statement time zone of Bankwest Operating is not confirmed: it uses Sydney time (New South Wales), but Perth time (Western Australia) is suggested for its bank. Until someone confirms it on Settings > Bank accounts, a failed Stripe payout matched on this account may be compared on the wrong date.' }) with timeout 5000ms
+      - waiting for getByRole('note').filter({ hasText: 'The statement time zone of Bankwest Operating is not confirmed: it uses Sydney time (New South Wales), but Perth time (Western Australia) is suggested for its bank. Until someone confirms it on Settings > Bank accounts, a failed Stripe payout matched on this account may be compared on the wrong date.' })
+        14 × locator resolved to 0 elements
+           - unexpected value "0"
+
+
+      211 |     await open(page, width, MATCH, 'Match statement lines');
+      212 |     await expect(page.getByRole('table', { name: 'Statement lines' })).toBeVisible();
+    > 213 |     await expect(page.getByRole('note').filter({ hasText: NOTICE })).toHaveCount(1);
+          |                                                                      ^
+      214 |     await expect(page.getByText('is not confirmed')).toHaveCount(1);
+      215 |     await assertPage(page, width);
+      216 |     await evidence('SS-PLAT-558', `bank-zone-notice-match-${w}`);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/bank-zone-notice.spec.ts:213:70
+
+    Error Context: test-results/web-bank-zone-notice-SS-PL-2ab28-s-not-confirmed-390-T-0500--chromium/error-context.md
+
+    Error Context: test-results/web-bank-zone-notice-SS-PL-2ab28-s-not-confirmed-390-T-0500--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bank-zone-notice-SS-PL-2ab28-s-not-confirmed-390-T-0500--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-bank-zone-notice-SS-PL-2ab28-s-not-confirmed-390-T-0500--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  4 failed
+    [chromium] › tests/e2e/web/bank-zone-notice.spec.ts:205:3 › SS-PLAT-558: the match screen and the reconciliation report each say once that the zone is not confirmed @ 1440 [T-0500] 
+    [chromium] › tests/e2e/web/bank-zone-notice.spec.ts:205:3 › SS-PLAT-558: the match screen and the reconciliation report each say once that the zone is not confirmed @ 390 [T-0500] 
+    [chromium] › tests/e2e/web/bank-zone-notice.spec.ts:231:3 › SS-PLAT-558: no notice when the zone is confirmed [T-0500] 
+    [chromium] › tests/e2e/web/bank-zone-notice.spec.ts:231:3 › SS-PLAT-558: no notice when the zone is the suggestion [T-0500] 

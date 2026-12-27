@@ -40,12 +40,12 @@ export function suggestZone(bsb: string): { zone: string; reason: string } | nul
     return {
       zone: 'Australia/Perth',
       reason:
-        'Bankwest states its statement cut-off in Perth time, so Perth is suggested. Check a late-evening transaction on a statement: if it carries that evening’s date in Perth, keep Perth.',
+        'Bankwest states its statement cut-off in Perth time, so Perth is suggested. Keep it unless your bank tells you otherwise; if you are unsure, ask the bank which time zone its statement dates use.',
     };
   return {
     zone: 'Australia/Sydney',
     reason:
-      'Australian banks other than Bankwest state their statement cut-offs in Sydney or Melbourne time, so Sydney is suggested. Check a late-evening transaction on a statement to be sure.',
+      'Most Australian banks date their statements in Sydney or Melbourne time (our assumption from the banks we checked), so Sydney is suggested. Keep it unless your bank tells you otherwise; if you are unsure, ask the bank which time zone its statement dates use.',
   };
 }
 
@@ -59,12 +59,26 @@ export const zoneStatus = (a: ZoneView): string =>
     ? zoneLabel(a.statement_timezone)
     : `${zoneLabel(a.statement_timezone)}, not confirmed`;
 
-/** A notice for an active account nobody confirmed whose bank is suggested another zone. */
+const needsConfirming = (a: ZoneView): boolean =>
+  !a.statement_timezone_confirmed && a.statement_timezone_suggestion.zone !== a.statement_timezone;
+
+/**
+ * A notice for an active account nobody confirmed whose bank is suggested another zone. The reason
+ * for the suggestion is said once, next to the zone choice (bank review F7).
+ */
 export function zoneNotice(a: ZoneView): string | null {
   if (a.status !== undefined && a.status !== 'active') return null;
-  if (a.statement_timezone_confirmed) return null;
-  if (a.statement_timezone_suggestion.zone === a.statement_timezone) return null;
-  return `${a.name} uses ${zoneLabel(a.statement_timezone)}, which nobody has confirmed, but ${zoneLabel(a.statement_timezone_suggestion.zone)} is suggested for its bank. ${a.statement_timezone_suggestion.reason} Confirm the time zone below: until then a failed Stripe payout matched to a deposit on this account may be compared on the wrong date.`;
+  if (!needsConfirming(a)) return null;
+  return `${a.name} uses ${zoneLabel(a.statement_timezone)}, which nobody has confirmed, but ${zoneLabel(a.statement_timezone_suggestion.zone)} is suggested for its bank. Confirm the time zone under Statement time zone below: until then a failed Stripe payout matched to a deposit on this account may be compared on the wrong date.`;
+}
+
+/**
+ * The same notice where people match and reconcile the account (bank review F4): once per page,
+ * only when the stored zone is unconfirmed and differs from the suggestion.
+ */
+export function zoneNoticeElsewhere(a: ZoneView | undefined): string | null {
+  if (!a || !needsConfirming(a)) return null;
+  return `The statement time zone of ${a.name} is not confirmed: it uses ${zoneLabel(a.statement_timezone)}, but ${zoneLabel(a.statement_timezone_suggestion.zone)} is suggested for its bank. Until someone confirms it on Settings > Bank accounts, a failed Stripe payout matched on this account may be compared on the wrong date.`;
 }
 
 const n = (list: readonly unknown[]) => list.length;
@@ -101,16 +115,16 @@ export function zoneChangeDone(
   const parts = [`${r.account.name} now uses ${zone}, confirmed by you.`];
   const late = n(r.became_late);
   const notLate = n(r.no_longer_late);
-  if (late === 1) parts.push('1 Sync issue was raised for a late match; see Sync issues.');
-  if (late > 1)
-    parts.push(`${String(late)} Sync issues were raised for late matches; see Sync issues.`);
+  // The worker raises them after the save (bank review F6): "will appear", not "was raised".
+  if (late === 1) parts.push('1 late match will appear in Sync issues.');
+  if (late > 1) parts.push(`${String(late)} late matches will appear in Sync issues.`);
   if (notLate === 1)
     parts.push(
-      '1 note was added for a flagged match that is no longer late; its Sync issue stays open.',
+      '1 note about a flagged match that is no longer late will appear in Sync issues; the earlier issue stays open.',
     );
   if (notLate > 1)
     parts.push(
-      `${String(notLate)} notes were added for flagged matches that are no longer late; their Sync issues stay open.`,
+      `${String(notLate)} notes about flagged matches that are no longer late will appear in Sync issues; the earlier issues stay open.`,
     );
   return parts.join(' ');
 }

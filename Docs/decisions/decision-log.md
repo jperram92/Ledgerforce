@@ -9026,3 +9026,51 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - no events.
 - ADR: ADR-0148 (Proposed) · Status: accepted
 
+
+### DL-1803 — T-0500: one late-match rule and one date formula for the guard, the zone change, the handler and the release query
+- Date: 2026-12-25 · By: claude · Task: T-0500 · Category: security
+- Decision:
+  - Migration 0121 (unmerged, amended on its branch) adds `app.payout_failure_bank_date_in(failed_on, failed_at, arrival, zone)`, the one formula (the instant in the zone, never before arrival), and `app.payout_failure_bank_date` now calls it with the account's zone.
+  - It adds `app.payout_match_late(line date, bank date, matched_at, failure received_at)`: late when the line is after the bank date, or on it and the match was made after the failure was received.
+  - The zone change's preview and change, the late-match handler, the nightly recheck (DL-1806) and the T-0466 release query use it. The issue message for a same-day match says it was made after the failure was recorded, under another statement zone.
+- Why: security review 1 F1 (Medium) and bank review 1 F2, F9. The guard refuses a match on or after the bank date, while the handler, the preview and the release query looked only after it. A match refused under Perth could be made under Sydney and stay invisible after the change back (probe A). `impact()` repeated the formula; removing its arrival floor left every test green.
+- This supersedes the P7 expectation of DL-1782's tests ("a match made on the failure date is not flagged", citing DL-1640). DL-1640 (as corrected by DL-1658) is about a match made BEFORE the failure was received, when the money may have arrived and returned; P7's match was made after it. P7 now expects the match to be raised. A match made before the failure arrived is still not raised (new test, Q2).
+- Alternatives: state the limit in the ADR instead. Rejected: the guard bypass is the money-movement finding, and the fix is one shared function.
+- Tests: SS-PLAT-559 round trip Perth→Sydney→Perth (Q1), existing Bankwest on Sydney then Perth (P7), match before receipt (Q2), failure before arrival (Q3), release query. Mutations, each red: arrival floor removed (3 tests), same-day clause removed (2), receipt time ignored (10).
+- ADR: ADR-0148 (Proposed, decision 4 corrected) · Status: accepted
+
+### DL-1804 — T-0500: the zone change locks the account row before the zone lock; a stale change is refused; only an active user may be named
+- Date: 2026-12-25 · By: claude · Task: T-0500 · Category: security
+- Decision:
+  - `setStatementTimezone` locks the bank account row FOR NO KEY UPDATE first, then takes the zone lock EXCLUSIVE, then reads the zone again. Rule: an account row lock comes before the zone lock everywhere.
+  - The PUT requires `previewed_statement_timezone`, the zone the person's preview was made from; a different stored zone is 409 ZONE_CHANGED and nothing changes. The web sends the preview's zone.
+  - The zone trigger accepts only an active user of the tenant as `app.actor_user_id` (insert and update).
+  - `packages/db/src/schema.ts` comment corrected: lf_app cannot write `statement_timezone_set_by`.
+- Why: security review 1 F2 (a matching run locks the row, then the guard takes the zone lock SHARE, while the change took the zone lock, then the row: 40P01, probe D), I3 (a PUT replayed later with its old zone was applied as a new change), I1 (a disabled user was accepted), I4.
+- Alternatives: retry on 40P01 in the API. Rejected: the order removes the cycle. Bind the Idempotency-Key to the body. Rejected: the replay uses a new key; the previewed zone is what makes it stale.
+- Tests: two real sessions (payout lock held, matching run stopped in the guard with the row locked, change started) both commit; RED was 40P01. Module and HTTP stale-change refusals; disabled actor 23514.
+- ADR: ADR-0148 decisions 2, 3, 5 corrected · Status: accepted
+
+### DL-1805 — T-0500: no late-evening check; "most" banks; an archived account's zone may be corrected; unconfirmed accounts listed and shown where people match and reconcile
+- Date: 2026-12-25 · By: claude · Task: T-0500 · Category: accounting
+- Decision:
+  - The suggestion's reason no longer asks the person to check a late-evening transaction. Bankwest: "…so Perth is suggested. Keep it unless your bank tells you otherwise; if you are unsure, ask the bank which time zone its statement dates use." Others: "Most Australian banks date their statements in Sydney or Melbourne time (our assumption from the banks we checked)…". The reason is said once, beside the zone choice.
+  - An archived account's zone may be set (module, API, screen): its old matches are still judged by it.
+  - A notice shows once per page on the match screen and the reconciliation report when the account's zone is unconfirmed and differs from the suggestion; `/bank-rec/accounts` carries the zone fields.
+  - A read-only release query lists unconfirmed accounts, archived ones included, and a release condition says Bankwest accounts are confirmed before go-live.
+  - The late-match issue no longer tells the person to reopen a completed reconciliation: no product path does (0115 refuses any change of a completed reconciliation; only periods reopen, with two approvers). It says what can be done today; card T-0514 is for reopening a completed reconciliation with approval and an audit trail.
+  - After saving, the screen says the issues "will appear in Sync issues". At 390 px a wrapped column name no longer runs into the next row (floated label, cell as flow-root).
+- Why: bank review 1 F1 (major: the check gives the wrong answer for banks with a cut-off; it supersedes the "how to check" sentence of DL-1781 and RQ-0263 F6), F3, F4, F5, F6, F7, F8.
+- Alternatives: keep the check with an explanation of cut-offs. Rejected: most statement lines show no time. Explain why archived accounts do not matter. Rejected: the release query and a late failure still read their zone.
+- Tests: web logic (texts, notices), e2e settings-bank-timezone (390 label check RED with the old CSS) and bank-zone-notice, api-db bank-rec accounts and PUT, db release query.
+- ADR: ADR-0148 decision 1 corrected · Status: accepted
+
+### DL-1806 — T-0500: deploy the worker before the API; the nightly payout sweep rechecks late matches that never got an issue
+- Date: 2026-12-25 · By: claude · Task: T-0500 · Category: security
+- Decision:
+  - `deliver()` is not changed (T-0501 M3 is the coordinator's). Docs/ops/install.md and the release conditions say: deploy every new worker before the new API; change no zone until every worker is new.
+  - `recheckPayoutLateMatches` (connector-stripe), run by the nightly payout sweep after a successful sweep in the payout owner's company, publishes one `stripe.payout.late_match_recheck` event per failed payout with a late match by the DL-1803 rule and no late-match Sync issue in any status, at most one per payout in 20 hours. The late-match handler subscribes to the topic and raises the issue as usual.
+- Why: security review 1 F3. The outbox counts an event without a handler as delivered, so a worker older than `bank.account.statement_timezone_changed` drops the change's events. There was no nightly late-match check; the recheck makes the warning recoverable (also for a direct SQL zone update, I2).
+- Alternatives: re-publish while no inbox row exists for the handler. Rejected: the inbox is per event, and an issue (any status) is the outcome that matters. A separate scheduled job. Rejected: Stripe payouts exist only for the payout owner (DL-1486), whose sweep already runs nightly.
+- Tests: SS-PLAT-559 recheck (published once, raised by the handler, not again the same night, not after the issue is recorded); the sweep job runs it and logs `stripe.payout_late_match_recheck_done`.
+- ADR: ADR-0148 decision 4 · Status: accepted

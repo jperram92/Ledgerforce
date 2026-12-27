@@ -69,6 +69,7 @@ import {
   reconciliationReport,
   runMatching,
   StatementImportError,
+  suggestedStatementTimezone,
   undoFailedPayoutPair,
   unmatchLine,
   type CounterLine,
@@ -280,6 +281,10 @@ export class BankRecController {
         account_number: a.accountNumber,
         currency: a.currency,
         status: a.status,
+        // T-0500 (bank review F4): the match and reconcile screens say when it is unconfirmed.
+        statement_timezone: a.statementTimezone,
+        statement_timezone_confirmed: a.statementTimezoneConfirmed,
+        statement_timezone_suggestion: suggestedStatementTimezone(a.bsb),
       })),
     };
   }

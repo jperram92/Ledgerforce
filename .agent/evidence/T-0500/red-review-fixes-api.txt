@@ -1,0 +1,34 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:43733
+ ❯ |api-db| apps/api/src/setup/bank-accounts-timezone.db.test.ts (9 tests | 1 failed) 1982ms
+     × SS-PLAT-559 a change made from a preview of another zone is 409 ZONE_CHANGED; without the previewed zone 400; nothing changes 41ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/setup/bank-accounts-timezone.db.test.ts > SS-PLAT-559 the preview and the change over HTTP [T-0500] > SS-PLAT-559 a change made from a preview of another zone is 409 ZONE_CHANGED; without the previewed zone 400; nothing changes
+AssertionError: expected 200 to be 409 // Object.is equality
+
+- Expected
++ Received
+
+- 409
++ 200
+
+ ❯ apps/api/src/setup/bank-accounts-timezone.db.test.ts:403:22
+    401|     // Stored: Melbourne (test above). An old request, previewed under…
+    402|     const r = await put(sydney, 'Australia/Brisbane', 'fa', { previewe…
+    403|     expect(r.status).toBe(409);
+       |                      ^
+    404|     expect((await json(r))['error']).toBe('ZONE_CHANGED');
+    405|     const none = await put(sydney, 'Australia/Brisbane', 'fa', { previ…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed (9)
+   Start at  19:49:39
+   Duration  6.69s (transform 2.62s, setup 0ms, import 3.81s, tests 1.98s, environment 0ms)
+

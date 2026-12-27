@@ -297,8 +297,8 @@ function AddForm({ v, companyId }: { v: BankAccountsView; companyId: string }) {
         ))}
       </select>
       <p className="admin-note" id={fid('zone-hint')}>
-        {ZONE_WHY} {suggestion ? suggestion.reason : ''} Adding the account confirms the zone chosen
-        here.
+        {/* Why the zone matters is said once, in the Statement time zone section (bank review F7). */}
+        {suggestion ? `${suggestion.reason} ` : ''}Adding the account confirms the zone chosen here.
       </p>
       <label htmlFor={fid('apca')}>APCA user id (optional)</label>
       <input
@@ -619,14 +619,15 @@ function ZoneForm({
   const { env } = useServices();
   const client = useMemo(() => createSettingsClient(env), [env]);
   const queryClient = useQueryClient();
-  const active = v.accounts.filter((a) => a.status === 'active');
+  // Archived accounts too: their old matches are still judged by the zone (DL-1805).
+  const accounts = v.accounts;
   const [chosen, setChosen] = useState('');
   const [zone, setZone] = useState('');
   const [key, setKey] = useState(newKey);
   const [prompting, setPrompting] = useState(false);
   const base = useId();
   const fid = (n: string) => `${base}-${n}`;
-  const account = active.find((a) => a.id === chosen);
+  const account = accounts.find((a) => a.id === chosen);
   useEffect(() => {
     onPrompting(prompting);
   }, [prompting, onPrompting]);
@@ -636,8 +637,8 @@ function ZoneForm({
       client.bankAccountZonePreview(companyId, x.id, x.zone),
   });
   const save = useMutation({
-    mutationFn: (x: { id: string; zone: string }) =>
-      client.setBankAccountZone(companyId, x.id, x.zone, key),
+    mutationFn: (x: { id: string; zone: string; previewed: string }) =>
+      client.setBankAccountZone(companyId, x.id, x.zone, x.previewed, key),
     onError: (e) => setPrompting(isStepUp(e)),
     onSettled: async () => {
       setKey(newKey());
@@ -678,7 +679,7 @@ function ZoneForm({
           preview.mutate({ id: account.id, zone });
           return;
         }
-        save.mutate({ id: account.id, zone });
+        save.mutate({ id: account.id, zone, previewed: shown.statement_timezone });
       }}
     >
       <label htmlFor={fid('account')}>Bank account</label>
@@ -686,14 +687,14 @@ function ZoneForm({
         id={fid('account')}
         value={chosen}
         onChange={(e) => {
-          const a = active.find((x) => x.id === e.target.value);
+          const a = accounts.find((x) => x.id === e.target.value);
           choose(e.target.value, a ? a.statement_timezone : '');
         }}
       >
         <option value="">Choose a bank account</option>
-        {active.map((a) => (
+        {accounts.map((a) => (
           <option key={a.id} value={a.id}>
-            {`${accountLabel(a)}: ${zoneStatus(a)}`}
+            {`${accountLabel(a)}${a.status === 'active' ? '' : ' (archived)'}: ${zoneStatus(a)}`}
           </option>
         ))}
       </select>
@@ -828,7 +829,7 @@ export function BankAccountsPage() {
             />
           </section>
         ) : null}
-        {canManage && !changePrompting && view.data.accounts.some((a) => a.status === 'active') ? (
+        {canManage && !changePrompting && view.data.accounts.length > 0 ? (
           <section className="admin-block" aria-labelledby="bank-accounts-zone-h">
             <h2 id="bank-accounts-zone-h">Statement time zone</h2>
             <ZoneForm

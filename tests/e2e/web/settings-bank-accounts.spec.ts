@@ -23,7 +23,7 @@ const ZONE = {
   statement_timezone_suggestion: {
     zone: 'Australia/Sydney',
     reason:
-      'Australian banks other than Bankwest state their statement cut-offs in Sydney or Melbourne time, so Sydney is suggested. Check a late-evening transaction on a statement to be sure.',
+      'Most Australian banks date their statements in Sydney or Melbourne time (our assumption from the banks we checked), so Sydney is suggested. Keep it unless your bank tells you otherwise; if you are unsure, ask the bank which time zone its statement dates use.',
   },
 };
 

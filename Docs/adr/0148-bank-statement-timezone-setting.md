@@ -15,7 +15,9 @@ superseded_by: none
 ## Status
 
 Proposed, 2026-12-25 (T-0500). Research: RQ-0263 addendum of 2026-12-25 (T-0500). Decisions:
-DL-1781, DL-1782. Migration `bank_account_statement_timezone_setting` (numbered 0121 on the branch; renumbered at merge). It amends ADR-0145 on one point: lf_app may now update the zone.
+DL-1781, DL-1782; corrected after the first bank and security reviews (evidence
+`.agent/evidence/T-0500/bank-review-1.md`, `security-review-1.md`) by DL-1803 to DL-1806, which
+changed decisions 1 to 5 below. Migration `bank_account_statement_timezone_setting` (numbered 0121 on the branch; renumbered at merge). It amends ADR-0145 on one point: lf_app may now update the zone.
 Everything else in ADR-0145 stands.
 
 ## Context and problem statement
@@ -36,22 +38,48 @@ late-match check compare, so a change must not hide anything that has already ha
 1. **Suggestion and confirmation.**
    - A new bank account gets a suggested zone, shown to the person with the reason:
      - Perth for a Bankwest BSB (bank code 30);
-     - Sydney for every other bank.
+     - Sydney for every other bank. "Most Australian banks date in Sydney or Melbourne time" is our
+       assumption from the banks checked (NAB, ANZ, Macquarie, Bank of Queensland), not a fact.
+   - The person keeps the suggestion unless the bank says otherwise; if unsure, they ask the bank
+     which time zone its statement dates use. There is no "check a late-evening transaction" test:
+     with a cut-off before midnight (Bankwest 8 pm AWST, NAB 9 pm) that transaction carries the
+     next day's date, so the test gives the wrong answer (bank review F1, DL-1805). Perth is also
+     the stricter choice: its failure date is never later than Sydney's.
    - The person confirms or changes it.
    - The API stores a zone that was not sent as the suggestion, marked "not confirmed"
      (`statement_timezone_set_by` NULL).
    - An account added before T-0500 keeps Sydney, not confirmed. No zone changes by itself.
-   - The screen shows a notice on an unconfirmed account whose suggestion differs from its stored zone.
+   - A notice shows on an unconfirmed account whose suggestion differs from its stored zone: on
+     Settings > Bank accounts, and once per page where people match and reconcile that account
+     (bank review F4). A read-only release query lists every unconfirmed account, archived ones
+     too; Bankwest accounts are confirmed before go-live (release conditions).
+   - An archived account's zone may still be corrected: its old matches are still judged by it, in
+     the late-match check and the release query (DL-1805).
 2. **Who may change it.** `settings.setup.manage` with a 300 s step-up and an Idempotency-Key, as for
-   the ABA details (DL-0800). There is no second approver: it moves no money.
+   the ABA details (DL-0800). There is no second approver: it moves no money, and with the rule of
+   decision 4 a change cannot be used to keep a match the guard refuses out of sight.
+   - The request names the zone the person's preview was made from; the change is refused (409
+     ZONE_CHANGED) when the stored zone is no longer that one, so a late replay of an old request is
+     never applied as a new change (security review I3).
    - The choice is limited to the seven Australian region zones. The database still accepts any
      region name for the migration role.
 3. **lf_app's grant is the zone column only.** `UPDATE (statement_timezone)`. The database:
-   - takes the user from the transaction's `app.actor_user_id`, which must be a user of the row's
-     tenant, and refuses an update without one;
+   - takes the user from the transaction's `app.actor_user_id`, which must be an active user of the
+     row's tenant, and refuses an update without one. Over HTTP it is always the signed-in user;
+     direct SQL as lf_app can name any active user of the tenant, so "attributable" holds with that
+     limit (security review I1). A direct SQL update is audited but writes no events and takes no
+     zone lock; the nightly recheck (decision 4) and the release query find what it altered (I2);
    - writes `statement_timezone_set_by` and `statement_timezone_confirmed_at` itself;
    - writes one audit row for every update, whatever path made it.
 4. **A change hides nothing.**
+   - One rule says when a failed payout's match is late, in the database
+     (`app.payout_match_late`, over `app.payout_failure_bank_date_in`, DL-1803), and the preview, the
+     change, the late-match handler and the release query all use it: the matched line is dated
+     after the failure's bank date, or on that date and the match was made after the failure was
+     received. The second part is a match the guard refuses; it can only exist because it was made
+     under another zone (security review F1, bank review F2). A match made before the failure was
+     received, on the failure's date, is not late: the money may have arrived and returned
+     (DL-1640, DL-1658). The arrival-date floor is part of the one date formula (bank review F9).
    - Before saving, the screen shows two counts:
      - the matches the new zone makes late;
      - the flagged matches (open late-match issue) it no longer calls late.
@@ -60,15 +88,28 @@ late-match check compare, so a change must not hide anything that has already ha
      - raises a Sync issue for a match that became late, prefixed with the change;
      - raises a note for a flagged match that is no longer late, while the earlier issue is still open.
    - An open issue is never closed by a change.
-5. **One lock.** The advisory lock `app.bank_account_zone_lock_key(tenant, account)` orders the
-   readers of the zone against a change:
-   - the change takes it EXCLUSIVE before it reads or writes;
+   - The issue says what can be done today: unmatch and re-match; in a locked period, have the
+     period reopened first; a line under a completed bank reconciliation cannot be unmatched,
+     because no product path reopens one (card T-0514), so record the correction in an open period
+     or ask the accountant, then ignore the issue with a note (bank review F3).
+   - Recoverable when an event is lost: the outbox counts an event without a handler as delivered,
+     so a worker older than the topic drops the change's events (security review F3). The release
+     deploys the worker before the API (Docs/ops/install.md, release conditions), and the nightly
+     payout sweep rechecks: a late match by the rule with no late-match issue (in any status) gets a
+     `stripe.payout.late_match_recheck` event, at most one per payout a night, which the handler
+     raises (DL-1806).
+5. **One lock, one order.** The advisory lock `app.bank_account_zone_lock_key(tenant, account)`
+   orders the readers of the zone against a change:
+   - the change locks the bank account row (FOR NO KEY UPDATE) first, then takes this lock
+     EXCLUSIVE, then reads;
    - the bank-match payout guard (after the payout lock) and the late-match handler take it SHARE
      before they read the zone.
 
    So a match or check in flight is seen by the change, and one that starts during a change reads
-   the zone it commits. No path takes a row lock before this lock while holding it, so there is no
-   cycle.
+   the zone it commits. Order: an account row lock always comes before this lock. The matching run
+   locks the account row and then reaches the guard; the change does the same. A first version
+   took this lock before the row in the change, and a change against a matching run deadlocked
+   (40P01, security review F2); a test with two real sessions now runs both to commit.
 
 ## Consequences
 
@@ -78,7 +119,15 @@ late-match check compare, so a change must not hide anything that has already ha
   - Every change is attributable.
 - Negative:
   - A change may raise two issues for one payout: the change's own, and the failure's, when that
-    failure's handler had not yet run at the time of the change. Duplicates are preferred to a miss.
+    failure's handler had not yet run at the time of the change. Changing away and back while the
+    first issue is still open raises another late-match issue for the same match (bank review I1).
+    Duplicates are preferred to a miss.
+  - A late match whose handler has not run yet is not counted by the preview as "no longer late";
+    the handler then reads the confirmed zone and stays silent, which is right (bank review I2).
+  - The preview takes no lock, so its counts can differ from the save's if a match or failure lands
+    in between; the saved message uses the save's own counts (bank review I3).
+  - The nightly recheck runs in the payout owner's company, the only one with Stripe payouts
+    (DL-1486). A worker without the outbox (no document outbox configured) does not recheck.
   - Every payout match briefly takes one more advisory lock.
 - Limits:
   - Bankwest's statement dating is inferred from its published cut-off, not documented. That is why

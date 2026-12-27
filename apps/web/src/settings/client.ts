@@ -349,10 +349,12 @@ export interface SettingsClient {
     bankAccountId: string,
     zone: string,
   ): Promise<ZoneChangePreview>;
+  /** `previewed`: the zone the person's preview was made from (409 ZONE_CHANGED if no longer). */
   setBankAccountZone(
     companyId: string,
     bankAccountId: string,
     zone: string,
+    previewed: string,
     idempotencyKey: string,
   ): Promise<ZoneChangeResult>;
   billing(companyId: string): Promise<BillingSettings>;
@@ -491,11 +493,11 @@ export function createSettingsClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Se
         'GET',
         `/setup/bank-accounts/${encodeURIComponent(id)}/statement-timezone/preview${q(c)}&zone=${encodeURIComponent(zone)}`,
       ),
-    setBankAccountZone: (c, id, zone, key) =>
+    setBankAccountZone: (c, id, zone, previewed, key) =>
       send(
         'PUT',
         `/setup/bank-accounts/${encodeURIComponent(id)}/statement-timezone`,
-        { company_id: c, statement_timezone: zone },
+        { company_id: c, statement_timezone: zone, previewed_statement_timezone: previewed },
         key,
       ),
     billing: (c) => send('GET', `/setup/billing${q(c)}`),

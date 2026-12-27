@@ -166,3 +166,28 @@ Conclusion (T-0500):
    handler, and closes nothing (ADR-0148).
 4. Re-run the release query (`Docs/process/release-conditions.md`) after the zones are confirmed.
 
+
+### Correction — 2026-12-25 (T-0500 bank review 1 F1, F2, F8, F9; security review 1 F1; DL-1803, DL-1805)
+
+The addendum above is kept; these points correct it.
+- **F6 is corrected: no "late-evening transaction" check.** S8 says a Bankwest transaction after
+  8 pm AWST is shown on the next business day, and S3 says NAB dates 9 pm to midnight as the next
+  business day. A person following the check would see the next day's date, conclude the bank does
+  not date in Perth time and confirm Sydney: the wrong answer, and statement lines usually carry no
+  time at all. The screen now says: keep the suggestion unless the bank tells you otherwise; if
+  unsure, ask the bank which time zone its statement dates use. Perth is also the stricter choice:
+  its failure date is never later than Sydney's, so it flags and refuses at least as much.
+- **A cut-off before midnight** (Bankwest 8 pm AWST, NAB 9 pm) means a line can be dated after its
+  real day. For the late-match comparison the effect is an extra flag (the deposit looks later than
+  it was), never a miss.
+- **"Other banks date in Sydney or Melbourne time" is our assumption, not a finding.** Sources cover
+  NAB, ANZ and Macquarie (S3, S4); the bank reviewer found Bank of Queensland cut-offs in AEST, which
+  fits, and nothing usable for P&N Bank (Perth hours), Suncorp or BankSA. The text says "most
+  Australian banks", marked as our assumption.
+- **F7 is corrected: "earlier cases now appear" was too strong.** A match made after the failure was
+  received, on the failure's own bank date, is refused by the guard but was flagged by nothing, so
+  it could be made under one zone (Sydney) and stay invisible after a change to the right one
+  (Perth). DL-1640 (as corrected by DL-1658) covers only a match made before the failure was
+  received. The one rule is now `app.payout_match_late` (DL-1803): after the bank date, or on it
+  and matched after the failure was received; the preview, the change, the handler and the release
+  query use it, over one date formula with the arrival floor (`app.payout_failure_bank_date_in`).

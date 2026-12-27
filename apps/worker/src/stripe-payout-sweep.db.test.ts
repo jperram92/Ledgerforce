@@ -108,6 +108,30 @@ describe('SS-PLAT-409 the payout sweep is scheduled nightly and runs as a job [T
     expect(h.errors).toEqual([]);
   });
 
+  it('SS-PLAT-559 after a successful sweep the job runs the late-match recheck in the owner company and logs it (T-0500, DL-1806)', async () => {
+    const lines: Record<string, unknown>[] = [];
+    const published: unknown[] = [];
+    await runStripePayoutSweep(
+      h.app,
+      {
+        client,
+        mode: 'test' as const,
+        owner: { tenantId: f.tenantId, companyId: f.companyId },
+        posting: {},
+        log: (l) => lines.push(l),
+        outbox: { publish: async (_trx, e) => void published.push(e) },
+      },
+      new Date('2026-12-10T21:00:00Z'),
+    );
+    // The fixture has no late match, so nothing is published; the recheck ran and said so.
+    expect(published).toEqual([]);
+    expect(lines).toContainEqual({
+      level: 'info',
+      event: 'stripe.payout_late_match_recheck_done',
+      published: 0,
+    });
+  });
+
   it('the payout owner comes from LF_STRIPE_PAYOUT_TENANT_ID / LF_STRIPE_PAYOUT_COMPANY_ID, both or neither', () => {
     expect(stripePayoutOwnerFromEnv({})).toBeUndefined();
     expect(

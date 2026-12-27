@@ -1,0 +1,31 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35449
+ ❯ |db| packages/modules/bank/src/statement-timezone.db.test.ts (21 tests | 1 failed | 20 skipped) 2013ms
+     × SS-PLAT-559 an event an older worker completed without raising anything: the nightly recheck raises the late match, once 11ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/statement-timezone.db.test.ts > SS-PLAT-559 one late-match rule for the guard, the change, the handler and the release query [T-0500] > SS-PLAT-559 an event an older worker completed without raising anything: the nightly recheck raises the late match, once
+TypeError: recheckPayoutLateMatches is not a function
+ ❯ packages/modules/bank/src/statement-timezone.db.test.ts:982:9
+    980|     const night = (iso: string) =>
+    981|       q.f.inTenant((trx) =>
+    982|         recheckPayoutLateMatches(trx, {
+       |         ^
+    983|           companyId: q.f.companyId,
+    984|           outbox: recheckOutbox,
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/bank/src/statement-timezone.db.test.ts:988:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 20 skipped (21)
+   Start at  19:47:57
+   Duration  4.44s (transform 975ms, setup 0ms, import 1.29s, tests 2.01s, environment 0ms)
+

@@ -161,7 +161,11 @@ export function stripePayoutLateMatchHandler(): {
 } {
   return {
     name: STRIPE_PAYOUT_LATE_MATCH_HANDLER,
-    topics: [LEDGER_ENTRY_POSTED, BANK_STATEMENT_TIMEZONE_CHANGED],
+    topics: [
+      LEDGER_ENTRY_POSTED,
+      BANK_STATEMENT_TIMEZONE_CHANGED,
+      STRIPE_PAYOUT_LATE_MATCH_RECHECK,
+    ],
     async handle(trx, event) {
       if (event.payload?.['sourceType'] !== FAILURE_SOURCE_TYPE) return;
       if (!event.companyId || !UUID.test(event.aggregateId)) return;
@@ -261,4 +265,81 @@ export function stripePayoutLateMatchHandler(): {
       );
     },
   };
+}
+
+/**
+ * T-0500 (security review F3, DL-1806): the topic of the nightly recheck's events. The outbox counts
+ * an event without a handler as delivered, so a worker older than a topic completes its events
+ * without raising anything (a zone change's events during a rolling deploy). The recheck makes that
+ * recoverable: the late-match handler reads it like the failure's own posting event.
+ */
+export const STRIPE_PAYOUT_LATE_MATCH_RECHECK = 'stripe.payout.late_match_recheck';
+/** At most one recheck event per payout failure in this window (one a night, retries included). */
+const RECHECK_EVERY_HOURS = 20;
+
+/**
+ * The nightly late-match recheck (T-0500, DL-1806), run by the payout sweep in the payout owner's
+ * transaction: for each failed payout of the company whose GP-027 entry has a late match by the one
+ * rule (`app.payout_match_late`, DL-1803) and for which the late-match handler never raised an issue
+ * (in any status: an issue a person ignored is not raised again), it publishes one
+ * STRIPE_PAYOUT_LATE_MATCH_RECHECK event, unless one was published in the last 20 hours. The handler
+ * then raises the issue as usual. Read-only apart from the outbox; returns the failure entry ids.
+ */
+export async function recheckPayoutLateMatches(
+  trx: Trx,
+  c: {
+    companyId: string;
+    now: Date;
+    outbox: {
+      publish(
+        trx: Trx,
+        event: {
+          companyId: string;
+          topic: string;
+          aggregateType: string;
+          aggregateId: string;
+          payload: Record<string, unknown>;
+        },
+      ): Promise<void>;
+    };
+  },
+): Promise<string[]> {
+  const { rows } = await sql<{ entry_id: string }>`
+    SELECT DISTINCT x.entry_id::text AS entry_id
+      FROM app.stripe_payout_failure x
+      JOIN app.stripe_payout p
+        ON p.tenant_id = x.tenant_id AND p.company_id = x.company_id
+       AND p.stripe_payout_id = x.stripe_payout_id
+      JOIN app.bank_match m
+        ON m.tenant_id = p.tenant_id AND m.journal_entry_id = p.entry_id AND m.status = 'matched'
+      JOIN app.bank_statement_line l
+        ON l.tenant_id = m.tenant_id AND l.id = m.statement_line_id
+     WHERE x.company_id = ${c.companyId}::uuid
+       AND app.payout_match_late(l.posted_on,
+                                 app.payout_failure_bank_date(x.failed_on, x.failed_at,
+                                                              p.arrival_date, l.bank_account_id),
+                                 m.matched_at, x.received_at)
+       AND NOT EXISTS (
+             SELECT 1 FROM app.sync_issue s
+               JOIN app.outbox_event ev ON ev.tenant_id = s.tenant_id AND ev.id = s.event_id
+              WHERE s.tenant_id = x.tenant_id AND s.handler = ${STRIPE_PAYOUT_LATE_MATCH_HANDLER}
+                AND ev.aggregate_id = x.entry_id
+                AND coalesce(ev.payload->>'kind', '') <> 'no_longer_late')
+       AND NOT EXISTS (
+             SELECT 1 FROM app.outbox_event r
+              WHERE r.tenant_id = x.tenant_id AND r.company_id = x.company_id
+                AND r.topic = ${STRIPE_PAYOUT_LATE_MATCH_RECHECK} AND r.aggregate_id = x.entry_id
+                AND r.created_at > ${c.now.toISOString()}::timestamptz
+                                   - make_interval(hours => ${RECHECK_EVERY_HOURS}))
+     ORDER BY 1`.execute(trx);
+  for (const r of rows) {
+    await c.outbox.publish(trx, {
+      companyId: c.companyId,
+      topic: STRIPE_PAYOUT_LATE_MATCH_RECHECK,
+      aggregateType: 'journal_entry',
+      aggregateId: r.entry_id,
+      payload: { sourceType: FAILURE_SOURCE_TYPE, entryId: r.entry_id, companyId: c.companyId },
+    });
+  }
+  return rows.map((r) => r.entry_id);
 }

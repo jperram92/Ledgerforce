@@ -26,7 +26,7 @@ keep the row and add the date and commit to its Source column.
 | [T-0487](../../.agent/backlog/T-0487.md) | Invoice PDFs stored before migration 0118 that need review: an audited way to issue them again and send the held invoice email; earlier versions listed | T-0470 security re-review 2, DL-1702; built and reviewed (re-review 2 PASS), merged to the working branch 2026-12-24; full verify PASS on 265b8b0c, on `main` 2026-12-25 (PR #20) |
 | [T-0489](../../.agent/backlog/T-0489.md) | Payment reminders and invoice emails: read what is owed when sent, show only ways to pay that are printed and still accepted | T-0470 security review; built and reviewed (re-review 1 PASS), merged to the working branch 2026-12-24; full verify PASS on 265b8b0c, on `main` 2026-12-25 (PR #20) |
 | [T-0501](../../.agent/backlog/T-0501.md) | Stripe payment links in the invoice email and the reminder: nothing passes them today | T-0489 security review I6; design 9.1 puts payment links in the MVP; to be built on `feat/T-0501-payment-link-wiring` |
-| [T-0500](../../.agent/backlog/T-0500.md) | Bank account statement time zone: let a person set the zone of a bank that does not date in Sydney time (for example Perth), guarded; until then the T-0496 bank-date comparison is weaker than the UTC rule for such a bank. Acceptance: the reviewer's two Perth cases (failure 14:30 UTC on 06/11: a match to the 07/11 line is flagged; failure first, a match to the 06/11 line is refused) | T-0496 bank review F1, DL-1780, ADR-0145; built on feat/T-0500-bank-timezone (ADR-0148 Proposed, DL-1781, DL-1782). After the merge, confirm the zone of each bank account (an unconfirmed Bankwest account shows a notice), then re-run the T-0496 release query: the bank date is computed when read, so earlier cases now appear |
+| [T-0500](../../.agent/backlog/T-0500.md) | Bank account statement time zone: let a person set the zone of a bank that does not date in Sydney time (for example Perth), guarded; until then the T-0496 bank-date comparison is weaker than the UTC rule for such a bank. Acceptance: the reviewer's two Perth cases (failure 14:30 UTC on 06/11: a match to the 07/11 line is flagged; failure first, a match to the 06/11 line is refused) | T-0496 bank review F1, DL-1780, ADR-0145; built on feat/T-0500-bank-timezone (ADR-0148 Proposed, DL-1781, DL-1782). After the merge, run the query for unconfirmed bank accounts and have each confirmed (Bankwest accounts before go-live; an unconfirmed Bankwest account shows a notice on the bank accounts, match and reconciliation screens), then re-run the T-0466 release query: it computes the bank date when read and uses the one late-match rule (DL-1803), so a match the guard refuses that was made under another zone is listed too. Deploy the worker before the API (row below). Corrected after bank review 1 and security review 1 (DL-1803 to DL-1806) |
 
 ## Checks and actions that are not cards
 
@@ -38,6 +38,8 @@ keep the row and add the date and commit to its Source column.
 | Recording form: say what to do when the figures differ from the lodged BAS, until T-0464 is done | Closed by T-0488 accounting review 1 ("the recording-form row can be closed"); text added in T-0457 (DL-1680), corrected in T-0488 (DL-1706) | T-0457 accounting reviews 4 and 5 |
 | A registered tax or BAS agent checks the BAS rules (ADR-0140); every review so far is an AI review working from extracts of ATO material | Product owner | T-0457 accounting reviews |
 | Cross-provider review (gate 8) of the cards still at `verifying` | Agents, when the other provider is available | AGENTS.md §2 |
+| Deploy the worker before the API for the release that brings T-0500 (statement time zone): a worker without the late-match handler for `bank.account.statement_timezone_changed` completes the change's events without raising anything (the outbox counts an event without a handler as delivered). Change no zone until every worker is new. The nightly late-match recheck raises any missed case the next night (DL-1806) | Whoever deploys | T-0500 security review F3, Docs/ops/install.md |
+| Bankwest accounts (BSB starting 30) have their statement time zone confirmed before go-live: run the query *Bank accounts whose statement time zone nobody confirmed* in every tenant; each row needs a person to confirm the zone | Whoever operates the database, with each tenant's owner | T-0500 bank review F4, DL-1805 |
 | Stripe payouts matched to a deposit after their failure, from before the late-match check was deployed: run the query under *Queries to run at release* once in every tenant that has Stripe payouts, after the release is fully rolled out; each row needs a person to check the line against the bank statement | Whoever operates the database, with the tenant's accountant | T-0466 security review L1, DL-1730 |
 
 ## Queries to run at release
@@ -85,4 +87,26 @@ SELECT x.company_id::text AS company_id, x.stripe_payout_id,
   ) b
  WHERE app.payout_match_late(l.posted_on, b.bank_date, m.matched_at, x.received_at)
  ORDER BY x.company_id, b.bank_date, x.stripe_payout_id;
+```
+
+### Bank accounts whose statement time zone nobody confirmed (T-0500, DL-1805)
+
+The late-match check, the match guard and the T-0466 query above read each bank account's statement
+time zone (ADR-0148). An account added before T-0500 has Sydney and is not confirmed; one added
+without a zone has the suggestion (Perth for Bankwest) and is not confirmed. This query lists every
+such account in one tenant, archived ones too (their old matches are still judged by the zone, and
+an archived account's zone can still be corrected). It only reads. Run it as `lf_app` in a
+transaction that names the tenant, as above. For each row, a person confirms the zone on
+Settings > Bank accounts (keep the suggestion unless the bank says otherwise; if unsure, ask the bank
+which time zone its statement dates use). Then run the T-0466 query again: the bank date is computed
+when read. The test that runs this exact text is
+`packages/modules/bank/src/statement-timezone.db.test.ts` (SS-PLAT-559).
+
+<!-- release-query: unconfirmed-bank-zones -->
+```sql
+SELECT a.company_id::text AS company_id, a.name AS bank_account, a.bsb,
+       a.statement_timezone, a.status
+  FROM app.bank_account a
+ WHERE a.statement_timezone_set_by IS NULL
+ ORDER BY a.company_id, a.status, a.name;
 ```

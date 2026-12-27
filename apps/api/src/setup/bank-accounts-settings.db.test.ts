@@ -243,7 +243,9 @@ describe('SS-PLAT-130: company bank accounts over HTTP (wizard step 4)', () => {
         statement_timezone_confirmed: false,
         statement_timezone_suggestion: {
           zone: 'Australia/Sydney',
-          reason: expect.stringContaining('late-evening transaction') as unknown,
+          reason: expect.stringContaining(
+            'ask the bank which time zone its statement dates use',
+          ) as unknown,
         },
       },
     });

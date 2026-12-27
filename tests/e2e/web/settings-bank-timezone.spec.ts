@@ -28,6 +28,7 @@ const GL_PAYROLL = id(0x50002);
 const GL_SPARE = id(0x50003);
 const BANKWEST = id(0x50081);
 const PAYROLL = id(0x50082);
+const OLD = id(0x50084);
 
 let server: Awaited<ReturnType<typeof createViteServer>> | undefined;
 let cacheDir = '';
@@ -60,9 +61,9 @@ const ME = {
 };
 
 const PERTH_WHY =
-  'Bankwest states its statement cut-off in Perth time, so Perth is suggested. Check a late-evening transaction on a statement: if it carries that evening’s date in Perth, keep Perth.';
+  'Bankwest states its statement cut-off in Perth time, so Perth is suggested. Keep it unless your bank tells you otherwise; if you are unsure, ask the bank which time zone its statement dates use.';
 const SYDNEY_WHY =
-  'Australian banks other than Bankwest state their statement cut-offs in Sydney or Melbourne time, so Sydney is suggested. Check a late-evening transaction on a statement to be sure.';
+  'Most Australian banks date their statements in Sydney or Melbourne time (our assumption from the banks we checked), so Sydney is suggested. Keep it unless your bank tells you otherwise; if you are unsure, ask the bank which time zone its statement dates use.';
 const suggestion = (bsb: string) =>
   bsb.startsWith('30')
     ? { zone: 'Australia/Perth', reason: PERTH_WHY }
@@ -133,6 +134,19 @@ const accountsAtStart = (): Account[] => [
     zone: 'Australia/Sydney',
     confirmed: true,
   }),
+  // Archived, nobody confirmed it: its zone can still be corrected (bank review F4, DL-1805).
+  {
+    ...accountOf({
+      id: OLD,
+      name: 'Old Bankwest',
+      gl: GL[2] ?? GL_FALLBACK,
+      bsb: '302-200',
+      last3: '111',
+      zone: 'Australia/Sydney',
+      confirmed: false,
+    }),
+    status: 'archived',
+  },
 ];
 
 const lateMatch = {
@@ -237,6 +251,8 @@ async function fakeApi(page: Page, who: keyof typeof ME): Promise<Fake> {
       const account = f.accounts.find((a) => a.id === m?.[1]);
       if (m && account && method === 'PUT') {
         const zone = String(body['statement_timezone']);
+        if (body['previewed_statement_timezone'] !== account.statement_timezone)
+          return send(route, 409, { error: 'ZONE_CHANGED', message: 'the zone changed' });
         const changed = !(
           account.statement_timezone === zone && account.statement_timezone_confirmed
         );
@@ -292,6 +308,24 @@ async function assertPage(page: Page, width: number) {
   }
 }
 
+/**
+ * At 390 each table cell shows its column name beside the value; a name that wraps (Statement time
+ * zone) must not run into the next cell (bank review F5): each cell is at least as tall as its label.
+ */
+async function assertStackedLabels(page: Page, width: number) {
+  if (width >= 600) return;
+  const overlaps = await page.evaluate(() =>
+    [...document.querySelectorAll('table td[data-label]')]
+      .filter(
+        (td) =>
+          Number.parseFloat(getComputedStyle(td, '::before').height) >
+          (td as HTMLElement).clientHeight + 0.5,
+      )
+      .map((td) => td.getAttribute('data-label')),
+  );
+  expect(overlaps).toEqual([]);
+}
+
 const NOTICE =
   'Bankwest Operating uses Sydney time (New South Wales), which nobody has confirmed, but Perth time (Western Australia) is suggested for its bank.';
 
@@ -302,13 +336,17 @@ for (const width of [1440, 390]) {
   }) => {
     const f = await fakeApi(page, 'fa');
     await open(page, width);
-    await expect(page.getByRole('note').filter({ hasText: NOTICE })).toContainText(PERTH_WHY);
+    // The reason is said once, in the zone form, not in the notice (bank review F7).
+    await expect(page.getByRole('note').filter({ hasText: NOTICE })).not.toContainText(PERTH_WHY);
+    // One notice: the archived Bankwest account gets none here.
+    await expect(page.getByRole('note')).toHaveCount(1);
     const table = page.getByRole('table', { name: 'Bank accounts' });
     await expect(table.getByRole('row', { name: /Bankwest Operating/ })).toContainText(
       'Sydney time (New South Wales), not confirmed',
     );
     await expect(table.getByRole('row', { name: /Payroll/ })).not.toContainText('not confirmed');
     await assertPage(page, width);
+    await assertStackedLabels(page, width);
     await evidence('SS-PLAT-558', `bank-zone-notice-${String(width)}`);
 
     const add = page.getByRole('region', { name: 'Add a bank account' });
@@ -362,6 +400,11 @@ for (const width of [1440, 390]) {
     await expect(zone.getByLabel('Statement time zone')).toHaveValue('Australia/Sydney');
     await zone.getByLabel('Statement time zone').selectOption('Australia/Perth');
     await expect(zone).toContainText('closes no Sync issue');
+    await expect(zone).toContainText(PERTH_WHY);
+    // An archived account can be chosen too (its old matches are judged by its zone).
+    await expect(
+      zone.getByLabel('Bank account').getByRole('option', { name: /Old Bankwest .*archived/ }),
+    ).toHaveCount(1);
     await zone.getByRole('button', { name: 'Check what changes' }).click();
     const preview = zone.getByRole('region', {
       name: 'Change Bankwest Operating from Sydney time (New South Wales) to Perth time (Western Australia)',
@@ -385,7 +428,7 @@ for (const width of [1440, 390]) {
     await expect(
       page.getByRole('status').filter({
         hasText:
-          'Bankwest Operating now uses Perth time (Western Australia), confirmed by you. 1 Sync issue was raised for a late match; see Sync issues.',
+          'Bankwest Operating now uses Perth time (Western Australia), confirmed by you. 1 late match will appear in Sync issues.',
       }),
     ).toBeVisible();
     const table = page.getByRole('table', { name: 'Bank accounts' });
@@ -397,13 +440,19 @@ for (const width of [1440, 390]) {
     );
     await expect(page.getByRole('note').filter({ hasText: NOTICE })).toHaveCount(0);
     await assertPage(page, width);
+    await assertStackedLabels(page, width);
     await evidence('SS-PLAT-559', `bank-zone-saved-${String(width)}`);
     expect(f.writes.map((w) => ({ ...w, key: w.key ? 'key' : null }))).toEqual([
       {
         method: 'PUT',
         path: `/setup/bank-accounts/${BANKWEST}/statement-timezone`,
         key: 'key',
-        body: { company_id: CO, statement_timezone: 'Australia/Perth' },
+        // The zone the preview was made from: a late replay after another change is refused.
+        body: {
+          company_id: CO,
+          statement_timezone: 'Australia/Perth',
+          previewed_statement_timezone: 'Australia/Sydney',
+        },
       },
     ]);
     expect(f.errors).toEqual([]);

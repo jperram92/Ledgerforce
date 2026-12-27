@@ -5,8 +5,11 @@
  *   Bankwest); added with `statement_timezone`, it is confirmed by the person adding it;
  * - `GET …/:id/statement-timezone/preview` (settings.read) answers before saving;
  * - `PUT …/:id/statement-timezone` needs settings.setup.manage, a step-up within 300 s and an
- *   Idempotency-Key; an unlisted zone is 400, an archived account 409, another company's or
- *   tenant's account 404; without the document outbox it is 503 and nothing changes;
+ *   Idempotency-Key and the zone the person's preview was made from (`previewed_statement_timezone`):
+ *   a different one is 409 ZONE_CHANGED (a late replay of an old request, security review I3),
+ *   none is 400; an unlisted zone is 400; another company's or tenant's account 404; without the
+ *   document outbox it is 503 and nothing changes; an archived account's zone can be corrected
+ *   (bank review F4, DL-1805);
  * - the database writes who confirmed it and one audit row per change; the same zone again is
  *   200 `changed:false` with no new audit row.
  * What a change raises (the counts, the events, the late-match handler) is tested against the
@@ -74,15 +77,21 @@ async function stepUp(who: string, via: Api = api) {
 }
 
 const json = async (r: Response) => (await r.json()) as Record<string, unknown>;
-const put = (
+/** The PUT as the screen sends it: the zone the person's preview was made from is the stored one. */
+const put = async (
   id: string,
   zone: unknown,
   who = 'fa',
-  init: { key?: string | null; via?: Api } = {},
+  init: { key?: string | null; via?: Api; previewed?: unknown } = {},
 ) =>
   call('PUT', `/setup/bank-accounts/${id}/statement-timezone`, who, {
     ...init,
-    body: { company_id: c, statement_timezone: zone },
+    body: {
+      company_id: c,
+      statement_timezone: zone,
+      previewed_statement_timezone:
+        'previewed' in init ? init.previewed : ((await row(id))?.zone ?? 'Australia/Sydney'),
+    },
   });
 const row = async (id: string) =>
   (
@@ -291,7 +300,11 @@ describe('SS-PLAT-558 the statement time zone over HTTP [T-0500]', () => {
       'fa:noOutbox',
       {
         via: noOutbox,
-        body: { company_id: c, statement_timezone: 'Australia/Perth' },
+        body: {
+          company_id: c,
+          statement_timezone: 'Australia/Perth',
+          previewed_statement_timezone: 'Australia/Perth',
+        },
       },
     );
     expect(r.status).toBe(503);
@@ -383,15 +396,27 @@ describe('SS-PLAT-559 the preview and the change over HTTP [T-0500]', () => {
     ]);
   });
 
-  it('SS-PLAT-559 an archived account’s zone cannot change: 409', async () => {
+  it('SS-PLAT-559 a change made from a preview of another zone is 409 ZONE_CHANGED; without the previewed zone 400; nothing changes', async () => {
+    await stepUp('fa');
+    // Stored: Melbourne (test above). An old request, previewed under Sydney, replayed with a new key.
+    const r = await put(sydney, 'Australia/Brisbane', 'fa', { previewed: 'Australia/Sydney' });
+    expect(r.status).toBe(409);
+    expect((await json(r))['error']).toBe('ZONE_CHANGED');
+    const none = await put(sydney, 'Australia/Brisbane', 'fa', { previewed: undefined });
+    expect(none.status).toBe(400);
+    expect((await row(sydney))?.zone).toBe('Australia/Melbourne');
+    expect(await zoneAudits(sydney)).toHaveLength(1);
+  });
+
+  it('SS-PLAT-559 an archived account’s zone can still be corrected (its old matches are judged by it)', async () => {
     await stepUp('fa');
     const a = await call('POST', `/setup/bank-accounts/${sydney}/archive`, 'fa', {
       body: { company_id: c },
     });
     expect(a.status).toBe(200);
     const r = await put(sydney, 'Australia/Sydney');
-    expect(r.status).toBe(409);
-    expect((await json(r))['error']).toBe('BANK_ACCOUNT_ARCHIVED');
-    expect((await row(sydney))?.zone).toBe('Australia/Melbourne');
+    expect(r.status).toBe(200);
+    expect(await json(r)).toMatchObject({ changed: true });
+    expect((await row(sydney))?.zone).toBe('Australia/Sydney');
   });
 });
