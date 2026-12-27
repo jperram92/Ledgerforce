@@ -9433,3 +9433,35 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   connects Salesforce, and `apps/worker/src/main.ts` starts only the write-back. Checked by the lead in
   the code. Salesforce is the designed source of customers and deals, so connecting it comes before
   manual entry.
+
+### DL-1828 — T-0518: LedgerForce makes the Salesforce key pair; a pending key becomes a connection only after one good token exchange (ADR-0151 Proposed)
+- Date: 2026-12-27 · By: claude · Task: T-0518 · Category: security
+- Decision: per the coordinator's accepted plan, change 1 (RQ-0271 F7, F8):
+  - "Prepare" generates an RSA 2048 key pair with `node:crypto` and seals the private key at once. It writes a self-signed X.509 v3 certificate with the minimal DER writer that already existed for tests (`testing/keys.ts`, DL-0108), promoted to production code. Every certificate it writes is checked in tests against `X509Certificate` and openssl. There is no new runtime dependency.
+  - Only the certificate is offered. No route accepts or returns a private key.
+  - Pending key pairs live in their own table, `app.salesforce_key_pair`, so wizard step 5 and the worker never see them, and the 0017 status CHECK is not touched.
+  - "Check and connect" (consumer key, username, production or sandbox) makes one token exchange, then writes the active connection in one transaction with the setup rows and the event.
+  - The token host stays login/test; a My Domain host (Q5) goes to T-0520's real-org check.
+- Why: a business owner should not have to make, hold or paste a private key (coordinator).
+- ADR: ADR-0151 (Proposed; independent security review before acceptance) · Status: proposed
+
+### DL-1829 — T-0518: the Salesforce certificate warning starts 60 days before expiry, as a Sync issue; replacement without downtime
+- Date: 2026-12-27 · By: claude · Task: T-0518 · Category: technical
+- Decision:
+  - The certificate's `not_after` is stored with the key pair.
+  - From 60 days before it, the connection view says `expiring_soon`, and `raiseCertificateExpiryIssues` opens one Sync issue `salesforce_certificate_expiring` per connection. T-0519's daily schedule calls it.
+  - `EXPIRY_ALERT_DAYS` changes from 30 (design §5.2) to 60.
+  - A replacement key stays pending, while the active connection keeps working, until its check passes.
+- Why: coordinator change 1. Twelve-month certificates need a new upload in Salesforce, and 60 days leaves time for it.
+- ADR: ADR-0151 decision 6 · Status: accepted
+
+### DL-1830 — T-0518: one Salesforce org per company once data has moved; is_sandbox stored; username and consumer key masked in the audit
+- Date: 2026-12-27 · By: claude · Task: T-0518 · Category: security
+- Decision:
+  - The org id is parsed from the token response's `id` and stored, together with `is_sandbox`.
+  - While nothing has been imported from or written back to Salesforce for the company, another org may be connected, and its cursors and watermarks are reset. After that it is refused in plain words (409 `ORG_CHANGE_REFUSED`).
+  - The screen advises trying a sandbox in a separate LedgerForce.
+  - The username and consumer key are not secret but personal or internal: the audit masks them, and they are not logged.
+  - Disconnect takes the connection row lock and clears the cached token, so nothing uses it afterwards. This is proven with two sessions.
+- Why: coordinator changes 2 to 4. Test customers from a sandbox would stay in the books, and two orgs feeding one ledger would mix records.
+- ADR: ADR-0151 decisions 5, 8, 10 · Status: proposed (with ADR-0151)
