@@ -28,6 +28,9 @@ keep the row and add the date and commit to its Source column.
 | [T-0501](../../.agent/backlog/T-0501.md) | Stripe payment links in the invoice email (payment reminders keep having no link and say so, DL-1790): nothing passes them today | T-0489 security review I6; design 9.1 puts payment links in the MVP; built on `feat/T-0501-payment-link-wiring`; security review 1 FAIL, fixes DL-1794 to DL-1796; re-review PASS, merged to the working branch 2026-12-25; the Stripe test-mode checks (a) to (h) below and full verify pending |
 | [T-0500](../../.agent/backlog/T-0500.md) | Bank account statement time zone: let a person set the zone of a bank that does not date in Sydney time (for example Perth), guarded; until then the T-0496 bank-date comparison is weaker than the UTC rule for such a bank. Acceptance: the reviewer's two Perth cases (failure 14:30 UTC on 06/11: a match to the 07/11 line is flagged; failure first, a match to the 06/11 line is refused) | T-0496 bank review F1, DL-1780, ADR-0145; built on feat/T-0500-bank-timezone (merged to the working branch 2026-12-27, ADR-0148 Accepted, DL-1781, DL-1782). After the merge, run the query for unconfirmed bank accounts and have each confirmed (Bankwest accounts before go-live; an unconfirmed Bankwest account shows a notice on the bank accounts, match and reconciliation screens), then re-run the T-0466 release query: it computes the bank date when read and uses the one late-match rule (DL-1803), so a match the guard refuses that was made under another zone is listed too. Deploy the worker before the API (row below). Corrected after bank review 1 and security review 1 (DL-1803 to DL-1806) and the re-reviews (DL-1816) |
 | [T-0516](../../.agent/backlog/T-0516.md) | First company: a fresh install has no company and no product path to make one; end-to-end test from an empty database | Found 2026-12-27 (DL-1818); design 6.3 |
+| [T-0518](../../.agent/backlog/T-0518.md) | Connect Salesforce from the product: connection API with a sealed key, test and disconnect | Found 2026-12-27 (RQ-0270, DL-1827) |
+| [T-0519](../../.agent/backlog/T-0519.md) | Worker runs the Salesforce inbound path: first import, changes, polling, nightly reconciliation, won deals to draft invoices | Found 2026-12-27 (RQ-0270, DL-1827) |
+| [T-0520](../../.agent/backlog/T-0520.md) | Salesforce setup screens and the whole first-customer journey, tested from an empty install | Found 2026-12-27 (RQ-0270, DL-1827) |
 
 ## Checks and actions that are not cards
 
@@ -50,6 +53,8 @@ keep the row and add the date and commit to its Source column.
 | Limit | What people do meanwhile | Source |
 |---|---|---|
 | A completed bank reconciliation cannot be reopened, so a line under it cannot be unmatched (card [T-0514](../../.agent/backlog/T-0514.md)) | For a late-match issue under a completed reconciliation: if the line is not the payout, record the deposit's own entry in an open period only if it is missing from the books (the failure entry already cancelled the payout), post nothing else, and ignore the issue with a note. Not a release condition: there is a workaround and no balance is wrong | T-0500 bank re-review 2, DL-1816 |
+| A business that is not registered for GST cannot be set up (card [T-0521](../../.agent/backlog/T-0521.md)) | Wait for a later release; the company screen says so | RQ-0270, DL-1827 |
+| Customers, products and invoices come only from Salesforce (card [T-0522](../../.agent/backlog/T-0522.md)) | Create them in Salesforce | RQ-0270, DL-1827 |
 
 ## Queries to run at release
 

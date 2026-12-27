@@ -9493,3 +9493,30 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
     line into a matched transaction and asserts that the deposit of the posted journal stays
     unmatched. Reported to the coordinator as a gap needing its own card.
   - "Trial balance zero" is checked as debits equal credits (net balances, 1,000.00 each side).
+
+### DL-1827 — Plan for T-0516 accepted; connecting and running Salesforce inbound are release conditions
+- **Date:** 2026-12-27 · **By:** claude (lead, DL-0691) · **Task:** T-0516, T-0518 to T-0522 · **Research:** RQ-0270
+- **Decision:**
+  1. T-0516 makes the first company in one transaction, with everything a posting needs (chart, tax
+     codes and settings, posting profiles, all number series, financial year). Owner only, step-up, one
+     company per tenant, kept by the database.
+  2. T-0518 (connect Salesforce), T-0519 (the worker runs the inbound path) and T-0520 (screens and the
+     whole journey tested) are new release conditions.
+  3. T-0521 (not registered for GST) and T-0522 (manual customers, products, invoices) are known limits.
+  4. No red test is merged: the T-0516 end-to-end test covers what works at that point and grows with
+     T-0518 to T-0520.
+- **Why:** no route creates a company, loads the chart or creates the journal number series, no route
+  connects Salesforce, and `apps/worker/src/main.ts` starts only the write-back. Checked by the lead in
+  the code. Salesforce is the designed source of customers and deals, so connecting it comes before
+  manual entry.
+
+### DL-1838 — The web image's nginx base comes from ghcr.io, same digest
+- **Date:** 2026-12-27 · **By:** claude (lead) · **Task:** — · **ADR:** ADR-0043
+- **Decision:** `infra/docker/Dockerfile` takes nginx-unprivileged 1.30.7-alpine from
+  `ghcr.io/nginx/nginx-unprivileged` instead of `public.ecr.aws/nginx/nginx-unprivileged`, pinned to the
+  same digest (sha256:0c53a1f2...). Replaces the registry named in DL-1240.
+- **Why:** public ECR answered 429 (too many requests) to GitHub's runners on 2026-12-25 and three times
+  on 2026-12-27, failing the image, DAST and install jobs for no reason in the code.
+- **Checked:** the manifest from ghcr.io hashes to that digest, and its tag 1.30.7-alpine points to it. A
+  pinned digest cannot give another image. The build itself runs on GitHub (no Docker here).
+- **Alternatives:** retry in the jobs (a workflow change, owner's); Docker Hub (pull limits).
