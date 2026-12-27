@@ -1,0 +1,11 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:39147
+
+ Test Files  37 passed (37)
+      Tests  251 passed (251)
+   Start at  01:21:45
+   Duration  153.74s (transform 1.70s, setup 0ms, import 10.68s, tests 250.16s, environment 5ms)
+
+[vitest-pool]: Timeout terminating forks worker for test files /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/packages/ledger/src/ledger.invariants.db.test.ts.

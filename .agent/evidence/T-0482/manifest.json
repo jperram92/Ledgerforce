@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0482",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-537",
+      "file": ".agent/evidence/T-0482/20261224-093425-tests-db.json",
+      "test": "1 test(s): packages/modules/gl/src/rebind.db.test.ts › SS-PLAT-537: a re-bind waits for a BAS being recorded and takes the fence first [T-0482] › SS-PLAT-537 the re-bind waits for the recorder, holding no other lock while it waits",
+      "commit": "7199295ba5e1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:34:25.564Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-537",
+      "file": ".agent/evidence/T-0482/20261224-093429-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/sod/sod-settings-fence.db.test.ts › SS-PLAT-537 a report time zone change waits for a BAS being recorded [T-0482] › SS-PLAT-537 POST /sod/settings waits for the recorder of either company, holding no row or advisory lock",
+      "commit": "7199295ba5e1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:34:29.572Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-537",
+      "file": ".agent/evidence/T-0482/20261224-203942-SS-PLAT-537-settings-bas-recording-busy-1440.png",
+      "test": "web/settings-approvals.spec.ts › SS-PLAT-537 time zone change during a BAS recording [T-0482] › SS-PLAT-537: the page says a BAS is being recorded and nothing was saved @ 1440 [T-0482]",
+      "commit": "920510d18d98-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T20:39:42.200Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-537",
+      "file": ".agent/evidence/T-0482/20261224-203946-SS-PLAT-537-settings-bas-recording-busy-390.png",
+      "test": "web/settings-approvals.spec.ts › SS-PLAT-537 time zone change during a BAS recording [T-0482] › SS-PLAT-537: the page says a BAS is being recorded and nothing was saved @ 390 [T-0482]",
+      "commit": "920510d18d98-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T20:39:46.769Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-537",
+      "file": ".agent/evidence/T-0482/20261224-205706-tests-db.json",
+      "test": "3 test(s): packages/modules/gl/src/rebind.db.test.ts › SS-PLAT-537: a re-bind waits for a BAS being recorded and takes the fence first [T-0482] › SS-PLAT-537 the re-bind waits for the recorder, holding no other lock while it waits | packages/modules/gl/src/rebind.db.test.ts › SS-PLAT-537 security review 1: tenant-scoped fence and a bounded wait [T-0482] › SS-PLAT-537 L1: a re-bind naming a company another tenant is recording is refused at once, as a random id is | packages/modules/gl/src/rebind.db.test.ts › SS-PLAT-537 security review 1: tenant-scoped fence and a bounded wait [T-0482] › SS-PLAT-537 L3: past the bounded wait the re-bind is refused BAS_RECORDING_IN_PROGRESS and nothing changes",
+      "commit": "920510d18d98-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:57:06.064Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-537",
+      "file": ".agent/evidence/T-0482/20261224-205710-tests-api-db.json",
+      "test": "6 test(s): apps/api/src/sod/sod-settings-fence.db.test.ts › SS-PLAT-537 a report time zone change waits for a BAS being recorded [T-0482] › SS-PLAT-537 POST /sod/settings waits for the recorder of either company, holding no row or advisory lock | apps/api/src/sod/sod-settings-fence.db.test.ts › SS-PLAT-537 security review 1: no lost update, fence only for a zone change, bounded wait [T-0482] › SS-PLAT-537 L3: during a recording a threshold change answers 201 and an invalid body 400, at once | apps/api/src/sod/sod-settings-fence.db.test.ts › SS-PLAT-537 security review 1: no lost update, fence only for a zone change, bounded wait [T-0482] › SS-PLAT-537 L2: two changes of different fields sent together during a recording both stay | apps/api/src/sod/sod-settings-fence.db.test.ts › SS-PLAT-537 security review 1: no lost update, fence only for a zone change, bounded wait [T-0482] › SS-PLAT-537 L2: two changes of the same field sent together both commit, one after the other | apps/api/src/sod/sod-settings-fence.db.test.ts › SS-PLAT-537 security review 1: no lost update, fence only for a zone change, bounded wait [T-0482] › SS-PLAT-537 L2: two full forms, as the settings page sends them, each changing one field, both stay | apps/api/src/sod/sod-settings-fence.db.test.ts › SS-PLAT-537 security review 1: no lost update, fence only for a zone change, bounded wait [T-0482] › SS-PLAT-537 L3: a zone change waits at most the bound, then 409 with a clear message",
+      "commit": "920510d18d98-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:57:10.193Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-131",
+      "file": ".agent/evidence/T-0482/20261224-205728-tests-web.json",
+      "test": "8 test(s): apps/web/src/settings/billing-logic.test.ts › SS-PLAT-131 T-0186 billing and approval logic › shows the first number a new series will issue, padded like the database does | apps/web/src/settings/billing-logic.test.ts › SS-PLAT-131 T-0186 billing and approval logic › reads the number of digits and the payment terms as whole numbers in range, else null | apps/web/src/settings/billing-logic.test.ts › SS-PLAT-131 T-0186 billing and approval logic › reads an amount as a decimal string without turning it into a number | apps/web/src/settings/billing-logic.test.ts › SS-PLAT-131 T-0186 billing and approval logic › puts a stored threshold in the input without losing any of its four decimals | apps/web/src/settings/billing-logic.test.ts › SS-PLAT-131 T-0186 billing and approval logic › shows a threshold as dollars and cents | apps/web/src/settings/billing-logic.test.ts › SS-PLAT-131 T-0186 billing and approval logic › says the numbering and billing refusals in plain words | apps/web/src/settings/billing-logic.test.ts › SS-PLAT-131 T-0186 billing and approval logic › says the approval-amount refusals in plain words | apps/web/src/settings/billing-logic.test.ts › SS-PLAT-131 T-0186 billing and approval logic › SS-PLAT-537: a time zone change refused while a BAS is being recorded says to try again [T-0482]",
+      "commit": "920510d18d98-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:57:28.948Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-537",
+      "file": ".agent/evidence/T-0482/20261224-205728-tests-web.json",
+      "test": "1 test(s): apps/web/src/settings/billing-logic.test.ts › SS-PLAT-131 T-0186 billing and approval logic › SS-PLAT-537: a time zone change refused while a BAS is being recorded says to try again [T-0482]",
+      "commit": "920510d18d98-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:57:28.948Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-537",
+      "file": ".agent/evidence/T-0482/20261225-012625-tests-unit.json",
+      "test": "1 test(s): packages/db/src/bas-recording-fence-key.test.ts › SS-PLAT-537 the fence key is built only in @ledgerforce/db [T-0482] › SS-PLAT-537: the key text appears in product code only in bas-recording-fence.ts",
+      "commit": "cbf0a3a1bf25-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T01:26:25.978Z",
+      "result": "passed"
+    }
+  ]
+}

@@ -105,12 +105,16 @@ export async function basLabels(
           items AS (
             SELECT s.id, s.entry_id, abs(s.base_original_amount) AS original
               FROM app.subledger_entry s WHERE s.company_id = ${company}),
+          -- T-0510 (DL-1777): signed base releases. An original allocation releases a positive
+          -- amount and its reversal the same amount negated (migration 0028 CHECKs), so a reversal
+          -- takes back the share its original counted: nothing in the same period, a negative
+          -- share in a later one.
           released AS (
             SELECT i.entry_id, sum(
                      CASE WHEN a.to_entry_id = i.id AND o.entry_id IN (SELECT id FROM cash_entries)
-                            THEN abs(a.to_base_amount)
+                            THEN a.to_base_amount
                           WHEN a.from_entry_id = i.id AND o.entry_id IN (SELECT id FROM cash_entries)
-                            THEN abs(a.from_base_amount)
+                            THEN a.from_base_amount
                           ELSE 0 END) AS amount
               FROM items i
               JOIN app.allocation a
@@ -129,7 +133,7 @@ export async function basLabels(
             FROM coded c
             LEFT JOIN originals o ON o.entry_id = c.entry_id
             LEFT JOIN released r ON r.entry_id = c.entry_id
-           WHERE o.entry_id IS NOT NULL AND r.amount > 0
+           WHERE o.entry_id IS NOT NULL AND r.amount <> 0
               OR o.entry_id IS NULL AND c.entry_date BETWEEN ${q.from}::date AND ${q.to}::date`.execute(
           trx,
         )

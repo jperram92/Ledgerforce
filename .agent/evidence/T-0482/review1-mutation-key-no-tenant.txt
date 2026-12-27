@@ -1,0 +1,32 @@
+Mutation L1: fence key without the tenant (lf.bas-lodgement:<company>)
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:38919
+ ❯ |db| packages/modules/gl/src/rebind.db.test.ts (8 tests | 1 failed) 4178ms
+     × SS-PLAT-537 L1: a re-bind naming a company another tenant is recording is refused at once, as a random id is 2016ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/gl/src/rebind.db.test.ts > SS-PLAT-537 security review 1: tenant-scoped fence and a bounded wait [T-0482] > SS-PLAT-537 L1: a re-bind naming a company another tenant is recording is refused at once, as a random id is
+AssertionError: expected 'waited' to be 'UNKNOWN_ACCOUNT' // Object.is equality
+
+Expected: "UNKNOWN_ACCOUNT"
+Received: "waited"
+
+ ❯ packages/modules/gl/src/rebind.db.test.ts:257:23
+    255|         new Promise<string>((r) => setTimeout(() => r('waited'), 2_000…
+    256|       ]);
+    257|       expect(outcome).toBe('UNKNOWN_ACCOUNT');
+       |                       ^
+    258|       expect(await waiters()).toBe(0);
+    259|     } finally {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+   Start at  20:37:12
+   Duration  7.52s (transform 634ms, setup 0ms, import 1.22s, tests 4.18s, environment 0ms)
+

@@ -212,6 +212,19 @@ describe('SS-PLAT-521: a Stripe payout matched to a deposit after its failure ha
     expect(JSON.stringify(explainError(late))).not.toContain('Salesforce');
   });
 
+  it('SS-PLAT-545 a failure dated on the bank\'s date (T-0496): the same advice without "a day later than Stripe"', () => {
+    const local = {
+      ...late,
+      message:
+        "Stripe payout po_x failed on 2026-11-10 (the bank's date, Australia/Sydney), but its payout entry JNL-000001 is matched …",
+    };
+    expect(explainError(local)).toEqual({
+      heading: 'A failed Stripe payout is matched to a later bank deposit',
+      next: 'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry. Unmatching cannot be undone, so check first.',
+      code: null,
+    });
+  });
+
   it('the inbox heading is the same from the code alone, whatever the error name', () => {
     expect(explainError({ ...late, name: 'Error' }).heading).toBe(
       'A failed Stripe payout is matched to a later bank deposit',

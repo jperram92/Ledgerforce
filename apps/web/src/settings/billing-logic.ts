@@ -85,6 +85,9 @@ export function approvalRefusal(error: unknown): string | null {
   if (error.code === 'invalid_sod_settings')
     return 'The approval amounts could not be saved: check that each amount is a plain amount such as 1000 or 1000.50, the time zone is chosen and a reason is given.';
   if (error.code === 'forbidden') return 'Only the Owner can change the approval amounts.';
+  // T-0482 security review 1 (DL-1769): only a time zone change waits for a BAS being recorded.
+  if (error.code === 'bas_recording_in_progress')
+    return 'A BAS is being recorded, so the weekly report time zone cannot change just now. Nothing was saved: try again in a moment.';
   return null;
 }
 

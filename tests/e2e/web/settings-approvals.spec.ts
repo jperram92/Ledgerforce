@@ -366,3 +366,41 @@ test('SS-PLAT-131: without settings.read, Approval amounts is forbidden [T-0186]
   expect(f.reads).toBe(0);
   expect(f.errors).toEqual([]);
 });
+
+// T-0482 security review 1 (DL-1769): a time zone change waits at most a few seconds for a BAS
+// being recorded; past that the API answers 409 bas_recording_in_progress and the page says so.
+test.describe('SS-PLAT-537 time zone change during a BAS recording [T-0482]', () => {
+  test.use({ evidenceTaskId: 'T-0482', timezoneId: 'Australia/Sydney', locale: 'en-AU' });
+  for (const width of [1440, 390]) {
+    test(`SS-PLAT-537: the page says a BAS is being recorded and nothing was saved @ ${String(width)} [T-0482]`, async ({
+      page,
+      evidence,
+    }) => {
+      const f = await fakeApi(page, 'owner');
+      await open(page, '/settings/approvals', width);
+      await page.getByLabel('Weekly report time zone').selectOption('Australia/Perth');
+      await page.getByLabel('Reason for the change').fill('Head office moved to Perth');
+      f.refuse = {
+        status: 409,
+        body: {
+          error: 'bas_recording_in_progress',
+          message: 'A BAS is being recorded; try again in a moment.',
+        },
+      };
+      await page.getByRole('button', { name: 'Save approval amounts' }).click();
+      await expect(page.getByRole('alert')).toHaveText(
+        'A BAS is being recorded, so the weekly report time zone cannot change just now. Nothing was saved: try again in a moment.',
+      );
+      expect(f.settings.report_timezone).toBe('Australia/Sydney');
+      await assertPage(page, width);
+      await evidence('SS-PLAT-537', `settings-bas-recording-busy-${String(width)}`);
+      // Trying again once the recording has finished saves the change.
+      await page.getByRole('button', { name: 'Save approval amounts' }).click();
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Approval amounts saved.' }),
+      ).toBeVisible();
+      expect(f.settings.report_timezone).toBe('Australia/Perth');
+      expect(f.errors).toEqual([]);
+    });
+  }
+});

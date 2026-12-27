@@ -1,0 +1,84 @@
+
+Running 2 tests using 2 workers
+
+  ✘  1 [chromium] › tests/e2e/web/settings-approvals.spec.ts:375:5 › SS-PLAT-537 time zone change during a BAS recording [T-0482] › SS-PLAT-537: the page says a BAS is being recorded and nothing was saved @ 390 [T-0482] (10.9s)
+  ✘  2 [chromium] › tests/e2e/web/settings-approvals.spec.ts:375:5 › SS-PLAT-537 time zone change during a BAS recording [T-0482] › SS-PLAT-537: the page says a BAS is being recorded and nothing was saved @ 1440 [T-0482] (10.4s)
+
+
+  1) [chromium] › tests/e2e/web/settings-approvals.spec.ts:375:5 › SS-PLAT-537 time zone change during a BAS recording [T-0482] › SS-PLAT-537: the page says a BAS is being recorded and nothing was saved @ 1440 [T-0482] 
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  getByRole('alert')
+    Expected: "A BAS is being recorded, so the weekly report time zone cannot change just now. Nothing was saved: try again in a moment."
+    Received: "LedgerForce did not accept this (bas_recording_in_progress). Try again, or ask the Owner."
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveText" getByRole('alert') with timeout 5000ms
+      - waiting for getByRole('alert')
+        14 × locator resolved to <p role="alert" class="refusal">LedgerForce did not accept this (bas_recording_in…</p>
+           - unexpected value "LedgerForce did not accept this (bas_recording_in_progress). Try again, or ask the Owner."
+
+
+      389 |       };
+      390 |       await page.getByRole('button', { name: 'Save approval amounts' }).click();
+    > 391 |       await expect(page.getByRole('alert')).toHaveText(
+          |                                             ^
+      392 |         'A BAS is being recorded, so the weekly report time zone cannot change just now. Nothing was saved: try again in a moment.',
+      393 |       );
+      394 |       expect(f.settings.report_timezone).toBe('Australia/Sydney');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/settings-approvals.spec.ts:391:45
+
+    Error Context: test-results/web-settings-approvals-SS--a80e0-hing-was-saved-1440-T-0482--chromium/error-context.md
+
+    Error Context: test-results/web-settings-approvals-SS--a80e0-hing-was-saved-1440-T-0482--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-settings-approvals-SS--a80e0-hing-was-saved-1440-T-0482--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-settings-approvals-SS--a80e0-hing-was-saved-1440-T-0482--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/web/settings-approvals.spec.ts:375:5 › SS-PLAT-537 time zone change during a BAS recording [T-0482] › SS-PLAT-537: the page says a BAS is being recorded and nothing was saved @ 390 [T-0482] 
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  getByRole('alert')
+    Expected: "A BAS is being recorded, so the weekly report time zone cannot change just now. Nothing was saved: try again in a moment."
+    Received: "LedgerForce did not accept this (bas_recording_in_progress). Try again, or ask the Owner."
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveText" getByRole('alert') with timeout 5000ms
+      - waiting for getByRole('alert')
+        14 × locator resolved to <p role="alert" class="refusal">LedgerForce did not accept this (bas_recording_in…</p>
+           - unexpected value "LedgerForce did not accept this (bas_recording_in_progress). Try again, or ask the Owner."
+
+
+      389 |       };
+      390 |       await page.getByRole('button', { name: 'Save approval amounts' }).click();
+    > 391 |       await expect(page.getByRole('alert')).toHaveText(
+          |                                             ^
+      392 |         'A BAS is being recorded, so the weekly report time zone cannot change just now. Nothing was saved: try again in a moment.',
+      393 |       );
+      394 |       expect(f.settings.report_timezone).toBe('Australia/Sydney');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/settings-approvals.spec.ts:391:45
+
+    Error Context: test-results/web-settings-approvals-SS--0a1cc-thing-was-saved-390-T-0482--chromium/error-context.md
+
+    Error Context: test-results/web-settings-approvals-SS--0a1cc-thing-was-saved-390-T-0482--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-settings-approvals-SS--0a1cc-thing-was-saved-390-T-0482--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-settings-approvals-SS--0a1cc-thing-was-saved-390-T-0482--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › tests/e2e/web/settings-approvals.spec.ts:375:5 › SS-PLAT-537 time zone change during a BAS recording [T-0482] › SS-PLAT-537: the page says a BAS is being recorded and nothing was saved @ 1440 [T-0482] 
+    [chromium] › tests/e2e/web/settings-approvals.spec.ts:375:5 › SS-PLAT-537 time zone change during a BAS recording [T-0482] › SS-PLAT-537: the page says a BAS is being recorded and nothing was saved @ 390 [T-0482] 

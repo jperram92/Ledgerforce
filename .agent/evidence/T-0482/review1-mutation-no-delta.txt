@@ -1,0 +1,39 @@
+Mutation L2: a request applies every field it sent: 'const wanted = delta(patch, seen.settings);' -> 'const wanted = patch;'
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:32967
+ ❯ |api-db| apps/api/src/sod/sod-settings-fence.db.test.ts (6 tests | 1 failed) 12288ms
+     × SS-PLAT-537 L2: two full forms, as the settings page sends them, each changing one field, both stay 157ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/sod/sod-settings-fence.db.test.ts > SS-PLAT-537 security review 1: no lost update, fence only for a zone change, bounded wait [T-0482] > SS-PLAT-537 L2: two full forms, as the settings page sends them, each changing one field, both stay
+AssertionError: expected { small_team_mode: true, …(2) } to deeply equal { small_team_mode: false, …(2) }
+
+- Expected
++ Received
+
+  {
+    "journal_approval_threshold": "7777.0000",
+    "report_timezone": "Australia/Brisbane",
+-   "small_team_mode": false,
++   "small_team_mode": true,
+  }
+
+ ❯ apps/api/src/sod/sod-settings-fence.db.test.ts:285:18
+    283|       )
+    284|     ).rows[0];
+    285|     expect(last).toEqual({
+       |                  ^
+    286|       small_team_mode: !now.small_team_mode,
+    287|       journal_approval_threshold: '7777.0000',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  20:37:43
+   Duration  20.57s (transform 4.52s, setup 0ms, import 6.68s, tests 12.29s, environment 0ms)
+

@@ -86,4 +86,17 @@ describe('SS-PLAT-131 T-0186 billing and approval logic', () => {
     ).toMatch(/Only the Owner/);
     expect(approvalRefusal(new Error('boom'))).toBeNull();
   });
+
+  it('SS-PLAT-537: a time zone change refused while a BAS is being recorded says to try again [T-0482]', () => {
+    expect(
+      approvalRefusal(
+        new AdminApiError(409, {
+          error: 'bas_recording_in_progress',
+          message: 'A BAS is being recorded; try again in a moment.',
+        }),
+      ),
+    ).toBe(
+      'A BAS is being recorded, so the weekly report time zone cannot change just now. Nothing was saved: try again in a moment.',
+    );
+  });
 });

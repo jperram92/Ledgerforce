@@ -1,0 +1,12 @@
+
+Running 7 tests using 2 workers
+
+  ✓  2 [chromium] › tests/e2e/web/settings-approvals.spec.ts:359:1 › SS-PLAT-131: without settings.read, Approval amounts is forbidden [T-0186] (6.2s)
+  ✓  1 [chromium] › tests/e2e/web/settings-approvals.spec.ts:244:3 › SS-PLAT-131: Approval amounts: the Owner follows step 10's link, changes the journal amount with a reason and saves @ 1440 [T-0186] (10.4s)
+  ✓  3 [chromium] › tests/e2e/web/settings-approvals.spec.ts:375:5 › SS-PLAT-537 time zone change during a BAS recording [T-0482] › SS-PLAT-537: the page says a BAS is being recorded and nothing was saved @ 1440 [T-0482] (4.5s)
+  ✓  5 [chromium] › tests/e2e/web/settings-approvals.spec.ts:375:5 › SS-PLAT-537 time zone change during a BAS recording [T-0482] › SS-PLAT-537: the page says a BAS is being recorded and nothing was saved @ 390 [T-0482] (4.3s)
+  ✓  4 [chromium] › tests/e2e/web/settings-approvals.spec.ts:244:3 › SS-PLAT-131: Approval amounts: the Owner follows step 10's link, changes the journal amount with a reason and saves @ 390 [T-0186] (5.5s)
+  ✓  6 [chromium] › tests/e2e/web/settings-approvals.spec.ts:303:1 › SS-PLAT-131: Approval amounts refusals are said in plain words; a repeat says nothing changed [T-0186] (3.8s)
+  ✓  7 [chromium] › tests/e2e/web/settings-approvals.spec.ts:342:1 › SS-PLAT-131: a Finance Admin sees the approval amounts read-only [T-0186] (3.5s)
+
+  7 passed (26.5s)

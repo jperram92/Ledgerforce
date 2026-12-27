@@ -1,0 +1,115 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36157
+ ❯ |db| packages/modules/bank/src/payout-bank-date.db.test.ts (17 tests | 4 failed) 1896ms
+     × SS-PLAT-543 Sydney, match then failure: A matched to the 07/11 line, failure at 20:00 UTC on 06/11 (07/11 local) → not flagged 52ms
+     × SS-PLAT-543 Sydney, either side of local midnight: 12:59 UTC on 08/11 (23:59 local) with the 09/11 line is flagged; 13:00 UTC (00:00 on 09/11) is not 87ms
+     × SS-PLAT-543 New York, match then failure: R matched to the 07/11 line, failure at 02:00 UTC on 07/11 (06/11 local) → flagged 32ms
+     × SS-PLAT-545 the release query lists exactly what the handler flags, with the bank date: G and P (Sydney), R (New York); not A, B, H, K or T 13ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/payout-bank-date.db.test.ts > SS-PLAT-543 the guard and the late-match handler compare on the bank date, both commit orders [T-0496] > SS-PLAT-543 Sydney, match then failure: A matched to the 07/11 line, failure at 20:00 UTC on 06/11 (07/11 local) → not flagged
+AssertionError: expected StripePayoutLateMatch: Stripe payout po_1… { …(3) } to be null
+
+- Expected:
+null
+
++ Received:
+StripePayoutLateMatch {
+  "message": "Stripe payout po_1T0496SydA0001 failed on 2026-11-07 (the bank's date, Australia/Sydney), but its payout entry J8-000001 is matched to the statement line dated 2026-11-07 on bank account Operating. A deposit after the failure is unlikely to come from this payout. Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry this issue to close it.",
+  "retryable": false,
+  "errorCode": "PAYOUT_LATE_MATCH",
+  "stripePayoutId": "po_1T0496SydA0001",
+  "name": "StripePayoutLateMatch",
+}
+
+ ❯ packages/modules/bank/src/payout-bank-date.db.test.ts:518:35
+    516|     await match(syd, line, syd.entry[A] ?? '');
+    517|     await payout(syd, A, 10100, '2026-11-05', '2026-11-06T20:00:00Z');
+    518|     expect(await flagged(syd, A)).toBeNull();
+       |                                   ^
+    519|     expect(await activeMatch(syd, line)).toBe(syd.entry[A]);
+    520|     const stored = await syd.f.admin.query<{ failed_on: string; failed…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |db| packages/modules/bank/src/payout-bank-date.db.test.ts > SS-PLAT-543 the guard and the late-match handler compare on the bank date, both commit orders [T-0496] > SS-PLAT-543 Sydney, either side of local midnight: 12:59 UTC on 08/11 (23:59 local) with the 09/11 line is flagged; 13:00 UTC (00:00 on 09/11) is not
+AssertionError: expected StripePayoutLateMatch: Stripe payout po_1… { …(3) } to be null
+
+- Expected:
+null
+
++ Received:
+StripePayoutLateMatch {
+  "message": "Stripe payout po_1T0496SydH0001 failed on 2026-11-09 (the bank's date, Australia/Sydney), but its payout entry J8-000005 is matched to the statement line dated 2026-11-09 on bank account Operating. A deposit after the failure is unlikely to come from this payout. Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry this issue to close it.",
+  "retryable": false,
+  "errorCode": "PAYOUT_LATE_MATCH",
+  "stripePayoutId": "po_1T0496SydH0001",
+  "name": "StripePayoutLateMatch",
+}
+
+ ❯ packages/modules/bank/src/payout-bank-date.db.test.ts:553:35
+    551|     await payout(syd, H, 10800, '2026-11-05', '2026-11-08T13:00:00Z');
+    552|     expect(await flagged(syd, G)).toMatchObject({ errorCode: 'PAYOUT_L…
+    553|     expect(await flagged(syd, H)).toBeNull();
+       |                                   ^
+    554|   });
+    555|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |db| packages/modules/bank/src/payout-bank-date.db.test.ts > SS-PLAT-543 the guard and the late-match handler compare on the bank date, both commit orders [T-0496] > SS-PLAT-543 New York, match then failure: R matched to the 07/11 line, failure at 02:00 UTC on 07/11 (06/11 local) → flagged
+AssertionError: expected null to match object { Object (errorCode, stripePayoutId) }
+
+- Expected:
+{
+  "errorCode": "PAYOUT_LATE_MATCH",
+  "stripePayoutId": "po_1T0496NycR0001",
+}
+
++ Received:
+null
+
+ ❯ packages/modules/bank/src/payout-bank-date.db.test.ts:569:35
+    567|     await match(nyc, r, nyc.entry[R] ?? '');
+    568|     await payout(nyc, R, 12200, '2026-11-05', '2026-11-07T02:00:00Z');
+    569|     expect(await flagged(nyc, R)).toMatchObject({ errorCode: 'PAYOUT_L…
+       |                                   ^
+    570|   });
+    571| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |db| packages/modules/bank/src/payout-bank-date.db.test.ts > SS-PLAT-545 the message and the release query [T-0496] > SS-PLAT-545 the release query lists exactly what the handler flags, with the bank date: G and P (Sydney), R (New York); not A, B, H, K or T
+AssertionError: po_1T0496SydA0001: expected StripePayoutLateMatch: Stripe payout po_1… { …(3) } to be null
+
+- Expected:
+null
+
++ Received:
+StripePayoutLateMatch {
+  "message": "Stripe payout po_1T0496SydA0001 failed on 2026-11-07 (the bank's date, Australia/Sydney), but its payout entry J8-000001 is matched to the statement line dated 2026-11-07 on bank account Operating. A deposit after the failure is unlikely to come from this payout. Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry this issue to close it.",
+  "retryable": false,
+  "errorCode": "PAYOUT_LATE_MATCH",
+  "stripePayoutId": "po_1T0496SydA0001",
+  "name": "StripePayoutLateMatch",
+}
+
+ ❯ packages/modules/bank/src/payout-bank-date.db.test.ts:669:71
+    667|       },
+    668|     ]);
+    669|     for (const p of [A, B, H, K, T]) expect(await flagged(syd, p), p).…
+       |                                                                       ^
+    670|   });
+    671| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 13 passed (17)
+   Start at  20:38:47
+   Duration  4.47s (transform 1.14s, setup 0ms, import 1.49s, tests 1.90s, environment 0ms)
+

@@ -365,14 +365,20 @@ async function snapshot(
        GROUP BY e.id, e.entry_no, e.entry_date, e.source_type, e.memo
       HAVING sum(l.debit - l.credit) <> 0
     ), pairs AS (
-      SELECT x.stripe_payout_id, to_char(x.failed_on, 'YYYY-MM-DD') AS failed_on, x.amount::text,
+      -- T-0496 (bank review F4): the day the payout failed at this bank, as the Sync issue says;
+      -- the failure entry keeps its own date (GP-061, Stripe's UTC date).
+      SELECT x.stripe_payout_id,
+             to_char(app.payout_failure_bank_date(x.failed_on, x.failed_at, p.arrival_date,
+                                                  ${st.bank_account_id}::uuid), 'YYYY-MM-DD') AS failed_on,
+             x.amount::text,
              d.id::text AS payout_entry, d.entry_no AS payout_no,
              to_char(d.entry_date, 'YYYY-MM-DD') AS payout_date,
              c.id::text AS failure_entry, c.entry_no AS failure_no,
              to_char(c.entry_date, 'YYYY-MM-DD') AS failure_date,
              o.id::text AS offset_id,
              to_char(o.matched_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS matched_at,
-             x.failed_on AS ord_date
+             app.payout_failure_bank_date(x.failed_on, x.failed_at, p.arrival_date,
+                                          ${st.bank_account_id}::uuid) AS ord_date
         FROM app.stripe_payout_failure x
         JOIN app.stripe_payout p ON p.tenant_id = x.tenant_id AND p.stripe_payout_id = x.stripe_payout_id
         JOIN app.journal_entry d ON d.tenant_id = p.tenant_id AND d.id = p.entry_id

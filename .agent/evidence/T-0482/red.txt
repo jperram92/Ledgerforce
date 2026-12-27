@@ -1,0 +1,41 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42055
+stderr | packages/modules/gl/src/rebind.db.test.ts
+pg pool: pool end() timed out; destroyed the remaining connections {"destroyed":1,"endTimeoutMs":5000}
+
+stdout | packages/modules/gl/src/rebind.db.test.ts
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+
+ ❯ |db| packages/modules/gl/src/rebind.db.test.ts (6 tests | 1 failed) 6111ms
+     × SS-PLAT-537 the re-bind waits for the recorder, holding no other lock while it waits 39ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/gl/src/rebind.db.test.ts > SS-PLAT-537: a re-bind waits for a BAS being recorded and takes the fence first [T-0482] > SS-PLAT-537 the re-bind waits for the recorder, holding no other lock while it waits
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ packages/modules/gl/src/rebind.db.test.ts:181:18
+    179|       if (waiter === undefined) await new Promise((r) => setTimeout(r,…
+    180|     }
+    181|     expect(done).toBe(false);
+       |                  ^
+    182|     expect(waiter).toBeDefined();
+    183|     // While it waits, the re-bind's session holds nothing but its own…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  09:12:22
+   Duration  8.11s (transform 302ms, setup 0ms, import 611ms, tests 6.11s, environment 0ms)
+

@@ -15,10 +15,13 @@
  * - Stripe redelivering the failure posts nothing and records no second event (one issue per
  *   payout); after the person unmatches, the handler succeeds (a retried issue resolves);
  * - other postings are ignored.
- * SS-PLAT-521 (T-0466 review L1 to L3, DL-1729, DL-1730): X fails at 20:00 UTC on 10/11 with its
- * line on 11/11 (Sydney's failure date): still flagged, like the 0112 guard, with the message that
- * names bank account, line date and entry number and says the dates may differ by a day; the
- * release query in Docs/process/release-conditions.md lists exactly what the handler flags.
+ * SS-PLAT-521 (T-0466 review L1 to L3, DL-1729, DL-1730; T-0496 changed the dates): X fails at
+ * 12:00 UTC on 10/11 (23:00 in Sydney, still 10/11 at the bank) with its line on 11/11: flagged, with
+ * the message that names bank account, line date and entry number, gives the bank's date and zone
+ * and says to check the statement before unmatching; the release query in
+ * Docs/process/release-conditions.md lists exactly what the handler flags. (Before T-0496, X failed
+ * at 20:00 UTC — 11/11 in Sydney — and was flagged on the UTC date with "may differ by a day"; on the
+ * bank's date that failure is no longer late: payout-bank-date.db.test.ts, SS-PLAT-543.)
  *
  * November statement: D (08/11), E (06/11), M (09/11), N (09/11), X (11/11). Payouts D, E, M, N, X all arrived
  * 05/11 and are posted paid first. Nothing here writes a ledger table except the connector.
@@ -58,7 +61,7 @@ const D = 'po_1T0466LateD0001';
 const E = 'po_1T0466LateE0001';
 const M = 'po_1T0466LateM0001';
 const N = 'po_1T0466LateN0001';
-/** T-0466 review L2: a failure at 20:00 UTC on 10/11, already 11/11 in Sydney. */
+/** T-0466 review L2, T-0496: a failure at 12:00 UTC on 10/11, 23:00 on 10/11 in Sydney. */
 const X = 'po_1T0466LateX0001';
 
 const NOV = Buffer.from(
@@ -433,11 +436,11 @@ const entryNo = async (entryId: string) =>
     )
   ).rows[0]?.entry_no ?? '';
 
-describe('SS-PLAT-521 the late-match message names what a person sees and warns that the bank date may differ by a day [T-0466 review L2, L3]', () => {
-  it('SS-PLAT-521 a failure at 20:00 UTC on 10/11 (11/11 in Sydney) with X matched to the 11/11 line: flagged, and the message names the bank account, the line date and the journal entry number, says the dates may differ by a day and to check the statement before unmatching', async () => {
+describe('SS-PLAT-521 the late-match message names what a person sees [T-0466 review L2, L3; T-0496]', () => {
+  it('SS-PLAT-521 a failure at 12:00 UTC on 10/11 (23:00 on 10/11 in Sydney) with X matched to the 11/11 line: flagged, and the message names the bank account, the line date, the journal entry number and the bank date with its zone, and says to check the statement before unmatching', async () => {
     const line = await lineBy('STRIPE X');
     await match(line, entryOf[X] ?? '');
-    failedAtOf[X] = Date.parse('2026-11-10T20:00:00Z') / 1000;
+    failedAtOf[X] = Date.parse('2026-11-10T12:00:00Z') / 1000;
     await payout(X, 50000, '2026-11-05', '2026-11-10');
     const failure = await handle(failureEntryOf[X] ?? '').then(
       () => null,
@@ -447,13 +450,13 @@ describe('SS-PLAT-521 the late-match message names what a person sees and warns 
     const no = await entryNo(entryOf[X] ?? '');
     expect(no).not.toBe('');
     expect(failure?.message).toBe(
-      `Stripe payout ${X} failed on 2026-11-10 (UTC), but its payout entry ${no} is matched to the statement line dated 2026-11-11 on bank account Operating. A deposit after the failure is unlikely to come from this payout, but the bank dates its lines in its own time zone, so the dates may differ by a day. Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry this issue to close it.`,
+      `Stripe payout ${X} failed on 2026-11-10 (the bank's date, Australia/Sydney), but its payout entry ${no} is matched to the statement line dated 2026-11-11 on bank account Operating. A deposit after the failure is unlikely to come from this payout. Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry this issue to close it.`,
     );
     // No internal ids or labels: not the line's UUID, not the entry's UUID, not "GP-027".
     expect(failure?.message).not.toContain(line);
     expect(failure?.message).not.toContain(entryOf[X] ?? '-');
     expect(failure?.message).not.toContain('GP-027');
-    // The 0112 guard uses the same UTC failure date: X's line cannot be matched again once unmatched.
+    // The 0112 guard uses the same bank date: X's line cannot be matched again once unmatched.
     expect(await activeMatch(line)).not.toBeNull();
   });
 });

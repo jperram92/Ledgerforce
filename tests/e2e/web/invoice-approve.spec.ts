@@ -267,7 +267,10 @@ for (const width of [1440, 390]) {
 
     await approve.click();
     await expect(page.getByRole('heading', { level: 1, name: 'Invoice INV-000123' })).toBeVisible();
-    await expect(page.getByRole('status')).toContainText('Approved and posted as INV-000123');
+    await expect(
+      // The page may also show "Loading the PDF versions…" as a status for a moment.
+      page.getByRole('status').filter({ hasText: 'Approved and posted as INV-000123' }),
+    ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve and post' })).toHaveCount(0);
     expect(f.approvals).toHaveLength(1);
     expect(f.approvals[0]?.companyId).toBe(CO);
@@ -394,7 +397,10 @@ test('SS-UC01-13: in small-team mode the only user approves their own draft with
   await assertPage(page, 1440);
   await evidence('SS-UC01-13', 'invoice-small-team-reason');
   await approve.click();
-  await expect(page.getByRole('status')).toContainText('Approved and posted as INV-000123');
+  await expect(
+    // The page may also show "Loading the PDF versions…" as a status for a moment.
+    page.getByRole('status').filter({ hasText: 'Approved and posted as INV-000123' }),
+  ).toBeVisible();
   expect(f.approvals[0]?.body).toEqual({
     sod_exception: { reason: 'Sole trader; our accountant reviews each month' },
   });

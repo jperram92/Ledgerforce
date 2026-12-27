@@ -15,7 +15,7 @@
  *   PERIOD_OVERLAPS_LODGEMENT. Serialised per company on a transaction advisory lock.
  * - The row is immutable (UPDATE/DELETE raise) and tenant-owned (RLS). Nothing posts.
  */
-import type { Database } from '@ledgerforce/db';
+import { closeBasRecordingFence, type Database } from '@ledgerforce/db';
 import { DomainError } from '@ledgerforce/shared';
 import { sql, type Transaction } from 'kysely';
 import { checkBasPeriod } from './bas-preparation.ts';
@@ -143,9 +143,8 @@ export async function recordBasLodgement(trx: Trx, c: RecordBasLodgement): Promi
   // Also the BAS recording fence (packages/ledger bas-recording-fence.ts, DL-1667): postings and
   // adjustment notes of the company hold this key in SHARE mode, so none commits until this
   // transaction does, and a snapshot taken after this point sees one ledger.
-  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${'lf.bas-lodgement:' + companyId}, 0))`.execute(
-    trx,
-  );
+  // The same key as every writer, with the tenant (DL-1769).
+  await closeBasRecordingFence(trx, companyId);
   const overlapping = (
     await sql<Row>`${SELECT}
        WHERE company_id = ${companyId}::uuid

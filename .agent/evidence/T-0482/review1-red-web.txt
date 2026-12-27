@@ -1,0 +1,33 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |web| apps/web/src/settings/billing-logic.test.ts (8 tests | 1 failed) 23ms
+     × SS-PLAT-537: a time zone change refused while a BAS is being recorded says to try again [T-0482] 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/settings/billing-logic.test.ts > SS-PLAT-131 T-0186 billing and approval logic > SS-PLAT-537: a time zone change refused while a BAS is being recorded says to try again [T-0482]
+AssertionError: expected null to be 'A BAS is being recorded, so the weekl…' // Object.is equality
+
+- Expected:
+"A BAS is being recorded, so the weekly report time zone cannot change just now. Nothing was saved: try again in a moment."
+
++ Received:
+null
+
+ ❯ apps/web/src/settings/billing-logic.test.ts:98:7
+     96|         }),
+     97|       ),
+     98|     ).toBe(
+       |       ^
+     99|       'A BAS is being recorded, so the weekly report time zone cannot …
+    100|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+   Start at  20:38:54
+   Duration  1.91s (transform 458ms, setup 232ms, import 522ms, tests 23ms, environment 856ms)
+

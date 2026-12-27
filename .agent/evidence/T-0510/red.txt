@@ -1,0 +1,28 @@
+# RED (T-0510): cash labels with reversed allocations, before the fix (base d3695141)
+# Actual figures per case (DIAG run of the same fixture):
+#  receipt 1,375 allocated 10 Nov, reversed 20 Nov: Nov G1 2750 / 1A 250 (want 0 / 0)
+#  receipt 550 + 825, the 825 reversed 3 Dec: Nov G1 1375 / 1A 125 (right); Dec G1 +825 / 1A +75 (want -825 / -75)
+#  bill payment reversed same month: Nov G10 4400 / G11 1100 / 1B 500 (want 0)
+#  bill payment reversed in Dec: Nov G10 2200 / G11 550 / 1B 250 (right); Dec the same again (want negatives)
+#  refund of a credit note reversed same month: Nov G1 -440 / 1A -40 (want 0)
+#  refund reversed in Dec: Nov G1 -220 / 1A -20 (right); Dec G1 -220 / 1A -20 (want +220 / +20)
+#  credit note allocation (no cash) reversed: 0 everywhere (right)
+
+     × customer receipt allocated and reversed in the same period: the invoice counts nothing 80ms
+     × customer receipt reversed in a later period: that period goes down by the share reversed 68ms
+     × supplier payment reversed in the same period and in a later one 52ms
+     × refund of a credit note reversed in the same period and in a later one 37ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { G1: '2750.0000', …(4) } to deeply equal { G1: '0.0000', '1A': '0.0000', …(3) }
+AssertionError: expected { G1: '825.0000', …(4) } to deeply equal { G1: '-825.0000', …(4) }
+AssertionError: expected { G1: '0.0000', '1A': '0.0000', …(3) } to deeply equal { G1: '0.0000', '1A': '0.0000', …(3) }
+AssertionError: expected { G1: '-440.0000', …(4) } to deeply equal { G1: '0.0000', '1A': '0.0000', …(3) }
+      Tests  4 failed | 1 passed (5)
+
+## Product path (GP-053 Stripe refund failure), packages/connectors/stripe/src/stripe-refund-failed-cash-bas.contract.db.test.ts
+     × a failure in the refund’s own month: the credit note counts nothing that month 304ms
+     × a failure in the next month: November keeps the claim and December adds it back 164ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { G1: '-440.0000', '1A': '-40.0000' } to deeply equal { G1: '0.0000', '1A': '0.0000' }
+AssertionError: expected { G1: '-220.0000', '1A': '-20.0000' } to deeply equal { G1: '220.0000', '1A': '20.0000' }
+      Tests  2 failed (2)
