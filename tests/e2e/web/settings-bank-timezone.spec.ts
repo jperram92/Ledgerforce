@@ -459,6 +459,33 @@ for (const width of [1440, 390]) {
   });
 }
 
+test('SS-PLAT-559: a save after someone else changed the zone is refused in plain words; the preview is checked again [T-0500 bank re-review 2 R3]', async ({
+  page,
+  evidence,
+}) => {
+  const f = await fakeApi(page, 'fa');
+  await open(page, 1440);
+  const zone = page.getByRole('region', { name: 'Statement time zone' });
+  await zone.getByLabel('Bank account').selectOption({
+    label: 'Bankwest Operating (ending 678): Sydney time (New South Wales), not confirmed',
+  });
+  await zone.getByLabel('Statement time zone').selectOption('Australia/Perth');
+  await zone.getByRole('button', { name: 'Check what changes' }).click();
+  await expect(zone.getByRole('button', { name: 'Save time zone' })).toBeVisible();
+  // Meanwhile someone else sets the account to Hobart.
+  const bankwest = f.accounts.find((a) => a.id === BANKWEST);
+  if (bankwest) bankwest.statement_timezone = 'Australia/Hobart';
+  await zone.getByRole('button', { name: 'Save time zone' }).click();
+  await expect(zone.getByRole('alert')).toHaveText(
+    'Someone changed this account’s statement time zone after you checked what would change, so nothing was saved. Check the new preview, then save again.',
+  );
+  await expect(zone.getByRole('button', { name: 'Check what changes' })).toBeVisible();
+  await expect(page.getByText(/ZONE_CHANGED/)).toHaveCount(0);
+  await assertPage(page, 1440);
+  await evidence('SS-PLAT-559', 'bank-zone-changed-meanwhile-1440');
+  expect(f.errors).toEqual([]);
+});
+
 test('SS-PLAT-558: the Accountant sees each zone and the notice, but no form to change it [T-0500]', async ({
   page,
   evidence,

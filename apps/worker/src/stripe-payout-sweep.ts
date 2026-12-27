@@ -24,8 +24,8 @@
  *   unclaimed nightly job is removed by the queue's 20 h retention, 20 to 44 h after it was sent.
  * - T-0493 (DL-1732): the owner's nightly check (`stripe.payouts.sweep.check`, 16:00 UTC) logs a
  *   count when the previous 24 hours' job was never claimed, so a skipped night is visible daily.
- * - T-0500 (security review F3, DL-1806): after a successful sweep, with the worker's outbox, the job
- *   runs the late-match recheck (`recheckPayoutLateMatches`) in the owner's company: a late match
+ * - T-0500 (security review F3, DL-1806; re-review 2 L2, DL-1816): after every sweep, also one that
+ *   fails, with the worker's outbox, the job runs the late-match recheck (`recheckPayoutLateMatches`) in the owner's company: a late match
  *   that never got a Sync issue (an event an older worker completed without a handler) is raised
  *   the next night. Stripe payouts exist only for the payout owner (DL-1486), so this covers them.
  */
@@ -178,6 +178,31 @@ export async function runStripePayoutSweep(
   now: Date,
   opts: { readonly finalAttempt?: boolean } = {},
 ): Promise<PayoutSweepResult> {
+  // T-0500 security re-review 2 L2 (DL-1816): the late-match recheck runs whatever the sweep's
+  // outcome, before the job fails, so one payout that cannot be posted does not stop it every night.
+  // Its own failure is logged by class and code and never hides the sweep's.
+  const recheck = async () => {
+    if (!deps.outbox) return;
+    const outbox = deps.outbox;
+    try {
+      const published = await withTenant(db, deps.owner.tenantId, (trx) =>
+        recheckPayoutLateMatches(trx, { companyId: deps.owner.companyId, now, outbox }),
+      );
+      deps.log({
+        level: 'info',
+        event: 'stripe.payout_late_match_recheck_done',
+        published: published.length,
+      });
+    } catch (error) {
+      const { errorClass, errorCode } = errorSummary(error);
+      deps.log({
+        level: 'error',
+        event: 'stripe.payout_late_match_recheck_failed',
+        errorClass,
+        errorCode,
+      });
+    }
+  };
   let result: PayoutSweepResult;
   try {
     result = await sweepStripePayouts(
@@ -193,6 +218,7 @@ export async function runStripePayoutSweep(
     );
   } catch (error) {
     const { errorClass, errorCode } = errorSummary(error);
+    await recheck();
     // Class and code only, and no `cause`: pg-boss stores a failed job's error with
     // serialize-error, which keeps `cause` (its message and stack) in pgboss.job.output, and the
     // pg-boss tables have no RLS (T-0448, security review F2, DL-1629).
@@ -200,23 +226,13 @@ export async function runStripePayoutSweep(
       `stripe payout sweep: listing the payouts failed (${errorClass}${errorCode ? ` ${errorCode}` : ''}); the job is retried`,
     );
   }
+  await recheck();
   if (result.failed.length > 0) {
     throw new JobFailure(
       `stripe payout sweep: ${String(result.failed.length)} payout(s) could not be posted (${result.failed
         .map((f) => f.stripePayoutId)
         .join(', ')}); the job is retried`,
     );
-  }
-  if (deps.outbox) {
-    const outbox = deps.outbox;
-    const published = await withTenant(db, deps.owner.tenantId, (trx) =>
-      recheckPayoutLateMatches(trx, { companyId: deps.owner.companyId, now, outbox }),
-    );
-    deps.log({
-      level: 'info',
-      event: 'stripe.payout_late_match_recheck_done',
-      published: published.length,
-    });
   }
   deps.log({
     level: 'info',

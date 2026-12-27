@@ -60,7 +60,10 @@ late-match check compare, so a change must not hide anything that has already ha
    decision 4 a change cannot be used to keep a match the guard refuses out of sight.
    - The request names the zone the person's preview was made from; the change is refused (409
      ZONE_CHANGED) when the stored zone is no longer that one, so a late replay of an old request is
-     never applied as a new change (security review I3).
+     refused while the zone differs from that preview (security review I3). The check compares the
+     zone only: a replay made after the zone was set back to the previewed one is applied, with a
+     fresh step-up, audited, and with its effects raised like any change (security re-review 2 N1,
+     DL-1816). The screen says so in plain words and asks for the new preview (bank re-review 2 R3).
    - The choice is limited to the seven Australian region zones. The database still accepts any
      region name for the migration role.
 3. **lf_app's grant is the zone column only.** `UPDATE (statement_timezone)`. The database:
@@ -88,16 +91,26 @@ late-match check compare, so a change must not hide anything that has already ha
      - raises a Sync issue for a match that became late, prefixed with the change;
      - raises a note for a flagged match that is no longer late, while the earlier issue is still open.
    - An open issue is never closed by a change.
-   - The issue says what can be done today: unmatch and re-match; in a locked period, have the
-     period reopened first; a line under a completed bank reconciliation cannot be unmatched,
-     because no product path reopens one (card T-0514), so record the correction in an open period
-     or ask the accountant, then ignore the issue with a note (bank review F3).
+   - The issue says what to do, in the order a person decides (bank re-review 2 R2, DL-1816): is the
+     line this payout? If so, keep the match and ignore the issue with a note (a same-day line can
+     be right: the money arrived and went back). If not, and a completed bank reconciliation covers
+     the line, it cannot be unmatched, because no product path reopens one (card T-0514); the
+     failure entry (GP-061) already cancelled the payout, so only a deposit entry missing from the
+     books is recorded, in an open period, and nothing else is posted; then the issue is ignored
+     with a note. Otherwise the line is unmatched (a locked period is reopened first) and matched
+     to the right entry. The message keeps this advice whole within the 1,000 characters an issue
+     keeps; long names shorten the facts before it (security re-review 2 N3, bank R1).
    - Recoverable when an event is lost: the outbox counts an event without a handler as delivered,
      so a worker older than the topic drops the change's events (security review F3). The release
      deploys the worker before the API (Docs/ops/install.md, release conditions), and the nightly
-     payout sweep rechecks: a late match by the rule with no late-match issue (in any status) gets a
-     `stripe.payout.late_match_recheck` event, at most one per payout a night, which the handler
-     raises (DL-1806).
+     payout sweep rechecks, also on a night its sweep fails (security re-review 2 L2): a late match
+     by the rule with no late-match issue (in any status) created after that match was made and the
+     account's zone was last confirmed gets a `stripe.payout.late_match_recheck` event, at most one
+     per payout a night, which the handler raises (DL-1806, DL-1816). An older issue about another
+     line, or from before a later confirmation, does not silence it (security re-review 2 L1).
+   - The match time that the rule compares is taken by the guard after the payout and zone locks,
+     so its order against the failure's `received_at` is the order of the commits, and a payout
+     match cannot be backdated by direct SQL (security re-review 2 L3, N2; DL-1816).
 5. **One lock, one order.** The advisory lock `app.bank_account_zone_lock_key(tenant, account)`
    orders the readers of the zone against a change:
    - the change locks the bank account row (FOR NO KEY UPDATE) first, then takes this lock
@@ -116,7 +129,7 @@ late-match check compare, so a change must not hide anything that has already ha
 - Positive:
   - The reviewer's two Perth cases behave correctly once Perth is confirmed.
   - Nothing that happened under the old zone is lost.
-  - Every change is attributable.
+  - Every change is attributable, to an active user of the tenant (decision 3).
 - Negative:
   - A change may raise two issues for one payout: the change's own, and the failure's, when that
     failure's handler had not yet run at the time of the change. Changing away and back while the
@@ -130,6 +143,12 @@ late-match check compare, so a change must not hide anything that has already ha
     (DL-1486). A worker without the outbox (no document outbox configured) does not recheck.
   - Every payout match briefly takes one more advisory lock.
 - Limits:
+  - A confirmation of the zone (through the app or direct SQL) raises an already ignored late match
+    once more through the nightly recheck: a confirmation is a new decision about the dates, and a
+    repeat is preferred to a miss (DL-1816).
+  - A non-payout match keeps the time it is given; the rule concerns payout matches only.
+  - A completed bank reconciliation cannot be reopened (T-0514); release conditions list it as a
+    known limit.
   - Bankwest's statement dating is inferred from its published cut-off, not documented. That is why
     it is a suggestion the person checks, not a fact.
 

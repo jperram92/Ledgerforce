@@ -1,0 +1,120 @@
+
+Running 6 tests using 2 workers
+
+[1/6] [chromium] › tests/e2e/web/bank-zone-notice.spec.ts:212:3 › SS-PLAT-558: the match screen and the reconciliation report each say once that the zone is not confirmed @ 1440 [T-0500]
+[2/6] [chromium] › tests/e2e/web/bank-zone-notice.spec.ts:240:3 › SS-PLAT-558: no notice when the zone is confirmed [T-0500]
+  1) [chromium] › tests/e2e/web/bank-zone-notice.spec.ts:212:3 › SS-PLAT-558: the match screen and the reconciliation report each say once that the zone is not confirmed @ 1440 [T-0500] 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 24
+    Received: 0
+
+      206 |   const box = await page.getByRole('note').filter({ hasText: NOTICE }).boundingBox();
+      207 |   const h1 = await page.locator('h1').boundingBox();
+    > 208 |   expect(Math.round(box?.x ?? -1)).toBe(Math.round(h1?.x ?? -2));
+          |                                    ^
+      209 | }
+      210 |
+      211 | for (const width of [1440, 390]) {
+        at alignedWithPage (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/bank-zone-notice.spec.ts:208:36)
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/bank-zone-notice.spec.ts:222:5
+
+    Error Context: test-results/web-bank-zone-notice-SS-PL-45335--not-confirmed-1440-T-0500--chromium/error-context.md
+
+    Error Context: test-results/web-bank-zone-notice-SS-PL-45335--not-confirmed-1440-T-0500--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bank-zone-notice-SS-PL-45335--not-confirmed-1440-T-0500--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-bank-zone-notice-SS-PL-45335--not-confirmed-1440-T-0500--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[3/6] [chromium] › tests/e2e/web/bank-zone-notice.spec.ts:240:3 › SS-PLAT-558: no notice when the zone is the suggestion [T-0500]
+[4/6] [chromium] › tests/e2e/web/bank-zone-notice.spec.ts:212:3 › SS-PLAT-558: the match screen and the reconciliation report each say once that the zone is not confirmed @ 390 [T-0500]
+[5/6] [chromium] › tests/e2e/web/sync-issues-payout-late-match.spec.ts:190:5 › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521 SS-PLAT-545: the inbox and the issue name the bank deposit, the bank's date and the next step @ 1440 [T-0466] [T-0496]
+[6/6] [chromium] › tests/e2e/web/sync-issues-payout-late-match.spec.ts:190:5 › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521 SS-PLAT-545: the inbox and the issue name the bank deposit, the bank's date and the next step @ 390 [T-0466] [T-0496]
+  2) [chromium] › tests/e2e/web/sync-issues-payout-late-match.spec.ts:190:5 › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521 SS-PLAT-545: the inbox and the issue name the bank deposit, the bank's date and the next step @ 1440 [T-0466] [T-0496] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('table', { name: 'Sync issues' }).getByRole('row').nth(1)
+    Expected substring: "A failed Stripe payout is matched to a bank deposit on or after its failure date"
+    Received string:    "Journal entry 01900000-0000-7000-8000-000000046610 ledger.entry.postedA failed Stripe payout is matched to a later bank deposit111 Nov 2026, 7:01 amNeeds a person"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('table', { name: 'Sync issues' }).getByRole('row').nth(1) with timeout 5000ms
+      - waiting for getByRole('table', { name: 'Sync issues' }).getByRole('row').nth(1)
+        14 × locator resolved to <tr>…</tr>
+           - unexpected value "Journal entry 01900000-0000-7000-8000-000000046610 ledger.entry.postedA failed Stripe payout is matched to a later bank deposit111 Nov 2026, 7:01 amNeeds a person"
+
+
+      196 |       const table = page.getByRole('table', { name: 'Sync issues' });
+      197 |       await expect(table.getByRole('row')).toHaveCount(2);
+    > 198 |       await expect(table.getByRole('row').nth(1)).toContainText(HEADING);
+          |                                                   ^
+      199 |       await expect(table).not.toContainText('Salesforce');
+      200 |       await assertPage(page, width);
+      201 |       await evidence('SS-PLAT-521', `inbox-payout-late-match-${String(width)}`);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/sync-issues-payout-late-match.spec.ts:198:51
+
+    Error Context: test-results/web-sync-issues-payout-lat-d44c0-xt-step-1440-T-0466-T-0496--chromium/error-context.md
+
+    Error Context: test-results/web-sync-issues-payout-lat-d44c0-xt-step-1440-T-0466-T-0496--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-sync-issues-payout-lat-d44c0-xt-step-1440-T-0466-T-0496--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-sync-issues-payout-lat-d44c0-xt-step-1440-T-0466-T-0496--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  3) [chromium] › tests/e2e/web/sync-issues-payout-late-match.spec.ts:190:5 › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521 SS-PLAT-545: the inbox and the issue name the bank deposit, the bank's date and the next step @ 390 [T-0466] [T-0496] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('table', { name: 'Sync issues' }).getByRole('row').nth(1)
+    Expected substring: "A failed Stripe payout is matched to a bank deposit on or after its failure date"
+    Received string:    "Journal entry 01900000-0000-7000-8000-000000046610 ledger.entry.postedA failed Stripe payout is matched to a later bank deposit111 Nov 2026, 7:01 amNeeds a person"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('table', { name: 'Sync issues' }).getByRole('row').nth(1) with timeout 5000ms
+      - waiting for getByRole('table', { name: 'Sync issues' }).getByRole('row').nth(1)
+        14 × locator resolved to <tr>…</tr>
+           - unexpected value "Journal entry 01900000-0000-7000-8000-000000046610 ledger.entry.postedA failed Stripe payout is matched to a later bank deposit111 Nov 2026, 7:01 amNeeds a person"
+
+
+      196 |       const table = page.getByRole('table', { name: 'Sync issues' });
+      197 |       await expect(table.getByRole('row')).toHaveCount(2);
+    > 198 |       await expect(table.getByRole('row').nth(1)).toContainText(HEADING);
+          |                                                   ^
+      199 |       await expect(table).not.toContainText('Salesforce');
+      200 |       await assertPage(page, width);
+      201 |       await evidence('SS-PLAT-521', `inbox-payout-late-match-${String(width)}`);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/sync-issues-payout-late-match.spec.ts:198:51
+
+    Error Context: test-results/web-sync-issues-payout-lat-ef93a-ext-step-390-T-0466-T-0496--chromium/error-context.md
+
+    Error Context: test-results/web-sync-issues-payout-lat-ef93a-ext-step-390-T-0466-T-0496--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-sync-issues-payout-lat-ef93a-ext-step-390-T-0466-T-0496--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-sync-issues-payout-lat-ef93a-ext-step-390-T-0466-T-0496--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  3 failed
+    [chromium] › tests/e2e/web/bank-zone-notice.spec.ts:212:3 › SS-PLAT-558: the match screen and the reconciliation report each say once that the zone is not confirmed @ 1440 [T-0500] 
+    [chromium] › tests/e2e/web/sync-issues-payout-late-match.spec.ts:190:5 › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521 SS-PLAT-545: the inbox and the issue name the bank deposit, the bank's date and the next step @ 1440 [T-0466] [T-0496] 
+    [chromium] › tests/e2e/web/sync-issues-payout-late-match.spec.ts:190:5 › SS-PLAT-521 a failed Stripe payout matched to a later deposit, in plain words › SS-PLAT-521 SS-PLAT-545: the inbox and the issue name the bank deposit, the bank's date and the next step @ 390 [T-0466] [T-0496] 
+  3 passed (25.1s)

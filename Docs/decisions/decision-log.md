@@ -9074,3 +9074,43 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: re-publish while no inbox row exists for the handler. Rejected: the inbox is per event, and an issue (any status) is the outcome that matters. A separate scheduled job. Rejected: Stripe payouts exist only for the payout owner (DL-1486), whose sweep already runs nightly.
 - Tests: SS-PLAT-559 recheck (published once, raised by the handler, not again the same night, not after the issue is recorded); the sweep job runs it and logs `stripe.payout_late_match_recheck_done`.
 - ADR: ADR-0148 decision 4 · Status: accepted
+
+### DL-1816 — T-0500 re-review fixes: recheck scope and timing, match time from the guard, issue advice in decision order
+- Date: 2026-12-27 · By: claude · Task: T-0500 · Category: security, accounting
+- Decision:
+  - The nightly recheck (DL-1806) is silenced only by a late-match issue created after the current
+    match was made and after the account's zone was last confirmed. An older issue, about another
+    line or from before a later confirmation, no longer hides a late match (security re-review 2
+    L1). A confirmation therefore raises an already ignored late match once more; accepted, because
+    a confirmation is a new decision about the dates and a repeat is preferred to a miss.
+  - The payout sweep job runs the recheck whatever the sweep's outcome, before the job fails; a
+    failure of the recheck itself is logged by class and code and does not hide the sweep's (L2).
+  - The 0112 guard, redefined in 0121, sets a payout match's `matched_at` to the clock after the
+    payout and zone locks. The order of `matched_at` and the failure's `received_at` is then the
+    order of the commits, and direct SQL cannot backdate a payout match (L3, N2). Nothing else
+    sends `matched_at` for a bank match (searched: code and tests).
+  - The recheck test uses nights relative to the real clock and covers: none inside 20 h, again
+    without an issue, silent after an issue about this match, raised for a new match and after a
+    later confirmation (L4; mutations of the issue clause and of the confirmation part are red).
+  - Corrects DL-1804 and ADR-0148 decision 2: the previewed-zone check refuses a replay while the
+    zone differs from the preview; a replay after the zone is set back to the previewed one is
+    applied as a change, with a fresh step-up, audited and with its effects raised (N1).
+  - The late-match advice comes in the order a person decides: is the line this payout? keep the
+    match and ignore the issue with a note; if not and a completed reconciliation covers it, the
+    failure entry already cancelled the payout, so only a missing deposit entry is recorded in an
+    open period and nothing else is posted; otherwise unmatch (a locked period reopened first). The
+    heading reads "on or after its failure date" so it fits a same-day line (bank re-review 2 R2).
+    The connector message keeps the advice whole within 1,000 characters; long names shorten the
+    facts before it (N3, R1; longest case tested). This corrects the advice of DL-1805.
+  - ZONE_CHANGED has plain words asking for the new preview (R3); the page notice lines up at 1440
+    (R4). T-0514 gains the count of locked matches in the preview; "a completed reconciliation
+    cannot be reopened" is a known limit in the release conditions, not a release condition.
+- Why: T-0500 security re-review 2 (PASS, 4 Low, 4 Info) and bank re-review 2 (PASS, 4 minor).
+- Alternatives: compare `statement_timezone_confirmed_at` in the stale-change check (rejected for
+  now: the zone check meets the risk; the replay needs a session and step-up and is audited);
+  silence the recheck with any issue of the match only, ignoring confirmations (rejected: a direct
+  SQL change away and back would stay hidden).
+- Tests: statement-timezone.db (re-review 2 describe), stripe-payout-sweep.db (failed sweep still
+  rechecks), payout-late-match.test (advice, longest case), web sync and settings logic, e2e
+  settings-bank-timezone (changed meanwhile), bank-zone-notice (aligned), sync-issues-payout-late-match.
+- ADR: ADR-0148 decisions 2 and 4, limits · Status: accepted

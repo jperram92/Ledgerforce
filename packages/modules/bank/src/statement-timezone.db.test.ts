@@ -954,7 +954,7 @@ describe('SS-PLAT-559 one late-match rule for the guard, the change, the handler
     );
     expect(err).toMatchObject({ errorCode: 'PAYOUT_LATE_MATCH', stripePayoutId: Q1 });
     expect(err?.message).toContain(
-      'is matched to the statement line dated 2026-11-06 on bank account Bankwest Operating, the day the payout failed at the bank. That match was made after the failure was recorded, which LedgerForce refuses today: it was made under another statement time zone.',
+      'is matched to the statement line dated 2026-11-06 on bank account Bankwest Operating, the failure date, after the failure was recorded: LedgerForce now refuses that, so another statement time zone allowed it.',
     );
     expect(await flagged(q, Q1)).toMatchObject({ errorCode: 'PAYOUT_LATE_MATCH' });
     expect((await runRelease(q, 'payout-late-match')).map((x) => x['stripe_payout_id'])).toEqual([
@@ -1044,5 +1044,143 @@ describe('SS-PLAT-559 one late-match rule for the guard, the change, the handler
       ),
     ).rejects.toMatchObject({ code: 'ZONE_CHANGED' });
     expect((await zoneRow(q))?.statement_timezone).toBe('Australia/Hobart');
+  });
+});
+
+// A third tenant: security re-review 2 (L1, L3, L4, N2; DL-1816).
+const R1 = 'po_1T0500RevR1001'; // recheck: real-clock nights, an ignored issue, then a new match
+const R2 = 'po_1T0500RevR2001'; // a match that waits behind the failure's posting (L3)
+const R3 = 'po_1T0500RevR3001'; // a backdated matched_at by direct SQL (N2)
+const HOUR = 3_600_000;
+
+describe('SS-PLAT-559 the recheck and the match time after security re-review 2 [T-0500]', () => {
+  let r: Ctx;
+
+  beforeAll(async () => {
+    r = await setup('01900000-0000-7000-8000-000000050004', [
+      '07/11/2026,STRIPE R1,,,121.00,"121.00",202611070021',
+      '06/11/2026,STRIPE R1B,,,121.00,"242.00",202611060022',
+      '06/11/2026,STRIPE R2,,,122.00,"364.00",202611060023',
+      '06/11/2026,STRIPE R3,,,123.00,"487.00",202611060024',
+    ]);
+    await payout(r, R1, 12100, '2026-11-05');
+    await payout(r, R2, 12200, '2026-11-05');
+    await payout(r, R3, 12300, '2026-11-05');
+  }, 240_000);
+
+  afterAll(async () => {
+    await (r as Ctx | undefined)?.f.close();
+  });
+
+  const recheckOutbox = {
+    publish: async (trx: Trx, e: StatementTimezoneEvent) => {
+      await sql`INSERT INTO app.outbox_event (company_id, topic, aggregate_type, aggregate_id, payload)
+                VALUES (${e.companyId}, ${e.topic}, ${e.aggregateType}, ${e.aggregateId},
+                        ${JSON.stringify(e.payload)}::jsonb)`.execute(trx);
+    },
+  };
+  /** A night `hours` after the real clock: the events the recheck itself writes carry real times. */
+  const night = (start: number, hours: number) =>
+    r.f.inTenant((trx) =>
+      recheckPayoutLateMatches(trx, {
+        companyId: r.f.companyId,
+        outbox: recheckOutbox,
+        now: new Date(start + hours * HOUR),
+      }),
+    );
+  const ignoreIssue = (id: string) =>
+    r.f.admin.query(
+      `UPDATE app.sync_issue SET status = 'ignored', status_changed_by = $2, note = 'checked'
+        WHERE id = $1`,
+      [id, r.owner],
+    );
+  const directZone = (zone: string) =>
+    r.f.inTenant(async (trx) => {
+      await sql`SELECT set_config('app.actor_user_id', ${r.owner}, true)`.execute(trx);
+      await sql`UPDATE app.bank_account SET statement_timezone = ${zone}
+                 WHERE id = ${r.bankAccountId}`.execute(trx);
+    });
+
+  it('SS-PLAT-559 the recheck: once a night, again without an issue, silent after an issue about this match, raised again for a new match or a later zone confirmation (L1, L4)', async () => {
+    // Perth (the stored suggestion): R1 matched to its 07/11 line, then the failure (06/11 22:30
+    // in Perth): late, and no issue exists.
+    await match(r, await lineBy(r, 'STRIPE R1'), r.entry[R1] ?? '');
+    await payout(r, R1, 12100, '2026-11-05', FAIL);
+    const t0 = Date.now();
+    const R1F = r.failureEntry[R1];
+    expect(await night(t0, 0)).toEqual([R1F]);
+    expect(await night(t0, 19)).toEqual([]); // the 20-hour window
+    expect(await night(t0, 21)).toEqual([R1F]); // still no issue: again
+    // An issue about this match, ignored by a person: silent.
+    await ignoreIssue(await openIssue(r, R1F ?? '', 'late'));
+    expect(await night(t0, 42)).toEqual([]);
+
+    // The person unmatches; under Sydney the payout is matched to the 06/11 line, then the zone is
+    // set back to Perth; both changes' events are lost (an older worker). The old issue is about
+    // the earlier match: it does not silence the new one.
+    await r.f.inTenant((trx) =>
+      sql`UPDATE app.bank_match SET status = 'unmatched', unmatched_by = ${r.owner},
+                   unmatched_at = clock_timestamp()
+             WHERE journal_entry_id = ${r.entry[R1]} AND status = 'matched'`.execute(trx),
+    );
+    await change(r, 'Australia/Sydney');
+    await match(r, await lineBy(r, 'STRIPE R1B'), r.entry[R1] ?? '');
+    await change(r, 'Australia/Perth');
+    expect(await night(t0, 64)).toEqual([R1F]);
+
+    // An issue about the new match, ignored: silent. A later confirmation of the zone (here by
+    // direct SQL, away and back) is a new decision: the late match is raised once more.
+    await ignoreIssue(await openIssue(r, R1F ?? '', 'late again'));
+    expect(await night(t0, 86)).toEqual([]);
+    await directZone('Australia/Sydney');
+    await directZone('Australia/Perth');
+    expect(await night(t0, 108)).toEqual([R1F]);
+    expect(await night(t0, 130)).toEqual([R1F]); // no issue for it yet: once a night
+  });
+
+  it('SS-PLAT-559 a match that waits behind the failure’s posting is timed after it: a later zone change lists it (L3)', async () => {
+    await change(r, 'Australia/Sydney');
+    const line = await lineBy(r, 'STRIPE R2');
+    const lock = held(r, (trx) =>
+      sql`SELECT pg_advisory_xact_lock(app.stripe_payout_lock_key(${R2}))`.execute(trx),
+    );
+    await lock.atGate;
+    // The failure queues first for the payout lock, then the match (in the guard).
+    const failing = payout(r, R2, 12200, '2026-11-05', FAIL);
+    await waiters(r, 1);
+    const matching = outcome(match(r, line, r.entry[R2] ?? ''));
+    await waiters(r, 2);
+    lock.release();
+    await lock.done;
+    await failing;
+    expect(await matching).toBeNull(); // Sydney: the failure is 07/11, the line 06/11
+    const t = await r.f.admin.query<{ after: boolean }>(
+      `SELECT m.matched_at > x.received_at AS after
+         FROM app.bank_match m, app.stripe_payout_failure x
+        WHERE m.journal_entry_id = $1 AND m.status = 'matched' AND x.entry_id = $2`,
+      [r.entry[R2], r.failureEntry[R2]],
+    );
+    expect(t.rows).toEqual([{ after: true }]);
+    const changed = await change(r, 'Australia/Perth');
+    expect(changed?.becameLate.map((x) => x.stripePayoutId)).toContain(R2);
+  });
+
+  it('SS-PLAT-559 a payout match cannot be backdated by direct SQL: the guard sets the time (N2)', async () => {
+    await change(r, 'Australia/Sydney');
+    const line = await lineBy(r, 'STRIPE R3');
+    await r.f.inTenant(async (trx) => {
+      await sql`
+        INSERT INTO app.bank_match (company_id, bank_account_id, statement_line_id, journal_entry_id,
+                                    source_kind, source_id, method, matched_by, matched_at)
+        VALUES (${r.f.companyId}, ${r.bankAccountId}, ${line}, ${r.entry[R3]}, 'journal_entry',
+                ${r.entry[R3]}, 'manual', ${r.owner}, '2020-01-01T00:00:00Z')`.execute(trx);
+      await markMatched(trx, line);
+    });
+    const m = await r.f.admin.query<{ recent: boolean }>(
+      `SELECT matched_at > now() - interval '5 minutes' AS recent FROM app.bank_match
+        WHERE journal_entry_id = $1 AND status = 'matched'`,
+      [r.entry[R3]],
+    );
+    expect(m.rows).toEqual([{ recent: true }]);
   });
 });

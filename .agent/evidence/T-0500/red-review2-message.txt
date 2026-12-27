@@ -1,0 +1,58 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |unit| packages/connectors/stripe/src/payout-late-match.test.ts (3 tests | 3 failed) 55ms
+     × SS-PLAT-559 a line after the failure: the facts, then the advice 11ms
+     × SS-PLAT-559 a line on the failure date, matched after the failure was recorded, with the zone note 42ms
+     × SS-PLAT-559 the longest case fits 1,000 characters and keeps the whole advice; the error keeps it whole 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/connectors/stripe/src/payout-late-match.test.ts > SS-PLAT-559 the late-match message: the advice in the order a person decides, never cut [T-0500] > SS-PLAT-559 a line after the failure: the facts, then the advice
+AssertionError: expected undefined to be 'Check the bank statement: is this lin…' // Object.is equality
+
+- Expected:
+"Check the bank statement: is this line really this payout? If it is, keep the match and ignore this issue with a note. If not: a line under a completed bank reconciliation cannot be unmatched; the failure entry already cancelled the payout, so record the deposit’s own entry in an open period only if it is not in the books yet, otherwise post nothing, and ignore this issue with a note. In a locked period, have the period reopened first. Then unmatch the line on the bank reconciliation screen (this cannot be undone), match it to the right entry and retry this issue."
+
++ Received:
+undefined
+
+ ❯ packages/connectors/stripe/src/payout-late-match.test.ts:22:38
+     20| describe('SS-PLAT-559 the late-match message: the advice in the order …
+     21|   it('SS-PLAT-559 a line after the failure: the facts, then the advice…
+     22|     expect(PAYOUT_LATE_MATCH_ADVICE).toBe(ADVICE);
+       |                                      ^
+     23|     expect(
+     24|       payoutLateMatchMessage({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |unit| packages/connectors/stripe/src/payout-late-match.test.ts > SS-PLAT-559 the late-match message: the advice in the order a person decides, never cut [T-0500] > SS-PLAT-559 a line on the failure date, matched after the failure was recorded, with the zone note
+AssertionError: expected 'Stripe payout po_1T0500MsgB001 failed…' to be 'The statement time zone of bank accou…' // Object.is equality
+
+Expected: "The statement time zone of bank account Bankwest Operating was changed from Australia/Sydney to Australia/Perth. Stripe payout po_1T0500MsgB001 failed on 2026-11-06 (the bank's date, Australia/Perth), but its payout entry JE-000124 is matched to the statement line dated 2026-11-06 on bank account Bankwest Operating, the day it failed at the bank. The match was made after the failure was recorded, which LedgerForce now refuses, so another statement time zone allowed it. Check the bank statement: is this line really this payout? If it is, keep the match and ignore this issue with a note. If not: a line under a completed bank reconciliation cannot be unmatched; the failure entry already cancelled the payout, so record the deposit’s own entry in an open period only if it is not in the books yet, otherwise post nothing, and ignore this issue with a note. In a locked period, have the period reopened first. Then unmatch the line on the bank reconciliation screen (this cannot be undone), match it to the right entry and retry this issue."
+Received: "Stripe payout po_1T0500MsgB001 failed on 2026-11-06 (the bank's date, Australia/Perth), but its payout entry JE-000124 is matched to the statement line dated 2026-11-06 on bank account Bankwest Operating, the day the payout failed at the bank. That match was made after the failure was recorded, which LedgerForce refuses today: it was made under another statement time zone. Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen and match it to the right entry, then retry this issue to close it. In a locked period, have the period reopened first. A line under a completed bank reconciliation cannot be unmatched, because LedgerForce cannot reopen a completed reconciliation yet: record the correction in an open period or ask your accountant, then ignore this issue with a note."
+
+ ❯ packages/connectors/stripe/src/payout-late-match.test.ts:46:7
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |unit| packages/connectors/stripe/src/payout-late-match.test.ts > SS-PLAT-559 the late-match message: the advice in the order a person decides, never cut [T-0500] > SS-PLAT-559 the longest case fits 1,000 characters and keeps the whole advice; the error keeps it whole
+AssertionError: expected 1144 to be less than or equal to 1000
+ ❯ packages/connectors/stripe/src/payout-late-match.test.ts:62:28
+     60|       line: { bankAccount: name, postedOn: '2026-11-06' },
+     61|     });
+     62|     expect(message.length).toBeLessThanOrEqual(1000);
+       |                            ^
+     63|     expect(message.endsWith(` ${ADVICE}`)).toBe(true);
+     64|     expect(message.startsWith('The statement time zone of bank account…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  05:09:15
+   Duration  373ms (transform 76ms, setup 0ms, import 168ms, tests 55ms, environment 0ms)
+

@@ -205,8 +205,8 @@ describe('SS-PLAT-521: a Stripe payout matched to a deposit after its failure ha
 
   it('names the bank reconciliation, not Salesforce, and says to check the statement first', () => {
     expect(explainError(late)).toEqual({
-      heading: 'A failed Stripe payout is matched to a later bank deposit',
-      next: 'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen and match it to the right entry, then retry. Unmatching cannot be undone, and the bank may date the line a day later than Stripe, so check first. A line under a completed reconciliation cannot be unmatched yet: record the correction in an open period or ask your accountant, then ignore the issue with a note.',
+      heading: 'A failed Stripe payout is matched to a bank deposit on or after its failure date',
+      next: 'Check the bank statement line named below (the bank may date it a day later than Stripe): is it this payout? If so, keep the match and ignore the issue with a note. If not, and a completed bank reconciliation covers the line, it cannot be unmatched: the failure entry already cancelled the payout, so only record the deposit’s own entry, in an open period, if it is missing, and ignore the issue with a note. Otherwise unmatch it on the bank reconciliation screen (have a locked period reopened first; this cannot be undone), match the right entry and retry.',
       code: null,
     });
     expect(JSON.stringify(explainError(late))).not.toContain('Salesforce');
@@ -219,15 +219,15 @@ describe('SS-PLAT-521: a Stripe payout matched to a deposit after its failure ha
         "Stripe payout po_x failed on 2026-11-10 (the bank's date, Australia/Sydney), but its payout entry JNL-000001 is matched …",
     };
     expect(explainError(local)).toEqual({
-      heading: 'A failed Stripe payout is matched to a later bank deposit',
-      next: 'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen and match it to the right entry, then retry. Unmatching cannot be undone, so check first. A line under a completed reconciliation cannot be unmatched yet: record the correction in an open period or ask your accountant, then ignore the issue with a note.',
+      heading: 'A failed Stripe payout is matched to a bank deposit on or after its failure date',
+      next: 'Check the bank statement line named below: is it this payout? If so, keep the match and ignore the issue with a note. If not, and a completed bank reconciliation covers the line, it cannot be unmatched: the failure entry already cancelled the payout, so only record the deposit’s own entry, in an open period, if it is missing, and ignore the issue with a note. Otherwise unmatch it on the bank reconciliation screen (have a locked period reopened first; this cannot be undone), match the right entry and retry.',
       code: null,
     });
   });
 
   it('the inbox heading is the same from the code alone, whatever the error name', () => {
     expect(explainError({ ...late, name: 'Error' }).heading).toBe(
-      'A failed Stripe payout is matched to a later bank deposit',
+      'A failed Stripe payout is matched to a bank deposit on or after its failure date',
     );
   });
 

@@ -34,8 +34,10 @@
 --    lock. A first version took this lock before the row in the change and deadlocked against a
 --    matching run (40P01); the order above has no cycle.
 -- 6. app.bank_match_payout_failure_guard() (0112, 0114, 0120) is redefined to take that lock
---    (SHARE) on the line's bank account before it reads the failure's bank date. The rule, the
---    payout lock and the error are unchanged.
+--    (SHARE) on the line's bank account before it reads the failure's bank date, and to set a
+--    payout match's matched_at after the locks (security re-review 2 L3, N2; DL-1816), so that
+--    the order of matched_at and the failure's received_at is the order of the commits. The rule,
+--    the payout lock and the error are unchanged.
 -- 7. One date rule and one lateness rule for every reader (security review F1, bank review F2 and
 --    F9, DL-1803):
 --    - app.payout_failure_bank_date_in(failed_on, failed_at, arrival, zone): the failure's date in a
@@ -175,6 +177,11 @@ BEGIN
       payout_id, failed, NEW.journal_entry_id, posted
       USING ERRCODE = 'check_violation', CONSTRAINT = 'bank_match_payout_failed';
   END IF;
+  -- 0121 (security re-review 2 L3, N2; DL-1816): the match's time is taken here, after the payout
+  -- and zone locks, so a match that waited behind the failure's posting is timed after it, and a
+  -- given matched_at (direct SQL) cannot backdate a payout match. app.payout_match_late compares it
+  -- with the failure's received_at.
+  NEW.matched_at := clock_timestamp();
   RETURN NEW;
 END
 $$;

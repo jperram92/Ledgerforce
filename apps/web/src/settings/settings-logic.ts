@@ -183,6 +183,8 @@ export function bankRefusal(error: unknown): string | null {
       return 'That GL account is no longer in the chart. Reload the page and choose again.';
     case 'BANK_ACCOUNT_ARCHIVED':
       return 'This bank account has been archived, so its ABA details cannot change. Add the account again as a new bank account if you still use it.';
+    case 'ZONE_CHANGED': // T-0500 bank re-review 2 R3: changed since the person's preview
+      return 'Someone changed this account’s statement time zone after you checked what would change, so nothing was saved. Check the new preview, then save again.';
     case 'UNKNOWN_BANK_ACCOUNT':
       return 'That bank account is no longer one of this company’s accounts. Reload the page and choose again.';
     case 'kms_not_configured':

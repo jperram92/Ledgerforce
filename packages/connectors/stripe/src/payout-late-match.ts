@@ -64,29 +64,43 @@ export interface LateMatchedLine {
   readonly postedOn: string;
 }
 
+/** What the Sync issue and the error keep (app.sync_issue.error_message, 1,000 characters). */
+const MESSAGE_MAX = 1000;
+
 /** Permanent (retryable false): the outbox dead-letters it into the Sync issues inbox at once. */
 export class StripePayoutLateMatchError extends Error {
   readonly retryable = false;
   readonly errorCode = 'PAYOUT_LATE_MATCH';
   readonly stripePayoutId: string;
   constructor(message: string, stripePayoutId: string) {
-    super(message.slice(0, 1000));
+    super(message.slice(0, MESSAGE_MAX));
     this.name = 'StripePayoutLateMatch';
     this.stripePayoutId = stripePayoutId;
   }
 }
 
 /**
- * The Sync issue's message (T-0466 review L2, L3; DL-1729; T-0496): which payout, its payout entry
- * by the number the journal screens show, the matched line by bank account and date (the bank
- * screens show no line ids), and what a person does next: check the statement before unmatching,
- * which cannot be undone (the 0112 guard then refuses the line for this payout). The failure date is
- * the bank's date in `bankZone`; for a failure recorded before its instant was stored (`bankZone`
- * null) it is Stripe's UTC date, and the message still says the dates may differ by a day. No
- * amounts, descriptions or internal ids. One entry has at most one active match
- * (`bank_match_entry_active_uq`), so there is one line.
+ * What a person does next (T-0500 bank re-review 2 R2, DL-1816), in the order they decide: is the
+ * line this payout? Then keep the match. If not: under a completed reconciliation the line cannot be
+ * unmatched, and GP-061 already cancelled the payout's entry, so only a deposit entry that is missing
+ * from the books is recorded; in a locked period the period is reopened first; then unmatch, which
+ * cannot be undone (the 0112 guard then refuses the line for this payout).
+ */
+export const PAYOUT_LATE_MATCH_ADVICE =
+  'Check the bank statement: is this line this payout? If so, keep the match and ignore this issue with a note. If not, and a completed bank reconciliation covers the line, it cannot be unmatched: the failure entry already cancelled the payout, so only record the deposit’s own entry, in an open period, if it is missing, and ignore this issue with a note. Otherwise unmatch it on the bank reconciliation screen (have a locked period reopened first; this cannot be undone), match the right entry and retry.';
+
+/**
+ * The Sync issue's message (T-0466 review L2, L3; DL-1729; T-0496; T-0500 DL-1816): an optional
+ * note (a zone change), which payout, its payout entry by the number the journal screens show, the
+ * matched line by bank account and date (the bank screens show no line ids), then the advice. The
+ * failure date is the bank's date in `bankZone`; for a failure recorded before its instant was
+ * stored (`bankZone` null) it is Stripe's UTC date, and the message says the dates may differ by a
+ * day. No amounts, descriptions or internal ids. One entry has at most one active match
+ * (`bank_match_entry_active_uq`), so there is one line. The whole fits MESSAGE_MAX and the advice is
+ * never cut: when the names are long, the facts before it are shortened (security re-review 2 N3).
  */
 export function payoutLateMatchMessage(c: {
+  note?: string;
   stripePayoutId: string;
   failedOn: string;
   bankZone: string | null;
@@ -103,9 +117,12 @@ export function payoutLateMatchMessage(c: {
   // after the failure was recorded, a match the guard refuses and that another zone allowed.
   const why =
     c.line.postedOn === c.failedOn
-      ? `, the day the payout failed at the bank. That match was made after the failure was recorded, which LedgerForce refuses today: it was made under another statement time zone.`
+      ? ', the failure date, after the failure was recorded: LedgerForce now refuses that, so another statement time zone allowed it.'
       : `. A deposit after the failure is unlikely to come from this payout${hedge}`;
-  return `Stripe payout ${c.stripePayoutId} failed on ${when}, but its payout entry ${c.entryNo} is matched to the statement line dated ${c.line.postedOn} on bank account ${c.line.bankAccount}${why} Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen and match it to the right entry, then retry this issue to close it. In a locked period, have the period reopened first. A line under a completed bank reconciliation cannot be unmatched, because LedgerForce cannot reopen a completed reconciliation yet: record the correction in an open period or ask your accountant, then ignore this issue with a note.`;
+  const facts = `${c.note ? `${c.note} ` : ''}Stripe payout ${c.stripePayoutId} failed on ${when}, but its payout entry ${c.entryNo} is matched to the statement line dated ${c.line.postedOn} on bank account ${c.line.bankAccount}${why}`;
+  const room = MESSAGE_MAX - PAYOUT_LATE_MATCH_ADVICE.length - 1;
+  const head = facts.length <= room ? facts : `${facts.slice(0, room - 1)}…`;
+  return `${head} ${PAYOUT_LATE_MATCH_ADVICE}`;
 }
 
 /** A zone change's note on a flagged match it no longer calls late (T-0500): permanent. */
@@ -253,16 +270,14 @@ export function stripePayoutLateMatchHandler(): {
       }
       if (!first) return;
       const message = payoutLateMatchMessage({
+        note: zone ? zoneNote(zone) : undefined,
         stripePayoutId: first.stripe_payout_id,
         failedOn: first.failed_on,
         bankZone: first.bank_zone,
         entryNo: first.entry_no ?? '(no number)',
         line: { bankAccount: first.bank_account, postedOn: first.posted_on },
       });
-      throw new StripePayoutLateMatchError(
-        zone ? `${zoneNote(zone)} ${message}` : message,
-        first.stripe_payout_id,
-      );
+      throw new StripePayoutLateMatchError(message, first.stripe_payout_id);
     },
   };
 }
@@ -280,8 +295,9 @@ const RECHECK_EVERY_HOURS = 20;
 /**
  * The nightly late-match recheck (T-0500, DL-1806), run by the payout sweep in the payout owner's
  * transaction: for each failed payout of the company whose GP-027 entry has a late match by the one
- * rule (`app.payout_match_late`, DL-1803) and for which the late-match handler never raised an issue
- * (in any status: an issue a person ignored is not raised again), it publishes one
+ * rule (`app.payout_match_late`, DL-1803) and for which the late-match handler raised no issue
+ * since that match was made and the account's zone was last confirmed (in any status: an issue a
+ * person ignored is not raised again; security re-review 2 L1, DL-1816), it publishes one
  * STRIPE_PAYOUT_LATE_MATCH_RECHECK event, unless one was published in the last 20 hours. The handler
  * then raises the issue as usual. Read-only apart from the outbox; returns the failure entry ids.
  */
@@ -314,6 +330,8 @@ export async function recheckPayoutLateMatches(
         ON m.tenant_id = p.tenant_id AND m.journal_entry_id = p.entry_id AND m.status = 'matched'
       JOIN app.bank_statement_line l
         ON l.tenant_id = m.tenant_id AND l.id = m.statement_line_id
+      JOIN app.bank_account a
+        ON a.tenant_id = l.tenant_id AND a.id = l.bank_account_id
      WHERE x.company_id = ${c.companyId}::uuid
        AND app.payout_match_late(l.posted_on,
                                  app.payout_failure_bank_date(x.failed_on, x.failed_at,
@@ -324,7 +342,12 @@ export async function recheckPayoutLateMatches(
                JOIN app.outbox_event ev ON ev.tenant_id = s.tenant_id AND ev.id = s.event_id
               WHERE s.tenant_id = x.tenant_id AND s.handler = ${STRIPE_PAYOUT_LATE_MATCH_HANDLER}
                 AND ev.aggregate_id = x.entry_id
-                AND coalesce(ev.payload->>'kind', '') <> 'no_longer_late')
+                AND coalesce(ev.payload->>'kind', '') <> 'no_longer_late'
+                -- security re-review 2 L1 (DL-1816): only an issue about this match under the zone
+                -- confirmed now; an older one (another line, or before a later confirmation) does
+                -- not silence it.
+                AND s.created_at > greatest(m.matched_at,
+                                            coalesce(a.statement_timezone_confirmed_at, '-infinity')))
        AND NOT EXISTS (
              SELECT 1 FROM app.outbox_event r
               WHERE r.tenant_id = x.tenant_id AND r.company_id = x.company_id

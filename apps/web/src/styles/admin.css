@@ -37,6 +37,10 @@
 .admin-block > p {
   max-width: 70ch;
 }
+/* T-0500 bank re-review 2 R4: a page-level notice lines up with the page (narrow screens below). */
+.page-note {
+  margin: var(--s2) var(--s5) var(--s4);
+}
 
 /* Section page: the pages inside a section */
 .subpages ul {

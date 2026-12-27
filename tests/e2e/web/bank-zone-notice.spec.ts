@@ -201,6 +201,13 @@ async function assertPage(page: Page, width: number) {
   expect(await page.locator('main .primary').count()).toBeLessThanOrEqual(1);
 }
 
+/** Bank re-review 2 R4: the notice's box starts where the page's heading and text start. */
+async function alignedWithPage(page: Page) {
+  const box = await page.getByRole('note').filter({ hasText: NOTICE }).boundingBox();
+  const h1 = await page.locator('h1').boundingBox();
+  expect(Math.round(box?.x ?? -1)).toBe(Math.round(h1?.x ?? -2));
+}
+
 for (const width of [1440, 390]) {
   test(`SS-PLAT-558: the match screen and the reconciliation report each say once that the zone is not confirmed @ ${String(width)} [T-0500]`, async ({
     page,
@@ -212,12 +219,14 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole('table', { name: 'Statement lines' })).toBeVisible();
     await expect(page.getByRole('note').filter({ hasText: NOTICE })).toHaveCount(1);
     await expect(page.getByText('is not confirmed')).toHaveCount(1);
+    await alignedWithPage(page);
     await assertPage(page, width);
     await evidence('SS-PLAT-558', `bank-zone-notice-match-${w}`);
 
     await open(page, width, REPORT, 'Reconciliation report');
     await expect(page.getByRole('note').filter({ hasText: NOTICE })).toHaveCount(1);
     await expect(page.getByText('is not confirmed')).toHaveCount(1);
+    await alignedWithPage(page);
     await assertPage(page, width);
     await evidence('SS-PLAT-558', `bank-zone-notice-reconcile-${w}`);
     expect(f.errors).toEqual([]);
