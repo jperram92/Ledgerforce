@@ -9000,3 +9000,43 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   rewritten (directive 6).
 - **Consequence:** any other finding still fails the scan. Test values shaped like keys are built at run
   time. A pull request starts a second set of checks; the lead waits for those too before merging.
+
+### DL-1767 — The oldest BAS period not recorded as lodged: same periods as the default, from the first settings row, overlap counts as recorded
+- Date: 2026-12-27 · By: claude · Task: T-0503 · Category: accounting
+- Decision:
+  - `oldestUnrecordedBasPeriod` (tax module) walks back from the last full period of
+    `defaultBasPeriod` (the same joined settings, cut at a real frequency change) to the first
+    settings row and returns the oldest ended period with no recorded lodgement on any of its days,
+    or none. Nothing before the first settings row is offered.
+  - A period a recorded lodgement overlaps counts as recorded: recording it again is refused
+    (PERIOD_OVERLAPS_LODGEMENT), so a link to it would lead nowhere. The period in progress does not
+    count. Today is the date in the tenant's report time zone (RQ-0261, DL-1744).
+  - `GET /tax/bas/oldest-unrecorded-period?company_id` (tax.read, the preparation's permission)
+    returns the period or `period: null`, with today and the time zone; another tenant's company
+    reads as not found.
+- Why: T-0481 accounting review 1, check 2 (DL-1759). A company that starts in LedgerForce has older
+  BASs lodged elsewhere, so the walk starts no earlier than the first setting.
+- Alternatives: start from the first journal entry (rejected: entries can predate the GST settings
+  and the periods would not be known); count only an exact period match as recorded (rejected: the
+  recorder refuses an overlap, so the link would offer a period that cannot be recorded).
+- Tests: SS-PLAT-550 unit (`bas-oldest-unrecorded.test.ts`), db (`bas-oldest-unrecorded.db.test.ts`),
+  api-db (`apps/api/src/tax/bas-oldest-unrecorded.db.test.ts`).
+- ADR: none · Status: accepted (gate 1 accounting, delegated, DL-0263)
+
+### DL-1768 — The BAS screen links to that period, as a pointer only, in words that do not claim it is unlodged
+- Date: 2026-12-27 · By: claude · Task: T-0503 · Category: ui
+- Decision:
+  - Under the lodgement note the BAS screen says "The oldest BAS period not recorded as lodged in
+    LedgerForce is <dates>. It may have been lodged with the ATO without being recorded here." with
+    a link "Open <dates>" that opens that period. The default period stays as T-0481 sets it.
+  - Nothing is shown when there is no such period, when it is the period shown, before the answer,
+    or when the request fails (it is a pointer; a failure must not block preparing a BAS). The link
+    is refreshed after a lodgement is recorded.
+  - `bas-default-period.spec.ts` answers the new request with no period outside its call sequence,
+    so its exact list of default-period calls is unchanged.
+- Why: card T-0503 AC-2; "not recorded" is not "not lodged" (T-0481 accounting review 1).
+- Tests: SS-PLAT-551 web unit (`apps/web/src/reports/logic.test.ts`), e2e
+  (`tests/e2e/web/bas-oldest-unrecorded.spec.ts`, 1440 and 390, axe; hiding the link turns 2 tests
+  red, `mutation-e2e-link-hidden.txt`).
+- ADR: none · Status: accepted
+
