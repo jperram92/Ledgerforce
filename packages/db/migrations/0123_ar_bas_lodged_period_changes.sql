@@ -179,5 +179,7 @@ ALTER TABLE app.bas_lodged_change_answer FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON app.bas_lodged_change_answer
   USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+GRANT SELECT, INSERT ON app.bas_lodgement_input_set TO lf_app;
 GRANT SELECT, INSERT ON app.bas_lodgement_input TO lf_app;
 GRANT SELECT, INSERT ON app.bas_lodged_change_answer TO lf_app;
