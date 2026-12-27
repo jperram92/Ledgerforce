@@ -9009,3 +9009,28 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   the entry the owner had approved. The lead did not know of this limit when asking the first time and
   asked again before changing a security test.
 - **Consequence:** tried with a second, invented Stripe entry: the test fails, as it should.
+
+### DL-1813 — A lodged BAS reports each label in whole dollars, cents left out, never negative
+- **Date:** 2026-12-27 · **By:** claude (builder) · **Task:** T-0475 (RQ-0269)
+- **Decision:** The lodged form of a BAS label is its presented amount with the cents dropped. The
+  presented amount comes from `presentBas`: non-negative, with G7 and G18. Rounding is to the dollar
+  below, label by label, G7, G18, W1 and W2 included. The prepared figures in cents (raw and
+  presented) stay; carry-forward and the GST reconciliation use them. The cents left out are
+  explained, not posted.
+- **Why:** ATO search extracts (RQ-0269 S1, S2) agree: "leave cents out and don't round up", no
+  negative figures. Xero, MYOB and QuickBooks keep the GST accounts in cents and settle the cents
+  when the payment is recorded (S6–S8). A posting would need an Approved golden posting.
+- **Consequence:** the storage and screen plan goes to the coordinator before any code (T-0475). The
+  whole-dollar rule for every label is on the T-0428 and registered-agent lists.
+
+### DL-1814 — G labels keep moving with a carried decrease described as a credit-error correction (unverified)
+- **Date:** 2026-12-27 · **By:** claude (builder) · **Task:** T-0475 (RQ-0269; T-0457 review m2)
+- **Decision:** No change for now. A carried decrease that ADR-0140 A5 describes as correcting a
+  credit error still moves G1 (or G10/G11) with 1A (or 1B). The question is open until the primary
+  text is read; it is in T-0428 and in the registered-agent list.
+- **Why:** ATO extracts say only "include the correction amount at either labels 1A or 1B" (S3);
+  they neither require nor forbid moving the G labels. Practitioner extracts say the correction is
+  "also reflected" at G1, G10 and G11 (S5). Changing lodged-form figures on an unverified reading
+  risks changing them twice. Most carried decreases are adjustments, which do move G labels (S4).
+- **Consequence:** the T-0475 plan proposes that the page say this on a BAS that carries such a
+  correction. If the primary text says otherwise, this entry is superseded and the carry changes.

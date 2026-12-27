@@ -39,6 +39,7 @@ keep the row and add the date and commit to its Source column.
 | A registered tax or BAS agent checks the BAS rules (ADR-0140); every review so far is an AI review working from extracts of ATO material | Product owner | T-0457 accounting reviews |
 | Cross-provider review (gate 8) of the cards still at `verifying` | Agents, when the other provider is available | AGENTS.md §2 |
 | Stripe payouts matched to a deposit after their failure, from before the late-match check was deployed: run the query under *Queries to run at release* once in every tenant that has Stripe payouts, after the release is fully rolled out; each row needs a person to check the line against the bank statement | Whoever operates the database, with the tenant's accountant | T-0466 security review L1, DL-1730 |
+| A registered tax or BAS agent also checks, from T-0475 (RQ-0269): whether a GST error corrected on a later BAS moves G1, G10 and G11 as well as 1A or 1B (LedgerForce moves them for now, DL-1814), and the whole-dollar lodged form of every label (DL-1813) | Product owner | T-0475 |
 
 ## Queries to run at release
 
