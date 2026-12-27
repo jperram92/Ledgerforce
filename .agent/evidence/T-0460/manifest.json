@@ -46,6 +46,24 @@
       "provider": "claude",
       "timestamp": "2026-12-25T20:08:21.025Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-045439-SS-PLAT-566-bas-waiting-notes-real-api-1440.png",
+      "test": "SS-PLAT-566 real API: November lists the recorded and the unrecorded earlier period @ 1440 [T-0460]",
+      "commit": "ada2296c9dcc-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T04:54:39.905Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-045442-SS-PLAT-566-bas-waiting-notes-real-api-390.png",
+      "test": "SS-PLAT-566 real API: November lists the recorded and the unrecorded earlier period @ 390 [T-0460]",
+      "commit": "ada2296c9dcc-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T04:54:42.504Z",
+      "result": "passed"
     }
   ]
 }
